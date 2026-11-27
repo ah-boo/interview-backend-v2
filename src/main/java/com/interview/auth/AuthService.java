@@ -6,8 +6,8 @@ import org.springframework.stereotype.Service;
 
 import com.interview.common.ApiException;
 import com.interview.user.UserAccount;
+import com.interview.user.GrantService;
 import com.interview.user.UserAccountRepository;
-import com.interview.user.UserDto;
 
 import lombok.RequiredArgsConstructor;
 
@@ -20,12 +20,21 @@ public class AuthService {
     private final TokenStore tokenStore;
     private final AppSecurityProperties props;
     private final UserAccountRepository userRepository;
+    private final GrantService grantService;
 
-    public TokenResponse issue(UserAccount user) {
+    /**
+     * 토큰을 만들기 전에 면접위원 권한을 본다(로그인과 토큰 갱신 모두 여기를 지난다).
+     * 면접 일정으로 권한을 다시 맞춘 뒤, 권한이 없는 면접위원이면 403(GRANT_EXPIRED · GRANT_NONE)으로 막는다.
+     * 응답의 user 에는 roleAt, roleBy, grant 가 함께 나간다.
+     */
+    public TokenResponse issue(UserAccount authenticated) {
+        grantService.sync();
+        UserAccount user = userRepository.findById(authenticated.getId()).orElse(authenticated);
+        grantService.requireUsable(user);
         String refreshToken = UUID.randomUUID().toString() + UUID.randomUUID().toString().replace("-", "");
         tokenStore.save(refreshToken, user.getId(), props.getRefreshTtlSeconds());
         return new TokenResponse(jwtTokenService.createAccessToken(user), refreshToken, props.getAccessTtlSeconds(),
-                UserDto.from(user));
+                grantService.view(user));
     }
 
     /** refresh 토큰은 한 번 쓰면 버리고 새로 준다(rotation). */

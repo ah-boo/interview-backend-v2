@@ -274,6 +274,7 @@ public class BriefingService {
                 q.setCategory(cut(g.getCategory(), 100));
                 q.setText(cut(g.getText().trim(), 1000));
                 q.setIntent(cut(g.getIntent(), 1000));
+                q.setFallback(g.isFallback());
                 // 예상 꼬리질문(followUps)은 이 질문을 부모로 하는 FOLLOW_UP 질문으로 저장된다.
                 generated.add(new QuestionService.Generated(q, g.getFollowUps()));
             }

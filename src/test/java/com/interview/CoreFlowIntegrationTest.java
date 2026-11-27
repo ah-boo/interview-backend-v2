@@ -17,6 +17,7 @@ import org.springframework.http.HttpMethod;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.FakeAgentClient;
 import com.interview.auth.AppSecurityProperties;
+import com.interview.common.Times;
 import com.interview.interview.LiveProperties;
 import com.interview.support.ApiTestSupport;
 
@@ -141,11 +142,12 @@ class CoreFlowIntegrationTest extends ApiTestSupport {
                 "{\"text\":\"직접 추가한 질문\",\"category\":\"기타\"}").expect(200).json;
         assertThat(manual.get("source").asText()).isEqualTo("MANUAL");
 
-        // ---- 일정 지정 → SCHEDULED ----
+        // ---- 일정 지정 → SCHEDULED (면접은 면접일에만 시작할 수 있으므로 오늘로 잡는다) ----
+        String scheduledAt = Times.today() + "T14:00:00+09:00";
         JsonNode patched = api(HttpMethod.PATCH, admin, "/api/v1/interviews/" + interviewId,
-                "{\"scheduledAt\":\"2026-11-20T14:00:00+09:00\"}").expect(200).json;
+                "{\"scheduledAt\":\"" + scheduledAt + "\"}").expect(200).json;
         assertThat(patched.get("status").asText()).isEqualTo("SCHEDULED");
-        assertThat(patched.get("scheduledAt").asText()).isEqualTo("2026-11-20T14:00:00+09:00");
+        assertThat(patched.get("scheduledAt").asText()).isEqualTo(scheduledAt);
 
         // ---- 방 생성 / 시작 / 입장권 ----
         JsonNode room = api(HttpMethod.POST, admin, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json;

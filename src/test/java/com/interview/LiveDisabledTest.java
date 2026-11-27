@@ -105,8 +105,9 @@ class LiveDisabledTest extends FixtureTestSupport {
             }
         }
 
-        // ---- 방: 만들고 시작할 수 있지만 입장권은 409 LIVE_DISABLED
+        // ---- 방: 만들고 시작할 수 있지만 입장권은 409 LIVE_DISABLED (면접일에만 시작할 수 있으므로 일정을 오늘로 잡는다)
         String interviewer = login("E1002");
+        scheduleToday(admin, interviewId);
         long roomId = api(HttpMethod.POST, interviewer, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json
                 .get("id").asLong();
         api(HttpMethod.POST, interviewer, "/api/v1/rooms/" + roomId + "/start", null).expect(200);

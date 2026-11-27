@@ -226,6 +226,8 @@ class PersonaApiTest extends FixtureTestSupport {
         // 방이 LIVE 면 꺼졌어도 고른 것을 그대로 보여 주고, 바꿀 수 없다. Agent 가 읽는 방 context 에도 실린다.
         long roomId = api(HttpMethod.POST, interviewer, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json
                 .get("id").asLong();
+        // 면접은 면접일에만 시작할 수 있으므로 일정을 오늘로 잡는다.
+        scheduleToday(admin, interviewId);
         api(HttpMethod.POST, interviewer, "/api/v1/rooms/" + roomId + "/start", null).expect(200);
         assertThat(apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona").get("id").asLong())
                 .isEqualTo(starId);

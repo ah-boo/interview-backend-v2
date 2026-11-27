@@ -9,15 +9,24 @@ create sequence iv_candidate_seq start with 1 increment by  1;
 create sequence iv_eval_criterion_seq start with 1 increment by  1;
 create sequence iv_evaluation_seq start with 1 increment by  1;
 create sequence iv_follow_up_seq start with 1 increment by  1;
+create sequence iv_follow_up_setting_seq start with 1 increment by  1;
 create sequence iv_interview_assignee_seq start with 1 increment by  1;
+create sequence iv_interview_kind_seq start with 1 increment by  1;
 create sequence iv_interview_seq start with 1 increment by  1;
 create sequence iv_job_posting_seq start with 1 increment by  1;
+create sequence iv_my_memo_seq start with 1 increment by  1;
 create sequence iv_persona_seq start with 1 increment by  1;
+create sequence iv_qtype_condition_seq start with 1 increment by  1;
 create sequence iv_question_bank_seq start with 1 increment by  1;
 create sequence iv_question_feedback_seq start with 1 increment by  1;
 create sequence iv_question_seq start with 1 increment by  1;
+create sequence iv_question_setting_seq start with 1 increment by  1;
+create sequence iv_question_type_seq start with 1 increment by  1;
+create sequence iv_recruit_type_seq start with 1 increment by  1;
 create sequence iv_recruitment_seq start with 1 increment by  1;
+create sequence iv_report_item_seq start with 1 increment by  1;
 create sequence iv_report_seq start with 1 increment by  1;
+create sequence iv_report_setting_seq start with 1 increment by  1;
 create sequence iv_room_event_seq start with 1 increment by  1;
 create sequence iv_room_seq start with 1 increment by  1;
 create sequence iv_upload_batch_seq start with 1 increment by  1;
@@ -109,11 +118,24 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         based_on_seq number(10,0),
         client_id varchar2(100 char),
         created_at timestamp not null,
+        origin_kind varchar2(20 char),
         question_id number(19,0),
         rationale varchar2(1000 char),
         room_id number(19,0) not null,
         follow_up_text varchar2(1000 char) not null,
         is_used number(1,0) not null,
+        primary key (id)
+    );
+
+    create table iv_follow_up_setting (
+       id number(19,0) not null,
+        ban_text clob,
+        recommend_count number(10,0) not null,
+        interview_kind_id number(19,0) not null,
+        prompt_text clob,
+        updated_at timestamp,
+        updated_by varchar2(100 char),
+        is_persona_tone number(1,0) not null,
         primary key (id)
     );
 
@@ -141,6 +163,18 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         primary key (id)
     );
 
+    create table iv_interview_kind (
+       id number(19,0) not null,
+        kind_code varchar2(30 char),
+        is_enabled number(1,0) not null,
+        is_ever_used number(1,0) not null,
+        is_live_enabled number(1,0) not null,
+        name varchar2(100 char) not null,
+        recruit_type_id number(19,0) not null,
+        sort_no number(10,0) not null,
+        primary key (id)
+    );
+
     create table iv_job_posting (
        id number(19,0) not null,
         jd_text clob,
@@ -148,6 +182,15 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         recruitment_id number(19,0) not null,
         title varchar2(200 char) not null,
         updated_at timestamp,
+        primary key (id)
+    );
+
+    create table iv_my_memo (
+       id number(19,0) not null,
+        interview_id number(19,0) not null,
+        memo clob,
+        saved_at timestamp not null,
+        user_id number(19,0) not null,
         primary key (id)
     );
 
@@ -167,12 +210,22 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         primary key (id)
     );
 
+    create table iv_qtype_condition (
+       id number(19,0) not null,
+        condition_text varchar2(1000 char),
+        field_keys varchar2(1000 char),
+        question_type_id number(19,0) not null,
+        source_key varchar2(100 char) not null,
+        primary key (id)
+    );
+
     create table iv_question (
        id number(19,0) not null,
         is_asked number(1,0) not null,
         asked_at_seq number(10,0),
         category varchar2(100 char),
         created_at timestamp not null,
+        is_fallback number(1,0),
         is_hidden number(1,0) not null,
         intent varchar2(1000 char),
         interview_id number(19,0) not null,
@@ -185,6 +238,7 @@ create sequence iv_utterance_seq start with 1 increment by  1;
 
     create table iv_question_bank (
        id number(19,0) not null,
+        interview_kind_id number(19,0),
         category varchar2(100 char),
         created_at timestamp not null,
         interview_type varchar2(20 char),
@@ -201,6 +255,47 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         updated_at timestamp not null,
         user_id number(19,0) not null,
         votes_json clob,
+        primary key (id)
+    );
+
+    create table iv_question_setting (
+       id number(19,0) not null,
+        ban_text clob,
+        ban_at timestamp,
+        ban_by varchar2(100 char),
+        interview_kind_id number(19,0) not null,
+        max_follow_ups number(10,0),
+        max_questions number(10,0),
+        persona_id number(19,0),
+        saved_at timestamp,
+        saved_by varchar2(100 char),
+        primary key (id)
+    );
+
+    create table iv_question_type (
+       id number(19,0) not null,
+        ban_text clob,
+        condition_join varchar2(10 char) not null,
+        criteria clob,
+        description varchar2(1000 char),
+        is_enabled number(1,0) not null,
+        examples clob,
+        fallback_text clob,
+        interview_kind_id number(19,0) not null,
+        name varchar2(100 char) not null,
+        priority_no number(10,0) not null,
+        updated_at timestamp,
+        updated_by varchar2(100 char),
+        primary key (id)
+    );
+
+    create table iv_recruit_type (
+       id number(19,0) not null,
+        type_code varchar2(30 char) not null,
+        is_enabled number(1,0) not null,
+        name varchar2(100 char) not null,
+        sort_no number(10,0) not null,
+        track varchar2(20 char) not null,
         primary key (id)
     );
 
@@ -226,10 +321,33 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         primary key (id)
     );
 
+    create table iv_report_item (
+       id number(19,0) not null,
+        description varchar2(1000 char),
+        name varchar2(100 char) not null,
+        report_setting_id number(19,0) not null,
+        sort_no number(10,0) not null,
+        primary key (id)
+    );
+
+    create table iv_report_setting (
+       id number(19,0) not null,
+        include_bad number(1,0) not null,
+        include_good number(1,0) not null,
+        include_quote number(1,0) not null,
+        include_unknown number(1,0) not null,
+        interview_kind_id number(19,0) not null,
+        prompt_text clob,
+        updated_at timestamp,
+        updated_by varchar2(100 char),
+        primary key (id)
+    );
+
     create table iv_room (
        id number(19,0) not null,
         created_at timestamp not null,
         ended_at timestamp,
+        ended_by_user_id number(19,0),
         interview_id number(19,0) not null,
         post_stt_model varchar2(100 char),
         started_at timestamp,
@@ -276,9 +394,14 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         is_active number(1,0) not null,
         department varchar2(100 char),
         employee_no varchar2(30 char) not null,
+        grant_experienced_last date,
+        grant_expires_on date,
+        grant_new_grad_last date,
         job_codes varchar2(500 char),
         name varchar2(100 char) not null,
         role_code varchar2(20 char) not null,
+        role_at timestamp,
+        role_by varchar2(100 char),
         primary key (id)
     );
 
@@ -315,6 +438,9 @@ create index IX_IV_AI_JOB_STATUS on iv_ai_job (status);
     alter table iv_evaluation 
        add constraint UK_IV_EVALUATION unique (interview_id, user_id);
 create index IX_IV_FOLLOW_UP_ROOM on iv_follow_up (room_id);
+
+    alter table iv_follow_up_setting 
+       add constraint UK_IV_FUSETTING_KIND unique (interview_kind_id);
 create index IX_IV_INTERVIEW_CAND on iv_interview (candidate_id);
 create index IX_IV_INTERVIEW_RECR on iv_interview (recruitment_id);
 create index IX_IV_INTERVIEW_SCHED on iv_interview (scheduled_at);
@@ -323,19 +449,41 @@ create index IX_IV_ASSIGNEE_USER on iv_interview_assignee (user_id);
     alter table iv_interview_assignee 
        add constraint UK_IV_ASSIGNEE unique (interview_id, user_id);
 
+    alter table iv_interview_kind 
+       add constraint UK_IV_IKIND_CODE unique (recruit_type_id, kind_code);
+
+    alter table iv_interview_kind 
+       add constraint UK_IV_IKIND_NAME unique (recruit_type_id, name);
+
     alter table iv_job_posting 
        add constraint UK_IV_JOB_POSTING_CODE unique (recruitment_id, job_code);
 
+    alter table iv_my_memo 
+       add constraint UK_IV_MY_MEMO unique (interview_id, user_id);
+
     alter table iv_persona 
        add constraint UK_IV_PERSONA_NAME unique (name);
+create index IX_IV_QTCOND_QTYPE on iv_qtype_condition (question_type_id);
 create index IX_IV_QUESTION_INTERVIEW on iv_question (interview_id);
 create index IX_IV_QBANK_JOB on iv_question_bank (job_code);
+create index IX_IV_QBANK_KIND on iv_question_bank (interview_kind_id);
 
     alter table iv_question_feedback 
        add constraint UK_IV_Q_FEEDBACK_IV_USER unique (interview_id, user_id);
 
+    alter table iv_question_setting 
+       add constraint UK_IV_QSETTING_KIND unique (interview_kind_id);
+create index IX_IV_QTYPE_KIND on iv_question_type (interview_kind_id);
+
+    alter table iv_recruit_type 
+       add constraint UK_IV_RECRUIT_TYPE unique (track, type_code);
+
     alter table iv_report 
        add constraint UK_IV_REPORT_VERSION unique (interview_id, version_no);
+create index IX_IV_REPORT_ITEM_SET on iv_report_item (report_setting_id);
+
+    alter table iv_report_setting 
+       add constraint UK_IV_RSETTING_KIND unique (interview_kind_id);
 
     alter table iv_room 
        add constraint UK_IV_ROOM_INTERVIEW unique (interview_id);

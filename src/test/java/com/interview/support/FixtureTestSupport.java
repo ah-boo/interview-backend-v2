@@ -69,6 +69,12 @@ public abstract class FixtureTestSupport extends ApiTestSupport {
         return id;
     }
 
+    /** 면접의 일정을 오늘로 잡는다(면접은 면접일에만 시작할 수 있다). */
+    protected void scheduleToday(String admin, long interviewId) throws Exception {
+        String at = Times.toOffset(Times.today().atTime(14, 0)).toString();
+        api(HttpMethod.PATCH, admin, "/api/v1/interviews/" + interviewId, "{\"scheduledAt\":\"" + at + "\"}").expect(200);
+    }
+
     /** 사전 리포트를 만들고 끝날 때까지 기다린다. */
     protected void generateBriefing(final String token, long interviewId) throws Exception {
         final long jobId = api(HttpMethod.POST, token, "/api/v1/interviews/" + interviewId + "/briefing/generate", null)

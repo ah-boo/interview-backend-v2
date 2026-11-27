@@ -1,6 +1,7 @@
 package com.interview.agent;
 
 import com.interview.agent.dto.AgentDtos;
+import com.interview.agent.dto.FollowUpTestDtos;
 
 /**
  * Agent(별도 Python 서비스) 호출의 교체 지점. API 명세 4장.
@@ -31,4 +32,10 @@ public interface AgentClient {
 
     /** Agent 의 운영 통계(방별 큐·마이크 연결, provider 상태). API 명세 4장의 GET /internal/v1/stats. 짧은 제한 시간으로 부른다. */
     AgentDtos.StatsResponse stats();
+
+    /**
+     * 꼬리 질문 테스트: 샘플 답변과 저장하기 전의 지침으로 꼬리 질문을 만들어 본다(에이전트 관리의 꼬리 질문 추천 탭).
+     * Agent 의 POST /internal/v1/follow-ups/test. 지원자 정보는 보내지 않는다.
+     */
+    FollowUpTestDtos.Response followUpTest(FollowUpTestDtos.Request request);
 }

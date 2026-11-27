@@ -10,4 +10,6 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
     Optional<UserAccount> findByEmployeeNo(String employeeNo);
 
     List<UserAccount> findByActiveTrueOrderByNameAsc();
+
+    long countByRoleAndActiveTrue(UserRole role);
 }

@@ -15,7 +15,7 @@ public class UserDto {
     private final UserRole role;
     private final List<String> jobCodes;
 
-    private UserDto(UserAccount u) {
+    protected UserDto(UserAccount u) {
         this.id = u.getId();
         this.employeeNo = u.getEmployeeNo();
         this.name = u.getName();

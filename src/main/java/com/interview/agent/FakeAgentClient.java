@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.dto.AgentDtos;
+import com.interview.agent.dto.FollowUpTestDtos;
 import com.interview.candidate.CandidateProfile;
 import com.interview.common.json.Json;
 import com.interview.report.ReportDetail;
@@ -266,6 +267,20 @@ public class FakeAgentClient implements AgentClient {
         AgentDtos.StatsResponse empty = new AgentDtos.StatsResponse();
         empty.setInstanceId("fake-agent");
         return empty;
+    }
+
+    /** 꼬리 질문 테스트가 돌려주는 글(정해 둔 글이다. 실제 Agent 는 답변을 읽고 만든다). 프런트엔드 모의 데이터의 followUpSamples 와 같다. */
+    private static final String[] FOLLOW_UP_SAMPLES = { "그 일에서 본인이 직접 맡은 부분은 무엇이었나요?", "결과를 숫자로 말한다면 어느 정도였나요?",
+            "그 방법을 고른 이유와, 함께 검토한 다른 방법은 무엇이었나요?" };
+
+    @Override
+    public FollowUpTestDtos.Response followUpTest(FollowUpTestDtos.Request request) {
+        record(request);
+        FollowUpTestDtos.Response response = new FollowUpTestDtos.Response();
+        for (int i = 0; i < FOLLOW_UP_SAMPLES.length && i < request.getCount(); i++) {
+            response.getItems().add(FOLLOW_UP_SAMPLES[i]);
+        }
+        return response;
     }
 
     private static String cut(String s, int max) {

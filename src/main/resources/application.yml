@@ -89,6 +89,48 @@ app:
     resume-question-count: 6
     question-bank-limit: 30
 
+  # 에이전트 관리(/agents): 면접 종류 이름의 글자 수, 질문 수의 범위(min~max)와 처음 값(default-value)
+  agent-config:
+    name-max-length: 20
+    # 지원자 한 명에게 만드는 질문의 최대 수
+    max-questions:
+      min: 1
+      max: 10
+      default-value: 5
+    # 질문마다 붙이는 예상 꼬리 질문의 최대 수
+    max-follow-ups:
+      min: 0
+      max: 4
+      default-value: 2
+    # 면접 중 한 번에 추천하는 꼬리 질문 수
+    follow-up-count:
+      min: 1
+      max: 3
+      default-value: 2
+    # 꼬리 질문 테스트(Agent 호출)의 제한 시간(초)
+    follow-up-test-timeout-seconds: 30
+
+  # 인사 정보 조회(관리자 추가 때 사번 → 이름 · 부서): fake = 지어낸 견본 네 명. 실제 연동은 아직 없다(user/HrDirectory)
+  hr:
+    mode: fake
+
+  # 면접위원 권한: 만료일 = 맡은 마지막 면접일 + days, 만료일까지 soon-days 안이면 "곧 만료"
+  grant:
+    days: 3
+    soon-days: 3
+    # 로그인 · 토큰 갱신 때 권한이 없는 면접위원을 막는다(403 GRANT_EXPIRED · GRANT_NONE)
+    enforce-on-login: true
+    # 기존 면접의 면접위원 배정을 권한의 근거로 읽는다(user/InterviewGrantSource)
+    interview-source: true
+
+  # 면접 방의 내 메모: 글자 수(넘으면 자른다)
+  memo:
+    max-length: 4000
+
+  # 면접 방: 면접일(면접의 일정 날짜)에만 면접을 시작할 수 있다(409 INTERVIEW_NOT_TODAY). false 면 날짜를 보지 않는다
+  room:
+    start-only-on-interview-day: true
+
   matching:
     strategy: jd
     interviewers-per-interview: 2

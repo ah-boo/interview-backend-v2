@@ -46,6 +46,22 @@ public final class InternalDtos {
         /** 이 면접에 적용되는 페르소나(선택). 없으면 필드가 없다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private AgentDtos.PersonaPart persona;
+        /** 이 면접에 맞는 면접 종류(에이전트)의 꼬리 질문 설정. 맞는 면접 종류가 없으면 null. */
+        private FollowUpPart followUp;
+    }
+
+    /** 방 정보의 꼬리 질문 설정: AI 에게 주는 지침, 한 번에 추천하는 수, 금지 질문. */
+    @Getter
+    public static class FollowUpPart {
+        private final String prompt;
+        private final int count;
+        private final String ban;
+
+        public FollowUpPart(String prompt, int count, String ban) {
+            this.prompt = prompt;
+            this.count = count;
+            this.ban = ban;
+        }
     }
 
     @Getter

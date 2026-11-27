@@ -17,6 +17,10 @@ public class QuestionDto {
     private final Integer askedAtSeq;
     private final boolean hidden;
     private final Long parentQuestionId;
+    /** 대체 질문인가(AI 가 만들지 못해 질문 유형의 대체 질문을 넣은 것). */
+    private final boolean fallback;
+    /** 예상 꼬리 질문인가(질문을 만들 때 미리 붙여 둔 꼬리 질문). */
+    private final boolean expected;
 
     private QuestionDto(Question q) {
         this.id = q.getId();
@@ -30,6 +34,8 @@ public class QuestionDto {
         this.askedAtSeq = q.getAskedAtSeq();
         this.hidden = q.isHidden();
         this.parentQuestionId = q.getParentQuestionId();
+        this.fallback = q.isFallback();
+        this.expected = QuestionService.isPredictedFollowUp(q);
     }
 
     public static QuestionDto from(Question q) {

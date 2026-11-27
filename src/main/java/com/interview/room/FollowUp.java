@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 
 import javax.persistence.Column;
 import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
@@ -44,6 +46,11 @@ public class FollowUp {
 
     @Column(name = "RATIONALE", length = 1000)
     private String rationale;
+
+    /** 꼬리 질문의 출처. 출처를 적기 전에 저장된 줄은 null 이고 응답에서는 ANSWER 로 준다. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ORIGIN_KIND", length = 20)
+    private FollowUpOrigin origin;
 
     @Column(name = "IS_USED", nullable = false)
     private boolean used;

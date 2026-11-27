@@ -44,6 +44,8 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `dashboard` `seed` | 집계 / local 시드 |
 | `adminstats` | 관리자 집계(운영 현황판, AI 품질, 면접관 편차). 읽기 전용. 다른 기능의 repository 집계 쿼리를 읽어 조립한다 |
 | `systemstatus` | 시스템 상태(서비스 연결, AI 작업 대기, 일별 면접 방 수). 읽기 전용. `job`·`room` 의 집계 쿼리와 `AgentClient.health()` 를 읽어 조립한다 |
+| `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |
+| `memo` | 면접 방의 내 메모(면접위원마다 따로 저장하고 적은 사람만 본다) |
 
 - 다른 기능의 데이터가 필요하면 그 기능의 **service** 를 부른다. 읽기 전용 조립(`InterviewAssembler`)만 repository 를 직접 쓴다.
 - enum, 오류 코드, 설정(`@ConfigurationProperties`)은 **주인 기능의 패키지**에 둔다. 예: `InterviewStatus` → `interview`, `app.matching.*` → `matching/MatchingProperties`, `app.live.*` → `interview/LiveProperties`, `app.evaluation.*` → `evaluation/EvaluationProperties`.
@@ -61,6 +63,8 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `auth.AuthProvider` | `DevLoginAuthProvider`(local), `AdSsoAuthProvider`(ad, 자리) | 프로파일 |
 | `matching.InterviewerMatcher` | `JdBasedInterviewerMatcher` | `app.matching.strategy=jd` |
 | `job.AiJobHandler` | 브리핑·AI 평가·보고서 실행기 | `JobType` |
+| `user.HrDirectory` | `FakeHrDirectory`(지어낸 견본). 실제 인사 정보 연동은 아직 없다 | `app.hr.mode=fake` |
+| `user.GrantSource` | `InterviewGrantSource`(기존 면접의 면접위원 배정). 구현이 여럿이면 모두 읽어 합친다 | `app.grant.interview-source=true\|false` |
 
 새 구현을 붙일 때는 기존 구현을 고치지 말고 **새 클래스 + 설정값**으로 한다.
 

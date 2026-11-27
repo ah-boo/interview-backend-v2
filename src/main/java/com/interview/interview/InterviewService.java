@@ -77,6 +77,14 @@ public class InterviewService {
         return new PageResponse<InterviewDto>(assembler.toDtos(result.getContent()), p, s, result.getTotalElements());
     }
 
+    /**
+     * 면접위원별 · 구분별 가장 늦은 면접 일정(취소된 면접과 일정이 없는 면접은 뺀다).
+     * 면접위원 권한 기간(user.GrantSource)이 읽는다.
+     */
+    public List<AssigneeLastSchedule> lastScheduleByAssignee() {
+        return assigneeRepository.findLastScheduleByAssignee(InterviewStatus.CANCELED);
+    }
+
     public InterviewDto detail(Long id) {
         return assembler.toDto(access.requireExisting(id));
     }

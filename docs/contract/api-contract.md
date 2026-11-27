@@ -643,3 +643,332 @@
 1. `POST /rooms/{id}/end` → 백엔드가 Agent `finalize` 호출 → AI 평가 작업 → 보고서 작업(`LIVE`). `liveEnabled: false`인 면접은 상태만 `EVALUATING`으로 바뀐다.
 2. Agent가 사후 STT를 끝내면 `PUT refined-transcript` → 백엔드가 전사를 바꾸고, AI 평가를 다시 한 뒤 `REFINED` 보고서를 새 버전으로 올린다. 화면은 "보정본으로 갱신됨"을 알린다. 초안 작업이 보정본보다 늦게 끝나면 그 초안은 저장하지 않는다(최신 버전이 초안으로 돌아가지 않게).
 3. 경력(`DETAILED`)은 같은 흐름에서 상세 보고서를 만들며, 제한 시간이 길다.
+
+## 7. 에이전트 관리 (제안. 새 목업 v2 기준, 세 레포 합의 전)
+
+아직 세 레포가 합의하지 않은 제안이다. 화면의 모의 서버(`interview-frontend` 의 `src/mocks/server.js`)와 같은 모양으로 백엔드(`agentconfig` 패키지)에 먼저 만들었다. 합의하면서 바뀔 수 있다.
+
+- **에이전트 = 면접 종류 하나.** 구분(`track`) → 유형(`applicantType`) → 면접 종류 여러 개. 면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정을 가진다.
+- 유형은 정해진 일곱 가지다: 신입 `OPEN` 공채 · `INTERN` 인턴 · `SCHOLARSHIP` 장학생, 경력 `PHD` 신입박사 · `CAREER` 기업경력 · `CAREER_PHD` 기업경력+박사 · `CAREER_MASTER` 기업경력+석사. 유형마다 면접 종류 둘(`PERSONALITY` 인성 면접, `JOB` 직무 면접)로 시작한다. 질문 유형은 빈 채로 시작한다.
+- 경로의 기준은 `/api/v1`. **모두 ADMIN 만** 쓴다(아니면 `403 FORBIDDEN`). 없는 에이전트는 `404 AGENT_NOT_FOUND`.
+- 이 절의 입력 오류 코드는 `VALIDATION` 이다(다른 절의 `VALIDATION_FAILED` 와 다르다. 합의할 때 하나로 맞춘다).
+- 글 칸은 앞뒤 공백을 떼고 저장한다. 비어 있는 글은 응답에서 `""` 이다.
+
+### 7.1 경로
+
+| 메서드 | 경로 | 요청 | 응답 |
+| --- | --- | --- | --- |
+| GET | `/agents` | | `{ items: [Agent] }` 구분(신입 → 경력), 유형, 유형 안의 순서대로 |
+| GET | `/agents/{id}` | | `Agent` |
+| POST | `/agents` | `{ track, applicantType, name, code, liveEnabled, copyFrom }` | `Agent`(사용 여부 N) |
+| PATCH | `/agents/{id}` | `{ name, code, liveEnabled, enabled }` 가운데 보낸 것만 | `Agent` |
+| DELETE | `/agents/{id}` | | `{ "ok": true }` |
+| GET | `/agents/{id}/question-types` | | `QuestionPrep` |
+| PUT | `/agents/{id}/question-ban` | `{ ban }` | `QuestionPrep` |
+| PUT | `/agents/{id}/question-setting` | `{ maxQuestions, maxFollowUps, personaId }` | `QuestionPrep` |
+| POST | `/agents/{id}/question-types` | `QuestionTypeInput` | `QuestionType`(우선순위 맨 아래) |
+| PUT | `/agents/{id}/question-types/{questionTypeId}` | `QuestionTypeInput` | `QuestionType` |
+| DELETE | `/agents/{id}/question-types/{questionTypeId}` | | `204` |
+| POST | `/agents/{id}/question-types/order` | `{ ids: [전체를 새 순서로] }` | `QuestionPrep` |
+| GET | `/agents/{id}/follow-up` | | `FollowUpSetting` |
+| GET | `/agents/{id}/follow-up/default` | | `{ prompt, count, usePersonaTone, ban }` |
+| PUT | `/agents/{id}/follow-up` | `{ prompt, count, usePersonaTone, ban }` | `FollowUpSetting` |
+| POST | `/agents/{id}/follow-up/test` | `{ answer, setting: { prompt, count, usePersonaTone, ban } }` | `{ items: ["꼬리 질문 글"] }` |
+| GET | `/agents/{id}/report` | | `ReportSetting` |
+| GET | `/agents/{id}/report/default` | | `{ items, include, prompt }` |
+| PUT | `/agents/{id}/report` | `{ items: [{ name, description }], include, prompt }` | `ReportSetting` |
+
+### 7.2 응답 모양
+
+```json
+// Agent
+{ "id": 9, "track": "EXPERIENCED", "applicantType": "CAREER", "interviewType": "PERSONALITY", "name": "인성 면접", "order": 1,
+  "liveEnabled": true, "enabled": true, "everUsed": true,
+  "questionTypes": [ { "id": 41, "name": "지원 동기와 기대", "enabled": true } ],
+  "maxQuestions": 5, "maxFollowUps": 2, "followUpCount": 2, "reportItemCount": 3,
+  "use": { "applicants": 0, "interviews": 0, "bank": 0, "any": false }, "last": false }
+
+// QuestionPrep
+{ "ban": "", "banAt": null, "banBy": null,
+  "items": [ QuestionType ],
+  "setting": { "maxQuestions": 5, "maxFollowUps": 2, "personaId": null, "personaOff": false, "savedAt": null, "savedBy": null },
+  "limits": { "maxQuestions": { "min": 1, "max": 10 }, "maxFollowUps": { "min": 0, "max": 4 } } }
+
+// QuestionType
+{ "id": 41, "name": "...", "description": "...", "criteria": "...", "conditionMode": "AND",
+  "conditions": [ { "source": "지원자 정보의 키", "fields": ["항목의 키"], "condition": "조건 글" } ],
+  "examples": "", "fallback": "", "ban": "", "enabled": true, "updatedAt": "2026-11-28T10:00:00+09:00", "updatedBy": "관리자 이름" }
+
+// FollowUpSetting
+{ "prompt": "...", "count": 2, "usePersonaTone": true, "ban": "", "updatedAt": null, "updatedBy": null }
+
+// ReportSetting
+{ "items": [ { "name": "직무 역량", "description": "..." } ],
+  "include": { "good": true, "bad": true, "quote": true, "unknown": false },
+  "prompt": "...", "updatedAt": null, "updatedBy": null }
+```
+
+- `Agent.interviewType` 은 면접 종류 코드, `name` 은 화면에 보이는 이름, `order` 는 유형 안의 순서다. `questionTypes` 는 우선순위 순이다.
+- `Agent.followUpCount` 는 면접 중 한 번에 추천하는 꼬리 질문 수(`FollowUpSetting.count`), `reportItemCount` 는 리포트 항목 수다.
+- `Agent.use` 는 이 면접 종류가 쓰인 곳이다: 이 면접 종류로 질문을 만든 지원자 수, 면접 일정 수, 질문 은행의 질문 수. **지금 백엔드는 모두 0 으로 준다**(지원자 · 면접 일정을 면접 종류에 잇는 저장과 질문 은행의 에이전트 연결이 아직 없다). `last` 는 유형의 마지막 면접 종류인가.
+- `QuestionPrep.items` 의 순서가 우선순위다. `limits` 는 화면이 질문 수의 범위를 읽는 곳이다(백엔드 설정 `app.agent-config.*`).
+- `setting.personaOff` 는 정해 둔 기본 페르소나가 지워졌거나 꺼져 있어 쓰이지 않는다는 뜻이고, 그때 `personaId` 는 `null` 이다.
+- 저장한 적 없는 꼬리 질문 추천 · 리포트 작성 설정은 기본값이고 `updatedAt` · `updatedBy` 가 `null` 이다. `.../default` 의 응답에는 그 두 값이 없다.
+- `updatedBy` · `banBy` · `savedBy` 는 저장한 사람의 이름이다.
+
+### 7.3 규칙과 오류
+
+**면접 종류 추가 (`POST /agents`)**
+
+- `copyFrom` 은 `{ agentId, parts }` 또는 `null`. `parts` 는 `"QUESTION"`(질문 유형 · 질문 생성 설정 · 공통 금지 질문), `"FOLLOW_UP"`, `"REPORT"` 가운데 고른 것이고, 보내지 않으면 셋 다다. 복사한 질문 유형(대상 조건 포함)과 설정은 새 `id` 를 받는다. 저장한 적 없는 설정을 복사하면 그 기본값이 복사된다.
+- `liveEnabled` 를 보내지 않으면 복사 원본의 값, 복사하지 않으면 `false`.
+- 신입의 코드는 시스템이 `KIND{id}` 로 붙인다(보낸 `code` 는 쓰지 않는다). 경력은 `code` 가 필수이고 대문자로 바꿔 저장한다.
+- 검사 순서와 오류:
+
+| 상태 | code | 메시지 |
+| --- | --- | --- |
+| 400 | `VALIDATION` | 구분과 유형을 확인해 주세요. |
+| 400 | `VALIDATION` | 면접 종류 코드를 적어 주세요. (경력인데 `code` 가 빔) |
+| 400 | `VALIDATION` | 면접 종류 이름을 적어 주세요. |
+| 400 | `VALIDATION` | 면접 종류 이름은 20자까지 쓸 수 있습니다. |
+| 409 | `AGENT_NAME_DUPLICATE` | 같은 유형에 같은 이름의 면접 종류가 있습니다. |
+| 400 | `VALIDATION` | 면접 종류 코드는 영문 대문자 · 숫자 · _ · - 로 30자까지 적어 주세요. |
+| 409 | `AGENT_CODE_DUPLICATE` | 같은 유형에 같은 코드의 면접 종류가 있습니다. |
+| 404 | `AGENT_NOT_FOUND` | 에이전트를 찾을 수 없습니다. (`copyFrom.agentId`) |
+| 400 | `COPY_TRACK_MISMATCH` | 신입과 경력은 참고하는 지원자 정보가 달라 서로 복사할 수 없습니다. |
+
+**고치기 (`PATCH /agents/{id}`)**
+
+- 보낸 것만 바꾼다. `enabled` 를 `true` 로 바꾸면 `everUsed` 가 `true` 가 되고, 다시 꺼도 `true` 로 남는다.
+- 이름 · 코드의 검사는 추가와 같다(자기 자신은 빼고 본다).
+- `400 VALIDATION` "신입의 면접 종류 코드는 시스템이 정합니다.", `409 AGENT_IN_USE` "이 면접 종류로 만든 질문이나 면접 일정이 있어 코드를 바꿀 수 없습니다."(쓰인 곳이 있는데 코드를 다른 값으로 바꿀 때).
+
+**지우기 (`DELETE /agents/{id}`)**
+
+- 면접 종류와 그 설정(질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성)을 함께 지운다.
+- `409 AGENT_LAST` "유형마다 면접 종류가 하나는 있어야 합니다.", `409 AGENT_IN_USE` "이 면접 종류로 만든 질문(n명) · 면접 일정(n건) · 질문 은행의 질문(n개)이 있어 지울 수 없습니다. 대신 사용 여부를 N으로 바꿔 주세요."(0 인 것은 빼고 적는다).
+
+**질문 준비**
+
+- `QuestionTypeInput`: `{ name, description, criteria, conditionMode, conditions: [{ source, fields, condition }], examples, fallback, ban, enabled }`. `conditionMode` 는 `"OR"` 이 아니면 `"AND"`, `enabled` 는 `false` 가 아니면 `true`.
+- 설정은 저장한 뒤에 만드는 질문부터 쓰인다. 이미 만든 질문은 바뀌지 않는다.
+
+| 상태 | code | 메시지 |
+| --- | --- | --- |
+| 400 | `VALIDATION` | 질문 유형 이름, 설명, 질문 생성 기준을 채워 주세요. |
+| 400 | `VALIDATION` | 대상 조건마다 지원자 정보, 항목, 조건을 채워 주세요. (조건이 없거나, 조건에 `source` · `fields` 하나 이상 · `condition` 이 빠짐) |
+| 409 | `QUESTION_TYPE_EXISTS` | 같은 이름의 질문 유형이 이미 있습니다. (같은 에이전트 안에서) |
+| 404 | `QUESTION_TYPE_NOT_FOUND` | 질문 유형을 찾을 수 없습니다. (다른 에이전트의 질문 유형도) |
+| 400 | `VALIDATION` | 질문 유형 순서를 다시 확인해 주세요. (`ids` 에 빠지거나 남는 id) |
+| 400 | `VALIDATION` | 질문은 1~10개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요. |
+| 400 | `PERSONA_NOT_AVAILABLE` | 쓸 수 없는 페르소나입니다. (없거나 꺼 둔 페르소나) |
+
+- 백엔드가 더한 검사(DB 칸의 길이): 질문 유형 이름 100자, 설명 1000자, 대상 조건의 지원자 정보 100자 · 조건 1000자, 한 조건의 항목 키를 쉼표로 이은 길이 1000자. 넘으면 `400 VALIDATION`. 항목 키에 쉼표가 있으면 대상 조건 오류로 답한다.
+
+**꼬리 질문 추천**
+
+- `PUT follow-up`: `prompt` 가 비면 `400 VALIDATION` "AI에게 주는 지침을 적어 주세요." `count` 는 1~3 으로 맞춘다(숫자가 아니거나 0 이면 1). `usePersonaTone` 은 `false` 가 아니면 `true`.
+- 기본값: 지침 "답변에서 구체적이지 않은 부분을 찾아 사실과 본인의 역할을 확인하는 질문을 만든다.", 2개, 페르소나의 말투 반영 켬, 금지 질문은 경력만 "전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다."
+- `POST follow-up/test`: 저장하기 전의 값(`setting`)으로 꼬리 질문을 만들어 본다. 저장하지 않는다. `setting.count` 는 1~3 으로 맞추고, 응답의 글은 그 수까지다.
+  - `409 LIVE_DISABLED` "면접 AI를 쓰지 않는 에이전트는 실시간 꼬리 질문이 없어 테스트할 수 없습니다.", `400 VALIDATION` "샘플 답변을 적어 주세요.", Agent 호출 실패는 `502`(`AGENT_UNAVAILABLE`, `MODEL_FAILED`).
+  - 글은 Agent 가 만든다: 백엔드 → Agent `POST /internal/v1/follow-ups/test` (`X-Internal-Key`). 지원자 정보는 보내지 않는다.
+
+```json
+// POST /internal/v1/follow-ups/test 요청
+{ "answer": "샘플 답변", "prompt": "지침", "count": 2, "ban": "", "track": "EXPERIENCED", "interviewTypeName": "직무 면접" }
+// 응답
+{ "items": ["꼬리 질문 글"] }
+```
+
+**리포트 작성**
+
+- `PUT report` 의 검사 순서:
+
+| 상태 | code | 메시지 |
+| --- | --- | --- |
+| 400 | `VALIDATION` | 리포트 항목의 이름을 채워 주세요. (항목이 없거나 이름이 빈 항목이 있음) |
+| 409 | `REPORT_ITEM_EXISTS` | 같은 이름의 리포트 항목이 있습니다. |
+| 400 | `VALIDATION` | 리포트 항목마다 정리할 내용을 하나 이상 골라 주세요. (`include` 가 모두 `false`) |
+| 400 | `VALIDATION` | 리포트 작성 지침을 적어 주세요. |
+
+- 저장하면 리포트 항목이 통째로 바뀐다. 순서가 리포트에 나오는 순서다. 백엔드가 더한 검사: 항목 이름 100자, 기준 1000자.
+- 기본값: `include` 는 `good` · `bad` · `quote` 켬, `unknown` 끔. 지침 "점수나 등급은 매기지 않는다. 리포트 항목마다 잘 드러난 부분과 미흡했던 부분을 서술하고 근거가 된 답변을 인용한다. 합격 여부 판단은 쓰지 않는다." 리포트 항목은 면접 종류 코드가 `JOB` 이면 직무 역량 · 문제 해결 · 협업과 소통, 그 밖의 경력은 협업과 소통 · 이직 동기 · 조직 적응, 그 밖의 신입은 협업과 소통 · 태도와 책임감 · 가치관.
+
+## 8. 사용자와 권한 · 내 메모 (제안. 새 목업 v2 기준, 세 레포 합의 전)
+
+아직 세 레포가 합의하지 않은 제안이다. 화면의 모의 서버(`interview-frontend` 의 `src/mocks/server.js`)와 같은 모양으로 백엔드(`user` · `memo` 패키지)에 먼저 만들었다. 합의하면서 바뀔 수 있다.
+
+- 경로의 기준은 `/api/v1`. 날짜는 `YYYY-MM-DD`, "오늘"은 서버의 업무 시간대(`app.time-zone`, 기본 Asia/Seoul)의 날짜다.
+- 역할은 둘이다: `ADMIN`(관리자), `INTERVIEWER`(면접위원). 한 사람은 역할을 하나만 가진다.
+
+### 8.1 경로
+
+| 메서드 | 경로 | 요청 | 응답 |
+| --- | --- | --- | --- |
+| GET | `/admin/users` | | `{ items: [User] }` 관리자 먼저, 그 안에서는 이름 순(한글). 읽기 전에 면접위원 권한을 다시 맞춘다. **ADMIN** |
+| GET | `/admin/users/lookup?employeeNo=` | | `{ employeeNo, name, department }` 인사 정보에서 찾은 한 사람. **ADMIN** |
+| POST | `/admin/users` | `{ employeeNo, role }` (`role` 은 `ADMIN` 만) | `User`. 관리자 추가. **ADMIN** |
+| PATCH | `/admin/users/{id}` | `{ role }` | `User`. 역할 바꾸기. **ADMIN** |
+| GET | `/interviews/{id}/my-memo` | | `{ memo, savedAt }` 저장한 적이 없으면 `{ "memo": "", "savedAt": null }` |
+| PUT | `/interviews/{id}/my-memo` | `{ memo }` | `{ memo, savedAt }` 저장한 값 |
+
+- `/admin/users…` 는 관리자가 아니면 `403 FORBIDDEN`.
+- 2.1 인증의 응답에 필드를 **더했다**(기존 필드는 그대로): 로그인 · 토큰 갱신 응답의 `user` 와 `GET /me` 에 `roleAt`, `roleBy`, `grant`.
+
+### 8.2 응답 모양
+
+```json
+// User (사용자 목록의 한 줄, 추가 · 역할 바꾸기의 응답)
+{
+  "id": 2, "employeeNo": "E1002", "name": "박준호", "department": "SW개발1팀", "role": "INTERVIEWER", "jobCodes": ["SW", "AI"],
+  "roleAt": "2026-11-27T10:00:00+09:00",   // 역할을 정한 때. 처음부터 있던 사용자는 null
+  "roleBy": "김서연",                        // 역할을 정한 사람의 이름. 없으면 null
+  "grant": Grant,                           // 면접위원 권한. 관리자는 null
+  "me": false                               // 지금 로그인한 본인인가. 목록 · 추가 · 역할 바꾸기의 응답에만 있다(로그인 응답과 /me 에는 없다)
+}
+
+// Grant (면접위원 권한)
+{
+  "newGradLast": "2026-12-01",      // 신입 면접 가운데 마지막 면접일. 없으면 null
+  "experiencedLast": "2026-12-03",  // 경력 면접 가운데 마지막 면접일. 없으면 null
+  "lastDate": "2026-12-03",         // 둘 가운데 늦은 날
+  "expiresOn": "2026-12-06",        // 만료일 = lastDate + 3일. 이날까지 쓸 수 있다
+  "sources": ["NEW_GRAD", "EXPERIENCED"],   // 권한을 받은 곳(마지막 면접일이 있는 구분)
+  "daysLeft": 8,                    // 오늘부터 만료일까지 남은 날. 만료일 당일이 0, 지났으면 음수
+  "state": "ACTIVE"
+}
+// 맡은 면접이 한 번도 없었던 면접위원
+{ "sources": [], "state": "NONE" }
+```
+
+| `state` | 뜻 |
+| --- | --- |
+| `ACTIVE` | 사용 중 |
+| `SOON` | 곧 만료. 만료일까지 3일 안(`0 <= daysLeft <= 3`) |
+| `REVOKED` | 회수됨. 만료일이 지남(`daysLeft < 0`) |
+| `NONE` | 맡은 면접 없음. 권한을 받은 적이 없다 |
+
+### 8.3 규칙과 오류
+
+**면접위원 권한**
+
+- 만료일 = 그 사람이 맡은 **마지막 면접일 + 3일**(신입 · 경력을 합쳐 가장 늦은 날). 만료일 당일까지 쓰고 그다음 날부터 `REVOKED` 다. 숫자는 백엔드 설정(`app.grant.days`, `app.grant.soon-days`)이다.
+- 권한은 사용자 목록을 읽을 때와 로그인(토큰 갱신 포함)할 때 면접 일정으로 다시 맞춰 저장한다. 일정이 바뀌면 만료일도 바뀐다(면접이 늘면 늘고 당겨지면 준다). 면접에서 모두 빠진 사람은 앞서 받은 만료일을 그대로 둔다.
+- 상태는 저장하지 않고 읽을 때 오늘 날짜로 계산한다.
+- 관리자는 이 규칙을 받지 않는다(`grant: null`). 면접위원을 관리자로 바꾸면 기한이 없어지고, 관리자를 면접위원으로 바꾸면 저장된 권한으로 다시 본다(받은 적이 없으면 `NONE`).
+- **지금 마지막 면접일을 읽는 곳**: 백엔드에 있는 면접(2.5)의 일정 시각(`scheduledAt`)과 배정된 면접위원이다. 구분은 면접의 `track`, 취소된(`CANCELED`) 면접과 일정이 없는 면접은 세지 않는다. 새 목업의 신입 평가위원조 · 경력 면접 일정은 아직 백엔드에 저장하지 않으므로, 생기면 읽는 곳을 더한다(`user.GrantSource`). 일정에만 있는 사람을 사용자로 저절로 더하는 것도 그때 만든다.
+
+**로그인 막기** (`POST /auth/dev-login`, `GET /auth/sso/login`, `POST /auth/refresh`. 면접위원만)
+
+| 상태 | code | 메시지 |
+| --- | --- | --- |
+| 403 | `GRANT_EXPIRED` | 면접위원 권한이 11.18 (수)에 끝났습니다. 관리자에게 문의해 주세요. (만료일을 `MM.DD (요일)` 로 적는다) |
+| 403 | `GRANT_NONE` | 맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다. |
+
+- 백엔드 설정 `app.grant.enforce-on-login=false` 로 끌 수 있다.
+
+**인사 정보 찾기 · 관리자 추가** (사번은 앞뒤 공백을 떼고 대문자로 본다. 검사 순서대로)
+
+| 상태 | code | 메시지 |
+| --- | --- | --- |
+| 409 | `USER_EXISTS` | 이미 등록된 사용자입니다. |
+| 404 | `HR_NOT_FOUND` | 인사 정보에서 찾을 수 없는 사번입니다. |
+| 400 | `ROLE_INVALID` | 면접위원은 면접 일정이 들어오면 저절로 추가됩니다. 여기서는 관리자만 추가합니다. (추가만. `role` 이 `ADMIN` 이 아님) |
+
+- 이름과 부서는 인사 정보에서 가져온다. 인사 정보 연동 방식은 정해지지 않았고, 지금은 지어낸 견본 네 명(`E1010`~`E1013`)만 찾는다(`app.hr.mode=fake`).
+- 추가한 사람의 `roleAt` · `roleBy` 는 지금 · 추가한 관리자의 이름이다.
+
+**역할 바꾸기** (검사 순서대로)
+
+| 상태 | code | 메시지 |
+| --- | --- | --- |
+| 404 | `USER_NOT_FOUND` | 사용자를 찾을 수 없습니다. |
+| 400 | `ROLE_INVALID` | 역할을 골라 주세요. (`ADMIN`, `INTERVIEWER` 가 아님) |
+| 409 | `SELF_ROLE` | 내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요. |
+| 409 | `LAST_ADMIN` | 관리자가 한 명은 있어야 합니다. (하나 남은 관리자를 면접위원으로 바꿀 때) |
+
+- 바꾸면 `roleAt` · `roleBy` 가 지금 · 바꾼 관리자의 이름이 된다. 바꾼 역할은 그 사용자가 다음에 토큰을 받을 때(로그인 · 토큰 갱신)부터 적용된다.
+
+**내 메모**
+
+- 면접 한 건에 면접위원마다 하나다. 적은 사람만 읽고 쓴다(다른 면접위원 · 관리자가 남의 메모를 읽는 경로는 없다).
+- 내가 배정된 면접이 아니면 `404 MY_INTERVIEW_NOT_FOUND` "내가 면접위원인 면접이 아닙니다." 없는 면접도, 배정되지 않은 관리자도 같다.
+- 4,000자까지다. 넘는 부분은 잘라서 저장한다(오류가 아니다. 백엔드 설정 `app.memo.max-length`). 앞뒤 공백은 떼지 않는다. `memo` 를 보내지 않으면 빈 메모로 저장한다.
+
+## 9. 기존 API에 더한 값 (제안. 새 목업 v2 기준, 세 레포 합의 전)
+
+- 새 목업 화면이 **이미 있는 API**에서 읽는 값 가운데 백엔드가 주지 않던 것을 더했다. 모두 **추가**다: 기존 필드 · 경로 · 열거형은 그대로이고, 새 값을 읽지 않는 쪽은 영향을 받지 않는다.
+- 예외는 9.2 하나다. 면접 시작(`POST /rooms/{id}/start`)에 오류가 하나 늘었다(설정으로 끌 수 있다).
+- 세 레포가 합의하면 해당 절(2.6 · 2.7 · 2.9 · 4.1 · 5)로 옮긴다.
+
+### 9.1 방을 끝낸 사람 `endedBy` (2.7 방)
+
+- `Room` 응답(`POST /interviews/{id}/room`, `GET /rooms/{id}`, `POST /rooms/{id}/start`, `POST /rooms/{id}/end`)에 `endedBy`: 면접을 끝낸 사용자의 이름. 끝나지 않았으면 `null`.
+- `POST /rooms/{id}/end` 를 부른 사용자를 저장한다. 이 값이 생기기 전에 끝난 방과 끝낸 사용자를 찾을 수 없는 방도 `null`.
+
+```json
+{ "id": 21, "interviewId": 301, "status": "ENDED", "createdAt": "...", "startedAt": "...", "endedAt": "...",
+  "endedBy": "가상이름", "lastSeq": 42, "refined": false }
+```
+
+### 9.2 면접일에만 시작 `INTERVIEW_NOT_TODAY` (2.7 방)
+
+`POST /rooms/{id}/start` 의 검사 순서:
+
+| 상태 | code | 메시지 |
+| --- | --- | --- |
+| 409 | `ROOM_ALREADY_LIVE` | 이미 진행 중인 방입니다. (기존) |
+| 409 | `ROOM_ALREADY_ENDED` | 이미 종료된 방입니다. (기존) |
+| 409 | `INTERVIEW_NOT_TODAY` | 면접일에만 면접을 시작할 수 있습니다. (추가) |
+
+- 면접일 = 그 면접의 일정(`scheduledAt`)의 날짜. 한국 시간의 오늘과 날짜만 견준다(시각은 보지 않는다).
+- 일정이 없는 면접(`scheduledAt: null`)은 면접일이 오늘이 아닌 것으로 본다(409).
+- 방을 만들고 읽는 것, 입장권, 종료는 날짜를 보지 않는다.
+- 백엔드 설정 `app.room.start-only-on-interview-day=false` 로 끌 수 있다(기본 `true`).
+
+### 9.3 꼬리 질문의 출처 `origin` (2.7 방, 5 Agent → 백엔드)
+
+- `FollowUp` 응답(`GET /rooms/{id}/follow-ups`)에 `origin`: `PREPARED`(질문을 만들 때 미리 붙여 둔 예상 꼬리 질문) | `ANSWER`(지원자의 답변을 듣고 만든 것).
+- Agent 가 저장을 부탁할 때(`POST /internal/v1/rooms/{roomId}/follow-ups`) 항목마다 `origin` 을 보낼 수 있다. 보내지 않으면 `ANSWER` 로 저장한다. 두 값이 아니면 400.
+- 이 값이 생기기 전에 저장된 꼬리 질문은 응답에서 `ANSWER` 로 준다.
+
+```json
+{ "basedOnSeq": 12, "items": [ { "clientId": "f-12-1", "text": "...", "rationale": "...", "origin": "PREPARED" } ] }
+```
+
+### 9.4 질문의 `fallback` · `expected` (2.6 질문, 4.1 사전 리포트)
+
+- `Question` 응답에 두 값을 더했다.
+  - `fallback`(boolean): 대체 질문인가. AI가 질문을 만들지 못해 질문 유형에 적어 둔 대체 질문을 넣은 것. 기본 `false`.
+  - `expected`(boolean): 예상 꼬리 질문인가. 질문을 만들 때 미리 붙여 둔 꼬리 질문(`source: FOLLOW_UP`, `category: "예상 꼬리질문"`)이면 `true`. 저장하지 않고 응답을 만들 때 계산한다.
+- Agent 의 사전 리포트 응답(4.1)의 `questions[]` 항목에 `fallback`(boolean)이 오면 그 질문에 저장한다. 없으면 `false`.
+- 면접 중에 채택한 꼬리 질문, 직접 더한 질문, 이 값이 생기기 전에 저장된 질문은 `fallback: false`.
+
+### 9.5 질문 은행과 에이전트 연결 `agentId` (2.9 질문 은행, 7 에이전트 관리)
+
+- 질문 은행의 질문에 `agentId`(에이전트 = 7장의 면접 종류의 `id`. 없으면 `null`)를 더했다. 응답에 함께 온다.
+- `GET /question-bank?agentId=`: 그 에이전트에 달린 질문만. 기존 `jobCode`, `category`, `q` 와 함께 쓸 수 있다.
+- `POST /question-bank` 에 `agentId` 를 **보내면** 아래 순서로 검사하고, `interviewType` 은 보낸 값이 아니라 그 에이전트의 면접 종류 코드로 채운다(코드가 `JOB` · `PERSONALITY` 가 아니면 `null`).
+
+| 상태 | code | 메시지 |
+| --- | --- | --- |
+| 400 | `BANK_AGENT` | 에이전트를 골라 주세요. (없는 에이전트) |
+| 400 | `BANK_AGENT_OFF` | 면접 AI를 쓰는 에이전트만 고를 수 있습니다. (사용 여부나 면접 AI 사용 여부가 꺼져 있음) |
+| 400 | `BANK_TEXT` | 질문을 적어 주세요. (`text` 가 비어 있음) |
+
+- `agentId` 를 **보내지 않으면** 예전 그대로다(보낸 `interviewType` 을 넣고, `text` 가 비면 400 `VALIDATION_FAILED`). 면접에서 쓴 질문을 담는 것(`POST /question-bank/from-question/{questionId}`)도 그대로이고 `agentId` 는 `null` 이다.
+- 에이전트의 `use.bank`(7.2)가 그 에이전트에 달린 질문 수가 된다. 질문이 달린 에이전트는 지우기(`DELETE /agents/{id}`)와 코드 바꾸기(`PATCH /agents/{id}` 의 `code`)가 409 `AGENT_IN_USE` 다. `use.applicants` · `use.interviews` 는 아직 0 이다.
+
+### 9.6 방 정보(context)의 꼬리 질문 설정 `followUp` (5 Agent → 백엔드)
+
+- `GET /internal/v1/rooms/{roomId}/context` 응답에 `followUp` 을 더했다: 그 면접에 맞는 에이전트(면접 종류)의 꼬리 질문 추천 설정(7장의 `GET /agents/{id}/follow-up`). 저장한 적이 없으면 그 기본값이다. 맞는 에이전트가 없으면 `null`.
+
+```json
+"followUp": { "prompt": "AI에게 주는 지침", "count": 2, "ban": "금지 질문" }
+```
+
+- 에이전트 찾기: 면접의 `track` + 지원자의 유형(`applicantType` 의 이름을 유형 코드로) + 면접의 종류(`interviewType` 의 이름을 면접 종류 코드로). 에이전트의 사용 여부 · 면접 AI 사용 여부는 여기서 보지 않는다.
+- `null` 이 되는 경우: 지원자의 유형을 모를 때(`applicantType: null`), 유형이 그 `track` 의 것이 아닐 때, 그 유형에 `JOB` · `PERSONALITY` 코드의 면접 종류가 없을 때.
+- 유형 코드 `CAREER_PHD`(기업경력+박사)는 지금의 `ApplicantType` 에 없어서 이 유형의 에이전트는 찾아지지 않는다.
+- 이 응답에 지원자의 이름 · 번호 등 블라인드 항목은 더하지 않았다.
+- 입장권의 `LIVE_DISABLED` 판단은 바꾸지 않았다. 지금처럼 백엔드 설정 `app.live.*`(구분별)로 정하고, 에이전트의 사용 여부 · 면접 AI 사용 여부는 보지 않는다.

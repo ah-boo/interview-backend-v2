@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.interview.common.ApiException;
+import com.interview.user.GrantService;
 import com.interview.user.UserDto;
 import com.interview.user.UserService;
 
@@ -24,6 +25,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final UserService userService;
+    private final GrantService grantService;
 
     @PostMapping("/auth/refresh")
     public TokenResponse refresh(@RequestBody Map<String, String> body) {
@@ -44,6 +46,7 @@ public class AuthController {
 
     @GetMapping("/me")
     public UserDto me(@AuthenticationPrincipal CurrentUser user) {
-        return UserDto.from(userService.get(user.getId()));
+        // 기존 필드에 roleAt, roleBy, grant(면접위원 권한. 저장된 값으로 본 오늘의 상태)를 더해 준다.
+        return grantService.view(userService.get(user.getId()));
     }
 }

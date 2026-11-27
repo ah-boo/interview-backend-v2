@@ -20,18 +20,21 @@ public final class RoomDtos {
         private final OffsetDateTime createdAt;
         private final OffsetDateTime startedAt;
         private final OffsetDateTime endedAt;
+        /** 면접을 끝낸 사용자의 이름. 끝나지 않았거나 끝낸 사람을 모르면 null. */
+        private final String endedBy;
         /** 저장된 전사의 마지막 seq (없으면 0). */
         private final int lastSeq;
         /** 사후 STT 보정본이 반영됐는지. */
         private final boolean refined;
 
-        public RoomDto(Room room, int lastSeq) {
+        public RoomDto(Room room, int lastSeq, String endedBy) {
             this.id = room.getId();
             this.interviewId = room.getInterviewId();
             this.status = room.getStatus();
             this.createdAt = Times.toOffset(room.getCreatedAt());
             this.startedAt = Times.toOffset(room.getStartedAt());
             this.endedAt = Times.toOffset(room.getEndedAt());
+            this.endedBy = endedBy;
             this.lastSeq = lastSeq;
             this.refined = room.getPostSttModel() != null;
         }
@@ -82,6 +85,8 @@ public final class RoomDtos {
         private final Integer basedOnSeq;
         private final String text;
         private final String rationale;
+        /** 꼬리 질문의 출처. 출처를 적기 전에 저장된 줄은 ANSWER 로 준다. */
+        private final FollowUpOrigin origin;
         private final boolean used;
         private final Long questionId;
         private final OffsetDateTime createdAt;
@@ -92,6 +97,7 @@ public final class RoomDtos {
             this.basedOnSeq = f.getBasedOnSeq();
             this.text = f.getText();
             this.rationale = f.getRationale();
+            this.origin = f.getOrigin() == null ? FollowUpOrigin.ANSWER : f.getOrigin();
             this.used = f.isUsed();
             this.questionId = f.getQuestionId();
             this.createdAt = Times.toOffset(f.getCreatedAt());

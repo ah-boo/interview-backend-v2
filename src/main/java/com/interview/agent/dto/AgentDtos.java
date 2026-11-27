@@ -106,6 +106,8 @@ public final class AgentDtos {
         private String intent;
         /** 예상 꼬리질문의 글(선택). 요청에 predictedFollowUps 를 보냈을 때 온다. */
         private List<String> followUps = new ArrayList<String>();
+        /** 대체 질문인가(선택). AI 가 만들지 못해 질문 유형의 대체 질문을 넣었을 때 true 로 온다. 없으면 false. */
+        private boolean fallback;
 
         public GeneratedQuestion(String source, String category, String text, String intent) {
             this.source = source;

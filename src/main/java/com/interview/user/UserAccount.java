@@ -1,5 +1,7 @@
 package com.interview.user;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,4 +57,26 @@ public class UserAccount {
 
     @Column(name = "IS_ACTIVE", nullable = false)
     private boolean active = true;
+
+    /** 역할을 정한 때. 시드처럼 처음부터 있던 사용자는 null. */
+    @Column(name = "ROLE_AT")
+    private LocalDateTime roleAt;
+
+    /** 역할을 정한 사람의 이름. */
+    @Column(name = "ROLE_BY", length = 100)
+    private String roleBy;
+
+    /**
+     * 면접위원 권한(GrantService.sync 가 채운다). 맡은 면접이 한 번도 없었으면 셋 다 null.
+     * 면접에서 빠진 사람은 앞서 받은 값을 그대로 둔다. 상태(사용 중 · 곧 만료 · 회수됨)는 저장하지 않고 읽을 때 날짜로 계산한다.
+     */
+    @Column(name = "GRANT_NEW_GRAD_LAST")
+    private LocalDate grantNewGradLast;
+
+    @Column(name = "GRANT_EXPERIENCED_LAST")
+    private LocalDate grantExperiencedLast;
+
+    /** 만료일 = 마지막 면접일 + app.grant.days. 이날까지 쓸 수 있다. */
+    @Column(name = "GRANT_EXPIRES_ON")
+    private LocalDate grantExpiresOn;
 }

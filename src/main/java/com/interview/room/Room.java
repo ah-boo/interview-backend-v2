@@ -47,6 +47,10 @@ public class Room {
     @Column(name = "ENDED_AT")
     private LocalDateTime endedAt;
 
+    /** 면접을 끝낸 사용자(user.UserAccount 의 id). 끝나지 않았거나 이 칸이 생기기 전에 끝난 방은 null. */
+    @Column(name = "ENDED_BY_USER_ID")
+    private Long endedByUserId;
+
     /** 사후 STT 보정본을 만든 모델. 보정본이 오기 전에는 null. */
     @Column(name = "POST_STT_MODEL", length = 100)
     private String postSttModel;

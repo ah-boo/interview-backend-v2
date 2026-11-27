@@ -13,6 +13,7 @@ import javax.persistence.Index;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -63,6 +64,23 @@ public class Question {
     @Column(name = "PARENT_QUESTION_ID")
     private Long parentQuestionId;
 
+    /**
+     * 대체 질문인가: AI 가 질문을 만들지 못해 질문 유형에 적어 둔 대체 질문을 넣은 것.
+     * 이 칸이 생기기 전에 저장된 줄은 null 이고 false 로 본다.
+     */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @Column(name = "IS_FALLBACK")
+    private Boolean fallback;
+
     @Column(name = "CREATED_AT", nullable = false)
     private LocalDateTime createdAt;
+
+    public boolean isFallback() {
+        return Boolean.TRUE.equals(fallback);
+    }
+
+    public void setFallback(boolean fallback) {
+        this.fallback = Boolean.valueOf(fallback);
+    }
 }

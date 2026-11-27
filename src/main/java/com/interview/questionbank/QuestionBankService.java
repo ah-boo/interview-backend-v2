@@ -1,13 +1,17 @@
 package com.interview.questionbank;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.persistence.criteria.Predicate;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,8 +36,9 @@ public class QuestionBankService {
     private final QuestionService questionService;
     private final InterviewAccess interviewAccess;
     private final CandidateService candidateService;
+    private final BankAgentSource agentSource;
 
-    public List<QuestionBankItem> search(final String jobCode, final String category, final String q) {
+    public List<QuestionBankItem> search(final String jobCode, final String category, final String q, final Long agentId) {
         Specification<QuestionBankItem> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<Predicate>();
             if (!isBlank(jobCode)) {
@@ -41,6 +46,9 @@ public class QuestionBankService {
             }
             if (!isBlank(category)) {
                 predicates.add(cb.equal(root.get("category"), category.trim()));
+            }
+            if (agentId != null) {
+                predicates.add(cb.equal(root.get("agentId"), agentId));
             }
             if (!isBlank(q)) {
                 predicates.add(cb.like(root.<String>get("text"), "%" + q.trim() + "%"));
@@ -55,11 +63,50 @@ public class QuestionBankService {
         return repository.findUsable(jobCode, type, PageRequest.of(0, limit));
     }
 
+    /** 그 에이전트(면접 종류)에 달린 질문 수. agentconfig 가 면접 종류가 쓰인 곳을 셀 때 부른다. */
+    public long countOfAgent(Long agentId) {
+        return repository.countByAgentId(agentId);
+    }
+
+    /** 에이전트 id → 달린 질문 수. 질문이 없는 에이전트는 들어 있지 않다. */
+    public Map<Long, Long> countsByAgent() {
+        Map<Long, Long> counts = new HashMap<Long, Long>();
+        for (Object[] row : repository.countGroupedByAgent()) {
+            counts.put((Long) row[0], (Long) row[1]);
+        }
+        return counts;
+    }
+
+    /**
+     * 질문 추가. agentId 를 보내면 그 에이전트에 달고 면접 유형을 그 에이전트의 면접 종류 코드로 채운다
+     * (코드가 JOB · PERSONALITY 가 아니면 null). 검사 순서: 없는 에이전트 → 꺼진 에이전트 → 빈 질문.
+     * agentId 를 보내지 않으면 예전 그대로다(보낸 interviewType 을 그대로 넣는다).
+     */
     @Transactional
     public QuestionBankItem add(QuestionBankDto request) {
         QuestionBankItem item = new QuestionBankItem();
+        if (request.getAgentId() != null) {
+            BankAgent agent = agentSource.find(request.getAgentId());
+            if (agent == null) {
+                throw ApiException.badRequest("BANK_AGENT", "에이전트를 골라 주세요.");
+            }
+            if (!agent.isUsable()) {
+                throw ApiException.badRequest("BANK_AGENT_OFF", "면접 AI를 쓰는 에이전트만 고를 수 있습니다.");
+            }
+            if (isBlank(request.getText())) {
+                throw ApiException.badRequest("BANK_TEXT", "질문을 적어 주세요.");
+            }
+            item.setAgentId(agent.getId());
+            item.setInterviewType(interviewTypeOf(agent.getCode()));
+        } else {
+            if (isBlank(request.getText())) {
+                // 예전에 @NotBlank 가 주던 응답과 같은 모양으로 답한다.
+                throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "입력값이 올바르지 않습니다.",
+                        Collections.<String, Object>singletonMap("text", "질문 내용은 필수입니다."));
+            }
+            item.setInterviewType(request.getInterviewType());
+        }
         item.setJobCode(isBlank(request.getJobCode()) ? null : request.getJobCode().trim());
-        item.setInterviewType(request.getInterviewType());
         item.setCategory(isBlank(request.getCategory()) ? null : request.getCategory().trim());
         item.setText(request.getText().trim());
         item.setSampleAnswer(request.getSampleAnswer());
@@ -101,6 +148,16 @@ public class QuestionBankService {
             throw ApiException.notFound("QUESTION_BANK_NOT_FOUND", "질문을 찾을 수 없습니다.");
         }
         repository.deleteById(id);
+    }
+
+    /** 면접 종류 코드가 면접 유형(JOB, PERSONALITY)의 이름이면 그 값, 아니면 null. */
+    private static InterviewType interviewTypeOf(String code) {
+        for (InterviewType type : InterviewType.values()) {
+            if (type.name().equals(code)) {
+                return type;
+            }
+        }
+        return null;
     }
 
     private static boolean isBlank(String s) {

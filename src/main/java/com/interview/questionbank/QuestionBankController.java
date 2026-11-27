@@ -32,9 +32,10 @@ public class QuestionBankController {
 
     @GetMapping
     public ListResponse<QuestionBankDto> search(@RequestParam(required = false) String jobCode,
-            @RequestParam(required = false) String category, @RequestParam(required = false) String q) {
+            @RequestParam(required = false) String category, @RequestParam(required = false) String q,
+            @RequestParam(required = false) Long agentId) {
         List<QuestionBankDto> items = new ArrayList<QuestionBankDto>();
-        for (QuestionBankItem item : service.search(jobCode, category, q)) {
+        for (QuestionBankItem item : service.search(jobCode, category, q, agentId)) {
             items.add(QuestionBankDto.from(item));
         }
         return ListResponse.of(items);

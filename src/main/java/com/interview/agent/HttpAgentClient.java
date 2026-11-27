@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -23,6 +24,7 @@ import org.springframework.web.client.RestTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interview.agent.dto.AgentDtos;
+import com.interview.agent.dto.FollowUpTestDtos;
 import com.interview.auth.AppSecurityProperties;
 import com.interview.internal.InternalKeyFilter;
 
@@ -42,6 +44,10 @@ public class HttpAgentClient implements AgentClient {
     private final Object healthLock = new Object();
     private volatile long healthCheckedAt;
     private volatile AgentDtos.Health lastHealth = new AgentDtos.Health("DOWN", null, null);
+
+    /** 꼬리 질문 테스트의 제한 시간(초). 화면에서 기다리는 호출이라 짧게 둔다. 설정의 주인은 agentconfig/AgentConfigProperties 다. */
+    @Value("${app.agent-config.follow-up-test-timeout-seconds:30}")
+    private int followUpTestTimeoutSeconds = 30;
 
     public HttpAgentClient(AgentProperties props, AppSecurityProperties securityProps, ObjectMapper objectMapper) {
         this.props = props;
@@ -129,6 +135,11 @@ public class HttpAgentClient implements AgentClient {
         } catch (RestClientException e) {
             throw new AgentException(AgentException.AGENT_UNAVAILABLE, "Agent 통계를 읽을 수 없습니다.", e);
         }
+    }
+
+    @Override
+    public FollowUpTestDtos.Response followUpTest(FollowUpTestDtos.Request request) {
+        return post("/internal/v1/follow-ups/test", request, FollowUpTestDtos.Response.class, followUpTestTimeoutSeconds);
     }
 
     private <T> T post(String path, Object body, Class<T> responseType, int readTimeoutSeconds) {

@@ -22,6 +22,8 @@ import com.interview.job.JobType;
 import com.interview.question.Question;
 import com.interview.question.QuestionService;
 import com.interview.question.QuestionSource;
+import com.interview.user.UserAccount;
+import com.interview.user.UserService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -41,6 +43,8 @@ public class RoomService {
     private final AiJobService jobService;
     private final EvaluationService evaluationService;
     private final LiveProperties liveProps;
+    private final RoomProperties roomProps;
+    private final UserService userService;
 
     /** 방 만들기. 이미 있으면 그 방을 돌려준다. */
     @Transactional
@@ -65,7 +69,11 @@ public class RoomService {
         return toDto(requireRoom(roomId));
     }
 
-    /** CREATED → LIVE, 면접 IN_PROGRESS. */
+    /**
+     * CREATED → LIVE, 면접 IN_PROGRESS.
+     * 면접일(면접의 일정 날짜, 한국 시간)에만 시작할 수 있다(app.room.start-only-on-interview-day). 날짜만 보고 시각은 보지 않는다.
+     * 일정이 없는 면접은 면접일이 오늘이 아닌 것으로 본다.
+     */
     @Transactional
     public RoomDtos.RoomDto start(Long roomId, CurrentUser user) {
         Room room = requireRoom(roomId);
@@ -75,6 +83,10 @@ public class RoomService {
         }
         if (room.getStatus() == RoomStatus.ENDED) {
             throw ApiException.conflict("ROOM_ALREADY_ENDED", "이미 종료된 방입니다.");
+        }
+        if (roomProps.isStartOnlyOnInterviewDay() && (interview.getScheduledAt() == null
+                || !interview.getScheduledAt().toLocalDate().equals(Times.today()))) {
+            throw ApiException.conflict("INTERVIEW_NOT_TODAY", "면접일에만 면접을 시작할 수 있습니다.");
         }
         room.setStatus(RoomStatus.LIVE);
         room.setStartedAt(Times.now());
@@ -99,6 +111,7 @@ public class RoomService {
         }
         room.setStatus(RoomStatus.ENDED);
         room.setEndedAt(Times.now());
+        room.setEndedByUserId(user.getId());
         interview.setStatus(InterviewStatus.EVALUATING);
         // 면접 중에 이미 모두 평가를 제출했다면 바로 DONE 이 된다.
         evaluationService.completeIfAllSubmitted(interview.getId());
@@ -192,6 +205,7 @@ public class RoomService {
             f.setClientId(in.getClientId());
             f.setText(cut(in.getText(), 1000));
             f.setRationale(in.getRationale() == null ? null : cut(in.getRationale(), 1000));
+            f.setOrigin(in.getOrigin() == null ? FollowUpOrigin.ANSWER : in.getOrigin());
             f.setCreatedAt(Times.now());
             followUpRepository.save(f);
         }
@@ -221,7 +235,17 @@ public class RoomService {
     }
 
     private RoomDtos.RoomDto toDto(Room room) {
-        return new RoomDtos.RoomDto(room, transcriptService.lastSeq(room.getId()));
+        return new RoomDtos.RoomDto(room, transcriptService.lastSeq(room.getId()), endedByName(room));
+    }
+
+    /** 면접을 끝낸 사용자의 이름. 끝나지 않았거나 끝낸 사람을 모르면 null. */
+    private String endedByName(Room room) {
+        if (room.getStatus() != RoomStatus.ENDED || room.getEndedByUserId() == null) {
+            return null;
+        }
+        UserAccount endedBy = userService.mapByIds(java.util.Collections.singletonList(room.getEndedByUserId()))
+                .get(room.getEndedByUserId());
+        return endedBy == null ? null : endedBy.getName();
     }
 
     private static String cut(String s, int max) {
@@ -236,5 +260,7 @@ public class RoomService {
         @javax.validation.constraints.NotBlank
         private String text;
         private String rationale;
+        /** 꼬리 질문의 출처(선택). 보내지 않으면 ANSWER 로 저장한다. */
+        private FollowUpOrigin origin;
     }
 }

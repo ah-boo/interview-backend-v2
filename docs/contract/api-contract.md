@@ -1300,3 +1300,30 @@
 | 409 | `REGEN_LOCKED` | (경력) 면접이 시작된 뒤에는 질문을 바꿀 수 없다 |
 | 409 | `REGEN_NO_AGENT` | 면접 종류가 없거나 꺼져 있다. 신입은 코드가 `JOB` · `PERSONALITY` 가 아니거나 지원자 정보(기본사항)가 없을 때도 |
 | 502 | `REGEN_FAILED` | Agent 가 질문을 만들지 못했다 |
+
+## 13. 시스템 관리 > AI 모델, 보기 전용 (제안. 새 목업 v2 기준, 세 레포 합의 전)
+
+역할마다 지금 쓰는 모델을 보여 주기만 한다. 모델은 Agent 의 설정(`config/providers.yaml`)으로 정해지고, 화면에서 바꾸는 기능은 없다. 백엔드는 저장하는 것 없이 Agent `/health` 의 `models` 를 옮긴다.
+
+| 메서드 | 경로 | 응답 |
+| --- | --- | --- |
+| GET | `/admin/models` | 아래 모양. **ADMIN** |
+
+```json
+{ "checkedAt": "2026-11-28T14:00:00+09:00", "agentStatus": "OK",
+  "items": [ { "role": "llm.fast", "kind": "LLM", "model": "fake-llm", "impl": "fake", "fake": true, "status": "OK" } ] }
+```
+
+- `agentStatus`: `ServiceStatus`. Agent 에 닿지 못하면 `DOWN` 이고 `items` 는 비어 있다. Agent 가 `models` 를 주지 않아도 `items` 는 비어 있다.
+- `items[].role`: `llm.fast`(면접 중: 다듬기 · 화자 판정 · 꼬리 질문), `llm.quality`(면접 전후: 사전 리포트와 질문 · 리포트), `stt.live`(면접 중 받아 적기), `stt.post`(면접 뒤 전체 다시 받아 적기).
+- `items[].kind`: `LLM` | `STT`. `role` 이 `stt.` 로 시작하면 `STT`.
+- `items[].model`, `impl`: Agent 설정의 모델 이름과 구현 이름. `fake` 는 `impl` 이 `fake` 일 때 `true`(가짜 모델).
+- `items[].status`: `ServiceStatus`. 2.13 과 같은 규칙이다(`LLM` 은 `llmStatus`, `STT` 는 `sttStatus`, 그 값이 없으면 Agent 의 상태).
+- 모델의 주소, 키, 옵션은 주지 않는다.
+
+Agent `/health` 응답에 더한 값(4장):
+
+```json
+{ "status": "UP", "llm": "fake", "stt": "fake",
+  "models": [ { "role": "llm.fast", "impl": "fake", "model": "fake-llm" } ] }
+```

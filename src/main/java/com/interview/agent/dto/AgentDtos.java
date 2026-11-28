@@ -128,10 +128,28 @@ public final class AgentDtos {
         /** 선택 항목(ServiceStatus 값: OK | DEGRADED | DOWN). Agent 가 주지 않으면 null. */
         private String llmStatus;
         private String sttStatus;
+        /** 역할마다 지금 쓰는 모델(제안. API 명세 13장). Agent 가 주지 않으면 빈 목록. */
+        private List<HealthModel> models = new ArrayList<HealthModel>();
+
+        public Health(String status, String llmStatus, String sttStatus) {
+            this.status = status;
+            this.llmStatus = llmStatus;
+            this.sttStatus = sttStatus;
+        }
 
         public boolean isUp() {
             return "UP".equalsIgnoreCase(status);
         }
+    }
+
+    /** /health 의 models 한 줄. role: llm.fast | llm.quality | stt.live | stt.post */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class HealthModel {
+        private String role;
+        private String impl;
+        private String model;
     }
 
     // ---- 4.2 evaluations ----

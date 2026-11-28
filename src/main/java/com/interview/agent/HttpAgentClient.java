@@ -80,6 +80,12 @@ public class HttpAgentClient implements AgentClient {
                 boolean up = body != null && "UP".equalsIgnoreCase(body.path("status").asText());
                 result = new AgentDtos.Health(up ? "UP" : "DOWN", textOrNull(body, "llmStatus"),
                         textOrNull(body, "sttStatus"));
+                if (up && body.path("models").isArray()) {
+                    for (JsonNode m : body.path("models")) {
+                        result.getModels().add(new AgentDtos.HealthModel(m.path("role").asText(""),
+                                m.path("impl").asText(""), m.path("model").asText("")));
+                    }
+                }
             } catch (RestClientException e) {
                 result = new AgentDtos.Health("DOWN", null, null);
             }

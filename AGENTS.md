@@ -43,7 +43,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `agent` | Agent 클라이언트(`AgentClient`: HTTP, Fake) |
 | `dashboard` `seed` | 집계 / local 시드 |
 | `adminstats` | 관리자 집계(운영 현황판, AI 품질, 면접관 편차). 읽기 전용. 다른 기능의 repository 집계 쿼리를 읽어 조립한다 |
-| `systemstatus` | 시스템 상태(서비스 연결, AI 작업 대기, 일별 면접 방 수). 읽기 전용. `job`·`room` 의 집계 쿼리와 `AgentClient.health()` 를 읽어 조립한다 |
+| `systemstatus` | 시스템 상태(서비스 연결, AI 작업 대기, 일별 면접 방 수)와 AI 모델 보기(`/admin/models`, Agent `/health` 의 `models` 를 옮긴다). 읽기 전용. `job`·`room` 의 집계 쿼리와 `AgentClient.health()` 를 읽어 조립한다 |
 | `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |
 | `memo` | 면접 방의 내 메모(면접위원마다 따로 저장하고 적은 사람만 본다) |
 | `newgrad` | 관리자 > 신입: 지원자 정보 파일 8종과 면접 일정 파일 2종(줄을 JSON 으로 저장), 평가위원조 계산과 고치기, 지원자 × 면접 종류의 질문 생성 결과(기존 면접 · 브리핑 · 질문에서 계산). 관리자 전용 |

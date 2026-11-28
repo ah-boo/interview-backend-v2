@@ -96,13 +96,13 @@ public class SystemStatusService {
         ServiceStatus llm = health.isUp() ? ServiceStatus.parse(health.getLlmStatus(), agent) : ServiceStatus.DOWN;
 
         List<SystemStatusDtos.ServiceItem> services = result.getServices();
-        services.add(new SystemStatusDtos.ServiceItem("BACKEND", "백엔드", "면접 기록과 평가 저장", ServiceStatus.OK, ""));
+        services.add(new SystemStatusDtos.ServiceItem("BACKEND", "백엔드", "면접 기록 저장", ServiceStatus.OK, ""));
         services.add(new SystemStatusDtos.ServiceItem("DB", "DB", "면접 데이터 저장소", dbOk ? ServiceStatus.OK : ServiceStatus.DOWN,
                 dbOk ? "" : "DB 를 읽을 수 없습니다."));
         services.add(new SystemStatusDtos.ServiceItem("AGENT", "Agent", "면접 방 실시간 처리", agent,
                 agent == ServiceStatus.OK ? "" : "Agent 에 연결할 수 없습니다."));
         services.add(new SystemStatusDtos.ServiceItem("STT", "음성 인식", "면접 중의 말을 글로 옮김", stt, note(stt, agent, "음성 인식")));
-        services.add(new SystemStatusDtos.ServiceItem("LLM", "LLM", "질문 · 꼬리질문 · 보고서", llm, note(llm, agent, "LLM")));
+        services.add(new SystemStatusDtos.ServiceItem("LLM", "LLM", "질문 · 꼬리 질문 · 리포트", llm, note(llm, agent, "LLM")));
         return result;
     }
 
@@ -167,7 +167,7 @@ public class SystemStatusService {
         case AI_EVALUATION:
             return "AI 참고 평가";
         default:
-            return "면접 보고서 초안";
+            return "AI 리포트 만들기";
         }
     }
 
@@ -178,7 +178,7 @@ public class SystemStatusService {
         case AI_EVALUATION:
             return "AI 참고 평가";
         default:
-            return "면접 보고서";
+            return "AI 리포트";
         }
     }
 }

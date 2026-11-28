@@ -91,7 +91,7 @@ class SystemStatusTest extends ApiTestSupport {
         Map<String, JsonNode> queue = byKey(body.get("queue"));
         assertThat(queue.keySet()).containsExactlyInAnyOrder("BRIEFING", "AI_EVALUATION", "REPORT");
         assertThat(queue.get("BRIEFING").get("label").asText()).isEqualTo("사전 리포트와 질문");
-        assertThat(queue.get("REPORT").get("label").asText()).isEqualTo("면접 보고서");
+        assertThat(queue.get("REPORT").get("label").asText()).isEqualTo("AI 리포트");
         assertThat(queue.get("AI_EVALUATION").get("label").asText()).isEqualTo("AI 참고 평가");
         assertThat(queue.get("AI_EVALUATION").get("waiting").asInt()).isGreaterThanOrEqualTo(1);
         assertThat(queue.get("AI_EVALUATION").get("running").asInt()).isGreaterThanOrEqualTo(1);

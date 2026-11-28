@@ -13,3 +13,15 @@ app:
   seed:
     enabled: true
     shift-dates-to-today: false
+  new-grad:
+    seed:
+      # 테스트는 필요한 파일을 그 테스트 안에서 올린다
+      enabled: false
+  experienced:
+    # 테스트는 필요할 때 그 테스트 안에서 가져온다. 추출은 그 자리에서 돌려 결과를 바로 본다
+    seed:
+      enabled: false
+    extract-async: false
+    fake:
+      # 다른 테스트가 쓰는 시드 면접위원(E1002 ~ E1004)의 면접과 권한을 건드리지 않는다
+      demo-interviewers: false

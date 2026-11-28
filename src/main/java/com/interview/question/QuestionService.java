@@ -30,6 +30,22 @@ public class QuestionService {
         return questionRepository.findByInterviewIdOrderByOrderNoAscIdAsc(interviewId);
     }
 
+    /**
+     * 면접마다 브리핑이 만든 질문(JD · RESUME · BANK, 숨기지 않은 것)의 수: 면접 id → [전체 수, 그 가운데 대체 질문 수].
+     * 질문이 없는 면접은 들어 있지 않다. 여러 면접의 질문 생성 결과를 한꺼번에 볼 때 쓴다.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, long[]> generatedCounts(java.util.Collection<Long> interviewIds) {
+        java.util.Map<Long, long[]> result = new java.util.HashMap<Long, long[]>();
+        java.util.List<QuestionSource> sources = java.util.Arrays.asList(QuestionSource.JD, QuestionSource.RESUME, QuestionSource.BANK);
+        for (List<Long> chunk : com.interview.common.Chunks.of(interviewIds)) {
+            for (Object[] row : questionRepository.countGeneratedByInterview(chunk, sources)) {
+                result.put((Long) row[0], new long[] { ((Number) row[1]).longValue(), row[2] == null ? 0L : ((Number) row[2]).longValue() });
+            }
+        }
+        return result;
+    }
+
     public Question get(Long questionId) {
         return questionRepository.findById(questionId)
                 .orElseThrow(() -> ApiException.notFound("QUESTION_NOT_FOUND", "질문을 찾을 수 없습니다."));

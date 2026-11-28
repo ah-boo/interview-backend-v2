@@ -10,6 +10,12 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     List<Question> findByInterviewIdOrderByOrderNoAscIdAsc(Long interviewId);
 
+    /** 면접마다 주어진 출처의 숨기지 않은 질문 수: [면접 id, 전체 수, 대체 질문 수]. 질문이 없는 면접은 행이 없다. */
+    @Query("select q.interviewId, count(q), sum(case when q.fallback = true then 1 else 0 end) from Question q "
+            + "where q.hidden = false and q.source in :sources and q.interviewId in :ids group by q.interviewId")
+    List<Object[]> countGeneratedByInterview(@Param("ids") java.util.Collection<Long> interviewIds,
+            @Param("sources") java.util.Collection<QuestionSource> sources);
+
     /** 채용 전체의 준비된 질문(주어진 출처, 숨기지 않은 것) 집계: [전체 수, 물은 수] 한 행. */
     @Query("select count(q), sum(case when q.asked = true then 1 else 0 end) from Question q "
             + "where q.hidden = false and q.source in :sources and q.interviewId in (select i.id from Interview i where i.recruitmentId = :rid)")

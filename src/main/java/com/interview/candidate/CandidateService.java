@@ -38,6 +38,20 @@ public class CandidateService {
                 .orElseThrow(() -> ApiException.notFound("CANDIDATE_NOT_FOUND", "면접자를 찾을 수 없습니다."));
     }
 
+    /** 한 채용의 면접자 전부(수험번호 순). 다른 기능이 한꺼번에 읽을 때 쓴다(신입 지원자 파일). */
+    public List<Candidate> listOfRecruitment(Long recruitmentId) {
+        return candidateRepository.findByRecruitmentIdOrderByApplicantNoAsc(recruitmentId);
+    }
+
+    /**
+     * 다른 입력 경로(신입 지원자 파일)가 만든 면접자를 저장한다. 블라인드 항목의 값은 부르는 쪽이 이미 버린 상태여야 한다.
+     * 직무 코드가 채용에 등록돼 있는지는 보지 않는다(엑셀 업로드의 검증은 candidate.imports 가 한다).
+     */
+    @Transactional
+    public Candidate saveImported(Candidate candidate) {
+        return candidateRepository.save(candidate);
+    }
+
     /**
      * 면접자 목록. status 와 type 은 "지금 차수" 면접의 상태·종류로, applicantType 은 면접자 유형으로 거른다.
      * 지금 차수는 DB 컬럼이 아니라 계산값이라, 채용 한 건의 면접자를 모두 읽은 뒤 메모리에서 거르고 자른다

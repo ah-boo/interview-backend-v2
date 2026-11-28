@@ -229,6 +229,16 @@ public class RoomService {
         }
     }
 
+    /** 여러 면접의 방을 한꺼번에 읽는다(방이 없는 면접은 빠진다). 다른 기능이 면접의 시작 · 종료를 모아 볼 때 쓴다. */
+    @Transactional(readOnly = true)
+    public List<Room> findByInterviewIds(java.util.Collection<Long> interviewIds) {
+        List<Room> out = new java.util.ArrayList<Room>();
+        for (List<Long> chunk : com.interview.common.Chunks.of(interviewIds)) {
+            out.addAll(roomRepository.findByInterviewIdIn(chunk));
+        }
+        return out;
+    }
+
     public Room requireRoom(Long roomId) {
         return roomRepository.findById(roomId)
                 .orElseThrow(() -> ApiException.notFound("ROOM_NOT_FOUND", "방을 찾을 수 없습니다."));

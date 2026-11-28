@@ -1,0 +1,92 @@
+package com.interview.experienced;
+
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.auth.CurrentUser;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 관리자 > 경력(API 명세의 "관리자 경력" 장). 모두 ADMIN 전용이다.
+ * 지원자 정보 가져오기 · 지원자와 질문 · 첨부파일 추출 · 면접 일정 · 면접 평가(AI 리포트).
+ */
+@RestController
+@RequestMapping("/api/v1/experienced")
+@PreAuthorize("hasRole('ADMIN')")
+@RequiredArgsConstructor
+public class ExperiencedController {
+
+    private final ExperiencedSyncService syncService;
+    private final ExperiencedApplicantService applicantService;
+    private final ExperiencedScheduleService scheduleService;
+
+    @GetMapping("/applicant-sync")
+    public ObjectNode applicantSync() {
+        return syncService.view();
+    }
+
+    @PostMapping("/applicant-sync")
+    public ObjectNode runApplicantSync(@AuthenticationPrincipal CurrentUser user) {
+        return syncService.sync(user.getName());
+    }
+
+    @GetMapping("/applicants")
+    public ObjectNode applicants(@RequestParam(required = false) String q, @RequestParam(required = false) String applicantType,
+            @RequestParam(required = false) String questionState, @RequestParam(required = false) String needsCheck,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return applicantService.list(q, applicantType, questionState, needsCheck, page, size);
+    }
+
+    @GetMapping("/applicants/{applicantId}")
+    public ObjectNode applicant(@PathVariable String applicantId) {
+        return applicantService.detail(applicantId);
+    }
+
+    @PostMapping("/applicants/{applicantId}/questions/regenerate")
+    public ObjectNode regenerate(@PathVariable String applicantId, @RequestBody(required = false) JsonNode body,
+            @AuthenticationPrincipal CurrentUser user) {
+        return applicantService.regenerate(applicantId, body, user);
+    }
+
+    @PostMapping("/questions/regenerate-check")
+    public ObjectNode regenerateCheck(@AuthenticationPrincipal CurrentUser user) {
+        return applicantService.regenerateCheck(user);
+    }
+
+    @PostMapping("/applicants/{applicantId}/attachments/re-extract")
+    public ObjectNode reextract(@PathVariable String applicantId, @RequestBody(required = false) JsonNode body,
+            @AuthenticationPrincipal CurrentUser user) {
+        return applicantService.reextract(applicantId, body, user);
+    }
+
+    @PostMapping("/attachments/re-extract-check")
+    public ObjectNode reextractCheck(@AuthenticationPrincipal CurrentUser user) {
+        return applicantService.reextractCheck(user);
+    }
+
+    @GetMapping("/schedule")
+    public ObjectNode schedule(@RequestParam(required = false) String q, @RequestParam(required = false) String date) {
+        return scheduleService.schedule(q, date);
+    }
+
+    @GetMapping("/reports")
+    public ObjectNode reports(@RequestParam(required = false) String q, @RequestParam(required = false) String state,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return scheduleService.reports(q, state, page, size);
+    }
+
+    @GetMapping("/reports/{interviewId}")
+    public ObjectNode report(@PathVariable String interviewId) {
+        return scheduleService.report(interviewId);
+    }
+}

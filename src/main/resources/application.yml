@@ -131,6 +131,56 @@ app:
   room:
     start-only-on-interview-day: true
 
+  # 관리자 > 신입: 지원자 정보 파일 8종과 면접 일정 파일 2종(newgrad 패키지)
+  new-grad:
+    # 올린 지원자를 넣을 채용의 id. 비우면 recruitment-title 로 찾고, 없으면 그 이름으로 만든다
+    recruitment-id:
+    recruitment-title: 신입 지원자(파일 등록)
+    # 엑셀의 열 이름 ↔ 행의 키, 블라인드 열. 고객 양식이 정해지면 이 파일을 고친다(file:/경로 로 바꿀 수 있다)
+    columns-location: classpath:newgrad-columns.yml
+    max-rows: 20000
+    # 지원자 파일을 올릴 때마다 아직 만든 적이 없는 질문 만들기를 접수한다. false 면 화면의 "다시 만들기"로 만든다
+    generate-on-upload: false
+    # 조에 넣을 면접위원 · 지원자 찾기의 결과 수
+    search-limit: 8
+    # 화면에서 조에 넣은 면접위원의 회사명 칸에 넣을 값
+    default-company: ""
+    # 신입 면접 일정(평가위원조의 면접위원)을 면접위원 권한의 근거로 읽는다(newgrad/NewGradGrantSource)
+    grant-source: true
+    seed:
+      # local 에서 지어낸 견본(지원자와 면접 일정)을 넣는다. application-local.yml 에서 켠다
+      enabled: false
+      generate: true
+      applicants: 30
+
+  # 관리자 > 경력: 지원자 정보 가져오기, 첨부파일의 글자 추출, 면접 일정, 면접 평가(experienced 패키지)
+  experienced:
+    # 지원자 정보와 면접 일정을 가져오는 곳: fake(지어낸 견본). 고객 채용 시스템 연동은 아직 없다(experienced/ExperiencedSource)
+    source: fake
+    # 첨부파일에서 글자를 뽑는 곳: fake(견본의 글을 그대로 준다). 실제 추출기는 아직 없다(experienced/AttachmentExtractor)
+    extractor: fake
+    # 가져온 지원자를 넣을 채용의 id. 비우면 recruitment-title 로 찾고, 없으면 그 이름으로 만든다
+    recruitment-id:
+    recruitment-title: 경력 지원자(채용 시스템 연동)
+    # 가져올 때 저장하지 않고 버리는 블라인드 칸
+    blind-columns: [gender, nationality, military_status, military_period]
+    # 가져올 때 아직 만든 적이 없는 질문과 사전 리포트 만들기를 접수한다(면접일이 오늘이거나 지난 것은 빼고)
+    generate-on-sync: true
+    # 뽑힌 글자(빈칸 빼고)가 이보다 적으면 "글자 적음"
+    low-chars: 50
+    # 면접 방에서 질문 하나에 실시간 꼬리 질문을 자동으로 추천하는 횟수(면접위원 화면에 내려 주는 값)
+    follow-up-max: 2
+    # 첨부파일 추출을 요청 스레드 밖에서 돌린다
+    extract-async: true
+    extract-threads: 2
+    fake:
+      applicants: 24
+      # 사용자 시드의 면접위원(E1002 · E1003 · E1004)을 견본 직무 면접에 넣는다
+      demo-interviewers: true
+    seed:
+      # local 에서 띄울 때 한 번 가져온 상태로 만든다. application-local.yml 에서 켠다
+      enabled: false
+
   matching:
     strategy: jd
     interviewers-per-interview: 2

@@ -1,0 +1,50 @@
+package com.interview.experienced;
+
+import java.util.List;
+import java.util.Map;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+/**
+ * 경력 지원자 정보와 면접 일정을 가져오는 곳의 교체 지점. app.experienced.source 로 고른다.
+ * - fake: {@link FakeExperiencedSource}(지어낸 견본). 지금 있는 구현은 이것 하나다.
+ * - 고객 채용 시스템(뷰 테이블 · 전용 계정 · API) 연동은 아직 만들지 않았다. 받는 방식이 정해지면 이 인터페이스의 새 구현으로 붙인다.
+ *
+ * 줄의 키는 고객 DB 구조(docs 의 경력 스키마)의 칸 이름(snake_case)이다. 면접 일정(exp_interview)은 받은 구조에 없어
+ * 정해 둔 모양을 쓴다: { interview_id, applicant_id, interview_type, interview_date(YYYY-MM-DD), start_time(HH:mm), end_time, room_name,
+ * interviewers[{ employee_no, name, dept_name, knox_id }] }.
+ * 블라인드 칸(성별 · 국적 · 병역)은 구현이 주더라도 가져오는 쪽이 저장하기 전에 버린다.
+ */
+public interface ExperiencedSource {
+
+    /** 종류(ExpKinds 의 키) → 줄. 없는 종류는 빈 목록으로 본다. */
+    Map<String, List<ObjectNode>> fetch();
+
+    /** 첨부파일 하나의 원본. 없으면 null. 글자를 뽑는 것은 {@link AttachmentExtractor} 가 한다. */
+    AttachmentFile openAttachment(String applicantId, int seq);
+
+    /** 첨부파일의 원본. bytes 는 실제 연동에서 쓰고, sampleText 는 견본 구현이 "제대로 뽑혔을 때의 글"을 넘기는 자리다. */
+    class AttachmentFile {
+        private final String fileName;
+        private final byte[] bytes;
+        private final String sampleText;
+
+        public AttachmentFile(String fileName, byte[] bytes, String sampleText) {
+            this.fileName = fileName;
+            this.bytes = bytes;
+            this.sampleText = sampleText;
+        }
+
+        public String getFileName() {
+            return fileName;
+        }
+
+        public byte[] getBytes() {
+            return bytes;
+        }
+
+        public String getSampleText() {
+            return sampleText;
+        }
+    }
+}

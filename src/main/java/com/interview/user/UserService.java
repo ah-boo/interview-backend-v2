@@ -37,6 +37,36 @@ public class UserService {
         return result;
     }
 
+    /** 사번으로 찾는다. 없으면 null. */
+    public UserAccount findByEmployeeNo(String employeeNo) {
+        return employeeNo == null ? null : userRepository.findByEmployeeNo(employeeNo).orElse(null);
+    }
+
+    /** 활성 사용자 전부(이름 순). */
+    public List<UserAccount> listActive() {
+        return userRepository.findByActiveTrueOrderByNameAsc();
+    }
+
+    /**
+     * 면접 일정에 든 면접위원이 사용자로 없으면 면접위원으로 더한다(권한의 근거는 사용자 id 로 가리킨다. user.GrantSource).
+     * 이미 있는 사용자는 고치지 않는다(관리자는 관리자인 채로 둔다). 돌려주는 값은 그 사용자다.
+     */
+    @Transactional
+    public UserAccount ensureInterviewer(String employeeNo, String name, String department, String roleBy) {
+        UserAccount found = userRepository.findByEmployeeNo(employeeNo).orElse(null);
+        if (found != null) {
+            return found;
+        }
+        UserAccount u = new UserAccount();
+        u.setEmployeeNo(employeeNo);
+        u.setName(name == null || name.trim().isEmpty() ? employeeNo : name.trim());
+        u.setDepartment(department);
+        u.setRole(UserRole.INTERVIEWER);
+        u.setRoleAt(com.interview.common.Times.now());
+        u.setRoleBy(roleBy);
+        return userRepository.save(u);
+    }
+
     public Map<Long, UserAccount> mapByIds(Collection<Long> ids) {
         Map<Long, UserAccount> map = new HashMap<Long, UserAccount>();
         for (List<Long> chunk : Chunks.of(ids)) {

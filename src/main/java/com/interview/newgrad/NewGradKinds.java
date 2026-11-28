@@ -1,0 +1,65 @@
+package com.interview.newgrad;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/** 올리는 파일의 종류: 지원자 정보 8종(키 = 고객 DB 구조의 테이블 이름)과 면접 일정 2종. */
+final class NewGradKinds {
+
+    static final String APPLICANT = "applicant";
+    static final String EDUCATION = "applicant_education";
+    static final String COURSE = "applicant_course";
+    static final String CERTIFICATE = "applicant_certificate";
+    static final String AWARD = "applicant_award";
+    static final String ACTIVITY = "applicant_activity";
+    static final String CAREER = "applicant_career";
+    static final String ESSAY = "applicant_essay";
+
+    /** 일정 파일의 저장 키(API 의 kind 는 APPLICANT · INTERVIEWER). */
+    static final String SCHEDULE_APPLICANT = "SCHEDULE_APPLICANT";
+    static final String SCHEDULE_INTERVIEWER = "SCHEDULE_INTERVIEWER";
+
+    /** [키, 화면 이름], 올리는 순서대로. */
+    static final List<String[]> APPLICANT_TABLES = Collections.unmodifiableList(Arrays.asList(
+            new String[] { APPLICANT, "기본사항" }, new String[] { EDUCATION, "학력사항" }, new String[] { COURSE, "입력과목" },
+            new String[] { CERTIFICATE, "어학및자격사항" }, new String[] { AWARD, "수상경력" }, new String[] { ACTIVITY, "대내외활동" },
+            new String[] { CAREER, "경력사항" }, new String[] { ESSAY, "에세이" }));
+
+    /** [API 의 kind, 화면 이름, 저장 키]. */
+    static final List<String[]> SCHEDULE_FILES = Collections.unmodifiableList(Arrays.asList(
+            new String[] { "APPLICANT", "지원자 일정", SCHEDULE_APPLICANT },
+            new String[] { "INTERVIEWER", "면접위원", SCHEDULE_INTERVIEWER }));
+
+    /** 일정 엑셀의 열(올리는 양식과 내려받는 양식이 같다): [열 이름, 행의 키]. 키가 빈 열은 양식에만 있고 값은 비운다. */
+    static final String[][] SCHEDULE_APPLICANT_COLUMNS = { { "번호", "no" }, { "이름", "name" }, { "접수번호", "applicant_no" },
+            { "부문", "division" }, { "직군", "job_category" }, { "전공계열", "major_field" }, { "평가위원조", "group_code" },
+            { "평가조", "order_no" }, { "면접일자", "interview_date" }, { "시간", "half" } };
+    /** 생년월일은 블라인드라 저장하지 않는다(내려받으면 빈칸). 직급명은 읽지 않는다. */
+    static final String[][] SCHEDULE_INTERVIEWER_COLUMNS = { { "번호", "no" }, { "평가위원조", "group_code" },
+            { "평가위원번호", "member_no" }, { "평가위원아이디", "member_id" }, { "구분", "category" }, { "사번", "employee_no" },
+            { "이름", "name" }, { "생년월일", "" }, { "회사명", "company" }, { "부서명", "department" }, { "직급명", "" },
+            { "최종로그아웃", "last_logout" }, { "마감여부", "closed" }, { "녹스아이디", "knox_id" } };
+
+    private NewGradKinds() {
+    }
+
+    static String tableName(String key) {
+        for (String[] t : APPLICANT_TABLES) {
+            if (t[0].equals(key)) {
+                return t[1];
+            }
+        }
+        return null;
+    }
+
+    /** API 의 kind(APPLICANT · INTERVIEWER) → [kind, 이름, 저장 키]. 없으면 null. */
+    static String[] scheduleFile(String kind) {
+        for (String[] t : SCHEDULE_FILES) {
+            if (t[0].equals(kind)) {
+                return t;
+            }
+        }
+        return null;
+    }
+}

@@ -1,0 +1,385 @@
+package com.interview.experienced;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.concurrent.Callable;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.candidate.Candidate;
+import com.interview.common.Times;
+import com.interview.common.json.Json;
+import com.interview.support.ApiTestSupport;
+
+/**
+ * 관리자 > 경력(API 명세의 "관리자 경력" 장): 지원자 정보 가져오기 · 지원자와 질문 · 첨부파일 추출 · 면접 일정 · 면접 평가.
+ * 가져오는 곳은 견본(FakeExperiencedSource, 지원자 24명)이다. 가져온 줄은 종류마다 하나라 테스트끼리 같은 줄을 본다.
+ * 그래서 테스트마다 먼저 한 번 가져온다(다시 가져와도 같은 사람이 나온다).
+ * 견본의 자리: 1번(EX-2026-0001)은 면접일이 지난 지원자, 4번은 오늘 면접, 5번은 다음 평일 면접(첨부파일 정상),
+ * 6번은 앞으로 면접(추출할 수 없는 형식의 첨부파일이 있다), 15번은 일정이 없는 지원자다.
+ */
+class ExperiencedApiTest extends ApiTestSupport {
+
+    private static final String BASE = "/api/v1/experienced";
+    private static final String PAST = "EX-2026-0001";
+    private static final String TODAY = "EX-2026-0004";
+    private static final String NEXT = "EX-2026-0005";
+    private static final String BAD_FILE = "EX-2026-0006";
+    private static final String NO_SCHEDULE = "EX-2026-0015";
+
+    @Autowired
+    private ExpStore store;
+    @Autowired
+    private ExpCandidates candidates;
+
+    @Test
+    void syncStoresRowsWithoutBlindColumnsAndKeepsApplicantsWhoseInterviewDayHasPassed() throws Exception {
+        String admin = login("E1001");
+        JsonNode first = api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200).json;
+        assertThat(first.get("items").size()).isEqualTo(8);
+        assertThat(first.get("applicantCount").asInt()).isEqualTo(24);
+        assertThat(find(first.get("items"), "table", "exp_applicant").get("rows").asInt()).isEqualTo(24);
+        assertThat(find(first.get("items"), "table", "exp_interview").get("name").asText()).isEqualTo("면접 일정");
+        assertThat(first.get("lastSync").get("by").asText()).isEqualTo("김서연");
+        assertThat(first.get("lastSync").get("applicants").asInt()).isEqualTo(24);
+        // 일정이 없는 한 명을 뺀 23명에게 직무 · 인성 면접 한 건씩
+        assertThat(first.get("lastSync").get("interviews").asInt()).isEqualTo(46);
+
+        // 다시 가져온다: 새로 들어온 사람은 없고, 면접일이 지난 지원자는 그대로 둔다
+        JsonNode second = api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200).json;
+        assertThat(second.get("lastSync").get("added").asInt()).isZero();
+        assertThat(second.get("lastSync").get("kept").asInt()).isGreaterThan(0);
+        assertThat(second.get("applicantCount").asInt()).isEqualTo(24);
+        assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("lastSync").get("kept").asInt())
+                .isEqualTo(second.get("lastSync").get("kept").asInt());
+
+        JsonNode list = apiGet(admin, BASE + "/applicants?size=50").expect(200).json;
+        assertThat(list.get("total").asInt()).isEqualTo(24);
+        JsonNode past = find(list.get("items"), "applicantId", PAST);
+        assertThat(past.get("closed").asBoolean()).isTrue();
+        assertThat(past.get("lastInterviewDate").asText()).isLessThan(Times.today().toString());
+        assertThat(find(list.get("items"), "applicantId", NEXT).get("closed").asBoolean()).isFalse();
+        assertThat(find(list.get("items"), "applicantId", NO_SCHEDULE).get("lastInterviewDate").isNull()).isTrue();
+        JsonNode one = find(list.get("items"), "applicantId", NEXT);
+        assertThat(one.get("applicantType").asText()).isEqualTo("CAREER");
+        assertThat(one.get("mainCareer").get("employed").asBoolean()).isTrue();
+        assertThat(one.get("counts").get("work").asInt()).isGreaterThan(0);
+        assertThat(one.get("counts").get("attachment").asInt()).isEqualTo(2);
+        // 유형으로 거르기, 이름 · 지원자 ID 로 찾기
+        JsonNode phd = apiGet(admin, BASE + "/applicants?applicantType=PHD&size=50").expect(200).json;
+        assertThat(phd.get("total").asInt()).isEqualTo(6);
+        for (JsonNode item : phd.get("items")) {
+            assertThat(item.get("applicantType").asText()).isEqualTo("PHD");
+            assertThat(item.get("mainCareer").isNull()).isTrue();
+        }
+        assertThat(apiGet(admin, BASE + "/applicants?q=" + NEXT.toLowerCase()).expect(200).json.get("total").asInt()).isEqualTo(1);
+
+        // 블라인드 칸(성별 · 국적 · 병역)은 저장하지 않는다. 무엇을 버렸는지만 남는다
+        ObjectNode row = store.snapshot().applicant(NEXT);
+        assertThat(row.has("gender") || row.has("nationality") || row.has("military_status") || row.has("military_period")).isFalse();
+        assertThat(store.snapshot().table(ExpKinds.APPLICANT).getBlindedFields()).contains("gender", "nationality", "military");
+        String detail = apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).text;
+        assertThat(detail).doesNotContain("군필").doesNotContain("비대상").doesNotContain("military").doesNotContain("gender");
+        JsonNode brief = objectMapper.readTree(detail).get("brief");
+        assertThat(Json.write(brief.get("excluded"))).contains("성별").contains("국적").contains("병역");
+        assertThat(brief.get("history").get(0).get("label").asText()).isEqualTo("학력");
+        Candidate c = candidates.byApplicantId().get(NEXT);
+        assertThat(c).isNotNull();
+        assertThat(c.getBlindedFields()).contains("gender", "nationality", "military");
+        assertThat(Json.write(c.getProfile())).doesNotContain("군필").doesNotContain(c.getName()).doesNotContain(NEXT);
+        assertThat(c.getProfile().getCareers()).isNotEmpty();
+        // 첨부파일의 줄에는 원문이 없다(뽑은 글은 추출 결과에만 있다)
+        assertThat(store.snapshot().of(ExpKinds.ATTACHMENT, NEXT).get(0).has("content")).isFalse();
+
+        assertThat(apiGet(admin, BASE + "/applicants/EX-0000-0000").expect(404).json.get("code").asText()).isEqualTo("APPLICANT_NOT_FOUND");
+        // 관리자만 쓴다
+        String interviewer = login("E1002");
+        apiGet(interviewer, BASE + "/applicant-sync").expect(403);
+        api(HttpMethod.POST, interviewer, BASE + "/applicant-sync", null).expect(403);
+        apiGet(interviewer, BASE + "/applicants").expect(403);
+        apiGet(interviewer, BASE + "/schedule").expect(403);
+        apiGet(interviewer, BASE + "/reports").expect(403);
+        api(HttpMethod.POST, interviewer, BASE + "/questions/regenerate-check", null).expect(403);
+        api(HttpMethod.POST, interviewer, BASE + "/attachments/re-extract-check", null).expect(403);
+    }
+
+    @Test
+    void attachmentsAreExtractedOnSyncAndCanBeReextracted() throws Exception {
+        String admin = login("E1001");
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+
+        JsonNode list = apiGet(admin, BASE + "/applicants?size=50").expect(200).json;
+        JsonNode summary = list.get("attachmentSummary");
+        assertThat(summary.get("total").asInt()).isGreaterThan(24);
+        assertThat(summary.get("byStatus").get("FAILED").asInt()).isGreaterThan(0);
+        assertThat(summary.get("byStatus").get("LOW").asInt()).isGreaterThan(0);
+        assertThat(summary.get("byStatus").get("RUNNING").asInt()).isZero();
+        assertThat(summary.get("byMethod").get("OCR").asInt()).isGreaterThan(0);
+        assertThat(summary.get("check").asInt()).isGreaterThan(0);
+        assertThat(summary.get("noFile").asInt()).isZero();
+        assertThat(list.get("checkCount").asInt()).isGreaterThanOrEqualTo(summary.get("check").asInt());
+        JsonNode bad = find(list.get("items"), "applicantId", BAD_FILE);
+        assertThat(bad.get("attachments").get("state").asText()).isEqualTo("CHECK");
+        assertThat(bad.get("attachments").get("failed").asInt()).isEqualTo(1);
+        assertThat(find(list.get("items"), "applicantId", NEXT).get("attachments").get("state").asText()).isEqualTo("OK");
+        JsonNode needs = apiGet(admin, BASE + "/applicants?needsCheck=Y&size=50").expect(200).json;
+        assertThat(needs.get("total").asInt()).isEqualTo(list.get("checkCount").asInt());
+        assertThat(find(needs.get("items"), "applicantId", BAD_FILE)).isNotNull();
+
+        JsonNode detail = apiGet(admin, BASE + "/applicants/" + BAD_FILE).expect(200).json;
+        assertThat(detail.get("attachmentState").asText()).isEqualTo("CHECK");
+        JsonNode hwp = null;
+        JsonNode resume = null;
+        for (JsonNode f : detail.get("attachments")) {
+            if (f.get("fileName").asText().endsWith(".hwp")) {
+                hwp = f;
+            }
+            if ("이력서".equals(f.get("docType").asText())) {
+                resume = f;
+            }
+        }
+        assertThat(hwp.get("kind").asText()).isEqualTo("OTHER");
+        assertThat(hwp.get("status").asText()).isEqualTo("FAILED");
+        assertThat(hwp.get("reason").asText()).contains("지원하지 않는 파일 형식");
+        assertThat(hwp.get("check").asBoolean()).isTrue();
+        assertThat(hwp.get("text").asText()).isEmpty();
+        assertThat(resume.get("status").asText()).isEqualTo("OK");
+        assertThat(resume.get("method").asText()).isEqualTo("TEXT");
+        assertThat(resume.get("chars").asInt()).isGreaterThanOrEqualTo(50);
+        assertThat(resume.get("text").asText()).contains("이 력 서");
+        assertThat(resume.get("round").asInt()).isZero();
+        assertThat(resume.get("extractedAt").isNull()).isFalse();
+
+        // 파일 하나를 다시 추출한다(정상이어도 된다): 횟수와 누른 사람이 남는다. 형식이 안 맞는 파일은 다시 해도 실패다
+        JsonNode again = api(HttpMethod.POST, admin, BASE + "/applicants/" + BAD_FILE + "/attachments/re-extract",
+                "{\"seq\":" + resume.get("seq").asInt() + "}").expect(200).json;
+        JsonNode resume2 = find(again.get("attachments"), "docType", "이력서");
+        assertThat(resume2.get("round").asInt()).isEqualTo(1);
+        assertThat(resume2.get("reextractedBy").asText()).isEqualTo("김서연");
+        assertThat(resume2.get("status").asText()).isEqualTo("OK");
+        JsonNode all = api(HttpMethod.POST, admin, BASE + "/applicants/" + BAD_FILE + "/attachments/re-extract", "{}").expect(200).json;
+        JsonNode hwp2 = find(all.get("attachments"), "seq", String.valueOf(hwp.get("seq").asInt()));
+        assertThat(hwp2.get("status").asText()).isEqualTo("FAILED");
+        assertThat(hwp2.get("round").asInt()).isEqualTo(1);
+        assertThat(find(all.get("attachments"), "docType", "이력서").get("round").asInt()).as("확인이 필요한 파일만 다시 추출한다").isEqualTo(1);
+
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + BAD_FILE + "/attachments/re-extract", "{\"seq\":99}").expect(404).json
+                .get("code").asText()).isEqualTo("ATTACHMENT_NOT_FOUND");
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + NEXT + "/attachments/re-extract", "{}").expect(409).json.get("code")
+                .asText()).isEqualTo("EXTRACT_NOTHING");
+        // 면접일이 지난 지원자의 첨부파일은 다시 추출할 수 없고, 확인 필요로도 세지 않는다
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + PAST + "/attachments/re-extract", "{\"seq\":1}").expect(409).json
+                .get("code").asText()).isEqualTo("APPLICANT_CLOSED");
+        for (JsonNode f : apiGet(admin, BASE + "/applicants/" + PAST).expect(200).json.get("attachments")) {
+            assertThat(f.get("locked").asBoolean()).isTrue();
+            assertThat(f.get("check").asBoolean()).isFalse();
+        }
+        JsonNode bulk = api(HttpMethod.POST, admin, BASE + "/attachments/re-extract-check", null).expect(200).json;
+        assertThat(bulk.get("applicants").asInt()).isEqualTo(summary.get("check").asInt());
+        assertThat(bulk.get("files").asInt()).isGreaterThanOrEqualTo(bulk.get("applicants").asInt());
+    }
+
+    @Test
+    void questionsAreGeneratedOnSyncAndLockedFromTheInterviewDay() throws Exception {
+        final String admin = login("E1001");
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+
+        // 가져오면 아직 만든 적이 없는 질문 만들기를 접수한다(app.experienced.generate-on-sync). 면접일이 오늘이거나 지난 것은 만들지 않는다
+        await("다음 평일 면접 지원자의 직무 질문", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return "OK".equals(set(apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).json, "JOB").get("status").asText());
+            }
+        });
+        JsonNode detail = apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).json;
+        JsonNode job = set(detail, "JOB");
+        assertThat(job.get("locked").asBoolean()).isFalse();
+        assertThat(job.get("interviewDate").asText()).isGreaterThan(Times.today().toString());
+        assertThat(job.get("questions").size()).isEqualTo(job.get("target").asInt());
+        assertThat(job.get("questions").get(0).get("text").asText()).isNotEmpty();
+        assertThat(job.get("agent").get("track").asText()).isEqualTo("EXPERIENCED");
+        assertThat(job.get("round").asInt()).isZero();
+        assertThat(detail.get("brief").get("points").size()).as("AI 요약의 주요 내용").isGreaterThan(0);
+        // 일정이 없는 지원자도 만든다(잠기지 않는다)
+        await("일정이 없는 지원자의 직무 질문", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return "OK".equals(set(apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json, "JOB").get("status").asText());
+            }
+        });
+        assertThat(set(apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json, "JOB").get("interviewDate").isNull()).isTrue();
+
+        // 오늘 면접인 지원자: 만들지 않았고(만들기 전), 잠겨 있어 확인 필요로 세지 않고, 다시 만들 수도 없다
+        JsonNode today = set(apiGet(admin, BASE + "/applicants/" + TODAY).expect(200).json, "JOB");
+        assertThat(today.get("status").asText()).isEqualTo("NONE");
+        assertThat(today.get("locked").asBoolean()).isTrue();
+        assertThat(today.get("check").asBoolean()).isFalse();
+        assertThat(today.get("interviewDate").asText()).isEqualTo(Times.today().toString());
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + TODAY + "/questions/regenerate", "{\"interviewType\":\"JOB\"}")
+                .expect(409).json.get("code").asText()).isEqualTo("QUESTION_LOCKED");
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + PAST + "/questions/regenerate", "{\"interviewType\":\"JOB\"}")
+                .expect(409).json.get("code").asText()).isEqualTo("QUESTION_LOCKED");
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + NEXT + "/questions/regenerate", "{\"interviewType\":\"NOPE\"}")
+                .expect(400).json.get("code").asText()).isEqualTo("VALIDATION");
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/EX-0000-0000/questions/regenerate", "{}").expect(404).json.get("code")
+                .asText()).isEqualTo("APPLICANT_NOT_FOUND");
+
+        // 정상인 질문도 면접 종류를 짚으면 다시 만든다: 횟수와 누른 사람이 남는다
+        api(HttpMethod.POST, admin, BASE + "/applicants/" + NEXT + "/questions/regenerate", "{\"interviewType\":\"JOB\"}").expect(200);
+        await("다시 만든 직무 질문", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                JsonNode s = set(apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).json, "JOB");
+                return "OK".equals(s.get("status").asText()) && s.get("round").asInt() == 1;
+            }
+        });
+        JsonNode redone = apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).json;
+        assertThat(set(redone, "JOB").get("regeneratedBy").asText()).isEqualTo("김서연");
+        assertThat(redone.get("briefInfo").get("regeneratedBy").asText()).isEqualTo("김서연");
+
+        // 목록의 요약
+        JsonNode list = apiGet(admin, BASE + "/applicants?q=" + NEXT).expect(200).json;
+        JsonNode item = list.get("items").get(0);
+        assertThat(find(item.get("questions"), "interviewType", "JOB").get("status").asText()).isEqualTo("OK");
+        assertThat(find(item.get("questions"), "interviewType", "JOB").get("count").asInt()).isGreaterThan(0);
+        assertThat(list.get("questionSummary").get("total").asInt()).isEqualTo(24);
+        assertThat(list.get("questionSummary").get("locked").asInt()).isGreaterThan(0);
+        assertThat(list.get("questionSummary").get("lastBatchAt").isNull()).isTrue();
+    }
+
+    @Test
+    void scheduleFollowsTheImportedRowsAndEndedInterviewsShowTheirReport() throws Exception {
+        final String admin = login("E1001");
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        String today = Times.today().toString();
+
+        JsonNode schedule = apiGet(admin, BASE + "/schedule").expect(200).json;
+        assertThat(schedule.get("total").asInt()).isEqualTo(46);
+        assertThat(schedule.get("items").size()).isEqualTo(46);
+        assertThat(schedule.get("dayCount").asInt()).isEqualTo(8);
+        assertThat(schedule.get("days").size()).isEqualTo(8);
+        assertThat(schedule.get("byType").size()).isEqualTo(2);
+        assertThat(find(schedule.get("byType"), "interviewType", "JOB").get("count").asInt()).isEqualTo(23);
+        assertThat(schedule.get("kindMissing").asInt()).isZero();
+        assertThat(schedule.get("applicantCount").asInt()).isEqualTo(24);
+        assertThat(schedule.get("unscheduled").size()).isEqualTo(1);
+        assertThat(schedule.get("unscheduled").get(0).get("applicantId").asText()).isEqualTo(NO_SCHEDULE);
+        assertThat(schedule.get("interviewerCount").asInt()).isGreaterThan(3);
+        assertThat(schedule.get("lastSync").get("by").asText()).isEqualTo("김서연");
+
+        JsonNode byDay = apiGet(admin, BASE + "/schedule?date=" + today).expect(200).json;
+        assertThat(byDay.get("items").size()).isGreaterThan(0);
+        assertThat(byDay.get("days").size()).as("days 는 날짜로 거르기 전의 것").isEqualTo(8);
+        JsonNode jobToday = null;
+        for (JsonNode x : byDay.get("items")) {
+            assertThat(x.get("date").asText()).isEqualTo(today);
+            if ("JOB".equals(x.get("interviewType").asText()) && TODAY.equals(x.get("applicant").get("applicantId").asText())) {
+                jobToday = x;
+            }
+        }
+        assertThat(jobToday).isNotNull();
+        assertThat(jobToday.get("interviewId").isNumber()).as("면접 번호는 우리 면접의 id").isTrue();
+        assertThat(jobToday.get("interviewTypeName").asText()).isNotEmpty();
+        assertThat(jobToday.get("kindMissing").asBoolean()).isFalse();
+        assertThat(jobToday.get("room").asText()).startsWith("A동");
+        assertThat(jobToday.get("status").asText()).isIn("SCHEDULED", "IN_PROGRESS", "DONE");
+        assertThat(jobToday.get("interviewers").size()).isEqualTo(3);
+        assertThat(jobToday.get("scheduledAt").asText()).startsWith(today);
+        assertThat(apiGet(admin, BASE + "/schedule?q=" + TODAY).expect(200).json.get("items").size()).isEqualTo(2);
+
+        // 일정의 면접위원은 계정이 생기고, 면접 배정이 권한의 근거가 된다(기존 InterviewGrantSource)
+        String memberNo = jobToday.get("interviewers").get(0).get("employeeNo").asText();
+        JsonNode users = apiGet(admin, "/api/v1/admin/users").expect(200).json;
+        JsonNode member = find(users.get("items"), "employeeNo", memberNo);
+        assertThat(member).isNotNull();
+        assertThat(member.get("role").asText()).isEqualTo("INTERVIEWER");
+        assertThat(member.get("grant").get("experiencedLast").isNull()).isFalse();
+        final String interviewer = login(memberNo);
+        long interviewId = jobToday.get("interviewId").asLong();
+        JsonNode mine = apiGet(interviewer, "/api/v1/interviews?mine=true&size=100").expect(200).json;
+        assertThat(find(mine.get("items"), "id", String.valueOf(interviewId))).isNotNull();
+
+        // 끝난 면접만 면접 평가에 나온다. 면접 방에서 시작하고 끝낸다
+        final String reportUrl = BASE + "/reports/" + interviewId;
+        if (!"DONE".equals(jobToday.get("status").asText())) {
+            if ("SCHEDULED".equals(jobToday.get("status").asText())) {
+                assertThat(apiGet(admin, reportUrl).expect(404).json.get("code").asText()).isEqualTo("EXP_REPORT_NOT_FOUND");
+            }
+            long roomId = api(HttpMethod.POST, interviewer, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json.get("id").asLong();
+            if ("SCHEDULED".equals(jobToday.get("status").asText())) {
+                api(HttpMethod.POST, interviewer, "/api/v1/rooms/" + roomId + "/start", null).expect(200);
+                assertThat(find(apiGet(admin, BASE + "/schedule?q=" + TODAY).expect(200).json.get("items"), "interviewType", "JOB").get("status")
+                        .asText()).isEqualTo("IN_PROGRESS");
+            }
+            api(HttpMethod.POST, interviewer, "/api/v1/rooms/" + roomId + "/end", null).expect(200);
+        }
+        assertThat(find(apiGet(admin, BASE + "/schedule?q=" + TODAY).expect(200).json.get("items"), "interviewType", "JOB").get("status").asText())
+                .isEqualTo("DONE");
+        // 시작한 면접은 다시 가져와도 그대로다
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        assertThat(find(apiGet(admin, BASE + "/schedule?q=" + TODAY).expect(200).json.get("items"), "interviewType", "JOB").get("status").asText())
+                .isEqualTo("DONE");
+
+        await("끝난 면접의 리포트 작업", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                String state = apiGet(admin, reportUrl).expect(200).json.get("state").asText();
+                return !"RUNNING".equals(state);
+            }
+        });
+        JsonNode report = apiGet(admin, reportUrl).expect(200).json;
+        assertThat(report.get("interviewId").asLong()).isEqualTo(interviewId);
+        assertThat(report.get("applicant").get("applicantId").asText()).isEqualTo(TODAY);
+        assertThat(report.get("agent").get("interviewType").asText()).isEqualTo("JOB");
+        assertThat(report.get("report").get("maxAttempts").asInt()).isEqualTo(1);
+        // 메일은 보내지 않는다
+        assertThat(report.get("mail").get("total").asInt()).isEqualTo(3);
+        assertThat(report.get("mail").get("sent").asInt()).isZero();
+        assertThat(report.get("mails").size()).isEqualTo(3);
+        assertThat(report.get("mails").get(0).get("status").asText()).isEqualTo("SKIPPED");
+        assertThat(report.get("mails").get(0).get("skipReason").asText()).isEqualTo("MAIL_OFF");
+        assertThat(report.get("mails").get(0).get("employeeNo").asText()).isEqualTo(memberNo);
+        String status = report.get("report").get("status").asText();
+        if ("SUCCEEDED".equals(status)) {
+            assertThat(report.get("state").asText()).isEqualTo("DONE");
+            assertThat(report.get("report").get("content").get("headline").asText()).isNotEmpty();
+            assertThat(report.get("report").get("content").get("basis").get("interviewers").asInt()).isEqualTo(3);
+            assertThat(report.get("report").get("doneAt").isNull()).isFalse();
+        } else {
+            // 리포트를 만들지 않는 면접(에이전트의 면접 AI 사용 여부가 N 등)이거나 작업이 실패했다
+            assertThat(report.get("state").asText()).isIn("SKIPPED", "CHECK");
+            assertThat(report.get("report").get("content").isNull()).isTrue();
+        }
+
+        JsonNode reports = apiGet(admin, BASE + "/reports?size=50").expect(200).json;
+        assertThat(reports.get("counts").get("ended").asInt()).isGreaterThanOrEqualTo(1);
+        assertThat(reports.get("counts").get("mailDone").asInt()).isZero();
+        assertThat(reports.get("applicantCount").asInt()).isEqualTo(24);
+        JsonNode row = find(reports.get("items"), "interviewId", String.valueOf(interviewId));
+        assertThat(row.get("state").asText()).isEqualTo(report.get("state").asText());
+        assertThat(row.get("report").get("status").asText()).isEqualTo(status);
+        assertThat(apiGet(admin, BASE + "/reports?state=" + report.get("state").asText() + "&q=" + TODAY).expect(200).json.get("total").asInt())
+                .isEqualTo(1);
+        assertThat(apiGet(admin, BASE + "/reports?q=없는사람").expect(200).json.get("total").asInt()).isZero();
+        assertThat(apiGet(admin, BASE + "/reports/999999999").expect(404).json.get("code").asText()).isEqualTo("EXP_REPORT_NOT_FOUND");
+    }
+
+    /** 팝업의 면접 종류 한 칸. */
+    private static JsonNode set(JsonNode detail, String interviewType) {
+        return find(detail.get("interviews"), "interviewType", interviewType);
+    }
+
+    /** 배열에서 field 의 값(글자로 견준다)이 value 인 첫 항목. 없으면 null. */
+    private static JsonNode find(JsonNode items, String field, String value) {
+        for (JsonNode item : items) {
+            if (item.has(field) && value.equals(item.get(field).asText())) {
+                return item;
+            }
+        }
+        return null;
+    }
+}

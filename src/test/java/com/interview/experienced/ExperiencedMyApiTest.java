@@ -1,0 +1,168 @@
+package com.interview.experienced;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.concurrent.Callable;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.support.ApiTestSupport;
+
+/**
+ * 면접위원 > 경력(API 명세의 "면접위원" 장): 내가 면접위원인 면접, 면접 하나, 질문 다시 만들기와 처음 질문으로.
+ * 가져오는 곳은 견본(FakeExperiencedSource)이다. 5번(EX-2026-0005)은 다음 평일 면접, 4번은 오늘 면접이다.
+ */
+class ExperiencedMyApiTest extends ApiTestSupport {
+
+    private static final String ADMIN_BASE = "/api/v1/experienced";
+    private static final String BASE = "/api/v1/me/experienced";
+    private static final String TODAY = "EX-2026-0004";
+    private static final String NEXT = "EX-2026-0005";
+
+    @Test
+    void myInterviewsShowOnlyMineAndRegeneratedQuestionsAreOnlyMine() throws Exception {
+        final String admin = login("E1001");
+        api(HttpMethod.POST, admin, ADMIN_BASE + "/applicant-sync", null).expect(200);
+        JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "JOB");
+        final long interviewId = row.get("interviewId").asLong();
+        String firstNo = row.get("interviewers").get(0).get("employeeNo").asText();
+        String secondNo = row.get("interviewers").get(1).get("employeeNo").asText();
+        final String first = login(firstNo);
+        String second = login(secondNo);
+        await("가져올 때 접수한 질문 만들기", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return apiGet(first, BASE + "/interviews/" + interviewId).expect(200).json.get("questions").size() > 0;
+            }
+        });
+
+        // 목록: 내가 면접위원인 면접만, 시각 순. 끝나지 않은 면접의 report 는 null
+        JsonNode list = apiGet(first, BASE + "/interviews").expect(200).json.get("items");
+        assertThat(list.size()).isGreaterThan(0);
+        String before = "";
+        for (JsonNode item : list) {
+            assertThat(item.get("interviewers").toString()).contains(firstNo);
+            assertThat(item.get("scheduledAt").asText().compareTo(before)).isGreaterThanOrEqualTo(0);
+            before = item.get("scheduledAt").asText();
+            if (!"DONE".equals(item.get("status").asText())) {
+                assertThat(item.get("report").isNull()).isTrue();
+            }
+        }
+        assertThat(find(list, "interviewId", String.valueOf(interviewId))).isNotNull();
+        // 관리자는 면접위원이 아니라 볼 것이 없다
+        assertThat(apiGet(admin, BASE + "/interviews").expect(200).json.get("items").size()).isZero();
+        assertThat(apiGet(admin, BASE + "/interviews/" + interviewId).expect(404).json.get("code").asText()).isEqualTo("MY_INTERVIEW_NOT_FOUND");
+        assertThat(apiGet(first, BASE + "/interviews/0").expect(404).json.get("code").asText()).isEqualTo("MY_INTERVIEW_NOT_FOUND");
+        // 남의 면접: 내가 들어 있지 않은 면접을 하나 찾아 불러 본다
+        for (JsonNode x : apiGet(admin, ADMIN_BASE + "/schedule").expect(200).json.get("items")) {
+            if (x.get("interviewId").isNumber() && !x.get("interviewers").toString().contains("\"" + firstNo + "\"")) {
+                apiGet(first, BASE + "/interviews/" + x.get("interviewId").asLong()).expect(404);
+                break;
+            }
+        }
+
+        // 면접 하나
+        JsonNode one = apiGet(first, BASE + "/interviews/" + interviewId).expect(200).json;
+        assertThat(one.get("interviewId").asLong()).isEqualTo(interviewId);
+        assertThat(one.get("status").asText()).isEqualTo("SCHEDULED");
+        assertThat(one.get("agent").get("track").asText()).isEqualTo("EXPERIENCED");
+        assertThat(one.get("brief").get("history").size()).isGreaterThan(0);
+        assertThat(one.get("regen").isNull()).isTrue();
+        assertThat(one.get("regenLocked").asBoolean()).isFalse();
+        assertThat(one.get("durationMinutes").asInt()).isGreaterThan(0);
+        assertThat(one.get("followUp").get("max").asInt()).isEqualTo(2);
+        assertThat(one.get("followUp").has("pick")).isTrue();
+        assertThat(one.get("myMemo").asText()).isEmpty();
+        assertThat(one.get("report").isNull()).isTrue();
+        assertThat(one.get("myMail").isNull()).isTrue();
+        assertThat(one.get("questionNote").asText()).isEmpty();
+        String baseText = one.get("questions").get(0).get("text").asText();
+        assertThat(one.get("questions").get(0).get("baseText").asText()).isEqualTo(baseText);
+        assertThat(one.get("questions").get(0).get("rewritten").asBoolean()).isFalse();
+        // 같은 번호로 면접 방의 메모가 동작한다
+        api(HttpMethod.PUT, first, "/api/v1/interviews/" + interviewId + "/my-memo", "{\"memo\":\"확인할 것\"}").expect(200);
+        assertThat(apiGet(first, BASE + "/interviews/" + interviewId).expect(200).json.get("myMemo").asText()).isEqualTo("확인할 것");
+
+        // 다시 만들기: 나만 바뀐다
+        JsonNode personas = apiGet(first, "/api/v1/personas").expect(200).json.get("items");
+        JsonNode persona = null;
+        for (JsonNode p : personas) {
+            if (p.get("enabled").asBoolean()) {
+                persona = p;
+            }
+        }
+        assertThat(api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate", "{\"personaId\":99999999}")
+                .expect(400).json.get("code").asText()).isEqualTo("PERSONA_NOT_AVAILABLE");
+        JsonNode made = api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate",
+                "{\"personaId\":" + persona.get("id").asLong() + ",\"reasons\":[\"GO_DEEPER\",\"NOPE\"],\"note\":\"프로젝트를 더 깊게\"}").expect(200).json;
+        assertThat(made.get("regen").get("round").asInt()).isEqualTo(1);
+        assertThat(made.get("regen").get("personaName").asText()).isEqualTo(persona.get("name").asText());
+        assertThat(made.get("regen").get("reasons").size()).as("모르는 이유 코드는 버린다").isEqualTo(1);
+        assertThat(made.get("regen").get("note").asText()).isEqualTo("프로젝트를 더 깊게");
+        assertThat(made.get("myPersona").get("id").asLong()).isEqualTo(persona.get("id").asLong());
+        assertThat(made.get("questions").size()).isGreaterThan(0);
+        assertThat(made.get("questions").get(0).get("text").asText()).startsWith("[" + persona.get("name").asText() + "]");
+        assertThat(made.get("questions").get(0).get("id").asText()).contains("-r1-");
+        JsonNode others = apiGet(second, BASE + "/interviews/" + interviewId).expect(200).json;
+        assertThat(others.get("regen").isNull()).as("다른 면접위원에게는 처음 질문이 그대로").isTrue();
+        assertThat(others.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
+        assertThat(others.get("myMemo").asText()).isEmpty();
+        // 관리자 화면의 처음 질문과 면접 방의 질문 목록도 그대로
+        JsonNode adminSet = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
+        assertThat(adminSet.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
+        assertThat(apiGet(first, "/api/v1/interviews/" + interviewId + "/questions").expect(200).text).doesNotContain("-r1-");
+        JsonNode again = api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate", "{}").expect(200).json;
+        assertThat(again.get("regen").get("round").asInt()).isEqualTo(2);
+        assertThat(again.get("regen").get("personaId").isNull()).isTrue();
+
+        // 처음 질문으로
+        JsonNode back = api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/reset", null).expect(200).json;
+        assertThat(back.get("regen").isNull()).isTrue();
+        assertThat(back.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
+        api(HttpMethod.POST, second, BASE + "/interviews/0/questions/reset", null).expect(404);
+    }
+
+    @Test
+    void questionsAreLockedOnceTheInterviewHasStarted() throws Exception {
+        String admin = login("E1001");
+        api(HttpMethod.POST, admin, ADMIN_BASE + "/applicant-sync", null).expect(200);
+        JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + TODAY).expect(200).json.get("items"), "interviewType", "PERSONALITY");
+        long interviewId = row.get("interviewId").asLong();
+        String member = login(row.get("interviewers").get(0).get("employeeNo").asText());
+        String url = BASE + "/interviews/" + interviewId;
+        if ("SCHEDULED".equals(row.get("status").asText())) {
+            assertThat(apiGet(member, url).expect(200).json.get("regenLocked").asBoolean()).isFalse();
+            long roomId = api(HttpMethod.POST, member, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json.get("id").asLong();
+            api(HttpMethod.POST, member, "/api/v1/rooms/" + roomId + "/start", null).expect(200);
+        }
+        JsonNode live = apiGet(member, url).expect(200).json;
+        assertThat(live.get("status").asText()).isIn("IN_PROGRESS", "DONE");
+        assertThat(live.get("regenLocked").asBoolean()).isTrue();
+        assertThat(api(HttpMethod.POST, member, url + "/questions/regenerate", "{}").expect(409).json.get("code").asText()).isEqualTo("REGEN_LOCKED");
+        assertThat(api(HttpMethod.POST, member, url + "/questions/reset", null).expect(409).json.get("code").asText()).isEqualTo("REGEN_LOCKED");
+
+        // 끝내면 목록과 상세에 리포트 작업의 상태가 붙고, 메일은 보내지 않는다
+        if (!"DONE".equals(live.get("status").asText())) {
+            long roomId = api(HttpMethod.POST, member, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json.get("id").asLong();
+            api(HttpMethod.POST, member, "/api/v1/rooms/" + roomId + "/end", null).expect(200);
+        }
+        JsonNode done = apiGet(member, url).expect(200).json;
+        assertThat(done.get("status").asText()).isEqualTo("DONE");
+        assertThat(done.get("report").get("status").asText()).isIn("PENDING", "RUNNING", "SUCCEEDED", "FAILED", "SKIPPED");
+        assertThat(done.get("myMail").get("status").asText()).isEqualTo("SKIPPED");
+        assertThat(done.get("myMail").get("skipReason").asText()).isEqualTo("MAIL_OFF");
+        JsonNode inList = find(apiGet(member, BASE + "/interviews").expect(200).json.get("items"), "interviewId", String.valueOf(interviewId));
+        assertThat(inList.get("report").get("status").asText()).isNotEmpty();
+    }
+
+    private static JsonNode find(JsonNode items, String field, String value) {
+        for (JsonNode item : items) {
+            if (item.has(field) && value.equals(item.get(field).asText())) {
+                return item;
+            }
+        }
+        return null;
+    }
+}

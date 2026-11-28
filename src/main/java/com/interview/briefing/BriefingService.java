@@ -40,6 +40,8 @@ public class BriefingService {
     private final QuestionService questionService;
     private final AiJobService jobService;
     private final BriefingProperties props;
+    /** 면접마다 질문 수를 따로 정하는 구현들(없으면 app.briefing.* 을 쓴다). */
+    private final List<BriefingLimits> briefingLimits;
 
     /** 실시간 기능을 쓰지 않는 면접에서 질문마다 요청하는 예상 꼬리질문의 수(API 명세 4.1). */
     private static final int PREDICTED_FOLLOW_UPS = 3;
@@ -211,7 +213,32 @@ public class BriefingService {
         if (!ctx.isLiveEnabled()) {
             request.setPredictedFollowUps(PREDICTED_FOLLOW_UPS);
         }
+        // 질문 수를 따로 정하는 면접(신입 지원자 파일로 만든 면접): 에이전트의 질문 생성 설정을 쓴다.
+        for (BriefingLimits source : briefingLimits) {
+            BriefingLimits.Limits limits = source.limitsFor(ctx.getInterview().getId());
+            if (limits == null) {
+                continue;
+            }
+            int total = Math.max(1, limits.getMaxQuestions());
+            int jd = total * props.getJdQuestionCount()
+                    / Math.max(1, props.getJdQuestionCount() + props.getResumeQuestionCount());
+            request.setQuestionCount(new AgentDtos.QuestionCount(jd, total - jd));
+            if (!ctx.isLiveEnabled()) {
+                request.setPredictedFollowUps(Math.max(0, limits.getMaxFollowUps()));
+            }
+            break;
+        }
         return request;
+    }
+
+    /** 여러 면접의 사전 리포트를 한꺼번에 읽는다(없는 면접은 빠진다). 다른 기능이 생성 결과를 모아 볼 때 쓴다. */
+    @Transactional(readOnly = true)
+    public List<Briefing> findByInterviewIds(java.util.Collection<Long> interviewIds) {
+        List<Briefing> result = new ArrayList<Briefing>();
+        for (List<Long> chunk : com.interview.common.Chunks.of(interviewIds)) {
+            result.addAll(briefingRepository.findByInterviewIdIn(chunk));
+        }
+        return result;
     }
 
     /** Agent 로 보내는 페르소나 부분(이름, 설명, 질문·꼬리질문 유형, 지킬 것). 페르소나가 없으면 null. */
@@ -264,10 +291,22 @@ public class BriefingService {
 
     private void saveQuestions(Long interviewId, AgentDtos.BriefingResponse response) {
         List<QuestionService.Generated> generated = new ArrayList<QuestionService.Generated>();
+        // 질문 수를 따로 정한 면접은 그 수가 "최대"다: Agent 가 더 많이 주면(질문 은행에서 고른 것 등) 앞에서부터 그 수까지만 둔다.
+        int max = Integer.MAX_VALUE;
+        for (BriefingLimits source : briefingLimits) {
+            BriefingLimits.Limits limits = source.limitsFor(interviewId);
+            if (limits != null) {
+                max = Math.max(1, limits.getMaxQuestions());
+                break;
+            }
+        }
         if (response.getQuestions() != null) {
             for (AgentDtos.GeneratedQuestion g : response.getQuestions()) {
                 if (g.getText() == null || g.getText().trim().isEmpty()) {
                     continue;
+                }
+                if (generated.size() >= max) {
+                    break;
                 }
                 Question q = new Question();
                 q.setSource(parseSource(g.getSource()));

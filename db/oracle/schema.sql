@@ -8,6 +8,11 @@ create sequence iv_briefing_seq start with 1 increment by  1;
 create sequence iv_candidate_seq start with 1 increment by  1;
 create sequence iv_eval_criterion_seq start with 1 increment by  1;
 create sequence iv_evaluation_seq start with 1 increment by  1;
+create sequence iv_ex_attach_seq start with 1 increment by  1;
+create sequence iv_ex_interview_seq start with 1 increment by  1;
+create sequence iv_ex_qset_seq start with 1 increment by  1;
+create sequence iv_ex_sync_seq start with 1 increment by  1;
+create sequence iv_ex_table_seq start with 1 increment by  1;
 create sequence iv_follow_up_seq start with 1 increment by  1;
 create sequence iv_follow_up_setting_seq start with 1 increment by  1;
 create sequence iv_interview_assignee_seq start with 1 increment by  1;
@@ -15,6 +20,10 @@ create sequence iv_interview_kind_seq start with 1 increment by  1;
 create sequence iv_interview_seq start with 1 increment by  1;
 create sequence iv_job_posting_seq start with 1 increment by  1;
 create sequence iv_my_memo_seq start with 1 increment by  1;
+create sequence iv_my_qset_seq start with 1 increment by  1;
+create sequence iv_ng_file_seq start with 1 increment by  1;
+create sequence iv_ng_group_seq start with 1 increment by  1;
+create sequence iv_ng_qset_seq start with 1 increment by  1;
 create sequence iv_persona_seq start with 1 increment by  1;
 create sequence iv_qtype_condition_seq start with 1 increment by  1;
 create sequence iv_question_bank_seq start with 1 increment by  1;
@@ -113,6 +122,61 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         primary key (id)
     );
 
+    create table iv_ex_attach (
+       id number(19,0) not null,
+        applicant_id varchar2(50 char) not null,
+        extracted_at timestamp,
+        extract_method varchar2(10 char),
+        reason_code varchar2(20 char),
+        reextracted_by varchar2(100 char),
+        round_no number(10,0) not null,
+        seq_no number(10,0) not null,
+        started_at timestamp,
+        status varchar2(10 char) not null,
+        extracted_text clob,
+        primary key (id)
+    );
+
+    create table iv_ex_interview (
+       id number(19,0) not null,
+        applicant_id varchar2(50 char) not null,
+        interview_id number(19,0) not null,
+        room_name varchar2(200 char),
+        source_interview_id varchar2(60 char) not null,
+        primary key (id)
+    );
+
+    create table iv_ex_qset (
+       id number(19,0) not null,
+        interview_id number(19,0) not null,
+        max_follow_ups number(10,0) not null,
+        requested_at timestamp not null,
+        requested_by varchar2(100 char),
+        round_no number(10,0) not null,
+        target_count number(10,0) not null,
+        primary key (id)
+    );
+
+    create table iv_ex_sync (
+       id number(19,0) not null,
+        added_count number(10,0) not null,
+        applicant_count number(10,0) not null,
+        interview_count number(10,0) not null,
+        kept_count number(10,0) not null,
+        synced_at timestamp not null,
+        synced_by varchar2(100 char),
+        primary key (id)
+    );
+
+    create table iv_ex_table (
+       id number(19,0) not null,
+        blinded_fields varchar2(500 char),
+        table_kind varchar2(40 char) not null,
+        row_count number(10,0) not null,
+        rows_json clob,
+        primary key (id)
+    );
+
     create table iv_follow_up (
        id number(19,0) not null,
         based_on_seq number(10,0),
@@ -191,6 +255,53 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         memo clob,
         saved_at timestamp not null,
         user_id number(19,0) not null,
+        primary key (id)
+    );
+
+    create table iv_my_qset (
+       id number(19,0) not null,
+        created_at timestamp not null,
+        interview_id number(19,0) not null,
+        note_text varchar2(200 char),
+        persona_id number(19,0),
+        questions_json clob,
+        reasons varchar2(200 char),
+        round_no number(10,0) not null,
+        user_id number(19,0) not null,
+        primary key (id)
+    );
+
+    create table iv_ng_file (
+       id number(19,0) not null,
+        blinded_fields varchar2(500 char),
+        edited_at timestamp,
+        edited_by varchar2(100 char),
+        edit_count number(10,0) not null,
+        file_name varchar2(300 char),
+        kept_count number(10,0) not null,
+        file_kind varchar2(40 char) not null,
+        row_count number(10,0) not null,
+        rows_json clob,
+        uploaded_at timestamp not null,
+        uploaded_by varchar2(100 char),
+        primary key (id)
+    );
+
+    create table iv_ng_group (
+       id number(19,0) not null,
+        group_code varchar2(50 char) not null,
+        interview_date date,
+        primary key (id)
+    );
+
+    create table iv_ng_qset (
+       id number(19,0) not null,
+        interview_id number(19,0) not null,
+        max_follow_ups number(10,0) not null,
+        requested_at timestamp not null,
+        requested_by varchar2(100 char),
+        round_no number(10,0) not null,
+        target_count number(10,0) not null,
         primary key (id)
     );
 
@@ -437,6 +548,21 @@ create index IX_IV_AI_JOB_STATUS on iv_ai_job (status);
 
     alter table iv_evaluation 
        add constraint UK_IV_EVALUATION unique (interview_id, user_id);
+
+    alter table iv_ex_attach 
+       add constraint UK_IV_EX_ATTACH unique (applicant_id, seq_no);
+
+    alter table iv_ex_interview 
+       add constraint UK_IV_EX_INTERVIEW_SRC unique (source_interview_id);
+
+    alter table iv_ex_interview 
+       add constraint UK_IV_EX_INTERVIEW_IV unique (interview_id);
+
+    alter table iv_ex_qset 
+       add constraint UK_IV_EX_QSET_INTERVIEW unique (interview_id);
+
+    alter table iv_ex_table 
+       add constraint UK_IV_EX_TABLE_KIND unique (table_kind);
 create index IX_IV_FOLLOW_UP_ROOM on iv_follow_up (room_id);
 
     alter table iv_follow_up_setting 
@@ -460,6 +586,18 @@ create index IX_IV_ASSIGNEE_USER on iv_interview_assignee (user_id);
 
     alter table iv_my_memo 
        add constraint UK_IV_MY_MEMO unique (interview_id, user_id);
+
+    alter table iv_my_qset 
+       add constraint UK_IV_MY_QSET unique (interview_id, user_id);
+
+    alter table iv_ng_file 
+       add constraint UK_IV_NG_FILE_KIND unique (file_kind);
+
+    alter table iv_ng_group 
+       add constraint UK_IV_NG_GROUP_CODE unique (group_code);
+
+    alter table iv_ng_qset 
+       add constraint UK_IV_NG_QSET_INTERVIEW unique (interview_id);
 
     alter table iv_persona 
        add constraint UK_IV_PERSONA_NAME unique (name);

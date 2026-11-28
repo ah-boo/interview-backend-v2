@@ -972,3 +972,331 @@
 - 유형 코드 `CAREER_PHD`(기업경력+박사)는 지금의 `ApplicantType` 에 없어서 이 유형의 에이전트는 찾아지지 않는다.
 - 이 응답에 지원자의 이름 · 번호 등 블라인드 항목은 더하지 않았다.
 - 입장권의 `LIVE_DISABLED` 판단은 바꾸지 않았다. 지금처럼 백엔드 설정 `app.live.*`(구분별)로 정하고, 에이전트의 사용 여부 · 면접 AI 사용 여부는 보지 않는다.
+
+---
+
+## 10. 관리자 신입 (제안. 새 목업 v2 기준, 세 레포 합의 전)
+
+관리자 > 신입 화면의 API 14개다. 새 목업(v2)의 가짜 서버가 쓰던 경로와 응답 모양을 그대로 옮겼다. 원본 API 명세(`docs/03-api-contract.md`)에는 아직 없다.
+모두 `ADMIN` 만 쓴다(면접위원은 403 `FORBIDDEN`). 백엔드 패키지는 `newgrad` 다.
+
+- 지원자 정보는 엑셀 파일 8종으로 올린다(기본사항, 학력사항, 입력과목, 어학및자격사항, 수상경력, 대내외활동, 경력사항, 에세이). 모두 접수번호로 이어진다. 지원자 목록 = 기본사항의 줄.
+- 면접 일정은 엑셀 파일 2종으로 올린다(지원자 일정, 면접위원). 두 파일은 평가위원조로 이어지고, 조는 저장하지 않고 두 파일의 줄에서 계산한다.
+- 엑셀의 첫 행이 열 이름이다. 열 이름 ↔ 값의 키는 `newgrad-columns.yml` 에 있다(지원자 8종은 고객 DB 구조의 칸 이름 또는 한국어 이름, 일정 2종은 일정 엑셀의 열 이름). 표에 없는 열은 읽지 않는다.
+- **블라인드**: 생년월일, 국적, 병역 관련 칸, 학교지역, 면접위원 파일의 생년월일은 읽지 않고 저장하지 않는다. 사전 리포트의 `excluded` 에 이름만 남는다.
+- 질문과 사전 리포트는 기존 것(2.6)을 쓴다: 지원자 × 면접 종류(7장의 에이전트)마다 면접 한 건을 두고 기존 `BRIEFING` 작업으로 만든다. 만드는 질문 수는 그 에이전트의 질문 생성 설정(`maxQuestions`, `maxFollowUps`)이다.
+
+### 10.1 경로
+
+| 메서드 | 경로 | 설명 |
+| --- | --- | --- |
+| GET | `/new-grad/applicant-files` | 지원자 파일 8종의 올린 기록 |
+| POST | `/new-grad/applicant-files` | 지원자 파일 하나 올리기(multipart: `file`, `table`) |
+| GET | `/new-grad/applicants?q=&applicantType=&questionState=&page=&size=` | 지원자 목록과 질문 생성 결과 |
+| GET | `/new-grad/applicants/{applicantNo}` | 지원자 한 명: 사전 리포트와 면접 종류마다 질문 |
+| POST | `/new-grad/applicants/{applicantNo}/questions/regenerate` | 그 지원자의 질문과 사전 리포트 다시 만들기. body `{ interviewType? }` |
+| POST | `/new-grad/questions/regenerate-check` | 확인이 필요한 지원자 모두 다시 만들기 |
+| GET | `/new-grad/questions/export?date=&interviewTypes=&followUps=&countOnly=` | 면접 질문 엑셀에 넣을 줄 |
+| GET | `/new-grad/schedule-files` | 일정 파일 2종의 올린 기록 |
+| POST | `/new-grad/schedule-files` | 일정 파일 하나 올리기(multipart: `file`, `kind` = `APPLICANT` \| `INTERVIEWER`) |
+| GET | `/new-grad/schedule` | 조 목록, 조가 없는 지원자, 요약 |
+| GET | `/new-grad/schedule/members?q=&groupCode=` | 조에 넣을 면접위원 찾기 |
+| GET | `/new-grad/schedule/applicants?q=` | 조에 넣을 지원자 찾기 |
+| PUT | `/new-grad/schedule/groups/{groupCode}` | 조 하나의 면접위원과 지원자를 통째로 바꾸기 |
+| GET | `/new-grad/schedule/export?date=` | 일정 엑셀에 넣을 줄(올리는 양식과 같은 열) |
+
+### 10.2 응답 모양
+
+올린 기록(`upload`): 올린 적이 없으면 `null`.
+
+```json
+{ "fileName": "기본사항.xlsx", "rows": 450, "uploadedAt": "2026-11-28T09:00:00+09:00", "uploadedBy": "김서연",
+  "edits": 0, "editedAt": null, "editedBy": "", "kept": 0 }
+```
+
+- `edits` · `editedAt` · `editedBy`: 올린 뒤 화면(면접 일정)에서 고친 횟수와 마지막으로 고친 때 · 사람. `kept`: 다시 올릴 때 면접일이 지나 앞의 내용을 그대로 둔 지원자 수.
+- `GET /new-grad/applicant-files` → `{ items: [{ table, name, upload }], applicantCount, orphanRows }`. `orphanRows` 는 기본사항에 없는 접수번호의 줄 수(다른 일곱 정보를 합쳐서).
+- `POST /new-grad/applicant-files` → `{ table, name, ...upload }`. `POST /new-grad/schedule-files` → `{ kind, name, ...upload }`.
+- `GET /new-grad/schedule-files` → `{ items: [{ kind, name, upload }] }`.
+
+지원자 목록 `GET /new-grad/applicants` → `{ items, page, size, total, questionSummary }`.
+
+```json
+{ "closed": false, "lastInterviewDate": "2026-11-30", "applicantNo": "NG-2026-0001", "name": "한도윤", "applicantType": "OPEN",
+  "applyDivision": "가상사업부", "jobGroup": "연구개발직", "jobCategory": "회로설계", "majorField": "전기전자", "finalEducation": "학사",
+  "counts": { "education": 1, "course": 4, "certificate": 1, "award": 1, "activity": 1, "career": 0, "essay": 1 },
+  "questions": [ { "interviewType": "PERSONALITY", "interviewTypeName": "인성 면접", "kindOff": false, "status": "OK", "count": 5, "target": 5,
+                   "reason": "", "locked": false, "interviewDate": "2026-11-30", "generatedAt": "2026-11-28T09:11:06+09:00", "round": 0,
+                   "check": false, "missingAttachments": [], "changedAttachments": [] } ],
+  "questionState": "OK" }
+```
+
+- `closed`: 면접일이 지났다(면접일 다음 날부터). `lastInterviewDate`: 지원자 일정 파일의 면접일(없으면 null).
+- `questions[]`: 그 유형에 등록된 면접 종류(사용 여부가 Y이거나 켰다가 끈 것)마다 하나, 순서대로.
+- `status`: `OK`(정상) · `SHORT`(개수 부족) · `FALLBACK`(대체 질문이 섞임) · `FAILED`(실패) · `NONE`(만들기 전) · `RUNNING`(만드는 중).
+- `locked`: 면접일이 오늘이거나 지났다(다시 만들 수 없다). 일정이 없는 지원자는 잠기지 않는다. `kindOff`: 쓰다가 끈 면접 종류(다시 만들 수 없다).
+- `check`: 확인이 필요하다 = `SHORT` · `FALLBACK` · `FAILED` · `NONE` 이고 잠기지 않았고 `kindOff` 가 아니다.
+- `questionState`: `RUNNING`(만드는 중인 것이 있다) · `CHECK`(확인이 필요한 것이 있다) · `OK`. 쿼리 `questionState=CHECK` 는 확인이 필요한 지원자만 남긴다.
+- `questionSummary`(거르기 전 전체): `{ total, ok, check, running, byStatus: { OK, SHORT, FALLBACK, FAILED, NONE, RUNNING, SKIPPED }, locked, lastBatchAt, nextBatchAt }`.
+  `lastBatchAt` · `nextBatchAt` 는 지금 항상 null 이다(정해진 때에 한꺼번에 만드는 자동 생성은 아직 없다). `byStatus.SKIPPED` 는 지금 항상 0 이다.
+
+지원자 한 명 `GET /new-grad/applicants/{applicantNo}`(다시 만들기의 응답도 같은 모양) → `{ applicant, brief, briefInfo, interviews, questionState }`.
+
+```json
+{ "applicant": { "…": "목록의 한 줄에서 questions · questionState 를 뺀 것" },
+  "brief": { "headline": "전자공학 학사 · 회로설계 지원 · 학점 3.9 / 4.5", "points": ["…"], "checks": ["…"],
+             "history": [ { "label": "학력", "text": "학사 · 한빛대학교 전자공학 · 2019-03 ~ 2027-02(졸업예정) · 학점 3.9 / 4.5" } ],
+             "excluded": ["생년월일", "국적", "병역", "학교지역"] },
+  "briefInfo": { "regeneratedAt": null, "regeneratedBy": "", "changedAttachments": [], "stale": false },
+  "interviews": [ { "interviewType": "PERSONALITY", "interviewTypeName": "인성 면접",
+                    "agent": { "id": 1, "track": "NEW_GRAD", "applicantType": "OPEN", "interviewType": "PERSONALITY", "name": "인성 면접", "enabled": true, "liveEnabled": false },
+                    "target": 5, "maxFollowUps": 2, "locked": false, "interviewDate": "2026-11-30", "round": 0, "regeneratedBy": "",
+                    "generatedAt": "2026-11-28T09:11:06+09:00", "reason": "", "status": "OK", "defaultPersona": null,
+                    "missingAttachments": [], "changedAttachments": [], "check": false,
+                    "questions": [ { "id": 914, "order": 1, "text": "…", "followUps": ["…", "…"], "typeName": "직무", "priority": 1, "basis": [], "fallback": false } ] } ],
+  "questionState": "OK" }
+```
+
+- `brief.history` 는 올린 줄에서 그대로 만든다(학력, 경력, 대내외활동, 수상, 어학 · 자격). `points` · `checks` 는 AI 가 만든 요약(4.1 의 `keyPoints` · `checkPoints`)이고 아직 만들지 않았으면 빈 배열이다. `headline` 은 AI 요약의 것이고, 없으면 올린 줄로 만든다. 기본사항이 없으면 `brief` 가 null 이다.
+- `briefInfo.regeneratedAt` · `regeneratedBy`: 화면에서 다시 만든 적이 있으면 그 때와 사람. `changedAttachments` · `stale` 은 경력에서 쓰는 값이라 신입은 항상 `[]` · `false`.
+- `interviews[].target` · `maxFollowUps`: 만들기를 접수할 때의 에이전트 설정(만든 적이 없으면 지금 설정). `round`: 화면에서 다시 만든 횟수.
+- `questions[]`: 기존 질문(2.6)에서 브리핑이 만든 것. `typeName` = 질문의 `category`, `priority` = 순서(`order` 와 같다), `followUps` = 예상 꼬리 질문의 글, `basis` 는 항상 `[]`(기존 질문에 "참고한 지원자 정보" 값이 없다). `defaultPersona` 는 항상 null 이다.
+- 면접 종류의 `kindOff` 는 쓰다가 끈 것일 때만 `true` 로 온다(아니면 필드가 없다).
+
+다시 만들기: `POST /new-grad/questions/regenerate-check` → `{ applicants, sets }`(접수한 지원자 수, 지원자 × 면접 종류 수).
+
+질문 엑셀 `GET /new-grad/questions/export`: 정상(`OK`)으로 만들어진 지원자 × 면접 종류의 질문만, 한 줄에 질문 하나. 화면이 이 줄로 엑셀 파일을 만든다.
+
+```json
+{ "date": null, "days": [ { "date": "2026-11-30", "applicants": 10 } ], "kinds": [ { "code": "PERSONALITY", "name": "인성 면접" } ],
+  "types": ["PERSONALITY", "JOB"], "applicants": 30, "questions": 300, "excluded": { "check": 0, "running": 0, "other": 0 },
+  "fileName": "면접질문_신입_전체_20261128.xlsx",
+  "sheetName": "면접 질문", "columns": ["번호", "면접일", "조", "순번", "접수번호", "지원자", "유형", "지원 직군", "면접 종류", "질문 순서", "질문 유형", "질문", "예상 꼬리 질문 1", "참고한 지원자 정보", "만든 때"],
+  "rows": [[1, "2026-11-30", "C1", 1, "NG-2026-0021", "…", "공채", "회로설계", "인성 면접", 1, "직무", "…", "…", "", "2026-11-28 09:11"]],
+  "widths": [6, 11, 7, 6, 12, 9, 7, 16, 10, 8, 18, 60, 40, 22, 16] }
+```
+
+- `date`: 그 면접일의 지원자만(없으면 전체). `interviewTypes`: 쉼표로 이은 면접 종류 코드(없으면 모두). `followUps=N` 이면 예상 꼬리 질문 열을 뺀다. `countOnly=Y` 면 `fileName` 까지만 준다(`sheetName` · `columns` · `rows` · `widths` 없음).
+- `excluded`: 정상이 아니라 빠진 지원자 수(확인 필요 · 만드는 중 · 그 밖). 줄 순서: 면접일 → 조 → 순번 → 면접 종류 → 질문 순서. 일정이 없는 지원자는 맨 뒤에 접수번호 순.
+- "유형" 열은 `ApplicantType` 의 한국어 이름이다(공채, 인턴 전환, 장학생). "참고한 지원자 정보" 열은 항상 빈칸이다.
+
+면접 일정 `GET /new-grad/schedule` → `{ items, unassigned, summary }`. 조 하나(`PUT /new-grad/schedule/groups/{groupCode}` 의 응답도 같다):
+
+```json
+{ "groupCode": "C1", "date": "2026-11-30", "locked": false,
+  "applicants": [ { "order": 1, "applicantNo": "NG-2026-0021", "name": "…", "applyDivision": "가상사업부", "jobCategory": "회로설계", "majorField": "전기전자", "known": true } ],
+  "interviewers": [ { "memberNo": 1, "employeeNo": "E1002", "name": "박준호", "company": "", "department": "SW개발1팀", "knoxId": "" } ] }
+```
+
+- 조의 `date` 는 그 조 첫 지원자 줄의 면접일이다. 화면에서 지원자를 모두 뺀 조는 고칠 때 적어 둔 날짜를 쓴다. `locked`: 면접일이 지난 조(고칠 수 없다. 오늘의 조는 고칠 수 있다).
+- `known`: 그 지원자가 지원자 목록(기본사항)에 있는가. 순서: 날짜(없는 조는 맨 뒤) → 조 코드(숫자는 숫자로 견준다. `A2` 가 `A10` 보다 앞).
+- `unassigned[]`: 지원자 목록에는 있는데 어느 조에도 없는 지원자 `{ applicantNo, name, applyDivision, jobCategory, majorField }`.
+- `summary`: `{ days, groups, applicants, interviewers, unknownApplicants, unassignedApplicants, lockedGroups }`.
+- `GET /new-grad/schedule/members` → `{ items: [{ employeeNo, name, department, company, knoxId, sameDay: ["C2"] }] }`. `q` 가 비면 빈 목록. 찾는 곳: 일정 파일의 면접위원, 면접위원인 사용자, 그리고 `q` 가 인사 정보(`user.HrDirectory`)의 사번과 정확히 같을 때 그 사람. `sameDay`: `groupCode` 의 조와 같은 날 들어 있는 다른 조.
+- `GET /new-grad/schedule/applicants` → `{ items: [{ applicantNo, name, applyDivision, jobCategory, majorField, groupCode, order, locked }] }`. 조가 없으면 `groupCode` · `order` 가 null. 찾는 곳: 지원자 목록 + 일정 파일에만 있는 지원자. 두 찾기 모두 `app.new-grad.search-limit`(기본 8)건까지.
+- `GET /new-grad/schedule/export` → `{ date, files: [{ kind, name, fileName, columns: ["번호", …], rows: [[1, …]] }] }`. 올리는 양식과 같은 열이고, 번호는 받는 파일 안에서 1부터 다시 매긴다. 면접위원 파일의 생년월일 · 직급명 열은 양식에만 있고 값은 빈칸이다.
+
+### 10.3 규칙과 오류
+
+- **다시 올리기**: 같은 정보의 지원자 파일을 다시 올리면 그 정보 전체가 새 파일의 내용으로 바뀐다. 다만 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(새 파일에 없어도 지우지 않는다. 응답의 `kept`). 일정 파일을 다시 올리면 그 파일 전체가 바뀌고, 화면에서 고친 내용(`edits`)도 새 파일의 내용으로 바뀐다.
+- 지원자 파일을 올리면 기본사항의 접수번호마다 면접자(2.2)가 맞춰진다(신입 지원자용 채용 한 건에. `app.new-grad.recruitment-id` 또는 `recruitment-title`). 프로필은 8종의 줄로 만든다.
+- 파일을 올리는 것만으로는 질문을 만들지 않는다(`app.new-grad.generate-on-upload=false`. 파일 8개를 하나씩 올리기 때문이다). 처음에는 모두 `NONE` 이고, 다시 만들기로 만든다. 설정을 켜면 올릴 때마다 아직 만든 적이 없는 것을 접수한다.
+- **다시 만들기**: `interviewType` 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 기존 `BRIEFING` 작업으로 접수하고 응답은 접수한 뒤의 모습(`RUNNING`)이다. 질문과 사전 리포트를 함께 다시 만든다.
+- 지금 질문을 만들 수 있는 면접 종류는 코드가 `JOB` · `PERSONALITY` 인 것뿐이다(기존 면접의 `interviewType`). 신입에 새로 더한 면접 종류(코드 `KIND{id}`)는 `FAILED`("맞는 면접 종류가 없습니다…")로 보이고 다시 만들 수 없다.
+- Agent 가 설정의 질문 수보다 많이 주면 앞에서부터 그 수까지만 저장한다. 적게 주면 `SHORT` 다.
+- **조 고치기**: body `{ interviewers: [{ employeeNo }], applicants: ["접수번호"](순번대로) }`. 그 조를 통째로 바꾼다. 다른 조에 있던 지원자를 넣으면 그 조에서 빠지고 그 조의 순번을 다시 매긴다. 두 일정 파일의 줄을 고쳐 쓰고 `edits` 를 올린다. 면접위원 파일의 구분 칸과 지원자의 시간(오전 · 오후)은 있던 값을 그대로 둔다.
+- 일정에 든 면접위원(사번)이 사용자로 없으면 면접위원으로 더한다(일정 파일을 올릴 때, 조를 고칠 때). 면접위원 권한(8장)의 근거에 신입 조의 면접일이 더해진다(`app.new-grad.grant-source`).
+
+| 상태 | code | 언제 |
+| --- | --- | --- |
+| 400 | `NOT_EXCEL` | 파일 이름이 `.xlsx` · `.xls` 가 아니다 |
+| 400 | `VALIDATION` | `table` · `kind` 가 틀렸다 / 다시 만들기의 `interviewType` 이 그 지원자의 면접 종류가 아니다 / 조에 같은 사람이 두 번 / 내려받을 면접 종류가 없다 |
+| 400 | `FILE_UNREADABLE` · `FILE_EMPTY` · `FILE_TOO_LARGE` | 파일을 열 수 없다(DRM · 암호 포함) / 읽을 줄이 없다 / `app.new-grad.max-rows` 를 넘었다 |
+| 400 | `HEADER_MISSING` | 꼭 있어야 하는 열(접수번호, 평가위원조, 사번)이 없다. `details.missingHeaders` |
+| 400 | `MEMBER_NOT_FOUND` · `APPLICANT_NOT_FOUND` | 조에 넣으려는 면접위원 · 지원자를 찾을 수 없다 |
+| 404 | `APPLICANT_NOT_FOUND` | 지원자 목록에 없는 접수번호 |
+| 404 | `GROUP_NOT_FOUND` | 없는 조 |
+| 404 | `SCHEDULE_DAY_NOT_FOUND` | 그 날의 면접 일정(지원자)이 없다 |
+| 409 | `SCHEDULE_LOCKED` | 면접일이 지난 조를 고치거나, 지난 조의 지원자를 옮기려 했다 |
+| 409 | `QUESTION_LOCKED` | 면접일부터는 질문을 다시 만들 수 없다 |
+| 409 | `QUESTION_NO_AGENT` | 쓰지 않는 면접 종류이거나 코드가 `JOB` · `PERSONALITY` 가 아니다 |
+| 409 | `QUESTION_RUNNING` | 이미 만드는 중이다 |
+| 409 | `QUESTION_NOTHING` | 다시 만들 질문이 없다 |
+| 409 | `QUESTION_EXPORT_EMPTY` | 받을 수 있는(정상으로 만들어진) 질문이 없다 |
+
+## 11. 관리자 경력 (제안. 새 목업 v2 기준, 세 레포 합의 전)
+
+관리자 > 경력 화면의 API 11개다. 새 목업(v2)의 가짜 서버가 쓰던 경로와 응답 모양을 그대로 옮겼다. 원본 API 명세(`docs/03-api-contract.md`)에는 아직 없다.
+모두 `ADMIN` 만 쓴다(면접위원은 403 `FORBIDDEN`). 백엔드 패키지는 `experienced` 다.
+
+- 경력은 엑셀을 올리지 않고 채용 시스템에서 **가져온다**. 가져오는 곳은 교체 지점(`ExperiencedSource`)이고, 지금 구현은 지어낸 견본(`app.experienced.source=fake`) 하나다. 고객 채용 시스템 연동은 아직 없다.
+- 가져오는 정보는 8종이다: 지원자 기본, 학력, 근무경력, 연구경력, 어학자격, 면담/지원활동, 첨부파일, 면접 일정. 모두 지원자 ID로 이어진다. 면접 일정은 받은 DB 구조에 없는 제안 값이다.
+- **블라인드**: 성별, 국적, 병역 칸(`app.experienced.blind-columns`)은 저장하지 않는다. 사전 리포트의 `excluded` 에 이름만 남는다.
+- 지원자는 기존 면접자로, 면접 일정은 기존 면접(2.5)과 면접위원 배정으로 맞춘다. 일정의 면접위원은 사번으로 사용자를 찾고, 없으면 `INTERVIEWER` 계정을 만든다. 면접 배정이 면접위원 권한(8장)의 근거가 된다.
+- 질문과 사전 리포트는 신입(10장)과 같은 방식이다: 지원자 × 면접 종류(7장의 에이전트)마다의 면접에 기존 `BRIEFING` 작업으로 만든다.
+- 첨부파일은 원본에서 글자를 뽑는다. 추출기도 교체 지점(`AttachmentExtractor`)이고, 지금 구현은 견본(`app.experienced.extractor=fake`) 하나다. 뽑은 글은 화면에 보여 주기만 하고, **질문 생성과 사전 리포트에는 아직 쓰지 않는다**(원문에 이름 같은 값이 섞일 수 있어 Agent 로 보내는 방식이 정해질 때까지).
+- AI 리포트는 기존 것(2.8)을 읽어 보여 준다. **메일은 보내지 않는다**(메일 기능이 없다).
+
+### 11.1 경로
+
+| 메서드 | 경로 | 설명 |
+| --- | --- | --- |
+| GET | `/experienced/applicant-sync` | 가져온 정보마다 건수와 마지막으로 가져온 기록 |
+| POST | `/experienced/applicant-sync` | 지금 가져온다. 응답은 위와 같은 모양 |
+| GET | `/experienced/applicants?q=&applicantType=&questionState=&needsCheck=&page=&size=` | 지원자 목록, 질문 생성 결과, 첨부파일 요약 |
+| GET | `/experienced/applicants/{applicantId}` | 지원자 한 명: 사전 리포트, 면접 종류마다 질문, 첨부파일마다 추출 결과 |
+| POST | `/experienced/applicants/{applicantId}/questions/regenerate` | 그 지원자의 질문과 사전 리포트 다시 만들기. body `{ interviewType? }` |
+| POST | `/experienced/questions/regenerate-check` | 확인이 필요한 지원자 모두 다시 만들기 |
+| POST | `/experienced/applicants/{applicantId}/attachments/re-extract` | 첨부파일 다시 추출. body `{ seq? }` |
+| POST | `/experienced/attachments/re-extract-check` | 확인이 필요한 첨부파일 모두 다시 추출 |
+| GET | `/experienced/schedule?q=&date=` | 가져온 면접 일정(보기만 한다) |
+| GET | `/experienced/reports?q=&state=&page=&size=` | 끝난 면접마다 AI 리포트 · 메일의 상태 |
+| GET | `/experienced/reports/{interviewId}` | 끝난 면접 한 건: AI 리포트 내용과 면접위원마다 메일 상태 |
+
+### 11.2 응답 모양
+
+가져오기 `GET` · `POST /experienced/applicant-sync`:
+
+```json
+{ "items": [{ "table": "exp_applicant", "name": "지원자 기본", "rows": 24 }],
+  "lastSync": { "at": "2026-11-28T09:00:00+09:00", "by": "김서연", "applicants": 24, "added": 0, "interviews": 46, "kept": 8 },
+  "applicantCount": 24 }
+```
+
+- `lastSync` 는 가져온 적이 없으면 `null`. `added`: 이번에 새로 들어온 지원자 수. `kept`: 면접일이 지나 앞의 내용을 그대로 둔 지원자 수.
+
+지원자 목록 `GET /experienced/applicants` → `{ items, page, size, total, questionSummary, attachmentSummary, checkCount }`.
+
+- `items[]`: `{ closed, lastInterviewDate, applicantId, name, applicantType(경력유형 코드), applyDeptCode, applyDeptName, finalEducation{ level, majorName, integratedPhd } | null, mainCareer{ companyName, jobDuty, employed } | null, counts{ education, work, research, certificate, activity, attachment }, attachments, questions[], questionState }`
+- `closed`: 마지막 면접일이 지났는가(다음 날부터). 일정이 없으면 `false`.
+- `questions[]` · `questionState` · `questionSummary` 는 10.2 와 같은 모양이다. `missingAttachments` · `changedAttachments` 는 늘 빈 배열이다(뽑은 글을 질문 생성에 쓰지 않는다).
+- `attachments`(그 지원자의 첨부파일 요약): `{ total, ok, low, failed, running, locked, issues, check, state, reason }`. `state`: `NONE`(첨부파일 없음) · `RUNNING` · `CHECK` · `OK`. 면접일이 지난 지원자는 `locked` 이고, 잘못 추출된 파일이 있어도 `check` 는 0이다(`issues` 에 그 수가 남는다).
+- `attachmentSummary`(전체): `{ total, byStatus{ OK, LOW, FAILED, RUNNING }, byMethod{ TEXT, OCR }, check, running, noFile, locked, lockedIssues, lastExtractAt }`. `check` · `running` · `noFile` · `locked` · `lockedIssues` 는 지원자 수다.
+- `checkCount`: 질문이나 첨부파일에 확인이 필요한 지원자 수. `needsCheck=Y` 로 그 지원자만 본다.
+- 요약 셋은 거르기 전 전체의 것이다.
+
+지원자 한 명 `GET /experienced/applicants/{applicantId}` → `{ applicant, brief, briefInfo, interviews[], questionState, attachments[], attachmentState }`.
+
+- `brief` · `briefInfo` · `interviews[]` 는 10.2 와 같은 모양이다. `brief.history` 의 label 은 학력 · 근무경력 · 연구경력 · 활동 · 첨부파일이다. `briefInfo.changedAttachments` 는 늘 빈 배열, `stale` 은 늘 `false` 다.
+- `attachments[]`: `{ seq, docType, fileName, fileSize, kind, method, status, reason, text, chars, check, round, reextractedBy, extractedAt, locked, issue }`
+  - `kind`: `WORD` · `PPT` · `PDF` · `IMAGE` · `OTHER`(지원하지 않는 형식). `method`: `TEXT`(텍스트 추출) · `OCR`.
+  - `status`: `OK`(정상) · `LOW`(글자 적음) · `FAILED`(실패) · `RUNNING`(추출 중). `reason` 은 정상이 아닌 까닭의 글이다.
+  - `text`: 뽑은 글(실패 · 추출 중이면 빈 글). `chars`: 빈칸을 뺀 글자 수. `round`: 화면에서 다시 추출한 횟수.
+  - `issue`: 글자 적음 · 실패인가. `check`: 확인이 필요한가(`issue` 이고 `locked` 가 아니다).
+
+면접 일정 `GET /experienced/schedule` → `{ items, days[{ date, count }], total, dayCount, byType[{ interviewType, interviewTypeName, count }], kindMissing, unscheduled[], applicantCount, lastSync, interviewerCount }`.
+
+- `items[]`: `{ interviewId, applicant{ applicantId, name, applicantType, applyDeptCode, applyDeptName }, interviewType, interviewTypeName, kindMissing, date, startTime, endTime, scheduledAt, endedAt, room, interviewers[{ employeeNo, name, department, knoxId }], status }`
+- `interviewId` 는 **우리 면접(2.5)의 id(숫자)** 다. 면접 방 · 내 메모 · 질문 API 가 이 번호를 쓴다. 맞는 면접 유형이 없어 면접을 만들지 못한 일정은 채용 시스템의 번호(문자열) 그대로다.
+- `status`: `SCHEDULED`(시작 전) · `IN_PROGRESS`(면접 방에서 시작함) · `DONE`(면접 방에서 끝냄). 아무도 시작하지 않은 면접은 면접 시간이 지나도 `SCHEDULED` 다.
+- `kindMissing`: 그 지원자의 유형에 면접 종류 코드와 맞는 면접 종류가 없다(또는 한 번도 쓰지 않은 면접 종류다).
+- `days` 는 `q` 에 맞는 날만(`date` 로 거르기 전), 나머지 숫자는 전체의 것이다. `unscheduled` 는 일정이 없는 지원자다.
+
+면접 평가 `GET /experienced/reports` → `{ items, page, size, total, counts{ ended, reportDone, mailDone, running, check, skipped }, applicantCount }`. 끝난 면접(`DONE`)만 나온다.
+
+- `items[]`: `{ interviewId, applicant, interviewType, interviewTypeName, scheduledAt, endedAt, room, report, mail{ total, sent, failed, retrying }, state }`
+- `report`(작업 상태): `{ status, attempts, maxAttempts, doneAt, error, nextRetryAt, skipReason }`
+  - `status`: `PENDING`(시작 전) · `RUNNING` · `SUCCEEDED` · `FAILED` · `SKIPPED`(만들지 않음). 기존 리포트 작업은 스스로 다시 시도하지 않는다. 그래서 `attempts` 는 0 또는 1, `maxAttempts` 는 1, `nextRetryAt` 은 늘 `null` 이고 `RETRY` 상태는 없다.
+  - `skipReason`: `NO_AGENT` · `AGENT_OFF` · `LIVE_OFF`. 면접 뒤의 작업이 하나도 접수되지 않은 면접에서만 `SKIPPED` 가 된다.
+- `state`: `RUNNING` · `DONE`(리포트가 만들어졌다) · `CHECK`(작업이 실패했다) · `SKIPPED`.
+- `mail`: 메일을 보내지 않으므로 `sent` · `failed` · `retrying` 은 늘 0이고 `counts.mailDone` 도 0이다.
+
+끝난 면접 한 건 `GET /experienced/reports/{interviewId}` → 일정의 한 줄 + `{ state, mail, agent, report, mails[] }`.
+
+- `report`: 위의 작업 상태 + `{ model, content }`. `content` 는 만들어진 뒤에만 있다: `{ headline, overall, items[{ name, description, good, weak, quote, unknown }], basis{ interviewers, questions, asked } }`.
+  기존 리포트(2.8)의 내용을 옮긴 것이다: `overall` = `overallComment`, `items` = `competencies`(`good` = `assessment`, `quote` = `evidence` 의 첫 줄). `weak` · `unknown` · `description` 은 기존 리포트에 없어 `null` · 빈 글이다.
+- `mails[]`: 면접위원 한 줄 + 작업 상태. 메일을 보내지 않으므로 모두 `status` `SKIPPED`, `skipReason` `MAIL_OFF` 다.
+
+### 11.3 규칙과 오류
+
+- **다시 가져오기**: 종류마다 줄 전체가 새로 받은 것으로 바뀐다. 면접일이 지난 지원자(마지막 면접일 다음 날부터)의 줄 · 면접 · 첨부파일 추출 결과는 그대로 둔다. 시작했거나 끝난 면접은 일정과 면접위원을 바꾸지 않는다. 가져온 것에 없어진 일정의 면접은 시작 전이면 취소(`CANCELED`)로 둔다.
+- **질문 만들기**: 가져올 때 아직 만든 적이 없는 것을 접수한다(`app.experienced.generate-on-sync`, 기본 true). 정해진 때에 한꺼번에 만드는 자동 생성은 없다(`lastBatchAt` · `nextBatchAt` 은 `null`).
+- **질문 잠금**: 그 면접 종류의 면접일이 오늘이거나 지났거나, 면접을 시작했거나, 지원자의 마지막 면접일이 지났으면 다시 만들 수 없다. 일정이 없는 지원자는 잠기지 않는다.
+- 지금 질문을 만들 수 있는 면접 종류는 코드가 `JOB` · `PERSONALITY` 인 것뿐이다. 그 밖의 코드는 `FAILED`("맞는 면접 종류가 없습니다")로 보이고, 그 코드의 일정은 면접을 만들지 않는다.
+- **첨부파일 추출**: 가져올 때 모든 파일(면접일이 지난 지원자 빼고)의 추출을 접수하고, 다시 추출한 기록은 비운다. 추출은 요청 스레드 밖에서 돈다(`app.experienced.extract-async`). 뽑힌 글자가 `app.experienced.low-chars`(기본 50)보다 적으면 `LOW` 다.
+
+| 상태 | code | 언제 |
+| --- | --- | --- |
+| 400 | `VALIDATION` | 다시 만들 면접 종류가 그 유형에 없다 |
+| 404 | `APPLICANT_NOT_FOUND` | 가져온 지원자가 아니다 |
+| 404 | `ATTACHMENT_NOT_FOUND` | 그 지원자에게 그 순번의 첨부파일이 없다 |
+| 404 | `EXP_REPORT_NOT_FOUND` | 끝난 면접이 아니다 |
+| 409 | `QUESTION_LOCKED` | 면접일부터는 질문을 다시 만들 수 없다 |
+| 409 | `QUESTION_NO_AGENT` | 없거나 쓰지 않는 면접 종류다 |
+| 409 | `QUESTION_RUNNING` | 이미 만드는 중이다 |
+| 409 | `QUESTION_NOTHING` | 다시 만들 질문이 없다 |
+| 409 | `APPLICANT_CLOSED` | 면접일이 지난 지원자의 첨부파일은 다시 추출할 수 없다 |
+| 409 | `EXTRACT_RUNNING` | 이미 추출하는 중이다 |
+| 409 | `EXTRACT_NOTHING` | 다시 추출할 첨부파일이 없다 |
+| 502 | `EXP_SOURCE_FAILED` | 가져오는 곳에서 받지 못했다 |
+
+## 12. 면접위원 (제안. 새 목업 v2 기준, 세 레포 합의 전)
+
+면접위원 화면이 쓰는 API. 경로는 모두 `/api/v1/me/...` 이고, **로그인한 사람의 사번으로 거른다**(역할을 보지 않는다. 관리자도 자기가 면접위원으로 들어 있는 것만 본다).
+주인 패키지: 신입은 `newgrad`, 경력은 `experienced`, 면접위원마다 다시 만든 질문은 `myquestion`(IV_MY_QSET).
+
+### 12.1 신입: 내 조와 조 면접
+
+| 메서드 | 경로 | 하는 일 |
+| --- | --- | --- |
+| GET | `/me/new-grad/groups` | 내가 평가위원으로 들어 있는 조(날짜 → 조 코드 순) `{ items[] }` |
+| GET | `/me/new-grad/groups/{code}` | 조 하나. 위의 한 줄 + `locked` |
+| GET | `/me/new-grad/groups/{code}/applicants/{applicantNo}` | 그 조의 지원자 한 명의 사전 리포트와 질문 |
+| POST | `/me/new-grad/groups/{code}/applicants/{applicantNo}/questions/regenerate` | 그 지원자 · 그 면접 종류의 질문을 나만 다시 만든다 |
+| POST | `/me/new-grad/groups/{code}/applicants/{applicantNo}/questions/reset` | 다시 만든 것을 버리고 처음 질문으로 |
+
+- 조: `{ groupCode, date, locked, interviewers[{ employeeNo, name, department }], applicants[{ order, applicantNo, name, applyDivision, jobCategory, majorField }] }`.
+  `locked` 는 면접일이 지난 조(면접일 다음 날부터)다. 목록의 줄에는 `locked` 가 없다.
+- 지원자: `{ applicant, brief, interviews[] }`.
+  - `applicant`: 조의 지원자 한 줄 + `{ applicantType, finalEducation }`. 지원자 정보(기본사항)가 올라오지 않았으면 유형은 `OPEN`, `brief` 는 `null` 이다.
+  - `brief`: 관리자 신입(10장)의 사전 리포트와 같다.
+  - `interviews[]`: 그 유형에 등록된 면접 종류마다 `{ interviewType, interviewTypeName, agent, questions[], regen, note, defaultPersona }`.
+    - `questions[]`: `{ id, order, text, followUps[], typeName, priority, basis[], fallback }`. 다시 만들지 않았으면 관리자 화면(10장)의 생성 결과와 같은 것이다(id 는 숫자).
+      다시 만든 질문의 id 는 글자다(`{에이전트 id}-r{회차}-{순서}`).
+    - `regen`: 내가 다시 만든 기록 `{ personaId, personaName, personaTone, reasons[], note, at, round }`. 없으면 `null`.
+    - `note`: 질문이 없을 때의 까닭(만들기 전 · 만드는 중 · 실패). 있으면 빈 글.
+    - `defaultPersona`: 따로 고르지 않으면 쓰이는 페르소나 `{ id, name, tone }`. 그 면접에 적용되는 페르소나(기존 규칙)이고, 아직 한 번도 만들지 않은 면접 종류는 `null` 이다.
+- 다시 만들기 요청: `{ interviewType, personaId(없으면 페르소나 없이), reasons[], note }`. 응답은 지원자(위와 같은 모양).
+  - `reasons`: `NOT_FIT` · `TOO_GENERAL` · `ALREADY_KNOWN` · `GO_DEEPER` · `TONE`. 모르는 값은 버린다. `note` 는 200자까지.
+  - 질문 수는 그 에이전트의 최대 질문 수, 예상 꼬리 질문 수는 그 에이전트의 설정을 따른다.
+  - 관리자 화면에서 아직 만들지 않은 지원자도 내 질문은 만들 수 있다(처음 질문은 여전히 "만들기 전"이다).
+- 처음 질문으로 요청: `{ interviewType }`.
+
+### 12.2 경력: 내 면접
+
+| 메서드 | 경로 | 하는 일 |
+| --- | --- | --- |
+| GET | `/me/experienced/interviews` | 내가 면접위원인 면접(시각 순) `{ items[] }` |
+| GET | `/me/experienced/interviews/{id}` | 면접 하나: 사전 리포트, 준비된 질문, 끝난 뒤에는 AI 리포트 |
+| POST | `/me/experienced/interviews/{id}/questions/regenerate` | 그 면접의 질문을 나만 다시 만든다 |
+| POST | `/me/experienced/interviews/{id}/questions/reset` | 다시 만든 것을 버리고 처음 질문으로 |
+
+- `{id}` 는 우리 면접의 id(11장의 `interviewId`)다. 면접 방(2.6) · 질문(2.5) · 내 메모(8장)가 같은 번호를 쓴다.
+- 목록의 한 줄: 관리자 경력의 일정 한 줄(11.2) + `report`(끝난 면접의 리포트 작업 상태, 아니면 `null`).
+- 면접 하나: 일정 한 줄 + `{ agent, brief, myPersona, defaultPersona, regen, durationMinutes, followUp{ pick, max }, myMemo, regenLocked, questions[], questionNote, report, myMail }`.
+  - `myPersona`: 지금 질문에 쓰인 페르소나(다시 만들 때 고른 것, 아니면 `defaultPersona`). `defaultPersona`: 그 면접에 적용되는 페르소나(기존 규칙).
+  - `followUp.pick`: 그 에이전트의 꼬리 질문 추천 수. `followUp.max`: 질문 하나에 자동으로 추천하는 횟수(`app.experienced.follow-up-max`, 기본 2. 문서에 정해진 값이 없어 설정으로 뒀다).
+  - `regenLocked`: 면접이 시작됐다(진행 중 · 완료).
+  - `questions[]`: 12.1 의 질문 + `{ baseText, rewritten }`. Agent 가 만든 문장을 그대로 쓰므로 `baseText` 는 `text` 와 같고 `rewritten` 은 false 다.
+  - `questionNote`: 질문이 없을 때의 까닭.
+  - `report`: 끝난 면접에만. 11.2 의 `report`(작업 상태 + `model`, `content`). `myMail`: 끝난 면접에만. 메일을 보내지 않으므로 늘 `status` `SKIPPED`, `skipReason` `MAIL_OFF`.
+- 다시 만들기 요청: `{ personaId, reasons[], note }`(12.1 과 같다). 응답은 면접 하나.
+- **면접 방의 질문 목록(`GET /interviews/{id}/questions`)은 다시 만든 질문으로 바뀌지 않는다.** 면접위원마다 따로인 "물었음"이 아직 없어서다. 다시 만든 질문은 면접 전 화면(이 API)에서만 보인다.
+
+### 12.3 규칙과 오류
+
+- **다시 만들기는 요청 안에서 Agent 를 부른다**(4.1 의 `/briefings` 에 `parts: ["QUESTIONS"]` 와 고른 페르소나). 화면이 응답으로 새 질문을 바로 받기 때문이다. Agent 가 느리면 응답도 그만큼 걸린다.
+- 다시 만드는 이유(`reasons`)와 적은 글(`note`)은 저장만 한다. Agent 요청(4.1)에 그것을 실을 칸이 없어 질문에 반영되지 않는다.
+- 다시 만든 질문은 면접 × 면접위원마다 하나다. 다시 만들면 앞의 것을 덮고 `round` 가 오른다. 관리자가 처음 질문을 다시 만들어도 내 질문은 그대로다.
+
+| 상태 | code | 언제 |
+| --- | --- | --- |
+| 400 | `INTERVIEW_TYPE_INVALID` | (신입) 그 유형에 없는 면접 종류다 |
+| 400 | `PERSONA_NOT_AVAILABLE` | 없거나 쓰지 않는 페르소나다 |
+| 404 | `GROUP_NOT_FOUND` | 내가 들어가는 조가 아니다 |
+| 404 | `GROUP_APPLICANT_NOT_FOUND` | 그 조의 지원자가 아니다 |
+| 404 | `MY_INTERVIEW_NOT_FOUND` | 내가 면접위원인 면접이 아니다 |
+| 409 | `GROUP_CLOSED` | 면접일이 지난 조에서는 질문을 바꿀 수 없다 |
+| 409 | `REGEN_LOCKED` | (경력) 면접이 시작된 뒤에는 질문을 바꿀 수 없다 |
+| 409 | `REGEN_NO_AGENT` | 면접 종류가 없거나 꺼져 있다. 신입은 코드가 `JOB` · `PERSONALITY` 가 아니거나 지원자 정보(기본사항)가 없을 때도 |
+| 502 | `REGEN_FAILED` | Agent 가 질문을 만들지 못했다 |

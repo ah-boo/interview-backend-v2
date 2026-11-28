@@ -89,6 +89,26 @@ public class InterviewService {
         return assembler.toDto(access.requireExisting(id));
     }
 
+    /** 한 채용의 면접 전부(면접자, 차수 순). 다른 기능이 한꺼번에 읽을 때 쓴다(신입 지원자의 질문 생성 결과). */
+    public List<Interview> listOfRecruitment(Long recruitmentId) {
+        return interviewRepository.findByRecruitmentIdOrderByCandidateIdAscSeqAsc(recruitmentId);
+    }
+
+    /** 한 면접자의 면접 전부(차수 순). */
+    public List<Interview> listOfCandidate(Long candidateId) {
+        return interviewRepository.findByCandidateIdOrderBySeqAsc(candidateId);
+    }
+
+    /**
+     * 일정과 면접위원 없이 면접 한 건을 만든다(신입 지원자 × 면접 종류마다 질문과 사전 리포트를 담는 자리).
+     * 차수는 그 면접자의 다음 번호다.
+     */
+    @Transactional
+    public Interview createBare(Candidate candidate, InterviewType type) {
+        int seq = interviewRepository.findByCandidateIdOrderBySeqAsc(candidate.getId()).size() + 1;
+        return interviewRepository.save(newInterview(candidate, type, seq));
+    }
+
     @Transactional
     public InterviewDto create(Long candidateId, InterviewRequests.Create request) {
         Candidate candidate = candidateRepository.findById(candidateId)
@@ -189,6 +209,23 @@ public class InterviewService {
             briefingService.regenerateIfExists(id);
         }
         return assembler.toDto(interview);
+    }
+
+    /**
+     * 다른 시스템에서 가져온 일정을 면접에 적는다(경력 지원자 정보 가져오기). 사용자 권한을 보지 않는다.
+     * 일정 전(WAITING)이던 면접은 SCHEDULED 가 된다. 이미 시작했거나 끝난 면접은 부르는 쪽이 건드리지 않는다.
+     */
+    @Transactional
+    public Interview schedule(Long interviewId, java.time.LocalDateTime scheduledAt, Integer durationMinutes) {
+        Interview interview = access.requireExisting(interviewId);
+        interview.setScheduledAt(scheduledAt);
+        if (durationMinutes != null && durationMinutes.intValue() > 0) {
+            interview.setDurationMinutes(durationMinutes);
+        }
+        if (scheduledAt != null && (interview.getStatus() == InterviewStatus.WAITING || interview.getStatus() == InterviewStatus.CANCELED)) {
+            interview.setStatus(InterviewStatus.SCHEDULED);
+        }
+        return interview;
     }
 
     @Transactional

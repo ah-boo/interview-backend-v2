@@ -62,6 +62,18 @@ public class AiJobService {
         return job == null ? null : job.getStatus();
     }
 
+    /** 면접마다 그 종류의 가장 최근 작업 하나(작업이 없는 면접은 빠진다). 다른 기능이 여러 면접의 작업 상태를 모아 볼 때 쓴다. */
+    @Transactional(readOnly = true)
+    public List<JobDto> latestPerInterview(java.util.Collection<Long> interviewIds, JobType type) {
+        List<JobDto> items = new ArrayList<JobDto>();
+        for (List<Long> chunk : com.interview.common.Chunks.of(interviewIds)) {
+            for (AiJob job : jobRepository.findLatestPerInterview(chunk, java.util.Collections.singletonList(type))) {
+                items.add(JobDto.from(job));
+            }
+        }
+        return items;
+    }
+
     /** 가장 최근 작업에 적어 둔 값(payload 의 field). 작업이 없거나 값이 없으면 null. */
     @Transactional(readOnly = true)
     public String latestPayloadText(Long interviewId, JobType type, String field) {

@@ -46,6 +46,9 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `systemstatus` | 시스템 상태(서비스 연결, AI 작업 대기, 일별 면접 방 수). 읽기 전용. `job`·`room` 의 집계 쿼리와 `AgentClient.health()` 를 읽어 조립한다 |
 | `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |
 | `memo` | 면접 방의 내 메모(면접위원마다 따로 저장하고 적은 사람만 본다) |
+| `newgrad` | 관리자 > 신입: 지원자 정보 파일 8종과 면접 일정 파일 2종(줄을 JSON 으로 저장), 평가위원조 계산과 고치기, 지원자 × 면접 종류의 질문 생성 결과(기존 면접 · 브리핑 · 질문에서 계산). 관리자 전용 |
+| `experienced` | 관리자 > 경력: 채용 시스템에서 가져온 지원자 정보 8종(줄을 JSON 으로 저장)과 면접 일정, 지원자 × 면접 종류의 질문 생성 결과(신입과 같은 방식), 첨부파일의 글자 추출, 면접 일정과 면접 평가(기존 면접 · 방 · 리포트 작업을 읽어 조립). 관리자 전용 |
+| `myquestion` | 면접위원마다 다시 만든 질문(면접 × 면접위원마다 하나. 내 화면에만 쓰인다). 신입 조 면접(`newgrad.NewGradMyService`)과 경력 면접 전(`experienced.ExperiencedMyService`)이 같이 쓴다. **다시 만들기는 요청 안에서 Agent 를 부른다**(5장 5번의 예외: 화면이 응답으로 새 질문을 받는다. Agent 호출은 트랜잭션 밖) |
 
 - 다른 기능의 데이터가 필요하면 그 기능의 **service** 를 부른다. 읽기 전용 조립(`InterviewAssembler`)만 repository 를 직접 쓴다.
 - enum, 오류 코드, 설정(`@ConfigurationProperties`)은 **주인 기능의 패키지**에 둔다. 예: `InterviewStatus` → `interview`, `app.matching.*` → `matching/MatchingProperties`, `app.live.*` → `interview/LiveProperties`, `app.evaluation.*` → `evaluation/EvaluationProperties`.
@@ -64,7 +67,11 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `matching.InterviewerMatcher` | `JdBasedInterviewerMatcher` | `app.matching.strategy=jd` |
 | `job.AiJobHandler` | 브리핑·AI 평가·보고서 실행기 | `JobType` |
 | `user.HrDirectory` | `FakeHrDirectory`(지어낸 견본). 실제 인사 정보 연동은 아직 없다 | `app.hr.mode=fake` |
-| `user.GrantSource` | `InterviewGrantSource`(기존 면접의 면접위원 배정). 구현이 여럿이면 모두 읽어 합친다 | `app.grant.interview-source=true\|false` |
+| `user.GrantSource` | `InterviewGrantSource`(기존 면접의 면접위원 배정), `newgrad.NewGradGrantSource`(신입 평가위원조의 면접위원과 면접일). 구현이 여럿이면 모두 읽어 합친다 | `app.grant.interview-source=true\|false`, `app.new-grad.grant-source=true\|false` |
+| `newgrad.NewGradFileReader` | `ExcelNewGradFileReader`(엑셀의 첫 행 = 열 이름. 열 표는 `newgrad-columns.yml`) | 구현은 하나만 뜬다. 열 이름만 바뀌면 `app.new-grad.columns-location` 의 파일을 고친다 |
+| `briefing.BriefingLimits` | `newgrad.NewGradBriefingLimits` · `experienced.ExperiencedBriefingLimits`(신입 파일 · 경력 가져오기로 만든 면접은 에이전트의 질문 생성 설정을 쓴다). 값을 주는 구현이 없는 면접은 `app.briefing.*` | 구현이 맡는 면접인지로 정한다 |
+| `experienced.ExperiencedSource` | `FakeExperiencedSource`(지어낸 견본). 고객 채용 시스템 연동은 아직 없다 | `app.experienced.source=fake` |
+| `experienced.AttachmentExtractor` | `FakeAttachmentExtractor`(견본의 글을 그대로 준다). 실제 추출기(텍스트 추출 · OCR)는 아직 없다 | `app.experienced.extractor=fake` |
 
 새 구현을 붙일 때는 기존 구현을 고치지 말고 **새 클래스 + 설정값**으로 한다.
 

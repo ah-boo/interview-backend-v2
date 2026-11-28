@@ -89,6 +89,19 @@ public abstract class ApiTestSupport {
         return perform(builder);
     }
 
+    /** 파일 하나와 글자 값 하나를 multipart 로 올린다(예: 신입 지원자 파일의 table, 일정 파일의 kind). */
+    protected Result uploadTo(String token, String url, String fileName, byte[] content, String paramName, String paramValue)
+            throws Exception {
+        MockHttpServletRequestBuilder builder = multipart(url).file(new MockMultipartFile("file", fileName, XLSX, content));
+        if (paramName != null) {
+            builder.param(paramName, paramValue);
+        }
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        return perform(builder);
+    }
+
     protected byte[] download(String token, String url) throws Exception {
         MockHttpServletResponse response = mockMvc.perform(get(url).header("Authorization", "Bearer " + token))
                 .andReturn().getResponse();

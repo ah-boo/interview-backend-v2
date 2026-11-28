@@ -19,6 +19,7 @@ create sequence iv_interview_assignee_seq start with 1 increment by  1;
 create sequence iv_interview_kind_seq start with 1 increment by  1;
 create sequence iv_interview_seq start with 1 increment by  1;
 create sequence iv_job_posting_seq start with 1 increment by  1;
+create sequence iv_mail_delivery_seq start with 1 increment by  1;
 create sequence iv_my_memo_seq start with 1 increment by  1;
 create sequence iv_my_qset_seq start with 1 increment by  1;
 create sequence iv_ng_file_seq start with 1 increment by  1;
@@ -246,6 +247,24 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         recruitment_id number(19,0) not null,
         title varchar2(200 char) not null,
         updated_at timestamp,
+        primary key (id)
+    );
+
+    create table iv_mail_delivery (
+       id number(19,0) not null,
+        attempts number(10,0) not null,
+        body clob,
+        created_at timestamp not null,
+        employee_no varchar2(50 char) not null,
+        error_message varchar2(1000 char),
+        interview_id number(19,0) not null,
+        next_retry_at timestamp,
+        recipient_id varchar2(200 char),
+        recipient_name varchar2(200 char),
+        sent_at timestamp,
+        status varchar2(20 char) not null,
+        subject varchar2(500 char),
+        updated_at timestamp not null,
         primary key (id)
     );
 
@@ -583,6 +602,10 @@ create index IX_IV_ASSIGNEE_USER on iv_interview_assignee (user_id);
 
     alter table iv_job_posting 
        add constraint UK_IV_JOB_POSTING_CODE unique (recruitment_id, job_code);
+create index IX_IV_MAIL_DELIVERY_ST on iv_mail_delivery (status);
+
+    alter table iv_mail_delivery 
+       add constraint UK_IV_MAIL_DELIVERY unique (interview_id, employee_no);
 
     alter table iv_my_memo 
        add constraint UK_IV_MY_MEMO unique (interview_id, user_id);

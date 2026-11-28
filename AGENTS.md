@@ -43,6 +43,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `agent` | Agent 클라이언트(`AgentClient`: HTTP, Fake) |
 | `dashboard` `seed` | 집계 / local 시드 |
 | `adminstats` | 관리자 집계(운영 현황판, AI 품질, 면접관 편차). 읽기 전용. 다른 기능의 repository 집계 쿼리를 읽어 조립한다 |
+| `mail` | 메일 발송(발송 기록 `IV_MAIL_DELIVERY`, 주기적으로 보내기와 다시 시도, 보내는 곳 `MailSender`). 무엇을 누구에게 보낼지는 부르는 기능이 정한다(지금은 `experienced.ExperiencedMailService`: 경력 면접의 리포트) |
 | `systemstatus` | 시스템 상태(서비스 연결, AI 작업 대기, 일별 면접 방 수)와 AI 모델 보기(`/admin/models`, Agent `/health` 의 `models` 를 옮긴다). 읽기 전용. `job`·`room` 의 집계 쿼리와 `AgentClient.health()` 를 읽어 조립한다 |
 | `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |
 | `memo` | 면접 방의 내 메모(면접위원마다 따로 저장하고 적은 사람만 본다) |
@@ -71,6 +72,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `newgrad.NewGradFileReader` | `ExcelNewGradFileReader`(엑셀의 첫 행 = 열 이름. 열 표는 `newgrad-columns.yml`) | 구현은 하나만 뜬다. 열 이름만 바뀌면 `app.new-grad.columns-location` 의 파일을 고친다 |
 | `briefing.BriefingLimits` | `newgrad.NewGradBriefingLimits` · `experienced.ExperiencedBriefingLimits`(신입 파일 · 경력 가져오기로 만든 면접은 에이전트의 질문 생성 설정을 쓴다). 값을 주는 구현이 없는 면접은 `app.briefing.*` | 구현이 맡는 면접인지로 정한다 |
 | `experienced.ExperiencedSource` | `FakeExperiencedSource`(지어낸 견본). 고객 채용 시스템 연동은 아직 없다 | `app.experienced.source=fake` |
+| `mail.MailSender` | `LogMailSender`(보내지 않고 로그만), `KnoxMailSender`(사내 메일. 자리만 있다. 사내에서 채운다 → `docs/mail.md`) | `app.mail.mode=off\|log\|knox`(기본 off: 보내지 않는다) |
 | `experienced.AttachmentExtractor` | `FakeAttachmentExtractor`(견본의 글을 그대로 준다). 실제 추출기(텍스트 추출 · OCR)는 아직 없다 | `app.experienced.extractor=fake` |
 
 새 구현을 붙일 때는 기존 구현을 고치지 말고 **새 클래스 + 설정값**으로 한다.
@@ -149,6 +151,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `docs/database.md` | 테이블, Oracle 전환, Redis Sentinel |
 | `docs/auth.md` | JWT, dev-login, AD SSO 를 붙일 자리 |
 | `docs/excel-upload.md` | 엑셀 매핑, 오류 코드 |
+| `docs/mail.md` | 메일 발송(언제 보내는가, 설정, 사내 메일을 붙이는 법) |
 | `docs/open-questions.md` | 가정으로 구현한 것과 바꿀 위치 |
 | `.opencode/skills/*/SKILL.md` | 작업별 절차 |
 

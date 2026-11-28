@@ -1,5 +1,6 @@
 package com.interview.report;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +25,7 @@ public class ReportJobHandler implements AiJobHandler {
 
     private final ReportService reportService;
     private final AgentClient agentClient;
+    private final ApplicationEventPublisher events;
 
     @Override
     public JobType type() {
@@ -40,6 +42,15 @@ public class ReportJobHandler implements AiJobHandler {
             throw new AgentException(AgentException.MODEL_FAILED, "보고서 내용이 비어 있습니다.", null);
         }
         saveWithRetry(job.getInterviewId(), basis, response);
+    }
+
+    /** 리포트가 저장됐음을 알린다(경력 면접의 메일 발송이 듣는다). 여기서 난 오류는 작업의 결과를 바꾸지 않는다(AiJobRunner 가 기록만 한다). */
+    @Override
+    public void onFinished(AiJob job, boolean success) {
+        if (success) {
+            String basisText = job.payloadText("basis");
+            events.publishEvent(new ReportSavedEvent(job.getInterviewId(), basisText == null ? ReportBasis.LIVE : ReportBasis.valueOf(basisText)));
+        }
     }
 
     /** 초안과 보정본 작업이 같은 버전 번호를 잡으면 한쪽이 유니크 제약에 걸린다. 번호를 다시 읽어 저장한다. */

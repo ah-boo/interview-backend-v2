@@ -190,7 +190,7 @@ public class ExperiencedMyService {
         out.set("questions", qs);
         out.put("questionNote", note);
 
-        // 끝난 면접에만: AI 리포트와 내게 보내는 메일(메일은 보내지 않는다)
+        // 끝난 면접에만: AI 리포트와 내게 보내는 메일의 상태
         if ("DONE".equals(row.status)) {
             ExperiencedScheduleService.Work w = workOf(scheduleService.ended(data), interview.getId());
             if (w == null) {
@@ -202,7 +202,19 @@ public class ExperiencedMyService {
                 report.set("content", made == null || made.getContent() == null ? null : scheduleService.content(made.getContent(), w));
                 out.set("report", report);
             }
-            out.set("myMail", ExperiencedScheduleService.jobView("SKIPPED", 0, null, "", ExperiencedScheduleService.MAIL_OFF));
+            // 내게 보내는 메일: 그 면접의 면접위원 줄 가운데 내 사번의 것
+            ObjectNode myMail = null;
+            if (w != null) {
+                for (ObjectNode m : w.mails) {
+                    if (user.getEmployeeNo() != null && user.getEmployeeNo().equals(m.path("employeeNo").asText())) {
+                        myMail = ExperiencedScheduleService.jobView(m.path("status").asText(), m.path("attempts").asInt(),
+                                m.path("doneAt").asText(null), m.path("error").asText(""), m.path("skipReason").asText(""));
+                        myMail.set("maxAttempts", m.get("maxAttempts"));
+                        myMail.set("nextRetryAt", m.get("nextRetryAt"));
+                    }
+                }
+            }
+            out.set("myMail", myMail != null ? myMail : ExperiencedScheduleService.jobView("SKIPPED", 0, null, "", ExperiencedScheduleService.MAIL_OFF));
         } else {
             out.putNull("report");
             out.putNull("myMail");

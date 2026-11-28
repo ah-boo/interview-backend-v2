@@ -1198,14 +1198,17 @@
 - `report`(작업 상태): `{ status, attempts, maxAttempts, doneAt, error, nextRetryAt, skipReason }`
   - `status`: `PENDING`(시작 전) · `RUNNING` · `SUCCEEDED` · `FAILED` · `SKIPPED`(만들지 않음). 기존 리포트 작업은 스스로 다시 시도하지 않는다. 그래서 `attempts` 는 0 또는 1, `maxAttempts` 는 1, `nextRetryAt` 은 늘 `null` 이고 `RETRY` 상태는 없다.
   - `skipReason`: `NO_AGENT` · `AGENT_OFF` · `LIVE_OFF`. 면접 뒤의 작업이 하나도 접수되지 않은 면접에서만 `SKIPPED` 가 된다.
-- `state`: `RUNNING` · `DONE`(리포트가 만들어졌다) · `CHECK`(작업이 실패했다) · `SKIPPED`.
-- `mail`: 메일을 보내지 않으므로 `sent` · `failed` · `retrying` 은 늘 0이고 `counts.mailDone` 도 0이다.
+- `state`: `RUNNING` · `DONE`(리포트가 만들어졌고, 메일을 보내는 설정이면 모두에게 보냈다) · `CHECK`(리포트 작업이나 메일이 실패했다) · `SKIPPED`.
+- `mail`: 면접위원 수(`total`)와 보낸 수 · 실패한 수 · 다시 보낼 때를 기다리는 수. `counts.mailDone` 은 모두에게 보낸 면접의 수다.
+  메일은 경력 면접만, 면접 뒤 다시 받아 적은 전사로 만든 리포트(REFINED)가 저장된 뒤에 보낸다. 메일 설정이 꺼져 있으면(`app.mail.mode=off`. 기본) `sent` · `failed` · `retrying` 은 늘 0이다.
 
 끝난 면접 한 건 `GET /experienced/reports/{interviewId}` → 일정의 한 줄 + `{ state, mail, agent, report, mails[] }`.
 
 - `report`: 위의 작업 상태 + `{ model, content }`. `content` 는 만들어진 뒤에만 있다: `{ headline, overall, items[{ name, description, good, weak, quote, unknown }], basis{ interviewers, questions, asked } }`.
   기존 리포트(2.8)의 내용을 옮긴 것이다: `overall` = `overallComment`, `items` = `competencies`(`good` = `assessment`, `quote` = `evidence` 의 첫 줄). `weak` · `unknown` · `description` 은 기존 리포트에 없어 `null` · 빈 글이다.
-- `mails[]`: 면접위원 한 줄 + 작업 상태. 메일을 보내지 않으므로 모두 `status` `SKIPPED`, `skipReason` `MAIL_OFF` 다.
+- `mails[]`: 면접위원 한 줄 + 작업 상태(`report` 와 같은 모양).
+  - `status`: `PENDING`(다시 받아 적은 전사로 리포트가 만들어지기를 기다리거나, 보낼 차례를 기다린다) · `RUNNING`(보내는 중) · `RETRY`(실패해 `nextRetryAt` 에 다시 보낸다) · `SUCCEEDED`(`doneAt` 에 보냈다) · `FAILED`(`maxAttempts` 번 모두 실패했거나 받는 사람의 녹스 아이디가 없다. `error` 에 까닭) · `SKIPPED`.
+  - `skipReason`: `MAIL_OFF`(메일 설정이 꺼져 있다) · `NO_REPORT`(리포트를 만들지 않는 면접이다).
 
 ### 11.3 규칙과 오류
 
@@ -1279,7 +1282,7 @@
   - `regenLocked`: 면접이 시작됐다(진행 중 · 완료).
   - `questions[]`: 12.1 의 질문 + `{ baseText, rewritten }`. Agent 가 만든 문장을 그대로 쓰므로 `baseText` 는 `text` 와 같고 `rewritten` 은 false 다.
   - `questionNote`: 질문이 없을 때의 까닭.
-  - `report`: 끝난 면접에만. 11.2 의 `report`(작업 상태 + `model`, `content`). `myMail`: 끝난 면접에만. 메일을 보내지 않으므로 늘 `status` `SKIPPED`, `skipReason` `MAIL_OFF`.
+  - `report`: 끝난 면접에만. 11.2 의 `report`(작업 상태 + `model`, `content`). `myMail`: 끝난 면접에만. 내게 보내는 메일의 작업 상태(11.2 의 `mails[]` 한 줄에서 면접위원 칸을 뺀 것).
 - 다시 만들기 요청: `{ personaId, reasons[], note }`(12.1 과 같다). 응답은 면접 하나.
 - **면접 방의 질문 목록(`GET /interviews/{id}/questions`)은 다시 만든 질문으로 바뀌지 않는다.** 면접위원마다 따로인 "물었음"이 아직 없어서다. 다시 만든 질문은 면접 전 화면(이 API)에서만 보인다.
 

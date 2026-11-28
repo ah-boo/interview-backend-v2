@@ -26,6 +26,7 @@ import com.interview.job.AiJobService;
 import com.interview.job.JobDto;
 import com.interview.job.JobStatus;
 import com.interview.job.JobType;
+import com.interview.mail.MailDelivery;
 import com.interview.question.Question;
 import com.interview.question.QuestionService;
 import com.interview.report.ReportDto;
@@ -37,15 +38,16 @@ import lombok.RequiredArgsConstructor;
  * 관리자 > 경력 > 면접 일정(가져온 일정을 보기만 한다) · 면접 평가(끝난 면접마다 AI 리포트의 상태와 내용).
  * - AI 리포트는 기존 리포트 작업(면접 방을 끝내면 도는 작업)과 리포트(IV_REPORT)를 읽어 보여 준다. 여기서 만들지 않는다.
  *   기존 작업은 실패해도 스스로 다시 시도하지 않는다. 그래서 시도 횟수는 0 또는 1, 최대 1이고 "다시 시도를 기다림"은 없다.
- * - 메일은 보내지 않는다(메일 기능이 없다). 면접위원마다 "보내지 않음"(SKIPPED, 까닭 MAIL_OFF)으로 응답한다.
+ * - 메일: 다시 받아 적은 전사로 만든 리포트가 저장되면 면접위원에게 보낸다(ExperiencedMailService). 여기서는 그 발송 기록을 읽어 보여 준다.
+ *   메일 설정이 꺼져 있으면(app.mail.mode=off. 기본) 면접위원마다 "보내지 않음"(SKIPPED, 까닭 MAIL_OFF)으로 응답한다.
  */
 @Service
 @RequiredArgsConstructor
 public class ExperiencedScheduleService {
 
     static final int REPORT_MAX_ATTEMPTS = 1;
-    /** 메일을 보내지 않는 까닭: 메일 기능이 아직 없다. */
-    static final String MAIL_OFF = "MAIL_OFF";
+    /** 메일을 보내지 않는 까닭: 메일을 보내는 설정이 꺼져 있다. */
+    static final String MAIL_OFF = ExperiencedMailService.MAIL_OFF;
 
     private final ExpStore store;
     private final ExpQuestions questions;
@@ -53,6 +55,7 @@ public class ExperiencedScheduleService {
     private final AiJobService jobService;
     private final ReportService reportService;
     private final QuestionService questionService;
+    private final ExperiencedMailService mailService;
 
     /** 면접 일정. q(이름 · 지원자 ID), date(YYYY-MM-DD)로 거른다. days 는 검색에 맞는 날만, 나머지 숫자는 전체의 것이다. */
     @Transactional(readOnly = true)
@@ -150,6 +153,8 @@ public class ExperiencedScheduleService {
         ExpSchedule.Row row;
         ObjectNode report;
         ObjectNode mail;
+        /** 면접위원마다: 일정의 면접위원 한 줄 + 메일 상태. */
+        List<ObjectNode> mails;
         String state;
     }
 
@@ -170,19 +175,47 @@ public class ExperiencedScheduleService {
         for (JobDto j : jobService.latestPerInterview(ids, JobType.AI_EVALUATION)) {
             evaluations.put(j.getInterviewId(), j);
         }
+        Map<Long, Map<String, MailDelivery>> deliveries = mailService.deliveries(ids);
+        boolean mailOn = mailService.enabled();
         List<Work> out = new ArrayList<Work>();
         for (ExpSchedule.Row r : done) {
             Work w = new Work();
             w.row = r;
             w.report = reportJob(r, reports.get(r.interview.getId()), evaluations.get(r.interview.getId()));
             String status = w.report.path("status").asText();
+            Map<String, MailDelivery> sentTo = deliveries.get(r.interview.getId());
+            w.mails = new ArrayList<ObjectNode>();
+            int sent = 0;
+            int failed = 0;
+            int retrying = 0;
+            for (JsonNode v : r.view.path("interviewers")) {
+                MailDelivery d = sentTo == null ? null : sentTo.get(v.path("employeeNo").asText(""));
+                ObjectNode m = ((ObjectNode) v).deepCopy();
+                m.setAll(mailService.view(d, "SKIPPED".equals(status)));
+                w.mails.add(m);
+                String mailStatus = m.path("status").asText();
+                sent += "SUCCEEDED".equals(mailStatus) ? 1 : 0;
+                failed += "FAILED".equals(mailStatus) ? 1 : 0;
+                retrying += "RETRY".equals(mailStatus) ? 1 : 0;
+            }
+            int total = w.mails.size();
             w.mail = Json.object();
-            w.mail.put("total", r.view.path("interviewers").size());
-            w.mail.put("sent", 0);
-            w.mail.put("failed", 0);
-            w.mail.put("retrying", 0);
-            // 확인 필요: 리포트 작업이 실패했다 / 완료: 리포트가 만들어졌다(메일은 보내지 않는다) / 그 밖은 진행 중
-            w.state = "SKIPPED".equals(status) ? "SKIPPED" : "FAILED".equals(status) ? "CHECK" : "SUCCEEDED".equals(status) ? "DONE" : "RUNNING";
+            w.mail.put("total", total);
+            w.mail.put("sent", sent);
+            w.mail.put("failed", failed);
+            w.mail.put("retrying", retrying);
+            // 메일까지 보는 면접인가: 메일 설정이 켜져 있거나, 이미 접수한 메일이 있다
+            boolean mailed = mailOn || sentTo != null;
+            // 확인 필요: 리포트 작업이나 메일이 실패했다 / 완료: 리포트가 만들어졌고 (메일을 보내는 설정이면) 모두에게 보냈다 / 그 밖은 진행 중
+            if ("SKIPPED".equals(status)) {
+                w.state = "SKIPPED";
+            } else if ("FAILED".equals(status) || failed > 0) {
+                w.state = "CHECK";
+            } else if ("SUCCEEDED".equals(status) && (!mailed || sent == total)) {
+                w.state = "DONE";
+            } else {
+                w.state = "RUNNING";
+            }
             out.add(w);
         }
         Collections.sort(out, new Comparator<Work>() {
@@ -320,9 +353,7 @@ public class ExperiencedScheduleService {
         report.set("content", made == null || made.getContent() == null ? null : content(made.getContent(), found));
         out.set("report", report);
         ArrayNode mails = out.putArray("mails");
-        for (JsonNode v : found.row.view.path("interviewers")) {
-            ObjectNode m = ((ObjectNode) v).deepCopy();
-            m.setAll(jobView("SKIPPED", 0, null, "", MAIL_OFF));
+        for (ObjectNode m : found.mails) {
             mails.add(m);
         }
         return out;

@@ -86,7 +86,7 @@ java -jar build/libs/interview-backend-0.1.0.jar
 - dev-login 은 `local` 에서만 있다. `ad` 프로파일의 SSO 는 아직 자리만 있어서, **지금은 dev/prod 에서 로그인할 방법이 없다**([auth.md](auth.md)).
 - 여러 대를 띄우면 서버마다 `APP_INSTANCE_ID` 를 다르게 준다(기본은 호스트 이름).
 
-## 6. 폐쇄망(반입 후)
+## 6. 사내 내부망(반입 후)
 
 - **Gradle 배포본**: `gradle/wrapper/gradle-wrapper.properties` 의 `distributionUrl` 을 사내 파일 서버 주소로 바꾸거나, 배포본 zip 을 `~/.gradle/wrapper/dists/` 에 미리 넣는다.
 - **의존성**: 사내 Maven 미러를 쓴다.

@@ -51,7 +51,7 @@
 붙이는 순서:
 
 1. 사내 SSO 방식을 확인한다(SAML 2.0 / OIDC / Kerberos(SPNEGO) 중 무엇인지, 콜백 주소 등록 절차, 사번이 담기는 속성 이름).
-2. 방식에 맞는 의존성을 `build.gradle` 에 추가한다(Java 8 · Spring Boot 2.7 호환 버전). 폐쇄망 미러에 있는지 먼저 확인한다.
+2. 방식에 맞는 의존성을 `build.gradle` 에 추가한다(Java 8 · Spring Boot 2.7 호환 버전). 사내 미러에 있는지 먼저 확인한다.
 3. `SsoLoginController.login()` 에서 SSO 로그인 화면으로 redirect 한다.
 4. 콜백 엔드포인트를 `SsoLoginController` 에 추가한다(예: `GET /api/v1/auth/sso/callback`). `/api/v1/auth/**` 는 이미 인증 없이 열려 있다. **API 명세에 없는 경로이므로 API 변경 절차를 밟는다.**
 5. `AdSsoAuthProvider.authenticate()` 에서 SSO 응답을 검증하고 사번을 꺼내 `UserAccount` 를 찾는다.

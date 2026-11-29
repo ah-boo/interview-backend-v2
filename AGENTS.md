@@ -149,7 +149,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `README.md` | 개요, 빠른 시작, 환경변수 |
 | `docs/contract/api-contract.md` | API 명세(복사본) |
 | `docs/architecture.md` | 패키지, 흐름, 교체 지점 |
-| `docs/setup.md` | 설치·실행, 폐쇄망 설정 |
+| `docs/setup.md` | 설치·실행, 내부망 설정 |
 | `docs/database.md` | 테이블, Oracle 전환, Redis Sentinel |
 | `docs/auth.md` | JWT, dev-login, AD SSO 를 붙일 자리 |
 | `docs/excel-upload.md` | 엑셀 매핑, 오류 코드 |

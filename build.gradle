@@ -10,7 +10,7 @@ sourceCompatibility = '1.8'
 targetCompatibility = '1.8'
 
 repositories {
-    // 폐쇄망에서는 -PmavenRepoUrl=http://사내저장소/... 로 사내 미러를 지정한다 (docs/setup.md)
+    // 사내 내부망에서 외부 저장소가 막혀 있으면 -PmavenRepoUrl=http://사내저장소/... 로 사내 미러를 지정한다 (docs/setup.md)
     if (project.hasProperty('mavenRepoUrl')) {
         maven {
             url project.property('mavenRepoUrl')

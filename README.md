@@ -136,7 +136,7 @@ docs/                   설계·설정 문서, API 명세 복사본
 ## 문서
 
 - [docs/architecture.md](docs/architecture.md) — 패키지, 흐름, 교체 지점
-- [docs/setup.md](docs/setup.md) — 설치와 실행, 폐쇄망
+- [docs/setup.md](docs/setup.md) — 설치와 실행, 사내 내부망
 - [docs/database.md](docs/database.md) — 테이블, Oracle 전환, Redis Sentinel
 - [docs/auth.md](docs/auth.md) — JWT, dev-login, AD SSO 를 붙일 자리
 - [docs/excel-upload.md](docs/excel-upload.md) — 매핑 파일 고치는 법, 오류 코드

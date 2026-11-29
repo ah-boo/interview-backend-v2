@@ -1,0 +1,712 @@
+# DB 구조 그림 (ERD)
+
+> 다루는 것: 표 42개와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30). 표와 칸의 설명은 [database.md](database.md).
+>
+> **표 사이에 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계이고, DB 가 지켜 주지 않는다(코드가 지킨다).
+>
+> 선 읽는 법: `||--o{` 는 "하나에 여러 개", `||--o|` 는 "하나에 많아야 하나", 왼쪽이 `|o` 면 그 번호가 비어 있을 수 있다. 칸의 `PK` 는 기본 키, `FK` 는 다른 표의 번호를 담는 칸이다.
+>
+> 스키마를 바꾸면 `./gradlew generateOracleSchema` 로 `schema.sql` 을 다시 만든 뒤 이 그림도 고친다.
+
+## 1. 한눈에: 중심이 되는 표
+
+면접(`IV_INTERVIEW`)이 가운데에 있다. 지원자와 채용이 그 위에, 사전 리포트 · 질문 · 방 · 평가 · 리포트 · 작업이 그 아래에 달린다. 번호 칸만 보인다.
+
+```mermaid
+erDiagram
+    IV_RECRUITMENT ||--o{ IV_CANDIDATE : "RECRUITMENT_ID"
+    IV_CANDIDATE ||--o{ IV_INTERVIEW : "CANDIDATE_ID"
+    IV_RECRUITMENT ||--o{ IV_INTERVIEW : "RECRUITMENT_ID"
+    IV_INTERVIEW ||--o{ IV_INTERVIEW_ASSIGNEE : "INTERVIEW_ID"
+    IV_USER_ACCOUNT ||--o{ IV_INTERVIEW_ASSIGNEE : "USER_ID"
+    IV_INTERVIEW ||--o| IV_BRIEFING : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o{ IV_QUESTION : "INTERVIEW_ID"
+    IV_QUESTION |o--o{ IV_QUESTION : "PARENT_QUESTION_ID"
+    IV_USER_ACCOUNT |o--o{ IV_ROOM : "ENDED_BY_USER_ID"
+    IV_INTERVIEW ||--o| IV_ROOM : "INTERVIEW_ID"
+    IV_QUESTION |o--o{ IV_UTTERANCE : "MATCHED_QUESTION_ID"
+    IV_ROOM ||--o{ IV_UTTERANCE : "ROOM_ID"
+    IV_QUESTION |o--o{ IV_FOLLOW_UP : "QUESTION_ID"
+    IV_ROOM ||--o{ IV_FOLLOW_UP : "ROOM_ID"
+    IV_INTERVIEW ||--o{ IV_EVALUATION : "INTERVIEW_ID"
+    IV_USER_ACCOUNT ||--o{ IV_EVALUATION : "USER_ID"
+    IV_INTERVIEW ||--o| IV_AI_EVALUATION : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o{ IV_REPORT : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o{ IV_AI_JOB : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o{ IV_MAIL_DELIVERY : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o| IV_NG_QSET : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o| IV_EX_QSET : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o| IV_EX_INTERVIEW : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o{ IV_MY_QSET : "INTERVIEW_ID"
+    IV_USER_ACCOUNT ||--o{ IV_MY_QSET : "USER_ID"
+    IV_INTERVIEW ||--o{ IV_MY_MEMO : "INTERVIEW_ID"
+    IV_USER_ACCOUNT ||--o{ IV_MY_MEMO : "USER_ID"
+```
+
+## 2. 채용 · 지원자 · 면접
+
+채용 공고와 직무, 지원자, 면접과 배정된 면접위원, 사용자.
+
+```mermaid
+erDiagram
+    IV_RECRUITMENT ||--o{ IV_JOB_POSTING : "RECRUITMENT_ID"
+    IV_RECRUITMENT ||--o{ IV_CANDIDATE : "RECRUITMENT_ID"
+    IV_CANDIDATE ||--o{ IV_INTERVIEW : "CANDIDATE_ID"
+    IV_PERSONA |o--o{ IV_INTERVIEW : "PERSONA_ID"
+    IV_RECRUITMENT ||--o{ IV_INTERVIEW : "RECRUITMENT_ID"
+    IV_INTERVIEW ||--o{ IV_INTERVIEW_ASSIGNEE : "INTERVIEW_ID"
+    IV_USER_ACCOUNT ||--o{ IV_INTERVIEW_ASSIGNEE : "USER_ID"
+    IV_RECRUITMENT {
+        number ID PK
+        datetime CREATED_AT
+        date END_DT
+        date START_DT
+        string TITLE
+        string TRACK
+    }
+    IV_JOB_POSTING {
+        number ID PK
+        text JD_TEXT
+        string JOB_CODE
+        number RECRUITMENT_ID FK
+        string TITLE
+        datetime UPDATED_AT
+    }
+    IV_CANDIDATE {
+        number ID PK
+        string APPLICANT_NO
+        string APPLICANT_KIND
+        string BLINDED_FIELDS
+        datetime CREATED_AT
+        string JOB_CODE
+        string JOB_TITLE
+        string NAME
+        text PROFILE_JSON
+        number RECRUITMENT_ID FK
+        string SOURCE_KIND
+        string TRACK
+        datetime UPDATED_AT
+    }
+    IV_INTERVIEW {
+        number ID PK
+        number CANDIDATE_ID FK
+        datetime CREATED_AT
+        number DURATION_MINUTES
+        string INTERVIEW_MODE
+        number PERSONA_ID FK
+        number RECRUITMENT_ID FK
+        datetime SCHEDULED_AT
+        number SEQ_NO
+        string STATUS
+        string TRACK
+        string INTERVIEW_TYPE
+    }
+    IV_INTERVIEW_ASSIGNEE {
+        number ID PK
+        number INTERVIEW_ID FK
+        string MATCHED_BY
+        number USER_ID FK
+    }
+    IV_USER_ACCOUNT {
+        number ID PK
+        number IS_ACTIVE
+        string DEPARTMENT
+        string EMPLOYEE_NO
+        date GRANT_EXPERIENCED_LAST
+        date GRANT_EXPIRES_ON
+        date GRANT_NEW_GRAD_LAST
+        string JOB_CODES
+        string NAME
+        string ROLE_CODE
+        datetime ROLE_AT
+        string ROLE_BY
+    }
+    IV_PERSONA {
+        number ID PK
+        datetime CREATED_AT
+        number IS_CUSTOM
+        string DESCRIPTION
+        number IS_ENABLED
+        string FIT_NOTE
+        string FOLLOW_UP_KIND
+        string GUARD_NOTE
+        string NAME
+        string QUESTION_KIND
+        number IS_RECOMMENDED
+        string TONE
+    }
+```
+
+## 3. 사전 리포트 · 질문
+
+면접마다의 요약과 질문, 질문 피드백, 질문 은행, 면접위원이 다시 만든 자기 질문과 메모.
+
+```mermaid
+erDiagram
+    IV_PERSONA |o--o{ IV_INTERVIEW : "PERSONA_ID"
+    IV_INTERVIEW ||--o| IV_BRIEFING : "INTERVIEW_ID"
+    IV_PERSONA |o--o{ IV_BRIEFING : "PERSONA_ID"
+    IV_INTERVIEW ||--o{ IV_QUESTION : "INTERVIEW_ID"
+    IV_QUESTION |o--o{ IV_QUESTION : "PARENT_QUESTION_ID"
+    IV_INTERVIEW ||--o{ IV_QUESTION_FEEDBACK : "INTERVIEW_ID"
+    IV_USER_ACCOUNT ||--o{ IV_QUESTION_FEEDBACK : "USER_ID"
+    IV_INTERVIEW_KIND |o--o{ IV_QUESTION_BANK : "INTERVIEW_KIND_ID"
+    IV_INTERVIEW ||--o{ IV_MY_QSET : "INTERVIEW_ID"
+    IV_PERSONA |o--o{ IV_MY_QSET : "PERSONA_ID"
+    IV_USER_ACCOUNT ||--o{ IV_MY_QSET : "USER_ID"
+    IV_INTERVIEW ||--o{ IV_MY_MEMO : "INTERVIEW_ID"
+    IV_USER_ACCOUNT ||--o{ IV_MY_MEMO : "USER_ID"
+    IV_INTERVIEW {
+        number ID PK
+        number CANDIDATE_ID FK
+        number PERSONA_ID FK
+        number RECRUITMENT_ID FK
+    }
+    IV_BRIEFING {
+        number ID PK
+        string EXCLUDED_FIELDS
+        datetime GENERATED_AT
+        number INTERVIEW_ID FK
+        string MODEL_NAME
+        number PERSONA_ID FK
+        string STATUS
+        text SUMMARY_JSON
+    }
+    IV_QUESTION {
+        number ID PK
+        number IS_ASKED
+        number ASKED_AT_SEQ
+        string CATEGORY
+        datetime CREATED_AT
+        number IS_FALLBACK
+        number IS_HIDDEN
+        string INTENT
+        number INTERVIEW_ID FK
+        number ORDER_NO
+        number PARENT_QUESTION_ID FK
+        string SOURCE_KIND
+        string QUESTION_TEXT
+    }
+    IV_QUESTION_FEEDBACK {
+        number ID PK
+        number INTERVIEW_ID FK
+        string OVERALL
+        datetime UPDATED_AT
+        number USER_ID FK
+        text VOTES_JSON
+    }
+    IV_QUESTION_BANK {
+        number ID PK
+        number INTERVIEW_KIND_ID FK
+        string CATEGORY
+        datetime CREATED_AT
+        string INTERVIEW_TYPE
+        string JOB_CODE
+        text SAMPLE_ANSWER
+        string QUESTION_TEXT
+    }
+    IV_MY_QSET {
+        number ID PK
+        datetime CREATED_AT
+        number INTERVIEW_ID FK
+        string NOTE_TEXT
+        number PERSONA_ID FK
+        text QUESTIONS_JSON
+        string REASONS
+        number ROUND_NO
+        number USER_ID FK
+    }
+    IV_MY_MEMO {
+        number ID PK
+        number INTERVIEW_ID FK
+        text MEMO
+        datetime SAVED_AT
+        number USER_ID FK
+    }
+    IV_USER_ACCOUNT {
+        number ID PK
+    }
+    IV_PERSONA {
+        number ID PK
+    }
+    IV_INTERVIEW_KIND {
+        number ID PK
+        number RECRUIT_TYPE_ID FK
+    }
+```
+
+## 4. 면접 방
+
+방, 방의 기록, 받아 적은 말, 꼬리 질문.
+
+```mermaid
+erDiagram
+    IV_USER_ACCOUNT |o--o{ IV_ROOM : "ENDED_BY_USER_ID"
+    IV_INTERVIEW ||--o| IV_ROOM : "INTERVIEW_ID"
+    IV_ROOM ||--o{ IV_ROOM_EVENT : "ROOM_ID"
+    IV_QUESTION |o--o{ IV_UTTERANCE : "MATCHED_QUESTION_ID"
+    IV_ROOM ||--o{ IV_UTTERANCE : "ROOM_ID"
+    IV_QUESTION |o--o{ IV_FOLLOW_UP : "QUESTION_ID"
+    IV_ROOM ||--o{ IV_FOLLOW_UP : "ROOM_ID"
+    IV_INTERVIEW ||--o{ IV_QUESTION : "INTERVIEW_ID"
+    IV_QUESTION |o--o{ IV_QUESTION : "PARENT_QUESTION_ID"
+    IV_INTERVIEW {
+        number ID PK
+        number CANDIDATE_ID FK
+        number PERSONA_ID FK
+        number RECRUITMENT_ID FK
+    }
+    IV_ROOM {
+        number ID PK
+        datetime CREATED_AT
+        datetime ENDED_AT
+        number ENDED_BY_USER_ID FK
+        number INTERVIEW_ID FK
+        string POST_STT_MODEL
+        datetime STARTED_AT
+        string STATUS
+    }
+    IV_ROOM_EVENT {
+        number ID PK
+        datetime CREATED_AT
+        text DATA_JSON
+        string MESSAGE
+        number ROOM_ID FK
+        string EVENT_TYPE
+    }
+    IV_UTTERANCE {
+        number ID PK
+        number END_MS
+        number MATCHED_QUESTION_ID FK
+        text RAW_TEXT
+        text REFINED_TEXT
+        number ROOM_ID FK
+        datetime SAVED_AT
+        number SEQ_NO
+        string SOURCE_KIND
+        string SPEAKER
+        string SPEAKER_METHOD
+        number START_MS
+    }
+    IV_FOLLOW_UP {
+        number ID PK
+        number BASED_ON_SEQ
+        string CLIENT_ID
+        datetime CREATED_AT
+        string ORIGIN_KIND
+        number QUESTION_ID FK
+        string RATIONALE
+        number ROOM_ID FK
+        string FOLLOW_UP_TEXT
+        number IS_USED
+    }
+    IV_QUESTION {
+        number ID PK
+        number INTERVIEW_ID FK
+        number PARENT_QUESTION_ID FK
+    }
+    IV_USER_ACCOUNT {
+        number ID PK
+    }
+```
+
+## 5. 평가 · 리포트 · 작업 · 메일
+
+평가 항목, 면접위원 평가, AI 참고 평가, 리포트, AI 작업, 리포트 메일.
+
+```mermaid
+erDiagram
+    IV_INTERVIEW ||--o{ IV_EVALUATION : "INTERVIEW_ID"
+    IV_USER_ACCOUNT ||--o{ IV_EVALUATION : "USER_ID"
+    IV_INTERVIEW ||--o| IV_AI_EVALUATION : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o{ IV_REPORT : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o{ IV_AI_JOB : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o{ IV_MAIL_DELIVERY : "INTERVIEW_ID"
+    IV_INTERVIEW {
+        number ID PK
+        number CANDIDATE_ID FK
+        number PERSONA_ID FK
+        number RECRUITMENT_ID FK
+    }
+    IV_EVAL_CRITERION {
+        number ID PK
+        string CODE
+        string DESCRIPTION
+        string INTERVIEW_TYPE
+        number MAX_SCORE
+        string NAME
+        number ORDER_NO
+        string TRACK
+    }
+    IV_EVALUATION {
+        number ID PK
+        string GRADE
+        number INTERVIEW_ID FK
+        text MEMO
+        text SCORES_JSON
+        number IS_SUBMITTED
+        datetime SUBMITTED_AT
+        datetime UPDATED_AT
+        number USER_ID FK
+    }
+    IV_AI_EVALUATION {
+        number ID PK
+        datetime GENERATED_AT
+        number INTERVIEW_ID FK
+        string MODEL_NAME
+        text OVERALL_COMMENT
+        text SCORES_JSON
+    }
+    IV_REPORT {
+        number ID PK
+        string BASIS
+        text CONTENT_JSON
+        string DETAIL_LEVEL
+        datetime GENERATED_AT
+        number INTERVIEW_ID FK
+        string MODEL_NAME
+        number VERSION_NO
+    }
+    IV_AI_JOB {
+        number ID PK
+        datetime CREATED_AT
+        string ERROR_CODE
+        string ERROR_MESSAGE
+        datetime FINISHED_AT
+        number INTERVIEW_ID FK
+        string PAYLOAD
+        datetime STARTED_AT
+        string STATUS
+        string JOB_TYPE
+        string WORKER_ID
+    }
+    IV_MAIL_DELIVERY {
+        number ID PK
+        number ATTEMPTS
+        text BODY
+        datetime CREATED_AT
+        string EMPLOYEE_NO
+        string ERROR_MESSAGE
+        number INTERVIEW_ID FK
+        datetime NEXT_RETRY_AT
+        string RECIPIENT_ID
+        string RECIPIENT_NAME
+        datetime SENT_AT
+        string STATUS
+        string SUBJECT
+        datetime UPDATED_AT
+    }
+    IV_USER_ACCOUNT {
+        number ID PK
+    }
+```
+
+## 6. 에이전트 관리
+
+유형 → 면접 종류(에이전트) → 질문 유형 · 질문 생성 설정 · 꼬리 질문 설정 · 리포트 설정.
+
+```mermaid
+erDiagram
+    IV_RECRUIT_TYPE ||--o{ IV_INTERVIEW_KIND : "RECRUIT_TYPE_ID"
+    IV_INTERVIEW_KIND ||--o{ IV_QUESTION_TYPE : "INTERVIEW_KIND_ID"
+    IV_QUESTION_TYPE ||--o{ IV_QTYPE_CONDITION : "QUESTION_TYPE_ID"
+    IV_INTERVIEW_KIND ||--o| IV_QUESTION_SETTING : "INTERVIEW_KIND_ID"
+    IV_PERSONA |o--o{ IV_QUESTION_SETTING : "PERSONA_ID"
+    IV_INTERVIEW_KIND ||--o| IV_FOLLOW_UP_SETTING : "INTERVIEW_KIND_ID"
+    IV_INTERVIEW_KIND ||--o| IV_REPORT_SETTING : "INTERVIEW_KIND_ID"
+    IV_REPORT_SETTING ||--o{ IV_REPORT_ITEM : "REPORT_SETTING_ID"
+    IV_RECRUIT_TYPE {
+        number ID PK
+        string TYPE_CODE
+        number IS_ENABLED
+        string NAME
+        number SORT_NO
+        string TRACK
+    }
+    IV_INTERVIEW_KIND {
+        number ID PK
+        string KIND_CODE
+        number IS_ENABLED
+        number IS_EVER_USED
+        number IS_LIVE_ENABLED
+        string NAME
+        number RECRUIT_TYPE_ID FK
+        number SORT_NO
+    }
+    IV_QUESTION_TYPE {
+        number ID PK
+        text BAN_TEXT
+        string CONDITION_JOIN
+        text CRITERIA
+        string DESCRIPTION
+        number IS_ENABLED
+        text EXAMPLES
+        text FALLBACK_TEXT
+        number INTERVIEW_KIND_ID FK
+        string NAME
+        number PRIORITY_NO
+        datetime UPDATED_AT
+        string UPDATED_BY
+    }
+    IV_QTYPE_CONDITION {
+        number ID PK
+        string CONDITION_TEXT
+        string FIELD_KEYS
+        number QUESTION_TYPE_ID FK
+        string SOURCE_KEY
+    }
+    IV_QUESTION_SETTING {
+        number ID PK
+        text BAN_TEXT
+        datetime BAN_AT
+        string BAN_BY
+        number INTERVIEW_KIND_ID FK
+        number MAX_FOLLOW_UPS
+        number MAX_QUESTIONS
+        number PERSONA_ID FK
+        datetime SAVED_AT
+        string SAVED_BY
+    }
+    IV_FOLLOW_UP_SETTING {
+        number ID PK
+        text BAN_TEXT
+        number RECOMMEND_COUNT
+        number INTERVIEW_KIND_ID FK
+        text PROMPT_TEXT
+        datetime UPDATED_AT
+        string UPDATED_BY
+        number IS_PERSONA_TONE
+    }
+    IV_REPORT_SETTING {
+        number ID PK
+        number INCLUDE_BAD
+        number INCLUDE_GOOD
+        number INCLUDE_QUOTE
+        number INCLUDE_UNKNOWN
+        number INTERVIEW_KIND_ID FK
+        text PROMPT_TEXT
+        datetime UPDATED_AT
+        string UPDATED_BY
+    }
+    IV_REPORT_ITEM {
+        number ID PK
+        string DESCRIPTION
+        string NAME
+        number REPORT_SETTING_ID FK
+        number SORT_NO
+    }
+    IV_PERSONA {
+        number ID PK
+    }
+```
+
+## 7. 관리자 신입
+
+올린 파일(종류마다 한 줄, 줄은 JSON), 조의 날짜, 질문 만들기 기록, 다시 만들기 예약.
+
+```mermaid
+erDiagram
+    IV_INTERVIEW ||--o| IV_NG_QSET : "INTERVIEW_ID"
+    IV_NG_FILE {
+        number ID PK
+        string BLINDED_FIELDS
+        datetime EDITED_AT
+        string EDITED_BY
+        number EDIT_COUNT
+        string FILE_NAME
+        number KEPT_COUNT
+        string FILE_KIND
+        number ROW_COUNT
+        text ROWS_JSON
+        datetime UPLOADED_AT
+        string UPLOADED_BY
+    }
+    IV_NG_GROUP {
+        number ID PK
+        string GROUP_CODE
+        date INTERVIEW_DATE
+    }
+    IV_NG_QSET {
+        number ID PK
+        number INTERVIEW_ID FK
+        number MAX_FOLLOW_UPS
+        datetime REQUESTED_AT
+        string REQUESTED_BY
+        number ROUND_NO
+        number TARGET_COUNT
+    }
+    IV_NG_REGEN_PLAN {
+        number ID PK
+        datetime REQUESTED_AT
+        string REQUESTED_BY
+        datetime START_AT
+    }
+    IV_INTERVIEW {
+        number ID PK
+        number CANDIDATE_ID FK
+        number PERSONA_ID FK
+        number RECRUITMENT_ID FK
+    }
+```
+
+## 8. 관리자 경력
+
+가져온 정보(종류마다 한 줄, 줄은 JSON), 면접 연결, 첨부파일, 질문 만들기 기록, 가져온 기록.
+
+```mermaid
+erDiagram
+    IV_INTERVIEW ||--o| IV_EX_INTERVIEW : "INTERVIEW_ID"
+    IV_INTERVIEW ||--o| IV_EX_QSET : "INTERVIEW_ID"
+    IV_EX_TABLE {
+        number ID PK
+        string BLINDED_FIELDS
+        string TABLE_KIND
+        number ROW_COUNT
+        text ROWS_JSON
+    }
+    IV_EX_INTERVIEW {
+        number ID PK
+        string APPLICANT_ID
+        number INTERVIEW_ID FK
+        string ROOM_NAME
+        string SOURCE_INTERVIEW_ID
+    }
+    IV_EX_ATTACH {
+        number ID PK
+        string APPLICANT_ID
+        datetime EXTRACTED_AT
+        string EXTRACT_METHOD
+        string REASON_CODE
+        string REEXTRACTED_BY
+        number ROUND_NO
+        number SEQ_NO
+        datetime STARTED_AT
+        string STATUS
+        text EXTRACTED_TEXT
+    }
+    IV_EX_QSET {
+        number ID PK
+        number INTERVIEW_ID FK
+        number MAX_FOLLOW_UPS
+        datetime REQUESTED_AT
+        string REQUESTED_BY
+        number ROUND_NO
+        number TARGET_COUNT
+    }
+    IV_EX_SYNC {
+        number ID PK
+        number ADDED_COUNT
+        number APPLICANT_COUNT
+        number INTERVIEW_COUNT
+        number KEPT_COUNT
+        datetime SYNCED_AT
+        string SYNCED_BY
+    }
+    IV_INTERVIEW {
+        number ID PK
+        number CANDIDATE_ID FK
+        number PERSONA_ID FK
+        number RECRUITMENT_ID FK
+    }
+```
+
+## 9. 엑셀 올리기(예전 방식)
+
+새 목업의 화면에서는 쓰지 않는다. 신입은 IV_NG_FILE 로 올린다.
+
+```mermaid
+erDiagram
+    IV_RECRUITMENT ||--o{ IV_UPLOAD_BATCH : "RECRUITMENT_ID"
+    IV_USER_ACCOUNT |o--o{ IV_UPLOAD_BATCH : "UPLOADED_BY_ID"
+    IV_UPLOAD_BATCH ||--o{ IV_UPLOAD_ERROR : "BATCH_ID"
+    IV_UPLOAD_BATCH {
+        number ID PK
+        number FAILED_ROWS
+        string FILE_NAME
+        number RECRUITMENT_ID FK
+        number SUCCESS_ROWS
+        number TOTAL_ROWS
+        datetime UPLOADED_AT
+        number UPLOADED_BY_ID FK
+        string UPLOADED_BY_NAME
+    }
+    IV_UPLOAD_ERROR {
+        number ID PK
+        number BATCH_ID FK
+        string CELL_VALUE
+        string ERROR_CODE
+        string COLUMN_NAME
+        string ERROR_MESSAGE
+        number ROW_NO
+    }
+    IV_RECRUITMENT {
+        number ID PK
+    }
+    IV_USER_ACCOUNT {
+        number ID PK
+    }
+```
+
+## 10. 번호가 아닌 값으로 이어진 것
+
+번호(ID) 칸이 아니라 글자 값으로 이어져 있어 위 그림에 선이 없다.
+
+| 어디 | 무엇으로 이어지나 |
+| --- | --- |
+| `IV_CANDIDATE.APPLICANT_NO` | 신입은 올린 파일(`IV_NG_FILE` 의 줄)의 접수번호, 경력은 가져온 정보(`IV_EX_TABLE` 의 줄)의 지원자 ID |
+| `IV_NG_FILE` 의 줄(JSON) | 줄 안의 접수번호 · 평가위원조 · 사번으로 지원자 · 조 · 면접위원이 이어진다. 표 하나에 파일 종류마다 한 줄이다(`FILE_KIND`) |
+| `IV_NG_GROUP.GROUP_CODE` | 일정 파일 줄의 평가위원조 |
+| `IV_EX_INTERVIEW.SOURCE_INTERVIEW_ID`, `APPLICANT_ID` | 채용 시스템이 준 면접 번호와 지원자 ID(가져온 줄의 값) |
+| `IV_EX_ATTACH.APPLICANT_ID` | 가져온 줄의 지원자 ID |
+| `IV_CANDIDATE.JOB_CODE`, `IV_QUESTION_BANK.JOB_CODE` | `IV_JOB_POSTING.JOB_CODE`(같은 채용 안에서) |
+| `IV_MAIL_DELIVERY.EMPLOYEE_NO` | `IV_USER_ACCOUNT.EMPLOYEE_NO` |
+| `IV_EVAL_CRITERION` | 번호로 이어지지 않는다. 면접의 구분(`TRACK`)과 면접 유형(`INTERVIEW_TYPE`)이 같은 항목을 쓴다 |
+| `IV_RECRUIT_TYPE.TYPE_CODE`, `IV_INTERVIEW_KIND.KIND_CODE` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
+| `…_BY` 칸(`UPLOADED_BY`, `REQUESTED_BY`, `UPDATED_BY` 등) | 사람의 이름을 글자로 적어 둔 것이다(번호가 아니다) |
+
+## 11. 표 목록
+
+| 표 | 칸 수 | 번호로 가리키는 표 |
+| --- | --- | --- |
+| `IV_AI_EVALUATION` | 6 | `IV_INTERVIEW` |
+| `IV_AI_JOB` | 11 | `IV_INTERVIEW` |
+| `IV_BRIEFING` | 8 | `IV_INTERVIEW`, `IV_PERSONA` |
+| `IV_CANDIDATE` | 13 | `IV_RECRUITMENT` |
+| `IV_EVAL_CRITERION` | 8 | - |
+| `IV_EVALUATION` | 9 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
+| `IV_EX_ATTACH` | 11 | - |
+| `IV_EX_INTERVIEW` | 5 | `IV_INTERVIEW` |
+| `IV_EX_QSET` | 7 | `IV_INTERVIEW` |
+| `IV_EX_SYNC` | 7 | - |
+| `IV_EX_TABLE` | 5 | - |
+| `IV_FOLLOW_UP` | 10 | `IV_QUESTION`, `IV_ROOM` |
+| `IV_FOLLOW_UP_SETTING` | 8 | `IV_INTERVIEW_KIND` |
+| `IV_INTERVIEW` | 12 | `IV_CANDIDATE`, `IV_PERSONA`, `IV_RECRUITMENT` |
+| `IV_INTERVIEW_ASSIGNEE` | 4 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
+| `IV_INTERVIEW_KIND` | 8 | `IV_RECRUIT_TYPE` |
+| `IV_JOB_POSTING` | 6 | `IV_RECRUITMENT` |
+| `IV_MAIL_DELIVERY` | 14 | `IV_INTERVIEW` |
+| `IV_MY_MEMO` | 5 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
+| `IV_MY_QSET` | 9 | `IV_INTERVIEW`, `IV_PERSONA`, `IV_USER_ACCOUNT` |
+| `IV_NG_FILE` | 12 | - |
+| `IV_NG_GROUP` | 3 | - |
+| `IV_NG_QSET` | 7 | `IV_INTERVIEW` |
+| `IV_NG_REGEN_PLAN` | 4 | - |
+| `IV_PERSONA` | 12 | - |
+| `IV_QTYPE_CONDITION` | 5 | `IV_QUESTION_TYPE` |
+| `IV_QUESTION` | 13 | `IV_INTERVIEW`, `IV_QUESTION` |
+| `IV_QUESTION_BANK` | 8 | `IV_INTERVIEW_KIND` |
+| `IV_QUESTION_FEEDBACK` | 6 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
+| `IV_QUESTION_SETTING` | 10 | `IV_INTERVIEW_KIND`, `IV_PERSONA` |
+| `IV_QUESTION_TYPE` | 13 | `IV_INTERVIEW_KIND` |
+| `IV_RECRUIT_TYPE` | 6 | - |
+| `IV_RECRUITMENT` | 6 | - |
+| `IV_REPORT` | 8 | `IV_INTERVIEW` |
+| `IV_REPORT_ITEM` | 5 | `IV_REPORT_SETTING` |
+| `IV_REPORT_SETTING` | 9 | `IV_INTERVIEW_KIND` |
+| `IV_ROOM` | 8 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
+| `IV_ROOM_EVENT` | 6 | `IV_ROOM` |
+| `IV_UPLOAD_BATCH` | 9 | `IV_RECRUITMENT`, `IV_USER_ACCOUNT` |
+| `IV_UPLOAD_ERROR` | 7 | `IV_UPLOAD_BATCH` |
+| `IV_USER_ACCOUNT` | 12 | - |
+| `IV_UTTERANCE` | 12 | `IV_QUESTION`, `IV_ROOM` |

@@ -113,8 +113,14 @@ public class MailService {
         List<Long> ids = repository.findDueIds(now, now.minusSeconds(props.getStuckSeconds()));
         int tried = 0;
         for (final Long id : ids) {
-            final MailDelivery mine = claim(id);
+            final MailDelivery mine = claim(id, props.getStuckSeconds());
             if (mine == null) {
+                continue;
+            }
+            // 잡으면서 시도 횟수가 하나 올랐다. 최대를 넘었으면 "보내는 중"에 멈춘 것이 이미 마지막 시도였다:
+            // 한 번 더 보내지 않고 실패로 둔다(전에는 최대 횟수보다 한 번 더 나갔다. 2026-11-29 검토)
+            if (mine.getAttempts() > props.getMaxAttempts()) {
+                exhausted(id);
                 continue;
             }
             tried++;
@@ -122,6 +128,8 @@ public class MailService {
             try {
                 sender().send(new MailMessage(mine.getEmployeeNo(), mine.getRecipientId(), mine.getRecipientName(), mine.getSubject(),
                         mine.getBody()));
+                // 어느 메일이 나갔는지는 면접 id 와 사번으로만 남긴다. 제목(지원자 이름이 들어 있다)은 로그에 남기지 않는다(2026-11-29 검토)
+                log.info("메일을 보냈습니다 id={} interviewId={} 받는 사람 사번={}", id, mine.getInterviewId(), mine.getEmployeeNo());
             } catch (Exception e) {
                 error = e.getMessage() == null || e.getMessage().isEmpty() ? e.getClass().getSimpleName() : e.getMessage();
                 log.warn("메일을 보내지 못했습니다 id={} interviewId={} 시도={} : {}", id, mine.getInterviewId(), mine.getAttempts(), error);
@@ -129,6 +137,26 @@ public class MailService {
             finish(id, error);
         }
         return tried;
+    }
+
+    /** 시도 횟수를 다 쓴 채 "보내는 중"으로 멈춰 있던 메일을 보내지 못한 것(FAILED)으로 둔다. */
+    private void exhausted(final Long id) {
+        tx.execute(new TransactionCallback<Void>() {
+            @Override
+            public Void doInTransaction(TransactionStatus status) {
+                MailDelivery d = repository.findById(id).orElse(null);
+                if (d == null) {
+                    return null;
+                }
+                d.setStatus(MailStatus.FAILED);
+                d.setAttempts(props.getMaxAttempts());
+                d.setNextRetryAt(null);
+                d.setUpdatedAt(Times.now());
+                d.setErrorMessage("보내는 중에 서버가 멈췄고 시도 횟수를 모두 써서 보내지 못했습니다.");
+                return null;
+            }
+        });
+        log.warn("시도 횟수를 다 쓴 채 멈춰 있던 메일을 실패로 둡니다 id={}", id);
     }
 
     private MailSender sender() {
@@ -140,13 +168,14 @@ public class MailService {
         throw new MailSendException("app.mail.mode=" + props.getMode() + " 에 맞는 메일 발송 구현이 없습니다.");
     }
 
-    /** 메일 한 통을 "보내는 중"으로 잡는다. 다른 서버가 먼저 잡았으면 null. */
-    private MailDelivery claim(final Long id) {
+    /** 메일 한 통을 "보내는 중"으로 잡는다. 지금 보낼 차례가 아니면(다른 서버가 먼저 잡았거나 이미 끝냈으면) null. */
+    private MailDelivery claim(final Long id, final long stuckSeconds) {
         return tx.execute(new TransactionCallback<MailDelivery>() {
             @Override
             public MailDelivery doInTransaction(TransactionStatus status) {
-                MailDelivery d = repository.findById(id).orElse(null);
-                if (d == null || repository.claim(id, d.getStatus(), d.getAttempts(), Times.now()) != 1) {
+                // 잡는 그 순간의 시각으로 다시 본다: 목록을 읽은 뒤 다른 서버가 잡았으면 "보내는 중"의 고친 시각이 새로워 조건에 맞지 않는다
+                LocalDateTime now = Times.now();
+                if (repository.claim(id, now, now.minusSeconds(stuckSeconds)) != 1) {
                     return null;
                 }
                 return repository.findById(id).orElse(null);

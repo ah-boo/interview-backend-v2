@@ -88,9 +88,15 @@ public class RoomService {
                 || !interview.getScheduledAt().toLocalDate().equals(Times.today()))) {
             throw ApiException.conflict("INTERVIEW_NOT_TODAY", "면접일에만 면접을 시작할 수 있습니다.");
         }
-        room.setStatus(RoomStatus.LIVE);
-        room.setStartedAt(Times.now());
-        interview.setStatus(InterviewStatus.IN_PROGRESS);
+        // 상태가 CREATED 일 때만 바꾼다: 동시에 "면접 시작"을 눌러도 한 번만 시작된다(2026-11-29 검토).
+        if (roomRepository.startIfStatus(roomId, RoomStatus.CREATED, RoomStatus.LIVE, Times.now()) == 0) {
+            throw requireRoom(roomId).getStatus() == RoomStatus.ENDED
+                    ? ApiException.conflict("ROOM_ALREADY_ENDED", "이미 종료된 방입니다.")
+                    : ApiException.conflict("ROOM_ALREADY_LIVE", "이미 진행 중인 방입니다.");
+        }
+        // 위의 update 가 영속성 컨텍스트를 비우므로 방과 면접을 다시 읽는다.
+        room = requireRoom(roomId);
+        interviewAccess.requireExisting(room.getInterviewId()).setStatus(InterviewStatus.IN_PROGRESS);
         return toDto(room);
     }
 
@@ -109,9 +115,16 @@ public class RoomService {
         if (room.getStatus() != RoomStatus.LIVE) {
             throw ApiException.conflict("ROOM_NOT_LIVE", "시작하지 않은 방입니다.");
         }
-        room.setStatus(RoomStatus.ENDED);
-        room.setEndedAt(Times.now());
-        room.setEndedByUserId(user.getId());
+        // 상태가 LIVE 일 때만 바꾼다: 두 면접위원이 동시에 "면접 종료"를 눌러도 한 요청만 통과해
+        // AI 평가 · 리포트 작업이 한 번만 접수된다(2026-11-29 검토).
+        if (roomRepository.endIfStatus(roomId, RoomStatus.LIVE, RoomStatus.ENDED, Times.now(), user.getId()) == 0) {
+            throw requireRoom(roomId).getStatus() == RoomStatus.ENDED
+                    ? ApiException.conflict("ROOM_ALREADY_ENDED", "이미 종료된 방입니다.")
+                    : ApiException.conflict("ROOM_NOT_LIVE", "시작하지 않은 방입니다.");
+        }
+        // 위의 update 가 영속성 컨텍스트를 비우므로 방과 면접을 다시 읽는다.
+        room = requireRoom(roomId);
+        interview = interviewAccess.requireExisting(room.getInterviewId());
         interview.setStatus(InterviewStatus.EVALUATING);
         // 면접 중에 이미 모두 평가를 제출했다면 바로 DONE 이 된다.
         evaluationService.completeIfAllSubmitted(interview.getId());
@@ -167,10 +180,21 @@ public class RoomService {
                 .orElseThrow(() -> ApiException.notFound("FOLLOW_UP_NOT_FOUND", "꼬리질문 후보를 찾을 수 없습니다."));
         Room room = requireRoom(followUp.getRoomId());
         interviewAccess.requireWritable(room.getInterviewId(), user);
-        if (followUp.isUsed() && followUp.getQuestionId() != null) {
-            for (Question q : questionService.list(room.getInterviewId())) {
-                if (q.getId().equals(followUp.getQuestionId())) {
-                    return q;
+        Question adopted = adoptedQuestion(room.getInterviewId(), followUp);
+        if (adopted != null) {
+            return adopted;
+        }
+        if (!followUp.isUsed()) {
+            // 아직 채택되지 않았을 때만 "채택됨"으로 바꾼다: 같은 후보를 동시에 채택해도 질문은 하나만 생긴다(2026-11-29 검토).
+            int claimed = roomRepository.claimFollowUp(followUpId);
+            // 위의 update 가 영속성 컨텍스트를 비우므로 후보를 다시 읽는다.
+            followUp = followUpRepository.findById(followUpId)
+                    .orElseThrow(() -> ApiException.notFound("FOLLOW_UP_NOT_FOUND", "꼬리질문 후보를 찾을 수 없습니다."));
+            if (claimed == 0) {
+                // 다른 요청이 먼저 채택했다: 그때 만든 질문을 돌려준다(그 질문이 지워졌으면 전처럼 새로 만든다).
+                adopted = adoptedQuestion(room.getInterviewId(), followUp);
+                if (adopted != null) {
+                    return adopted;
                 }
             }
         }
@@ -192,6 +216,18 @@ public class RoomService {
         followUp.setUsed(true);
         followUp.setQuestionId(question.getId());
         return question;
+    }
+
+    /** 이 후보를 채택해 만든 질문. 채택되지 않았거나 그 질문이 없으면 null. */
+    private Question adoptedQuestion(Long interviewId, FollowUp followUp) {
+        if (followUp.isUsed() && followUp.getQuestionId() != null) {
+            for (Question q : questionService.list(interviewId)) {
+                if (q.getId().equals(followUp.getQuestionId())) {
+                    return q;
+                }
+            }
+        }
+        return null;
     }
 
     /** Agent 콜백: 꼬리질문 후보 저장. */

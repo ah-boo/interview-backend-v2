@@ -58,7 +58,10 @@ public class QuestionBankService {
         return repository.findAll(spec, Sort.by("id"));
     }
 
-    /** 브리핑·방 context 에 넘길 질문 은행(그 직무·유형 + 공통). */
+    /**
+     * 브리핑·방 context 에 넘길 질문 은행(그 직무·유형 + 공통).
+     * 에이전트에 단 질문 가운데 면접 유형이 없는 것(코드가 JOB · PERSONALITY 가 아닌 에이전트)은 주지 않는다(2026-11-29 검토).
+     */
     public List<QuestionBankItem> usableFor(String jobCode, InterviewType type, int limit) {
         return repository.findUsable(jobCode, type, PageRequest.of(0, limit));
     }

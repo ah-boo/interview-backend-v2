@@ -39,6 +39,10 @@ public class QuestionPrepService {
     private static final int NAME_MAX = 100;
     private static final int TEXT_MAX = 1000;
     private static final int SOURCE_MAX = 100;
+    /** CLOB 이라 DB 가 막지 않는 글(생성 기준 · 예시 · 금지 질문)과 대체 질문의 글자 수 상한, 질문 유형 하나의 대상 조건 수 상한(2026-11-29 검토). */
+    private static final int GUIDE_MAX = 4000;
+    private static final int FALLBACK_MAX = 1000;
+    private static final int CONDITIONS_MAX = 20;
 
     private final InterviewKinds kinds;
     private final QuestionSettingRepository settingRepository;
@@ -55,6 +59,8 @@ public class QuestionPrepService {
     @Transactional
     public AgentConfigDtos.PrepDto saveBan(Long kindId, JsonNode body, CurrentUser user) {
         InterviewKind kind = kinds.get(kindId);
+        // 2026-11-29 검토: 공통 금지 질문에 글자 수 상한을 둔다.
+        limit(txt(body, "ban"), GUIDE_MAX, "공통 금지 질문");
         QuestionSetting setting = settingOrNew(kind.getId());
         setting.setBan(emptyToNull(txt(body, "ban")));
         setting.setBanAt(Times.now());
@@ -302,6 +308,14 @@ public class QuestionPrepService {
         // DB 컬럼 길이
         limit(name, NAME_MAX, "질문 유형 이름");
         limit(txt(body, "description"), TEXT_MAX, "설명");
+        // 2026-11-29 검토: CLOB 에 들어가는 글과 대상 조건 수에도 상한을 둔다.
+        limit(txt(body, "criteria"), GUIDE_MAX, "질문 생성 기준");
+        limit(txt(body, "examples"), GUIDE_MAX, "질문 예시");
+        limit(txt(body, "fallback"), FALLBACK_MAX, "대체 질문");
+        limit(txt(body, "ban"), GUIDE_MAX, "금지 질문");
+        if (conditions.size() > CONDITIONS_MAX) {
+            throw invalid("대상 조건은 질문 유형 하나에 " + CONDITIONS_MAX + "개까지 둘 수 있습니다.");
+        }
         for (JsonNode c : conditions) {
             limit(txt(c, "source"), SOURCE_MAX, "지원자 정보");
             limit(txt(c, "condition"), TEXT_MAX, "조건");

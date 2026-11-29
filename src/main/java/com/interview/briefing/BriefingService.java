@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.agent.AgentException;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.auth.CurrentUser;
 import com.interview.candidate.CandidateProfile;
@@ -97,6 +98,12 @@ public class BriefingService {
     /** 권한 검사 없이 접수한다. target 이 SUMMARY 면 요약만, QUESTIONS 면 질문만 바꾼다. */
     @Transactional
     public AiJob requestGenerate(Long interviewId, BriefingTarget target) {
+        // "생성"을 두 번 누르면 작업이 두 개 생겨 Agent 를 두 번 부르던 것을 막는다(2026-11-29 검토):
+        // 같은 것을 만드는 작업이 이미 기다리거나 돌고 있으면 새로 접수하지 않고 그 작업을 돌려준다.
+        AiJob running = runningJobCovering(interviewId, target);
+        if (running != null) {
+            return running;
+        }
         Briefing b = briefingRepository.findByInterviewId(interviewId).orElse(null);
         if (b == null) {
             b = new Briefing();
@@ -106,6 +113,33 @@ public class BriefingService {
         briefingRepository.save(b);
         return jobService.submit(JobType.BRIEFING, interviewId,
                 target == BriefingTarget.ALL ? null : java.util.Collections.<String, Object>singletonMap(TARGET, target.name()));
+    }
+
+    /**
+     * 이 면접의 가장 최근 BRIEFING 작업이 기다리거나 돌고 있고(PENDING · RUNNING) target 을 모두 만드는 작업이면 그 작업, 아니면 null.
+     * 돌고 있는 작업이 요약만 만드는데 질문을 요청한 것처럼 만드는 것이 다르면 null 이다(전처럼 새 작업을 접수한다).
+     * 돌려주는 것은 DB 에 붙지 않은 사본이다(id · 종류 · 상태 · 면접만 채운다. job 패키지에 최근 작업을 엔티티로 주는 메서드가 없다).
+     */
+    private AiJob runningJobCovering(Long interviewId, BriefingTarget target) {
+        List<com.interview.job.JobDto> latest = jobService.latestPerInterview(
+                java.util.Collections.singletonList(interviewId), JobType.BRIEFING);
+        if (latest.isEmpty()) {
+            return null;
+        }
+        com.interview.job.JobDto job = latest.get(0);
+        if (job.getStatus() != JobStatus.PENDING && job.getStatus() != JobStatus.RUNNING) {
+            return null;
+        }
+        BriefingTarget runningTarget = BriefingTarget.ofJob(jobService.latestPayloadText(interviewId, JobType.BRIEFING, TARGET));
+        if (runningTarget != BriefingTarget.ALL && runningTarget != target) {
+            return null;
+        }
+        AiJob copy = new AiJob();
+        copy.setId(job.getId());
+        copy.setType(job.getType());
+        copy.setStatus(job.getStatus());
+        copy.setInterviewId(job.getInterviewId());
+        return copy;
     }
 
     /**
@@ -256,6 +290,14 @@ public class BriefingService {
      */
     @Transactional
     public void saveResult(Long interviewId, AgentDtos.BriefingResponse response, Long personaId, BriefingTarget target) {
+        // 내용이 빈 응답은 저장하지 않는다: 그대로 저장하면 앞의 요약이 빈 값으로 덮이고, 아직 묻지 않은 질문이 지워진 채 "성공"이 된다(2026-11-29 검토).
+        // 여기서 실패로 끝내면 작업과 사전 리포트가 FAILED 가 되고 앞의 요약과 질문은 그대로 남는다.
+        if (target.summary() && response.getSummary() == null) {
+            throw new AgentException(AgentException.MODEL_FAILED, "Agent 가 요약 없이 응답했습니다. 앞의 사전 리포트를 그대로 둡니다.", null);
+        }
+        if (target.questions() && !hasQuestion(response)) {
+            throw new AgentException(AgentException.MODEL_FAILED, "Agent 가 질문 없이 응답했습니다. 앞의 질문을 그대로 둡니다.", null);
+        }
         InterviewContext ctx = contextLoader.load(interviewId);
         Briefing b = briefingRepository.findByInterviewId(interviewId).orElse(null);
         if (b == null) {
@@ -287,6 +329,19 @@ public class BriefingService {
         if (target.questions()) {
             saveQuestions(interviewId, response);
         }
+    }
+
+    /** 응답에 글이 있는 질문이 하나라도 있는가 */
+    private static boolean hasQuestion(AgentDtos.BriefingResponse response) {
+        if (response.getQuestions() == null) {
+            return false;
+        }
+        for (AgentDtos.GeneratedQuestion g : response.getQuestions()) {
+            if (g != null && g.getText() != null && !g.getText().trim().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void saveQuestions(Long interviewId, AgentDtos.BriefingResponse response) {

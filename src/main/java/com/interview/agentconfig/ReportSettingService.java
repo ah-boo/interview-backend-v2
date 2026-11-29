@@ -32,6 +32,9 @@ public class ReportSettingService {
 
     private static final int NAME_MAX = 100;
     private static final int DESCRIPTION_MAX = 1000;
+    /** 리포트 작성 지침의 글자 수 상한과 리포트 항목 수 상한. DB 는 막지 않으므로 여기서 막는다(2026-11-29 검토). */
+    private static final int GUIDE_MAX = 4000;
+    private static final int ITEMS_MAX = 30;
 
     private final InterviewKinds kinds;
     private final ReportSettingRepository repository;
@@ -82,6 +85,11 @@ public class ReportSettingService {
         if (prompt.isEmpty()) {
             throw invalid("리포트 작성 지침을 적어 주세요.");
         }
+        // 2026-11-29 검토: 항목 수와 지침 글에 상한을 둔다(끝없이 긴 설정이 저장돼 리포트마다 Agent 로 가지 않게).
+        if (items.size() > ITEMS_MAX) {
+            throw invalid("리포트 항목은 " + ITEMS_MAX + "개까지 둘 수 있습니다.");
+        }
+        limit(prompt, GUIDE_MAX, "리포트 작성 지침");
         // DB 컬럼 길이
         for (AgentConfigDtos.ReportItemDto item : items) {
             limit(item.getName(), NAME_MAX, "리포트 항목 이름");

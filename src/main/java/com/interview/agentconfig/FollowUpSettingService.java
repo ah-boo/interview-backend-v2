@@ -2,6 +2,7 @@ package com.interview.agentconfig;
 
 import static com.interview.agentconfig.Inputs.emptyToNull;
 import static com.interview.agentconfig.Inputs.invalid;
+import static com.interview.agentconfig.Inputs.limit;
 import static com.interview.agentconfig.Inputs.nullToEmpty;
 import static com.interview.agentconfig.Inputs.txt;
 
@@ -30,6 +31,9 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class FollowUpSettingService {
+
+    /** 지침 · 금지 글의 글자 수 상한. 컬럼이 CLOB 이라 DB 는 막지 않으므로 여기서 막는다(2026-11-29 검토). */
+    private static final int GUIDE_MAX = 4000;
 
     private final InterviewKinds kinds;
     private final FollowUpSettingRepository repository;
@@ -64,6 +68,9 @@ public class FollowUpSettingService {
         if (prompt.isEmpty()) {
             throw invalid("AI에게 주는 지침을 적어 주세요.");
         }
+        // 2026-11-29 검토: 끝없이 긴 글이 저장돼 면접마다 Agent 로 가지 않게 상한을 둔다.
+        limit(prompt, GUIDE_MAX, "AI에게 주는 지침");
+        limit(txt(body, "ban"), GUIDE_MAX, "금지 질문");
         FollowUpSetting setting = repository.findByInterviewKindId(kind.getId()).orElse(null);
         if (setting == null) {
             setting = new FollowUpSetting();
@@ -94,6 +101,9 @@ public class FollowUpSettingService {
             throw invalid("샘플 답변을 적어 주세요.");
         }
         JsonNode setting = Inputs.get(body, "setting");
+        // 저장할 때와 같은 상한(2026-11-29 검토). 저장하지 않는 글도 Agent 로 가므로 같이 막는다.
+        limit(txt(setting, "prompt"), GUIDE_MAX, "AI에게 주는 지침");
+        limit(txt(setting, "ban"), GUIDE_MAX, "금지 질문");
         Track track = kinds.typeOf(kind).getTrack();
         int count = count(Inputs.get(setting, "count"));
         FollowUpTestDtos.Request request = new FollowUpTestDtos.Request(answer, txt(setting, "prompt"), count, txt(setting, "ban"),

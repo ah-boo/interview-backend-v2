@@ -2,6 +2,7 @@ package com.interview.experienced;
 
 import static com.interview.experienced.ExpStore.s;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -10,12 +11,15 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.common.Times;
 import com.interview.mail.MailDelivery;
 import com.interview.mail.MailMessage;
+import com.interview.mail.MailRequestRecovery;
 import com.interview.mail.MailService;
 import com.interview.mail.MailStatus;
 import com.interview.report.ReportBasis;
@@ -35,13 +39,19 @@ import lombok.RequiredArgsConstructor;
  */
 @Service
 @RequiredArgsConstructor
-public class ExperiencedMailService {
+public class ExperiencedMailService implements MailRequestRecovery {
 
     private static final Logger log = LoggerFactory.getLogger(ExperiencedMailService.class);
     /** 메일을 보내지 않는 까닭: 메일을 보내는 설정이 꺼져 있다(app.mail.mode=off). */
     static final String MAIL_OFF = "MAIL_OFF";
     /** 메일을 보내지 않는 까닭: 리포트를 만들지 않는 면접이다. */
     static final String NO_REPORT = "NO_REPORT";
+    /** 빠진 접수를 찾을 때: 이 시간 안에 저장된 리포트만 본다(오래된 면접의 메일을 뒤늦게 보내지 않는다). */
+    static final long MISSING_LOOKBACK_HOURS = 24;
+    /** 빠진 접수를 찾을 때: 저장된 지 이만큼 지난 리포트만 본다(리포트가 저장된 직후의 접수와 겹치지 않게). */
+    static final long MISSING_GRACE_SECONDS = 120;
+    /** 빠진 접수를 한 번에 찾는 면접 수. */
+    static final int MISSING_BATCH = 20;
 
     private final ExpInterviewLinkRepository linkRepository;
     private final ExpStore store;
@@ -66,11 +76,52 @@ public class ExperiencedMailService {
      * @return 새로 접수한 수
      */
     public int request(Long interviewId) {
+        return request(interviewId, null);
+    }
+
+    /**
+     * 접수가 빠진 메일을 다시 접수한다(mail.MailPoller 가 주기적으로 부른다).
+     * 리포트가 저장될 때의 접수(onReportSaved)가 예외나 서버 멈춤으로 한 번 실패하면 다시 시도하는 곳이 없어,
+     * 발송 기록이 없는 채로 면접 평가가 계속 "진행 중"이던 것을 막는다(2026-11-29 검토).
+     * 서버 두 대가 같이 돌아도 MailService.request 가 이미 접수한 사번을 건너뛰고 유니크 제약이 있어 한 번만 접수된다.
+     */
+    @Override
+    public int requestMissing() {
+        LocalDateTime now = Times.now();
+        return requestMissing(now.minusHours(MISSING_LOOKBACK_HOURS), now.minusSeconds(MISSING_GRACE_SECONDS));
+    }
+
+    /** since ~ until 사이에 REFINED 리포트가 저장됐는데 발송 기록이 하나도 없는 경력 면접의 메일을 접수한다. */
+    int requestMissing(LocalDateTime since, LocalDateTime until) {
+        if (!mailService.isEnabled()) {
+            return 0;
+        }
+        List<Long> ids = linkRepository.findInterviewIdsMissingMail(ReportBasis.REFINED, since, until, PageRequest.of(0, MISSING_BATCH));
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        ExpStore.Snapshot data = store.snapshot();
+        int added = 0;
+        for (Long interviewId : ids) {
+            try {
+                added += request(interviewId, data);
+            } catch (Exception e) {
+                // 다른 서버가 같은 때 접수했으면 유니크 제약에 걸린다(그쪽이 접수했다). 그 밖의 실패는 다음 주기에 다시 한다
+                log.warn("경력 면접의 리포트 메일을 다시 접수하지 못했습니다 interviewId={} : {}", interviewId, e.getClass().getSimpleName());
+            }
+        }
+        if (added > 0) {
+            log.info("접수가 빠졌던 경력 면접의 리포트 메일 {}통을 접수했습니다.", Integer.valueOf(added));
+        }
+        return added;
+    }
+
+    private int request(Long interviewId, ExpStore.Snapshot snapshot) {
         ExpInterviewLink link = linkRepository.findByInterviewId(interviewId).orElse(null);
         if (link == null) {
             return 0;
         }
-        ExpStore.Snapshot data = store.snapshot();
+        ExpStore.Snapshot data = snapshot != null ? snapshot : store.snapshot();
         ObjectNode row = null;
         for (ObjectNode r : data.rows(ExpKinds.INTERVIEW)) {
             if (link.getSourceInterviewId().equals(s(r, "interview_id"))) {

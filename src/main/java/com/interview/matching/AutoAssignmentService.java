@@ -78,6 +78,21 @@ public class AutoAssignmentService {
         for (Candidate candidate : candidates) {
             List<Interview> interviews = interviewsByCandidate.get(candidate.getId());
             if (interviews == null) {
+                // 맨 위에서 읽은 목록은 이 실행이 시작할 때의 것이다. 만들기 직전에 다시 읽어, 그 사이에 다른 요청(자동 매칭을
+                // 한 번 더 누른 것 등)이 이 지원자의 면접을 만들었으면 새로 만들지 않는다(2026-11-29 검토).
+                // 정확히 동시에 도는 두 실행은 서로의 저장을 보지 못하므로 여전히 두 벌이 생길 수 있다.
+                List<Interview> fresh = interviewRepository.findByCandidateIdOrderBySeqAsc(candidate.getId());
+                if (!fresh.isEmpty()) {
+                    interviews = fresh;
+                    // 그 요청이 면접위원까지 배정했으면 다시 배정하지 않는다(배정 목록도 시작할 때 읽은 것이다).
+                    for (Interview i : fresh) {
+                        if (!assigneeRepository.findByInterviewIdOrderByIdAsc(i.getId()).isEmpty()) {
+                            alreadyAssigned.add(i.getId());
+                        }
+                    }
+                }
+            }
+            if (interviews == null) {
                 interviews = new ArrayList<Interview>();
                 int seq = 0;
                 for (InterviewType type : props.plan(candidate.getTrack())) {

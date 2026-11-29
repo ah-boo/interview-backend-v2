@@ -44,6 +44,12 @@ public class ExperiencedProperties {
     /** 추출을 돌리는 스레드 수. */
     private int extractThreads = 2;
 
+    /**
+     * 추출 중(RUNNING)으로 이 시간(분)보다 오래 남은 첨부파일은 추출하던 서버가 멈춘 것으로 보고 실패로 돌린다.
+     * 추출 한 건이 걸리는 시간보다 넉넉히 길어야 한다(다른 서버가 추출하고 있는 것을 실패로 돌리지 않게).
+     */
+    private int extractStuckMinutes = 30;
+
     /** 면접 방에서 질문 하나에 실시간 꼬리 질문을 자동으로 추천하는 횟수(화면에 내려 주는 값. 문서에 정해진 값이 없어 설정으로 둔다). */
     private int followUpMax = 2;
 

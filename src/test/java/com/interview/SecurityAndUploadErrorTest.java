@@ -207,7 +207,8 @@ class SecurityAndUploadErrorTest extends ApiTestSupport {
         job.setStatus(JobStatus.RUNNING);
         job.setInterviewId(interviewId);
         job.setWorkerId(worker);
-        job.setCreatedAt(Times.now());
+        // 재시작 복구는 서버가 뜨기 전에 접수된 작업만 본다(2026-11-29 검토). 앞서 접수된 것으로 둔다
+        job.setCreatedAt(Times.now().minusDays(1));
         job.setStartedAt(Times.now());
         return job;
     }

@@ -81,7 +81,7 @@ java -jar build/libs/interview-backend-0.1.0.jar
 ```
 
 - 스키마는 먼저 `db/oracle/schema.sql` 로 만든다([database.md](database.md)). 앱은 `ddl-auto=validate` 로 맞는지 확인만 하고, 다르면 뜨지 않는다.
-- `prod` 에서는 `INTERNAL_API_KEY`, `ROOM_TICKET_SECRET` 이 개발용 기본값이면 시작을 거부한다.
+- `dev` 와 `prod`(= `local` 이 아닌 프로파일)에서는 `INTERNAL_API_KEY`, `ROOM_TICKET_SECRET` 이 개발용 기본값이면 시작을 거부한다. `INTERNAL_API_KEY` 는 16바이트 이상이어야 한다. 환경변수를 반드시 준다.
 - dev-login 은 `local` 에서만 있다. `ad` 프로파일의 SSO 는 아직 자리만 있어서, **지금은 dev/prod 에서 로그인할 방법이 없다**([auth.md](auth.md)).
 - 여러 대를 띄우면 서버마다 `APP_INSTANCE_ID` 를 다르게 준다(기본은 호스트 이름).
 

@@ -98,10 +98,13 @@ public class QualityService {
     // ------------------------------------------------------------------ 점수 차이와 AI 채점 범위
 
     private void fillScores(QualityDtos.Response response, Long recruitmentId, Map<Long, Interview> interviews) {
-        // 평가 항목: (트랙, 유형) → 항목 목록, 코드 → 이름
+        // 평가 항목: (트랙, 유형) → 항목 목록, (코드 + 트랙 + 유형) → 이름
+        // 2026-11-29 검토: 같은 코드가 면접 유형마다 다른 항목일 수 있어, 이름도 묶음도 코드만으로 보지 않는다(CriterionKeys).
         Map<String, List<EvalCriterion>> criteriaByKind = new HashMap<String, List<EvalCriterion>>();
-        Map<String, String> criterionNames = new HashMap<String, String>();
-        for (EvalCriterion c : criterionRepository.findAll()) {
+        List<EvalCriterion> allCriteria = criterionRepository.findAll();
+        Map<String, String> namesByCode = new HashMap<String, String>();
+        Map<String, String> criterionNames = CriterionKeys.names(allCriteria, namesByCode);
+        for (EvalCriterion c : allCriteria) {
             String key = c.getTrack() + "/" + c.getInterviewType();
             List<EvalCriterion> list = criteriaByKind.get(key);
             if (list == null) {
@@ -109,9 +112,6 @@ public class QualityService {
                 criteriaByKind.put(key, list);
             }
             list.add(c);
-            if (!criterionNames.containsKey(c.getCode())) {
-                criterionNames.put(c.getCode(), c.getName());
-            }
         }
 
         // 면접관 점수: 면접 → 항목 코드 → 제출된 평가들의 점수
@@ -135,7 +135,8 @@ public class QualityService {
         long expected = 0;
         long scored = 0;
         List<Double> diffs = new ArrayList<Double>();
-        Map<String, List<double[]>> pairsByCode = new TreeMap<String, List<double[]>>(); // 코드 → [ai, 면접관 평균]
+        // (코드 + 트랙 + 유형) → [ai, 면접관 평균]. 키 순서는 코드 순서다.
+        Map<String, List<double[]>> pairsByCode = new TreeMap<String, List<double[]>>();
         for (AiEvaluation ai : aiEvaluationRepository.findByRecruitmentId(recruitmentId)) {
             Interview interview = interviews.get(ai.getInterviewId());
             if (interview == null) {
@@ -157,10 +158,11 @@ public class QualityService {
                 }
                 double human = StatMath.rawMean(humans);
                 diffs.add(s.getValue() - human);
-                List<double[]> pairs = pairsByCode.get(s.getKey());
+                String criterionKey = CriterionKeys.key(s.getKey(), interview);
+                List<double[]> pairs = pairsByCode.get(criterionKey);
                 if (pairs == null) {
                     pairs = new ArrayList<double[]>();
-                    pairsByCode.put(s.getKey(), pairs);
+                    pairsByCode.put(criterionKey, pairs);
                 }
                 pairs.add(new double[] { s.getValue(), human });
             }
@@ -192,8 +194,9 @@ public class QualityService {
                 codeDiffs.add(pair[0] - pair[1]);
             }
             QualityDtos.CriterionGap item = new QualityDtos.CriterionGap();
-            item.setCriterionCode(e.getKey());
-            item.setCriterionName(criterionNames.get(e.getKey()));
+            item.setCriterionCode(CriterionKeys.codeOf(e.getKey()));
+            // 같은 코드가 두 줄로 나오면 이름 뒤에 면접 유형을 붙여 가린다("전달력 (직무)", "소통 (인성)").
+            item.setCriterionName(CriterionKeys.displayName(e.getKey(), criterionNames, namesByCode, pairsByCode.keySet()));
             item.setComparedCount(codeDiffs.size());
             item.setAiMean(StatMath.mean(aiValues));
             item.setInterviewerMean(StatMath.mean(humanValues));

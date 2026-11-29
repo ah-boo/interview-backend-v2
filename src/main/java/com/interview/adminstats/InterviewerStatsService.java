@@ -54,12 +54,12 @@ public class InterviewerStatsService {
         }
         List<InterviewAssignee> assignees = assigneeRepository.findByRecruitmentId(recruitmentId);
         List<InterviewerEvaluation> evaluations = evaluationRepository.findSubmittedByRecruitmentId(recruitmentId);
-        Map<String, String> criterionNames = new HashMap<String, String>();
+        // 2026-11-29 검토: 같은 코드가 면접 유형마다 다른 항목일 수 있어, 이름도 묶음도 코드만으로 보지 않는다(CriterionKeys).
+        List<EvalCriterion> allCriteria = criterionRepository.findAll();
+        Map<String, String> namesByCode = new HashMap<String, String>();
+        Map<String, String> criterionNames = CriterionKeys.names(allCriteria, namesByCode);
         int maxScore = 5;
-        for (EvalCriterion c : criterionRepository.findAll()) {
-            if (!criterionNames.containsKey(c.getCode())) {
-                criterionNames.put(c.getCode(), c.getName());
-            }
+        for (EvalCriterion c : allCriteria) {
             maxScore = Math.max(maxScore, c.getMaxScore());
         }
 
@@ -67,6 +67,8 @@ public class InterviewerStatsService {
         Map<Long, List<InterviewerEvaluation>> byUser = new HashMap<Long, List<InterviewerEvaluation>>();
         Map<Long, Map<Long, Double>> meanByInterviewAndUser = new HashMap<Long, Map<Long, Double>>();
         Set<String> submittedKeys = new HashSet<String>();
+        // 이 채용의 제출된 평가에 나온 항목 키 전부. 같은 코드가 여러 항목으로 나오는지 볼 때 쓴다.
+        Set<String> criterionKeys = new HashSet<String>();
         List<Double> allScores = new ArrayList<Double>();
         for (InterviewerEvaluation e : evaluations) {
             List<InterviewerEvaluation> list = byUser.get(e.getUserId());
@@ -77,6 +79,9 @@ public class InterviewerStatsService {
             list.add(e);
             submittedKeys.add(e.getInterviewId() + ":" + e.getUserId());
             List<Double> scores = new ArrayList<Double>(ScoreJson.scores(e.getScores()).values());
+            for (String code : ScoreJson.scores(e.getScores()).keySet()) {
+                criterionKeys.add(CriterionKeys.key(code, interviews.get(e.getInterviewId())));
+            }
             allScores.addAll(scores);
             Double mean = StatMath.rawMean(scores);
             if (mean != null) {
@@ -147,10 +152,11 @@ public class InterviewerStatsService {
                 for (InterviewerEvaluation e : mine) {
                     for (Map.Entry<String, Double> s : ScoreJson.scores(e.getScores()).entrySet()) {
                         myScores.add(s.getValue());
-                        List<Double> list = byCode.get(s.getKey());
+                        String criterionKey = CriterionKeys.key(s.getKey(), interviews.get(e.getInterviewId()));
+                        List<Double> list = byCode.get(criterionKey);
                         if (list == null) {
                             list = new ArrayList<Double>();
-                            byCode.put(s.getKey(), list);
+                            byCode.put(criterionKey, list);
                         }
                         list.add(s.getValue());
                         String key = String.valueOf(Math.round(s.getValue()));
@@ -186,7 +192,9 @@ public class InterviewerStatsService {
             item.setDeviationFromPeers(StatMath.mean(peerDiffs));
             item.setPeerComparedCount(peerDiffs.size());
             for (Map.Entry<String, List<Double>> c : byCode.entrySet()) {
-                item.getByCriterion().add(new InterviewerStatsDtos.CriterionMean(c.getKey(), criterionNames.get(c.getKey()),
+                // 같은 코드가 두 줄로 나오면 이름 뒤에 면접 유형을 붙여 가린다("전달력 (직무)", "소통 (인성)").
+                item.getByCriterion().add(new InterviewerStatsDtos.CriterionMean(CriterionKeys.codeOf(c.getKey()),
+                        CriterionKeys.displayName(c.getKey(), criterionNames, namesByCode, criterionKeys),
                         StatMath.mean(c.getValue())));
             }
             response.getItems().add(item);

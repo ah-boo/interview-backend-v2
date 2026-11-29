@@ -3,12 +3,15 @@ package com.interview.newgrad;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.DateUtil;
@@ -28,10 +31,14 @@ import lombok.RequiredArgsConstructor;
 /**
  * 엑셀(첫 시트, 첫 행 = 열 이름)을 읽는다. 열 표({@link NewGradColumns})에 있는 열만 읽고, 블라인드 열은 값을 읽지 않는다.
  * 꼭 있어야 하는 열(접수번호, 평가위원조, 사번)이 없으면 받지 않고, 그 값이 빈 줄은 건너뛴다.
+ * 지원자 일정의 면접일자가 날짜로 읽히지 않거나, 기본사항 · 지원자 일정에 같은 접수번호가 두 번 나오면 파일을 받지 않는다.
  */
 @Component
 @RequiredArgsConstructor
 public class ExcelNewGradFileReader implements NewGradFileReader {
+
+    /** 오류 글에 늘어놓는 건수. 넘는 것은 "외 N건"으로 줄인다. */
+    private static final int MESSAGE_ITEMS = 5;
 
     private final NewGradColumns columns;
     private final NewGradProperties props;
@@ -89,6 +96,14 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
                         "꼭 있어야 하는 열이 없습니다: " + missing + ". 어느 정보의 파일인지 다시 확인해 주세요.", details);
             }
 
+            // 2026-11-29 검토: 면접일자가 "11/30" 같은 글자로 저장되면 글자 비교 때문에 그 조가 올리자마자 지난 조로 잠긴다.
+            // 지원자 일정의 날짜 칸은 YYYY-MM-DD 로 맞춰지지 않으면 파일을 받지 않는다(빈칸은 지금처럼 그대로 둔다).
+            boolean strictDates = NewGradKinds.SCHEDULE_APPLICANT.equals(kind);
+            // 2026-11-29 검토: 지원자 한 명이 한 줄이어야 하는 파일에 같은 접수번호가 두 번 나오면 목록과 합계가 부풀고 두 조에 다 보인다.
+            boolean onePerApplicant = NewGradKinds.APPLICANT.equals(kind) || NewGradKinds.SCHEDULE_APPLICANT.equals(kind);
+            List<String> badDates = new ArrayList<String>();
+            Map<String, List<Integer>> linesByNo = new LinkedHashMap<String, List<Integer>>();
+
             List<ObjectNode> rows = new ArrayList<ObjectNode>();
             for (int r = header.getRowNum() + 1; r <= sheet.getLastRowNum(); r++) {
                 Row row = sheet.getRow(r);
@@ -108,6 +123,27 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
                 if (!complete) {
                     continue; // 접수번호 · 평가위원조 · 사번이 빈 줄(빈 줄 포함)은 건너뛴다
                 }
+                if (strictDates) {
+                    for (Map.Entry<Integer, NewGradColumns.Column> e : byIndex.entrySet()) {
+                        NewGradColumns.Column def = e.getValue();
+                        if (!"date".equals(def.getKind())) {
+                            continue;
+                        }
+                        String value = out.path(def.getKey()).asText("");
+                        if (!value.isEmpty() && !isRealDate(value)) {
+                            badDates.add((r + 1) + "행 " + def.label() + " \"" + display(row.getCell(e.getKey()), formatter).trim() + "\"");
+                        }
+                    }
+                }
+                if (onePerApplicant) {
+                    String no = out.path("applicant_no").asText("");
+                    List<Integer> lines = linesByNo.get(no);
+                    if (lines == null) {
+                        lines = new ArrayList<Integer>();
+                        linesByNo.put(no, lines);
+                    }
+                    lines.add(Integer.valueOf(r + 1));
+                }
                 rows.add(out);
                 if (rows.size() > props.getMaxRows()) {
                     throw ApiException.badRequest("FILE_TOO_LARGE", "한 파일에 " + props.getMaxRows() + "줄까지만 올릴 수 있습니다.");
@@ -115,6 +151,21 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
             }
             if (rows.isEmpty()) {
                 throw ApiException.badRequest("FILE_EMPTY", "읽을 줄이 없습니다. 첫 행은 열 이름이고 둘째 행부터 내용이어야 합니다.");
+            }
+            if (!badDates.isEmpty()) {
+                throw ApiException.badRequest("INTERVIEW_DATE_INVALID", fileLabel(kind) + " 파일에 날짜로 읽을 수 없는 값이 있습니다: "
+                        + listed(badDates) + ". YYYY-MM-DD 로 적어 주세요(예: 2026-11-30).");
+            }
+            List<String> duplicated = new ArrayList<String>();
+            for (Map.Entry<String, List<Integer>> e : linesByNo.entrySet()) {
+                if (e.getValue().size() > 1) {
+                    String lines = e.getValue().toString();
+                    duplicated.add(e.getKey() + "(" + lines.substring(1, lines.length() - 1) + "행)");
+                }
+            }
+            if (!duplicated.isEmpty()) {
+                throw ApiException.badRequest("DUPLICATE_IN_FILE", fileLabel(kind) + " 파일에 같은 접수번호가 두 번 이상 나옵니다: "
+                        + listed(duplicated) + ". 지원자 한 명이 한 줄이 되게 고친 뒤 다시 올려 주세요.");
             }
             return new Result(rows, blinded);
         } finally {
@@ -129,7 +180,7 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
     /** 칸의 값을 열의 종류에 맞게 넣는다. 값이 있었으면 true. */
     private static boolean put(ObjectNode out, NewGradColumns.Column def, Cell cell, DataFormatter formatter) {
         String kind = def.getKind() == null ? "text" : def.getKind();
-        String text = cell == null ? "" : formatter.formatCellValue(cell).trim();
+        String text = display(cell, formatter).trim();
         boolean numeric = cell != null && (cell.getCellType() == CellType.NUMERIC
                 || (cell.getCellType() == CellType.FORMULA && cell.getCachedFormulaResultType() == CellType.NUMERIC));
         if ("date".equals(kind)) {
@@ -167,11 +218,84 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
         if (numeric && !DateUtil.isCellDateFormatted(cell)) {
             double v = cell.getNumericCellValue();
             if (v == Math.rint(v) && Math.abs(v) < 1e15) {
-                text = String.valueOf((long) v);
+                String plain = String.valueOf((long) v);
+                // 2026-11-29 검토: 표시 서식으로 앞에 0 을 채운 번호(화면에 000123)는 보이는 글자 그대로 둔다. 그 밖에는 앞의 방식대로
+                boolean zeroPadded = text.matches("0\\d+") && text.length() > plain.length()
+                        && new BigDecimal(text).compareTo(new BigDecimal(plain)) == 0;
+                if (!zeroPadded) {
+                    text = plain;
+                }
             }
         }
         out.put(def.getKey(), text);
         return !text.isEmpty();
+    }
+
+    /**
+     * 칸에 보이는 글자. 수식 칸은 엑셀이 계산해 둔 결과를 읽는다
+     * (2026-11-29 검토: 수식 칸은 결과가 아니라 수식 글자가 저장되고 있었다).
+     */
+    private static String display(Cell cell, DataFormatter formatter) {
+        if (cell == null) {
+            return "";
+        }
+        if (cell.getCellType() != CellType.FORMULA) {
+            return formatter.formatCellValue(cell);
+        }
+        CellType cached = cell.getCachedFormulaResultType();
+        if (cached == CellType.STRING) {
+            return cell.getStringCellValue();
+        }
+        if (cached == CellType.NUMERIC) {
+            CellStyle style = cell.getCellStyle();
+            return formatter.formatRawCellContents(cell.getNumericCellValue(), style.getDataFormat(), style.getDataFormatString());
+        }
+        if (cached == CellType.BOOLEAN) {
+            return cell.getBooleanCellValue() ? "TRUE" : "FALSE";
+        }
+        return "";
+    }
+
+    /** YYYY-MM-DD 이고 달력에 있는 날이면 true. */
+    private static boolean isRealDate(String text) {
+        if (!text.matches("\\d{4}-\\d{2}-\\d{2}")) {
+            return false;
+        }
+        try {
+            LocalDate.parse(text);
+            return true;
+        } catch (DateTimeParseException e) {
+            return false;
+        }
+    }
+
+    /** 오류 글에 쓰는 파일 이름(기본사항, 지원자 일정 등). */
+    private static String fileLabel(String kind) {
+        String name = NewGradKinds.tableName(kind);
+        if (name != null) {
+            return name;
+        }
+        for (String[] t : NewGradKinds.SCHEDULE_FILES) {
+            if (t[2].equals(kind)) {
+                return t[1];
+            }
+        }
+        return kind;
+    }
+
+    /** 앞의 몇 개만 늘어놓고 나머지는 "외 N건"으로 줄인다. */
+    private static String listed(List<String> items) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size() && i < MESSAGE_ITEMS; i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append(items.get(i));
+        }
+        if (items.size() > MESSAGE_ITEMS) {
+            sb.append(" 외 ").append(items.size() - MESSAGE_ITEMS).append("건");
+        }
+        return sb.toString();
     }
 
     /** 2026.11.30, 2026/11/30, 20261130 을 2026-11-30 으로 맞춘다. 그 밖의 글자는 그대로 둔다. */

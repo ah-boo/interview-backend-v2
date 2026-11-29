@@ -88,11 +88,19 @@ class ExpAttachments {
         executor.shutdownNow();
     }
 
-    /** 서버가 다시 시작됐을 때 추출 중으로 남은 것을 실패로 돌린다(다시 추출할 수 있게). {@link ExpExtractRecovery} 가 띄울 때 한 번 부른다. */
+    /**
+     * 추출 중(RUNNING)으로 오래 남은 것을 실패로 돌린다(다시 추출할 수 있게). {@link ExpExtractRecovery} 가 띄울 때와 그 뒤 주기적으로 부른다.
+     * 시작한 지 app.experienced.extract-stuck-minutes 를 넘긴 것만 돌린다: 전에는 서버가 뜰 때 RUNNING 을 모두 돌려,
+     * 다른 서버가 지금 추출하고 있는 것까지 실패가 됐다(2026-11-29 검토).
+     */
     int failInterrupted() {
+        final LocalDateTime before = Times.now().minusMinutes(props.getExtractStuckMinutes());
         Integer count = tx.execute(status -> {
             int n = 0;
             for (ExpAttachment a : repository.findByStatus("RUNNING")) {
+                if (a.getStartedAt() != null && a.getStartedAt().isAfter(before)) {
+                    continue;
+                }
                 a.setStatus("FAILED");
                 a.setReasonCode("INTERRUPTED");
                 a.setExtractedAt(Times.now());

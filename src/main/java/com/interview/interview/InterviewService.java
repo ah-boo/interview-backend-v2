@@ -102,11 +102,22 @@ public class InterviewService {
     /**
      * 일정과 면접위원 없이 면접 한 건을 만든다(신입 지원자 × 면접 종류마다 질문과 사전 리포트를 담는 자리).
      * 차수는 그 면접자의 다음 번호다.
+     * 신입 지원자는 같은 종류의 면접이 이미 있으면 새로 만들지 않고 그 면접을 돌려준다.
      */
     @Transactional
     public Interview createBare(Candidate candidate, InterviewType type) {
-        int seq = interviewRepository.findByCandidateIdOrderBySeqAsc(candidate.getId()).size() + 1;
-        return interviewRepository.save(newInterview(candidate, type, seq));
+        List<Interview> existing = interviewRepository.findByCandidateIdOrderBySeqAsc(candidate.getId());
+        // 지원자 × 면접 종류의 면접이 두 건 생기는 것을 줄인다(2026-11-29 검토): 부르는 쪽이 "면접이 없다"고 본 뒤에
+        // 다른 요청이 먼저 만들었으면 그 면접을 쓴다. 만들기 직전에 다시 보는 것이라, 정확히 동시에 들어오면 여전히 두 건이 생길 수 있다.
+        // 경력은 하지 않는다: 가져온 면접 일정마다 면접이 하나라, 같은 종류의 면접이 여러 건인 것이 정상이다(experienced.ExperiencedSyncService).
+        if (candidate.getTrack() == Track.NEW_GRAD) {
+            for (Interview i : existing) {
+                if (i.getType() == type) {
+                    return i;
+                }
+            }
+        }
+        return interviewRepository.save(newInterview(candidate, type, existing.size() + 1));
     }
 
     @Transactional

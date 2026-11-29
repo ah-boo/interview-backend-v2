@@ -70,9 +70,12 @@ app:
       report-seconds: 3600
 
   jobs:
+    # 동시에 도는 AI 작업 수는 max-pool-size 다(둘 중 큰 값. 쉬는 스레드는 줄어든다). 그보다 많이 접수되면 queue-capacity 까지 기다린다
     core-pool-size: 8
     max-pool-size: 24
     queue-capacity: 2000
+    # 종류별 제한 시간(app.agent.*) + 이 여유(분)를 넘기도록 안 끝난 작업은 맡은 서버가 멈춘 것으로 보고 FAILED 로 정리한다
+    stale-margin-minutes: 30
     # 재시작 때 끝나지 않은 작업: fail | restart
     recovery: fail
     instance-id: ${APP_INSTANCE_ID:}
@@ -173,6 +176,8 @@ app:
     # 첨부파일 추출을 요청 스레드 밖에서 돌린다
     extract-async: true
     extract-threads: 2
+    # 추출 중으로 이 시간(분)보다 오래 남은 첨부파일은 추출하던 서버가 멈춘 것으로 보고 실패로 돌린다(추출 한 건이 걸리는 시간보다 넉넉히)
+    extract-stuck-minutes: 30
     fake:
       applicants: 24
       # 사용자 시드의 면접위원(E1002 · E1003 · E1004)을 견본 직무 면접에 넣는다

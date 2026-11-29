@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.interview.common.ApiException;
 import com.interview.common.Times;
+import com.interview.room.RoomStatus;
 
 import lombok.RequiredArgsConstructor;
 
@@ -137,6 +138,11 @@ public class PersonaService {
         }
         if (p.isEnabled()) {
             requireNotLastEnabled("쓰는 페르소나가 하나뿐이라 지울 수 없습니다.");
+        }
+        // 2026-11-29 검토: 시작했거나 끝난 면접(방이 LIVE · ENDED)이 고른 페르소나는 지우지 못한다.
+        // 끄는 것은 그런 면접에 고른 것이 그대로 남지만(Resolver 의 locked), 지우면 기본 선택으로 바뀌어 버린다.
+        if (repository.countLockedInterviewsOf(id, Arrays.asList(RoomStatus.LIVE, RoomStatus.ENDED)) > 0) {
+            throw ApiException.conflict("PERSONA_IN_USE", "이 페르소나를 고른 면접이 시작됐거나 끝나서 지울 수 없습니다. 쓰지 않으려면 꺼 주세요.");
         }
         repository.delete(p);
     }

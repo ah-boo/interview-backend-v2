@@ -117,6 +117,15 @@ public class AiJobService {
         }
     }
 
+    /**
+     * 아직 끝나지 않은(PENDING · RUNNING) 작업만 FAILED 로 바꾼다. 그동안 끝났거나 다른 서버가 먼저 바꿨으면 false.
+     * 오래 남은 작업을 정리할 때 쓴다(AiJobRecovery.sweepStale. 2026-11-29 검토).
+     */
+    @Transactional
+    public boolean failIfUnfinished(Long jobId, String errorCode, String errorMessage) {
+        return jobRepository.failUnfinished(jobId, Times.now(), errorCode, errorMessage) == 1;
+    }
+
     /** 재실행용: 상태를 PENDING 으로 되돌리고 다시 실행 이벤트를 낸다. */
     @Transactional
     public void requeue(Long jobId) {

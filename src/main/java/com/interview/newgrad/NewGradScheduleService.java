@@ -65,23 +65,51 @@ public class NewGradScheduleService {
         return out;
     }
 
+    /**
+     * 일정 파일 하나를 올린다.
+     * applicantType(유형 코드)이 없으면 그 파일 전체를 바꾸고, 있으면 그 유형의 줄만 바꾼다(다른 유형의 줄은 그대로).
+     * 유형은 저장된 기본사항에서 읽는다(일정 파일에는 유형 칸이 없다): 지원자 일정은 지원자의 유형, 면접위원은 그 조에 든 지원자의 유형.
+     */
     @Transactional
-    public ObjectNode upload(String kind, MultipartFile file, CurrentUser user) {
+    public ObjectNode upload(String kind, String applicantType, MultipartFile file, CurrentUser user) {
         String fileName = NewGradViews.excelName(file);
         String[] meta = NewGradKinds.scheduleFile(kind == null ? "" : kind.trim());
         if (meta == null) {
             throw NewGradViews.invalid("지원자 일정 파일인지 면접위원 파일인지 골라 주세요.");
         }
+        String chosen = NewGradTypes.chosen(applicantType);
         NewGradFileReader.Result read;
         try {
             read = reader.read(meta[2], file.getInputStream());
         } catch (IOException e) {
             throw ApiException.badRequest("FILE_UNREADABLE", "파일을 읽을 수 없습니다.");
         }
-        NewGradFile saved = store.saveUploaded(meta[2], fileName, read.getRows(), user.getName(), 0, read.getBlinded());
-        if (NewGradKinds.SCHEDULE_APPLICANT.equals(meta[2])) {
-            // 파일을 다시 올리면 화면에서 고친 내용(지원자를 모두 뺀 조의 날짜 포함)은 새 파일의 내용으로 바뀐다
-            store.clearGroupDates();
+        boolean applicantFile = NewGradKinds.SCHEDULE_APPLICANT.equals(meta[2]);
+        List<ObjectNode> rows = read.getRows();
+        int keptOther = 0;
+        if (chosen != null) {
+            NewGradStore.Snapshot data = store.snapshot();
+            List<ObjectNode> others = applicantFile ? otherApplicantRows(data, read, chosen) : otherMemberRows(data, read, chosen);
+            keptOther = others.size();
+            if (!others.isEmpty()) {
+                // 다른 유형의 앞 줄을 앞에 두고, 고른 유형의 새 줄을 뒤에 둔다
+                others.addAll(rows);
+                rows = others;
+            }
+        }
+        NewGradFile saved = store.saveUploaded(meta[2], fileName, rows, user.getName(), 0, read.getBlinded());
+        if (applicantFile) {
+            // 파일을 다시 올리면 화면에서 고친 내용(지원자를 모두 뺀 조의 날짜 포함)은 새 파일의 내용으로 바뀐다.
+            // 유형을 골랐으면 새 파일에 든 조만 그렇게 한다
+            if (chosen == null) {
+                store.clearGroupDates();
+            } else {
+                Set<String> codes = new HashSet<String>();
+                for (ObjectNode r : read.getRows()) {
+                    codes.add(s(r, "group_code"));
+                }
+                store.clearGroupDates(codes);
+            }
         } else {
             ensureUsers(read.getRows());
         }
@@ -89,7 +117,99 @@ public class NewGradScheduleService {
         out.put("kind", meta[0]);
         out.put("name", meta[1]);
         out.setAll(NewGradViews.upload(saved));
+        out.put("applicantType", chosen);
+        out.put("keptOtherRows", keptOther);
         return out;
+    }
+
+    /**
+     * 지원자 일정 파일을 유형을 골라 올릴 때 그대로 둘 앞 줄: 새 파일에 없는 접수번호 가운데 고른 유형이 아닌 지원자의 줄(기본사항에 없는 접수번호 포함).
+     * 새 파일에 기본사항에서 다른 유형인 지원자가 있으면 400 APPLICANT_TYPE_MISMATCH(줄 번호와 접수번호).
+     */
+    private List<ObjectNode> otherApplicantRows(NewGradStore.Snapshot data, NewGradFileReader.Result read, String chosen) {
+        Map<String, String> typeOf = new HashMap<String, String>();
+        for (ObjectNode r : data.rows(NewGradKinds.APPLICANT)) {
+            typeOf.put(s(r, "applicant_no"), NewGradTypes.of(r));
+        }
+        List<ObjectNode> fresh = read.getRows();
+        List<Integer> lines = read.getLines();
+        Set<String> freshNos = new HashSet<String>();
+        List<String> mismatched = new ArrayList<String>();
+        for (int i = 0; i < fresh.size(); i++) {
+            String no = s(fresh.get(i), "applicant_no");
+            freshNos.add(no);
+            String type = typeOf.get(no);
+            if (type != null && !chosen.equals(type)) {
+                int line = lines != null && i < lines.size() ? lines.get(i).intValue() : i + 2;
+                mismatched.add(line + "행 " + no + "(" + NewGradTypes.label(type) + ")");
+            }
+        }
+        if (!mismatched.isEmpty()) {
+            throw ApiException.badRequest("APPLICANT_TYPE_MISMATCH", "고른 유형은 " + NewGradTypes.label(chosen)
+                    + "인데 지원자 일정 파일에 다른 유형의 지원자가 있습니다: " + NewGradTypes.listed(mismatched) + ". 유형을 '전체'로 두고 올리거나 파일을 확인해 주세요.");
+        }
+        List<ObjectNode> others = new ArrayList<ObjectNode>();
+        for (ObjectNode r : data.rows(NewGradKinds.SCHEDULE_APPLICANT)) {
+            String no = s(r, "applicant_no");
+            if (!freshNos.contains(no) && !chosen.equals(typeOf.get(no))) {
+                others.add(r.deepCopy());
+            }
+        }
+        return others;
+    }
+
+    /**
+     * 면접위원 파일을 유형을 골라 올릴 때 그대로 둘 앞 줄: 새 파일에 없는 조 가운데 고른 유형의 지원자가 한 명도 없는 조의 줄(지원자가 없는 조 포함).
+     * 조의 유형은 저장된 지원자 일정과 기본사항에서 읽는다. 새 파일의 조에 지원자가 있는데 고른 유형이 한 명도 없으면 400 APPLICANT_TYPE_MISMATCH.
+     */
+    private List<ObjectNode> otherMemberRows(NewGradStore.Snapshot data, NewGradFileReader.Result read, String chosen) {
+        Map<String, String> typeOf = new HashMap<String, String>();
+        for (ObjectNode r : data.rows(NewGradKinds.APPLICANT)) {
+            typeOf.put(s(r, "applicant_no"), NewGradTypes.of(r));
+        }
+        // 조 → 그 조에 든 지원자의 유형들(기본사항에 없는 지원자는 뺀다)
+        Map<String, Set<String>> groupTypes = new HashMap<String, Set<String>>();
+        for (ObjectNode r : data.rows(NewGradKinds.SCHEDULE_APPLICANT)) {
+            String type = typeOf.get(s(r, "applicant_no"));
+            if (type == null) {
+                continue;
+            }
+            Set<String> set = groupTypes.get(s(r, "group_code"));
+            if (set == null) {
+                set = new HashSet<String>();
+                groupTypes.put(s(r, "group_code"), set);
+            }
+            set.add(type);
+        }
+        Set<String> freshCodes = new java.util.LinkedHashSet<String>();
+        for (ObjectNode r : read.getRows()) {
+            freshCodes.add(s(r, "group_code"));
+        }
+        List<String> mismatched = new ArrayList<String>();
+        for (String code : freshCodes) {
+            Set<String> types = groupTypes.get(code);
+            if (types != null && !types.contains(chosen)) {
+                List<String> names = new ArrayList<String>();
+                for (String t : types) {
+                    names.add(NewGradTypes.label(t));
+                }
+                Collections.sort(names);
+                mismatched.add(code + " 조(" + String.join(" · ", names) + ")");
+            }
+        }
+        if (!mismatched.isEmpty()) {
+            throw ApiException.badRequest("APPLICANT_TYPE_MISMATCH", "고른 유형은 " + NewGradTypes.label(chosen)
+                    + "인데 면접위원 파일에 다른 유형 지원자의 조가 있습니다: " + NewGradTypes.listed(mismatched) + ". 유형을 '전체'로 두고 올리거나 파일을 확인해 주세요.");
+        }
+        List<ObjectNode> others = new ArrayList<ObjectNode>();
+        for (ObjectNode r : data.rows(NewGradKinds.SCHEDULE_INTERVIEWER)) {
+            String code = s(r, "group_code");
+            Set<String> types = groupTypes.get(code);
+            if (!freshCodes.contains(code) && (types == null || !types.contains(chosen))) {
+                others.add(r.deepCopy());
+            }
+        }
+        return others;
     }
 
     /** 일정에 든 면접위원이 사용자로 없으면 더한다(로그인과 권한 계산은 사용자를 기준으로 한다). */

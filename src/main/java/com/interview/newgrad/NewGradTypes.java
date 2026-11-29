@@ -124,7 +124,7 @@ final class NewGradTypes {
         return sb.toString();
     }
 
-    private static String listed(List<String> items) {
+    static String listed(List<String> items) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < items.size() && i < MESSAGE_ITEMS; i++) {
             sb.append(i > 0 ? ", " : "").append(items.get(i));

@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -92,6 +93,16 @@ class NewGradStore {
 
     void clearGroupDates() {
         metaRepository.deleteAllInBatch();
+    }
+
+    /** 그 조들의 날짜만 지운다(유형을 골라 일정 파일을 올렸을 때: 새 파일에 든 조만 새 내용으로 바뀐다). */
+    void clearGroupDates(Set<String> groupCodes) {
+        for (String code : groupCodes) {
+            NewGradGroupMeta m = metaRepository.findByGroupCode(code).orElse(null);
+            if (m != null) {
+                metaRepository.delete(m);
+            }
+        }
     }
 
     private static ArrayNode toArray(List<ObjectNode> rows) {

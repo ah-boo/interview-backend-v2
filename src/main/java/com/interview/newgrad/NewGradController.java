@@ -83,8 +83,9 @@ public class NewGradController {
 
     @PostMapping(value = "/schedule-files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ObjectNode uploadScheduleFile(@RequestPart(value = "file", required = false) MultipartFile file,
-            @RequestParam(value = "kind", required = false) String kind, @AuthenticationPrincipal CurrentUser user) {
-        return scheduleService.upload(kind, file, user);
+            @RequestParam(value = "kind", required = false) String kind,
+            @RequestParam(value = "applicantType", required = false) String applicantType, @AuthenticationPrincipal CurrentUser user) {
+        return scheduleService.upload(kind, applicantType, file, user);
     }
 
     @GetMapping("/schedule")

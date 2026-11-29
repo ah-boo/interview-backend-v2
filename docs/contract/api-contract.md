@@ -655,6 +655,8 @@
 2. Agent가 사후 STT를 끝내면 `PUT refined-transcript` → 백엔드가 전사를 바꾸고, AI 평가를 다시 한 뒤 `REFINED` 보고서를 새 버전으로 올린다. 화면은 "보정본으로 갱신됨"을 알린다. 초안 작업이 보정본보다 늦게 끝나면 그 초안은 저장하지 않는다(최신 버전이 초안으로 돌아가지 않게).
 3. 경력(`DETAILED`)은 같은 흐름에서 상세 보고서를 만들며, 제한 시간이 길다.
 
+> 7 ~ 15장은 세 레포가 합의하기 전의 제안이다. 네 벌(공통 문서의 원본과 세 레포의 복사본)에 같은 내용으로 들어 있다(2026-11-29에 맞췄다. 그 전에는 7 ~ 14장이 백엔드 복사본에만, 15장이 Agent 복사본에만 있었다).
+
 ## 7. 에이전트 관리 (제안. 새 목업 v2 기준, 세 레포 합의 전)
 
 아직 세 레포가 합의하지 않은 제안이다. 화면의 모의 서버(`interview-frontend` 의 `src/mocks/server.js`)와 같은 모양으로 백엔드(`agentconfig` 패키지)에 먼저 만들었다. 합의하면서 바뀔 수 있다.
@@ -1389,3 +1391,91 @@ Agent `/health` 응답에 더한 값(4장):
 - `pausedAfterFailure`: 방금 끝난 작업이 실패여서 잠깐 쉬는 중이다(`failure-pause-minutes`).
 - `window`: 가장 최근의 시간대. 지금이 시간대 안이면 이번 시간대(`to` 는 지금), 밖이면 방금 끝난 시간대다. `succeeded` · `failed` · `running` 은 그 시간대에 접수된 사전 리포트 작업의 수다. 저녁 자동 생성이 접수한 것만 따로 세지 않으므로, 그 시간에 화면에서 누른 것과 경력의 것도 들어간다.
 - 예약해 둔 "모두 다시 만들기"는 10장의 `GET /new-grad/questions/regenerate-plan` 으로 읽는다.
+
+---
+
+## 15. Agent 가 먼저 만든 것 (제안. 새 목업 v2 기준, 세 레포 합의 전)
+
+새 화면(목업 v2)에 맞춰 Agent가 먼저 만든 것이다. 세 레포가 합의하면 위의 해당 절(3.2, 4장, 5장)로 옮긴다. 모두 더하기만 했고 기존 경로와 필드는 그대로다.
+
+### 15.1 `POST /internal/v1/follow-ups/test` (백엔드 → Agent, `X-Internal-Key`)
+
+에이전트 관리 > 꼬리 질문 추천 탭의 "테스트"다. 관리자가 적은 샘플 답변과 저장하기 전의 지침으로 꼬리 질문을 만들어 돌려준다. 동기 호출이고 방 상태와 백엔드 저장에 아무것도 남기지 않는다. 인증과 오류 형식은 4장의 다른 경로와 같다.
+
+```json
+// 요청
+{ "answer": "캡스톤에서는 제가 펌웨어를 맡았습니다. ...",
+  "prompt": "답변에서 구체적이지 않은 부분을 찾아 사실과 본인의 역할을 확인하는 질문을 만든다.",
+  "count": 2, "ban": "전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다.",
+  "track": "EXPERIENCED", "interviewTypeName": "직무 면접" }
+// 응답 200
+{ "items": [ "꼬리 질문 문장", "꼬리 질문 문장" ] }
+```
+
+| 항목 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- |
+| `answer` | string(1~5000자, 공백만은 안 됨) | 예 | 샘플 답변 |
+| `prompt` | string(2000자까지) | 아니오(없으면 빈 글) | "AI에게 주는 지침" |
+| `count` | int(1~3) | 아니오(없으면 2) | "한 번에 추천할 꼬리 질문 수" |
+| `ban` | string(2000자까지) | 아니오(없으면 빈 글) | "금지 질문 (면접 중)". 여기에 해당하는 질문은 만들지 않는다 |
+| `track` | `NEW_GRAD` \| `EXPERIENCED` | 예 | 구분 |
+| `interviewTypeName` | string(200자까지) | 아니오(없으면 빈 글) | 면접 종류의 이름. 글자 그대로 프롬프트에 들어간다 |
+
+- 응답의 `items`는 꼬리 질문 문장의 배열이고 많아야 `count`개다. 금지 항목(블라인드)이 든 후보와 서로 겹치는 후보를 빼므로 `count`보다 적거나 빈 배열일 수 있다.
+- 오류: 입력이 틀리면 400 `VALIDATION_FAILED`, 키가 틀리면 401 `UNAUTHORIZED`, 모델 호출이 실패하거나 출력이 형식에 맞지 않으면 502 `MODEL_FAILED`.
+- 실시간 꼬리 질문과 같은 모델 역할(`llm.fast`)로 만든다. "면접에 고른 페르소나의 말투 반영" 스위치는 요청에 없어 반영하지 않는다.
+
+### 15.2 꼬리 질문의 출처 `origin`
+
+추천한 꼬리 질문마다 출처를 붙인다. 값은 화면의 `FOLLOW_UP_ORIGIN`과 같다: `PREPARED`(미리 만든 예상 꼬리 질문을 추천함) | `ANSWER`(지원자의 답변에서 만듦).
+
+```json
+// 3.2 서버 → 클라이언트
+{ "type": "followup.suggested", "basedOnSeq": 13,
+  "items": [ { "id": "f-13-1", "text": "...", "rationale": "...", "origin": "ANSWER" } ] }
+// 5장 POST /internal/v1/rooms/{roomId}/follow-ups 요청
+{ "basedOnSeq": 13, "items": [ { "clientId": "f-13-1", "text": "...", "rationale": "...", "origin": "ANSWER" } ] }
+```
+
+- Agent는 지금 `ANSWER`만 보낸다. 방 정보(5장 context)에 미리 만든 예상 꼬리 질문이 오지 않아 `PREPARED`로 추천하는 경로가 Agent에 없다.
+- 화면의 가짜 소켓이 `items[]`에 함께 싣는 `questionId`는 Agent가 보내지 않는다.
+
+### 15.3 방 정보의 `followUp` (Agent → 백엔드 `GET /internal/v1/rooms/{roomId}/context` 응답)
+
+관리자가 에이전트 관리 > 꼬리 질문 추천 탭에서 저장한 값을 방 정보에 싣는다. Agent는 이 값을 면접 중의 실시간 꼬리 질문에 쓴다. 7.1의 "테스트"와 같은 지침 문장으로 프롬프트에 들어가므로 테스트 결과와 면접 중 결과가 같은 지침을 따른다.
+
+```json
+// GET context 응답에 더하는 항목
+{ "roomId": 9001, "...": "...",
+  "followUp": { "prompt": "답변에서 구체적이지 않은 부분을 찾아 사실과 본인의 역할을 확인하는 질문을 만든다.",
+                "count": 2, "ban": "전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다." } }
+```
+
+| 항목 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- |
+| `followUp` | object \| null | 아니오 | 없거나 `null`이면 Agent는 관리자 설정 없이 지금까지와 같이 만든다(한 번에 3개까지) |
+| `followUp.prompt` | string | 아니오(없으면 빈 글) | "AI에게 주는 지침" |
+| `followUp.count` | int | 아니오(없으면 3개까지) | "한 번에 추천할 꼬리 질문 수". 한 번의 `followup.suggested`에 싣는 수의 상한이다. Agent는 1~3 밖의 값을 오류로 보지 않고 1~3 안으로 맞춘다 |
+| `followUp.ban` | string | 아니오(없으면 빈 글) | "금지 질문 (면접 중)". 여기에 해당하는 질문은 만들지 않는다 |
+
+- 답변이 끝났을 때의 자동 추천과 `followup.request`("꼬리 질문 지금 만들기") 모두 이 값을 따른다.
+- Agent는 방 정보를 다시 읽을 때(`question.added`, 모르는 질문 id의 `question.asked`, 방 상태 확인) 이 값도 새로 읽는다.
+- 금지 항목(블라인드)이 든 후보, 이미 한 질문·이미 추천한 것과 겹치는 후보를 빼므로 `count`보다 적게 나갈 수 있다.
+- "면접에 고른 페르소나의 말투 반영" 스위치와 "질문 하나에 자동으로 추천하는 횟수"는 이 항목에 없고 Agent도 쓰지 않는다.
+
+### 15.4 `GET /health` 의 `models` (백엔드 → Agent, 인증 없음)
+
+관리 화면의 "AI 모델"(보기 전용)이 읽는 값이다. 역할마다 지금 쓰는 모델을 준다. 기존 `status`·`llm`·`stt`는 그대로다.
+
+```json
+{ "status": "UP", "llm": "fake", "stt": "fake",
+  "models": [ { "role": "llm.fast", "impl": "fake", "model": "fake-llm" },
+              { "role": "llm.quality", "impl": "fake", "model": "fake-llm" },
+              { "role": "stt.live", "impl": "fake", "model": "fake-whisper" },
+              { "role": "stt.post", "impl": "fake", "model": "fake-whisper" } ] }
+```
+
+- `role`: `llm.fast`(면접 중: 다듬기 · 화자 판정 · 꼬리 질문), `llm.quality`(면접 전후: 사전 리포트와 질문 · 리포트), `stt.live`(면접 중 받아 적기), `stt.post`(면접 뒤 전체 다시 받아 적기). 항상 이 순서로 네 개다.
+- `impl`: 설정(`config/providers.yaml`)의 구현 이름. `fake`면 가짜 모델이다.
+- `model`: 설정의 모델 이름. 비어 있으면 `impl`과 같은 값.
+- 모델의 주소, 키, 옵션은 넣지 않는다.

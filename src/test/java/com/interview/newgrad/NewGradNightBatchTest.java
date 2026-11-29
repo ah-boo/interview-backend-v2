@@ -51,6 +51,8 @@ class NewGradNightBatchTest extends ApiTestSupport {
 
     @BeforeEach
     void setAsideStoredFiles() {
+        // 다른 테스트가 남긴 "모두 다시 만들기"가 있으면 이 테스트의 지원자까지 접수해 수가 어긋난다
+        applicantService.cancelRegenPlan();
         before.clear();
         for (String kind : TOUCHED) {
             NewGradFile f = fileRepository.findByKind(kind).orElse(null);

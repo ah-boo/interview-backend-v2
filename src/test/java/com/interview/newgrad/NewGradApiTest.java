@@ -202,6 +202,8 @@ class NewGradApiTest extends ApiTestSupport {
         await("남은 질문 만들기", () -> "OK".equals(apiGet(admin, BASE + "/applicants/QG-0003").json.path("questionState").asText()));
         assertThat(api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", null).expect(409).json.get("code").asText())
                 .isEqualTo("QUESTION_NOTHING");
+        // 차례로 돌리던 것이 남아 있으면 지운다: 남아 있으면 뒤의 테스트가 올린 지원자까지 접수한다(테스트들이 DB 를 같이 쓴다)
+        api(HttpMethod.DELETE, admin, BASE + "/questions/regenerate-plan", null).expect(204);
 
         // 정상인 것도 면접 종류를 정해 다시 만들 수 있다(횟수가 오른다)
         api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/questions/regenerate", "{\"interviewType\":\"JOB\"}").expect(200);

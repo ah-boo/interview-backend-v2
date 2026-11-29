@@ -108,6 +108,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 ```
 
 - Windows 는 `gradlew.bat`. JDK 는 8 이어야 한다(`java -version`).
+- `DocsReferenceTest` 는 이 파일 · README · `docs/` · `.opencode/skills/` 에 적힌 파일 이름이 실제로 있는지 본다. 파일을 옮기거나 지웠으면 문서도 같이 고친다.
 - 테스트 프로파일은 `local,test`: 메모리 H2 + Fake Agent + 시드. 테스트 클래스들이 DB 를 공유하므로 **다른 테스트가 만든 데이터에 기대지 말고**, 필요한 데이터는 그 테스트 안에서 만든다.
 
 ## 8. 브랜치 규칙 (3명이 동시에 작업, `dev` + `main`)

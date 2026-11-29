@@ -56,6 +56,7 @@ public class ExperiencedScheduleService {
     private final ReportService reportService;
     private final QuestionService questionService;
     private final ExperiencedMailService mailService;
+    private final com.interview.evaluation.CriterionNames criterionNames;
 
     /** 면접 일정. q(이름 · 지원자 ID), date(YYYY-MM-DD)로 거른다. days 는 검색에 맞는 날만, 나머지 숫자는 전체의 것이다. */
     @Transactional(readOnly = true)
@@ -406,9 +407,10 @@ public class ExperiencedScheduleService {
         o.put("headline", c.path("headline").asText(""));
         o.put("overall", c.path("overallComment").asText(""));
         ArrayNode items = o.putArray("items");
+        java.util.Map<String, String> criteria = criterionNames.byCode();
         for (JsonNode comp : c.path("competencies")) {
             ObjectNode item = items.addObject();
-            item.put("name", comp.path("name").asText(""));
+            item.put("name", com.interview.evaluation.CriterionNames.display(criteria, comp.path("name").asText("")));
             item.put("description", "");
             item.put("good", comp.path("assessment").asText(""));
             item.putNull("weak");

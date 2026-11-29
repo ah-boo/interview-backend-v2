@@ -32,6 +32,10 @@ import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.evaluation.AiEvaluation;
 import com.interview.evaluation.AiEvaluationRepository;
+import com.interview.experienced.ExpInterviewLink;
+import com.interview.experienced.ExpInterviewLinkRepository;
+import com.interview.newgrad.NewGradQuestionSet;
+import com.interview.newgrad.NewGradQuestionSetRepository;
 import com.interview.evaluation.EvalCriterion;
 import com.interview.evaluation.EvalCriterionRepository;
 import com.interview.evaluation.InterviewerEvaluation;
@@ -121,6 +125,8 @@ public class LocalSeedRunner implements ApplicationRunner {
     private final ReportRepository reportRepository;
     private final FollowUpRepository followUpRepository;
     private final AiJobRepository aiJobRepository;
+    private final ExpInterviewLinkRepository expLinkRepository;
+    private final NewGradQuestionSetRepository newGradSetRepository;
 
     @Value("${app.seed.shift-dates-to-today:true}")
     private boolean shiftDatesToToday;
@@ -155,13 +161,25 @@ public class LocalSeedRunner implements ApplicationRunner {
         if (days == 0) {
             return;
         }
+        // 신입 파일과 경력 가져오기로 만든 면접은 옮기지 않는다: 그 면접의 날짜는 올린 줄에 따로 적혀 있어,
+        // 면접만 옮기면 화면에는 "오늘 면접"인데 방을 시작하면 "면접일이 아니다"(409)가 된다(2026-11-30에 세 서비스를 함께 띄워 찾음)
+        java.util.Set<Long> fromFiles = new java.util.HashSet<Long>();
+        for (ExpInterviewLink link : expLinkRepository.findAll()) {
+            fromFiles.add(link.getInterviewId());
+        }
+        for (NewGradQuestionSet set : newGradSetRepository.findAll()) {
+            fromFiles.add(set.getInterviewId());
+        }
         for (Interview i : all) {
-            if (i.getScheduledAt() != null) {
+            if (i.getScheduledAt() != null && !fromFiles.contains(i.getId())) {
                 i.setScheduledAt(i.getScheduledAt().plusDays(days));
             }
         }
         // 방과 보고서의 시각도 같이 옮겨야 관리자 집계(진행 시간, 보고서 소요 시간)가 어긋나지 않는다.
         for (Room room : roomRepository.findAll()) {
+            if (fromFiles.contains(room.getInterviewId())) {
+                continue;
+            }
             room.setCreatedAt(room.getCreatedAt().plusDays(days));
             if (room.getStartedAt() != null) {
                 room.setStartedAt(room.getStartedAt().plusDays(days));
@@ -171,6 +189,9 @@ public class LocalSeedRunner implements ApplicationRunner {
             }
         }
         for (Report report : reportRepository.findAll()) {
+            if (fromFiles.contains(report.getInterviewId())) {
+                continue;
+            }
             report.setGeneratedAt(report.getGeneratedAt().plusDays(days));
         }
         log.info("시드 면접 일정을 {}일 옮겼습니다(app.seed.shift-dates-to-today).", days);

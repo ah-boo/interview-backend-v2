@@ -57,6 +57,7 @@ public class ExperiencedMailService implements MailRequestRecovery {
     private final ExpStore store;
     private final ReportService reportService;
     private final MailService mailService;
+    private final com.interview.evaluation.CriterionNames criterionNames;
 
     /** 리포트가 저장될 때마다 불린다(리포트 작업의 스레드). 여기서 난 오류는 리포트 작업을 실패로 만들지 않는다. */
     @EventListener
@@ -134,7 +135,7 @@ public class ExperiencedMailService implements MailRequestRecovery {
         }
         String applicant = ExpViews.applicantRef(data, s(row, "applicant_id")).path("name").asText("");
         String subject = "[DSInterview] " + applicant + " 지원자 면접 AI 리포트";
-        String body = body(applicant, row, report.getContent());
+        String body = body(applicant, row, report.getContent(), criterionNames.byCode());
         List<MailMessage> messages = new ArrayList<MailMessage>();
         for (JsonNode v : row.path("interviewers")) {
             messages.add(new MailMessage(s(v, "employee_no"), s(v, "knox_id"), s(v, "name"), subject, body));
@@ -142,7 +143,7 @@ public class ExperiencedMailService implements MailRequestRecovery {
         return mailService.request(interviewId, messages);
     }
 
-    private static String body(String applicant, ObjectNode row, JsonNode content) {
+    private static String body(String applicant, ObjectNode row, JsonNode content, java.util.Map<String, String> criteria) {
         StringBuilder sb = new StringBuilder();
         sb.append(applicant).append(" 지원자 면접의 AI 리포트입니다.\n");
         sb.append("면접: ").append(s(row, "interview_date")).append(' ').append(s(row, "start_time")).append(" ~ ").append(s(row, "end_time"));
@@ -157,7 +158,7 @@ public class ExperiencedMailService implements MailRequestRecovery {
             sb.append("[전체 의견]\n").append(content.path("overallComment").asText("")).append("\n\n");
         }
         for (JsonNode comp : content.path("competencies")) {
-            sb.append("[").append(comp.path("name").asText("")).append("]\n").append(comp.path("assessment").asText("")).append('\n');
+            sb.append("[").append(com.interview.evaluation.CriterionNames.display(criteria, comp.path("name").asText(""))).append("]\n").append(comp.path("assessment").asText("")).append('\n');
             JsonNode evidence = comp.path("evidence");
             if (evidence.isArray() && evidence.size() > 0) {
                 sb.append("근거: ").append(evidence.get(0).asText("")).append('\n');

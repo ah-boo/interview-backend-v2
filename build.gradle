@@ -32,6 +32,8 @@ dependencies {
     runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
     runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5'
     implementation 'org.apache.poi:poi-ooxml:5.2.3'
+    // API 문서 화면(Swagger UI). 켜고 끄는 것은 app.api-docs 가 아니라 springdoc.* 설정이다(application.yml). 화면의 파일은 jar 안에 있어 외부 주소를 부르지 않는다
+    implementation 'org.springdoc:springdoc-openapi-ui:1.7.0'
 
     runtimeOnly 'com.h2database:h2'
     runtimeOnly 'com.oracle.database.jdbc:ojdbc8'

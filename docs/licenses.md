@@ -1,7 +1,8 @@
 # interview-backend-v2 오픈소스 라이선스 목록
 
 - 기준: `build.gradle`(Spring Boot 2.7.5, Java 8)의 의존성을 Gradle로 풀어 낸 결과
-- 모듈 수: 126개 (직접 의존 15개, 간접 의존 111개). 실행 98개, 개발 28개
+- 모듈 수: 134개 (직접 의존 16개, 간접 의존 118개). 실행 106개, 개발 28개
+- 2026-11-30: API 문서 화면(Swagger UI)을 붙이면서 8개가 늘었다(`org.springdoc:springdoc-openapi-ui` 와 그것이 끌어오는 7개. 모두 Apache-2.0)
 - 구분: 실행 = `runtimeClasspath`에 있는 것(배포하는 jar에 들어간다). 개발(테스트) = `testRuntimeClasspath`에만 있는 것. 개발(컴파일 전용) = `compileClasspath`·`annotationProcessor`에만 있는 것(lombok)
 - 버전을 적지 않은 직접 의존은 Spring Boot 2.7.5의 의존성 관리가 정한 버전이다
 
@@ -16,6 +17,7 @@
 | io.jsonwebtoken:jjwt-impl | 0.11.5 | Apache-2.0 | 실행 |
 | io.jsonwebtoken:jjwt-jackson | 0.11.5 | Apache-2.0 | 실행 |
 | org.apache.poi:poi-ooxml | 5.2.3 | Apache-2.0 | 실행 |
+| org.springdoc:springdoc-openapi-ui | 1.7.0 | Apache-2.0 | 실행 |
 | org.springframework.boot:spring-boot-starter-data-jpa | 2.7.5 | Apache-2.0 | 실행 |
 | org.springframework.boot:spring-boot-starter-data-redis | 2.7.5 | Apache-2.0 | 실행 |
 | org.springframework.boot:spring-boot-starter-security | 2.7.5 | Apache-2.0 | 실행 |
@@ -48,6 +50,9 @@
 | commons-codec:commons-codec | 1.15 | Apache-2.0 | 실행 |
 | commons-io:commons-io | 2.11.0 | Apache-2.0 | 실행 |
 | io.lettuce:lettuce-core | 6.1.10.RELEASE | Apache-2.0 | 실행 |
+| io.swagger.core.v3:swagger-annotations | 2.2.9 | Apache-2.0 | 실행 |
+| io.swagger.core.v3:swagger-core | 2.2.9 | Apache-2.0 | 실행 |
+| io.swagger.core.v3:swagger-models | 2.2.9 | Apache-2.0 | 실행 |
 | io.netty:netty-buffer | 4.1.84.Final | Apache-2.0 | 실행 |
 | io.netty:netty-codec | 4.1.84.Final | Apache-2.0 | 실행 |
 | io.netty:netty-common | 4.1.84.Final | Apache-2.0 | 실행 |
@@ -64,6 +69,7 @@
 | net.bytebuddy:byte-buddy | 1.12.18 | Apache-2.0 | 실행 |
 | org.apache.commons:commons-collections4 | 4.4 | Apache-2.0 | 실행 |
 | org.apache.commons:commons-compress | 1.21 | Apache-2.0 | 실행 |
+| org.apache.commons:commons-lang3 | 3.12.0 | Apache-2.0 | 실행 |
 | org.apache.commons:commons-math3 | 3.6.1 | Apache-2.0 | 실행 |
 | org.apache.logging.log4j:log4j-api | 2.17.2 | Apache-2.0 | 실행 |
 | org.apache.logging.log4j:log4j-to-slf4j | 2.17.2 | Apache-2.0 | 실행 |
@@ -99,6 +105,8 @@
 | org.springframework.security:spring-security-config | 5.7.4 | Apache-2.0 | 실행 |
 | org.springframework.security:spring-security-core | 5.7.4 | Apache-2.0 | 실행 |
 | org.springframework.security:spring-security-crypto | 5.7.4 | Apache-2.0 | 실행 |
+| org.springdoc:springdoc-openapi-common | 1.7.0 | Apache-2.0 | 실행 |
+| org.springdoc:springdoc-openapi-webmvc-core | 1.7.0 | Apache-2.0 | 실행 |
 | org.springframework.security:spring-security-web | 5.7.4 | Apache-2.0 | 실행 |
 | org.springframework:spring-aop | 5.3.23 | Apache-2.0 | 실행 |
 | org.springframework:spring-aspects | 5.3.23 | Apache-2.0 | 실행 |
@@ -114,6 +122,7 @@
 | org.springframework:spring-tx | 5.3.23 | Apache-2.0 | 실행 |
 | org.springframework:spring-web | 5.3.23 | Apache-2.0 | 실행 |
 | org.springframework:spring-webmvc | 5.3.23 | Apache-2.0 | 실행 |
+| org.webjars:swagger-ui | 4.18.2 | Apache-2.0 | 실행 |
 | org.yaml:snakeyaml | 1.30 | Apache-2.0 | 실행 |
 | com.jayway.jsonpath:json-path | 2.7.0 | Apache-2.0 | 개발(테스트) |
 | com.vaadin.external.google:android-json | 0.0.20131108.vaadin1 | Apache-2.0 | 개발(테스트) |
@@ -145,7 +154,7 @@
 
 | 라이선스 | 전체 | 그중 실행 |
 | --- | --- | --- |
-| Apache-2.0 | 93 | 78 |
+| Apache-2.0 | 101 | 86 |
 | EPL-2.0 | 8 | 1 |
 | MIT | 6 | 3 |
 | EDL-1.0 | 6 | 5 |
@@ -190,7 +199,7 @@
 
 - 좌표와 버전: `./gradlew dependencies --configuration <이름> --offline -q`를 `runtimeClasspath`, `testRuntimeClasspath`, `compileClasspath`, `annotationProcessor` 네 가지로 돌려 얻었다.
 - 라이선스: 이 PC의 Gradle 캐시(`~/.gradle/caches/modules-2/files-2.1/<group>/<artifact>/<version>/*/*.pom`)에 있는 POM의 `<licenses>` 항목에서 읽었다. 본인 POM에 없으면 `<parent>`를 따라 올라가 상위 POM의 값을 썼다.
-- 본인 POM에서 읽은 것 85개, 상위 POM에서 읽은 것 41개, 확인 못 함 0개.
+- 본인 POM에서 읽은 것 86개, 상위 POM에서 읽은 것 48개, 확인 못 함 0개.
 - 표의 라이선스 이름은 POM에 적힌 글자를 SPDX 식 줄임말로 바꿔 적은 것이다(예: "The Apache Software License, Version 2.0" → Apache-2.0). 카피레프트에 해당하는 것은 4장에 POM의 글자를 그대로 적었다.
 - 불확실한 점: POM에 적힌 값만 봤다. jar 안의 LICENSE·NOTICE 파일 본문은 확인하지 않았다. logback은 POM에 LGPL의 버전이 없고, antlr 2.7.7과 curvesapi는 "BSD License"라고만 적혀 있어 조항 수를 알 수 없다. `org.junit:junit-bom`은 버전 묶음(BOM)이라 jar가 없다.
 - Gradle 플러그인(`org.springframework.boot` 2.7.5, `io.spring.dependency-management` 1.0.15.RELEASE)과 Gradle 자체(래퍼 7.5.1), 플러그인이 끌어오는 빌드용 모듈은 이 목록에 없다.

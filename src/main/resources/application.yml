@@ -30,6 +30,20 @@ spring:
       repositories:
         enabled: false
 
+# API 문서 화면(Swagger UI): /swagger-ui.html, 원문은 /v3/api-docs
+#   local 에서만 켠다(application-local.yml). dev · prod 는 꺼져 있고, 잠깐 켜려면 API_DOCS_ENABLED=true
+#   API 명세의 원본은 docs/contract/api-contract.md 다. 이 화면은 코드에서 뽑은 것이라 코드와 문서가 같은지 볼 때 쓴다
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
+    # 외부 주소를 부르지 않게 한다(견본 주소, swagger.io 의 검사기)
+    disable-swagger-default-url: true
+    validator-url: none
+    tags-sorter: alpha
+    operations-sorter: alpha
+
 app:
   # 업무 시간대. DB 의 시각은 이 시간대의 값으로 저장된다.
   time-zone: Asia/Seoul

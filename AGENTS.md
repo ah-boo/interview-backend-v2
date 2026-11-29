@@ -6,7 +6,7 @@
 ## 1. 스택 (바꾸지 않는다)
 
 Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernate 5.6) · Oracle(운영) / H2 Oracle 호환 모드(local·test)
-· Redis Sentinel · JWT(jjwt 0.11.5) · Apache POI 5.2.3 · Lombok · JUnit 5
+· Redis Sentinel · JWT(jjwt 0.11.5) · Apache POI 5.2.3 · springdoc-openapi-ui 1.7.0(API 문서 화면) · Lombok · JUnit 5
 
 ## 2. 금지 사항
 
@@ -46,6 +46,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `mail` | 메일 발송(발송 기록 `IV_MAIL_DELIVERY`, 주기적으로 보내기와 다시 시도, 보내는 곳 `MailSender`). 무엇을 누구에게 보낼지는 부르는 기능이 정한다(지금은 `experienced.ExperiencedMailService`: 경력 면접의 리포트) |
 | `systemstatus` | 시스템 상태(서비스 연결, AI 작업 대기, 일별 면접 방 수)와 AI 모델 보기(`/admin/models`, Agent `/health` 의 `models` 를 옮긴다). 읽기 전용. `job`·`room` 의 집계 쿼리와 `AgentClient.health()` 를 읽어 조립한다 |
 | `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |
+| `apidocs` | API 문서 화면(Swagger UI)의 설정. `springdoc.api-docs.enabled` 가 켜져 있을 때만 뜬다(local 의 기본). API 명세의 원본은 여전히 `docs/contract/api-contract.md` 다. 컨트롤러에 Swagger 애너테이션을 달지 않는다(설명은 문서에 쓴다) |
 | `memo` | 면접 방의 내 메모(면접위원마다 따로 저장하고 적은 사람만 본다) |
 | `newgrad` | 관리자 > 신입: 지원자 정보 파일 8종과 면접 일정 파일 2종(줄을 JSON 으로 저장), 평가위원조 계산과 고치기, 지원자 × 면접 종류의 질문 생성 결과(기존 면접 · 브리핑 · 질문에서 계산). 관리자 전용 |
 | `experienced` | 관리자 > 경력: 채용 시스템에서 가져온 지원자 정보 8종(줄을 JSON 으로 저장)과 면접 일정, 지원자 × 면접 종류의 질문 생성 결과(신입과 같은 방식), 첨부파일의 글자 추출, 면접 일정과 면접 평가(기존 면접 · 방 · 리포트 작업을 읽어 조립). 관리자 전용 |

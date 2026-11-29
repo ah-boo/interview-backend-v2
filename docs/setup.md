@@ -16,6 +16,7 @@
 ```
 
 - 포트 8080, 프로파일 `local`.
+- API 문서 화면(Swagger UI): `http://localhost:8080/swagger-ui.html`. 코드에서 뽑은 API 목록이고 그 자리에서 불러 볼 수 있다. 위쪽에서 묶음을 고른다: 화면이 부르는 API(`/api/v1`), Agent 가 부르는 API(`/internal/v1`). 불러 보려면 auth 묶음의 `dev-login` 으로 받은 `accessToken` 을 Authorize 에 넣는다. local 에서만 켜져 있다. dev · prod 에서 잠깐 보려면 `API_DOCS_ENABLED=true` 로 띄우고, 본 뒤에는 끈다(로그인 없이 API 목록이 보인다). API 명세의 원본은 여전히 `docs/contract/api-contract.md` 다: 응답을 JSON 그대로 돌려주는 곳은 이 화면에 칸의 이름이 나오지 않는다.
 - DB: `./data/interview.mv.db` (H2 파일, Oracle 호환 모드). 스키마는 자동 생성(`ddl-auto=update`).
 - 빈 DB 면 시드 데이터가 들어간다. 다시 넣으려면 서버를 끄고 `data/` 폴더를 지운다.
 - 시드는 기본 설정에 맞춰져 있다. 신입 채용(실시간 기능을 쓰지 않음)에는 사전 리포트, 준비된 질문과 예상 꼬리질문, 끝난 방, 면접관 평가만 있다. 진행 중인 방, 전사, 꼬리질문 후보, AI 평가, 보고서, AI 작업 기록은 경력 채용에 있다. 운영 현황·AI 품질·면접관 편차 화면은 경력 채용을 골라야 볼거리가 있다.

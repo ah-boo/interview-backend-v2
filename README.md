@@ -77,6 +77,7 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 | `REDIS_PASSWORD`, `REDIS_SENTINEL_PASSWORD` | dev, prod | 빈 값 | Redis / Sentinel 암호 |
 | `APP_INSTANCE_ID` | 전부 | 호스트 이름 | 서버 이름. AI 작업의 재시작 복구에 쓴다 |
 | `EXCEL_MAPPING_LOCATION` | 전부 | `classpath:excel-mapping.yml` | 엑셀 컬럼 매핑 파일 위치 |
+| `API_DOCS_ENABLED` | 전부 | local 은 `true`, 그 밖은 `false` | API 문서 화면(Swagger UI, `/swagger-ui.html`)을 켠다. 꺼져 있으면 그 주소가 없다(404) |
 
 그 밖의 설정(제한 시간, 스레드풀, 매칭 인원 등)은 `src/main/resources/application.yml` 의 `app.*` 에 있다. 업무 규칙을 바꾸는 설정:
 

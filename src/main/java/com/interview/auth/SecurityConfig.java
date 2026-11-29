@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
  * 보안 설정.
  * - /api/v1/** : JWT (health, auth/** 는 열려 있음)
  * - /internal/v1/** : X-Internal-Key
+ * - /v3/api-docs, /swagger-ui : API 문서 화면(켜져 있을 때만 있다. apidocs.ApiDocsConfig)
  * - ADMIN 전용 엔드포인트는 컨트롤러의 @PreAuthorize("hasRole('ADMIN')") 로 표시한다.
  */
 @Configuration
@@ -55,6 +56,8 @@ public class SecurityConfig {
                 .authorizeRequests()
                 .antMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .antMatchers("/api/v1/health", "/api/v1/auth/**", "/error").permitAll()
+                // API 문서 화면. 꺼져 있으면(springdoc.api-docs.enabled=false. dev · prod 의 기본) 이 주소 자체가 없어 404 다
+                .antMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                 .antMatchers("/internal/v1/**").hasRole("INTERNAL")
                 .antMatchers("/api/v1/**").authenticated()
                 .anyRequest().denyAll();

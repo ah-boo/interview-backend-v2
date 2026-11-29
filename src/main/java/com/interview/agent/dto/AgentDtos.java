@@ -60,6 +60,41 @@ public final class AgentDtos {
         /** 이번에 필요한 부분(선택): "SUMMARY", "QUESTIONS". 없으면 둘 다. 하나만 다시 만들 때 보낸다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private List<String> parts;
+        /** 그 면접에 맞는 에이전트의 질문 유형과 금지 질문(선택). 맞는 에이전트가 없거나 보낼 것이 없으면 보내지 않는다. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private QuestionSettingPart questionSetting;
+    }
+
+    /** 4.1 의 questionSetting: 공통 금지 질문과 사용 중인 질문 유형(우선순위 순). */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class QuestionSettingPart {
+        private String ban;
+        private List<QuestionTypePart> types = new ArrayList<QuestionTypePart>();
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class QuestionTypePart {
+        private String name;
+        private String description;
+        private String criteria;
+        private String conditionMode;
+        private List<QuestionConditionPart> conditions = new ArrayList<QuestionConditionPart>();
+        private String examples;
+        private String fallback;
+        private String ban;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class QuestionConditionPart {
+        private String source;
+        private List<String> fields = new ArrayList<String>();
+        private String condition;
     }
 
     /** 페르소나 가운데 Agent 가 질문의 표현에 쓰는 부분(4.1 의 persona, 5장 context 의 persona). */

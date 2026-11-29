@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.persistence.criteria.Predicate;
 
@@ -12,9 +13,11 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.interview.auth.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.web.PageResponse;
 import com.interview.interview.Interview;
+import com.interview.interview.InterviewAccess;
 import com.interview.interview.InterviewAssembler;
 import com.interview.interview.InterviewDto;
 import com.interview.interview.InterviewRepository;
@@ -32,6 +35,7 @@ public class CandidateService {
     private final CandidateRepository candidateRepository;
     private final InterviewRepository interviewRepository;
     private final InterviewAssembler interviewAssembler;
+    private final InterviewAccess interviewAccess;
 
     public Candidate get(Long id) {
         return candidateRepository.findById(id)
@@ -56,10 +60,11 @@ public class CandidateService {
      * 면접자 목록. status 와 type 은 "지금 차수" 면접의 상태·종류로, applicantType 은 면접자 유형으로 거른다.
      * 지금 차수는 DB 컬럼이 아니라 계산값이라, 채용 한 건의 면접자를 모두 읽은 뒤 메모리에서 거르고 자른다
      * (채용 한 건에 수천 명 수준까지를 가정).
+     * 면접관에게는 그 면접자의 면접 가운데 하나에라도 배정된 면접자만 준다. ADMIN 은 전부.
      */
     public PageResponse<CandidateDtos.ListItem> list(final Long recruitmentId, final String jobCode,
             final ApplicantType applicantType, final String q, InterviewStatus status, InterviewType type, Integer page,
-            Integer size) {
+            Integer size, CurrentUser user) {
         Specification<Candidate> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<Predicate>();
             predicates.add(cb.equal(root.get("recruitmentId"), recruitmentId));
@@ -88,9 +93,13 @@ public class CandidateService {
             list.add(i);
         }
 
+        Set<Long> assigned = user.isAdmin() ? null : interviewAccess.assignedCandidateIds(recruitmentId, user.getId());
         List<Candidate> filtered = new ArrayList<Candidate>();
         Map<Long, Interview> currentByCandidate = new HashMap<Long, Interview>();
         for (Candidate c : candidates) {
+            if (assigned != null && !assigned.contains(c.getId())) {
+                continue;
+            }
             List<Interview> list = byCandidate.get(c.getId());
             Interview current = list == null ? null : InterviewStages.current(list);
             if (status != null && (current == null || current.getStatus() != status)) {
@@ -141,8 +150,10 @@ public class CandidateService {
         return new PageResponse<CandidateDtos.ListItem>(items, sliced.getPage(), sliced.getSize(), sliced.getTotal());
     }
 
-    public CandidateDtos.Detail detail(Long id) {
+    /** 면접자 상세. 그 면접자의 면접 가운데 하나에라도 배정된 면접관 또는 ADMIN. 응답의 interviews 에는 그 면접자의 면접이 모두 들어 있다. */
+    public CandidateDtos.Detail detail(Long id, CurrentUser user) {
         Candidate c = get(id);
+        interviewAccess.requireCandidateReadable(id, user);
         CandidateDtos.Detail detail = new CandidateDtos.Detail();
         detail.setId(c.getId());
         detail.setApplicantNo(c.getApplicantNo());
@@ -157,8 +168,10 @@ public class CandidateService {
         return detail;
     }
 
-    public CandidateDtos.Progress progress(Long id) {
+    /** 면접자의 진행 상황(모든 차수). 그 면접자의 면접 가운데 하나에라도 배정된 면접관 또는 ADMIN. */
+    public CandidateDtos.Progress progress(Long id, CurrentUser user) {
         get(id);
+        interviewAccess.requireCandidateReadable(id, user);
         List<Interview> interviews = interviewRepository.findByCandidateIdOrderBySeqAsc(id);
         Interview current = InterviewStages.current(interviews);
         CandidateDtos.Progress progress = new CandidateDtos.Progress();

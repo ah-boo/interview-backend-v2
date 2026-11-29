@@ -18,7 +18,7 @@ import com.interview.interview.InterviewAccess;
 
 import lombok.RequiredArgsConstructor;
 
-/** 준비된 질문이 도움이 됐는지에 대한 내 의견(API 명세 2.6). 조회는 로그인한 사용자 모두, 저장은 배정된 면접관 또는 ADMIN. */
+/** 준비된 질문이 도움이 됐는지에 대한 내 의견(API 명세 2.6). 조회와 저장 모두 배정된 면접관 또는 ADMIN. */
 @Service
 @RequiredArgsConstructor
 public class QuestionFeedbackService {
@@ -33,7 +33,7 @@ public class QuestionFeedbackService {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         tx.setReadOnly(true);
         return tx.execute(status -> {
-            interviewAccess.requireExisting(interviewId);
+            interviewAccess.requireReadable(interviewId, user);
             return toDto(interviewId, feedbackRepository.findByInterviewIdAndUserId(interviewId, user.getId()).orElse(null),
                     questionIdsOf(interviewId));
         });

@@ -85,6 +85,8 @@ public class NewGradScheduleService {
             throw ApiException.badRequest("FILE_UNREADABLE", "파일을 읽을 수 없습니다.");
         }
         boolean applicantFile = NewGradKinds.SCHEDULE_APPLICANT.equals(meta[2]);
+        // 조 고치기와 겹치면 한쪽이 사라지므로 일정을 잠근 뒤에 읽고 쓴다
+        store.lockSchedule();
         List<ObjectNode> rows = read.getRows();
         int keptOther = 0;
         if (chosen != null) {
@@ -279,6 +281,8 @@ public class NewGradScheduleService {
         summary.put("unknownApplicants", unknown);
         summary.put("unassignedApplicants", unassigned.size());
         summary.put("lockedGroups", lockedGroups);
+        // 조 고치기에 실어 보내는 값: 그 사이에 다른 사람이 일정을 고쳤으면 저장을 받지 않는다
+        out.put("version", NewGradStore.scheduleVersion(data));
         return out;
     }
 
@@ -443,11 +447,18 @@ public class NewGradScheduleService {
      * 조 하나의 면접위원과 지원자를 통째로 바꾼다. body: { interviewers: [{ employeeNo }], applicants: [접수번호](순번대로) }
      * - 면접일이 지난 조는 고칠 수 없다(오늘의 조는 된다). 지난 조에 있는 지원자를 데려올 수도 없다.
      * - 다른 조에 있던 지원자를 넣으면 그 조에서 빠지고, 그 조의 순번을 다시 매긴다.
+     * - version(선택): 화면이 GET /new-grad/schedule 에서 읽은 값. 지금의 값과 다르면(그 사이에 다른 사람이 조를 고쳤거나 일정 파일을 올렸다) 409 SCHEDULE_CHANGED.
+     *   일정을 잠근 뒤에 견주므로, 두 사람이 동시에 저장해도 뒤 사람은 앞 사람이 저장한 뒤의 값과 견주어져 거절된다.
      * - 면접위원 파일의 구분 칸은 있던 값을 그대로 둔다(화면에서 넣은 사람은 빈칸). 지원자의 시간(오전 · 오후)도 그 지원자의 값을 그대로 둔다.
      */
     @Transactional
     public ObjectNode saveGroup(String code, JsonNode body, CurrentUser user) {
+        store.lockSchedule();
         NewGradStore.Snapshot data = store.snapshot();
+        String seen = body == null ? "" : body.path("version").asText("").trim();
+        if (!seen.isEmpty() && !seen.equals(NewGradStore.scheduleVersion(data))) {
+            throw ApiException.conflict("SCHEDULE_CHANGED", "다른 사람이 먼저 면접 일정을 고쳤습니다. 화면을 새로 읽었으니 내용을 확인한 뒤 다시 고쳐 주세요.");
+        }
         List<NewGradGroups.Group> groups = NewGradGroups.of(data);
         NewGradGroups.Group g = null;
         for (NewGradGroups.Group x : groups) {

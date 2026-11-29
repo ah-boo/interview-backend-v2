@@ -17,7 +17,7 @@
 | 9 | 평가 항목은 트랙·유형별 4개, 5점 만점. 시드는 신입 직무(문제 해결, 논리성, 직무 지식, 전달력), 경력 직무(직무 지식, 문제 해결, 전문성, 협업), 인성(트랙 공통). 등급(`grade`)은 자유 입력(20자) | `IV_EVAL_CRITERION` 데이터(시드: `LocalSeedRunner.seedCriteria`), `EvaluationService` |
 | 10 | 면접은 배정된 면접관이 **모두** 평가를 제출하면 DONE. 보고서 완료 여부와는 무관 | `EvaluationService.completeIfAllSubmitted` |
 | 11 | 제출한 평가도 다시 고칠 수 있다(잠그지 않는다) | `EvaluationService.saveMine` |
-| 12 | 조회는 로그인한 사용자 모두에게 열려 있다(면접관이 배정되지 않은 면접자·보고서도 볼 수 있다) | `InterviewAccess` 에 조회용 검사를 추가하고 각 서비스의 조회에서 부른다 |
+| 12 | 면접 단위 조회는 배정된 면접관과 ADMIN 만 한다(2026-11-29 결정. 전에는 로그인한 사용자 모두에게 열려 있었다). 면접자는 그 면접자의 면접 하나에라도 배정되면 모든 차수의 요약을 보고, 사전 리포트의 `previousRoundChecks` 는 앞 차수에 배정되지 않아도 본다 | `InterviewAccess.requireReadable`, `requireCandidateReadable` ([auth.md](auth.md) 5장) |
 | 13 | 면접 등록(`POST /candidates/{id}/interviews`)은 ADMIN 만 가능(API 명세에 반영됨) | `InterviewController.create` 의 `@PreAuthorize` |
 | 14 | 대시보드는 ADMIN 은 전체, 면접관은 자기 면접만 | `DashboardService` |
 | 15 | 음성은 백엔드에 저장하지 않는다(전사만). 전사·보고서의 보관 기간과 삭제 절차는 없다 | 새 기능 |

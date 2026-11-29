@@ -3,6 +3,7 @@ package com.interview.newgrad;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -62,9 +63,21 @@ public class NewGradController {
         return applicantService.regenerate(applicantNo, body, user);
     }
 
+    /** body { startAt?: "HH:mm" }. startAt 이 없으면 지금 모두 접수하고, 있으면 그 시각으로 예약한다. */
     @PostMapping("/questions/regenerate-check")
-    public ObjectNode regenerateCheck(@AuthenticationPrincipal CurrentUser user) {
-        return applicantService.regenerateCheck(user);
+    public ObjectNode regenerateCheck(@RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
+        return applicantService.regenerateCheck(body, user);
+    }
+
+    @GetMapping("/questions/regenerate-plan")
+    public ObjectNode regeneratePlan() {
+        return applicantService.regenPlanView();
+    }
+
+    @DeleteMapping("/questions/regenerate-plan")
+    public org.springframework.http.ResponseEntity<Void> cancelRegeneratePlan() {
+        applicantService.cancelRegenPlan();
+        return org.springframework.http.ResponseEntity.noContent().build();
     }
 
     @GetMapping("/questions/export")

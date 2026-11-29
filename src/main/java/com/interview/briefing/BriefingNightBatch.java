@@ -1,0 +1,127 @@
+package com.interview.briefing;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import com.interview.common.Times;
+import com.interview.job.AiJobService;
+import com.interview.job.JobType;
+
+/**
+ * 저녁 자동 생성: 정해진 시간대(기본 21:00 ~ 06:00)에 아직 만든 적이 없는 질문 · 사전 리포트를 접수한다(2026-11-29 사용자 결정).
+ *
+ * <ul>
+ * <li>대상은 신입이다({@link NightBatchSource}). 경력은 수가 적어 지원자 정보를 가져올 때 바로 만든다.</li>
+ * <li>사내 LLM 은 키마다 호출 제한이 있다. 그래서 동시에 도는 수를 정해 두고(app.briefing.night.parallel. 1 또는 2. Agent 가 쓰는 키의 수에 맞춘다),
+ * 기다리거나 돌고 있는 사전 리포트 작업이 그 수보다 적을 때만 모자란 만큼 접수한다.</li>
+ * <li>면접일이 가까운 것부터 만든다(하룻밤에 다 못 끝낼 수 있다).</li>
+ * <li>시간대가 끝나면 새로 접수하지 않는다. 돌고 있던 것은 끝까지 돈다.</li>
+ * <li>방금 끝난 작업이 실패였으면 잠깐 쉰다(Agent 나 모델이 멈췄을 때 남은 것을 줄줄이 실패로 만들지 않게).</li>
+ * <li>낮에 관리자가 누르는 "다시 만들기"는 이것과 상관없이 바로 접수되어 바로 돈다(누른 만큼 한꺼번에 나간다).</li>
+ * </ul>
+ *
+ * 서버가 두 대면 두 대가 각각 본다. 동시에 도는 수는 DB 를 보고 세지만 두 대가 같은 순간에 보면 그 수를 넘겨 접수할 수 있다
+ * (같은 면접이면 briefing 이 하나로 합친다).
+ */
+@Component
+public class BriefingNightBatch {
+
+    private static final Logger log = LoggerFactory.getLogger(BriefingNightBatch.class);
+
+    private final List<NightBatchSource> sources;
+    private final AiJobService jobService;
+    private final boolean enabled;
+    private final LocalTime start;
+    private final LocalTime end;
+    private final int failurePauseMinutes;
+    private final int parallel;
+
+    public BriefingNightBatch(List<NightBatchSource> sources, AiJobService jobService,
+            @Value("${app.briefing.night.enabled:false}") boolean enabled, @Value("${app.briefing.night.start:21:00}") String start,
+            @Value("${app.briefing.night.end:06:00}") String end,
+            @Value("${app.briefing.night.failure-pause-minutes:10}") int failurePauseMinutes,
+            @Value("${app.briefing.night.parallel:1}") int parallel) {
+        this.sources = sources;
+        this.jobService = jobService;
+        this.enabled = enabled;
+        this.start = LocalTime.parse(start);
+        this.end = LocalTime.parse(end);
+        this.failurePauseMinutes = failurePauseMinutes;
+        this.parallel = Math.max(1, parallel);
+    }
+
+    @Scheduled(initialDelayString = "${app.briefing.night.poll-millis:15000}", fixedDelayString = "${app.briefing.night.poll-millis:15000}")
+    public void poll() {
+        if (!enabled) {
+            return;
+        }
+        try {
+            runOnce(Times.now());
+        } catch (Exception e) {
+            log.error("저녁 자동 생성이 실패했습니다.", e);
+        }
+    }
+
+    /** 한 번 본다. 돌려주는 값은 접수한 건수. now 는 업무 시간대의 지금이다(테스트가 시각을 넣어 부른다). */
+    public int runOnce(LocalDateTime now) {
+        if (!inWindow(now.toLocalTime(), start, end)) {
+            return 0;
+        }
+        LocalDateTime failedAt = jobService.lastFinishedIfFailed(JobType.BRIEFING);
+        if (failedAt != null && Duration.between(failedAt, now).toMinutes() < failurePauseMinutes) {
+            return 0;
+        }
+        // 동시에 parallel 개까지: 기다리거나 돌고 있는 사전 리포트 작업(낮에 누른 것, 경력의 것 포함)을 빼고 모자란 만큼만 접수한다
+        long active = jobService.activeCount(JobType.BRIEFING);
+        int submitted = 0;
+        while (active + submitted < parallel && submitNext()) {
+            submitted++;
+        }
+        return submitted;
+    }
+
+    /** 면접일이 가장 가까운 것 하나를 접수한다. 접수했으면 true. */
+    private boolean submitNext() {
+        NightBatchSource next = null;
+        String nextDate = null;
+        for (NightBatchSource source : sources) {
+            String date = source.nearestPending();
+            if (date != null && (next == null || earlier(date, nextDate))) {
+                next = source;
+                nextDate = date;
+            }
+        }
+        if (next == null || !next.submitNearest()) {
+            return false;
+        }
+        log.info("저녁 자동 생성: 면접일 {} 의 질문 만들기를 접수했습니다.", nextDate.isEmpty() ? "없음" : nextDate);
+        return true;
+    }
+
+    /** 지금이 시간대 안인가. 시작이 끝보다 늦으면 자정을 넘는 시간대다(21:00 ~ 06:00). 시작은 들어가고 끝은 들어가지 않는다. */
+    static boolean inWindow(LocalTime now, LocalTime start, LocalTime end) {
+        if (start.equals(end)) {
+            return true;
+        }
+        if (start.isBefore(end)) {
+            return !now.isBefore(start) && now.isBefore(end);
+        }
+        return !now.isBefore(start) || now.isBefore(end);
+    }
+
+    /** 면접일 a 가 b 보다 먼저인가. 빈 글자(면접일 없음)는 맨 뒤다. */
+    static boolean earlier(String a, String b) {
+        if (a.isEmpty()) {
+            return false;
+        }
+        return b.isEmpty() || a.compareTo(b) < 0;
+    }
+}

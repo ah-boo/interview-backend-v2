@@ -31,8 +31,8 @@ public class RoomController {
     }
 
     @GetMapping("/rooms/{id}")
-    public RoomDtos.RoomDto get(@PathVariable Long id) {
-        return roomService.get(id);
+    public RoomDtos.RoomDto get(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
+        return roomService.get(id, user);
     }
 
     @PostMapping("/rooms/{id}/start")
@@ -54,13 +54,13 @@ public class RoomController {
 
     @GetMapping("/rooms/{id}/utterances")
     public ListResponse<RoomDtos.UtteranceDto> utterances(@PathVariable Long id,
-            @RequestParam(required = false) Integer afterSeq) {
-        return ListResponse.of(roomService.utterances(id, afterSeq));
+            @RequestParam(required = false) Integer afterSeq, @AuthenticationPrincipal CurrentUser user) {
+        return ListResponse.of(roomService.utterances(id, afterSeq, user));
     }
 
     @GetMapping("/rooms/{id}/follow-ups")
-    public ListResponse<RoomDtos.FollowUpDto> followUps(@PathVariable Long id) {
-        return ListResponse.of(roomService.followUps(id));
+    public ListResponse<RoomDtos.FollowUpDto> followUps(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
+        return ListResponse.of(roomService.followUps(id, user));
     }
 
     @PostMapping("/follow-ups/{id}/use")

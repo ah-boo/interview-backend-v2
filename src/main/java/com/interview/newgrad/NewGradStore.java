@@ -2,7 +2,9 @@ package com.interview.newgrad;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,6 +38,32 @@ class NewGradStore {
 
     NewGradFile find(String kind) {
         return fileRepository.findByKind(kind).orElse(null);
+    }
+
+    /**
+     * 면접 일정 파일 두 줄(지원자 일정, 면접위원)을 잠근다. 일정을 고치는 요청(조 고치기, 일정 파일 올리기)은 맨 먼저 이것을 부른다:
+     * 일정은 전체를 읽고 통째로 다시 쓰므로, 두 요청이 겹치면 뒤 요청은 앞 요청이 끝난 뒤의 내용을 읽어야 한다.
+     * 반드시 스냅샷을 만들기 전에 부른다(먼저 읽으면 기다린 뒤에도 옛 내용을 들고 있게 된다).
+     */
+    void lockSchedule() {
+        fileRepository.lockByKinds(Arrays.asList(NewGradKinds.SCHEDULE_APPLICANT, NewGradKinds.SCHEDULE_INTERVIEWER));
+    }
+
+    /**
+     * 면접 일정의 버전: 일정 파일 두 줄이 바뀔 때마다 달라지는 글자. 화면이 읽은 버전을 조 고치기에 실어 보내면,
+     * 그 사이에 다른 사람이 일정을 고쳤는지 알 수 있다. 값의 모양에는 뜻이 없다(같은지만 본다).
+     */
+    static String scheduleVersion(Snapshot data) {
+        return versionPart(data.file(NewGradKinds.SCHEDULE_APPLICANT)) + "-" + versionPart(data.file(NewGradKinds.SCHEDULE_INTERVIEWER));
+    }
+
+    /** 올린 시각(초까지: DB 에 다녀오면 그 아래는 달라질 수 있다) · 고친 횟수 · 줄 수. 올린 적이 없으면 0. */
+    private static String versionPart(NewGradFile f) {
+        if (f == null) {
+            return "0";
+        }
+        String at = f.getUploadedAt() == null ? "" : f.getUploadedAt().truncatedTo(ChronoUnit.SECONDS).toString().replaceAll("[^0-9]", "");
+        return f.getId() + "." + at + "." + f.getEdits() + "." + f.getRowCount();
     }
 
     boolean anyFile() {

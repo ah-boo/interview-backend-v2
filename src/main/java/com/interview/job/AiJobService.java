@@ -40,6 +40,19 @@ public class AiJobService {
         return job;
     }
 
+    /** 그 종류에서 기다리거나 돌고 있는 작업 수(어느 서버의 것이든). */
+    @Transactional(readOnly = true)
+    public long activeCount(JobType type) {
+        return jobRepository.countByTypeAndStatus(type, JobStatus.PENDING) + jobRepository.countByTypeAndStatus(type, JobStatus.RUNNING);
+    }
+
+    /** 그 종류에서 가장 최근에 끝난 작업이 실패였으면 그 끝난 시각, 아니면 null. */
+    @Transactional(readOnly = true)
+    public java.time.LocalDateTime lastFinishedIfFailed(JobType type) {
+        AiJob last = jobRepository.findFirstByTypeAndFinishedAtIsNotNullOrderByFinishedAtDescIdDesc(type).orElse(null);
+        return last != null && last.getStatus() == JobStatus.FAILED ? last.getFinishedAt() : null;
+    }
+
     @Transactional(readOnly = true)
     public JobDto get(Long jobId) {
         return JobDto.from(jobRepository.findById(jobId)

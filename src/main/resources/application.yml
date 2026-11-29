@@ -91,6 +91,19 @@ app:
     jd-question-count: 4
     resume-question-count: 6
     question-bank-limit: 30
+    # 저녁 자동 생성(2026-11-29): 이 시간대에 아직 만든 적이 없는 신입의 질문 · 사전 리포트를 면접일이 가까운 것부터 접수한다.
+    # 동시에 parallel 개까지만 돌게, 끝난 만큼만 다음 것을 접수한다. 시간대가 끝나면 새로 접수하지 않는다. 시각은 업무 시간대(app.time-zone) 기준이다
+    night:
+      enabled: true
+      start: "21:00"
+      end: "06:00"
+      # 돌고 있는 것이 끝났는지 보는 간격
+      poll-millis: 15000
+      # 방금 끝난 작업이 실패였으면 이만큼 쉰 뒤 다음 것을 접수한다
+      failure-pause-minutes: 10
+      # 동시에 만드는 수: 1 또는 2. 사내 LLM 은 키마다 호출 제한이 있어, Agent 가 쓰는 키의 수에 맞춘다
+      # (Agent 의 PROVIDERS__LLM__QUALITY__OPTIONS__API_KEY_ENVS 에 키를 둘 적었으면 2)
+      parallel: 1
 
   # 에이전트 관리(/agents): 면접 종류 이름의 글자 수, 질문 수의 범위(min~max)와 처음 값(default-value)
   agent-config:
@@ -144,6 +157,9 @@ app:
     max-rows: 20000
     # 지원자 파일을 올릴 때마다 아직 만든 적이 없는 질문 만들기를 접수한다. false 면 화면의 "다시 만들기"로 만든다
     generate-on-upload: false
+    # "확인 필요 모두 다시 만들기"를 시각을 정해 예약한 것을 그 시각부터 차례로 접수한다(동시 수는 app.briefing.night.parallel)
+    regen-plan:
+      enabled: true
     # 조에 넣을 면접위원 · 지원자 찾기의 결과 수
     search-limit: 8
     # 화면에서 조에 넣은 면접위원의 회사명 칸에 넣을 값
@@ -167,7 +183,8 @@ app:
     recruitment-title: 경력 지원자(채용 시스템 연동)
     # 가져올 때 저장하지 않고 버리는 블라인드 칸
     blind-columns: [gender, nationality, military_status, military_period]
-    # 가져올 때 아직 만든 적이 없는 질문과 사전 리포트 만들기를 접수한다(면접일이 오늘이거나 지난 것은 빼고)
+    # 가져올 때 아직 만든 적이 없는 질문과 사전 리포트 만들기를 바로 접수한다(면접일이 오늘이거나 지난 것은 빼고).
+    # 경력은 수가 적어 저녁 자동 생성을 기다리지 않고 바로 만든다(2026-11-29 사용자 결정)
     generate-on-sync: true
     # 뽑힌 글자(빈칸 빼고)가 이보다 적으면 "글자 적음"
     low-chars: 50

@@ -133,8 +133,8 @@ class SecurityAndUploadErrorTest extends ApiTestSupport {
                 .asText()).isEqualTo("FORBIDDEN");
         api(HttpMethod.PUT, outsider, "/api/v1/interviews/" + interviewId + "/my-evaluation", "{\"memo\":\"x\"}").expect(403);
         api(HttpMethod.POST, outsider, "/api/v1/interviews/" + interviewId + "/questions", "{\"text\":\"x\"}").expect(403);
-        // 읽기는 된다.
-        apiGet(outsider, "/api/v1/interviews/" + interviewId).expect(200);
+        // 읽기도 배정된 면접만 된다.
+        apiGet(outsider, "/api/v1/interviews/" + interviewId).expect(403);
 
         String assigned = login("E1002");
         long roomId = api(HttpMethod.POST, assigned, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json.get("id")

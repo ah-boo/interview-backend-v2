@@ -64,9 +64,10 @@ public class RoomService {
         return toDto(room);
     }
 
+    /** 방 조회. 그 방의 면접에 배정된 면접관 또는 ADMIN. */
     @Transactional(readOnly = true)
-    public RoomDtos.RoomDto get(Long roomId) {
-        return toDto(requireRoom(roomId));
+    public RoomDtos.RoomDto get(Long roomId, CurrentUser user) {
+        return toDto(requireReadableRoom(roomId, user));
     }
 
     /**
@@ -155,7 +156,8 @@ public class RoomService {
     }
 
     @Transactional(readOnly = true)
-    public List<RoomDtos.UtteranceDto> utterances(Long roomId, Integer afterSeq) {
+    public List<RoomDtos.UtteranceDto> utterances(Long roomId, Integer afterSeq, CurrentUser user) {
+        requireReadableRoom(roomId, user);
         List<RoomDtos.UtteranceDto> items = new ArrayList<RoomDtos.UtteranceDto>();
         for (Utterance u : transcriptService.list(roomId, afterSeq)) {
             items.add(new RoomDtos.UtteranceDto(u));
@@ -164,8 +166,8 @@ public class RoomService {
     }
 
     @Transactional(readOnly = true)
-    public List<RoomDtos.FollowUpDto> followUps(Long roomId) {
-        requireRoom(roomId);
+    public List<RoomDtos.FollowUpDto> followUps(Long roomId, CurrentUser user) {
+        requireReadableRoom(roomId, user);
         List<RoomDtos.FollowUpDto> items = new ArrayList<RoomDtos.FollowUpDto>();
         for (FollowUp f : followUpRepository.findByRoomIdOrderByIdAsc(roomId)) {
             items.add(new RoomDtos.FollowUpDto(f));
@@ -278,6 +280,13 @@ public class RoomService {
     public Room requireRoom(Long roomId) {
         return roomRepository.findById(roomId)
                 .orElseThrow(() -> ApiException.notFound("ROOM_NOT_FOUND", "방을 찾을 수 없습니다."));
+    }
+
+    /** 없는 방이면 404, 그 방의 면접에 배정되지 않은 면접관이면 403. */
+    private Room requireReadableRoom(Long roomId, CurrentUser user) {
+        Room room = requireRoom(roomId);
+        interviewAccess.requireReadable(room.getInterviewId(), user);
+        return room;
     }
 
     private RoomDtos.RoomDto toDto(Room room) {

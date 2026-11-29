@@ -69,8 +69,18 @@
 - **면접 단위 쓰기**: 그 면접에 배정된 면접관(`IV_INTERVIEW_ASSIGNEE`)과 ADMIN 만. 서비스에서 `InterviewAccess.requireWritable(interviewId, user)`.
   방 생성·시작·종료·입장권, 꼬리질문 채택, 내 평가 저장, 질문 추가·수정, 브리핑 생성, 보고서 재생성, 면접 수정(PATCH),
   그 면접의 질문을 질문 은행에 담기(`POST /question-bank/from-question/{questionId}`).
-- **조회**: 로그인한 사용자 모두. `GET /interviews/{id}/my-evaluation` 은 자기 것만 돌려준다.
-  시스템 상태(`GET /system/status`)와 페르소나 목록(`GET /personas`)도 로그인한 사용자 모두다.
+- **면접 단위 조회**: 그 면접에 배정된 면접관과 ADMIN 만. 배정되지 않은 면접관은 `403 FORBIDDEN`("배정된 면접이 아닙니다."), 없는 면접은 전처럼 404. `InterviewAccess.requireReadable(interviewId, user)`.
+  면접 상세(`GET /interviews/{id}`), 사전 리포트, 질문, 질문 피드백, 평가 항목, 내 평가, 보고서와 버전 목록, 작업(`GET /interviews/{id}/jobs`, `GET /ai-jobs/{jobId}`),
+  방(`GET /rooms/{id}`), 전사(`/rooms/{id}/utterances`), 꼬리질문 후보(`/rooms/{id}/follow-ups`). 방과 작업은 그것이 속한 면접으로 본다.
+  `GET /interviews/{id}/my-evaluation` 은 자기 것만 돌려준다. AI 참고 평가는 기본 설정에서 ADMIN 만 본다(`app.evaluation.ai-visible-to`).
+  - 면접자(`GET /candidates/{id}`, `/candidates/{id}/progress`)는 그 면접자의 면접 가운데 **하나에라도** 배정된 면접관과 ADMIN 이 본다(`InterviewAccess.requireCandidateReadable`).
+    응답에는 그 면접자의 모든 차수(면접 요약, 진행 상태)가 들어 있다.
+  - 목록은 면접관에게 자신의 것만 준다(403 이 아니라 좁힌 목록): `GET /interviews` 는 `mine` 값과 상관없이 자신이 배정된 면접만,
+    `GET /recruitments/{id}/candidates` 는 자신이 배정된 면접의 면접자만. ADMIN 은 전부.
+  - 사전 리포트의 `previousRoundChecks`(같은 면접자의 바로 앞 차수 보고서에서 옮긴 확인 항목)는 앞 차수에 배정되지 않은 면접관에게도 준다.
+  - 이 검사는 화면이 부르는 조회에만 건다. 서버 안에서 읽는 것(AI 작업, 메일, `/me/**` 의 조립)은 거치지 않고, `/me/**` 는 저마다 "내 것인가"를 따로 본다.
+- **그 밖의 조회**: 로그인한 사용자 모두. 채용과 직무(`GET /recruitments…`), 면접관 목록(`GET /interviewers`), 질문 은행 검색(`GET /question-bank`),
+  시스템 상태(`GET /system/status`), 페르소나 목록(`GET /personas`).
 - 컨트롤러에서 로그인 사용자는 `@AuthenticationPrincipal CurrentUser user` 로 받는다.
 
 ## 6. 비밀값 관리

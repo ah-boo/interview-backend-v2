@@ -32,8 +32,8 @@ public class QuestionController {
     private final QuestionFeedbackService feedbackService;
 
     @GetMapping("/interviews/{id}/questions")
-    public ListResponse<QuestionDto> list(@PathVariable Long id) {
-        interviewAccess.requireExisting(id);
+    public ListResponse<QuestionDto> list(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
+        interviewAccess.requireReadable(id, user);
         List<QuestionDto> items = new ArrayList<QuestionDto>();
         for (Question q : questionService.list(id)) {
             items.add(QuestionDto.from(q));

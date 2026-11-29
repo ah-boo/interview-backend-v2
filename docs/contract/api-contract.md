@@ -149,7 +149,7 @@
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | `/interviews?mine=&date=&status=&recruitmentId=&page=&size=` | 면접 목록. `mine=true`면 내가 면접관인 것 |
+| GET | `/interviews?mine=&date=&status=&recruitmentId=&page=&size=` | 면접 목록. `mine=true`면 내가 면접관인 것. 면접관은 `mine` 값과 상관없이 자신이 배정된 면접만 받는다 |
 | POST | `/candidates/{id}/interviews` | `{ "type", "mode", "scheduledAt", "durationMinutes" }` 면접 등록(1인당 여러 건) (ADMIN) |
 | GET | `/interviews/{id}` | 상세 |
 | PATCH | `/interviews/{id}` | 일정·상태 수정 |
@@ -310,7 +310,7 @@
 | Agent 콜백(5장)의 응답 | utterances·follow-ups `{ saved }`, refined-transcript `{ saved, jobId }`, events `{ ok }` |
 | 추가 오류 코드 | `CONFLICT`(409, 같은 것을 동시에 저장해 겹쳤을 때. 다시 보내면 된다), `ROOM_NOT_LIVE`, `ROOM_ALREADY_ENDED`, `INTERVIEW_CANCELED`, `JOB_ALREADY_EXISTS`, `FILE_UNREADABLE`, `SSO_NOT_IMPLEMENTED`(501) |
 
-권한: 조회는 로그인한 사용자 모두(AI 참고 평가만 예외다. 2.8). 면접 단위의 쓰기(방, 평가, 질문, 브리핑 생성, 보고서 재생성, 면접 수정)는 배정된 면접관 또는 ADMIN. 면접은 배정된 면접관이 모두 평가를 제출하면 `DONE`이 된다.
+권한: 면접 단위의 조회(면접 상세, 사전 리포트, 질문, 질문 피드백, 평가 항목, 내 평가, 보고서, 작업, 방·전사·꼬리질문 후보)는 배정된 면접관 또는 ADMIN이고, 배정되지 않은 면접관은 `403 FORBIDDEN`이다(AI 참고 평가는 2.8). 면접자 상세와 진행(2.3)은 그 면접자의 면접 가운데 하나에라도 배정된 면접관 또는 ADMIN. 면접 목록(2.5)과 면접자 목록(2.3)은 면접관에게 자신이 배정된 것만 준다. 그 밖의 조회(채용·직무, 면접관 목록, 질문 은행, 시스템 상태, 페르소나)는 로그인한 사용자 모두. 면접 단위의 쓰기(방, 평가, 질문, 브리핑 생성, 보고서 재생성, 면접 수정)는 배정된 면접관 또는 ADMIN. 면접은 배정된 면접관이 모두 평가를 제출하면 `DONE`이 된다.
 
 ### 2.11 관리자 집계 (ADMIN)
 
@@ -525,7 +525,11 @@
   "applicantType": "OPEN",
   "persona": { "name": "경험 행동형", "description": "...", "questionType": "행동 사례 질문", "followUpType": "빠진 단계 보완", "guard": "..." },
   "predictedFollowUps": 3,
-  "parts": ["QUESTIONS"] }
+  "parts": ["QUESTIONS"],
+  "questionSetting": { "ban": "공통 금지 질문", "types": [
+    { "name": "지원 동기와 기대", "description": "...", "criteria": "질문 생성 기준", "conditionMode": "AND",
+      "conditions": [ { "source": "지원자 정보의 키", "fields": ["항목의 키"], "condition": "조건 글" } ],
+      "examples": "질문 예시", "fallback": "대체 질문", "ban": "이 유형의 금지 질문" } ] } }
 // 응답
 { "summary": { "headline": "...", "keyPoints": [], "strengths": [], "checkPoints": [], "timeline": [] },
   "questions": [ { "source": "RESUME", "category": "프로젝트", "text": "...", "intent": "...", "followUps": ["예상 꼬리질문"] } ],
@@ -536,6 +540,10 @@
 - `predictedFollowUps`: 질문마다 미리 만들 예상 꼬리질문의 수. 백엔드는 실시간 기능을 쓰지 않는 면접(`liveEnabled: false`)에서 3을 보내고, 그 밖에는 보내지 않는다. Agent는 그 수만큼 `questions[].followUps`에 글을 넣는다. 백엔드는 이것을 그 질문을 부모로 하는 `FOLLOW_UP` 질문으로 저장한다.
 - `parts`(선택): 이번에 필요한 부분. `["SUMMARY"]` 또는 `["QUESTIONS"]`. 없으면 둘 다 만든다. 백엔드는 2.6의 `target`이 `SUMMARY`·`QUESTIONS`일 때만 보낸다. Agent는 필요 없는 부분을 만들지 않아도 된다(그 부분은 비워서 돌려준다). 둘 다 돌려줘도 백엔드는 요청한 부분만 저장한다.
 - 응답의 `summary.checkItems`(선택)는 2.6의 모양이다.
+- `questionSetting`(선택, 2026-11-29 더함. 세 레포 합의 전 제안): 그 면접에 맞는 에이전트(면접 종류)의 질문 유형과 금지 질문이다. 에이전트는 면접의 `track` + 지원자의 유형(`applicantType`) + 면접의 종류(`interviewType`)로 찾는다. 백엔드는 사용 중인 질문 유형만 우선순위 순으로(앞이 먼저) 보낸다. 맞는 에이전트가 없거나, 지원자의 유형을 모르거나, 사용 중인 질문 유형도 공통 금지 질문도 없으면 보내지 않는다(그때는 지금까지와 같이 만든다).
+  - Agent는 `types` 가 있으면 질문을 그 유형에 맞춰 만들고 `questions[].category` 에 유형의 `name` 을 그대로 적는다. 앞 유형부터 채우고, `criteria` 를 따르며, `conditions` 가 있으면 지원자 자료가 그 조건에 맞을 때만(`conditionMode` 가 `AND` 면 모두, `OR` 면 하나라도) 그 유형의 질문을 만든다. `ban`(공통, 유형별)에 해당하는 질문은 만들지 않는다.
+  - 어떤 유형의 질문이 하나도 없고 그 유형에 `fallback` 이 있으면 Agent가 그 글을 질문으로 넣고 `questions[].fallback: true` 로 준다(전체 질문 수 `questionCount` 를 넘지 않는 만큼). 그 밖의 질문은 `fallback: false`.
+  - Agent에 반영했다(2026-11-29). 실제 모델로 확인한 것은 아니다.
 - **Agent에 아직 반영하지 않았다(2026-11-18).** Agent는 모르는 요청 항목을 무시하므로 지금은 이 세 항목이 결과에 영향을 주지 않고, `followUps`와 `checkItems`도 오지 않는다.
 
 ### 4.2 `POST /internal/v1/evaluations`
@@ -751,7 +759,7 @@
 **질문 준비**
 
 - `QuestionTypeInput`: `{ name, description, criteria, conditionMode, conditions: [{ source, fields, condition }], examples, fallback, ban, enabled }`. `conditionMode` 는 `"OR"` 이 아니면 `"AND"`, `enabled` 는 `false` 가 아니면 `true`.
-- 설정은 저장한 뒤에 만드는 질문부터 쓰인다. 이미 만든 질문은 바뀌지 않는다.
+- 설정은 저장한 뒤에 만드는 질문부터 쓰인다. 이미 만든 질문은 바뀌지 않는다. 질문 유형(사용 중인 것, 우선순위 순)과 금지 질문은 사전 리포트 요청(4.1 의 `questionSetting`)에 실려 Agent 로 간다(2026-11-29). 리포트 작성 설정(항목 · 지침)은 아직 저장만 되고 Agent 로 가지 않는다.
 
 | 상태 | code | 메시지 |
 | --- | --- | --- |
@@ -995,7 +1003,9 @@
 | GET | `/new-grad/applicants?q=&applicantType=&questionState=&page=&size=` | 지원자 목록과 질문 생성 결과 |
 | GET | `/new-grad/applicants/{applicantNo}` | 지원자 한 명: 사전 리포트와 면접 종류마다 질문 |
 | POST | `/new-grad/applicants/{applicantNo}/questions/regenerate` | 그 지원자의 질문과 사전 리포트 다시 만들기. body `{ interviewType? }` |
-| POST | `/new-grad/questions/regenerate-check` | 확인이 필요한 지원자 모두 다시 만들기 |
+| POST | `/new-grad/questions/regenerate-check` | 확인이 필요한 지원자 모두 다시 만들기. body `{ startAt? }`(없으면 지금, 있으면 그 시각으로 예약) |
+| GET | `/new-grad/questions/regenerate-plan` | 예약해 둔 "모두 다시 만들기" |
+| DELETE | `/new-grad/questions/regenerate-plan` | 그 예약 취소(204) |
 | GET | `/new-grad/questions/export?date=&interviewTypes=&followUps=&countOnly=` | 면접 질문 엑셀에 넣을 줄 |
 | GET | `/new-grad/schedule-files` | 일정 파일 2종의 올린 기록 |
 | POST | `/new-grad/schedule-files` | 일정 파일 하나 올리기(multipart: `file`, `kind` = `APPLICANT` \| `INTERVIEWER`, 선택 `applicantType`) |
@@ -1063,7 +1073,14 @@
 - `questions[]`: 기존 질문(2.6)에서 브리핑이 만든 것. `typeName` = 질문의 `category`, `priority` = 순서(`order` 와 같다), `followUps` = 예상 꼬리 질문의 글, `basis` 는 항상 `[]`(기존 질문에 "참고한 지원자 정보" 값이 없다). `defaultPersona` 는 항상 null 이다.
 - 면접 종류의 `kindOff` 는 쓰다가 끈 것일 때만 `true` 로 온다(아니면 필드가 없다).
 
-다시 만들기: `POST /new-grad/questions/regenerate-check` → `{ applicants, sets }`(접수한 지원자 수, 지원자 × 면접 종류 수).
+다시 만들기: `POST /new-grad/questions/regenerate-check` → `{ applicants, sets, startAt }`(지원자 수, 지원자 × 면접 종류 수, 예약한 시작 시각. 지금 만들었으면 `startAt: null`).
+
+- body 가 없거나 `startAt` 이 없으면 확인이 필요한 것을 지금 모두 접수한다(전과 같다). 예약이 있었으면 지운다.
+- `startAt`(`"HH:mm"`, 업무 시간대)을 주면 지금은 접수하지 않고 그 시각으로 예약한다(2026-11-29). 오늘 그 시각이 지났으면 내일 그 시각이다. `applicants` · `sets` 는 예약할 때 확인이 필요한 수다. 예약은 하나만 둔다(다시 예약하면 앞의 것이 바뀐다).
+- 예약한 시각부터 서버가 면접일이 가까운 것부터 차례로 접수한다. 한꺼번에 접수하지 않고, 기다리거나 돌고 있는 사전 리포트 작업이 동시 수(`app.briefing.night.parallel`. 1 또는 2)보다 적을 때만 모자란 만큼 접수한다. 한 예약에서 같은 것은 한 번만 접수한다(실패해도 다시 하지 않는다). 더 접수할 것이 없으면 예약이 지워진다.
+- `GET /new-grad/questions/regenerate-plan` → `{ startAt, requestedAt, requestedBy }`. 예약이 없으면 셋 다 `null`.
+- 오류: `400 VALIDATION`(시각이 `HH:mm` 이 아니다), `409 QUESTION_NOTHING`(다시 만들 것이 없다. 예약도 하지 않는다).
+- 지원자 한 명의 다시 만들기(`POST /new-grad/applicants/{applicantNo}/questions/regenerate`)는 예약과 상관없이 바로 접수된다.
 
 질문 엑셀 `GET /new-grad/questions/export`: 정상(`OK`)으로 만들어진 지원자 × 면접 종류의 질문만, 한 줄에 질문 하나. 화면이 이 줄로 엑셀 파일을 만든다.
 
@@ -1080,7 +1097,7 @@
 - `excluded`: 정상이 아니라 빠진 지원자 수(확인 필요 · 만드는 중 · 그 밖). 줄 순서: 면접일 → 조 → 순번 → 면접 종류 → 질문 순서. 일정이 없는 지원자는 맨 뒤에 접수번호 순.
 - "유형" 열은 `ApplicantType` 의 한국어 이름이다(공채, 인턴 전환, 장학생). "참고한 지원자 정보" 열은 항상 빈칸이다.
 
-면접 일정 `GET /new-grad/schedule` → `{ items, unassigned, summary }`. 조 하나(`PUT /new-grad/schedule/groups/{groupCode}` 의 응답도 같다):
+면접 일정 `GET /new-grad/schedule` → `{ items, unassigned, summary, version }`. `version` 은 일정이 바뀔 때마다(조 고치기, 일정 파일 올리기) 달라지는 글자다. 값의 모양에는 뜻이 없고, 조 고치기에 그대로 실어 보낸다. 조 하나(`PUT /new-grad/schedule/groups/{groupCode}` 의 응답도 같다):
 
 ```json
 { "groupCode": "C1", "date": "2026-11-30", "locked": false,
@@ -1113,7 +1130,7 @@
 - **다시 만들기**: `interviewType` 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 기존 `BRIEFING` 작업으로 접수하고 응답은 접수한 뒤의 모습(`RUNNING`)이다. 질문과 사전 리포트를 함께 다시 만든다.
 - 지금 질문을 만들 수 있는 면접 종류는 코드가 `JOB` · `PERSONALITY` 인 것뿐이다(기존 면접의 `interviewType`). 신입에 새로 더한 면접 종류(코드 `KIND{id}`)는 `FAILED`("맞는 면접 종류가 없습니다…")로 보이고 다시 만들 수 없다.
 - Agent 가 설정의 질문 수보다 많이 주면 앞에서부터 그 수까지만 저장한다. 적게 주면 `SHORT` 다.
-- **조 고치기**: body `{ interviewers: [{ employeeNo }], applicants: ["접수번호"](순번대로) }`. 그 조를 통째로 바꾼다. 다른 조에 있던 지원자를 넣으면 그 조에서 빠지고 그 조의 순번을 다시 매긴다. 두 일정 파일의 줄을 고쳐 쓰고 `edits` 를 올린다. 면접위원 파일의 구분 칸과 지원자의 시간(오전 · 오후)은 있던 값을 그대로 둔다.
+- **조 고치기**: body `{ version, interviewers: [{ employeeNo }], applicants: ["접수번호"](순번대로) }`. `version`(선택)은 화면이 `GET /new-grad/schedule` 에서 읽은 값이다. 지금의 값과 다르면(그 사이에 다른 사람이 조를 고쳤거나 일정 파일을 올렸다) 저장하지 않고 `SCHEDULE_CHANGED` 로 답한다. 화면은 일정을 다시 읽은 뒤 다시 고친다. 일정은 조 하나가 아니라 전체가 한 버전이다(다른 조를 고쳐도 버전이 바뀐다). `version` 을 보내지 않으면 확인하지 않는다. 그 조를 통째로 바꾼다. 다른 조에 있던 지원자를 넣으면 그 조에서 빠지고 그 조의 순번을 다시 매긴다. 두 일정 파일의 줄을 고쳐 쓰고 `edits` 를 올린다. 면접위원 파일의 구분 칸과 지원자의 시간(오전 · 오후)은 있던 값을 그대로 둔다.
 - 일정에 든 면접위원(사번)이 사용자로 없으면 면접위원으로 더한다(일정 파일을 올릴 때, 조를 고칠 때). 면접위원 권한(8장)의 근거에 신입 조의 면접일이 더해진다(`app.new-grad.grant-source`).
 
 | 상태 | code | 언제 |
@@ -1131,6 +1148,7 @@
 | 404 | `GROUP_NOT_FOUND` | 없는 조 |
 | 404 | `SCHEDULE_DAY_NOT_FOUND` | 그 날의 면접 일정(지원자)이 없다 |
 | 409 | `SCHEDULE_LOCKED` | 면접일이 지난 조를 고치거나, 지난 조의 지원자를 옮기려 했다 |
+| 409 | `SCHEDULE_CHANGED` | 조를 고치려는데 화면이 읽은 뒤에 다른 사람이 일정을 먼저 고쳤다(보낸 `version` 이 지금과 다르다). 일정을 다시 읽는다 |
 | 409 | `QUESTION_LOCKED` | 면접일부터는 질문을 다시 만들 수 없다 |
 | 409 | `QUESTION_NO_AGENT` | 쓰지 않는 면접 종류이거나 코드가 `JOB` · `PERSONALITY` 가 아니다 |
 | 409 | `QUESTION_RUNNING` | 이미 만드는 중이다 |

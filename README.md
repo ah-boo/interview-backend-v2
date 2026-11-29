@@ -84,7 +84,7 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 | --- | --- | --- |
 | `app.live.new-grad-enabled` | `false` | 신입 면접에서 실시간 기능(녹음, 전사, 꼬리질문 제안, 면접 뒤 AI 평가와 보고서)을 쓰는가. Interview 응답의 `liveEnabled` |
 | `app.live.experienced-enabled` | `true` | 경력 면접에서 실시간 기능을 쓰는가 |
-| `app.evaluation.ai-visible-to` | `ADMIN` | AI 참고 평가(`GET /interviews/{id}/ai-evaluation`)를 볼 수 있는 사람. `ADMIN` 이면 면접관은 403, `ALL` 이면 로그인한 사용자 모두 |
+| `app.evaluation.ai-visible-to` | `ADMIN` | AI 참고 평가(`GET /interviews/{id}/ai-evaluation`)를 볼 수 있는 사람. `ADMIN` 이면 면접관은 403, `ALL` 이면 그 면접에 배정된 면접관도 |
 | `app.matching.new-grad-plan`, `app.matching.experienced-plan` | `[JOB, PERSONALITY]` | 자동 매칭이 면접 없는 면접자에게 만들어 주는 면접(1차, 2차 순) |
 
 ## 폴더 구조

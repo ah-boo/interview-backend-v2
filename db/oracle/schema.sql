@@ -25,6 +25,7 @@ create sequence iv_my_qset_seq start with 1 increment by  1;
 create sequence iv_ng_file_seq start with 1 increment by  1;
 create sequence iv_ng_group_seq start with 1 increment by  1;
 create sequence iv_ng_qset_seq start with 1 increment by  1;
+create sequence iv_ng_regen_plan_seq start with 1 increment by  1;
 create sequence iv_persona_seq start with 1 increment by  1;
 create sequence iv_qtype_condition_seq start with 1 increment by  1;
 create sequence iv_question_bank_seq start with 1 increment by  1;
@@ -321,6 +322,14 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         requested_by varchar2(100 char),
         round_no number(10,0) not null,
         target_count number(10,0) not null,
+        primary key (id)
+    );
+
+    create table iv_ng_regen_plan (
+       id number(19,0) not null,
+        requested_at timestamp not null,
+        requested_by varchar2(100 char),
+        start_at timestamp not null,
         primary key (id)
     );
 

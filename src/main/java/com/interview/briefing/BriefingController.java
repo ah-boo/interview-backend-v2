@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.interview.auth.CurrentUser;
+import com.interview.interview.InterviewAccess;
 import com.interview.report.ReportService;
 
 import lombok.RequiredArgsConstructor;
@@ -26,9 +27,15 @@ public class BriefingController {
 
     private final BriefingService briefingService;
     private final ReportService reportService;
+    private final InterviewAccess interviewAccess;
 
+    /**
+     * 배정된 면접관 또는 ADMIN. previousRoundChecks(같은 면접자의 바로 앞 차수 보고서에서 옮긴 확인 항목)는
+     * 앞 차수에 배정되지 않은 면접관에게도 그대로 준다.
+     */
     @GetMapping("/interviews/{id}/briefing")
-    public BriefingDto get(@PathVariable Long id) {
+    public BriefingDto get(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
+        interviewAccess.requireReadable(id, user);
         return briefingService.get(id, reportService.previousRoundChecks(id));
     }
 

@@ -25,8 +25,9 @@ public class EvaluationController {
     private final AiEvaluationService aiEvaluationService;
 
     @GetMapping("/criteria")
-    public ListResponse<EvaluationDtos.CriterionDto> criteria(@PathVariable Long id) {
-        return ListResponse.of(evaluationService.criteriaDtos(id));
+    public ListResponse<EvaluationDtos.CriterionDto> criteria(@PathVariable Long id,
+            @AuthenticationPrincipal CurrentUser user) {
+        return ListResponse.of(evaluationService.criteriaDtos(id, user));
     }
 
     @GetMapping("/my-evaluation")

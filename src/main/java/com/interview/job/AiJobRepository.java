@@ -55,6 +55,9 @@ public interface AiJobRepository extends JpaRepository<AiJob, Long> {
 
     long countByTypeAndStatus(JobType type, JobStatus status);
 
+    /** 그 종류에서 가장 최근에 끝난 작업 하나(성공이든 실패든). */
+    Optional<AiJob> findFirstByTypeAndFinishedAtIsNotNullOrderByFinishedAtDescIdDesc(JobType type);
+
     /** 채용 전체의 작업 집계: [type, status, 건수]. */
     @Query("select j.type, j.status, count(j) from AiJob j where j.interviewId in (select i.id from Interview i where i.recruitmentId = :rid) group by j.type, j.status")
     List<Object[]> countByTypeAndStatusOfRecruitment(@Param("rid") Long recruitmentId);

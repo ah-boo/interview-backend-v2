@@ -1,0 +1,18 @@
+package com.interview.briefing;
+
+/**
+ * 저녁 자동 생성({@link BriefingNightBatch})에 "아직 만들지 않은 질문 · 사전 리포트"를 대는 곳. 신입과 경력이 하나씩 구현한다.
+ * briefing 은 신입 · 경력의 저장 방식을 알지 않는다.
+ */
+public interface NightBatchSource {
+
+    /**
+     * 아직 만든 적이 없는 것 가운데 면접일이 가장 가까운 것의 면접일(YYYY-MM-DD).
+     * 면접일이 없는 것만 남았으면 빈 글자, 만들 것이 없으면 null.
+     * 면접일이 오늘이거나 지난 것, 만들었다가 실패한 것은 세지 않는다.
+     */
+    String nearestPending();
+
+    /** 위에서 본 것 하나의 만들기를 접수한다. 접수했으면 true. */
+    boolean submitNearest();
+}

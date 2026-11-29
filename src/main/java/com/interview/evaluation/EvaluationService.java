@@ -42,7 +42,7 @@ public class EvaluationService {
 
     @Transactional(readOnly = true)
     public EvaluationDtos.MyEvaluation getMine(Long interviewId, CurrentUser user) {
-        interviewAccess.requireExisting(interviewId);
+        interviewAccess.requireReadable(interviewId, user);
         return toDto(interviewId, evaluationRepository.findByInterviewIdAndUserId(interviewId, user.getId()).orElse(null));
     }
 
@@ -170,7 +170,9 @@ public class EvaluationService {
         return dto;
     }
 
-    public List<EvaluationDtos.CriterionDto> criteriaDtos(Long interviewId) {
+    /** 이 면접의 평가 항목(화면의 조회). 배정된 면접관 또는 ADMIN. */
+    public List<EvaluationDtos.CriterionDto> criteriaDtos(Long interviewId, CurrentUser user) {
+        interviewAccess.requireReadable(interviewId, user);
         List<EvaluationDtos.CriterionDto> items = new ArrayList<EvaluationDtos.CriterionDto>();
         for (EvalCriterion c : criteria(interviewId)) {
             items.add(new EvaluationDtos.CriterionDto(c));

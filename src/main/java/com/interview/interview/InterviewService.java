@@ -48,11 +48,13 @@ public class InterviewService {
     private final InterviewPersonas interviewPersonas;
     private final BriefingService briefingService;
 
+    /** 면접 목록. 면접관은 mine 값과 상관없이 자신이 배정된 면접만 본다. ADMIN 은 mine=true 일 때만 좁힌다. */
     public PageResponse<InterviewDto> list(final boolean mine, final LocalDate date, final InterviewStatus status,
             final Long recruitmentId, Integer page, Integer size, final CurrentUser user) {
+        final boolean onlyAssigned = mine || !user.isAdmin();
         Specification<Interview> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<Predicate>();
-            if (mine) {
+            if (onlyAssigned) {
                 Subquery<Long> sub = query.subquery(Long.class);
                 Root<InterviewAssignee> a = sub.from(InterviewAssignee.class);
                 sub.select(a.<Long>get("interviewId")).where(cb.equal(a.get("userId"), user.getId()));
@@ -85,8 +87,8 @@ public class InterviewService {
         return assigneeRepository.findLastScheduleByAssignee(InterviewStatus.CANCELED);
     }
 
-    public InterviewDto detail(Long id) {
-        return assembler.toDto(access.requireExisting(id));
+    public InterviewDto detail(Long id, CurrentUser user) {
+        return assembler.toDto(access.requireReadable(id, user));
     }
 
     /** 한 채용의 면접 전부(면접자, 차수 순). 다른 기능이 한꺼번에 읽을 때 쓴다(신입 지원자의 질문 생성 결과). */

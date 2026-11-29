@@ -130,10 +130,10 @@ class BriefingAndFeedbackTest extends FixtureTestSupport {
         assertThat(afterRegenerate.get("votes")).hasSize(1);
         assertThat(afterRegenerate.get("votes").get(0).get("questionId").asLong()).isEqualTo(q2);
 
-        // 배정되지 않은 면접관은 저장할 수 없다(읽기는 된다)
+        // 배정되지 않은 면접관은 저장할 수도 읽을 수도 없다
         String outsider = login("E1005");
         api(HttpMethod.PUT, outsider, url, "{\"overall\":\"BAD\"}").expect(403);
-        apiGet(outsider, url).expect(200);
+        apiGet(outsider, url).expect(403);
         apiGet(admin, "/api/v1/interviews/99999999/question-feedback").expect(404);
     }
 

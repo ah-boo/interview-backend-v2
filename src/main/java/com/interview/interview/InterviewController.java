@@ -46,8 +46,8 @@ public class InterviewController {
     }
 
     @GetMapping("/interviews/{id}")
-    public InterviewDto detail(@PathVariable Long id) {
-        return interviewService.detail(id);
+    public InterviewDto detail(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
+        return interviewService.detail(id, user);
     }
 
     @PatchMapping("/interviews/{id}")

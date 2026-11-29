@@ -17,7 +17,7 @@ public class EvaluationProperties {
     public enum Audience {
         /** 관리자만. */
         ADMIN,
-        /** 로그인한 사용자 모두. */
+        /** 관리자와 그 면접에 배정된 면접관. */
         ALL
     }
 }

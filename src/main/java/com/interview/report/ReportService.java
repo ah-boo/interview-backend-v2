@@ -48,7 +48,14 @@ public class ReportService {
 
     private static final Logger log = LoggerFactory.getLogger(ReportService.class);
 
-    /** 최신 보고서. */
+    /** 최신 보고서(화면의 조회). 배정된 면접관 또는 ADMIN. */
+    @Transactional(readOnly = true)
+    public ReportDto latest(Long interviewId, CurrentUser user) {
+        interviewAccess.requireReadable(interviewId, user);
+        return latest(interviewId);
+    }
+
+    /** 최신 보고서. 권한을 보지 않는다(다른 기능이 서버 안에서 읽을 때 쓴다). */
     @Transactional(readOnly = true)
     public ReportDto latest(Long interviewId) {
         interviewAccess.requireExisting(interviewId);
@@ -59,10 +66,10 @@ public class ReportService {
         return ReportDto.of(report);
     }
 
-    /** 버전 목록(최신이 먼저). LIVE 초안 → REFINED 보정본 순으로 쌓인다. */
+    /** 버전 목록(최신이 먼저). LIVE 초안 → REFINED 보정본 순으로 쌓인다. 배정된 면접관 또는 ADMIN. */
     @Transactional(readOnly = true)
-    public List<ReportDto> versions(Long interviewId) {
-        interviewAccess.requireExisting(interviewId);
+    public List<ReportDto> versions(Long interviewId, CurrentUser user) {
+        interviewAccess.requireReadable(interviewId, user);
         List<ReportDto> items = new ArrayList<ReportDto>();
         for (Report r : reportRepository.findByInterviewIdOrderByVersionDesc(interviewId)) {
             items.add(ReportDto.of(r));

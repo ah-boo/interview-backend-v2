@@ -18,6 +18,17 @@ public interface InterviewAssigneeRepository extends JpaRepository<InterviewAssi
 
     boolean existsByInterviewIdAndUserId(Long interviewId, Long userId);
 
+    /** 이 사용자가 그 면접자의 면접 가운데 배정된 것의 수. */
+    @Query("select count(a) from InterviewAssignee a where a.userId = :userId and a.interviewId in "
+            + "(select i.id from Interview i where i.candidateId = :candidateId)")
+    long countByUserIdAndCandidateId(@Param("userId") Long userId, @Param("candidateId") Long candidateId);
+
+    /** 한 채용에서 이 사용자가 면접 하나에라도 배정된 면접자의 id. */
+    @Query("select distinct i.candidateId from InterviewAssignee a, Interview i where i.id = a.interviewId "
+            + "and a.userId = :userId and i.recruitmentId = :recruitmentId")
+    List<Long> findCandidateIdsByUserIdAndRecruitmentId(@Param("userId") Long userId,
+            @Param("recruitmentId") Long recruitmentId);
+
     @Query("select a from InterviewAssignee a where a.interviewId in "
             + "(select i.id from Interview i where i.recruitmentId = :recruitmentId)")
     List<InterviewAssignee> findByRecruitmentId(@Param("recruitmentId") Long recruitmentId);

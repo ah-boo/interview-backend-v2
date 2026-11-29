@@ -39,13 +39,13 @@ public class AiEvaluationService {
     private final AiJobService jobService;
     private final EvaluationProperties props;
 
-    /** AI 참고 평가 조회. app.evaluation.ai-visible-to 가 ADMIN(기본)이면 ADMIN 만 볼 수 있다. */
+    /** AI 참고 평가 조회. app.evaluation.ai-visible-to 가 ADMIN(기본)이면 ADMIN 만, ALL 이면 배정된 면접관도 볼 수 있다. */
     @Transactional(readOnly = true)
     public EvaluationDtos.AiEvaluationDto get(Long interviewId, CurrentUser user) {
         if (props.getAiVisibleTo() == EvaluationProperties.Audience.ADMIN && !user.isAdmin()) {
             throw ApiException.forbidden("AI 참고 평가는 관리자만 볼 수 있습니다.");
         }
-        interviewAccess.requireExisting(interviewId);
+        interviewAccess.requireReadable(interviewId, user);
         EvaluationDtos.AiEvaluationDto dto = new EvaluationDtos.AiEvaluationDto();
         JobStatus jobStatus = jobService.latestStatus(interviewId, JobType.AI_EVALUATION);
         AiEvaluation e = aiEvaluationRepository.findByInterviewId(interviewId).orElse(null);

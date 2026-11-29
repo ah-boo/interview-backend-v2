@@ -15,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.common.Times;
@@ -127,6 +128,40 @@ class NewGradScheduleUploadByTypeTest extends ApiTestSupport {
         assertThat(up.get("keptOtherRows").asInt()).isZero();
         assertThat(up.get("rows").asInt()).isEqualTo(1);
         assertThat(applicantsOf(admin, "SA1")).isEmpty();
+    }
+
+    /** 조 고치기: 화면이 읽은 버전이 지금과 다르면(그 사이에 다른 사람이 고쳤다) 받지 않는다. 먼저 저장한 사람의 것이 남는다. */
+    @Test
+    void savingAGroupWithAnOldVersionIsRejected() throws Exception {
+        String admin = login("E1001");
+        seed(admin);
+        String seen = apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText();
+        assertThat(seen).isNotEmpty();
+
+        // 두 사람이 같은 화면(같은 버전)을 보고 있다. 첫 사람이 SA1 의 순번을 바꾼다
+        api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SA1",
+                "{\"version\":\"" + seen + "\",\"interviewers\":[{\"employeeNo\":\"E1002\"}],\"applicants\":[\"SY-1002\",\"SY-1001\"]}").expect(200);
+        String after = apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText();
+        assertThat(after).isNotEqualTo(seen);
+
+        // 둘째 사람이 옛 버전으로 SB1 을 고치려 한다: 거절되고 아무것도 바뀌지 않는다
+        JsonNode stale = api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SB1",
+                "{\"version\":\"" + seen + "\",\"interviewers\":[],\"applicants\":[]}").expect(409).json;
+        assertThat(stale.get("code").asText()).isEqualTo("SCHEDULE_CHANGED");
+        assertThat(applicantsOf(admin, "SB1")).containsExactly("SY-2001");
+        assertThat(membersOf(admin, "SB1")).containsExactly("E1003");
+        assertThat(applicantsOf(admin, "SA1")).containsExactly("SY-1002", "SY-1001");
+        assertThat(apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText()).isEqualTo(after);
+
+        // 새로 읽은 버전으로는 된다
+        api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SB1",
+                "{\"version\":\"" + after + "\",\"interviewers\":[{\"employeeNo\":\"E1003\"}],\"applicants\":[]}").expect(200);
+        assertThat(applicantsOf(admin, "SB1")).isEmpty();
+
+        // 일정 파일을 올려도 버전이 바뀐다
+        String before = apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText();
+        upload(admin, "INTERVIEWER", null, MEMBERS, new String[][] { { "SA1", "1", "E1002", "박준호" } }).expect(200);
+        assertThat(apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText()).isNotEqualTo(before);
     }
 
     // ---- 도우미 ----

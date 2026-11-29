@@ -125,6 +125,10 @@ PUT /interviews/{id}/my-evaluation { submitted: true }
 - `AiJobService.submit(type, interviewId, payload)` 가 `IV_AI_JOB` 에 PENDING 행을 만들고 이벤트를 낸다.
 - `AiJobRunner` 가 **트랜잭션이 커밋된 뒤** 스레드풀(`aiJobExecutor`, `app.jobs.*`)에서 실행한다: PENDING → RUNNING → SUCCEEDED | FAILED.
 - 실행기(`AiJobHandler`)는 Agent 호출을 트랜잭션 밖에서 하고, 결과 저장만 트랜잭션으로 묶는다.
+- **저녁 자동 생성**(`briefing/BriefingNightBatch`, `app.briefing.night.*`. 2026-11-29): 신입의 질문 · 사전 리포트는 저녁에 만든다. 기본 21:00 ~ 06:00(업무 시간대)에, 아직 만든 적이 없는 것을 면접일이 가까운 것부터 접수한다. 사내 LLM 은 키마다 호출 제한이 있어 동시에 도는 수를 `parallel`(1 또는 2. Agent 가 쓰는 키의 수에 맞춘다)로 정해 두고, 기다리거나 돌고 있는 사전 리포트 작업이 그 수보다 적을 때만 모자란 만큼 접수한다. 시간대가 끝나면 새로 접수하지 않는다(돌던 것은 끝까지 돈다). 방금 끝난 작업이 실패였으면 `failure-pause-minutes`(기본 10분) 쉰다. 면접일이 오늘이거나 지난 것, 만들었다가 실패한 것은 고르지 않는다(실패한 것은 화면에서 다시 만든다). 대상은 `newgrad/NewGradNightBatch` 가 댄다.
+- 경력은 수가 적어 저녁을 기다리지 않는다: 지원자 정보를 가져올 때 바로 접수한다(`app.experienced.generate-on-sync: true`). 신입은 올릴 때 접수하지 않는다(`app.new-grad.generate-on-upload: false`).
+- **예약한 "모두 다시 만들기"**(`newgrad/NewGradRegenPlanRunner`, 표 `IV_NG_REGEN_PLAN`. 2026-11-29): 신입 화면의 "질문 n명 다시 만들기"는 지금 바로 만들거나 시각을 정해 예약할 수 있다. 예약한 시각부터 확인이 필요한 것(만들기 전, 개수 부족, 대체 질문, 실패)을 면접일이 가까운 것부터, 저녁 자동 생성과 같은 동시 수로 차례로 접수한다. 끝나는 시각은 없다(다 접수하면 예약이 지워진다). 한 예약에서 같은 것은 한 번만 접수한다.
+- 작업을 한 번에 하나씩만 돌리는 따로 세운 줄은 없다. 낮에 관리자가 누르는 "다시 만들기"는 바로 접수되어 `aiJobExecutor` 에서 바로 돈다(여러 명을 한꺼번에 누르면 그만큼 한꺼번에 Agent 로 간다. 실제로 모델에 동시에 나가는 수는 Agent 의 `max_concurrency` 와 키의 수가 정한다).
 - 실패하면 `errorCode`(`AGENT_UNAVAILABLE`, `MODEL_FAILED`, `JOB_FAILED`)와 `errorMessage` 가 남는다. 자동 재시도는 없다(화면에서 다시 요청).
 - **재시작 복구**(`AiJobRecovery`): 서버가 뜰 때, 자기 `workerId`(`APP_INSTANCE_ID`, 기본 호스트 이름)로 남은 PENDING/RUNNING 작업을 `app.jobs.recovery` 에 따라 FAILED(`SERVER_RESTARTED`, 기본) 또는 재실행한다. 다른 서버의 작업은 건드리지 않는다.
 - 상태를 보는 곳: `GET /ai-jobs/{jobId}`, `GET /interviews/{id}/jobs`, 그리고 Interview 의 `briefingStatus` / `reportStatus`.
@@ -137,7 +141,8 @@ PUT /interviews/{id}/my-evaluation { submitted: true }
 | 그 밖의 `/api/v1/**` | access 토큰(JWT) | `JwtAuthenticationFilter` |
 | API 명세 표의 (ADMIN) | ADMIN 만 | 컨트롤러의 `@PreAuthorize("hasRole('ADMIN')")` |
 | 방·꼬리질문 채택·평가·질문·브리핑 생성·보고서 재생성·면접 수정·질문을 은행에 담기 | 그 면접에 배정된 면접관 또는 ADMIN | `InterviewAccess.requireWritable` |
-| 조회(GET) | 로그인한 사용자 모두 | - |
+| 면접 단위 조회(면접, 사전 리포트, 질문, 평가, 보고서, 작업, 방·전사·꼬리질문 후보) | 그 면접에 배정된 면접관 또는 ADMIN. 면접자는 그 면접자의 면접 하나에라도 배정된 면접관. 면접·면접자 목록은 면접관에게 자신의 것만 | `InterviewAccess.requireReadable`, `requireCandidateReadable` |
+| 그 밖의 조회(채용·직무, 면접관 목록, 질문 은행, 시스템 상태, 페르소나) | 로그인한 사용자 모두 | - |
 | `/internal/v1/**` | `X-Internal-Key` | `InternalKeyFilter` |
 
 ## 7. 블라인드

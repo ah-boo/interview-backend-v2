@@ -26,13 +26,13 @@ public class ReportController {
     private final ReportService reportService;
 
     @GetMapping
-    public ReportDto latest(@PathVariable Long id) {
-        return reportService.latest(id);
+    public ReportDto latest(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
+        return reportService.latest(id, user);
     }
 
     @GetMapping("/versions")
-    public ListResponse<ReportDto> versions(@PathVariable Long id) {
-        return ListResponse.of(reportService.versions(id));
+    public ListResponse<ReportDto> versions(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
+        return ListResponse.of(reportService.versions(id, user));
     }
 
     @PostMapping("/regenerate")

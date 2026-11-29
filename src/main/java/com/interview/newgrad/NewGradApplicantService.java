@@ -4,6 +4,8 @@ import static com.interview.newgrad.NewGradStore.n;
 import static com.interview.newgrad.NewGradStore.s;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -50,6 +52,7 @@ public class NewGradApplicantService {
     private final NewGradCandidates candidates;
     private final NewGradQuestions questions;
     private final NewGradProperties props;
+    private final NewGradRegenPlanRepository planRepository;
 
     // ---- 파일 ----
 
@@ -223,6 +226,41 @@ public class NewGradApplicantService {
             }
         }
         return submitted;
+    }
+
+    /**
+     * 저녁 자동 생성: 아직 질문을 만든 적이 없는 지원자 × 면접 종류 가운데 면접일이 가장 가까운 하나.
+     * submit 이 true 면 그 하나의 만들기를 접수한다. 돌려주는 값은 그 면접일(면접일이 없으면 빈 글자), 만들 것이 없으면 null.
+     * 면접일이 오늘이거나 지난 것, 만들었다가 실패한 것은 고르지 않는다(generateMissing 과 같은 기준).
+     */
+    @Transactional
+    public String nearestMissing(boolean submit) {
+        NewGradStore.Snapshot data = store.snapshot();
+        NewGradQuestions.Ctx ctx = questions.context(data);
+        NewGradQuestions.QSet best = null;
+        Candidate bestCandidate = null;
+        for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
+            Candidate c = ctx.candidateByNo.get(s(row, "applicant_no"));
+            if (c == null) {
+                continue;
+            }
+            for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
+                if (!"NONE".equals(set.status) || !set.generatable() || set.locked) {
+                    continue;
+                }
+                if (best == null || (set.interviewDate != null && (best.interviewDate == null || set.interviewDate.compareTo(best.interviewDate) < 0))) {
+                    best = set;
+                    bestCandidate = c;
+                }
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        if (submit) {
+            questions.submit(ctx, best, bestCandidate, "", false);
+        }
+        return best.interviewDate == null ? "" : best.interviewDate;
     }
 
     // ---- 지원자 목록 · 팝업 ----
@@ -441,7 +479,137 @@ public class NewGradApplicantService {
         return detail(after, questions.context(after), requireApplicant(after, applicantNo));
     }
 
-    /** 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets } */
+    /**
+     * 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets, startAt }
+     * body 의 startAt("HH:mm". 선택)이 있으면 지금 접수하지 않고 그 시각으로 예약한다(오늘 그 시각이 지났으면 내일).
+     * 예약은 하나만 둔다: 다시 예약하면 앞의 것이 바뀌고, 지금 바로 만들면 예약은 지워진다.
+     */
+    @Transactional
+    public ObjectNode regenerateCheck(JsonNode body, CurrentUser user) {
+        String at = body == null || body.path("startAt").isNull() ? "" : body.path("startAt").asText("").trim();
+        if (at.isEmpty()) {
+            ObjectNode out = regenerateCheck(user);
+            planRepository.deleteAllInBatch();
+            out.putNull("startAt");
+            return out;
+        }
+        LocalTime time;
+        try {
+            time = LocalTime.parse(at.length() == 4 ? "0" + at : at);
+        } catch (RuntimeException e) {
+            throw NewGradViews.invalid("시작 시각은 21:00 처럼 시:분으로 적어 주세요.");
+        }
+        // 예약할 때 다시 만들 것이 하나도 없으면 예약하지 않는다
+        NewGradStore.Snapshot data = store.snapshot();
+        NewGradQuestions.Ctx ctx = questions.context(data);
+        int applicants = 0;
+        int count = 0;
+        for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
+            int n = 0;
+            for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
+                if (set.needsCheck() && set.generatable()) {
+                    n++;
+                }
+            }
+            if (n > 0) {
+                applicants++;
+                count += n;
+            }
+        }
+        if (applicants == 0) {
+            throw ApiException.conflict("QUESTION_NOTHING", "다시 만들 질문이 없습니다.");
+        }
+        LocalDateTime now = Times.now();
+        LocalDateTime startAt = LocalDateTime.of(now.toLocalDate(), time.withSecond(0).withNano(0));
+        if (!startAt.isAfter(now)) {
+            startAt = startAt.plusDays(1);
+        }
+        planRepository.deleteAllInBatch();
+        NewGradRegenPlan plan = new NewGradRegenPlan();
+        plan.setStartAt(startAt);
+        plan.setRequestedAt(now);
+        plan.setRequestedBy(user.getName());
+        planRepository.save(plan);
+        ObjectNode out = Json.object();
+        out.put("applicants", applicants);
+        out.put("sets", count);
+        out.put("startAt", NewGradViews.iso(startAt));
+        return out;
+    }
+
+    /** 예약한 "모두 다시 만들기". 없으면 null. */
+    @Transactional(readOnly = true)
+    public NewGradRegenPlan regenPlan() {
+        return planRepository.findFirstByOrderByIdDesc().orElse(null);
+    }
+
+    /** 예약의 모습: { startAt, requestedAt, requestedBy }. 예약이 없으면 모두 null. */
+    @Transactional(readOnly = true)
+    public ObjectNode regenPlanView() {
+        NewGradRegenPlan plan = regenPlan();
+        ObjectNode out = Json.object();
+        if (plan == null) {
+            out.putNull("startAt");
+            out.putNull("requestedAt");
+            out.putNull("requestedBy");
+        } else {
+            out.put("startAt", NewGradViews.iso(plan.getStartAt()));
+            out.put("requestedAt", NewGradViews.iso(plan.getRequestedAt()));
+            out.put("requestedBy", plan.getRequestedBy());
+        }
+        return out;
+    }
+
+    /** 예약을 지운다(취소했거나, 다 접수했다). 이미 접수한 작업은 그대로 돈다. */
+    @Transactional
+    public void cancelRegenPlan() {
+        planRepository.deleteAllInBatch();
+    }
+
+    /**
+     * 예약에서 다음 하나를 접수한다: 확인이 필요한 것 가운데 면접일이 가장 가까운 것. 접수했으면 true, 더 없으면 false.
+     * 이 예약을 한 뒤에 한 번이라도 접수한 것(이 예약이 접수했거나, 그 사이에 화면에서 누른 것)은 다시 접수하지 않는다.
+     */
+    @Transactional
+    public boolean submitNextOfPlan(Long planId) {
+        NewGradRegenPlan plan = planRepository.findById(planId).orElse(null);
+        if (plan == null) {
+            return false;
+        }
+        NewGradStore.Snapshot data = store.snapshot();
+        NewGradQuestions.Ctx ctx = questions.context(data);
+        NewGradQuestions.QSet best = null;
+        String bestNo = null;
+        for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
+            for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
+                if (!set.needsCheck() || !set.generatable()) {
+                    continue;
+                }
+                NewGradQuestionSet record = set.interview == null ? null : ctx.records.get(set.interview.getId());
+                if (record != null && record.getRequestedAt() != null && !record.getRequestedAt().isBefore(plan.getRequestedAt())) {
+                    continue;
+                }
+                if (best == null || (set.interviewDate != null && (best.interviewDate == null || set.interviewDate.compareTo(best.interviewDate) < 0))) {
+                    best = set;
+                    bestNo = s(row, "applicant_no");
+                }
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        Candidate c = ctx.candidateByNo.get(bestNo);
+        if (c == null) {
+            c = candidates.sync(data).get(bestNo);
+        }
+        if (c == null) {
+            return false;
+        }
+        questions.submit(ctx, best, c, plan.getRequestedBy(), true);
+        return true;
+    }
+
+    /** 확인이 필요한 지원자 모두의 질문을 지금 접수한다. 응답 { applicants, sets } */
     @Transactional
     public ObjectNode regenerateCheck(CurrentUser user) {
         NewGradStore.Snapshot data = store.snapshot();

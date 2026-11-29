@@ -19,12 +19,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.agent.dto.AgentDtos;
 import com.interview.auth.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.persona.Persona;
 import com.interview.persona.PersonaService;
+import com.interview.recruitment.Track;
 
 import lombok.RequiredArgsConstructor;
 
@@ -54,6 +56,43 @@ public class QuestionPrepService {
     @Transactional(readOnly = true)
     public AgentConfigDtos.PrepDto get(Long kindId) {
         return view(kinds.get(kindId));
+    }
+
+    /**
+     * 면접 한 건에 맞는 면접 종류의 질문 유형(사용 중인 것만, 우선순위 순)과 공통 금지 질문. 사전 리포트 요청(4.1)을 만들 때 부른다.
+     * 구분 · 유형 코드 · 면접 종류 코드로 면접 종류를 찾는다(꼬리 질문 설정을 찾는 것과 같다).
+     * 맞는 면접 종류가 없거나, 사용 중인 질문 유형도 공통 금지 질문도 없으면 null(요청에 싣지 않는다).
+     */
+    @Transactional(readOnly = true)
+    public AgentDtos.QuestionSettingPart findFor(Track track, String typeCode, String kindCode) {
+        InterviewKind kind = kinds.find(track, typeCode, kindCode);
+        if (kind == null) {
+            return null;
+        }
+        List<QuestionType> enabled = new ArrayList<QuestionType>();
+        for (QuestionType type : typeRepository.findByInterviewKindIdOrderByPriorityAscIdAsc(kind.getId())) {
+            if (type.isEnabled()) {
+                enabled.add(type);
+            }
+        }
+        QuestionSetting setting = settingRepository.findByInterviewKindId(kind.getId()).orElse(null);
+        String ban = setting == null ? "" : nullToEmpty(setting.getBan());
+        if (enabled.isEmpty() && ban.isEmpty()) {
+            return null;
+        }
+        Map<Long, List<QuestionTypeCondition>> conditions = conditionsOf(enabled);
+        List<AgentDtos.QuestionTypePart> types = new ArrayList<AgentDtos.QuestionTypePart>();
+        for (QuestionType type : enabled) {
+            List<AgentDtos.QuestionConditionPart> list = new ArrayList<AgentDtos.QuestionConditionPart>();
+            for (QuestionTypeCondition c : conditions.get(type.getId())) {
+                list.add(new AgentDtos.QuestionConditionPart(c.getSource(), new ArrayList<String>(c.getFields()),
+                        nullToEmpty(c.getCondition())));
+            }
+            types.add(new AgentDtos.QuestionTypePart(type.getName(), nullToEmpty(type.getDescription()),
+                    nullToEmpty(type.getCriteria()), type.getConditionMode(), list, nullToEmpty(type.getExamples()),
+                    nullToEmpty(type.getFallback()), nullToEmpty(type.getBan())));
+        }
+        return new AgentDtos.QuestionSettingPart(ban, types);
     }
 
     @Transactional

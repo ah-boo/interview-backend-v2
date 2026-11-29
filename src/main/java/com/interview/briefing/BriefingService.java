@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.AgentException;
 import com.interview.agent.dto.AgentDtos;
+import com.interview.agentconfig.QuestionPrepService;
 import com.interview.auth.CurrentUser;
 import com.interview.candidate.CandidateProfile;
 import com.interview.common.Times;
@@ -41,6 +42,7 @@ public class BriefingService {
     private final QuestionService questionService;
     private final AiJobService jobService;
     private final BriefingProperties props;
+    private final QuestionPrepService questionPrepService;
     /** 면접마다 질문 수를 따로 정하는 구현들(없으면 app.briefing.* 을 쓴다). */
     private final List<BriefingLimits> briefingLimits;
 
@@ -243,6 +245,11 @@ public class BriefingService {
         request.setQuestionCount(new AgentDtos.QuestionCount(props.getJdQuestionCount(), props.getResumeQuestionCount()));
         request.setApplicantType(ctx.getCandidate().getApplicantType());
         request.setPersona(personaPart(ctx.getPersona()));
+        // 에이전트 관리에서 정한 질문 유형(우선순위 순)과 금지 질문. 지원자의 유형을 모르거나 맞는 에이전트가 없으면 싣지 않는다
+        if (ctx.getCandidate().getApplicantType() != null) {
+            request.setQuestionSetting(questionPrepService.findFor(ctx.getInterview().getTrack(),
+                    ctx.getCandidate().getApplicantType().name(), ctx.getInterview().getType().name()));
+        }
         // 실시간 기능을 쓰지 않는 면접은 면접 중에 꼬리질문 제안이 없으므로, 질문마다 예상 꼬리질문을 미리 만들어 달라고 한다.
         if (!ctx.isLiveEnabled()) {
             request.setPredictedFollowUps(PREDICTED_FOLLOW_UPS);

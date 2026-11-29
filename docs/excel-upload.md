@@ -123,3 +123,29 @@ DRM 이 풀린 파일이 들어온다고 가정한다. 백엔드는 DRM 을 풀�
 
 `candidate.imports.ApiCandidateSource` 가 API 본문을 `CandidateRow` 로 바꾸는 변환만 한다. 이것을 부르는 엔드포인트는 API 명세에 경로가 없어 만들지 않았다.
 붙이는 법은 `.opencode/skills/add-candidate-source/SKILL.md` 를 본다. 엑셀이든 API 든 검증·저장은 같은 `CandidateImportService.importRows` 를 거친다.
+
+## 8. 신입 지원자 파일의 유형 (관리자 > 신입)
+
+관리자 > 신입의 지원자 파일 8종(`POST /api/v1/new-grad/applicant-files`)은 위의 매핑 파일이 아니라 `newgrad-columns.yml` 로 읽는다. 오류는 모두 파일 단위(HTTP 400, 아무것도 저장하지 않음)다.
+
+**유형 칸에 적을 수 있는 값** (기본사항의 "유형" 열)
+
+| 적는 값 | 저장되는 코드 |
+| --- | --- |
+| 공채, `OPEN` | `OPEN` |
+| 인턴, 인턴 전환, `INTERN` | `INTERN` |
+| 장학생, `SCHOLARSHIP` | `SCHOLARSHIP` |
+
+- 한글 이름은 공백을 무시하고, 코드는 대소문자를 가리지 않는다.
+- 그 밖의 값이 한 줄이라도 있으면 파일을 받지 않는다(`APPLICANT_TYPE_INVALID`. 글에 줄 번호와 값, 여러 건이면 앞의 5건과 "외 N건").
+- 빈 칸은 그대로 저장한다(에이전트를 찾을 때는 공채로 본다). 유형을 골라 올렸으면 그 유형으로 채운다.
+- 이미 저장돼 있는 값은 고치지 않는다. 다시 올리면 맞춰진다.
+
+**유형마다 따로 올릴 때**
+
+올릴 때 `applicantType`(`OPEN` | `INTERN` | `SCHOLARSHIP`)을 같이 보내면 그 유형인 지원자의 줄만 바뀌고 다른 유형의 줄은 남는다. 보내지 않으면 그 정보 전체가 새 파일로 바뀐다.
+
+- 기본사항: 유형 칸이 고른 유형과 다른 줄이 있으면 파일을 받지 않는다(`APPLICANT_TYPE_MISMATCH`).
+- 학력사항 등 나머지 일곱 정보: 어느 지원자가 어느 유형인지는 그때 저장돼 있는 기본사항으로 정한다. 그래서 그 유형의 기본사항을 먼저 올린다.
+- 응답의 `keptOtherRows` 가 그대로 둔 앞 줄 수다. 자세한 규칙은 API 명세 10.3.
+- 면접 일정 파일 2종은 유형을 골라 올릴 수 없다(올리면 전체가 바뀐다).

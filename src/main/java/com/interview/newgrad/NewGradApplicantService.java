@@ -38,6 +38,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * 관리자 > 신입 > 지원자 · 질문: 지원자 정보 파일 8종을 올리고, 지원자마다 만들어진 질문과 사전 리포트를 보고, 필요한 지원자만 다시 만든다.
  * - 같은 정보를 다시 올리면 그 정보 전체가 새 파일의 내용으로 바뀐다. 다만 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(kept).
+ * - 유형(공채 · 인턴 · 장학생)을 골라 올리면 그 유형인 지원자의 줄만 바뀌고 다른 유형의 줄은 그대로 남는다(keptOtherRows).
  * - 지원자 목록은 기본사항 파일의 줄이다. 질문 생성 결과는 {@link NewGradQuestions} 가 기존 면접 · 브리핑 · 질문에서 계산한다.
  */
 @Service
@@ -81,21 +82,31 @@ public class NewGradApplicantService {
         return out;
     }
 
+    /**
+     * 지원자 정보 파일 하나를 올린다.
+     * applicantType(유형 코드)이 없으면 그 정보 전체를 바꾸고, 있으면 그 유형인 지원자의 줄만 바꾼다(다른 유형의 줄은 그대로).
+     * 기본사항의 "유형" 칸은 코드로 맞춰 저장한다(알 수 없는 값이면 파일을 받지 않는다).
+     */
     @Transactional
-    public ObjectNode upload(String table, MultipartFile file, CurrentUser user) {
+    public ObjectNode upload(String table, String applicantType, MultipartFile file, CurrentUser user) {
         String fileName = NewGradViews.excelName(file);
         String key = table == null ? "" : table.trim();
         String name = NewGradKinds.tableName(key);
         if (name == null) {
             throw NewGradViews.invalid("어느 정보의 파일인지 골라 주세요.");
         }
+        String chosen = NewGradTypes.chosen(applicantType);
         NewGradFileReader.Result read;
         try {
             read = reader.read(key, file.getInputStream());
         } catch (IOException e) {
             throw ApiException.badRequest("FILE_UNREADABLE", "파일을 읽을 수 없습니다.");
         }
-        NewGradFile saved = replace(key, fileName, read.getRows(), read.getBlinded(), user.getName());
+        if (NewGradKinds.APPLICANT.equals(key)) {
+            NewGradTypes.normalize(read.getRows(), read.getLines(), chosen);
+        }
+        int[] keptOther = new int[1];
+        NewGradFile saved = replace(key, fileName, read.getRows(), read.getBlinded(), user.getName(), chosen, keptOther);
 
         // 올린 내용으로 면접자(프로필)를 맞춘다. 설정이 켜져 있으면 아직 만든 적이 없는 질문 만들기를 접수한다
         NewGradStore.Snapshot after = store.snapshot();
@@ -107,11 +118,19 @@ public class NewGradApplicantService {
         out.put("table", key);
         out.put("name", name);
         out.setAll(NewGradViews.upload(saved));
+        out.put("applicantType", chosen);
+        out.put("keptOtherRows", keptOther[0]);
         return out;
     }
 
-    /** 그 종류의 줄을 새 줄로 바꾼다. 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다. */
-    NewGradFile replace(String kind, String fileName, List<ObjectNode> fresh, List<String> blinded, String by) {
+    /**
+     * 그 종류의 줄을 새 줄로 바꾼다. 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다.
+     * chosen(고른 유형 코드)이 있으면 앞 줄 가운데 다음은 건드리지 않고 그대로 둔다(그 줄 수를 keptOther[0] 에 적는다):
+     * 지금 저장된 기본사항에서 고른 유형이 아닌 지원자의 줄, 그리고 기본사항에 없는 접수번호의 줄.
+     * 다만 새 파일에 든 접수번호의 앞 줄은 유형과 상관없이 새 줄로 바뀐다(같은 지원자의 줄이 두 벌이 되지 않게).
+     */
+    NewGradFile replace(String kind, String fileName, List<ObjectNode> fresh, List<String> blinded, String by, String chosen,
+            int[] keptOther) {
         NewGradStore.Snapshot data = store.snapshot();
         Set<String> closed = new HashSet<String>();
         for (ObjectNode r : data.rows(NewGradKinds.APPLICANT)) {
@@ -120,6 +139,28 @@ public class NewGradApplicantService {
             }
         }
         List<ObjectNode> old = data.rows(kind);
+        List<ObjectNode> others = new ArrayList<ObjectNode>();
+        if (chosen != null && !old.isEmpty()) {
+            Map<String, String> typeOf = new HashMap<String, String>();
+            for (ObjectNode r : data.rows(NewGradKinds.APPLICANT)) {
+                typeOf.put(s(r, "applicant_no"), NewGradTypes.of(r));
+            }
+            Set<String> freshNos = new HashSet<String>();
+            for (ObjectNode r : fresh) {
+                freshNos.add(s(r, "applicant_no"));
+            }
+            List<ObjectNode> target = new ArrayList<ObjectNode>();
+            for (ObjectNode r : old) {
+                String no = s(r, "applicant_no");
+                if (!freshNos.contains(no) && !chosen.equals(typeOf.get(no))) {
+                    others.add(r.deepCopy());
+                } else {
+                    target.add(r);
+                }
+            }
+            old = target;
+        }
+        keptOther[0] = others.size();
         List<ObjectNode> rows = fresh;
         int kept = 0;
         if (!closed.isEmpty() && !old.isEmpty()) {
@@ -153,6 +194,11 @@ public class NewGradApplicantService {
                 }
             }
             kept = oldBy.size();
+        }
+        if (!others.isEmpty()) {
+            // 다른 유형의 앞 줄을 앞에 두고, 고른 유형의 새 줄을 뒤에 둔다
+            others.addAll(rows);
+            rows = others;
         }
         return store.saveUploaded(kind, fileName, rows, by, kept, blinded);
     }

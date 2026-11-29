@@ -28,9 +28,17 @@ public interface NewGradFileReader {
         /** 파일에 있었지만 읽지 않은 블라인드 항목의 이름. */
         private final List<String> blinded;
 
+        /** rows 와 같은 순서로, 그 줄이 파일의 몇 행이었는지(오류 글에 쓴다). 구현이 주지 않으면 빈 목록. */
+        private final List<Integer> lines;
+
         public Result(List<ObjectNode> rows, List<String> blinded) {
+            this(rows, blinded, null);
+        }
+
+        public Result(List<ObjectNode> rows, List<String> blinded, List<Integer> lines) {
             this.rows = rows;
             this.blinded = blinded == null ? new ArrayList<String>() : blinded;
+            this.lines = lines == null ? new ArrayList<Integer>() : lines;
         }
     }
 }

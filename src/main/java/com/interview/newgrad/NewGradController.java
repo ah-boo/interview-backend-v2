@@ -39,8 +39,9 @@ public class NewGradController {
 
     @PostMapping(value = "/applicant-files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ObjectNode uploadApplicantFile(@RequestPart(value = "file", required = false) MultipartFile file,
-            @RequestParam(value = "table", required = false) String table, @AuthenticationPrincipal CurrentUser user) {
-        return applicantService.upload(table, file, user);
+            @RequestParam(value = "table", required = false) String table,
+            @RequestParam(value = "applicantType", required = false) String applicantType, @AuthenticationPrincipal CurrentUser user) {
+        return applicantService.upload(table, applicantType, file, user);
     }
 
     @GetMapping("/applicants")

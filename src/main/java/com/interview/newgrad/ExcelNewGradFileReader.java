@@ -105,6 +105,7 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
             Map<String, List<Integer>> linesByNo = new LinkedHashMap<String, List<Integer>>();
 
             List<ObjectNode> rows = new ArrayList<ObjectNode>();
+            List<Integer> lineNos = new ArrayList<Integer>();
             for (int r = header.getRowNum() + 1; r <= sheet.getLastRowNum(); r++) {
                 Row row = sheet.getRow(r);
                 if (row == null) {
@@ -145,6 +146,7 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
                     lines.add(Integer.valueOf(r + 1));
                 }
                 rows.add(out);
+                lineNos.add(Integer.valueOf(r + 1));
                 if (rows.size() > props.getMaxRows()) {
                     throw ApiException.badRequest("FILE_TOO_LARGE", "한 파일에 " + props.getMaxRows() + "줄까지만 올릴 수 있습니다.");
                 }
@@ -167,7 +169,7 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
                 throw ApiException.badRequest("DUPLICATE_IN_FILE", fileLabel(kind) + " 파일에 같은 접수번호가 두 번 이상 나옵니다: "
                         + listed(duplicated) + ". 지원자 한 명이 한 줄이 되게 고친 뒤 다시 올려 주세요.");
             }
-            return new Result(rows, blinded);
+            return new Result(rows, blinded, lineNos);
         } finally {
             try {
                 workbook.close();

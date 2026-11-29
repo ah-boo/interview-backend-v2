@@ -13,6 +13,7 @@ files:
     - { key: applicant_no, names: [접수번호], required: true }
     - { key: birth_date, names: [생년월일], blind: birthDate }
     - { key: name, names: [이름, 성명] }
+    # 유형: 공채 · 인턴(인턴 전환) · 장학생 또는 OPEN · INTERN · SCHOLARSHIP. 코드로 맞춰 저장하고 그 밖의 값이면 파일을 받지 않는다(newgrad/NewGradTypes)
     - { key: applicant_type, names: [유형] }
     - { key: apply_division, names: [지원부문] }
     - { key: job_group, names: [그룹직군] }

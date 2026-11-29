@@ -991,7 +991,7 @@
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | GET | `/new-grad/applicant-files` | 지원자 파일 8종의 올린 기록 |
-| POST | `/new-grad/applicant-files` | 지원자 파일 하나 올리기(multipart: `file`, `table`) |
+| POST | `/new-grad/applicant-files` | 지원자 파일 하나 올리기(multipart: `file`, `table`, 선택 `applicantType`) |
 | GET | `/new-grad/applicants?q=&applicantType=&questionState=&page=&size=` | 지원자 목록과 질문 생성 결과 |
 | GET | `/new-grad/applicants/{applicantNo}` | 지원자 한 명: 사전 리포트와 면접 종류마다 질문 |
 | POST | `/new-grad/applicants/{applicantNo}/questions/regenerate` | 그 지원자의 질문과 사전 리포트 다시 만들기. body `{ interviewType? }` |
@@ -1016,7 +1016,7 @@
 
 - `edits` · `editedAt` · `editedBy`: 올린 뒤 화면(면접 일정)에서 고친 횟수와 마지막으로 고친 때 · 사람. `kept`: 다시 올릴 때 면접일이 지나 앞의 내용을 그대로 둔 지원자 수.
 - `GET /new-grad/applicant-files` → `{ items: [{ table, name, upload }], applicantCount, orphanRows }`. `orphanRows` 는 기본사항에 없는 접수번호의 줄 수(다른 일곱 정보를 합쳐서).
-- `POST /new-grad/applicant-files` → `{ table, name, ...upload }`. `POST /new-grad/schedule-files` → `{ kind, name, ...upload }`.
+- `POST /new-grad/applicant-files` → `{ table, name, ...upload, applicantType, keptOtherRows }`. `applicantType`: 고른 유형 코드(고르지 않았으면 `null`). `keptOtherRows`: 유형을 골라 올려서 건드리지 않고 그대로 둔 앞 줄 수(다른 유형인 지원자의 줄 + 기본사항에 없는 접수번호의 줄. 고르지 않았으면 0). `POST /new-grad/schedule-files` → `{ kind, name, ...upload }`.
 - `GET /new-grad/schedule-files` → `{ items: [{ kind, name, upload }] }`.
 
 지원자 목록 `GET /new-grad/applicants` → `{ items, page, size, total, questionSummary }`.
@@ -1099,6 +1099,11 @@
 ### 10.3 규칙과 오류
 
 - **다시 올리기**: 같은 정보의 지원자 파일을 다시 올리면 그 정보 전체가 새 파일의 내용으로 바뀐다. 다만 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(새 파일에 없어도 지우지 않는다. 응답의 `kept`). 일정 파일을 다시 올리면 그 파일 전체가 바뀌고, 화면에서 고친 내용(`edits`)도 새 파일의 내용으로 바뀐다.
+- **유형 칸**: 기본사항을 올릴 때 "유형" 칸의 값을 유형 코드(`OPEN` · `INTERN` · `SCHOLARSHIP`)로 맞춰 저장한다. 받는 값은 코드(대소문자 무시)와 한글 이름(공백 무시) "공채", "인턴", "인턴 전환", "장학생"이다. 그 밖의 값이 있으면 파일을 받지 않는다(`APPLICANT_TYPE_INVALID`). 빈 칸은 그대로 둔다(유형을 골라 올렸으면 그 유형으로 채운다).
+- **유형을 골라 올리기**: `applicantType`(`OPEN` | `INTERN` | `SCHOLARSHIP`)을 같이 보내면 그 유형인 지원자의 줄만 바꾼다. 없거나 비어 있으면 위의 "다시 올리기"대로 그 정보 전체를 바꾼다.
+  - 기본사항: 다른 유형의 앞 줄은 그대로 두고 고른 유형의 앞 줄만 새 줄로 바꾼다. 새 파일의 유형 칸이 고른 유형과 다른 줄이 있으면 파일을 받지 않는다(`APPLICANT_TYPE_MISMATCH`). 새 파일에 든 접수번호가 앞에서는 다른 유형이었다면 새 줄이 이긴다(그 지원자의 유형이 바뀐다).
+  - 나머지 일곱 정보: 올리기 전에 저장돼 있는 기본사항을 기준으로, 고른 유형이 아닌 지원자의 앞 줄과 기본사항에 없는 접수번호의 앞 줄은 그대로 두고, 고른 유형인 지원자의 앞 줄만 지운 뒤 새 줄을 더한다. 새 파일에 든 접수번호의 앞 줄은 유형과 상관없이 새 줄로 바뀐다.
+  - 면접일이 지난 지원자의 줄을 그대로 두는 규칙(`kept`)은 똑같이 적용된다. 일정 파일에는 `applicantType` 이 없다.
 - 지원자 파일을 올리면 기본사항의 접수번호마다 면접자(2.2)가 맞춰진다(신입 지원자용 채용 한 건에. `app.new-grad.recruitment-id` 또는 `recruitment-title`). 프로필은 8종의 줄로 만든다.
 - 파일을 올리는 것만으로는 질문을 만들지 않는다(`app.new-grad.generate-on-upload=false`. 파일 8개를 하나씩 올리기 때문이다). 처음에는 모두 `NONE` 이고, 다시 만들기로 만든다. 설정을 켜면 올릴 때마다 아직 만든 적이 없는 것을 접수한다.
 - **다시 만들기**: `interviewType` 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 기존 `BRIEFING` 작업으로 접수하고 응답은 접수한 뒤의 모습(`RUNNING`)이다. 질문과 사전 리포트를 함께 다시 만든다.
@@ -1113,6 +1118,10 @@
 | 400 | `VALIDATION` | `table` · `kind` 가 틀렸다 / 다시 만들기의 `interviewType` 이 그 지원자의 면접 종류가 아니다 / 조에 같은 사람이 두 번 / 내려받을 면접 종류가 없다 |
 | 400 | `FILE_UNREADABLE` · `FILE_EMPTY` · `FILE_TOO_LARGE` | 파일을 열 수 없다(DRM · 암호 포함) / 읽을 줄이 없다 / `app.new-grad.max-rows` 를 넘었다 |
 | 400 | `HEADER_MISSING` | 꼭 있어야 하는 열(접수번호, 평가위원조, 사번)이 없다. `details.missingHeaders` |
+| 400 | `INTERVIEW_DATE_INVALID` | 지원자 일정 파일의 면접일자를 날짜로 읽을 수 없다(파일을 받지 않는다. 글에 줄 번호와 값) |
+| 400 | `DUPLICATE_IN_FILE` | 기본사항 · 지원자 일정 파일 안에 같은 접수번호가 두 번 이상 나온다(파일을 받지 않는다. 글에 접수번호와 줄 번호) |
+| 400 | `APPLICANT_TYPE_INVALID` | 기본사항의 "유형" 칸에 알 수 없는 값이 있다(글에 줄 번호와 값) / 올리기의 `applicantType` 이 유형 코드가 아니다 |
+| 400 | `APPLICANT_TYPE_MISMATCH` | 유형을 골라 올린 기본사항에 다른 유형의 줄이 있다(글에 줄 번호와 값) |
 | 400 | `MEMBER_NOT_FOUND` · `APPLICANT_NOT_FOUND` | 조에 넣으려는 면접위원 · 지원자를 찾을 수 없다 |
 | 404 | `APPLICANT_NOT_FOUND` | 지원자 목록에 없는 접수번호 |
 | 404 | `GROUP_NOT_FOUND` | 없는 조 |

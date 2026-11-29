@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,8 +12,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.Times;
+import com.interview.common.json.Json;
 import com.interview.job.AiJobService;
+import com.interview.job.JobStatus;
 import com.interview.job.JobType;
 
 /**
@@ -104,6 +108,58 @@ public class BriefingNightBatch {
         }
         log.info("저녁 자동 생성: 면접일 {} 의 질문 만들기를 접수했습니다.", nextDate.isEmpty() ? "없음" : nextDate);
         return true;
+    }
+
+    /**
+     * 시스템 상태 화면에 보여 줄 모습(GET /api/v1/admin/night-batch).
+     * window 는 가장 최근의 시간대다: 지금이 시간대 안이면 이번 시간대(시작 ~ 지금), 밖이면 방금 끝난 시간대(시작 ~ 끝).
+     * 건수는 그 시간대에 접수된 사전 리포트 작업을 센 것이다(저녁 자동 생성이 접수한 것만 따로 표시하지 않으므로,
+     * 그 시간에 화면에서 누른 것과 경력의 것도 함께 들어간다).
+     */
+    public ObjectNode status(LocalDateTime now) {
+        LocalDateTime from = lastWindowStart(now, start);
+        LocalDateTime to = from.plus(windowLength(start, end));
+        boolean inWindow = now.isBefore(to);
+        Map<JobStatus, Long> counts = jobService.countsCreatedBetween(JobType.BRIEFING, from, inWindow ? now.plusSeconds(1) : to);
+        int pending = 0;
+        for (NightBatchSource source : sources) {
+            pending += source.pendingCount();
+        }
+        ObjectNode out = Json.object();
+        out.put("enabled", enabled);
+        out.put("start", start.toString());
+        out.put("end", end.toString());
+        out.put("parallel", parallel);
+        out.put("inWindow", enabled && inWindow);
+        out.put("pending", pending);
+        out.put("active", jobService.activeCount(JobType.BRIEFING));
+        ObjectNode window = out.putObject("window");
+        window.put("from", Times.toOffset(from).toString());
+        window.put("to", Times.toOffset(inWindow ? now : to).toString());
+        window.put("succeeded", count(counts, JobStatus.SUCCEEDED));
+        window.put("failed", count(counts, JobStatus.FAILED));
+        window.put("running", count(counts, JobStatus.PENDING) + count(counts, JobStatus.RUNNING));
+        LocalDateTime failedAt = jobService.lastFinishedIfFailed(JobType.BRIEFING);
+        boolean paused = enabled && inWindow && failedAt != null && Duration.between(failedAt, now).toMinutes() < failurePauseMinutes;
+        out.put("pausedAfterFailure", paused);
+        return out;
+    }
+
+    private static long count(Map<JobStatus, Long> counts, JobStatus status) {
+        Long n = counts.get(status);
+        return n == null ? 0L : n.longValue();
+    }
+
+    /** 시간대의 길이. 시작과 끝이 같으면 하루 종일이다. */
+    static Duration windowLength(LocalTime start, LocalTime end) {
+        long minutes = Duration.between(start, end).toMinutes();
+        return Duration.ofMinutes(minutes <= 0 ? minutes + 24 * 60 : minutes);
+    }
+
+    /** now 보다 늦지 않은 가장 최근의 시간대 시작(오늘의 시작 시각이 아직 오지 않았으면 어제의 시작 시각). */
+    static LocalDateTime lastWindowStart(LocalDateTime now, LocalTime start) {
+        LocalDateTime today = LocalDateTime.of(now.toLocalDate(), start);
+        return today.isAfter(now) ? today.minusDays(1) : today;
     }
 
     /** 지금이 시간대 안인가. 시작이 끝보다 늦으면 자정을 넘는 시간대다(21:00 ~ 06:00). 시작은 들어가고 끝은 들어가지 않는다. */

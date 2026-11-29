@@ -55,6 +55,13 @@ public interface AiJobRepository extends JpaRepository<AiJob, Long> {
 
     long countByTypeAndStatus(JobType type, JobStatus status);
 
+    /** 그 종류에서 그 상태들인 작업 수. 한 번에 센다(상태마다 따로 세면 그 사이에 상태가 바뀐 작업을 두 번 센다). */
+    long countByTypeAndStatusIn(JobType type, Collection<JobStatus> statuses);
+
+    /** 그 종류에서 from 이상 to 미만에 접수된 작업의 상태별 건수: [status, 건수]. */
+    @Query("select j.status, count(j) from AiJob j where j.type = :type and j.createdAt >= :from and j.createdAt < :to group by j.status")
+    List<Object[]> countByStatusCreatedBetween(@Param("type") JobType type, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
     /** 그 종류에서 가장 최근에 끝난 작업 하나(성공이든 실패든). */
     Optional<AiJob> findFirstByTypeAndFinishedAtIsNotNullOrderByFinishedAtDescIdDesc(JobType type);
 

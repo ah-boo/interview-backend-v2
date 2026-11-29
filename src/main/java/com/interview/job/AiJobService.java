@@ -43,7 +43,17 @@ public class AiJobService {
     /** 그 종류에서 기다리거나 돌고 있는 작업 수(어느 서버의 것이든). */
     @Transactional(readOnly = true)
     public long activeCount(JobType type) {
-        return jobRepository.countByTypeAndStatus(type, JobStatus.PENDING) + jobRepository.countByTypeAndStatus(type, JobStatus.RUNNING);
+        return jobRepository.countByTypeAndStatusIn(type, java.util.Arrays.asList(JobStatus.PENDING, JobStatus.RUNNING));
+    }
+
+    /** 그 종류에서 from 이상 to 미만에 접수된 작업의 상태별 건수(없는 상태는 들어 있지 않다). */
+    @Transactional(readOnly = true)
+    public Map<JobStatus, Long> countsCreatedBetween(JobType type, java.time.LocalDateTime from, java.time.LocalDateTime to) {
+        Map<JobStatus, Long> out = new java.util.EnumMap<JobStatus, Long>(JobStatus.class);
+        for (Object[] row : jobRepository.countByStatusCreatedBetween(type, from, to)) {
+            out.put((JobStatus) row[0], (Long) row[1]);
+        }
+        return out;
     }
 
     /** 그 종류에서 가장 최근에 끝난 작업이 실패였으면 그 끝난 시각, 아니면 null. */

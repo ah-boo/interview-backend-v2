@@ -22,4 +22,9 @@ class NewGradNightBatch implements NightBatchSource {
     public boolean submitNearest() {
         return applicantService.nearestMissing(true) != null;
     }
+
+    @Override
+    public int pendingCount() {
+        return applicantService.missingCount();
+    }
 }

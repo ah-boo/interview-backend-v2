@@ -263,6 +263,25 @@ public class NewGradApplicantService {
         return best.interviewDate == null ? "" : best.interviewDate;
     }
 
+    /** 저녁 자동 생성이 만들 것의 수: 아직 질문을 만든 적이 없는 지원자 × 면접 종류(nearestMissing 과 같은 기준). */
+    @Transactional(readOnly = true)
+    public int missingCount() {
+        NewGradStore.Snapshot data = store.snapshot();
+        NewGradQuestions.Ctx ctx = questions.context(data);
+        int count = 0;
+        for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
+            if (ctx.candidateByNo.get(s(row, "applicant_no")) == null) {
+                continue;
+            }
+            for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
+                if ("NONE".equals(set.status) && set.generatable() && !set.locked) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
     // ---- 지원자 목록 · 팝업 ----
 
     /** 지원자 한 줄(질문 요약은 뺀 부분). */

@@ -93,6 +93,19 @@ class NewGradNightBatchTest extends ApiTestSupport {
         LocalDateTime dawn = LocalDateTime.of(Times.today(), LocalTime.of(5, 59));
         LocalDateTime morning = LocalDateTime.of(Times.today(), LocalTime.of(6, 0));
 
+        // 시스템 상태에 보이는 모습: 낮에는 방금 끝난 시간대(어제 21:00 ~ 오늘 06:00)를, 밤에는 이번 시간대를 본다
+        JsonNode day = nightBatch.status(LocalDateTime.of(Times.today(), LocalTime.of(12, 0)));
+        assertThat(day.get("inWindow").asBoolean()).isFalse();
+        assertThat(day.get("start").asText()).isEqualTo("21:00");
+        assertThat(day.get("end").asText()).isEqualTo("06:00");
+        assertThat(day.get("parallel").asInt()).isEqualTo(1);
+        assertThat(day.get("pending").asInt()).as("먼저 · 나중 면접 지원자의 면접 종류 둘씩").isGreaterThanOrEqualTo(4);
+        assertThat(day.get("window").get("from").asText()).contains(Times.today().minusDays(1) + "T21:00");
+        assertThat(day.get("window").get("to").asText()).contains(Times.today() + "T06:00");
+        int pendingBefore = day.get("pending").asInt();
+        api(org.springframework.http.HttpMethod.GET, login("E1002"), "/api/v1/admin/night-batch", null).expect(403);
+        assertThat(apiGet(admin, "/api/v1/admin/night-batch").expect(200).json.get("enabled").asBoolean()).as("테스트 설정에서는 꺼 둔다").isFalse();
+
         // 낮과 아침 6시부터는 접수하지 않는다
         awaitIdle();
         assertThat(nightBatch.runOnce(noon)).isZero();
@@ -114,6 +127,7 @@ class NewGradNightBatchTest extends ApiTestSupport {
         }
         assertThat(state(admin, "NB-0001")).isEqualTo("OK");
         assertThat(submitted).isGreaterThanOrEqualTo(2);
+        assertThat(nightBatch.status(night).get("pending").asInt()).as("만든 만큼 남은 것이 준다").isLessThan(pendingBefore);
         for (JsonNode set : applicant(admin, "NB-0002").get("questions")) {
             assertThat(set.get("status").asText()).as("나중 면접인 지원자는 아직 만들기 전").isEqualTo("NONE");
         }

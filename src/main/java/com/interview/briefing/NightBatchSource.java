@@ -15,4 +15,7 @@ public interface NightBatchSource {
 
     /** 위에서 본 것 하나의 만들기를 접수한다. 접수했으면 true. */
     boolean submitNearest();
+
+    /** 아직 만든 적이 없어 저녁 자동 생성이 만들 것의 수(지원자 × 면접 종류). 시스템 상태 화면이 "남은 것"으로 보여 준다. */
+    int pendingCount();
 }

@@ -1361,3 +1361,27 @@ Agent `/health` 응답에 더한 값(4장):
 { "status": "UP", "llm": "fake", "stt": "fake",
   "models": [ { "role": "llm.fast", "impl": "fake", "model": "fake-llm" } ] }
 ```
+
+---
+
+## 14. 시스템 관리 > 시스템 상태의 저녁 자동 생성 (제안. 새 목업 v2 기준, 세 레포 합의 전)
+
+신입의 질문 · 사전 리포트는 저녁에 만든다(2026-11-29). 그 일이 켜져 있는지, 얼마나 만들었고 얼마나 남았는지를 시스템 상태 화면에 보여 준다. 관리자만 쓴다.
+
+| 메서드 | 경로 | 설명 |
+| --- | --- | --- |
+| GET | `/admin/night-batch` | 저녁 자동 생성의 상태 |
+
+```json
+{ "enabled": true, "start": "21:00", "end": "06:00", "parallel": 1, "inWindow": false,
+  "pending": 30, "active": 0, "pausedAfterFailure": false,
+  "window": { "from": "2026-11-28T21:00+09:00", "to": "2026-11-29T06:00+09:00", "succeeded": 120, "failed": 3, "running": 0 } }
+```
+
+- `enabled` · `start` · `end` · `parallel`: 설정값(`app.briefing.night.*`). 시각은 업무 시간대다. `parallel` 은 동시에 만드는 수(1 또는 2).
+- `inWindow`: 지금이 그 시간대 안이고 켜져 있다.
+- `pending`: 아직 만든 적이 없어 저녁 자동 생성이 만들 것의 수(신입의 지원자 × 면접 종류. 면접일이 오늘이거나 지난 것, 만들었다가 실패한 것은 빠진다).
+- `active`: 지금 기다리거나 돌고 있는 사전 리포트 작업 수.
+- `pausedAfterFailure`: 방금 끝난 작업이 실패여서 잠깐 쉬는 중이다(`failure-pause-minutes`).
+- `window`: 가장 최근의 시간대. 지금이 시간대 안이면 이번 시간대(`to` 는 지금), 밖이면 방금 끝난 시간대다. `succeeded` · `failed` · `running` 은 그 시간대에 접수된 사전 리포트 작업의 수다. 저녁 자동 생성이 접수한 것만 따로 세지 않으므로, 그 시간에 화면에서 누른 것과 경력의 것도 들어간다.
+- 예약해 둔 "모두 다시 만들기"는 10장의 `GET /new-grad/questions/regenerate-plan` 으로 읽는다.

@@ -47,6 +47,8 @@ public class InterviewService {
     private final PersonaService personaService;
     private final InterviewPersonas interviewPersonas;
     private final BriefingService briefingService;
+    private final InterviewProperties interviewProps;
+    private final List<ScheduleSource> scheduleSources;
 
     /** 면접 목록. 면접관은 mine 값과 상관없이 자신이 배정된 면접만 본다. ADMIN 은 mine=true 일 때만 좁힌다. */
     public PageResponse<InterviewDto> list(final boolean mine, final LocalDate date, final InterviewStatus status,
@@ -192,7 +194,13 @@ public class InterviewService {
             interview.setDurationMinutes(request.getDurationMinutes());
         }
         if (request.getScheduledAt() != null) {
-            interview.setScheduledAt(Times.toLocal(request.getScheduledAt()));
+            java.time.LocalDateTime next = Times.toLocal(request.getScheduledAt());
+            // 신입 파일 · 경력 가져오기로 만든 면접은 화면이 날짜를 올린 줄에서 읽는다. 여기서 바꾸면 화면과 어긋나므로 막는다(같은 값은 지나간다)
+            if (!next.equals(interview.getScheduledAt()) && !interviewProps.isRescheduleFromFile() && scheduleFromFile(interview.getId())) {
+                throw ApiException.conflict("INTERVIEW_SCHEDULE_FROM_FILE",
+                        "파일이나 가져오기로 만든 면접의 일정은 여기서 바꿀 수 없습니다. 일정 파일을 다시 올리거나 지원자 정보를 다시 가져오세요.");
+            }
+            interview.setScheduledAt(next);
             if (interview.getStatus() == InterviewStatus.WAITING && request.getStatus() == null) {
                 interview.setStatus(InterviewStatus.SCHEDULED);
             }
@@ -201,6 +209,15 @@ public class InterviewService {
             interview.setStatus(request.getStatus());
         }
         return assembler.toDto(interview);
+    }
+
+    private boolean scheduleFromFile(Long interviewId) {
+        for (ScheduleSource source : scheduleSources) {
+            if (source.owns(interviewId)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 수동 지정: 기존 배정을 모두 지우고 주어진 면접관으로 바꾼다(matchedBy = MANUAL). */

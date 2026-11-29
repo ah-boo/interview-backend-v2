@@ -84,6 +84,7 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 | 설정 | 기본값 | 뜻 |
 | --- | --- | --- |
 | `app.live.new-grad-enabled` | `false` | 신입 면접에서 실시간 기능(녹음, 전사, 꼬리질문 제안, 면접 뒤 AI 평가와 보고서)을 쓰는가. Interview 응답의 `liveEnabled` |
+| `app.interview.reschedule-from-file` | `false` | 신입 파일 · 경력 가져오기로 만든 면접의 일정을 `PATCH /interviews/{id}` 로 바꿔도 되는가. 기본은 막는다(409 `INTERVIEW_SCHEDULE_FROM_FILE`): 화면이 날짜를 올린 줄에서 읽어 어긋나기 때문이다. 환경변수 `INTERVIEW_RESCHEDULE_FROM_FILE` |
 | `app.live.experienced-enabled` | `true` | 경력 면접에서 실시간 기능을 쓰는가 |
 | `app.evaluation.ai-visible-to` | `ADMIN` | AI 참고 평가(`GET /interviews/{id}/ai-evaluation`)를 볼 수 있는 사람. `ADMIN` 이면 면접관은 403, `ALL` 이면 그 면접에 배정된 면접관도 |
 | `app.matching.new-grad-plan`, `app.matching.experienced-plan` | `[JOB, PERSONALITY]` | 자동 매칭이 면접 없는 면접자에게 만들어 주는 면접(1차, 2차 순) |

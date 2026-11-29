@@ -74,6 +74,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `briefing.BriefingLimits` | `newgrad.NewGradBriefingLimits` · `experienced.ExperiencedBriefingLimits`(신입 파일 · 경력 가져오기로 만든 면접은 에이전트의 질문 생성 설정을 쓴다). 값을 주는 구현이 없는 면접은 `app.briefing.*` | 구현이 맡는 면접인지로 정한다 |
 | `experienced.ExperiencedSource` | `FakeExperiencedSource`(지어낸 견본). 고객 채용 시스템 연동은 아직 없다 | `app.experienced.source=fake` |
 | `mail.MailSender` | `LogMailSender`(보내지 않고 로그만), `KnoxMailSender`(사내 메일. 자리만 있다. 사내에서 채운다 → `docs/mail.md`) | `app.mail.mode=off\|log\|knox`(기본 off: 보내지 않는다) |
+| `interview.ScheduleSource` | `experienced.ExperiencedScheduleSource` · `newgrad.NewGradScheduleSource`(이 면접의 일정이 올린 줄에서 오는가). 구현이 여럿이면 하나라도 맡으면 "파일에서 온 면접"이다 | 그런 면접의 일정을 바꾸게 할지는 `app.interview.reschedule-from-file=false\|true` |
 | `experienced.AttachmentExtractor` | `FakeAttachmentExtractor`(견본의 글을 그대로 준다). 실제 추출기(텍스트 추출 · OCR)는 아직 없다 | `app.experienced.extractor=fake` |
 
 새 구현을 붙일 때는 기존 구현을 고치지 말고 **새 클래스 + 설정값**으로 한다.

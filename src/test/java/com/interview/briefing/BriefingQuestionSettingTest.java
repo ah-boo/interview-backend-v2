@@ -115,6 +115,25 @@ class BriefingQuestionSettingTest extends ApiTestSupport {
         assertThat(off).isPositive();
     }
 
+    /** 질문만 다시 만들 때는 저장된 요약을 실어 보낸다: Agent 가 요약을 새로 만들지 않는다(2026-11-29 검토 23번). */
+    @Test
+    void questionsOnlyRequestCarriesTheStoredSummary() {
+        Long interviewId = null;
+        for (Interview i : interviewRepository.findAll()) {
+            if (briefingService.summaryOf(i.getId()) != null) {
+                interviewId = i.getId();
+                break;
+            }
+        }
+        Assumptions.assumeTrue(interviewId != null, "요약이 있는 면접이 있을 때만 본다");
+        AgentDtos.BriefingRequest questionsOnly = briefingService.prepare(interviewId, BriefingTarget.QUESTIONS).getRequest();
+        assertThat(questionsOnly.getParts()).containsExactly("QUESTIONS");
+        assertThat(questionsOnly.getSummary()).isEqualTo(briefingService.summaryOf(interviewId));
+        // 요약과 질문을 모두 만들 때, 요약만 만들 때는 싣지 않는다
+        assertThat(briefingService.prepare(interviewId, BriefingTarget.ALL).getRequest().getSummary()).isNull();
+        assertThat(briefingService.prepare(interviewId, BriefingTarget.SUMMARY).getRequest().getSummary()).isNull();
+    }
+
     private AgentDtos.QuestionSettingPart sent(Long interviewId) {
         return briefingService.buildRequest(interviewId).getQuestionSetting();
     }

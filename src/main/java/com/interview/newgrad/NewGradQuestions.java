@@ -3,12 +3,15 @@ package com.interview.newgrad;
 import static com.interview.newgrad.NewGradStore.s;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -67,22 +70,36 @@ class NewGradQuestions {
         private final Map<String, List<AgentConfigDtos.AgentDto>> kindsByType = new HashMap<String, List<AgentConfigDtos.AgentDto>>();
         private List<AgentConfigDtos.AgentDto> allKinds;
         final String today = Times.today().toString();
+        /** 읽어 둔 지원자(접수번호). null 이면 전부. */
+        private final Set<String> scope;
 
-        Ctx(NewGradStore.Snapshot data) {
+        /** applicantNos: 읽을 지원자. null 이면 채용 전체(목록 · 내려받기 · 한꺼번에 만들기), 있으면 그 지원자의 면접자 · 면접 · 브리핑 · 질문 수 · 기록만 읽는다. */
+        Ctx(NewGradStore.Snapshot data, Collection<String> applicantNos) {
             this.data = data;
-            this.candidateByNo = candidates.byApplicantNo();
+            this.scope = applicantNos == null ? null : new HashSet<String>(applicantNos);
+            this.candidateByNo = scope == null ? candidates.byApplicantNo() : candidates.byApplicantNo(scope);
             List<Long> ids = new ArrayList<Long>();
-            Recruitment r = candidates.recruitment(false);
-            if (r != null) {
-                for (Interview i : interviewService.listOfRecruitment(r.getId())) {
-                    List<Interview> list = interviewsByCandidate.get(i.getCandidateId());
-                    if (list == null) {
-                        list = new ArrayList<Interview>();
-                        interviewsByCandidate.put(i.getCandidateId(), list);
-                    }
-                    list.add(i);
-                    ids.add(i.getId());
+            List<Interview> interviews = new ArrayList<Interview>();
+            if (scope == null) {
+                Recruitment r = candidates.recruitment(false);
+                if (r != null) {
+                    interviews = interviewService.listOfRecruitment(r.getId());
                 }
+            } else {
+                List<Long> candidateIds = new ArrayList<Long>();
+                for (Candidate c : candidateByNo.values()) {
+                    candidateIds.add(c.getId());
+                }
+                interviews = interviewService.listOfCandidates(candidateIds);
+            }
+            for (Interview i : interviews) {
+                List<Interview> list = interviewsByCandidate.get(i.getCandidateId());
+                if (list == null) {
+                    list = new ArrayList<Interview>();
+                    interviewsByCandidate.put(i.getCandidateId(), list);
+                }
+                list.add(i);
+                ids.add(i.getId());
             }
             for (Briefing b : briefingService.findByInterviewIds(ids)) {
                 briefings.put(b.getInterviewId(), b);
@@ -169,6 +186,10 @@ class NewGradQuestions {
                 set.reason = "맞는 면접 종류가 없습니다(면접 종류 코드 " + a.getInterviewType()
                         + "). 지금은 코드가 JOB · PERSONALITY 인 면접 종류만 질문을 만들 수 있습니다.";
                 return set;
+            }
+            if (scope != null && !scope.contains(applicantNo)) {
+                // 읽어 두지 않은 지원자를 "만들기 전"으로 잘못 보여 주지 않게 막는다
+                throw new IllegalStateException("이 지원자는 읽어 두지 않았습니다: " + applicantNo);
             }
             set.interview = interview(candidateByNo.get(applicantNo), set.type);
             Briefing b = set.interview == null ? null : briefings.get(set.interview.getId());
@@ -264,8 +285,14 @@ class NewGradQuestions {
         }
     }
 
+    /** 채용 전체를 읽는다(목록 · 내려받기 · 한꺼번에 만들기). */
     Ctx context(NewGradStore.Snapshot data) {
-        return new Ctx(data);
+        return new Ctx(data, null);
+    }
+
+    /** 그 지원자들의 것만 읽는다(지원자 한 명의 팝업 · 다시 만들기). 다른 지원자의 setsOf 는 부를 수 없다. */
+    Ctx context(NewGradStore.Snapshot data, Collection<String> applicantNos) {
+        return new Ctx(data, applicantNos);
     }
 
     static InterviewType interviewType(String code) {

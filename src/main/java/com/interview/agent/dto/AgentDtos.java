@@ -60,6 +60,9 @@ public final class AgentDtos {
         /** 이번에 필요한 부분(선택): "SUMMARY", "QUESTIONS". 없으면 둘 다. 하나만 다시 만들 때 보낸다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private List<String> parts;
+        /** 저장된 요약(선택). 질문만 만들 때(parts = ["QUESTIONS"]) 싣는다: Agent 는 요약을 새로 만들지 않고 이것을 참고한다. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private JsonNode summary;
         /** 그 면접에 맞는 에이전트의 질문 유형과 금지 질문(선택). 맞는 에이전트가 없거나 보낼 것이 없으면 보내지 않는다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private QuestionSettingPart questionSetting;

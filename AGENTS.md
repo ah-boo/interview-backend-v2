@@ -88,7 +88,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 7. 문서를 고친다(`docs/` 의 해당 파일, 필요하면 이 파일).
 8. `./gradlew build` 가 통과하는지 확인한다.
 
-자세한 절차는 `.opencode/skills/` 에 있다: `add-api-endpoint`, `add-entity-and-migration`, `change-api-contract`, `add-candidate-source`, `port-legacy-feature`.
+자세한 절차는 `.opencode/skills/` 에 있다: `add-api-endpoint`, `add-entity-and-migration`, `change-api-contract`, `add-candidate-source`, `port-legacy-feature`. 하려는 일에 맞는 것을 모르겠으면 `dsinterview-skills` 를 본다.
 
 ## 6. API 변경 절차
 

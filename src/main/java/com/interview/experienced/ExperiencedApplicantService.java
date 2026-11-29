@@ -3,6 +3,7 @@ package com.interview.experienced;
 import static com.interview.experienced.ExpStore.s;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -209,7 +210,7 @@ public class ExperiencedApplicantService {
     @Transactional(readOnly = true)
     public ObjectNode detail(String applicantId) {
         ExpStore.Snapshot data = store.snapshot();
-        return detail(data, questions.context(data), requireApplicant(data, applicantId));
+        return detail(data, questions.context(data, Collections.singletonList(applicantId)), requireApplicant(data, applicantId));
     }
 
     private ObjectNode detail(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, ObjectNode row) {
@@ -234,7 +235,7 @@ public class ExperiencedApplicantService {
                 regeneratedBy = set.regeneratedBy;
             }
         }
-        ArrayNode files = attachments.filesOf(data, attachments.all(), id);
+        ArrayNode files = attachments.filesOf(data, attachments.of(id), id);
         Set<Integer> failed = new HashSet<Integer>();
         for (JsonNode f : files) {
             if ("FAILED".equals(f.path("status").asText())) {
@@ -270,7 +271,8 @@ public class ExperiencedApplicantService {
     public ObjectNode regenerate(String applicantId, JsonNode body, CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
         ObjectNode row = requireApplicant(data, applicantId);
-        ExpQuestions.Ctx ctx = questions.context(data);
+        // 이 지원자의 것만 읽는다(채용 전체를 읽지 않는다)
+        ExpQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantId));
         Candidate candidate = candidateOf(ctx, data, applicantId);
         String interviewType = body == null ? "" : body.path("interviewType").asText("").trim();
         List<ExpQuestions.QSet> sets = ctx.setsOf(row);
@@ -308,7 +310,7 @@ public class ExperiencedApplicantService {
         }
         // 접수한 뒤의 모습(만드는 중)을 돌려준다
         ExpStore.Snapshot after = store.snapshot();
-        return detail(after, questions.context(after), requireApplicant(after, applicantId));
+        return detail(after, questions.context(after, Collections.singletonList(applicantId)), requireApplicant(after, applicantId));
     }
 
     /** 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets } */
@@ -368,7 +370,7 @@ public class ExperiencedApplicantService {
         if (data.closed(applicantId)) {
             throw ApiException.conflict("APPLICANT_CLOSED", "면접일이 지난 지원자의 정보는 고칠 수 없습니다.");
         }
-        Map<String, ExpAttachment> records = attachments.all();
+        Map<String, ExpAttachment> records = attachments.of(applicantId);
         ArrayNode files = attachments.filesOf(data, records, applicantId);
         int seq = body == null ? 0 : body.path("seq").asInt(0);
         if (seq > 0) {
@@ -394,7 +396,7 @@ public class ExperiencedApplicantService {
                 attachments.start(records, applicantId, Integer.parseInt(t[0]), t[1], user.getName(), true);
             }
         }
-        return detail(data, questions.context(data), row);
+        return detail(data, questions.context(data, Collections.singletonList(applicantId)), row);
     }
 
     /** 확인이 필요한 첨부파일 모두를 다시 추출한다. 응답 { applicants, files } */

@@ -96,6 +96,24 @@ public class InterviewService {
         return interviewRepository.findByRecruitmentIdOrderByCandidateIdAscSeqAsc(recruitmentId);
     }
 
+    /** 그 면접자들의 면접 전부(면접자, 차수 순). 지원자 한 명만 볼 때 채용 전체를 읽지 않으려고 쓴다. */
+    public List<Interview> listOfCandidates(java.util.Collection<Long> candidateIds) {
+        List<Interview> result = new java.util.ArrayList<Interview>();
+        for (List<Long> chunk : com.interview.common.Chunks.of(candidateIds)) {
+            result.addAll(interviewRepository.findByCandidateIdInOrderByCandidateIdAscSeqAsc(chunk));
+        }
+        return result;
+    }
+
+    /** 그 id 들의 면접(없는 id 는 빠진다). */
+    public List<Interview> findByIds(java.util.Collection<Long> ids) {
+        List<Interview> result = new java.util.ArrayList<Interview>();
+        for (List<Long> chunk : com.interview.common.Chunks.of(ids)) {
+            result.addAll(interviewRepository.findAllById(chunk));
+        }
+        return result;
+    }
+
     /** 한 면접자의 면접 전부(차수 순). */
     public List<Interview> listOfCandidate(Long candidateId) {
         return interviewRepository.findByCandidateIdOrderBySeqAsc(candidateId);

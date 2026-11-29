@@ -5,6 +5,7 @@ import static com.interview.experienced.ExpStore.s;
 import static com.interview.experienced.ExpStore.ym;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -68,6 +69,18 @@ class ExpCandidates {
         Recruitment r = recruitment(false);
         if (r != null) {
             for (Candidate c : candidateService.listOfRecruitment(r.getId())) {
+                map.put(c.getApplicantNo(), c);
+            }
+        }
+        return map;
+    }
+
+    /** 지원자 ID → 면접자(그 지원자 ID들만). 지원자 한 명만 볼 때 쓴다. */
+    Map<String, Candidate> byApplicantId(Collection<String> applicantIds) {
+        Map<String, Candidate> map = new HashMap<String, Candidate>();
+        Recruitment r = recruitment(false);
+        if (r != null) {
+            for (Candidate c : candidateService.listOfRecruitment(r.getId(), applicantIds)) {
                 map.put(c.getApplicantNo(), c);
             }
         }

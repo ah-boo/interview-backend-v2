@@ -130,6 +130,15 @@ class ExpAttachments {
         return map;
     }
 
+    /** 그 지원자의 추출 결과만: "지원자 ID:순번" → 기록. 지원자 한 명만 볼 때 쓴다. */
+    Map<String, ExpAttachment> of(String applicantId) {
+        Map<String, ExpAttachment> map = new HashMap<String, ExpAttachment>();
+        for (ExpAttachment a : repository.findByApplicantId(applicantId)) {
+            map.put(key(a.getApplicantId(), a.getSeq()), a);
+        }
+        return map;
+    }
+
     void delete(ExpAttachment a) {
         repository.delete(a);
     }

@@ -47,6 +47,15 @@ public class CandidateService {
         return candidateRepository.findByRecruitmentIdOrderByApplicantNoAsc(recruitmentId);
     }
 
+    /** 한 채용의 면접자 가운데 그 수험번호들의 면접자(수험번호 순). 지원자 한 명만 볼 때 채용 전체를 읽지 않으려고 쓴다. */
+    public List<Candidate> listOfRecruitment(Long recruitmentId, java.util.Collection<String> applicantNos) {
+        List<Candidate> result = new java.util.ArrayList<Candidate>();
+        for (List<String> chunk : com.interview.common.Chunks.of(applicantNos)) {
+            result.addAll(candidateRepository.findByRecruitmentIdAndApplicantNoInOrderByApplicantNoAsc(recruitmentId, chunk));
+        }
+        return result;
+    }
+
     /**
      * 다른 입력 경로(신입 지원자 파일)가 만든 면접자를 저장한다. 블라인드 항목의 값은 부르는 쪽이 이미 버린 상태여야 한다.
      * 직무 코드가 채용에 등록돼 있는지는 보지 않는다(엑셀 업로드의 검증은 candidate.imports 가 한다).

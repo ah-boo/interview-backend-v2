@@ -104,10 +104,19 @@ public class ExperiencedMyService {
         return null;
     }
 
+    /** 그 면접만 읽은 것(일정 전체와 채용 전체를 읽지 않는다). 일정에 없는 면접이면 404. */
+    private ExperiencedScheduleService.One myOne(ExpStore.Snapshot data, String id) {
+        ExperiencedScheduleService.One one = scheduleService.one(data, id);
+        if (one == null) {
+            throw ApiException.notFound("MY_INTERVIEW_NOT_FOUND", "내가 면접위원인 면접이 아닙니다.");
+        }
+        return one;
+    }
+
     /** 내가 면접위원인 면접의 일정 줄. 아니면 404. */
-    private ExpSchedule.Row myRow(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, String id, CurrentUser user) {
-        for (ExpSchedule.Row row : schedule.rows(data, ctx)) {
-            if (row.interview != null && String.valueOf(row.interview.getId()).equals(id) && mine(row, user)) {
+    private static ExpSchedule.Row myRow(ExperiencedScheduleService.One one, CurrentUser user) {
+        for (ExpSchedule.Row row : one.rows) {
+            if (row.interview != null && mine(row, user)) {
                 return row;
             }
         }
@@ -117,8 +126,8 @@ public class ExperiencedMyService {
     /** 면접 하나: 일정 줄 + agent, brief, myPersona, defaultPersona, regen, durationMinutes, followUp, myMemo, regenLocked, questions, questionNote, report, myMail */
     public ObjectNode interview(String id, CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
-        ExpQuestions.Ctx ctx = questions.context(data);
-        return view(data, ctx, myRow(data, ctx, id, user), user);
+        ExperiencedScheduleService.One one = myOne(data, id);
+        return view(data, one.ctx, myRow(one, user), user);
     }
 
     private ObjectNode view(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, ExpSchedule.Row row, CurrentUser user) {
@@ -139,7 +148,7 @@ public class ExperiencedMyService {
             }
         }
         Set<Integer> failed = new HashSet<Integer>();
-        for (JsonNode f : attachments.filesOf(data, attachments.all(), applicantId)) {
+        for (JsonNode f : attachments.filesOf(data, attachments.of(applicantId), applicantId)) {
             if ("FAILED".equals(f.path("status").asText())) {
                 failed.add(Integer.valueOf(f.path("seq").asInt()));
             }
@@ -192,7 +201,7 @@ public class ExperiencedMyService {
 
         // 끝난 면접에만: AI 리포트와 내게 보내는 메일의 상태
         if ("DONE".equals(row.status)) {
-            ExperiencedScheduleService.Work w = workOf(scheduleService.ended(data), interview.getId());
+            ExperiencedScheduleService.Work w = scheduleService.workOf(row);
             if (w == null) {
                 out.putNull("report");
             } else {
@@ -229,8 +238,9 @@ public class ExperiencedMyService {
     /** 그 면접의 질문을 나만 다시 만든다. body: { personaId, reasons[], note } */
     public ObjectNode regenerate(String id, JsonNode body, CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
-        ExpQuestions.Ctx ctx = questions.context(data);
-        ExpSchedule.Row row = myRow(data, ctx, id, user);
+        ExperiencedScheduleService.One one = myOne(data, id);
+        ExpQuestions.Ctx ctx = one.ctx;
+        ExpSchedule.Row row = myRow(one, user);
         if (!"SCHEDULED".equals(row.status)) {
             throw ApiException.conflict("REGEN_LOCKED", "면접이 시작된 뒤에는 질문을 다시 만들 수 없습니다.");
         }
@@ -245,8 +255,9 @@ public class ExperiencedMyService {
     /** 다시 만든 것을 버리고 처음 질문으로 돌아간다. */
     public ObjectNode reset(String id, CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
-        ExpQuestions.Ctx ctx = questions.context(data);
-        ExpSchedule.Row row = myRow(data, ctx, id, user);
+        ExperiencedScheduleService.One one = myOne(data, id);
+        ExpQuestions.Ctx ctx = one.ctx;
+        ExpSchedule.Row row = myRow(one, user);
         if (!"SCHEDULED".equals(row.status)) {
             throw ApiException.conflict("REGEN_LOCKED", "면접이 시작된 뒤에는 질문을 바꿀 수 없습니다.");
         }

@@ -96,3 +96,19 @@ java -jar build/libs/interview-backend-0.1.0.jar
 
   매번 쓰기 싫으면 `~/.gradle/gradle.properties` 에 `mavenRepoUrl=...` 을 적는다. Gradle 플러그인(Spring Boot 플러그인)도 미러에서 받게 하려면 `settings.gradle` 맨 위에 `pluginManagement { repositories { maven { url '...' } } }` 를 더한다.
 - 미러가 없으면 반입 전에 `~/.gradle/caches` 를 통째로 가져가고 `./gradlew build --offline` 으로 빌드한다.
+
+## 7. 사내에서 정할 설정 (2026-11-29에 더한 것)
+
+| 설정 | 기본 | 뜻 |
+| --- | --- | --- |
+| `app.evaluation.criteria-location`(`EVAL_CRITERIA_LOCATION`) | `classpath:eval-criteria.yml` | 평가 항목의 처음 값이 든 파일. 평가 항목 표가 비어 있을 때 한 번 넣는다. 들어 있는 값은 견본이니 처음 띄우기 전에 현업의 것으로 바꾼다(`file:/경로/eval-criteria.yml`) |
+| `app.briefing.night.enabled` · `start` · `end` | `true` · `21:00` · `06:00` | 저녁 자동 생성: 이 시간대에 아직 만든 적이 없는 신입의 질문 · 사전 리포트를 면접일이 가까운 것부터 만든다 |
+| `app.briefing.night.parallel` | `1` | 동시에 만드는 수(1 또는 2). Agent 가 쓰는 LLM 키의 수에 맞춘다 |
+| `app.briefing.night.poll-millis` · `failure-pause-minutes` | `15000` · `10` | 앞의 것이 끝났는지 보는 간격, 실패한 뒤 쉬는 시간 |
+| `app.new-grad.regen-plan.enabled` · `poll-millis` | `true` · `5000` | 신입의 "모두 다시 만들기"를 차례로 접수하는 일(지금 바로 · 시각을 정해) |
+| `app.experienced.generate-on-sync` | `true` | 경력은 지원자 정보를 가져올 때 바로 만든다 |
+| `app.new-grad.generate-on-upload` | `false` | 신입은 올릴 때 만들지 않는다(저녁 자동 생성이 만든다) |
+
+- 저녁 자동 생성과 예약의 상태는 시스템 관리 > 시스템 상태에서 본다(`GET /api/v1/admin/night-batch`).
+- 2026-11-29에 표 `IV_NG_REGEN_PLAN`(시퀀스 `IV_NG_REGEN_PLAN_SEQ`)이 늘었다. `db/oracle/schema.sql` 에 들어 있다.
+- 서버가 두 대면 저녁 자동 생성과 예약을 두 대가 각각 본다. 동시 수는 DB 를 보고 세지만 같은 순간에 보면 그 수를 넘겨 접수할 수 있다.

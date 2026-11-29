@@ -221,6 +221,10 @@ public class BriefingService {
         if (target != BriefingTarget.ALL) {
             request.setParts(java.util.Collections.singletonList(target.name()));
         }
+        if (target == BriefingTarget.QUESTIONS) {
+            // 질문만 다시 만든다: Agent 가 요약을 새로 만들지 않게 저장된 요약을 싣는다(2026-11-29 검토 23번)
+            request.setSummary(summaryOf(interviewId));
+        }
         return new Prepared(request, ctx.getPersona() == null ? null : ctx.getPersona().getId());
     }
 

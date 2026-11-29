@@ -3,12 +3,15 @@ package com.interview.experienced;
 import static com.interview.experienced.ExpStore.s;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -70,16 +73,47 @@ class ExpQuestions {
         private final Map<String, List<AgentConfigDtos.AgentDto>> kindsByType = new HashMap<String, List<AgentConfigDtos.AgentDto>>();
         private List<AgentConfigDtos.AgentDto> experienced;
         final String today = Times.today().toString();
+        /** 읽어 둔 지원자(지원자 ID). null 이면 전부. */
+        private final Set<String> scope;
 
-        Ctx(ExpStore.Snapshot data) {
+        /**
+         * applicantIds: 읽을 지원자. null 이면 채용 전체(목록 · 일정 · 가져오기 · 한꺼번에 만들기),
+         * 있으면 그 지원자의 면접자 · 면접 · 브리핑 · 질문 수 · 기록만 읽는다.
+         * interviewIds: 그 지원자의 면접이 아니어도 함께 읽을 면접(면접 하나를 볼 때 그 면접. 채용 전체를 읽을 때처럼 이 채용의 면접만 넣는다).
+         */
+        Ctx(ExpStore.Snapshot data, Collection<String> applicantIds, Collection<Long> interviewIds) {
             this.data = data;
-            this.candidateById = candidates.byApplicantId();
+            this.scope = applicantIds == null ? null : new HashSet<String>(applicantIds);
+            this.candidateById = scope == null ? candidates.byApplicantId() : candidates.byApplicantId(scope);
             List<Long> ids = new ArrayList<Long>();
             Recruitment r = candidates.recruitment(false);
-            if (r != null) {
-                for (Interview i : interviewService.listOfRecruitment(r.getId())) {
+            if (scope == null) {
+                if (r != null) {
+                    for (Interview i : interviewService.listOfRecruitment(r.getId())) {
+                        addInterview(i);
+                        ids.add(i.getId());
+                    }
+                }
+            } else {
+                List<Long> candidateIds = new ArrayList<Long>();
+                for (Candidate c : candidateById.values()) {
+                    candidateIds.add(c.getId());
+                }
+                for (Interview i : interviewService.listOfCandidates(candidateIds)) {
                     addInterview(i);
                     ids.add(i.getId());
+                }
+                List<Long> more = new ArrayList<Long>();
+                for (Long id : interviewIds) {
+                    if (!interviewById.containsKey(id)) {
+                        more.add(id);
+                    }
+                }
+                for (Interview i : interviewService.findByIds(more)) {
+                    if (r != null && r.getId().equals(i.getRecruitmentId())) {
+                        addInterview(i);
+                        ids.add(i.getId());
+                    }
                 }
             }
             for (Briefing b : briefingService.findByInterviewIds(ids)) {
@@ -91,6 +125,11 @@ class ExpQuestions {
                     records.put(q.getInterviewId(), q);
                 }
             }
+        }
+
+        /** 채용 전체를 읽은 것인가. 일정 전체의 줄을 만들 때는 전체를 읽은 것이어야 한다. */
+        boolean all() {
+            return scope == null;
         }
 
         void addInterview(Interview i) {
@@ -185,6 +224,10 @@ class ExpQuestions {
             set.target = a.getMaxQuestions();
             set.maxFollowUps = a.getMaxFollowUps();
             set.type = interviewType(a.getInterviewType());
+            if (scope != null && !scope.contains(applicantId)) {
+                // 읽어 두지 않은 지원자를 "만들기 전"으로 잘못 보여 주지 않게 막는다
+                throw new IllegalStateException("이 지원자는 읽어 두지 않았습니다: " + applicantId);
+            }
             boolean closed = data.closed(applicantId);
             ObjectNode schedule = data.interviewRow(applicantId, a.getInterviewType());
             set.interview = set.type == null ? null : interview(candidateById.get(applicantId), set.type);
@@ -296,8 +339,19 @@ class ExpQuestions {
         }
     }
 
+    /** 채용 전체를 읽는다(목록 · 일정 · 가져오기 · 한꺼번에 만들기). */
     Ctx context(ExpStore.Snapshot data) {
-        return new Ctx(data);
+        return new Ctx(data, null, Collections.<Long>emptyList());
+    }
+
+    /** 그 지원자들의 것만 읽는다(지원자 한 명의 팝업 · 다시 만들기). 다른 지원자의 setsOf 는 부를 수 없다. */
+    Ctx context(ExpStore.Snapshot data, Collection<String> applicantIds) {
+        return new Ctx(data, applicantIds, Collections.<Long>emptyList());
+    }
+
+    /** 그 지원자들의 것과 그 면접들만 읽는다(면접 하나를 볼 때). */
+    Ctx context(ExpStore.Snapshot data, Collection<String> applicantIds, Collection<Long> interviewIds) {
+        return new Ctx(data, applicantIds, interviewIds);
     }
 
     static InterviewType interviewType(String code) {

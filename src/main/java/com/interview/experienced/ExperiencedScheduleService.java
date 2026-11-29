@@ -158,14 +158,47 @@ public class ExperiencedScheduleService {
         String state;
     }
 
+    /** 면접 하나만 읽은 것: 그 면접의 일정 줄(보통 하나)과, 그 지원자 · 그 면접만 읽어 둔 것. */
+    static final class One {
+        ExpQuestions.Ctx ctx;
+        List<ExpSchedule.Row> rows;
+    }
+
+    /** 우리 면접의 id 로 그 면접만 읽는다(일정 전체와 채용 전체를 읽지 않는다). 일정에 없는 면접이면 null. */
+    One one(ExpStore.Snapshot data, String interviewId) {
+        ExpSchedule.Found found = schedule.find(data, interviewId);
+        if (found == null) {
+            return null;
+        }
+        One one = new One();
+        one.ctx = questions.context(data, found.applicantIds(), Collections.singletonList(found.link.getInterviewId()));
+        one.rows = schedule.rows(data, one.ctx, found);
+        return one;
+    }
+
     List<Work> ended(ExpStore.Snapshot data) {
         List<ExpSchedule.Row> done = new ArrayList<ExpSchedule.Row>();
-        List<Long> ids = new ArrayList<Long>();
         for (ExpSchedule.Row r : schedule.rows(data, questions.context(data))) {
             if ("DONE".equals(r.status) && r.interview != null) {
                 done.add(r);
-                ids.add(r.interview.getId());
             }
+        }
+        return works(done);
+    }
+
+    /** 끝난 면접 한 건의 리포트 · 메일 상태(그 면접의 것만 읽는다). 끝난 면접이 아니면 null. */
+    Work workOf(ExpSchedule.Row row) {
+        if (!"DONE".equals(row.status) || row.interview == null) {
+            return null;
+        }
+        return works(Collections.singletonList(row)).get(0);
+    }
+
+    /** 끝난 면접의 줄마다 리포트 · 메일 상태를 붙인다(끝난 때가 늦은 것 먼저). */
+    private List<Work> works(List<ExpSchedule.Row> done) {
+        List<Long> ids = new ArrayList<Long>();
+        for (ExpSchedule.Row r : done) {
+            ids.add(r.interview.getId());
         }
         Map<Long, JobDto> reports = new HashMap<Long, JobDto>();
         for (JobDto j : jobService.latestPerInterview(ids, JobType.REPORT)) {
@@ -334,10 +367,15 @@ public class ExperiencedScheduleService {
     @Transactional(readOnly = true)
     public ObjectNode report(String interviewId) {
         ExpStore.Snapshot data = store.snapshot();
+        // 이 면접의 것만 읽는다(끝난 면접 전체를 읽지 않는다)
+        One one = one(data, interviewId);
         Work found = null;
-        for (Work w : ended(data)) {
-            if (String.valueOf(w.row.interview.getId()).equals(interviewId)) {
-                found = w;
+        if (one != null) {
+            for (ExpSchedule.Row r : one.rows) {
+                Work w = workOf(r);
+                if (w != null) {
+                    found = w;
+                }
             }
         }
         if (found == null) {

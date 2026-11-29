@@ -47,7 +47,68 @@ class ExpSchedule {
         ObjectNode view;
     }
 
+    /** 면접 하나의 일정을 찾은 것: 우리 면접과 잇는 줄(link)과 가져온 일정의 줄(보통 하나). */
+    static final class Found {
+        ExpInterviewLink link;
+        List<ObjectNode> sources = new ArrayList<ObjectNode>();
+
+        /** 그 줄들의 지원자 ID(보통 하나). */
+        List<String> applicantIds() {
+            List<String> ids = new ArrayList<String>();
+            for (ObjectNode src : sources) {
+                if (!ids.contains(s(src, "applicant_id"))) {
+                    ids.add(s(src, "applicant_id"));
+                }
+            }
+            return ids;
+        }
+    }
+
+    /**
+     * 우리 면접(IV_INTERVIEW)의 id 로 그 면접의 일정을 찾는다. 면접 하나만 볼 때 일정 전체를 잇지 않으려고 쓴다. 없으면 null.
+     * interviewId 는 화면이 준 글자 그대로다(숫자가 아니면 없는 것이다).
+     */
+    Found find(ExpStore.Snapshot data, String interviewId) {
+        Long id;
+        try {
+            id = Long.valueOf(interviewId);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if (!String.valueOf(id).equals(interviewId)) {
+            return null;
+        }
+        ExpInterviewLink link = linkRepository.findByInterviewId(id).orElse(null);
+        if (link == null) {
+            return null;
+        }
+        Found found = new Found();
+        found.link = link;
+        for (ObjectNode src : data.rows(ExpKinds.INTERVIEW)) {
+            if (link.getSourceInterviewId().equals(s(src, "interview_id"))) {
+                found.sources.add(src);
+            }
+        }
+        return found.sources.isEmpty() ? null : found;
+    }
+
+    /** 찾은 면접 하나의 줄({@link #rows} 의 그 줄과 같다). ctx 는 그 지원자와 그 면접을 읽어 둔 것이어야 한다. */
+    List<Row> rows(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, Found found) {
+        Map<Long, Room> rooms = new HashMap<Long, Room>();
+        for (Room room : roomService.findByInterviewIds(java.util.Collections.singletonList(found.link.getInterviewId()))) {
+            rooms.put(room.getInterviewId(), room);
+        }
+        List<Row> out = new ArrayList<Row>();
+        for (ObjectNode src : found.sources) {
+            out.add(row(data, ctx, src, found.link, rooms));
+        }
+        return out;
+    }
+
     List<Row> rows(ExpStore.Snapshot data, ExpQuestions.Ctx ctx) {
+        if (!ctx.all()) {
+            throw new IllegalStateException("일정 전체의 줄은 채용 전체를 읽은 것으로 만든다.");
+        }
         Map<String, ExpInterviewLink> links = new HashMap<String, ExpInterviewLink>();
         List<Long> interviewIds = new ArrayList<Long>();
         for (ExpInterviewLink l : linkRepository.findAll()) {
@@ -60,20 +121,24 @@ class ExpSchedule {
         }
         List<Row> out = new ArrayList<Row>();
         for (ObjectNode src : data.rows(ExpKinds.INTERVIEW)) {
-            Row row = new Row();
-            row.source = src;
-            row.link = links.get(s(src, "interview_id"));
-            row.interview = row.link == null ? null : ctx.interviewById.get(row.link.getInterviewId());
-            row.room = row.interview == null ? null : rooms.get(row.interview.getId());
-            ObjectNode applicant = data.applicant(s(src, "applicant_id"));
-            row.agent = ctx.agentOf(s(applicant, "career_type"), s(src, "interview_type"));
-            row.start = ExpViews.at(s(src, "interview_date"), s(src, "start_time"));
-            row.end = ExpViews.at(s(src, "interview_date"), s(src, "end_time"));
-            row.status = statusOf(row.interview);
-            row.view = view(data, row);
-            out.add(row);
+            out.add(row(data, ctx, src, links.get(s(src, "interview_id")), rooms));
         }
         return out;
+    }
+
+    private static Row row(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, ObjectNode src, ExpInterviewLink link, Map<Long, Room> rooms) {
+        Row row = new Row();
+        row.source = src;
+        row.link = link;
+        row.interview = row.link == null ? null : ctx.interviewById.get(row.link.getInterviewId());
+        row.room = row.interview == null ? null : rooms.get(row.interview.getId());
+        ObjectNode applicant = data.applicant(s(src, "applicant_id"));
+        row.agent = ctx.agentOf(s(applicant, "career_type"), s(src, "interview_type"));
+        row.start = ExpViews.at(s(src, "interview_date"), s(src, "start_time"));
+        row.end = ExpViews.at(s(src, "interview_date"), s(src, "end_time"));
+        row.status = statusOf(row.interview);
+        row.view = view(data, row);
+        return row;
     }
 
     static String statusOf(Interview i) {

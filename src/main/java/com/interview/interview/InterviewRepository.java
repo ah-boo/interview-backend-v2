@@ -16,6 +16,8 @@ public interface InterviewRepository extends JpaRepository<Interview, Long>, Jpa
 
     List<Interview> findByRecruitmentIdOrderByCandidateIdAscSeqAsc(Long recruitmentId);
 
+    List<Interview> findByCandidateIdInOrderByCandidateIdAscSeqAsc(Collection<Long> candidateIds);
+
     List<Interview> findByStatusIn(Collection<InterviewStatus> statuses);
 
     List<Interview> findByRecruitmentIdAndScheduledAtGreaterThanEqualAndScheduledAtLessThan(Long recruitmentId,

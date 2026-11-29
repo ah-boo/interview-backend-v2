@@ -10,4 +10,6 @@ public interface ExpAttachmentRepository extends JpaRepository<ExpAttachment, Lo
     Optional<ExpAttachment> findByApplicantIdAndSeq(String applicantId, int seq);
 
     List<ExpAttachment> findByStatus(String status);
+
+    List<ExpAttachment> findByApplicantId(String applicantId);
 }

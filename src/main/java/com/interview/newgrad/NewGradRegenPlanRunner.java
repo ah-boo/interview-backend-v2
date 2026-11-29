@@ -14,7 +14,7 @@ import com.interview.job.AiJobService;
 import com.interview.job.JobType;
 
 /**
- * 시각을 정해 예약한 "확인이 필요한 지원자 모두 다시 만들기"를 그 시각부터 돌린다(2026-11-29 사용자 지시).
+ * "확인이 필요한 지원자 모두 다시 만들기"를 차례로 돌린다(2026-11-29 사용자 지시). 지금 바로 누른 것은 누른 때부터, 시각을 정한 것은 그 시각부터다.
  *
  * <ul>
  * <li>한꺼번에 접수하지 않는다: 기다리거나 돌고 있는 사전 리포트 작업이 동시 수(app.briefing.night.parallel. 저녁 자동 생성과 같은 값)보다
@@ -45,7 +45,7 @@ public class NewGradRegenPlanRunner {
         this.failurePauseMinutes = failurePauseMinutes;
     }
 
-    @Scheduled(initialDelayString = "${app.briefing.night.poll-millis:15000}", fixedDelayString = "${app.briefing.night.poll-millis:15000}")
+    @Scheduled(initialDelayString = "${app.new-grad.regen-plan.poll-millis:5000}", fixedDelayString = "${app.new-grad.regen-plan.poll-millis:5000}")
     public void poll() {
         if (!enabled) {
             return;

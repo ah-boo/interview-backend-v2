@@ -4,6 +4,7 @@ import static com.interview.newgrad.NewGradStore.n;
 import static com.interview.newgrad.NewGradStore.s;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -106,7 +107,8 @@ public class NewGradMyService {
     /** 조 면접에서 지원자 한 명: { applicant, brief, interviews[{ interviewType, interviewTypeName, agent, questions, regen, note, defaultPersona }] } */
     public ObjectNode applicant(String code, String applicantNo, CurrentUser user) {
         NewGradStore.Snapshot data = store.snapshot();
-        return view(data, questions.context(data), myGroup(data, code, user), applicantNo, user);
+        // 이 지원자의 것만 읽는다(채용 전체를 읽지 않는다)
+        return view(data, questions.context(data, Collections.singletonList(applicantNo)), myGroup(data, code, user), applicantNo, user);
     }
 
     private static ObjectNode scheduleRow(NewGradGroups.Group g, String applicantNo) {
@@ -185,7 +187,7 @@ public class NewGradMyService {
      */
     public ObjectNode regenerate(String code, String applicantNo, JsonNode body, CurrentUser user) {
         NewGradStore.Snapshot data = store.snapshot();
-        NewGradQuestions.Ctx ctx = questions.context(data);
+        NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
         NewGradGroups.Group g = myGroup(data, code, user);
         scheduleRow(g, applicantNo);
         if (g.locked) {
@@ -208,13 +210,13 @@ public class NewGradMyService {
         myQuestions.regenerate(interview.getId(), user, body, set.agent.getMaxQuestions(), Integer.valueOf(set.agent.getMaxFollowUps()),
                 String.valueOf(set.agent.getId()));
         NewGradStore.Snapshot fresh = store.snapshot();
-        return view(fresh, questions.context(fresh), myGroup(fresh, code, user), applicantNo, user);
+        return view(fresh, questions.context(fresh, Collections.singletonList(applicantNo)), myGroup(fresh, code, user), applicantNo, user);
     }
 
     /** 다시 만든 것을 버리고 처음 질문으로 돌아간다. body: { interviewType } */
     public ObjectNode reset(String code, String applicantNo, JsonNode body, CurrentUser user) {
         NewGradStore.Snapshot data = store.snapshot();
-        NewGradQuestions.Ctx ctx = questions.context(data);
+        NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
         NewGradGroups.Group g = myGroup(data, code, user);
         scheduleRow(g, applicantNo);
         if (g.locked) {

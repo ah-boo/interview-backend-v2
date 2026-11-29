@@ -1,0 +1,39 @@
+# 평가 항목의 처음 값(evaluation/EvalCriterionInitializer 가 읽는다).
+# 서버가 뜰 때 평가 항목 표(IV_EVAL_CRITERION)가 비어 있으면 이 파일의 항목을 한 번 넣는다(모든 프로파일).
+# 표에 한 줄이라도 있으면 아무것도 하지 않는다: 이미 넣은 항목을 고치거나 지우지 않는다.
+#
+# - 아래 값은 지어낸 견본이다. 실제 평가 항목은 현업(People팀)의 것으로 바꿔야 한다.
+#   사내에서는 코드가 아니라 이 파일을 고친다. 위치는 app.evaluation.criteria-location
+#   (file:/경로/eval-criteria.yml 로 바꾸면 재배포 없이 바꿀 수 있다. 표가 비어 있을 때만 읽는다).
+# - track: NEW_GRAD | EXPERIENCED,  interviewType: JOB | PERSONALITY
+# - code 는 같은 track · interviewType 안에서 겹치지 않아야 한다. 영문 대문자와 _ 로 적는다.
+# - maxScore 를 적지 않으면 5. 적은 순서가 화면의 순서다.
+criteria:
+  - track: NEW_GRAD
+    interviewType: JOB
+    items:
+      - { code: PROBLEM_SOLVING, name: 문제 해결, description: 문제를 정의하고 해결 과정을 논리적으로 설명하는가 }
+      - { code: LOGIC, name: 논리성, description: 주장과 근거가 일관되고 구조적인가 }
+      - { code: JOB_KNOWLEDGE, name: 직무 지식, description: 직무에 필요한 기초 지식을 갖췄는가 }
+      - { code: COMMUNICATION, name: 전달력, description: 핵심을 간결하고 이해하기 쉽게 전달하는가 }
+  - track: EXPERIENCED
+    interviewType: JOB
+    items:
+      - { code: JOB_KNOWLEDGE, name: 직무 지식, description: 직무의 핵심 개념과 원리를 이해하는가 }
+      - { code: PROBLEM_SOLVING, name: 문제 해결, description: 실무 문제를 풀어 가는 방식 }
+      - { code: EXPERTISE, name: 전문성, description: 경험에서 나온 판단과 깊이 }
+      - { code: COLLABORATION, name: 협업, description: 다른 직군·팀과 일하는 방식 }
+  - track: NEW_GRAD
+    interviewType: PERSONALITY
+    items:
+      - { code: TEAMWORK, name: 협업, description: 다른 사람과 함께 일한 경험과 태도 }
+      - { code: INTEGRITY, name: 성실·정직, description: 책임감 있게 일하고 사실대로 말하는가 }
+      - { code: GROWTH, name: 성장 가능성, description: 배우려는 태도와 피드백 수용 }
+      - { code: COMMUNICATION, name: 소통, description: 상대의 말을 듣고 분명하게 답하는가 }
+  - track: EXPERIENCED
+    interviewType: PERSONALITY
+    items:
+      - { code: TEAMWORK, name: 협업, description: 다른 사람과 함께 일한 경험과 태도 }
+      - { code: INTEGRITY, name: 성실·정직, description: 책임감 있게 일하고 사실대로 말하는가 }
+      - { code: GROWTH, name: 성장 가능성, description: 배우려는 태도와 피드백 수용 }
+      - { code: COMMUNICATION, name: 소통, description: 상대의 말을 듣고 분명하게 답하는가 }

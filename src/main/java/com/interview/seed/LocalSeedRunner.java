@@ -105,6 +105,7 @@ public class LocalSeedRunner implements ApplicationRunner {
     private final PlatformTransactionManager transactionManager;
     private final UserAccountRepository userRepository;
     private final EvalCriterionRepository criterionRepository;
+    private final com.interview.evaluation.EvalCriterionInitializer criterionInitializer;
     private final RecruitmentRepository recruitmentRepository;
     private final JobPostingRepository jobPostingRepository;
     private final QuestionBankRepository questionBankRepository;
@@ -184,7 +185,8 @@ public class LocalSeedRunner implements ApplicationRunner {
         UserAccount jung = user("E1005", "정유진", "경영지원팀", UserRole.INTERVIEWER, "MGMT");
         UserAccount han = user("E1006", "한지후", "플랫폼개발팀", UserRole.INTERVIEWER, "SW", "HW", "MGMT");
 
-        seedCriteria();
+        // 평가 항목은 모든 프로파일에서 EvalCriterionInitializer 가 넣는다(표가 비어 있을 때). 순서와 상관없이 여기서도 한 번 부른다
+        criterionInitializer.insertDefaultsIfEmpty();
 
         // ---- 채용과 직무 ----
         LocalDate today = Times.today();
@@ -425,36 +427,6 @@ public class LocalSeedRunner implements ApplicationRunner {
         u.setRole(role);
         u.setJobCodes(new ArrayList<String>(Arrays.asList(jobCodes)));
         return userRepository.save(u);
-    }
-
-    private void seedCriteria() {
-        String[][] newGradJob = { { "PROBLEM_SOLVING", "문제 해결", "문제를 정의하고 해결 과정을 논리적으로 설명하는가" },
-                { "LOGIC", "논리성", "주장과 근거가 일관되고 구조적인가" }, { "JOB_KNOWLEDGE", "직무 지식", "직무에 필요한 기초 지식을 갖췄는가" },
-                { "COMMUNICATION", "전달력", "핵심을 간결하고 이해하기 쉽게 전달하는가" } };
-        String[][] personality = { { "TEAMWORK", "협업", "다른 사람과 함께 일한 경험과 태도" }, { "INTEGRITY", "성실·정직", "책임감 있게 일하고 사실대로 말하는가" },
-                { "GROWTH", "성장 가능성", "배우려는 태도와 피드백 수용" }, { "COMMUNICATION", "소통", "상대의 말을 듣고 분명하게 답하는가" } };
-        String[][] experiencedJob = { { "JOB_KNOWLEDGE", "직무 지식", "직무의 핵심 개념과 원리를 이해하는가" }, { "PROBLEM_SOLVING", "문제 해결", "실무 문제를 풀어 가는 방식" },
-                { "EXPERTISE", "전문성", "경험에서 나온 판단과 깊이" }, { "COLLABORATION", "협업", "다른 직군·팀과 일하는 방식" } };
-        criteria(Track.NEW_GRAD, InterviewType.JOB, newGradJob);
-        criteria(Track.EXPERIENCED, InterviewType.JOB, experiencedJob);
-        for (Track track : Track.values()) {
-            criteria(track, InterviewType.PERSONALITY, personality);
-        }
-    }
-
-    private void criteria(Track track, InterviewType type, String[][] rows) {
-        int order = 0;
-        for (String[] row : rows) {
-            EvalCriterion c = new EvalCriterion();
-            c.setTrack(track);
-            c.setInterviewType(type);
-            c.setCode(row[0]);
-            c.setName(row[1]);
-            c.setDescription(row[2]);
-            c.setMaxScore(5);
-            c.setOrderNo(++order);
-            criterionRepository.save(c);
-        }
     }
 
     private Recruitment recruitment(String title, Track track, LocalDate start, LocalDate end) {

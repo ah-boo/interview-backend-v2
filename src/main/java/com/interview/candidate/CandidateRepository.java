@@ -13,4 +13,6 @@ public interface CandidateRepository extends JpaRepository<Candidate, Long>, Jpa
     Optional<Candidate> findByRecruitmentIdAndApplicantNo(Long recruitmentId, String applicantNo);
 
     List<Candidate> findByRecruitmentIdOrderByApplicantNoAsc(Long recruitmentId);
+
+    List<Candidate> findByRecruitmentIdAndApplicantNoInOrderByApplicantNoAsc(Long recruitmentId, java.util.Collection<String> applicantNos);
 }

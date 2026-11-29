@@ -127,8 +127,8 @@ PUT /interviews/{id}/my-evaluation { submitted: true }
 - 실행기(`AiJobHandler`)는 Agent 호출을 트랜잭션 밖에서 하고, 결과 저장만 트랜잭션으로 묶는다.
 - **저녁 자동 생성**(`briefing/BriefingNightBatch`, `app.briefing.night.*`. 2026-11-29): 신입의 질문 · 사전 리포트는 저녁에 만든다. 기본 21:00 ~ 06:00(업무 시간대)에, 아직 만든 적이 없는 것을 면접일이 가까운 것부터 접수한다. 사내 LLM 은 키마다 호출 제한이 있어 동시에 도는 수를 `parallel`(1 또는 2. Agent 가 쓰는 키의 수에 맞춘다)로 정해 두고, 기다리거나 돌고 있는 사전 리포트 작업이 그 수보다 적을 때만 모자란 만큼 접수한다. 시간대가 끝나면 새로 접수하지 않는다(돌던 것은 끝까지 돈다). 방금 끝난 작업이 실패였으면 `failure-pause-minutes`(기본 10분) 쉰다. 면접일이 오늘이거나 지난 것, 만들었다가 실패한 것은 고르지 않는다(실패한 것은 화면에서 다시 만든다). 대상은 `newgrad/NewGradNightBatch` 가 댄다.
 - 경력은 수가 적어 저녁을 기다리지 않는다: 지원자 정보를 가져올 때 바로 접수한다(`app.experienced.generate-on-sync: true`). 신입은 올릴 때 접수하지 않는다(`app.new-grad.generate-on-upload: false`).
-- **예약한 "모두 다시 만들기"**(`newgrad/NewGradRegenPlanRunner`, 표 `IV_NG_REGEN_PLAN`. 2026-11-29): 신입 화면의 "질문 n명 다시 만들기"는 지금 바로 만들거나 시각을 정해 예약할 수 있다. 예약한 시각부터 확인이 필요한 것(만들기 전, 개수 부족, 대체 질문, 실패)을 면접일이 가까운 것부터, 저녁 자동 생성과 같은 동시 수로 차례로 접수한다. 끝나는 시각은 없다(다 접수하면 예약이 지워진다). 한 예약에서 같은 것은 한 번만 접수한다.
-- 작업을 한 번에 하나씩만 돌리는 따로 세운 줄은 없다. 낮에 관리자가 누르는 "다시 만들기"는 바로 접수되어 `aiJobExecutor` 에서 바로 돈다(여러 명을 한꺼번에 누르면 그만큼 한꺼번에 Agent 로 간다. 실제로 모델에 동시에 나가는 수는 Agent 의 `max_concurrency` 와 키의 수가 정한다).
+- **예약한 "모두 다시 만들기"**(`newgrad/NewGradRegenPlanRunner`, 표 `IV_NG_REGEN_PLAN`. 2026-11-29): 신입 화면의 "질문 n명 다시 만들기"는 지금 바로 만들거나 시각을 정해 예약할 수 있다. 어느 쪽이든 한꺼번에 접수하지 않는다(지금 바로는 누른 때부터). 그 시각부터 확인이 필요한 것(만들기 전, 개수 부족, 대체 질문, 실패)을 면접일이 가까운 것부터, 저녁 자동 생성과 같은 동시 수로 차례로 접수한다. 끝나는 시각은 없다(다 접수하면 예약이 지워진다). 한 예약에서 같은 것은 한 번만 접수한다.
+- 작업을 한 번에 하나씩만 돌리는 따로 세운 줄은 없다. 지원자 한 명의 "다시 만들기"는 바로 접수되어 `aiJobExecutor` 에서 바로 돈다. 신입의 "모두 다시 만들기"는 위의 예약으로 차례로 돈다. 경력의 "모두 다시 만들기"는 전처럼 한꺼번에 접수된다(수가 적다).
 - 실패하면 `errorCode`(`AGENT_UNAVAILABLE`, `MODEL_FAILED`, `JOB_FAILED`)와 `errorMessage` 가 남는다. 자동 재시도는 없다(화면에서 다시 요청).
 - **재시작 복구**(`AiJobRecovery`): 서버가 뜰 때, 자기 `workerId`(`APP_INSTANCE_ID`, 기본 호스트 이름)로 남은 PENDING/RUNNING 작업을 `app.jobs.recovery` 에 따라 FAILED(`SERVER_RESTARTED`, 기본) 또는 재실행한다. 다른 서버의 작업은 건드리지 않는다.
 - 상태를 보는 곳: `GET /ai-jobs/{jobId}`, `GET /interviews/{id}/jobs`, 그리고 Interview 의 `briefingStatus` / `reportStatus`.

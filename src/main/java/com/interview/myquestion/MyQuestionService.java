@@ -102,6 +102,8 @@ public class MyQuestionService {
 
         AgentDtos.BriefingRequest request = briefingService.buildRequest(interviewId);
         request.setParts(Collections.singletonList("QUESTIONS"));
+        // Agent 가 요약을 새로 만들지 않게 저장된 요약을 싣는다(모델 호출이 세 번에서 두 번으로 준다. 2026-11-29 검토 23번)
+        request.setSummary(briefingService.summaryOf(interviewId));
         request.setPersona(BriefingService.personaPart(persona));
         int total = Math.max(1, maxQuestions);
         AgentDtos.QuestionCount base = request.getQuestionCount();

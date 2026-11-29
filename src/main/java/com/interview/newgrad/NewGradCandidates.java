@@ -3,6 +3,7 @@ package com.interview.newgrad;
 import static com.interview.newgrad.NewGradStore.s;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -67,6 +68,18 @@ class NewGradCandidates {
         Recruitment r = recruitment(false);
         if (r != null) {
             for (Candidate c : candidateService.listOfRecruitment(r.getId())) {
+                map.put(c.getApplicantNo(), c);
+            }
+        }
+        return map;
+    }
+
+    /** 접수번호 → 면접자(그 접수번호들만). 지원자 한 명만 볼 때 쓴다. */
+    Map<String, Candidate> byApplicantNo(Collection<String> applicantNos) {
+        Map<String, Candidate> map = new HashMap<String, Candidate>();
+        Recruitment r = recruitment(false);
+        if (r != null) {
+            for (Candidate c : candidateService.listOfRecruitment(r.getId(), applicantNos)) {
                 map.put(c.getApplicantNo(), c);
             }
         }

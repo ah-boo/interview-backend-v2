@@ -406,7 +406,7 @@ public class NewGradApplicantService {
     @Transactional(readOnly = true)
     public ObjectNode detail(String applicantNo) {
         NewGradStore.Snapshot data = store.snapshot();
-        return detail(data, questions.context(data), requireApplicant(data, applicantNo));
+        return detail(data, questions.context(data, Collections.singletonList(applicantNo)), requireApplicant(data, applicantNo));
     }
 
     private ObjectNode detail(NewGradStore.Snapshot data, NewGradQuestions.Ctx ctx, ObjectNode row) {
@@ -457,7 +457,8 @@ public class NewGradApplicantService {
     public ObjectNode regenerate(String applicantNo, JsonNode body, CurrentUser user) {
         NewGradStore.Snapshot data = store.snapshot();
         ObjectNode row = requireApplicant(data, applicantNo);
-        NewGradQuestions.Ctx ctx = questions.context(data);
+        // 이 지원자의 것만 읽는다(채용 전체를 읽지 않는다)
+        NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
         Candidate candidate = candidateOf(ctx, data, applicantNo);
         String interviewType = body == null ? "" : body.path("interviewType").asText("").trim();
         List<NewGradQuestions.QSet> sets = ctx.setsOf(row);
@@ -495,30 +496,29 @@ public class NewGradApplicantService {
         }
         // 접수한 뒤의 모습(만드는 중)을 돌려준다
         NewGradStore.Snapshot after = store.snapshot();
-        return detail(after, questions.context(after), requireApplicant(after, applicantNo));
+        return detail(after, questions.context(after, Collections.singletonList(applicantNo)), requireApplicant(after, applicantNo));
     }
 
     /**
      * 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets, startAt }
-     * body 의 startAt("HH:mm". 선택)이 있으면 지금 접수하지 않고 그 시각으로 예약한다(오늘 그 시각이 지났으면 내일).
-     * 예약은 하나만 둔다: 다시 예약하면 앞의 것이 바뀌고, 지금 바로 만들면 예약은 지워진다.
+     * 한꺼번에 접수하지 않는다: 접수할 것을 "예약"으로 적어 두고 {@link NewGradRegenPlanRunner} 가 면접일이 가까운 것부터 차례로 접수한다
+     * (사내 LLM 은 키마다 호출 제한이 있어, 여러 명을 한꺼번에 접수하면 줄을 서다가 제한 시간을 넘겨 실패한다).
+     * - body 의 startAt("HH:mm")이 없으면 지금부터 차례로 만든다(응답의 startAt 은 null). 첫 하나는 이 요청에서 바로 접수한다.
+     * - startAt 이 있으면 그 시각부터 만든다(오늘 그 시각이 지났으면 내일).
+     * 예약은 하나만 둔다: 다시 누르면 앞의 것이 바뀐다. applicants · sets 는 누른 때에 확인이 필요한 수다.
      */
     @Transactional
     public ObjectNode regenerateCheck(JsonNode body, CurrentUser user) {
         String at = body == null || body.path("startAt").isNull() ? "" : body.path("startAt").asText("").trim();
-        if (at.isEmpty()) {
-            ObjectNode out = regenerateCheck(user);
-            planRepository.deleteAllInBatch();
-            out.putNull("startAt");
-            return out;
+        LocalTime time = null;
+        if (!at.isEmpty()) {
+            try {
+                time = LocalTime.parse(at.length() == 4 ? "0" + at : at);
+            } catch (RuntimeException e) {
+                throw NewGradViews.invalid("시작 시각은 21:00 처럼 시:분으로 적어 주세요.");
+            }
         }
-        LocalTime time;
-        try {
-            time = LocalTime.parse(at.length() == 4 ? "0" + at : at);
-        } catch (RuntimeException e) {
-            throw NewGradViews.invalid("시작 시각은 21:00 처럼 시:분으로 적어 주세요.");
-        }
-        // 예약할 때 다시 만들 것이 하나도 없으면 예약하지 않는다
+        // 다시 만들 것이 하나도 없으면 적어 두지 않는다
         NewGradStore.Snapshot data = store.snapshot();
         NewGradQuestions.Ctx ctx = questions.context(data);
         int applicants = 0;
@@ -539,9 +539,12 @@ public class NewGradApplicantService {
             throw ApiException.conflict("QUESTION_NOTHING", "다시 만들 질문이 없습니다.");
         }
         LocalDateTime now = Times.now();
-        LocalDateTime startAt = LocalDateTime.of(now.toLocalDate(), time.withSecond(0).withNano(0));
-        if (!startAt.isAfter(now)) {
-            startAt = startAt.plusDays(1);
+        LocalDateTime startAt = now;
+        if (time != null) {
+            startAt = LocalDateTime.of(now.toLocalDate(), time.withSecond(0).withNano(0));
+            if (!startAt.isAfter(now)) {
+                startAt = startAt.plusDays(1);
+            }
         }
         planRepository.deleteAllInBatch();
         NewGradRegenPlan plan = new NewGradRegenPlan();
@@ -549,10 +552,14 @@ public class NewGradApplicantService {
         plan.setRequestedAt(now);
         plan.setRequestedBy(user.getName());
         planRepository.save(plan);
+        if (time == null) {
+            // 지금 바로: 첫 하나는 기다리지 않고 접수한다. 나머지는 차례로 접수된다
+            submitNextOfPlan(plan.getId());
+        }
         ObjectNode out = Json.object();
         out.put("applicants", applicants);
         out.put("sets", count);
-        out.put("startAt", NewGradViews.iso(startAt));
+        out.put("startAt", time == null ? null : NewGradViews.iso(startAt));
         return out;
     }
 
@@ -562,7 +569,7 @@ public class NewGradApplicantService {
         return planRepository.findFirstByOrderByIdDesc().orElse(null);
     }
 
-    /** 예약의 모습: { startAt, requestedAt, requestedBy }. 예약이 없으면 모두 null. */
+    /** 예약의 모습: { startAt, requestedAt, requestedBy, started }. started 는 시작 시각이 지나 지금 차례로 만들고 있는가. 예약이 없으면 모두 null. */
     @Transactional(readOnly = true)
     public ObjectNode regenPlanView() {
         NewGradRegenPlan plan = regenPlan();
@@ -571,10 +578,12 @@ public class NewGradApplicantService {
             out.putNull("startAt");
             out.putNull("requestedAt");
             out.putNull("requestedBy");
+            out.putNull("started");
         } else {
             out.put("startAt", NewGradViews.iso(plan.getStartAt()));
             out.put("requestedAt", NewGradViews.iso(plan.getRequestedAt()));
             out.put("requestedBy", plan.getRequestedBy());
+            out.put("started", !plan.getStartAt().isAfter(Times.now()));
         }
         return out;
     }
@@ -626,47 +635,6 @@ public class NewGradApplicantService {
         }
         questions.submit(ctx, best, c, plan.getRequestedBy(), true);
         return true;
-    }
-
-    /** 확인이 필요한 지원자 모두의 질문을 지금 접수한다. 응답 { applicants, sets } */
-    @Transactional
-    public ObjectNode regenerateCheck(CurrentUser user) {
-        NewGradStore.Snapshot data = store.snapshot();
-        NewGradQuestions.Ctx ctx = questions.context(data);
-        Map<String, Candidate> synced = null;
-        int applicants = 0;
-        int count = 0;
-        for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
-            List<NewGradQuestions.QSet> targets = new ArrayList<NewGradQuestions.QSet>();
-            for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
-                if (set.needsCheck() && set.generatable()) {
-                    targets.add(set);
-                }
-            }
-            if (targets.isEmpty()) {
-                continue;
-            }
-            String no = s(row, "applicant_no");
-            Candidate c = ctx.candidateByNo.get(no);
-            if (c == null) {
-                if (synced == null) {
-                    synced = candidates.sync(data);
-                }
-                c = synced.get(no);
-            }
-            for (NewGradQuestions.QSet set : targets) {
-                questions.submit(ctx, set, c, user.getName(), true);
-            }
-            applicants++;
-            count += targets.size();
-        }
-        if (applicants == 0) {
-            throw ApiException.conflict("QUESTION_NOTHING", "다시 만들 질문이 없습니다.");
-        }
-        ObjectNode out = Json.object();
-        out.put("applicants", applicants);
-        out.put("sets", count);
-        return out;
     }
 
     /** 그 지원자의 면접자. 파일을 올릴 때 이미 맞춰 두지만, 없으면 지금 맞춘다. */

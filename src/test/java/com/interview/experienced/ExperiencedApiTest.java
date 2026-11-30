@@ -213,9 +213,15 @@ class ExperiencedApiTest extends ApiTestSupport {
         });
         assertThat(set(apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json, "JOB").get("interviewDate").isNull()).isTrue();
 
-        // 오늘 면접인 지원자: 만들지 않았고(만들기 전), 잠겨 있어 확인 필요로 세지 않고, 다시 만들 수도 없다
+        // 오늘 면접인 지원자: 질문이 없으면 잠기지 않아 가져올 때 만든다. 질문이 생긴 뒤에는 잠겨 다시 만들 수 없다
+        await("오늘 면접인 지원자의 직무 질문", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return "OK".equals(set(apiGet(admin, BASE + "/applicants/" + TODAY).expect(200).json, "JOB").get("status").asText());
+            }
+        });
         JsonNode today = set(apiGet(admin, BASE + "/applicants/" + TODAY).expect(200).json, "JOB");
-        assertThat(today.get("status").asText()).isEqualTo("NONE");
+        assertThat(today.get("status").asText()).isEqualTo("OK");
         assertThat(today.get("locked").asBoolean()).isTrue();
         assertThat(today.get("check").asBoolean()).isFalse();
         assertThat(today.get("interviewDate").asText()).isEqualTo(Times.today().toString());

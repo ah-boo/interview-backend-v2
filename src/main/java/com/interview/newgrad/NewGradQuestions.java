@@ -166,9 +166,28 @@ class NewGradQuestions {
             String no = s(applicantRow, "applicant_no");
             List<QSet> sets = new ArrayList<QSet>();
             for (AgentConfigDtos.AgentDto a : kindsFor(NewGradCandidates.typeCode(applicantRow))) {
-                sets.add(set(no, a));
+                sets.add(openIfEmptyToday(set(no, a)));
             }
             return sets;
+        }
+
+        /**
+         * 면접일이 오늘인데 질문이 하나도 없으면(만들기 전이거나 만들다 실패했다) 잠그지 않는다(2026-11-30 사용자 결정).
+         * 면접 전에 관리자가 "확인 필요"로 보고 바로 만들 수 있어야 한다. 질문이 하나라도 있으면 그대로 잠근다(면접에 쓸 질문을 바꾸지 않는다).
+         */
+        private QSet openIfEmptyToday(QSet set) {
+            boolean none = "NONE".equals(set.status);
+            boolean empty = none || ("FAILED".equals(set.status) && set.count == 0);
+            if (!set.locked || !empty || set.type == null) {
+                return set;
+            }
+            if (today.equals(set.interviewDate)) {
+                set.locked = false;
+                set.reason = (none ? "" : set.reason + " ") + "오늘이 면접일인데 질문이 없습니다. 지금 만들어 주세요.";
+            } else if (none) {
+                set.reason = "질문을 만들지 않은 채 면접일이 지났습니다.";
+            }
+            return set;
         }
 
         private QSet set(String applicantNo, AgentConfigDtos.AgentDto a) {

@@ -231,7 +231,7 @@ public class NewGradApplicantService {
     /**
      * 저녁 자동 생성: 아직 질문을 만든 적이 없는 지원자 × 면접 종류 가운데 면접일이 가장 가까운 하나.
      * submit 이 true 면 그 하나의 만들기를 접수한다. 돌려주는 값은 그 면접일(면접일이 없으면 빈 글자), 만들 것이 없으면 null.
-     * 면접일이 오늘이거나 지난 것, 만들었다가 실패한 것은 고르지 않는다(generateMissing 과 같은 기준).
+     * 면접일이 지난 것, 만들었다가 실패한 것은 고르지 않는다(generateMissing 과 같은 기준). 면접일이 오늘인 것은 질문이 없으므로 고른다(자정이 지난 밤).
      */
     @Transactional
     public String nearestMissing(boolean submit) {

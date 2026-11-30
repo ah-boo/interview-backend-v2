@@ -154,17 +154,25 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(one.get("questions").get(0).get("check").asBoolean()).isTrue();
         assertThat(one.get("questions").get(0).get("interviewDate").asText()).isEqualTo(future);
         assertThat(one.get("questionState").asText()).isEqualTo("CHECK");
-        // 면접일이 오늘인 지원자는 잠긴다: 만들기 전이어도 확인 필요로 세지 않는다
+        // 면접일이 오늘인 지원자: 질문이 하나도 없으면 잠기지 않고 확인 필요로 센다(면접 전에 바로 만들 수 있어야 한다)
         JsonNode todays = find(list.get("items"), "applicantNo", "QG-0002");
-        assertThat(todays.get("questions").get(0).get("locked").asBoolean()).isTrue();
-        assertThat(todays.get("questionState").asText()).isEqualTo("OK");
+        assertThat(todays.get("questions").get(0).get("locked").asBoolean()).isFalse();
+        assertThat(todays.get("questions").get(0).get("check").asBoolean()).isTrue();
+        assertThat(todays.get("questions").get(0).get("reason").asText()).contains("오늘이 면접일");
+        assertThat(todays.get("questionState").asText()).isEqualTo("CHECK");
         JsonNode summary = list.get("questionSummary");
         assertThat(summary.get("total").asInt()).isEqualTo(3);
-        assertThat(summary.get("check").asInt()).isEqualTo(2);
-        assertThat(summary.get("locked").asInt()).isEqualTo(1);
+        assertThat(summary.get("check").asInt()).isEqualTo(3);
+        assertThat(summary.get("locked").asInt()).isEqualTo(0);
         assertThat(summary.get("byStatus").get("NONE").asInt()).isEqualTo(6);
-        assertThat(apiGet(admin, BASE + "/applicants?q=QG-&questionState=CHECK").expect(200).json.get("total").asInt()).isEqualTo(2);
+        assertThat(apiGet(admin, BASE + "/applicants?q=QG-&questionState=CHECK").expect(200).json.get("total").asInt()).isEqualTo(3);
 
+        // 오늘 면접인 지원자의 질문을 바로 만든다. 질문이 생긴 뒤에는 잠긴다(면접에 쓸 질문을 바꾸지 않는다)
+        api(HttpMethod.POST, admin, BASE + "/applicants/QG-0002/questions/regenerate", "{}").expect(200);
+        await("오늘 면접인 지원자의 질문 만들기", () -> "OK".equals(apiGet(admin, BASE + "/applicants/QG-0002").json.path("questionState").asText()));
+        JsonNode todayJob = find(apiGet(admin, BASE + "/applicants/QG-0002").json.get("interviews"), "interviewType", "JOB");
+        assertThat(todayJob.get("status").asText()).isEqualTo("OK");
+        assertThat(todayJob.get("locked").asBoolean()).isTrue();
         // 잠긴 지원자, 없는 면접 종류, 없는 지원자
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0002/questions/regenerate", "{\"interviewType\":\"JOB\"}")
                 .expect(409).json.get("code").asText()).isEqualTo("QUESTION_LOCKED");
@@ -195,7 +203,7 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(detail.get("brief").get("points").size()).as("AI 가 만든 요약의 주요 내용").isGreaterThan(0);
         assertThat(detail.get("briefInfo").get("regeneratedBy").asText()).isEqualTo("김서연");
 
-        // 한꺼번에: 남은 것은 일정이 없는 QG-0003 뿐이다(오늘 면접인 QG-0002 는 잠겨서 빠진다)
+        // 한꺼번에: 남은 것은 일정이 없는 QG-0003 뿐이다(오늘 면접인 QG-0002 는 위에서 만들었다)
         JsonNode all = api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", null).expect(200).json;
         assertThat(all.get("applicants").asInt()).isEqualTo(1);
         assertThat(all.get("sets").asInt()).isEqualTo(2);
@@ -213,8 +221,8 @@ class NewGradApiTest extends ApiTestSupport {
 
         // 질문 엑셀: 정상으로 만들어진 것만. 창을 열 때는 수만 받는다
         JsonNode count = apiGet(admin, BASE + "/questions/export?countOnly=Y").expect(200).json;
-        assertThat(count.get("applicants").asInt()).isEqualTo(2);
-        assertThat(count.get("questions").asInt()).isEqualTo(20);
+        assertThat(count.get("applicants").asInt()).isEqualTo(3);
+        assertThat(count.get("questions").asInt()).isEqualTo(30);
         assertThat(count.has("rows")).isFalse();
         JsonNode export = apiGet(admin, BASE + "/questions/export?date=" + future + "&interviewTypes=JOB&followUps=N").expect(200).json;
         assertThat(export.get("rows").size()).isEqualTo(5);

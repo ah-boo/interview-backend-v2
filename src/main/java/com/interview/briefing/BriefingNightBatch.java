@@ -139,6 +139,18 @@ public class BriefingNightBatch {
         window.put("succeeded", count(counts, JobStatus.SUCCEEDED));
         window.put("failed", count(counts, JobStatus.FAILED));
         window.put("running", count(counts, JobStatus.PENDING) + count(counts, JobStatus.RUNNING));
+        // 지원자 · 질문 화면의 "지난번 · 다음" 줄이 읽는다(2026-11-30): 그 시간대에 접수된 것 가운데 마지막으로 만들어진 때와, 다음 시간대가 시작하는 때
+        LocalDateTime lastAt = jobService.lastSucceededCreatedBetween(JobType.BRIEFING, from, inWindow ? now.plusSeconds(1) : to);
+        if (lastAt == null) {
+            window.putNull("lastSucceededAt");
+        } else {
+            window.put("lastSucceededAt", Times.toOffset(lastAt).toString());
+        }
+        if (enabled && !inWindow) {
+            out.put("nextStart", Times.toOffset(from.plusDays(1)).toString());
+        } else {
+            out.putNull("nextStart");
+        }
         LocalDateTime failedAt = jobService.lastFinishedIfFailed(JobType.BRIEFING);
         boolean paused = enabled && inWindow && failedAt != null && Duration.between(failedAt, now).toMinutes() < failurePauseMinutes;
         out.put("pausedAfterFailure", paused);

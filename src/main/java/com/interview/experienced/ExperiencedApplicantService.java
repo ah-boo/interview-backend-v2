@@ -174,7 +174,7 @@ public class ExperiencedApplicantService {
             by.put(e.getKey(), e.getValue().intValue());
         }
         summary.put("locked", locked);
-        // 정해진 때에 한꺼번에 만드는 자동 생성은 아직 없다. 그때가 정해지면 채운다
+        // 늘 null 이다. 경력은 가져올 때 바로 만들어 저녁 자동 생성의 대상이 아니다
         summary.putNull("lastBatchAt");
         summary.putNull("nextBatchAt");
 

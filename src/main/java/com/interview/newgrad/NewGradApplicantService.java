@@ -387,7 +387,7 @@ public class NewGradApplicantService {
             by.put(e.getKey(), e.getValue().intValue());
         }
         summary.put("locked", locked);
-        // 정해진 때에 한꺼번에 만드는 자동 생성은 아직 없다. 그때가 정해지면 채운다
+        // 늘 null 이다. 저녁 자동 생성의 때는 GET /admin/night-batch 가 준다(briefing.BriefingNightBatch)
         summary.putNull("lastBatchAt");
         summary.putNull("nextBatchAt");
         out.set("questionSummary", summary);

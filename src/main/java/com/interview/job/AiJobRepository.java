@@ -62,6 +62,11 @@ public interface AiJobRepository extends JpaRepository<AiJob, Long> {
     @Query("select j.status, count(j) from AiJob j where j.type = :type and j.createdAt >= :from and j.createdAt < :to group by j.status")
     List<Object[]> countByStatusCreatedBetween(@Param("type") JobType type, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
+    /** 그 종류에서 from 이상 to 미만에 접수되어 성공한 작업 가운데 가장 늦게 끝난 시각(없으면 null). */
+    @Query("select max(j.finishedAt) from AiJob j where j.type = :type and j.status = com.interview.job.JobStatus.SUCCEEDED"
+            + " and j.createdAt >= :from and j.createdAt < :to")
+    LocalDateTime lastSucceededCreatedBetween(@Param("type") JobType type, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
     /** 그 종류에서 가장 최근에 끝난 작업 하나(성공이든 실패든). */
     Optional<AiJob> findFirstByTypeAndFinishedAtIsNotNullOrderByFinishedAtDescIdDesc(JobType type);
 

@@ -56,6 +56,12 @@ public class AiJobService {
         return out;
     }
 
+    /** 그 종류에서 from 이상 to 미만에 접수되어 성공한 작업 가운데 가장 늦게 끝난 시각(없으면 null). */
+    @Transactional(readOnly = true)
+    public java.time.LocalDateTime lastSucceededCreatedBetween(JobType type, java.time.LocalDateTime from, java.time.LocalDateTime to) {
+        return jobRepository.lastSucceededCreatedBetween(type, from, to);
+    }
+
     /** 그 종류에서 가장 최근에 끝난 작업이 실패였으면 그 끝난 시각, 아니면 null. */
     @Transactional(readOnly = true)
     public java.time.LocalDateTime lastFinishedIfFailed(JobType type) {

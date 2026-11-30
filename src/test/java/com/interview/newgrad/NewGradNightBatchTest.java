@@ -104,6 +104,8 @@ class NewGradNightBatchTest extends ApiTestSupport {
         assertThat(day.get("pending").asInt()).as("먼저 · 나중 면접 지원자의 면접 종류 둘씩").isGreaterThanOrEqualTo(4);
         assertThat(day.get("window").get("from").asText()).contains(Times.today().minusDays(1) + "T21:00");
         assertThat(day.get("window").get("to").asText()).contains(Times.today() + "T06:00");
+        assertThat(day.get("window").has("lastSucceededAt")).as("그 시간대에 마지막으로 만든 때(없으면 null)").isTrue();
+        assertThat(day.get("nextStart").isNull()).as("꺼 두었으면 다음 시작이 없다").isTrue();
         int pendingBefore = day.get("pending").asInt();
         api(org.springframework.http.HttpMethod.GET, login("E1002"), "/api/v1/admin/night-batch", null).expect(403);
         assertThat(apiGet(admin, "/api/v1/admin/night-batch").expect(200).json.get("enabled").asBoolean()).as("테스트 설정에서는 꺼 둔다").isFalse();
@@ -137,6 +139,13 @@ class NewGradNightBatchTest extends ApiTestSupport {
         // 동시에 2개로 정하면(키가 둘일 때) 한 번에 둘을 접수한다: 나중 면접인 지원자의 면접 종류 둘
         BriefingNightBatch two = new BriefingNightBatch(sources, jobService, true, "21:00", "06:00", 10, 2);
         assertThat(two.runOnce(night)).isEqualTo(2);
+
+        // 지원자 · 질문 화면의 "지난번 · 다음" 줄: 켜 두었고 시간대 밖이면 다음 시작이 오늘 21:00, 시간대 안이면 없다
+        assertThat(two.status(noon).get("nextStart").asText()).contains(Times.today() + "T21:00");
+        assertThat(two.status(night).get("nextStart").isNull()).isTrue();
+        awaitIdle();
+        JsonNode allDay = new BriefingNightBatch(sources, jobService, true, "00:00", "00:00", 10, 1).status(Times.now());
+        assertThat(allDay.get("window").get("lastSucceededAt").asText()).as("오늘 만든 것이 있으니 마지막으로 만든 때가 있다").startsWith(Times.today().toString());
         awaitIdle();
         assertThat(state(admin, "NB-0002")).isEqualTo("OK");
     }

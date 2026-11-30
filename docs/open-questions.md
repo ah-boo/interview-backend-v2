@@ -48,7 +48,7 @@
 | 25 | 사후 STT 보정본이 오면 전사를 통째로 바꾸고(실시간 전사는 남기지 않는다) AI 평가와 보고서를 보정 전사로 다시 만든다(발화 번호가 바뀌어 근거 번호가 어긋나기 때문). 초안과 보정본 작업이 겹치면 늦게 끝난 초안 보고서는 저장하지 않는다 | `TranscriptService.replaceRefined`, `InternalRoomService.refinedTranscript` |
 | 26 | 보정본이 온 뒤에 늦게 도착한 실시간 전사는 버린다 | `TranscriptService.saveLive` |
 | 27 | 경력 면접자를 API 로 받는 경로는 변환(`ApiCandidateSource`)만 있고 엔드포인트가 없다 | `.opencode/skills/add-candidate-source` |
-| 50 | 브리핑 요청의 `applicantType`·`persona`·`predictedFollowUps`, 방 context 의 `persona`, `/health` 의 `llmStatus`·`sttStatus` 는 API 명세에 "Agent 에 아직 반영하지 않았다"고 적혀 있다. 백엔드는 보내고 읽을 준비만 돼 있고, Agent 가 `questions[].followUps` 를 주기 전에는 예상 꼬리질문이 저장되지 않는다(`FakeAgentClient` 는 준다) | `agent/dto/AgentDtos`, `HttpAgentClient.health` |
+| 50 | 브리핑 요청의 `applicantType`·`persona`·`predictedFollowUps`, 방 context 의 `persona`, `/health` 의 `llmStatus`·`sttStatus` 는 API 명세에 "Agent 에 아직 반영하지 않았다"고 적혀 있다. 2026-11-30에 Agent 가 `persona` 와 `predictedFollowUps`(`questions[].followUps`)를 반영했다(사내 모델로 확인하지 못했다). 나머지(`applicantType`, 방 context 의 `persona`, `/health` 의 상태)는 백엔드가 보내고 읽을 준비만 돼 있다 | `agent/dto/AgentDtos`, `HttpAgentClient.health` |
 | 51 | 시스템 상태의 `waits` 는 성공한(SUCCEEDED) 작업만, 접수(`createdAt`)부터 끝(`finishedAt`)까지의 시간으로 센다(대기열에서 기다린 시간 포함). `DB` 는 집계 쿼리가 되면 OK, 예외면 DOWN 이고 그때 `waits`·`queue`·`dailySessions` 는 빈 목록이다. 응답은 5초 동안 기억한다(`checkedAt` 이 실제로 확인한 시각). Agent 의 `/health` 결과도 `HttpAgentClient` 가 5초 동안 기억한다 | `SystemStatusService`, `HttpAgentClient.health` |
 | 52 | 시스템 상태의 `detail` 글자는 DB "면접 데이터 저장소", STT "면접 중의 말을 글로 옮김"으로 뒀다(프런트엔드 모의 데이터의 "Oracle", "Whisper" 는 실제로 쓰는 제품을 백엔드가 알 수 없어 쓰지 않았다) | `SystemStatusService` |
 

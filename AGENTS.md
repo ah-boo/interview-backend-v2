@@ -75,7 +75,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 | `experienced.ExperiencedSource` | `FakeExperiencedSource`(지어낸 견본). 고객 채용 시스템 연동은 아직 없다 | `app.experienced.source=fake` |
 | `mail.MailSender` | `LogMailSender`(보내지 않고 로그만), `KnoxMailSender`(사내 메일. 자리만 있다. 사내에서 채운다 → `docs/mail.md`) | `app.mail.mode=off\|log\|knox`(기본 off: 보내지 않는다) |
 | `interview.ScheduleSource` | `experienced.ExperiencedScheduleSource` · `newgrad.NewGradScheduleSource`(이 면접의 일정이 올린 줄에서 오는가). 구현이 여럿이면 하나라도 맡으면 "파일에서 온 면접"이다 | 그런 면접의 일정을 바꾸게 할지는 `app.interview.reschedule-from-file=false\|true` |
-| `experienced.AttachmentExtractor` | `FakeAttachmentExtractor`(견본의 글을 그대로 준다). 실제 추출기(텍스트 추출 · OCR)는 아직 없다 | `app.experienced.extractor=fake` |
+| `experienced.AttachmentExtractor` | `FakeAttachmentExtractor`(견본의 글을 그대로 준다). 실제 추출기는 이 레포에 없다. **경력 이력서 처리는 사내에서 먼저 만든 것(여러 형식의 파일 → 파일마다 정규식으로 개인정보 블라인드 → LLM 으로 사전 리포트와 질문)을 기반으로 한다. 여기에 새로 만들지 말고 사내 것을 옮겨 온다**(공통 문서 `19-handoff-2026-11-30.md` 6장) | `app.experienced.extractor=fake` |
 
 새 구현을 붙일 때는 기존 구현을 고치지 말고 **새 클래스 + 설정값**으로 한다.
 

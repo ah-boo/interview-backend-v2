@@ -70,7 +70,8 @@ public class Something {
 
 쿼리를 함께 만든다면:
 
-- 네이티브 SQL 금지. JPQL·파생 쿼리·`Specification` 만.
+- 저장 · 한 표 조회는 JPQL·파생 쿼리·`Specification`. 여러 표를 묶는 조회는 MyBatis 조회 매퍼(skill `add-query-mapper`). 그 밖의 SQL 은 쓰지 않는다.
+- 표 · 칸 이름을 바꾸면 매퍼 XML(`src/main/resources/mapper`)에서 그 이름을 찾아 함께 고친다. `OracleSchemaTest` 는 XML 을 보지 않는다.
 - `IN (:ids)` 는 `Chunks.of(ids)` 로 나눈다(1000개 한도).
 - 빈 문자열과의 비교(`= ''`)에 기대지 않는다. 파라미터가 null 일 수 있는 조건은 `Specification` 으로 조립한다.
 - 대량 삭제는 `@Modifying(clearAutomatically = true, flushAutomatically = true) @Query("delete from …")`.

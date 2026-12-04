@@ -40,7 +40,8 @@ description: interview-backend 에 REST 엔드포인트를 추가하거나 기�
 ## 2. 지킬 것
 
 - Java 8 문법만(`var`, `List.of`, `isBlank()` 등 금지). 컴파일러가 JDK 8 이라 대부분 걸러진다.
-- 조회 조건이 여러 개면 `Specification` 을 쓴다(`InterviewService.list` 참고). 네이티브 SQL 금지. `:param is null or …` 같은 JPQL 은 쓰지 않는다.
+- 한 표의 조회 조건이 여러 개면 `Specification` 을 쓴다(`InterviewService.list` 참고). `:param is null or …` 같은 JPQL 은 쓰지 않는다.
+- 두 표 이상을 묶는 목록 · 검색 · 페이지 · 집계는 MyBatis 조회 매퍼로 만든다(skill `add-query-mapper`, `AGENTS.md` 2.1절). 그 밖의 SQL(`nativeQuery`, `JdbcTemplate`)은 쓰지 않는다.
 - id 목록으로 조회할 때는 `Chunks.of(ids)` 로 나눠 `IN` 에 1000개가 넘지 않게 한다.
 - 목록에서 항목마다 추가 조회를 하지 않는다(N+1). `InterviewAssembler` 처럼 한꺼번에 읽어 조립한다.
 - 면접자 정보를 내보내는 응답에 블라인드 항목을 넣지 않는다. Agent 로 가는 DTO 에는 이름·수험번호도 넣지 않는다.

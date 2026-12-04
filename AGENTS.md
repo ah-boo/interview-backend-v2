@@ -5,13 +5,15 @@
 
 ## 1. 스택 (바꾸지 않는다)
 
-Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernate 5.6) · Oracle(운영) / H2 Oracle 호환 모드(local·test)
+Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernate 5.6) · MyBatis(조회 전용, `mybatis-spring-boot-starter` 2.3.2) · Oracle(운영) / H2 Oracle 호환 모드(local·test)
 · Redis Sentinel · JWT(jjwt 0.11.5) · Apache POI 5.2.3 · springdoc-openapi-ui 1.7.0(API 문서 화면) · Lombok · JUnit 5
+
+- **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 로 나눈다(2026-12-04 결정. 새 DB 설계가 표 53개 · 외래 키 67개로 정규화되어 조인이 많은 목록 · 검색 · 집계를 JPQL 만으로 쓰기 어렵다). 어느 쪽에 무엇을 쓰는지와 지킬 것은 2.1절. MyBatis 는 사내 다른 프로젝트가 이미 쓰고 있어 사내 미러에 있다. 의존성은 첫 매퍼를 만드는 PR 에서 `build.gradle` 에 한 줄로 더한다.
 
 ## 2. 금지 사항
 
 - **Java 8 문법만.** `var`, `record`, text block(`"""`), switch 식, `List.of`/`Map.of`, `String.isBlank()`, `Optional.isEmpty()`, `stream().toList()` 금지. `javax.*` 를 쓴다(`jakarta.*` 아님).
-- **네이티브 SQL 금지.** `@Query(nativeQuery = true)`, `JdbcTemplate`, `createNativeQuery` 를 쓰지 않는다. JPQL, 파생 쿼리, `Specification` 만.
+- **SQL 은 MyBatis XML 매퍼의 조회에만 쓴다.** `@Query(nativeQuery = true)`, `JdbcTemplate`, `createNativeQuery`, MyBatis 애너테이션 SQL(`@Select` 등), MyBatis 로 하는 쓰기(`insert` · `update` · `delete`)는 쓰지 않는다. 쓰기와 한 표 조회는 JPA(파생 쿼리 · JPQL · `Specification`)로 한다. 규칙은 2.1절.
 - **Oracle 에서 깨지는 것 금지** (이름 규칙과 VARCHAR 길이는 `OracleSchemaTest` 가 검사한다):
   - 테이블 이름은 `IV_` 로 시작. 테이블·컬럼·인덱스·시퀀스 이름은 30자 이내.
   - 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE ... (`INTERVIEW_TYPE`, `ROW_NO`, `SOURCE_KIND` 처럼 바꾼다)
@@ -26,6 +28,62 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 - 공용 파일에 기능별 내용을 쌓지 않는다: 거대한 enum 모음, 오류 코드 모음, 공용 설정 클래스를 만들지 않는다.
 - 실제 사람의 정보, 사내 주소·비밀키를 코드·테스트·문서에 넣지 않는다. 시드와 샘플은 가짜 데이터만.
 - git commit/push 는 사람이 요청했을 때만 한다.
+
+## 2.1 조회 쿼리: JPA 와 MyBatis 나누기
+
+**어느 쪽에 쓰나**
+
+| 일 | 쓰는 것 |
+| --- | --- |
+| 저장 · 고치기 · 지우기(대량 삭제, 조건부 갱신 포함) | JPA. `@Modifying @Query` 의 JPQL 까지 |
+| 한 표만 읽기, 번호 · 키로 읽기 | JPA repository(파생 쿼리 · JPQL) |
+| 한 표에 조건이 여럿인 목록 | JPA `Specification` |
+| **두 표 이상을 묶는 목록 · 검색 · 페이지, 집계(수 · 최댓값), 화면 하나에 필요한 값을 한 번에 읽기** | **MyBatis 조회 매퍼** |
+
+헷갈리면 MyBatis 로 쓴다. 다만 같은 화면을 반은 JPQL, 반은 SQL 로 나눠 조립하지 않는다.
+
+**파일과 이름**
+
+- 매퍼 인터페이스는 주인 기능 패키지에 `…QueryMapper` 로 둔다(`@Mapper`). 예: `newgrad` 의 `NewGradApplicantQueryMapper`.
+- SQL 은 XML 에만 쓴다: `src/main/resources/mapper/<기능>/<매퍼 이름>.xml`. `namespace` 는 매퍼 인터페이스의 전체 이름.
+- 결과는 그 패키지의 조회 전용 DTO(`…Row`)로 받는다. **엔티티로 받지 않는다**(JPA 영속성 컨텍스트와 어긋난다). `resultType` 에 DTO 를 쓰고, 열 이름은 `map-underscore-to-camel-case` 로 필드에 맞춘다. `association` · `collection` 으로 중첩해 받지 않고 평평한 줄로 받아 서비스에서 묶는다.
+- 매퍼는 그 기능의 service 만 부른다. 다른 기능의 데이터가 필요하면 지금처럼 그 기능의 service 를 부른다(다른 기능의 표를 조인하는 것은 된다. 그 매퍼의 주인은 화면의 주인 기능이다).
+
+**Oracle 19c 와 H2(Oracle 호환 모드) 양쪽에서 돌아가는 SQL 만**
+
+- 조인은 `JOIN … ON` / `LEFT JOIN … ON`. Oracle 의 `(+)` 조인을 쓰지 않는다.
+- 페이지는 `OFFSET #{offset} ROWS FETCH NEXT #{size} ROWS ONLY`. `ROWNUM` 으로 자르지 않는다.
+- 쓰지 않는 것(H2 에서 돌지 않거나 결과가 다르다): `CONNECT BY`, `PIVOT`, 힌트(`/*+ … */`), `SYSDATE` · `SYSTIMESTAMP`, `TO_DATE` · `TO_CHAR` 에 형식 글자 넣기. 지금 시각은 `Times.now()` 를 파라미터로 넘긴다. NULL 처리는 `COALESCE`, 분기는 `CASE`(`NVL` · `DECODE` 대신).
+- `IN` 목록은 1000개 이하: 서비스에서 `Chunks.of(ids)` 로 나눠 여러 번 부르고 합친다. `foreach` 에 그대로 넘기지 않는다.
+- CLOB 칸을 `WHERE` · `ORDER BY` · `GROUP BY` · `DISTINCT` 에 쓰지 않는다. 빈 문자열과의 비교(`= ''`)에 기대지 않는다(Oracle 에서 NULL).
+
+**안전**
+
+- 값은 `#{}` 로만 넘긴다. **`${}` 금지**(SQL 주입). 정렬 칸을 바꿔야 하면 `<choose>` 에 칸을 하나씩 적고, 화면에서 받은 값은 Java 의 enum 으로 걸러 넘긴다.
+- 블라인드 항목은 표에 없지만, 다른 표에서 가져오는 칸도 응답에 블라인드 항목이 섞이지 않는지 본다(`BlindFieldTest`).
+- 조건은 `<where>` · `<if>` 로 조립한다. `1 = 1` 을 쓰지 않는다.
+
+**트랜잭션**
+
+- 조회 서비스 메서드는 `@Transactional(readOnly = true)`. JPA 와 MyBatis 는 같은 DataSource · 같은 트랜잭션을 쓴다.
+- 같은 트랜잭션에서 JPA 로 저장한 뒤 MyBatis 로 다시 읽으면 아직 DB 에 가지 않은 변경은 보이지 않는다. 그럴 때는 읽기 전에 `entityManager.flush()` 를 부르거나, 저장과 조회를 나눈다.
+
+**표 · 칸 이름이 바뀔 때**
+
+- `OracleSchemaTest` 와 `validate` 는 엔티티만 본다. **매퍼 XML 의 표 · 칸 이름은 검사되지 않는다.** 엔티티(표)를 바꾸면 `src/main/resources/mapper` 에서 그 표 이름을 찾아 함께 고친다.
+- 매퍼마다 H2 에서 실제로 실행하는 테스트를 둔다(조건 분기마다 한 번). Oracle 에서의 확인은 Oracle 확인 때 한다(`docs/database.md`).
+
+**설정**(첫 매퍼를 만드는 PR 에서 `application.yml` 에 넣는다)
+
+```yaml
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    jdbc-type-for-null: 'NULL'   # Oracle 은 NULL 파라미터의 형을 모르면 오류(부적합한 열 유형: 1111)를 낸다
+```
+
+절차는 skill `add-query-mapper` 에 있다.
 
 ## 3. 패키지 규칙
 
@@ -82,7 +140,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 ## 5. 기능을 추가하는 순서
 
 1. API 명세를 확인한다. API 명세에 없는 API 면 먼저 6장 절차.
-2. 주인 패키지를 정한다(없으면 새 패키지). 엔티티 → repository → service → dto → controller 순으로 만든다.
+2. 주인 패키지를 정한다(없으면 새 패키지). 엔티티 → repository → service → dto → controller 순으로 만든다. 여러 표를 묶는 조회면 repository 대신(또는 함께) 조회 매퍼를 만든다(2.1절).
 3. 엔티티를 만들거나 바꿨으면 `./gradlew generateOracleSchema` 로 `db/oracle/schema.sql` 을 다시 만든다.
 4. 권한을 건다: ADMIN 전용은 컨트롤러에 `@PreAuthorize("hasRole('ADMIN')")`, 면접 단위 쓰기는 서비스 첫 줄에 `interviewAccess.requireWritable(interviewId, user)`.
 5. 오래 걸리는 Agent 호출은 요청 스레드에서 하지 않는다. `AiJobService.submit(...)` + `AiJobHandler` 로 만든다. Agent 호출은 트랜잭션 밖, 저장만 `@Transactional`.
@@ -90,7 +148,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 7. 문서를 고친다(`docs/` 의 해당 파일, 필요하면 이 파일).
 8. `./gradlew build` 가 통과하는지 확인한다.
 
-자세한 절차는 `.opencode/skills/` 에 있다: `add-api-endpoint`, `add-entity-and-migration`, `change-api-contract`, `add-candidate-source`, `port-legacy-feature`. 하려는 일에 맞는 것을 모르겠으면 `dsinterview-skills` 를 본다.
+자세한 절차는 `.opencode/skills/` 에 있다: `add-api-endpoint`, `add-entity-and-migration`, `add-query-mapper`, `change-api-contract`, `add-candidate-source`, `port-legacy-feature`. 하려는 일에 맞는 것을 모르겠으면 `dsinterview-skills` 를 본다.
 
 ## 6. API 변경 절차
 

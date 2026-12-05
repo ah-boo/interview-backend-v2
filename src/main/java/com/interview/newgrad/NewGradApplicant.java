@@ -25,8 +25,8 @@ public class NewGradApplicant extends NewGradApplicantRow {
     @Column(name = "name", nullable = false, length = 50)
     private String name;
 
-    /** 유형 코드 OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 코드 그룹 APPLICANT_TYPE(codes.md 2.3). 기본사항의 값으로 서버가 정한다(규칙 4) */
-    @Column(name = "applicant_type", nullable = false, length = 20)
+    /** 유형 코드. 코드 그룹 APPLICANT_TYPE(codes.md 2.3)의 신입 코드(추가 내용 1 = NEW_GRAD)만 넣는다. 표의 CHECK 는 두지 않고 서버가 코드 그룹에서 확인한다(NewGradTypes). 처음 값: OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 기본사항의 값으로 서버가 정한다(규칙 4) */
+    @Column(name = "applicant_type", nullable = false, length = 30)
     private String applicantType;
 
     /** 지원회사명 */

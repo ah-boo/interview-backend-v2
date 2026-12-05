@@ -50,7 +50,7 @@ CREATE TABLE new_grad_applicant (
   recruitment_id       VARCHAR2(20 CHAR) NOT NULL,
   applicant_number     VARCHAR2(20 CHAR) NOT NULL,
   name                 VARCHAR2(50 CHAR) NOT NULL,
-  applicant_type       VARCHAR2(20 CHAR) NOT NULL,
+  applicant_type       VARCHAR2(30 CHAR) NOT NULL,
   company_name         VARCHAR2(100 CHAR),
   recruitment_year     NUMBER(4),
   recruitment_category VARCHAR2(50 CHAR),
@@ -64,14 +64,13 @@ CREATE TABLE new_grad_applicant (
   updated_by           VARCHAR2(30 CHAR) NOT NULL,
   updated_at           TIMESTAMP NOT NULL,
   CONSTRAINT new_grad_applicant_primary_key PRIMARY KEY (recruitment_id, applicant_number),
-  CONSTRAINT new_grad_applicant_check_1 CHECK (is_deleted IN ('Y', 'N')),
-  CONSTRAINT new_grad_applicant_check_2 CHECK (applicant_type IN ('OPEN', 'INTERN', 'SCHOLARSHIP'))
+  CONSTRAINT new_grad_applicant_check_1 CHECK (is_deleted IN ('Y', 'N'))
 );
 COMMENT ON TABLE new_grad_applicant IS '신입 지원자';
 COMMENT ON COLUMN new_grad_applicant.recruitment_id IS '채용 시즌 → new_grad_recruitment.recruitment_id(3.1)';
 COMMENT ON COLUMN new_grad_applicant.applicant_number IS '접수번호';
 COMMENT ON COLUMN new_grad_applicant.name IS '이름';
-COMMENT ON COLUMN new_grad_applicant.applicant_type IS '유형 코드 OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 코드 그룹 APPLICANT_TYPE(codes.md 2.3). 기본사항의 값으로 서버가 정한다(규칙 4)';
+COMMENT ON COLUMN new_grad_applicant.applicant_type IS '유형 코드. 코드 그룹 APPLICANT_TYPE(codes.md 2.3)의 신입 코드(추가 내용 1 = NEW_GRAD)만 넣는다. DB의 CHECK 는 두지 않고 서버가 코드 그룹에서 확인한다(2026-12-05 사용자 "코드로 관리하자"). 처음 값: OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 기본사항의 값으로 서버가 정한다(규칙 4)';
 COMMENT ON COLUMN new_grad_applicant.company_name IS '지원회사명';
 COMMENT ON COLUMN new_grad_applicant.recruitment_year IS '채용년도';
 COMMENT ON COLUMN new_grad_applicant.recruitment_category IS '채용구분';

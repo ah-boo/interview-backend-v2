@@ -501,7 +501,7 @@ create sequence question_sequence start with 1 increment by  1;
         is_deleted varchar2(1 char) not null,
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
-        applicant_type varchar2(20 char) not null,
+        applicant_type varchar2(30 char) not null,
         apply_division varchar2(50 char),
         company_name varchar2(100 char),
         job_category varchar2(50 char),

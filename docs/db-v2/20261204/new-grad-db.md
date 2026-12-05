@@ -211,7 +211,7 @@ erDiagram
 | `recruitment_id` | VARCHAR2(20 CHAR) | N | 채용 시즌 → `new_grad_recruitment.recruitment_id`(3.1) | - |
 | `applicant_number` | VARCHAR2(20 CHAR) | N | 접수번호 | 접수번호 |
 | `name` | VARCHAR2(50 CHAR) | N | 이름 | 이름 |
-| `applicant_type` | VARCHAR2(20 CHAR) | N | 유형 코드 `OPEN`(공채) · `INTERN`(인턴) · `SCHOLARSHIP`(장학생). 코드 그룹 `APPLICANT_TYPE`(codes.md 2.3). 기본사항의 값으로 서버가 정한다(규칙 4) | (판정) |
+| `applicant_type` | VARCHAR2(30 CHAR) | N | 유형 코드. 코드 그룹 `APPLICANT_TYPE`(codes.md 2.3)의 신입 코드(추가 내용 1 = `NEW_GRAD`)만 넣는다. DB의 `CHECK` 는 두지 않고 서버가 코드 그룹에서 확인한다(2026-12-05 사용자 "코드로 관리하자"). 처음 값: `OPEN`(공채) · `INTERN`(인턴) · `SCHOLARSHIP`(장학생). 기본사항의 값으로 서버가 정한다(규칙 4) | (판정) |
 | `company_name` | VARCHAR2(100 CHAR) | Y | 지원회사명 | 지원회사명 |
 | `recruitment_year` | NUMBER(4) | Y | 채용년도 | 채용년도 |
 | `recruitment_category` | VARCHAR2(50 CHAR) | Y | 채용구분 | 채용구분 |
@@ -225,7 +225,7 @@ erDiagram
 | `updated_by` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `updated_at` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
-- 제약: 기본 키 (`recruitment_id`, `applicant_number`), `CHECK (is_deleted IN ('Y', 'N'))`, `CHECK (applicant_type IN ('OPEN', 'INTERN', 'SCHOLARSHIP'))`.
+- 제약: 기본 키 (`recruitment_id`, `applicant_number`), `CHECK (is_deleted IN ('Y', 'N'))`.
 - 외래 키: `recruitment_id` → `new_grad_recruitment.recruitment_id`.
 
 ### 3.3 `new_grad_applicant_basic` — 기본사항

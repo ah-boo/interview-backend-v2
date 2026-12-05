@@ -7,7 +7,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -69,6 +72,8 @@ class NewGradGeneration {
     private final TransactionTemplate tx;
     /** 이 서버에서 지금 Agent 를 부르고 있는 줄(같은 줄을 두 번 돌리지 않게). */
     private final Set<String> working = ConcurrentHashMap.newKeySet();
+    /** 고른 질문만 다시 만드는 묶음 → 고른 질문 ID(바탕 묶음의 준비된 질문). 요청 안에서 만들고 끝나면 지운다. */
+    private final Map<String, Set<String>> selections = new ConcurrentHashMap<String, Set<String>>();
 
     NewGradGeneration(NewGradPreInterviewReportRepository reportRepository, NewGradQuestionSetRepository setRepository,
             NewGradQuestionRepository questionRepository, NewGradRecruitmentRepository seasonRepository, NewGradStore store,
@@ -382,19 +387,36 @@ class NewGradGeneration {
      */
     NewGradQuestionSet generateForInterviewer(final String recruitmentId, final String applicantNo, final AgentConfigDtos.AgentDto agent,
             final String employeeNo, final String personaId) {
+        return generateForInterviewer(recruitmentId, applicantNo, agent, employeeNo, personaId, null, null);
+    }
+
+    /**
+     * baseSetId · selected 가 있으면 고른 질문만 다시 만든다(범위 SELECTED): 바탕 묶음의 질문 가운데 selected(준비된 질문의 ID)만
+     * Agent 가 새로 만든 질문으로 바꾸고 나머지는 그대로 옮겨 적는다(옮겨 적은 줄은 copied_from_question_id 로 바탕 줄을 가리킨다).
+     */
+    NewGradQuestionSet generateForInterviewer(final String recruitmentId, final String applicantNo, final AgentConfigDtos.AgentDto agent,
+            final String employeeNo, final String personaId, final String baseSetId, final Set<String> selected) {
         final String setId = tx.execute(status -> {
             LocalDateTime now = Times.now();
             NewGradQuestionSet set = newSet(recruitmentId, applicantNo, agent, employeeNo, NewGradQuestionSet.CAUSE_MANUAL, now);
             set.setCreatorKind(NewGradQuestionSet.CREATOR_INTERVIEWER);
             set.setInterviewerEmployeeNumber(employeeNo);
             set.setPersonaId(personaId);
+            if (baseSetId != null && selected != null && !selected.isEmpty()) {
+                set.setRegenerationScope(NewGradQuestionSet.SCOPE_SELECTED);
+                set.setBaseQuestionSetId(baseSetId);
+            }
             return setRepository.save(set).getId();
         });
         working.add(setId);
+        if (baseSetId != null && selected != null && !selected.isEmpty()) {
+            selections.put(setId, selected);
+        }
         try {
             run(setId, false);
         } finally {
             working.remove(setId);
+            selections.remove(setId);
         }
         return setRepository.findById(setId).orElse(null);
     }
@@ -520,10 +542,13 @@ class NewGradGeneration {
     }
 
     /** 결과를 저장한다: 질문 줄을 한꺼번에 넣고, 결과(OK · SHORT · FALLBACK)를 정하고, 이 줄을 지금 쓰는 줄로 바꾼다. */
-    private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.BriefingResponse response, LocalDateTime now) {
+private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.BriefingResponse response, LocalDateTime now) {
+        Set<String> selected = selections.get(set.getId());
+        if (NewGradQuestionSet.SCOPE_SELECTED.equals(set.getRegenerationScope())) {
+            saveSelected(set, prepared, response, selected == null ? Collections.<String>emptySet() : selected, now);
+            return;
+        }
         int target = set.getTargetQuestionCount().intValue();
-        int maxFollowUps = Math.max(0, prepared.agent.getMaxFollowUps());
-        String who = set.getCreatedBy();
         int count = 0;
         int fallbacks = 0;
         for (AgentDtos.GeneratedQuestion g : response.getQuestions()) {
@@ -534,49 +559,156 @@ class NewGradGeneration {
                 continue;
             }
             count++;
-            NewGradQuestion q = new NewGradQuestion();
-            q.setQuestionSetId(set.getId());
-            q.setSequenceNumber(Integer.valueOf(count));
-            q.setQuestionText(cut(g.getText().trim(), 1000));
-            String typeName = g.getCategory() == null ? "" : g.getCategory().trim();
-            q.setQuestionTypeName(typeName.isEmpty() ? null : cut(typeName, 100));
-            // Agent 는 질문 유형의 이름만 돌려준다: 그 에이전트의 질문 유형 가운데 이름이 같은 것을 찾아 잇는다(없으면 비운다)
-            List<AgentConfigDtos.QuestionTypeBrief> types = prepared.agent.getQuestionTypes();
-            for (int i = 0; types != null && i < types.size(); i++) {
-                if (types.get(i).getName().equals(typeName)) {
-                    q.setQuestionTypeId(types.get(i).getId());
-                    q.setQuestionTypePriority(Integer.valueOf(i + 1));
-                    break;
-                }
-            }
-            q.setFallback(Boolean.valueOf(g.isFallback()));
-            if (g.isFallback()) {
+            if (addGenerated(set, prepared, g, count, now)) {
                 fallbacks++;
-            }
-            q.stamp(who, now);
-            q = questionRepository.save(q);
-            int order = 0;
-            for (String f : g.getFollowUps() == null ? new ArrayList<String>() : g.getFollowUps()) {
-                if (order >= maxFollowUps) {
-                    break;
-                }
-                if (f == null || f.trim().isEmpty()) {
-                    continue;
-                }
-                order++;
-                NewGradQuestion child = new NewGradQuestion();
-                child.setQuestionSetId(set.getId());
-                child.setParentQuestionId(q.getId());
-                child.setSequenceNumber(Integer.valueOf(order));
-                child.setQuestionText(cut(f.trim(), 1000));
-                child.stamp(who, now);
-                questionRepository.save(child);
             }
         }
         if (count == 0) {
             failSet(set, "AI가 질문을 하나도 만들지 못했습니다.", set.isDefaultSet(), now);
             return;
         }
+        finish(set, prepared, response, count, target, fallbacks, now);
+    }
+
+    /** Agent 가 만든 질문 하나와 그 예상 꼬리 질문을 넣는다. 돌려주는 값: 대체 질문인가. */
+    private boolean addGenerated(NewGradQuestionSet set, Prepared prepared, AgentDtos.GeneratedQuestion g, int sequence, LocalDateTime now) {
+        int maxFollowUps = Math.max(0, prepared.agent.getMaxFollowUps());
+        String who = set.getCreatedBy();
+        NewGradQuestion q = new NewGradQuestion();
+        q.setQuestionSetId(set.getId());
+        q.setSequenceNumber(Integer.valueOf(sequence));
+        q.setQuestionText(cut(g.getText().trim(), 1000));
+        String typeName = g.getCategory() == null ? "" : g.getCategory().trim();
+        q.setQuestionTypeName(typeName.isEmpty() ? null : cut(typeName, 100));
+        // Agent 는 질문 유형의 이름만 돌려준다: 그 에이전트의 질문 유형 가운데 이름이 같은 것을 찾아 잇는다(없으면 비운다)
+        List<AgentConfigDtos.QuestionTypeBrief> types = prepared.agent.getQuestionTypes();
+        for (int i = 0; types != null && i < types.size(); i++) {
+            if (types.get(i).getName().equals(typeName)) {
+                q.setQuestionTypeId(types.get(i).getId());
+                q.setQuestionTypePriority(Integer.valueOf(i + 1));
+                break;
+            }
+        }
+        q.setFallback(Boolean.valueOf(g.isFallback()));
+        q.stamp(who, now);
+        q = questionRepository.save(q);
+        int order = 0;
+        for (String f : g.getFollowUps() == null ? new ArrayList<String>() : g.getFollowUps()) {
+            if (order >= maxFollowUps) {
+                break;
+            }
+            if (f == null || f.trim().isEmpty()) {
+                continue;
+            }
+            order++;
+            NewGradQuestion child = new NewGradQuestion();
+            child.setQuestionSetId(set.getId());
+            child.setParentQuestionId(q.getId());
+            child.setSequenceNumber(Integer.valueOf(order));
+            child.setQuestionText(cut(f.trim(), 1000));
+            child.stamp(who, now);
+            questionRepository.save(child);
+        }
+        return g.isFallback();
+    }
+
+    /**
+     * 고른 질문만 다시 만든 묶음을 저장한다: 바탕 묶음의 질문을 순서대로 훑으며 고른 질문은 Agent 가 새로 만든 질문으로 바꾸고
+     * (같은 질문 유형의 것을 먼저, 없으면 남은 것), 나머지는 예상 꼬리 질문과 함께 그대로 옮겨 적는다. 질문의 수와 순서는 바탕과 같다.
+     * 새로 만든 질문이 하나도 없으면 실패다(다시 시도하지 않는다).
+     */
+    private void saveSelected(NewGradQuestionSet set, Prepared prepared, AgentDtos.BriefingResponse response, Set<String> selected,
+            LocalDateTime now) {
+        List<NewGradQuestion> base = new ArrayList<NewGradQuestion>(
+                questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(set.getBaseQuestionSetId())));
+        Collections.sort(base, new Comparator<NewGradQuestion>() {
+            @Override
+            public int compare(NewGradQuestion x, NewGradQuestion y) {
+                return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
+            }
+        });
+        Map<String, List<NewGradQuestion>> children = new HashMap<String, List<NewGradQuestion>>();
+        for (NewGradQuestion q : base) {
+            if (q.getParentQuestionId() != null) {
+                List<NewGradQuestion> list = children.get(q.getParentQuestionId());
+                if (list == null) {
+                    list = new ArrayList<NewGradQuestion>();
+                    children.put(q.getParentQuestionId(), list);
+                }
+                list.add(q);
+            }
+        }
+        List<AgentDtos.GeneratedQuestion> fresh = new ArrayList<AgentDtos.GeneratedQuestion>();
+        for (AgentDtos.GeneratedQuestion g : response.getQuestions()) {
+            if (g != null && g.getText() != null && !g.getText().trim().isEmpty()) {
+                fresh.add(g);
+            }
+        }
+        String who = set.getCreatedBy();
+        int count = 0;
+        int made = 0;
+        int fallbacks = 0;
+        for (NewGradQuestion old : base) {
+            if (old.getParentQuestionId() != null) {
+                continue;
+            }
+            count++;
+            AgentDtos.GeneratedQuestion g = null;
+            if (selected.contains(old.getId()) && !fresh.isEmpty()) {
+                int at = 0;
+                for (int i = 0; i < fresh.size(); i++) {
+                    String category = fresh.get(i).getCategory() == null ? "" : fresh.get(i).getCategory().trim();
+                    if (!category.isEmpty() && category.equals(old.getQuestionTypeName())) {
+                        at = i;
+                        break;
+                    }
+                }
+                g = fresh.remove(at);
+            }
+            if (g != null) {
+                made++;
+                if (addGenerated(set, prepared, g, count, now)) {
+                    fallbacks++;
+                }
+                continue;
+            }
+            // 그대로 옮겨 적는다(고르지 않았거나, 고른 것을 바꿀 새 질문이 모자란다)
+            NewGradQuestion copy = copyOf(old, set.getId(), null, count, who, now);
+            if (copy.isFallback()) {
+                fallbacks++;
+            }
+            int order = 0;
+            for (NewGradQuestion child : children.get(old.getId()) == null ? new ArrayList<NewGradQuestion>() : children.get(old.getId())) {
+                order++;
+                copyOf(child, set.getId(), copy.getId(), order, who, now);
+            }
+        }
+        if (made == 0) {
+            failSet(set, "AI가 고른 질문을 다시 만들지 못했습니다.", false, now);
+            return;
+        }
+        finish(set, prepared, response, count, count, fallbacks, now);
+    }
+
+    private NewGradQuestion copyOf(NewGradQuestion old, String setId, String parentId, int sequence, String who, LocalDateTime now) {
+        NewGradQuestion q = new NewGradQuestion();
+        q.setQuestionSetId(setId);
+        q.setParentQuestionId(parentId);
+        q.setCopiedFromQuestionId(old.getId());
+        q.setSequenceNumber(Integer.valueOf(sequence));
+        q.setQuestionText(old.getQuestionText());
+        q.setQuestionTypeId(old.getQuestionTypeId());
+        q.setQuestionTypeName(old.getQuestionTypeName());
+        q.setQuestionTypePriority(old.getQuestionTypePriority());
+        q.setReferencedInformation(old.getReferencedInformation());
+        q.setFallback(Boolean.valueOf(old.isFallback()));
+        q.stamp(who, now);
+        return questionRepository.save(q);
+    }
+
+    /** 결과(OK · SHORT · FALLBACK)를 정하고 이 줄을 지금 쓰는 줄로 바꾼다(같은 쪽의 앞 줄은 지난 줄로). */
+    private void finish(NewGradQuestionSet set, Prepared prepared, AgentDtos.BriefingResponse response, int count, int target, int fallbacks,
+            LocalDateTime now) {
         for (NewGradQuestionSet other : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(set.getRecruitmentId(),
                 Collections.singletonList(set.getApplicantNumber()))) {
             if (other.isCurrent() && !other.getId().equals(set.getId()) && other.getAgentId().equals(set.getAgentId())
@@ -606,7 +738,7 @@ class NewGradGeneration {
         setRepository.save(set);
     }
 
-    // ---- 다시 시도 · 멈춘 줄 ----
+        // ---- 다시 시도 · 멈춘 줄 ----
 
     /**
      * 주기적으로 본다({@link NewGradGenerationRunner#poll}): 다시 시도할 때가 된 줄을 다시 돌리고, 만드는 중인 채 너무 오래된 줄(서버가 멈췄다)은 오류로 친다.

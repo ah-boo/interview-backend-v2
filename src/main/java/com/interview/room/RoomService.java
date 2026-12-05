@@ -182,12 +182,22 @@ public class RoomService {
     /** 꼬리질문 후보를 질문으로 채택한다. 이미 채택된 후보면 그때 만든 질문을 돌려준다. */
     @Transactional
     public Question useFollowUp(Long followUpId, CurrentUser user) {
+        return useFollowUp(followUpId, null, user);
+    }
+
+    /** method: 채택한 방법 CLICK(눌러서) · SPOKEN(말로 물어 저절로). null 이면 CLICK. 다른 값이면 400. */
+    @Transactional
+    public Question useFollowUp(Long followUpId, String method, CurrentUser user) {
+        String how = method == null ? "CLICK" : method;
+        if (!"CLICK".equals(how) && !"SPOKEN".equals(how)) {
+            throw ApiException.badRequest("VALIDATION_FAILED", "채택 방법(CLICK · SPOKEN)을 확인해 주세요.");
+        }
         FollowUp followUp = followUpRepository.findById(followUpId)
                 .orElseThrow(() -> ApiException.notFound("FOLLOW_UP_NOT_FOUND", "꼬리질문 후보를 찾을 수 없습니다."));
         Room room = requireRoom(followUp.getRoomId());
         interviewAccess.requireWritable(room.getInterviewId(), user);
         // 누가 채택했는지는 듣는 쪽이 남긴다(이 요청이 저장된 뒤에)
-        events.publishEvent(new FollowUpUsedEvent(room.getInterviewId(), followUpId, user.getId()));
+        events.publishEvent(new FollowUpUsedEvent(room.getInterviewId(), followUpId, user.getId(), how));
         Question adopted = adoptedQuestion(room.getInterviewId(), followUp);
         if (adopted != null) {
             return adopted;

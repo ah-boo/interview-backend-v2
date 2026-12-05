@@ -20,7 +20,7 @@ import lombok.Setter;
  * 조면접에서 면접위원 한 명이 질문 하나에 "물었음"을 표시한 것. 새 DB 구상의 표 `new_grad_question_asked_mark`
  * (`docs/db-v2/20261204/new-grad-generation-db.md` 3.5절. 2026-12-05). 면접위원마다 따로 표시한다.
  * 표시를 지우면 줄을 실제로 지운다(지움 표시를 쓰지 않는 예외). 등록 · 수정아이디는 표시한 면접위원의 사번이다.
- * 지금은 표만 있다. 표시를 저장하는 API 는 아직 없다(화면은 브라우저에만 둔다).
+ * 읽고 쓰는 곳은 {@link NewGradAskedMarks}, API 는 면접위원 > 신입의 `…/asked`(2026-12-05. API 명세 12.1)다.
  */
 @Entity
 @Table(name = "new_grad_question_asked_mark", indexes = @Index(name = "new_grad_question_asked_mark_employee_number_index", columnList = "employee_number"))

@@ -118,7 +118,10 @@ class ExpInterviewRecordsTest extends ApiTestSupport {
                 "{\"basedOnSeq\":2,\"items\":[{\"clientId\":\"f-2-1\",\"text\":\"그때 가장 어려웠던 점은 무엇이었나요?\",\"rationale\":\"구체화\",\"origin\":\"ANSWER\"}]}")
                         .expect(200);
         long followUpId = apiGet(member, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items").get(0).get("id").asLong();
-        api(HttpMethod.POST, member, "/api/v1/follow-ups/" + followUpId + "/use", null).expect(200);
+        // 채택한 방법을 함께 보낸다(없으면 CLICK). 모르는 값은 400
+        assertThat(api(HttpMethod.POST, member, "/api/v1/follow-ups/" + followUpId + "/use", "{\"method\":\"NOPE\"}").expect(400).json.get("code")
+                .asText()).isEqualTo("VALIDATION_FAILED");
+        api(HttpMethod.POST, member, "/api/v1/follow-ups/" + followUpId + "/use", "{\"method\":\"SPOKEN\"}").expect(200);
 
         List<ExpFollowUpRecommendation> recommended = recommendationRepository.findByInterviewSessionIdOrderByIdAsc(sessionId);
         assertThat(recommended).hasSize(1);
@@ -142,7 +145,7 @@ class ExpInterviewRecordsTest extends ApiTestSupport {
         List<ExpFollowUpAdoption> adopted = adoptionRepository.findByRecommendationIdIn(Collections.singletonList(rec.getId()));
         assertThat(adopted).hasSize(1);
         assertThat(adopted.get(0).getEmployeeNumber()).isEqualTo(memberNo);
-        assertThat(adopted.get(0).getAdoptionMethod()).isEqualTo(ExpFollowUpAdoption.CLICK);
+        assertThat(adopted.get(0).getAdoptionMethod()).as("말로 물어 저절로 채택").isEqualTo(ExpFollowUpAdoption.SPOKEN);
 
         // 끝내면 방은 ENDED(끝낸 사람의 사번), AI 리포트 줄이 생긴다
         api(HttpMethod.POST, member, "/api/v1/rooms/" + roomId + "/end", null).expect(200);

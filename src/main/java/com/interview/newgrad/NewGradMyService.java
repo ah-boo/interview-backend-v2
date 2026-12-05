@@ -6,7 +6,12 @@ import static com.interview.newgrad.NewGradStore.s;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -33,6 +38,8 @@ import lombok.RequiredArgsConstructor;
  * - 질문은 관리자 화면(신입 > 지원자 · 질문)의 생성 결과와 같은 것이다(기본 질문 묶음). 내가 다시 만들었으면 내 질문 묶음
  *   (`new_grad_question_set` 의 만든 쪽 INTERVIEWER · 내 사번)의 질문과 기록(regen)을 준다.
  * - 다시 만들기 · 처음 질문으로는 면접일이 지난 조에서 할 수 없다(409 GROUP_CLOSED).
+ * - 물었음 표시(2026-12-05): 지금 내게 보이는 질문(내 묶음, 없으면 기본 묶음)에 나만의 표시를 한다({@link NewGradAskedMarks}).
+ *   질문을 다시 만들거나 처음 질문으로 돌아가면 그때 보이던 질문에 한 내 표시를 지운다.
  * 다시 만들기는 요청 안에서 Agent 를 부른다({@link NewGradGeneration#generateForInterviewer}). 그래서 여기에 트랜잭션을 걸지 않는다.
  * 시즌 없는 앞 판의 경로는 없앴다(2026-12-05. 프런트가 시즌별 경로로 옮겼다). seasonId · type 이 null 인 갈래는 부르는 곳이 없다.
  */
@@ -46,6 +53,8 @@ public class NewGradMyService {
     private final NewGradQuestionSetRepository setRepository;
     private final NewGradGeneration generation;
     private final PersonaService personaService;
+    private final NewGradQuestionRepository questionRepository;
+    private final NewGradAskedMarks askedMarks;
 
     /** 내가 들어가는 조: 진행 중인 시즌 모두에서(날짜 → 시즌 → 면접 종류 → 조 코드 순. 날짜 없는 조는 맨 뒤). */
     public ObjectNode groups(CurrentUser user) {
@@ -265,6 +274,8 @@ public class NewGradMyService {
 
     /**
      * 그 지원자의 질문을 나만 다시 만든다. body: { interviewType, personaId, reasons[], note }(이유 · 메모는 받기만 하고 두지 않는다).
+     * body 에 questionIds[] 가 있으면 지금 내게 보이는 질문 가운데 그 질문만 다시 만든다(지금 적용된 페르소나로. personaId 는 보지 않는다).
+     * 보이는 질문의 id 가 아닌 것이 있으면 409 QUESTION_CHANGED(예상 꼬리 질문만 고르는 것은 아직 받지 않는다).
      * 면접 종류를 고르지 않았거나 그 조의 면접 종류가 아니면 400 INTERVIEW_TYPE_INVALID, 만들 수 없는 면접 종류(꺼짐 · 맞는 면접 유형 없음 · 지원자 정보 없음)면 409 REGEN_NO_AGENT,
      * 쓸 수 없는 페르소나면 400 PERSONA_NOT_AVAILABLE, Agent 가 만들지 못하면 502 REGEN_FAILED(다시 시도하지 않는다. 앞의 질문이 그대로 쓰인다).
      */
@@ -284,6 +295,17 @@ public class NewGradMyService {
         if (!set.agent.isEnabled() || set.type == null || data.of(NewGradKinds.APPLICANT, applicantNo).isEmpty()) {
             throw ApiException.conflict("REGEN_NO_AGENT", "질문을 만들 에이전트가 없습니다.");
         }
+        String shownBefore = shownSetId(data, set, applicantNo, user);
+        Set<String> picked = new LinkedHashSet<String>();
+        JsonNode ids = body == null ? null : body.get("questionIds");
+        if (ids != null && ids.isArray()) {
+            for (JsonNode id : ids) {
+                picked.add(id.asText(""));
+            }
+        }
+        if (!picked.isEmpty()) {
+            return regeneratePicked(season, data, set, type, code, applicantNo, shownBefore, picked, user);
+        }
         Persona persona = null;
         JsonNode pid = body == null ? null : body.get("personaId");
         if (pid != null && !pid.isNull()) {
@@ -299,6 +321,49 @@ public class NewGradMyService {
         if (made == null || !made.isDone()) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "REGEN_FAILED", "질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.");
         }
+        // 앞에 보이던 질문에 한 내 물었음 표시는 지운다(새 질문은 표시 없이 시작한다)
+        dropAsked(shownBefore, user);
+        NewGradStore.Snapshot fresh = store.snapshot(season);
+        return view(fresh, questions.context(fresh, Collections.singletonList(applicantNo)), myGroup(fresh, type, code, user), type != null,
+                applicantNo, user);
+    }
+
+    /** 고른 질문만 다시 만든다. 그대로 둔 질문에 한 내 물었음 표시는 새 줄로 옮기고, 다시 만든 질문의 표시는 지운다. */
+    private ObjectNode regeneratePicked(NewGradRecruitment season, NewGradStore.Snapshot data, NewGradQuestions.QSet set, String type, String code,
+            String applicantNo, String shownBefore, Set<String> picked, CurrentUser user) {
+        Map<String, List<String>> shown = shownQuestions(shownBefore);
+        if (!shown.keySet().containsAll(picked)) {
+            throw ApiException.conflict("QUESTION_CHANGED", "질문이 바뀌었습니다. 화면을 새로 읽어 주세요.");
+        }
+        // 페르소나는 지금 내 질문에 적용된 것 그대로(기본 질문에서 처음 고르면 페르소나 없이)
+        NewGradQuestionSet base = setRepository.findById(shownBefore).orElse(null);
+        String personaId = base == null || base.isDefaultSet() ? null : base.getPersonaId();
+        NewGradQuestionSet made = generation.generateForInterviewer(data.recruitmentId(), applicantNo, set.agent, user.getEmployeeNo(), personaId,
+                shownBefore, picked);
+        if (made == null || !made.isDone()) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "REGEN_FAILED", "질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.");
+        }
+        List<String> before = new ArrayList<String>();
+        for (Map.Entry<String, List<String>> e : shown.entrySet()) {
+            before.add(e.getKey());
+            before.addAll(e.getValue());
+        }
+        Set<String> marked = askedMarks.marked(user.getEmployeeNo(), before);
+        List<String> carry = new ArrayList<String>();
+        Map<String, String> copies = new HashMap<String, String>();
+        for (List<String> chunk : com.interview.common.Chunks.of(Collections.singletonList(made.getId()))) {
+            for (NewGradQuestion q : questionRepository.findByQuestionSetIdInAndDeletedFalse(chunk)) {
+                if (q.getCopiedFromQuestionId() != null) {
+                    copies.put(q.getCopiedFromQuestionId(), q.getId());
+                }
+            }
+        }
+        for (String old : marked) {
+            if (copies.containsKey(old)) {
+                carry.add(copies.get(old));
+            }
+        }
+        askedMarks.change(user.getEmployeeNo(), carry, before);
         NewGradStore.Snapshot fresh = store.snapshot(season);
         return view(fresh, questions.context(fresh, Collections.singletonList(applicantNo)), myGroup(fresh, type, code, user), type != null,
                 applicantNo, user);
@@ -315,9 +380,157 @@ public class NewGradMyService {
         }
         NewGradQuestions.QSet set = pick(ctx, data, type == null ? null : g.kind, applicantNo, body);
         if (set != null && data.recruitmentId() != null && user.getEmployeeNo() != null) {
+            // 내 묶음의 질문에 한 물었음 표시를 먼저 지운다(기본 질문에 해 둔 표시는 다시 만들 때 이미 지웠다)
+            for (NewGradQuestionSet s : mySets(data.recruitmentId(), applicantNo, set.agent.getId(), user.getEmployeeNo())) {
+                dropAsked(s.getId(), user);
+            }
             generation.removeInterviewerSets(data.recruitmentId(), applicantNo, set.agent.getId(), user.getEmployeeNo());
         }
         return view(data, ctx, g, type != null, applicantNo, user);
+    }
+
+    // ---- 물었음 표시(2026-12-05. API 명세 12.1) ----
+
+    /** 그 조에서 내가 해 둔 표시: { items: { 접수번호: ["질문 id", "질문 id#꼬리 순번"] } }. 표시가 없는 지원자는 뺀다. */
+    public ObjectNode asked(String seasonId, String type, String code, CurrentUser user) {
+        NewGradStore.Snapshot data = store.snapshot(season(seasonId));
+        return askedView(data, myGroup(data, type, code, user), user);
+    }
+
+    /**
+     * 표시 하나를 켜고 끈다. body: { interviewType, questionId, followUp(예상 꼬리 질문이면 0부터의 순번, 질문이면 null), asked }.
+     * 꼬리 질문을 켜면 위 질문도 켜고, 질문을 끄면 그 꼬리 질문도 끈다. 지금 내게 보이는 질문이 아니면 409 QUESTION_CHANGED.
+     * 면접일이 지난 조에서도 된다(질문을 바꾸는 것만 막는다).
+     */
+    public ObjectNode markAsked(String seasonId, String type, String code, String applicantNo, JsonNode body, CurrentUser user) {
+        NewGradStore.Snapshot data = store.snapshot(season(seasonId));
+        NewGradGroups.Group g = myGroup(data, type, code, user);
+        scheduleRow(g, applicantNo);
+        String kind = body == null ? "" : body.path("interviewType").asText("");
+        if (!kind.isEmpty() && !kind.equals(g.kind)) {
+            throw ApiException.badRequest("INTERVIEW_TYPE_INVALID", "면접 종류를 골라 주세요.");
+        }
+        NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
+        Map<String, List<String>> shown = shownQuestions(shownSetId(data, kindSet(ctx, data, g.kind, applicantNo), applicantNo, user));
+        String questionId = body == null ? "" : body.path("questionId").asText("");
+        List<String> followUps = shown.get(questionId);
+        JsonNode fu = body == null ? null : body.get("followUp");
+        int index = fu == null || fu.isNull() ? -1 : fu.asInt(-2);
+        if (followUps == null || index < -1 || index >= followUps.size()) {
+            throw ApiException.conflict("QUESTION_CHANGED", "질문이 바뀌었습니다. 화면을 새로 읽어 주세요.");
+        }
+        boolean on = body.path("asked").asBoolean(false);
+        List<String> turnOn = new ArrayList<String>();
+        List<String> turnOff = new ArrayList<String>();
+        if (index < 0) {
+            if (on) {
+                turnOn.add(questionId);
+            } else {
+                turnOff.add(questionId);
+                turnOff.addAll(followUps);
+            }
+        } else if (on) {
+            turnOn.add(questionId);
+            turnOn.add(followUps.get(index));
+        } else {
+            turnOff.add(followUps.get(index));
+        }
+        askedMarks.change(user.getEmployeeNo(), turnOn, turnOff);
+        return askedView(data, g, user);
+    }
+
+    private ObjectNode askedView(NewGradStore.Snapshot data, NewGradGroups.Group g, CurrentUser user) {
+        List<String> applicantNos = new ArrayList<String>();
+        for (ObjectNode r : g.applicants) {
+            applicantNos.add(s(r, "applicant_no"));
+        }
+        NewGradQuestions.Ctx ctx = questions.context(data, applicantNos);
+        ObjectNode out = Json.object();
+        ObjectNode items = out.putObject("items");
+        for (String applicantNo : applicantNos) {
+            Map<String, List<String>> shown = shownQuestions(shownSetId(data, kindSet(ctx, data, g.kind, applicantNo), applicantNo, user));
+            List<String> ids = new ArrayList<String>();
+            for (Map.Entry<String, List<String>> e : shown.entrySet()) {
+                ids.add(e.getKey());
+                ids.addAll(e.getValue());
+            }
+            Set<String> marked = askedMarks.marked(user.getEmployeeNo(), ids);
+            if (marked.isEmpty()) {
+                continue;
+            }
+            ArrayNode keys = items.putArray(applicantNo);
+            for (Map.Entry<String, List<String>> e : shown.entrySet()) {
+                if (marked.contains(e.getKey())) {
+                    keys.add(e.getKey());
+                }
+                for (int i = 0; i < e.getValue().size(); i++) {
+                    if (marked.contains(e.getValue().get(i))) {
+                        keys.add(e.getKey() + "#" + i);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 그 지원자의 그 면접 종류의 묶음(그 유형에 그 면접 종류가 없으면 null). */
+    private static NewGradQuestions.QSet kindSet(NewGradQuestions.Ctx ctx, NewGradStore.Snapshot data, String kind, String applicantNo) {
+        for (NewGradQuestions.QSet set : ctx.setsOf(infoRow(data, applicantNo))) {
+            if (set.agent.getInterviewType().equals(kind)) {
+                return set;
+            }
+        }
+        return null;
+    }
+
+    /** 지금 내게 보이는 질문의 묶음 ID: 내가 다시 만든 지금 묶음, 없으면 기본 질문의 지금 묶음(view 와 같은 규칙). 없으면 null. */
+    private String shownSetId(NewGradStore.Snapshot data, NewGradQuestions.QSet set, String applicantNo, CurrentUser user) {
+        if (set == null) {
+            return null;
+        }
+        for (NewGradQuestionSet s : mySets(data.recruitmentId(), applicantNo, set.agent.getId(), user.getEmployeeNo())) {
+            if (s.isCurrent()) {
+                return s.getId();
+            }
+        }
+        return set.current == null ? null : set.current.getId();
+    }
+
+    /** 그 묶음의 준비된 질문 ID → 그 질문의 예상 꼬리 질문 ID(순서대로. 화면의 followUps[] 와 같은 순서). */
+    private Map<String, List<String>> shownQuestions(String questionSetId) {
+        Map<String, List<String>> out = new LinkedHashMap<String, List<String>>();
+        if (questionSetId == null) {
+            return out;
+        }
+        List<NewGradQuestion> all = new ArrayList<NewGradQuestion>(
+                questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(questionSetId)));
+        Collections.sort(all, new Comparator<NewGradQuestion>() {
+            @Override
+            public int compare(NewGradQuestion x, NewGradQuestion y) {
+                return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
+            }
+        });
+        for (NewGradQuestion q : all) {
+            if (q.getParentQuestionId() == null) {
+                out.put(q.getId(), new ArrayList<String>());
+            }
+        }
+        for (NewGradQuestion q : all) {
+            if (q.getParentQuestionId() != null && out.containsKey(q.getParentQuestionId())) {
+                out.get(q.getParentQuestionId()).add(q.getId());
+            }
+        }
+        return out;
+    }
+
+    /** 그 묶음의 질문에 한 내 표시를 지운다. */
+    private void dropAsked(String questionSetId, CurrentUser user) {
+        List<String> ids = new ArrayList<String>();
+        for (Map.Entry<String, List<String>> e : shownQuestions(questionSetId).entrySet()) {
+            ids.add(e.getKey());
+            ids.addAll(e.getValue());
+        }
+        askedMarks.drop(user.getEmployeeNo(), ids);
     }
 
     /**

@@ -141,6 +141,33 @@ class NewGradMyApiTest extends ApiTestSupport {
         assertThat(shown.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
         assertThat(shown.get("note").asText()).isEmpty();
 
+        // 물었음 표시: 면접위원마다 따로. 꼬리 질문을 켜면 위 질문도, 질문을 끄면 꼬리 질문도
+        final String askedUrl = G + "/MC1/asked";
+        String q0 = shown.get("questions").get(0).get("id").asText();
+        String q1 = shown.get("questions").get(1).get("id").asText();
+        assertThat(shown.get("questions").get(0).get("followUps").size()).as("예상 꼬리 질문이 있어야 한다").isGreaterThan(0);
+        assertThat(apiGet(first, askedUrl).expect(200).json.get("items").size()).isZero();
+        JsonNode marks = api(HttpMethod.PUT, first, url + "/asked", "{\"interviewType\":\"PERSONALITY\",\"questionId\":\"" + q0
+                + "\",\"followUp\":0,\"asked\":true}").expect(200).json.get("items");
+        assertThat(marks.get("MG-0001").size()).isEqualTo(2);
+        assertThat(marks.get("MG-0001").get(0).asText()).isEqualTo(q0);
+        assertThat(marks.get("MG-0001").get(1).asText()).isEqualTo(q0 + "#0");
+        api(HttpMethod.PUT, first, url + "/asked", "{\"questionId\":\"" + q1 + "\",\"followUp\":null,\"asked\":true}").expect(200);
+        assertThat(apiGet(first, askedUrl).expect(200).json.get("items").get("MG-0001").size()).isEqualTo(3);
+        assertThat(apiGet(second, askedUrl).expect(200).json.get("items").size()).as("다른 면접위원에게는 보이지 않는다").isZero();
+        assertThat(apiGet(admin, askedUrl).expect(404).json.get("code").asText()).isEqualTo("GROUP_NOT_FOUND");
+        // 질문을 끄면 그 꼬리 질문의 표시도 꺼진다
+        marks = api(HttpMethod.PUT, first, url + "/asked", "{\"questionId\":\"" + q0 + "\",\"asked\":false}").expect(200).json.get("items");
+        assertThat(marks.get("MG-0001").size()).isEqualTo(1);
+        assertThat(marks.get("MG-0001").get(0).asText()).isEqualTo(q1);
+        // 없는 질문 · 없는 꼬리 순번 · 다른 면접 종류
+        assertThat(api(HttpMethod.PUT, first, url + "/asked", "{\"questionId\":\"NGI0000000000000000\",\"asked\":true}").expect(409).json.get("code")
+                .asText()).isEqualTo("QUESTION_CHANGED");
+        assertThat(api(HttpMethod.PUT, first, url + "/asked", "{\"questionId\":\"" + q0 + "\",\"followUp\":99,\"asked\":true}").expect(409).json
+                .get("code").asText()).isEqualTo("QUESTION_CHANGED");
+        assertThat(api(HttpMethod.PUT, first, url + "/asked", "{\"interviewType\":\"JOB\",\"questionId\":\"" + q0 + "\",\"asked\":true}").expect(400)
+                .json.get("code").asText()).isEqualTo("INTERVIEW_TYPE_INVALID");
+
         // 다시 만들기: 나만 바뀐다
         JsonNode persona = null;
         for (JsonNode p : apiGet(first, "/api/v1/personas").expect(200).json.get("items")) {
@@ -155,6 +182,12 @@ class NewGradMyApiTest extends ApiTestSupport {
         JsonNode made = api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"interviewType\":\"PERSONALITY\",\"personaId\":"
                 + persona.get("id") + ",\"reasons\":[\"TOO_GENERAL\",\"NOPE\"],\"note\":\"전공 과목 위주로\"}").expect(200).json;
         JsonNode mine = find(made.get("interviews"), "interviewType", "PERSONALITY");
+        assertThat(apiGet(first, askedUrl).expect(200).json.get("items").size()).as("다시 만들면 앞 질문에 한 표시를 지운다").isZero();
+        // 내 질문에 표시한다 → 기본 질문의 id 로는 더 표시할 수 없다
+        String mine0 = mine.get("questions").get(0).get("id").asText();
+        api(HttpMethod.PUT, first, url + "/asked", "{\"questionId\":\"" + mine0 + "\",\"asked\":true}").expect(200);
+        assertThat(api(HttpMethod.PUT, first, url + "/asked", "{\"questionId\":\"" + q0 + "\",\"asked\":true}").expect(409).json.get("code").asText())
+                .isEqualTo("QUESTION_CHANGED");
         assertThat(mine.get("regen").get("round").asInt()).isEqualTo(1);
         assertThat(mine.get("regen").get("personaId").asText()).isEqualTo(persona.get("id").asText());
         // 이유 · 메모는 새 표에 두지 않는다(받기만 한다)
@@ -177,11 +210,37 @@ class NewGradMyApiTest extends ApiTestSupport {
         assertThat(again.get("regen").get("round").asInt()).isEqualTo(2);
         assertThat(again.get("regen").get("personaId").isNull()).isTrue();
 
+        // 고른 질문만 다시 만들기: 고른 질문만 바뀌고 나머지는 그대로다. 그대로 둔 질문의 물었음 표시는 남는다
+        String keep = again.get("questions").get(1).get("id").asText();
+        String keepText = again.get("questions").get(1).get("text").asText();
+        String change = again.get("questions").get(0).get("id").asText();
+        api(HttpMethod.PUT, first, url + "/asked", "{\"questionId\":\"" + keep + "\",\"followUp\":0,\"asked\":true}").expect(200);
+        api(HttpMethod.PUT, first, url + "/asked", "{\"questionId\":\"" + change + "\",\"asked\":true}").expect(200);
+        assertThat(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"NGI0000000000000000\"]}").expect(409).json.get("code")
+                .asText()).isEqualTo("QUESTION_CHANGED");
+        assertThat(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"" + change + "#f0\"]}").expect(409).json.get("code")
+                .asText()).as("예상 꼬리 질문만 고르는 것은 아직 받지 않는다").isEqualTo("QUESTION_CHANGED");
+        JsonNode part = find(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"interviewType\":\"PERSONALITY\",\"questionIds\":[\"" + change
+                + "\"]}").expect(200).json.get("interviews"), "interviewType", "PERSONALITY");
+        assertThat(part.get("regen").get("round").asInt()).isEqualTo(3);
+        assertThat(part.get("questions").size()).isEqualTo(again.get("questions").size());
+        assertThat(part.get("questions").get(0).get("regenerated").asBoolean()).isTrue();
+        assertThat(part.get("questions").get(0).get("id").asText()).isNotEqualTo(change);
+        assertThat(part.get("questions").get(1).get("regenerated").asBoolean()).isFalse();
+        assertThat(part.get("questions").get(1).get("text").asText()).isEqualTo(keepText);
+        assertThat(part.get("questions").get(1).get("followUps").size()).isEqualTo(again.get("questions").get(1).get("followUps").size());
+        String kept = part.get("questions").get(1).get("id").asText();
+        JsonNode carried = apiGet(first, askedUrl).expect(200).json.get("items").get("MG-0001");
+        assertThat(carried.size()).as("그대로 둔 질문과 그 꼬리 질문의 표시만 남는다").isEqualTo(2);
+        assertThat(carried.get(0).asText()).isEqualTo(kept);
+        assertThat(carried.get(1).asText()).isEqualTo(kept + "#0");
+
         // 처음 질문으로
         JsonNode back = find(api(HttpMethod.POST, first, url + "/questions/reset", "{\"interviewType\":\"PERSONALITY\"}").expect(200).json.get("interviews"),
                 "interviewType", "PERSONALITY");
         assertThat(back.get("regen").isNull()).isTrue();
         assertThat(back.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
+        assertThat(apiGet(first, askedUrl).expect(200).json.get("items").size()).as("처음 질문으로 돌아가면 표시가 없다").isZero();
 
         // 관리자 화면에서 만들지 않은 지원자도 나만의 질문은 만들 수 있다(처음 질문은 여전히 만들기 전)
         JsonNode fresh = find(api(HttpMethod.POST, second, G + "/MC1/applicants/MG-0002/questions/regenerate",

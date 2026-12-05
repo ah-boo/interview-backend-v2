@@ -505,6 +505,11 @@ class NewGradQuestions {
                 list.add(q.getQuestionText());
             }
         }
+        // 고른 질문만 다시 만든 묶음인가: 그대로 옮겨 적은 줄이 하나라도 있다. 그런 묶음에서 옮겨 적지 않은 질문이 "새로 만든 질문"이다
+        boolean partly = false;
+        for (NewGradQuestion q : all) {
+            partly = partly || q.getCopiedFromQuestionId() != null;
+        }
         ArrayNode out = Json.array();
         int order = 0;
         for (NewGradQuestion q : all) {
@@ -534,6 +539,7 @@ class NewGradQuestions {
                 }
             }
             item.put("fallback", q.isFallback());
+            item.put("regenerated", partly && q.getCopiedFromQuestionId() == null);
         }
         return out;
     }

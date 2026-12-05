@@ -64,7 +64,10 @@ public class RoomController {
     }
 
     @PostMapping("/follow-ups/{id}/use")
-    public QuestionDto useFollowUp(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
-        return QuestionDto.from(roomService.useFollowUp(id, user));
+    public QuestionDto useFollowUp(@PathVariable Long id, @RequestBody(required = false) Map<String, Object> body,
+            @AuthenticationPrincipal CurrentUser user) {
+        // 본문(선택) { method: CLICK | SPOKEN }. 없으면 CLICK(API 명세 9.7)
+        Object method = body == null ? null : body.get("method");
+        return QuestionDto.from(roomService.useFollowUp(id, method == null ? null : String.valueOf(method), user));
     }
 }

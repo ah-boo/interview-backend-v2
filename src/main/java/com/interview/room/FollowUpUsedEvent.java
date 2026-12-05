@@ -14,4 +14,7 @@ public class FollowUpUsedEvent {
 
     /** 채택한 사용자(user.UserAccount 의 id). */
     private final Long userId;
+
+    /** 채택한 방법: CLICK(눌러서) · SPOKEN(말로 물어 저절로). API 명세 9.7 */
+    private final String method;
 }

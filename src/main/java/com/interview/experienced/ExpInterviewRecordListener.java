@@ -33,7 +33,7 @@ public class ExpInterviewRecordListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onFollowUp(FollowUpUsedEvent event) {
-        records.followUpUsed(event.getInterviewId(), event.getFollowUpId(), event.getUserId());
+        records.followUpUsed(event.getInterviewId(), event.getFollowUpId(), event.getUserId(), event.getMethod());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

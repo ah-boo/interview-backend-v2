@@ -155,7 +155,7 @@ public class ExpInterviewRecords {
     }
 
     /** 면접위원이 추천을 채택했다. */
-    public void followUpUsed(final Long interviewId, final Long followUpId, final Long userId) {
+    public void followUpUsed(final Long interviewId, final Long followUpId, final Long userId, final String method) {
         run("꼬리 질문 채택", interviewId, new Runnable() {
             @Override
             public void run() {
@@ -169,7 +169,7 @@ public class ExpInterviewRecords {
                 List<ExpFollowUpRecommendation> made = recommendationRepository.findByInterviewSessionIdOrderByIdAsc(session.getId());
                 for (int i = 0; i < legacy.size() && i < made.size(); i++) {
                     if (legacy.get(i).getId().equals(followUpId)) {
-                        adopt(made.get(i).getId(), employeeNo);
+                        adopt(made.get(i).getId(), employeeNo, method);
                     }
                 }
             }
@@ -460,14 +460,15 @@ public class ExpInterviewRecords {
         }
     }
 
-    private void adopt(String recommendationId, String employeeNo) {
+    /** method: CLICK · SPOKEN(그 밖의 값 · null 은 CLICK). 이미 채택한 줄은 처음의 방법을 그대로 둔다. */
+    private void adopt(String recommendationId, String employeeNo, String method) {
         LocalDateTime now = Times.now();
         ExpFollowUpAdoption a = adoptionRepository.findById(new ExpFollowUpAdoptionKey(recommendationId, employeeNo)).orElse(null);
         if (a == null) {
             a = new ExpFollowUpAdoption();
             a.setRecommendationId(recommendationId);
             a.setEmployeeNumber(employeeNo);
-            a.setAdoptionMethod(ExpFollowUpAdoption.CLICK);
+            a.setAdoptionMethod(ExpFollowUpAdoption.SPOKEN.equals(method) ? ExpFollowUpAdoption.SPOKEN : ExpFollowUpAdoption.CLICK);
             a.stamp(employeeNo, now);
             a.setFresh(true);
             adoptionRepository.save(a);

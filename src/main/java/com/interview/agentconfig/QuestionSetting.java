@@ -45,8 +45,8 @@ public class QuestionSetting {
     private Integer maxFollowUps;
 
     /** 기본 페르소나(persona.Persona 의 ID). null 이면 페르소나 없음. */
-    @Column(name = "PERSONA_ID")
-    private Long personaId;
+    @Column(name = "PERSONA_ID", length = 20)
+    private String personaId;
 
     /** 질문 생성 설정을 마지막으로 저장한 때와 사람. */
     @Column(name = "SAVED_AT")

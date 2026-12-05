@@ -2,6 +2,7 @@
 -- 이 파일은 자동 생성된다. 직접 고치지 말고 엔티티를 고친 뒤 ./gradlew generateOracleSchema 를 실행한다.
 -- 운영 DB 에 이미 테이블이 있으면 이 파일을 통째로 실행하지 말고, 바뀐 부분만 ALTER 문으로 옮긴다(docs/database.md).
 
+create sequence common_sequence start with 1 increment by  1;
 create sequence iv_ai_evaluation_seq start with 1 increment by  1;
 create sequence iv_ai_job_seq start with 1 increment by  1;
 create sequence iv_briefing_seq start with 1 increment by  1;
@@ -26,7 +27,6 @@ create sequence iv_ng_file_seq start with 1 increment by  1;
 create sequence iv_ng_group_seq start with 1 increment by  1;
 create sequence iv_ng_qset_seq start with 1 increment by  1;
 create sequence iv_ng_regen_plan_seq start with 1 increment by  1;
-create sequence iv_persona_seq start with 1 increment by  1;
 create sequence iv_qtype_condition_seq start with 1 increment by  1;
 create sequence iv_question_bank_seq start with 1 increment by  1;
 create sequence iv_question_feedback_seq start with 1 increment by  1;
@@ -44,6 +44,34 @@ create sequence iv_upload_batch_seq start with 1 increment by  1;
 create sequence iv_upload_error_seq start with 1 increment by  1;
 create sequence iv_user_account_seq start with 1 increment by  1;
 create sequence iv_utterance_seq start with 1 increment by  1;
+
+    create table common_code (
+       code varchar2(30 char) not null,
+        group_code varchar2(30 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char),
+        description varchar2(1000 char),
+        is_enabled varchar2(1 char) not null,
+        extra_value_1 varchar2(1000 char),
+        extra_value_2 varchar2(1000 char),
+        extra_value_3 varchar2(1000 char),
+        code_name varchar2(100 char) not null,
+        sort_order number(10,0) not null,
+        badge_tone varchar2(20 char),
+        updated_at timestamp,
+        updated_by varchar2(30 char),
+        primary key (code, group_code)
+    );
+
+    create table common_code_group (
+       group_code varchar2(30 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char),
+        description varchar2(1000 char),
+        group_name varchar2(100 char) not null,
+        sort_order number(10,0) not null,
+        primary key (group_code)
+    );
 
     create table iv_ai_evaluation (
        id number(19,0) not null,
@@ -76,7 +104,7 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         generated_at timestamp,
         interview_id number(19,0) not null,
         model_name varchar2(100 char),
-        persona_id number(19,0),
+        persona_id varchar2(20 char),
         status varchar2(20 char) not null,
         summary_json clob,
         primary key (id)
@@ -211,7 +239,7 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         created_at timestamp not null,
         duration_minutes number(10,0),
         interview_mode varchar2(20 char) not null,
-        persona_id number(19,0),
+        persona_id varchar2(20 char),
         recruitment_id number(19,0) not null,
         scheduled_at timestamp,
         seq_no number(10,0) not null,
@@ -283,7 +311,7 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         created_at timestamp not null,
         interview_id number(19,0) not null,
         note_text varchar2(200 char),
-        persona_id number(19,0),
+        persona_id varchar2(20 char),
         questions_json clob,
         reasons varchar2(200 char),
         round_no number(10,0) not null,
@@ -330,22 +358,6 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         requested_at timestamp not null,
         requested_by varchar2(100 char),
         start_at timestamp not null,
-        primary key (id)
-    );
-
-    create table iv_persona (
-       id number(19,0) not null,
-        created_at timestamp not null,
-        is_custom number(1,0) not null,
-        description varchar2(1000 char),
-        is_enabled number(1,0) not null,
-        fit_note varchar2(500 char),
-        follow_up_kind varchar2(100 char),
-        guard_note varchar2(1000 char),
-        name varchar2(100 char) not null,
-        question_kind varchar2(100 char),
-        is_recommended number(1,0) not null,
-        tone varchar2(20 char),
         primary key (id)
     );
 
@@ -405,7 +417,7 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         interview_kind_id number(19,0) not null,
         max_follow_ups number(10,0),
         max_questions number(10,0),
-        persona_id number(19,0),
+        persona_id varchar2(20 char),
         saved_at timestamp,
         saved_by varchar2(100 char),
         primary key (id)
@@ -560,6 +572,30 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         primary key (id)
     );
 
+    create table persona (
+       persona_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        description varchar2(1000 char) not null,
+        is_enabled varchar2(1 char) not null,
+        follow_up_guide varchar2(1000 char),
+        guard_rule varchar2(1000 char),
+        interview_style varchar2(1000 char) not null,
+        persona_name varchar2(100 char) not null,
+        question_length varchar2(10 char) not null,
+        badge_tone varchar2(30 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        primary key (persona_id)
+    );
+
+    alter table common_code 
+       add constraint common_code_code_name_unique unique (group_code, code_name);
+
+    alter table common_code_group 
+       add constraint common_code_group_group_name_unique unique (group_name);
+
     alter table iv_ai_evaluation 
        add constraint UK_IV_AI_EVAL_INTERVIEW unique (interview_id);
 create index IX_IV_AI_JOB_INTERVIEW on iv_ai_job (interview_id);
@@ -630,9 +666,6 @@ create index IX_IV_MAIL_DELIVERY_ST on iv_mail_delivery (status);
 
     alter table iv_ng_qset 
        add constraint UK_IV_NG_QSET_INTERVIEW unique (interview_id);
-
-    alter table iv_persona 
-       add constraint UK_IV_PERSONA_NAME unique (name);
 create index IX_IV_QTCOND_QTYPE on iv_qtype_condition (question_type_id);
 create index IX_IV_QUESTION_INTERVIEW on iv_question (interview_id);
 create index IX_IV_QBANK_JOB on iv_question_bank (job_code);

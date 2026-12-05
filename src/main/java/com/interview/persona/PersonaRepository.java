@@ -9,14 +9,16 @@ import org.springframework.data.repository.query.Param;
 
 import com.interview.room.RoomStatus;
 
-public interface PersonaRepository extends JpaRepository<Persona, Long> {
+public interface PersonaRepository extends JpaRepository<Persona, String> {
 
-    /** 전체 목록, 만든 순서. */
-    List<Persona> findAllByOrderByIdAsc();
+    /** 지우지 않은 것 전체, 만든 순서(등록일, 같으면 ID). */
+    List<Persona> findByDeletedFalseOrderByCreatedAtAscIdAsc();
 
-    List<Persona> findByName(String name);
+    /** 지우지 않은 것 가운데 이 이름인 것. */
+    List<Persona> findByNameAndDeletedFalse(String name);
 
-    long countByEnabledTrue();
+    /** 지우지 않은 것의 수. */
+    long countByDeletedFalse();
 
     /**
      * 이 페르소나를 고른 면접 가운데 방이 주어진 상태(LIVE · ENDED)인 것의 수.
@@ -24,5 +26,9 @@ public interface PersonaRepository extends JpaRepository<Persona, Long> {
      */
     @Query("select count(i) from Interview i where i.personaId = :personaId "
             + "and exists (select r.id from Room r where r.interviewId = i.id and r.status in :statuses)")
-    long countLockedInterviewsOf(@Param("personaId") Long personaId, @Param("statuses") Collection<RoomStatus> statuses);
+    long countLockedInterviewsOf(@Param("personaId") String personaId, @Param("statuses") Collection<RoomStatus> statuses);
+
+    /** 면접위원이 이 페르소나로 다시 만든 질문 묶음의 수. 있으면 지우지 못한다(새 구상 `persona-db.md` 2절 3번). */
+    @Query("select count(m) from MyQuestionSet m where m.personaId = :personaId")
+    long countMyQuestionSetsOf(@Param("personaId") String personaId);
 }

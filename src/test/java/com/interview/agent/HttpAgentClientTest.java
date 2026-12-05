@@ -126,7 +126,7 @@ class HttpAgentClientTest {
         request.setInterviewType(InterviewType.JOB);
         request.setCandidate(new AgentDtos.CandidatePart(new CandidateProfile()));
         request.setApplicantType(ApplicantType.OPEN);
-        request.setPersona(new AgentDtos.PersonaPart("경험 행동형", "설명", "행동 사례 질문", "빠진 단계 보완", "지킬 것"));
+        request.setPersona(new AgentDtos.PersonaPart("행동 탐색형", "설명", "실제 사례를 묻는다.", "LONG", "빠진 단계를 다시 묻는다.", "지킬 것"));
         request.setPredictedFollowUps(3);
 
         AgentDtos.BriefingResponse response = client.createBriefing(request);
@@ -135,9 +135,11 @@ class HttpAgentClientTest {
         com.fasterxml.jackson.databind.JsonNode sent = new ObjectMapper().readTree(receivedBody.get("/internal/v1/briefings"));
         assertThat(sent.get("applicantType").asText()).isEqualTo("OPEN");
         assertThat(sent.get("predictedFollowUps").asInt()).isEqualTo(3);
-        assertThat(sent.get("persona").get("name").asText()).isEqualTo("경험 행동형");
-        assertThat(sent.get("persona").get("questionType").asText()).isEqualTo("행동 사례 질문");
-        assertThat(sent.get("persona").get("followUpType").asText()).isEqualTo("빠진 단계 보완");
+        assertThat(sent.get("persona").get("name").asText()).isEqualTo("행동 탐색형");
+        assertThat(sent.get("persona").get("interviewStyle").asText()).isEqualTo("실제 사례를 묻는다.");
+        assertThat(sent.get("persona").get("questionLength").asText()).isEqualTo("LONG");
+        assertThat(sent.get("persona").get("followUpGuide").asText()).isEqualTo("빠진 단계를 다시 묻는다.");
+        assertThat(sent.get("persona").has("questionType")).isFalse();
         assertThat(sent.get("persona").get("guard").asText()).isEqualTo("지킬 것");
     }
 

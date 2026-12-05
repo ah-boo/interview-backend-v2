@@ -245,7 +245,7 @@ public class InterviewService {
      * 새 페르소나로 다시 만드는 작업을 접수한다(만드는 중이면 그대로 둔다).
      */
     @Transactional
-    public InterviewDto setPersona(Long id, Long personaId, CurrentUser user) {
+    public InterviewDto setPersona(Long id, String personaId, CurrentUser user) {
         Interview interview = access.requireWritable(id, user);
         if (interviewPersonas.isLocked(id)) {
             throw ApiException.conflict("PERSONA_LOCKED", "면접을 시작한 뒤에는 페르소나를 바꿀 수 없습니다.");

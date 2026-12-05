@@ -21,6 +21,8 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
   - `VARCHAR` 길이는 1000 이하(한글 3바이트 × 1000 < Oracle 한도 4000바이트). 더 길면 `@Lob`.
   - 빈 문자열은 Oracle 에서 NULL 이다. 자유 입력 문자열 컬럼에 `nullable = false` 를 걸지 않는다. `'' = ''` 같은 비교에 기대지 않는다.
   - `IN (...)` 에 1000개 넘게 넣지 않는다 → `Chunks.of(ids)` 로 나눈다.
+  - **새 DB 설계(`docs/db-v2/`)로 옮긴 표는 그 설계를 따른다**(IV_ 없음, 이름 128자까지, 예 · 아니오는 `YnConverter`). 옮긴 표는 `OracleSchemaTest` 의 `NEW_DESIGN_TABLES` 에 더한다. 지금은 `persona`, `common_code_group`, `common_code` 다.
+  - **새 구상(`docs/db-v2/20261204/`)이 있는 표는 그 구상을 따른다**(2026-12-05. 예전 설계 `docs/db-v2/db-design.md` 와 다르면 새 구상이 기준이다). 지금은 `persona` 다. 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스 넷), 지우기는 줄을 지우지 않고 `is_deleted` 를 `Y` 로, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`).
 - **엔티티 사이에 `@ManyToOne` 등 연관을 걸지 않는다.** 다른 엔티티는 `Long xxxId` 로만 가리킨다(기능 패키지 간 결합과 지연 로딩 문제를 피한다).
 - JSON 모양 데이터(profile, summary, content, scores)는 `@Lob @Convert(converter = JsonNodeConverter.class)` 로 CLOB 에 저장한다.
 - **블라인드 항목(성별, 생년월일, 가족, 주소 등)을 저장·응답·Agent 요청에 넣지 않는다.** Agent 로 가는 DTO(`agent/dto/AgentDtos`)와 방 context 에 면접자 이름·수험번호를 넣지 않는다. 바꿨으면 `BlindFieldTest` 를 돌린다.
@@ -95,6 +97,7 @@ mybatis:
 | `auth` `user` | JWT·보안 설정·TokenStore·AuthProvider / 사용자 |
 | `recruitment` `candidate` `upload` `matching` `interview` | 면접 전 |
 | `persona` | 면접 페르소나(목록·관리, 기본 다섯 가지 넣기, 면접에 적용되는 페르소나 고르는 규칙) |
+| `code` | 코드 관리(코드 그룹과 코드. 그룹 · 코드 더하기, 이름 · 추가 내용 · 순서 · 사용 고치기). 다른 기능은 `CodeService` 로 코드를 읽는다(지금은 페르소나의 배지 색) |
 | `briefing` `question` `questionbank` | 사전 리포트와 질문(예상 꼬리질문, 질문 피드백 포함) |
 | `room` `internal` | 면접 중(방·전사·꼬리질문) / Agent 콜백 |
 | `evaluation` `report` `job` | 면접 후(평가·보고서) / AI 작업 |
@@ -214,6 +217,7 @@ mybatis:
 | `docs/excel-upload.md` | 엑셀 매핑, 오류 코드 |
 | `docs/mail.md` | 메일 발송(언제 보내는가, 설정, 사내 메일을 붙이는 법) |
 | `docs/open-questions.md` | 가정으로 구현한 것과 바꿀 위치 |
+| `docs/db-v2/` | 새 DB 설계(설계 · 규칙 · Oracle 스크립트 · ERD · 비교 · 옮기는 순서. 2026-12-04 공통 설계에서 복사). `20261204/` 는 그 뒤의 새 구상(페르소나 · 시퀀스 · 코드. 2026-12-05 복사)이고, 다르면 새 구상이 기준이다 |
 | `.opencode/skills/*/SKILL.md` | 작업별 절차 |
 
 문서는 사실만 간결하게 쓰고, 코드가 바뀌면 같은 PR 에서 고친다.

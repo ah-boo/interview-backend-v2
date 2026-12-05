@@ -48,8 +48,8 @@ public class MyQuestionSet {
     private Long userId;
 
     /** 다시 만들 때 고른 페르소나. 고르지 않았으면 null. */
-    @Column(name = "PERSONA_ID")
-    private Long personaId;
+    @Column(name = "PERSONA_ID", length = 20)
+    private String personaId;
 
     /** 다시 만드는 이유 코드들(NOT_FIT, TOO_GENERAL, ALREADY_KNOWN, GO_DEEPER, TONE). */
     @Convert(converter = StringListConverter.class)

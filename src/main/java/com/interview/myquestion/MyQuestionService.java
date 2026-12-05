@@ -82,7 +82,7 @@ public class MyQuestionService {
         JsonNode pid = body == null ? null : body.get("personaId");
         if (pid != null && !pid.isNull()) {
             try {
-                persona = personaService.requireAvailable(pid.asLong());
+                persona = personaService.requireAvailable(pid.asText());
             } catch (ApiException e) {
                 throw ApiException.badRequest("PERSONA_NOT_AVAILABLE", "쓸 수 없는 페르소나입니다.");
             }
@@ -201,7 +201,11 @@ public class MyQuestionService {
             o.put("personaId", persona.getId());
         }
         o.put("personaName", persona == null ? "" : persona.getName());
-        o.put("personaTone", persona == null || persona.getTone() == null ? PersonaService.DEFAULT_TONE : persona.getTone());
+        if (persona == null) {
+            o.putNull("personaTone");
+        } else {
+            o.put("personaTone", persona.getTone());
+        }
         ArrayNode rs = o.putArray("reasons");
         if (set.getReasons() != null) {
             for (String r : set.getReasons()) {
@@ -222,7 +226,7 @@ public class MyQuestionService {
         ObjectNode o = Json.object();
         o.put("id", p.getId());
         o.put("name", p.getName());
-        o.put("tone", p.getTone() == null ? PersonaService.DEFAULT_TONE : p.getTone());
+        o.put("tone", p.getTone());
         return o;
     }
 }

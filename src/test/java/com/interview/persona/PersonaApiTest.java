@@ -23,7 +23,7 @@ import com.interview.support.FixtureTestSupport;
 
 /**
  * 면접 페르소나(API 명세 2.12)와 면접에 고르기(2.5 의 PUT persona).
- * 페르소나 표는 모든 테스트가 함께 쓰므로, 테스트가 끝나면 테스트 전의 상태로 되돌린다.
+ * 페르소나 표는 모든 테스트가 함께 쓰므로, 테스트가 끝나면 테스트 전의 상태로 되돌린다(지움 표시한 줄도 실제로 지운다).
  */
 class PersonaApiTest extends FixtureTestSupport {
 
@@ -35,124 +35,136 @@ class PersonaApiTest extends FixtureTestSupport {
 
     private String admin;
 
-    /** 테스트 전의 페르소나 상태: id → { enabled, recommended }. */
-    private final Map<Long, boolean[]> before = new HashMap<Long, boolean[]>();
+    /** 테스트 전의 페르소나 상태: id → 쓰는지. */
+    private final Map<String, Boolean> before = new HashMap<String, Boolean>();
+
+    /** 테스트 전에 이미 지움 표시였던 것(다른 테스트가 API 로 지운 줄). */
+    private final java.util.Set<String> deletedBefore = new java.util.HashSet<String>();
 
     @BeforeEach
     void setUp() throws Exception {
         admin = login("E1001");
         before.clear();
-        for (Persona p : personaRepository.findAllByOrderByIdAsc()) {
-            before.put(p.getId(), new boolean[] { p.isEnabled(), p.isRecommended() });
+        deletedBefore.clear();
+        for (Persona p : personaRepository.findAll()) {
+            before.put(p.getId(), Boolean.valueOf(p.isEnabled()));
+            if (p.isDeleted()) {
+                deletedBefore.add(p.getId());
+            }
         }
     }
 
-    /** 테스트가 만든 페르소나는 지우고, 원래 있던 것은 쓰는지·추천인지를 테스트 전의 값으로 되돌린다. */
+    /** 테스트가 만든 페르소나는 지우고, 원래 있던 것은 쓰는지를 테스트 전의 값으로 되돌린다. */
     @AfterEach
     void restoreBefore() {
         fakeAgent.holdBriefingsOf(null, null);
-        for (Persona p : personaRepository.findAllByOrderByIdAsc()) {
-            boolean[] state = before.get(p.getId());
-            if (state == null) {
+        for (Persona p : personaRepository.findAll()) {
+            Boolean enabled = before.get(p.getId());
+            if (enabled == null) {
                 personaRepository.delete(p);
             } else {
-                p.setEnabled(state[0]);
-                p.setRecommended(state[1]);
+                p.setEnabled(enabled);
+                p.setDeleted(deletedBefore.contains(p.getId()));
                 personaRepository.save(p);
             }
         }
+    }
+
+    /** 필수 칸을 모두 채운 본문. */
+    public static String body(String name, String tone) {
+        return "{\"name\":\"" + name + "\",\"tone\":\"" + tone + "\",\"description\":\"사례를 끝까지 확인합니다.\","
+                + "\"interviewStyle\":\"실제 사례를 묻고 빠진 단계를 다시 묻는다.\"}";
     }
 
     @Test
     void defaultsAreSeededInOrder() throws Exception {
         JsonNode items = apiGet(login("E1002"), "/api/v1/personas").expect(200).json.get("items");
         assertThat(items).hasSize(5);
-        String[] names = { "기술 심층형", "압박 검증형", "경험 행동형", "표준 구조화형", "편안한 대화형" };
+        String[] names = { "전통형", "행동 탐색형", "상황 가정형", "기술 심층형", "컬처핏형" };
+        String[] tones = { "NAVY", "GREEN", "GRAY", "NAVY", "GREEN" };
         for (int n = 0; n < names.length; n++) {
             JsonNode p = items.get(n);
             assertThat(p.get("name").asText()).isEqualTo(names[n]);
-            assertThat(p.get("recommended").asBoolean()).isEqualTo(n < 3);
+            assertThat(p.get("tone").asText()).isEqualTo(tones[n]);
             assertThat(p.get("enabled").asBoolean()).isTrue();
-            assertThat(p.get("custom").asBoolean()).isFalse();
             assertThat(p.get("description").asText()).isNotEmpty();
-            assertThat(p.get("questionType").asText()).isNotEmpty();
-            assertThat(p.get("followUpType").asText()).isNotEmpty();
-            assertThat(p.get("fit").asText()).isNotEmpty();
+            assertThat(p.get("interviewStyle").asText()).isNotEmpty();
+            assertThat(p.get("followUpGuide").asText()).isNotEmpty();
             assertThat(p.get("guard").asText()).isNotEmpty();
+            assertThat(p.has("recommended")).isFalse();
+            assertThat(p.has("questionType")).isFalse();
         }
-        assertThat(items.get(2).get("tone").asText()).isEqualTo("ok");
-        assertThat(items.get(2).get("guard").asText()).isEqualTo("가정이 아니라 실제로 있었던 일만 묻습니다.");
+        assertThat(items.get(1).get("questionLength").asText()).isEqualTo("LONG");
+        assertThat(items.get(1).get("guard").asText()).isEqualTo("가정이 아니라 실제로 있었던 일만 묻는다.");
+    }
+
+    @Test
+    void badgeColorsAreTheFixedTen() throws Exception {
+        api(HttpMethod.GET, login("E1002"), "/api/v1/admin/personas/badge-colors", null).expect(403);
+        JsonNode colors = apiGet(admin, "/api/v1/admin/personas/badge-colors").expect(200).json;
+        assertThat(colors.get("items")).hasSize(10);
+        assertThat(colors.get("items").get(0).get("code").asText()).isEqualTo("NAVY");
+        assertThat(colors.get("items").get(0).get("name").asText()).isEqualTo("남색");
+        assertThat(colors.get("items").get(9).get("code").asText()).isEqualTo("SLATE");
+        // 다음 색은 지금 페르소나 수 번째(열을 넘으면 처음부터)
+        int count = apiGet(admin, "/api/v1/personas").expect(200).json.get("items").size();
+        assertThat(colors.get("next").asText()).isEqualTo(colors.get("items").get(count % 10).get("code").asText());
     }
 
     @Test
     void adminManagesPersonasByTheRules() throws Exception {
         // 관리자만 만들 수 있다.
-        api(HttpMethod.POST, login("E1002"), "/api/v1/admin/personas", "{\"name\":\"면접관이 만든 것\"}").expect(403);
+        api(HttpMethod.POST, login("E1002"), "/api/v1/admin/personas", body("면접관이 만든 것", "NAVY")).expect(403);
 
-        // 만들기: enabled true, recommended false, custom true, tone 기본값 neutral
-        assertThat(api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"description\":\"이름 없음\"}").expect(400).json.get("code")
-                .asText()).isEqualTo("PERSONA_NAME_REQUIRED");
-        assertThat(api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"name\":\"  \"}").expect(400).json.get("code").asText())
-                .isEqualTo("PERSONA_NAME_REQUIRED");
-        JsonNode created = api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"name\":\"사례 검증형\",\"description\":\"사례를 끝까지 확인합니다.\","
-                + "\"questionType\":\"사례 질문\",\"followUpType\":\"세부 확인\",\"recommended\":true,\"enabled\":false}").expect(200).json;
-        long customId = created.get("id").asLong();
+        // 필수 칸과 길이, 색
+        assertCode(api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"description\":\"이름 없음\"}"), 400, "PERSONA_NAME_REQUIRED");
+        assertCode(api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"name\":\"  \"}"), 400, "PERSONA_NAME_REQUIRED");
+        assertCode(api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"name\":\"설명 없음\",\"tone\":\"NAVY\"}"), 400,
+                "PERSONA_DESCRIPTION_REQUIRED");
+        assertCode(api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"name\":\"스타일 없음\",\"tone\":\"NAVY\",\"description\":\"설명\"}"),
+                400, "PERSONA_STYLE_REQUIRED");
+        assertCode(api(HttpMethod.POST, admin, "/api/v1/admin/personas", body("이름이스무자를넘는아주아주긴페르소나이름입니다", "NAVY")), 400,
+                "TEXT_TOO_LONG");
+        assertCode(api(HttpMethod.POST, admin, "/api/v1/admin/personas", body("색이 이상함", "purple")), 400, "BADGE_COLOR_INVALID");
+        assertCode(api(HttpMethod.POST, admin, "/api/v1/admin/personas", body("색이 없음", "")), 400, "BADGE_COLOR_INVALID");
+
+        // 만들기: enabled 를 보내지 않으면 true, 질문 길이를 보내지 않으면 MEDIUM. 만든 사람의 사번을 남긴다.
+        JsonNode created = api(HttpMethod.POST, admin, "/api/v1/admin/personas", body("사례 검증형", "TEAL")).expect(200).json;
+        String customId = created.get("id").asText();
+        assertThat(customId).matches("PSN[0-9]{16}"); // PSN + 날짜 8자리 + 번호 8자리
         assertThat(created.get("enabled").asBoolean()).isTrue();
-        assertThat(created.get("recommended").asBoolean()).isFalse();
-        assertThat(created.get("custom").asBoolean()).isTrue();
-        assertThat(created.get("tone").asText()).isEqualTo("neutral");
-        assertThat(created.get("fit").isNull()).isTrue();
+        assertThat(created.get("tone").asText()).isEqualTo("TEAL");
+        assertThat(created.get("questionLength").asText()).isEqualTo("MEDIUM");
+        assertThat(created.get("guard").isNull()).isTrue();
+        assertThat(personaRepository.findById(customId).get().getCreatedBy()).isEqualTo("E1001");
         JsonNode list = apiGet(admin, "/api/v1/personas").expect(200).json.get("items");
-        assertThat(list.get(list.size() - 1).get("id").asLong()).isEqualTo(customId); // 만든 순서
+        assertThat(list.get(list.size() - 1).get("id").asText()).isEqualTo(customId); // 만든 순서
 
-        // 이름 중복, 모르는 tone
-        assertThat(api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"name\":\"사례 검증형\"}").expect(409).json.get("code")
-                .asText()).isEqualTo("PERSONA_NAME_TAKEN");
-        assertThat(api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, "{\"name\":\"기술 심층형\"}").expect(409).json
-                .get("code").asText()).isEqualTo("PERSONA_NAME_TAKEN");
-        api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"name\":\"색이 이상함\",\"tone\":\"purple\"}").expect(400);
+        // 이름 중복
+        assertCode(api(HttpMethod.POST, admin, "/api/v1/admin/personas", body("사례 검증형", "NAVY")), 409, "PERSONA_NAME_TAKEN");
+        assertCode(api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, body("전통형", "NAVY")), 409, "PERSONA_NAME_TAKEN");
 
-        // 고치기: 보낸 것만 바뀐다. 자기 이름을 그대로 보내는 것은 중복이 아니다.
+        // 고치기: name 을 보내면 모든 칸을 바꾼다. 자기 이름을 그대로 보내는 것은 중복이 아니다. 색을 빼면 그대로.
         JsonNode patched = api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId,
-                "{\"name\":\"사례 검증형\",\"tone\":\"warn\",\"guard\":\"없는 사례를 지어내게 하지 않습니다.\"}").expect(200).json;
-        assertThat(patched.get("tone").asText()).isEqualTo("warn");
-        assertThat(patched.get("guard").asText()).isEqualTo("없는 사례를 지어내게 하지 않습니다.");
-        assertThat(patched.get("description").asText()).isEqualTo("사례를 끝까지 확인합니다.");
-        assertThat(api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, "{\"name\":\"\"}").expect(400).json.get("code")
-                .asText()).isEqualTo("PERSONA_NAME_REQUIRED");
+                "{\"name\":\"사례 검증형\",\"description\":\"고친 설명\",\"interviewStyle\":\"고친 스타일\",\"questionLength\":\"SHORT\","
+                        + "\"guard\":\"없는 사례를 지어내게 하지 않는다.\"}").expect(200).json;
+        assertThat(patched.get("tone").asText()).isEqualTo("TEAL");
+        assertThat(patched.get("description").asText()).isEqualTo("고친 설명");
+        assertThat(patched.get("questionLength").asText()).isEqualTo("SHORT");
+        assertThat(patched.get("guard").asText()).isEqualTo("없는 사례를 지어내게 하지 않는다.");
+        assertThat(personaRepository.findById(customId).get().getUpdatedBy()).isEqualTo("E1001");
+        assertThat(api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, body("사례 검증형", "PLUM")).expect(200).json
+                .get("tone").asText()).isEqualTo("PLUM");
+        assertCode(api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, "{\"name\":\"\"}"), 400, "PERSONA_NAME_REQUIRED");
 
-        // 추천 ↔ 사용 연동
-        JsonNode recommended = api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, "{\"recommended\":true}")
-                .expect(200).json;
-        assertThat(recommended.get("recommended").asBoolean()).isTrue();
+        // enabled 만 보내면 사용만 바뀐다.
         JsonNode disabled = api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, "{\"enabled\":false}").expect(200).json;
         assertThat(disabled.get("enabled").asBoolean()).isFalse();
-        assertThat(disabled.get("recommended").asBoolean()).isFalse();
-        JsonNode again = api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, "{\"recommended\":true}").expect(200).json;
-        assertThat(again.get("enabled").asBoolean()).isTrue();
-        assertThat(again.get("recommended").asBoolean()).isTrue();
-        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, "{\"recommended\":true,\"enabled\":false}").expect(400);
+        assertThat(disabled.get("description").asText()).isEqualTo("사례를 끝까지 확인합니다.");
 
-        // 기본 페르소나는 지울 수 없다. 없는 것은 404.
-        long builtInId = list.get(0).get("id").asLong();
-        assertThat(api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + builtInId, null).expect(409).json.get("code").asText())
-                .isEqualTo("PERSONA_BUILT_IN");
-        assertThat(api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/99999999", null).expect(404).json.get("code").asText())
-                .isEqualTo("PERSONA_NOT_FOUND");
-        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/99999999", "{\"tone\":\"ok\"}").expect(404);
-
-        // 마지막 하나 보호: 직접 만든 것만 남기고 모두 끄면, 그것은 끌 수도 지울 수도 없다.
-        for (JsonNode p : list) {
-            if (p.get("id").asLong() != customId) {
-                api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + p.get("id").asLong(), "{\"enabled\":false}").expect(200);
-            }
-        }
-        assertThat(api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, "{\"enabled\":false}").expect(409).json
-                .get("code").asText()).isEqualTo("PERSONA_LAST_ONE");
-        assertThat(api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + customId, null).expect(409).json.get("code").asText())
-                .isEqualTo("PERSONA_LAST_ONE");
-        // 다른 것을 하나 켜면 지울 수 있다.
-        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + builtInId, "{\"enabled\":true}").expect(200);
+        // 없는 것은 404. 어느 페르소나든(꺼진 것도) 지울 수 있다.
+        assertCode(api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/PSN0000000000000000", null), 404, "PERSONA_NOT_FOUND");
+        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/PSN0000000000000000", "{\"enabled\":true}").expect(404);
         api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + customId, null).expect(204);
         assertThat(apiGet(admin, "/api/v1/personas").expect(200).json.get("items")).hasSize(5);
     }
@@ -165,43 +177,41 @@ class PersonaApiTest extends FixtureTestSupport {
         final long interviewId = newInterview(admin, candidate.getId(), "JOB", "E1002");
         String url = "/api/v1/interviews/" + interviewId + "/persona";
         JsonNode list = apiGet(admin, "/api/v1/personas").expect(200).json.get("items");
-        long depthId = list.get(0).get("id").asLong();      // 기술 심층형(추천, 기본 선택)
-        long starId = list.get(2).get("id").asLong();       // 경험 행동형
-        long standardId = list.get(3).get("id").asLong();   // 표준 구조화형
+        String depthId = list.get(0).get("id").asText();      // 전통형(기본 선택)
+        String starId = list.get(1).get("id").asText();       // 행동 탐색형
+        String standardId = list.get(3).get("id").asText();   // 기술 심층형
 
-        // 고르지 않았으면 기본 선택: 추천이면서 쓰는 것 가운데 가장 앞선 것
+        // 고르지 않았으면 기본 선택: 쓰는 것 가운데 만든 순서가 가장 앞선 것
         JsonNode persona = apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona");
-        assertThat(persona.get("id").asLong()).isEqualTo(depthId);
-        assertThat(persona.get("name").asText()).isEqualTo("기술 심층형");
-        assertThat(persona.get("tone").asText()).isEqualTo("brand");
-        assertThat(persona.get("questionType").asText()).isEqualTo("원리·대안 질문");
-        assertThat(persona.get("followUpType").asText()).isEqualTo("장단점 심화");
+        assertThat(persona.get("id").asText()).isEqualTo(depthId);
+        assertThat(persona.get("name").asText()).isEqualTo("전통형");
+        assertThat(persona.get("tone").asText()).isEqualTo("NAVY");
+        assertThat(persona.has("questionType")).isFalse();
 
         // 사전 리포트를 먼저 만든다(기본 선택의 페르소나가 Agent 로 간다).
         fakeAgent.clearRecorded();
         generateBriefing(admin, interviewId);
-        assertThat(lastBriefingRequest(jobTitle).getPersona().getName()).isEqualTo("기술 심층형");
+        assertThat(lastBriefingRequest(jobTitle).getPersona().getName()).isEqualTo("전통형");
 
         // 권한과 입력 검사
-        api(HttpMethod.PUT, login("E1005"), url, "{\"personaId\":" + starId + "}").expect(403);
+        api(HttpMethod.PUT, login("E1005"), url, "{\"personaId\":\"" + starId + "\"}").expect(403);
         api(HttpMethod.PUT, admin, url, "{}").expect(400);
-        assertThat(api(HttpMethod.PUT, admin, url, "{\"personaId\":99999999}").expect(404).json.get("code").asText())
+        assertThat(api(HttpMethod.PUT, admin, url, "{\"personaId\":\"PSN0000000000000000\"}").expect(404).json.get("code").asText())
                 .isEqualTo("PERSONA_NOT_FOUND");
         api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + standardId, "{\"enabled\":false}").expect(200);
-        assertThat(api(HttpMethod.PUT, admin, url, "{\"personaId\":" + standardId + "}").expect(400).json.get("code").asText())
+        assertThat(api(HttpMethod.PUT, admin, url, "{\"personaId\":\"" + standardId + "\"}").expect(400).json.get("code").asText())
                 .isEqualTo("PERSONA_NOT_AVAILABLE");
         api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + standardId, "{\"enabled\":true}").expect(200);
 
         // 기본 선택과 같은 것을 고르면 사전 리포트를 다시 만들지 않는다.
         String interviewer = login("E1002");
-        assertThat(api(HttpMethod.PUT, interviewer, url, "{\"personaId\":" + depthId + "}").expect(200).json.get("persona").get("id")
-                .asLong()).isEqualTo(depthId);
+        assertThat(api(HttpMethod.PUT, interviewer, url, "{\"personaId\":\"" + depthId + "\"}").expect(200).json.get("persona").get("id").asText()).isEqualTo(depthId);
         assertThat(briefingJobCount(interviewId)).isEqualTo(1);
 
         // 다른 것을 고르면 응답은 Interview 이고, 사전 리포트를 새 페르소나로 다시 만든다.
-        JsonNode chosen = api(HttpMethod.PUT, interviewer, url, "{\"personaId\":" + starId + "}").expect(200).json;
+        JsonNode chosen = api(HttpMethod.PUT, interviewer, url, "{\"personaId\":\"" + starId + "\"}").expect(200).json;
         assertThat(chosen.get("id").asLong()).isEqualTo(interviewId);
-        assertThat(chosen.get("persona").get("name").asText()).isEqualTo("경험 행동형");
+        assertThat(chosen.get("persona").get("name").asText()).isEqualTo("행동 탐색형");
         assertThat(briefingJobCount(interviewId)).isEqualTo(2);
         await("페르소나를 바꾼 뒤의 브리핑", () -> {
             for (JsonNode job : apiGet(admin, "/api/v1/interviews/" + interviewId + "/jobs").json.get("items")) {
@@ -212,15 +222,16 @@ class PersonaApiTest extends FixtureTestSupport {
             return true;
         });
         AgentDtos.PersonaPart sent = lastBriefingRequest(jobTitle).getPersona();
-        assertThat(sent.getName()).isEqualTo("경험 행동형");
-        assertThat(sent.getQuestionType()).isEqualTo("행동 사례 질문");
-        assertThat(sent.getFollowUpType()).isEqualTo("빠진 단계 보완");
-        assertThat(sent.getGuard()).isEqualTo("가정이 아니라 실제로 있었던 일만 묻습니다.");
+        assertThat(sent.getName()).isEqualTo("행동 탐색형");
+        assertThat(sent.getInterviewStyle()).startsWith("질문 주제를 실제로 있었던 사례로 바꿔 묻고");
+        assertThat(sent.getQuestionLength()).isEqualTo("LONG");
+        assertThat(sent.getFollowUpGuide()).contains("본인이 한 행동을 다시 묻는다");
+        assertThat(sent.getGuard()).isEqualTo("가정이 아니라 실제로 있었던 일만 묻는다.");
         assertThat(sent.getDescription()).isNotEmpty();
 
         // 고른 페르소나가 꺼지면 기본 선택을 따른다.
         api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + starId, "{\"enabled\":false}").expect(200);
-        assertThat(apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona").get("id").asLong())
+        assertThat(apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona").get("id").asText())
                 .isEqualTo(depthId);
 
         // 방이 LIVE 면 꺼졌어도 고른 것을 그대로 보여 주고, 바꿀 수 없다. Agent 가 읽는 방 context 에도 실린다.
@@ -229,12 +240,14 @@ class PersonaApiTest extends FixtureTestSupport {
         // 면접은 면접일에만 시작할 수 있으므로 일정을 오늘로 잡는다.
         scheduleToday(admin, interviewId);
         api(HttpMethod.POST, interviewer, "/api/v1/rooms/" + roomId + "/start", null).expect(200);
-        assertThat(apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona").get("id").asLong())
+        assertThat(apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona").get("id").asText())
                 .isEqualTo(starId);
-        assertThat(api(HttpMethod.PUT, interviewer, url, "{\"personaId\":" + depthId + "}").expect(409).json.get("code").asText())
+        assertThat(api(HttpMethod.PUT, interviewer, url, "{\"personaId\":\"" + depthId + "\"}").expect(409).json.get("code").asText())
                 .isEqualTo("PERSONA_LOCKED");
         JsonNode context = internal(HttpMethod.GET, "/internal/v1/rooms/" + roomId + "/context", null).expect(200).json;
-        assertThat(context.get("persona").get("name").asText()).isEqualTo("경험 행동형");
+        assertThat(context.get("persona").get("name").asText()).isEqualTo("행동 탐색형");
+        assertThat(context.get("persona").get("interviewStyle").asText()).isNotEmpty();
+        assertThat(context.get("persona").has("tone")).isFalse();
         assertThat(context.get("persona").get("guard").asText()).isNotEmpty();
         assertThat(context.get("persona").has("id")).isFalse();
         assertThat(context.toString()).doesNotContain(candidate.getName()).doesNotContain(candidate.getApplicantNo());
@@ -247,9 +260,9 @@ class PersonaApiTest extends FixtureTestSupport {
         Candidate candidate = newCandidate(recruitmentId, Track.EXPERIENCED, "PERSONA-3", jobTitle, null);
         final long interviewId = newInterview(admin, candidate.getId(), "JOB");
         JsonNode list = apiGet(admin, "/api/v1/personas").expect(200).json.get("items");
-        long starId = list.get(2).get("id").asLong(); // 경험 행동형
+        String starId = list.get(1).get("id").asText(); // 행동 탐색형
 
-        // 브리핑 작업을 Agent 호출에서 붙잡아 "도는 중"으로 만든다(요청은 기본 선택인 기술 심층형으로 이미 만들어졌다).
+        // 브리핑 작업을 Agent 호출에서 붙잡아 "도는 중"으로 만든다(요청은 기본 선택인 전통형으로 이미 만들어졌다).
         CountDownLatch release = new CountDownLatch(1);
         fakeAgent.clearRecorded();
         fakeAgent.holdBriefingsOf(jobTitle, release);
@@ -260,8 +273,8 @@ class PersonaApiTest extends FixtureTestSupport {
                     && briefingRequests(jobTitle).size() == 1);
 
             // 도는 중에 페르소나를 바꾼다: 오류가 아니고, 새 작업을 접수하지도 않는다.
-            assertThat(api(HttpMethod.PUT, admin, "/api/v1/interviews/" + interviewId + "/persona", "{\"personaId\":" + starId + "}")
-                    .expect(200).json.get("persona").get("name").asText()).isEqualTo("경험 행동형");
+            assertThat(api(HttpMethod.PUT, admin, "/api/v1/interviews/" + interviewId + "/persona", "{\"personaId\":\"" + starId + "\"}")
+                    .expect(200).json.get("persona").get("name").asText()).isEqualTo("행동 탐색형");
             assertThat(briefingJobCount(interviewId)).isEqualTo(1);
         } finally {
             release.countDown();
@@ -272,8 +285,8 @@ class PersonaApiTest extends FixtureTestSupport {
         await("바뀐 페르소나로 다시 만든 브리핑", () -> briefingJobCount(interviewId) == 2 && allJobsSucceeded(interviewId));
         List<AgentDtos.BriefingRequest> sent = briefingRequests(jobTitle);
         assertThat(sent).hasSize(2);
-        assertThat(sent.get(0).getPersona().getName()).isEqualTo("기술 심층형");
-        assertThat(sent.get(1).getPersona().getName()).isEqualTo("경험 행동형");
+        assertThat(sent.get(0).getPersona().getName()).isEqualTo("전통형");
+        assertThat(sent.get(1).getPersona().getName()).isEqualTo("행동 탐색형");
 
         // 두 번째 작업은 지금의 페르소나로 만들었으므로 더 반복하지 않는다.
         Thread.sleep(500L);
@@ -287,21 +300,23 @@ class PersonaApiTest extends FixtureTestSupport {
         Candidate candidate = newCandidate(recruitmentId, Track.EXPERIENCED, "PERSONA-2", "페르소나없음직무", null);
         long interviewId = newInterview(admin, candidate.getId(), "JOB");
 
-        // 추천이 하나도 없으면 쓰는 것 가운데 가장 앞선 것
-        List<Persona> all = personaRepository.findAllByOrderByIdAsc();
-        for (Persona p : all) {
-            p.setRecommended(false);
-            personaRepository.save(p);
-        }
+        // 첫 페르소나를 끄면 쓰는 것 가운데 가장 앞선 것
+        List<Persona> all = personaRepository.findByDeletedFalseOrderByCreatedAtAscIdAsc();
+        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + all.get(0).getId(), "{\"enabled\":false}").expect(200);
         assertThat(apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona").get("name").asText())
-                .isEqualTo("기술 심층형");
+                .isEqualTo("행동 탐색형");
 
-        // 쓰는 것이 하나도 없으면 null (API 로는 마지막 하나를 끌 수 없어 repository 로 만든 상태)
+        // 쓰는 것이 하나도 없으면 null
+        all = personaRepository.findByDeletedFalseOrderByCreatedAtAscIdAsc();
         for (Persona p : new ArrayList<Persona>(all)) {
             p.setEnabled(false);
             personaRepository.save(p);
         }
         assertThat(apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona").isNull()).isTrue();
+    }
+
+    private static void assertCode(Result result, int status, String code) {
+        assertThat(result.expect(status).json.get("code").asText()).isEqualTo(code);
     }
 
     private int briefingJobCount(long interviewId) throws Exception {

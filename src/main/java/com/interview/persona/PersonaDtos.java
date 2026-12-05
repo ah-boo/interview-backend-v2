@@ -1,5 +1,7 @@
 package com.interview.persona;
 
+import java.util.List;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -12,65 +14,82 @@ public final class PersonaDtos {
     /** Persona 전체 모양. */
     @Getter
     public static class PersonaDto {
-        private final Long id;
+        private final String id;
         private final String name;
-        private final String description;
-        private final String questionType;
-        private final String followUpType;
-        private final String fit;
-        private final String guard;
         private final String tone;
-        private final boolean recommended;
+        private final String description;
+        private final String interviewStyle;
+        private final String questionLength;
+        private final String followUpGuide;
+        private final String guard;
         private final boolean enabled;
-        private final boolean custom;
 
         public PersonaDto(Persona p) {
             this.id = p.getId();
             this.name = p.getName();
+            this.tone = p.getTone();
             this.description = p.getDescription();
-            this.questionType = p.getQuestionType();
-            this.followUpType = p.getFollowUpType();
-            this.fit = p.getFit();
+            this.interviewStyle = p.getInterviewStyle();
+            this.questionLength = p.getQuestionLength();
+            this.followUpGuide = p.getFollowUpGuide();
             this.guard = p.getGuard();
-            this.tone = p.getTone() == null ? PersonaService.DEFAULT_TONE : p.getTone();
-            this.recommended = p.isRecommended();
             this.enabled = p.isEnabled();
-            this.custom = p.isCustom();
         }
     }
 
     /** Interview 응답에 싣는 요약(API 명세 2.5). */
     @Getter
     public static class Summary {
-        private final Long id;
+        private final String id;
         private final String name;
         private final String tone;
-        private final String questionType;
-        private final String followUpType;
 
         public Summary(Persona p) {
             this.id = p.getId();
             this.name = p.getName();
-            this.tone = p.getTone() == null ? PersonaService.DEFAULT_TONE : p.getTone();
-            this.questionType = p.getQuestionType();
-            this.followUpType = p.getFollowUpType();
+            this.tone = p.getTone();
         }
     }
 
-    /** POST /admin/personas, PATCH /admin/personas/{id} 의 본문. PATCH 는 보낸(null 이 아닌) 것만 바꾼다. */
+    /** 배지 색 하나: 코드와 이름, 밝은 화면 · 어두운 화면의 색(RGB "20 40 160". 적지 않았으면 빈 글). */
+    @Getter
+    public static class BadgeColor {
+        private final String code;
+        private final String name;
+        private final String light;
+        private final String dark;
+
+        public BadgeColor(String code, String name, String light, String dark) {
+            this.code = code;
+            this.name = name;
+            this.light = light == null ? "" : light;
+            this.dark = dark == null ? "" : dark;
+        }
+    }
+
+    /** GET /admin/personas/badge-colors 의 응답. next 는 새로 만들 때 미리 골라 둘 색 코드. */
+    @Getter
+    public static class BadgeColors {
+        private final List<BadgeColor> items;
+        private final String next;
+
+        public BadgeColors(List<BadgeColor> items, String next) {
+            this.items = items;
+            this.next = next;
+        }
+    }
+
+    /** POST /admin/personas, PATCH /admin/personas/{id} 의 본문. PATCH 에서 name 이 없으면 enabled 만 본다. */
     @Getter
     @Setter
     public static class SaveRequest {
         private String name;
-        private String description;
-        private String questionType;
-        private String followUpType;
-        private String fit;
-        private String guard;
         private String tone;
-        /** PATCH 에서만 쓴다. */
-        private Boolean recommended;
-        /** PATCH 에서만 쓴다. */
+        private String description;
+        private String interviewStyle;
+        private String questionLength;
+        private String followUpGuide;
+        private String guard;
         private Boolean enabled;
     }
 }

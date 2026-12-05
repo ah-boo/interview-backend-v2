@@ -41,7 +41,7 @@ class AgentConfigApiTest extends ApiTestSupport {
 
     private String admin;
     private final List<Long> createdKinds = new ArrayList<Long>();
-    private final List<Long> createdPersonas = new ArrayList<Long>();
+    private final List<String> createdPersonas = new ArrayList<String>();
     private final List<Long> createdTypes = new ArrayList<Long>();
 
     @BeforeEach
@@ -59,7 +59,7 @@ class AgentConfigApiTest extends ApiTestSupport {
             kindRepository.deleteAll(kindRepository.findByRecruitTypeIdOrderBySortNoAscIdAsc(typeId));
             recruitTypeRepository.deleteById(typeId);
         }
-        for (Long id : createdPersonas) {
+        for (String id : createdPersonas) {
             api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + id, "{\"enabled\":true}");
             api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + id, null);
         }
@@ -462,21 +462,22 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(agent.get("maxFollowUps").asInt()).isZero();
 
         // 기본 페르소나: 없는 것과 꺼 둔 것은 쓸 수 없다.
-        long personaId = api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"name\":\"에이전트설정 검증형\"}").expect(200).json.get("id")
-                .asLong();
+        String personaId = api(HttpMethod.POST, admin, "/api/v1/admin/personas",
+                "{\"name\":\"에이전트설정 검증형\",\"tone\":\"NAVY\",\"description\":\"설명\",\"interviewStyle\":\"스타일\"}").expect(200).json.get("id")
+                .asText();
         createdPersonas.add(personaId);
-        JsonNode missing = api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":5,\"maxFollowUps\":2,\"personaId\":99999999}").expect(400).json;
+        JsonNode missing = api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":5,\"maxFollowUps\":2,\"personaId\":\"PSN0000000000000000\"}").expect(400).json;
         assertThat(missing.get("code").asText()).isEqualTo("PERSONA_NOT_AVAILABLE");
         assertThat(missing.get("message").asText()).isEqualTo("쓸 수 없는 페르소나입니다.");
         api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + personaId, "{\"enabled\":false}").expect(200);
-        assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":5,\"maxFollowUps\":2,\"personaId\":" + personaId + "}"), 400,
+        assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":5,\"maxFollowUps\":2,\"personaId\":\"" + personaId + "\"}"), 400,
                 "PERSONA_NOT_AVAILABLE");
         // 막힌 저장은 값을 바꾸지 않는다.
         assertThat(apiGet(admin, AGENTS + "/" + id).expect(200).json.get("maxQuestions").asInt()).isEqualTo(10);
         api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + personaId, "{\"enabled\":true}").expect(200);
-        JsonNode withPersona = api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":4,\"maxFollowUps\":3,\"personaId\":" + personaId + "}")
+        JsonNode withPersona = api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":4,\"maxFollowUps\":3,\"personaId\":\"" + personaId + "\"}")
                 .expect(200).json;
-        assertThat(withPersona.get("setting").get("personaId").asLong()).isEqualTo(personaId);
+        assertThat(withPersona.get("setting").get("personaId").asText()).isEqualTo(personaId);
         assertThat(withPersona.get("setting").get("personaOff").asBoolean()).isFalse();
 
         // 정해 둔 페르소나가 꺼지거나 지워지면 personaId 는 null, personaOff 는 true.

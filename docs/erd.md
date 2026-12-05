@@ -7,6 +7,8 @@
 > 선 읽는 법: `||--o{` 는 "하나에 여러 개", `||--o|` 는 "하나에 많아야 하나", 왼쪽이 `|o` 면 그 번호가 비어 있을 수 있다. 칸의 `PK` 는 기본 키, `FK` 는 다른 표의 번호를 담는 칸이다.
 >
 > 스키마를 바꾸면 `./gradlew generateOracleSchema` 로 `schema.sql` 을 다시 만든 뒤 이 그림도 고친다.
+>
+> `persona` 는 새 DB 설계(`docs/db-v2/`)로 옮긴 표라 이름이 소문자이고 IV_ 가 없다(2026-12-04). 2026-12-05에 새 구상(`docs/db-v2/20261204/persona-db.md`)으로 다시 옮겨 ID 가 글자(`persona_id`)이고 삭제 유무 칸이 있다. 페르소나를 가리키는 `PERSONA_ID` 칸도 모두 글자다. 같은 날 더한 코드 표 `common_code_group` · `common_code` 는 이 그림에 아직 없다(`docs/db-v2/db-entity-erd.md` 에 있다).
 
 ## 1. 한눈에: 중심이 되는 표
 
@@ -52,7 +54,7 @@ erDiagram
     IV_RECRUITMENT ||--o{ IV_JOB_POSTING : "RECRUITMENT_ID"
     IV_RECRUITMENT ||--o{ IV_CANDIDATE : "RECRUITMENT_ID"
     IV_CANDIDATE ||--o{ IV_INTERVIEW : "CANDIDATE_ID"
-    IV_PERSONA |o--o{ IV_INTERVIEW : "PERSONA_ID"
+    persona |o--o{ IV_INTERVIEW : "PERSONA_ID"
     IV_RECRUITMENT ||--o{ IV_INTERVIEW : "RECRUITMENT_ID"
     IV_INTERVIEW ||--o{ IV_INTERVIEW_ASSIGNEE : "INTERVIEW_ID"
     IV_USER_ACCOUNT ||--o{ IV_INTERVIEW_ASSIGNEE : "USER_ID"
@@ -93,7 +95,7 @@ erDiagram
         datetime CREATED_AT
         number DURATION_MINUTES
         string INTERVIEW_MODE
-        number PERSONA_ID FK
+        string PERSONA_ID FK
         number RECRUITMENT_ID FK
         datetime SCHEDULED_AT
         number SEQ_NO
@@ -121,19 +123,21 @@ erDiagram
         datetime ROLE_AT
         string ROLE_BY
     }
-    IV_PERSONA {
-        number ID PK
-        datetime CREATED_AT
-        number IS_CUSTOM
-        string DESCRIPTION
-        number IS_ENABLED
-        string FIT_NOTE
-        string FOLLOW_UP_KIND
-        string GUARD_NOTE
-        string NAME
-        string QUESTION_KIND
-        number IS_RECOMMENDED
-        string TONE
+    persona {
+        string persona_id PK
+        string persona_name
+        string description
+        string interview_style
+        string question_length
+        string follow_up_guide
+        string guard_rule
+        string badge_tone
+        string is_enabled
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
     }
 ```
 
@@ -143,23 +147,23 @@ erDiagram
 
 ```mermaid
 erDiagram
-    IV_PERSONA |o--o{ IV_INTERVIEW : "PERSONA_ID"
+    persona |o--o{ IV_INTERVIEW : "PERSONA_ID"
     IV_INTERVIEW ||--o| IV_BRIEFING : "INTERVIEW_ID"
-    IV_PERSONA |o--o{ IV_BRIEFING : "PERSONA_ID"
+    persona |o--o{ IV_BRIEFING : "PERSONA_ID"
     IV_INTERVIEW ||--o{ IV_QUESTION : "INTERVIEW_ID"
     IV_QUESTION |o--o{ IV_QUESTION : "PARENT_QUESTION_ID"
     IV_INTERVIEW ||--o{ IV_QUESTION_FEEDBACK : "INTERVIEW_ID"
     IV_USER_ACCOUNT ||--o{ IV_QUESTION_FEEDBACK : "USER_ID"
     IV_INTERVIEW_KIND |o--o{ IV_QUESTION_BANK : "INTERVIEW_KIND_ID"
     IV_INTERVIEW ||--o{ IV_MY_QSET : "INTERVIEW_ID"
-    IV_PERSONA |o--o{ IV_MY_QSET : "PERSONA_ID"
+    persona |o--o{ IV_MY_QSET : "PERSONA_ID"
     IV_USER_ACCOUNT ||--o{ IV_MY_QSET : "USER_ID"
     IV_INTERVIEW ||--o{ IV_MY_MEMO : "INTERVIEW_ID"
     IV_USER_ACCOUNT ||--o{ IV_MY_MEMO : "USER_ID"
     IV_INTERVIEW {
         number ID PK
         number CANDIDATE_ID FK
-        number PERSONA_ID FK
+        string PERSONA_ID FK
         number RECRUITMENT_ID FK
     }
     IV_BRIEFING {
@@ -168,7 +172,7 @@ erDiagram
         datetime GENERATED_AT
         number INTERVIEW_ID FK
         string MODEL_NAME
-        number PERSONA_ID FK
+        string PERSONA_ID FK
         string STATUS
         text SUMMARY_JSON
     }
@@ -210,7 +214,7 @@ erDiagram
         datetime CREATED_AT
         number INTERVIEW_ID FK
         string NOTE_TEXT
-        number PERSONA_ID FK
+        string PERSONA_ID FK
         text QUESTIONS_JSON
         string REASONS
         number ROUND_NO
@@ -226,8 +230,8 @@ erDiagram
     IV_USER_ACCOUNT {
         number ID PK
     }
-    IV_PERSONA {
-        number ID PK
+    persona {
+        string persona_id PK
     }
     IV_INTERVIEW_KIND {
         number ID PK
@@ -253,7 +257,7 @@ erDiagram
     IV_INTERVIEW {
         number ID PK
         number CANDIDATE_ID FK
-        number PERSONA_ID FK
+        string PERSONA_ID FK
         number RECRUITMENT_ID FK
     }
     IV_ROOM {
@@ -325,7 +329,7 @@ erDiagram
     IV_INTERVIEW {
         number ID PK
         number CANDIDATE_ID FK
-        number PERSONA_ID FK
+        string PERSONA_ID FK
         number RECRUITMENT_ID FK
     }
     IV_EVAL_CRITERION {
@@ -411,7 +415,7 @@ erDiagram
     IV_INTERVIEW_KIND ||--o{ IV_QUESTION_TYPE : "INTERVIEW_KIND_ID"
     IV_QUESTION_TYPE ||--o{ IV_QTYPE_CONDITION : "QUESTION_TYPE_ID"
     IV_INTERVIEW_KIND ||--o| IV_QUESTION_SETTING : "INTERVIEW_KIND_ID"
-    IV_PERSONA |o--o{ IV_QUESTION_SETTING : "PERSONA_ID"
+    persona |o--o{ IV_QUESTION_SETTING : "PERSONA_ID"
     IV_INTERVIEW_KIND ||--o| IV_FOLLOW_UP_SETTING : "INTERVIEW_KIND_ID"
     IV_INTERVIEW_KIND ||--o| IV_REPORT_SETTING : "INTERVIEW_KIND_ID"
     IV_REPORT_SETTING ||--o{ IV_REPORT_ITEM : "REPORT_SETTING_ID"
@@ -463,7 +467,7 @@ erDiagram
         number INTERVIEW_KIND_ID FK
         number MAX_FOLLOW_UPS
         number MAX_QUESTIONS
-        number PERSONA_ID FK
+        string PERSONA_ID FK
         datetime SAVED_AT
         string SAVED_BY
     }
@@ -495,8 +499,8 @@ erDiagram
         number REPORT_SETTING_ID FK
         number SORT_NO
     }
-    IV_PERSONA {
-        number ID PK
+    persona {
+        string persona_id PK
     }
 ```
 
@@ -544,7 +548,7 @@ erDiagram
     IV_INTERVIEW {
         number ID PK
         number CANDIDATE_ID FK
-        number PERSONA_ID FK
+        string PERSONA_ID FK
         number RECRUITMENT_ID FK
     }
 ```
@@ -605,7 +609,7 @@ erDiagram
     IV_INTERVIEW {
         number ID PK
         number CANDIDATE_ID FK
-        number PERSONA_ID FK
+        string PERSONA_ID FK
         number RECRUITMENT_ID FK
     }
 ```
@@ -670,7 +674,7 @@ erDiagram
 | --- | --- | --- |
 | `IV_AI_EVALUATION` | 6 | `IV_INTERVIEW` |
 | `IV_AI_JOB` | 11 | `IV_INTERVIEW` |
-| `IV_BRIEFING` | 8 | `IV_INTERVIEW`, `IV_PERSONA` |
+| `IV_BRIEFING` | 8 | `IV_INTERVIEW`, `persona` |
 | `IV_CANDIDATE` | 13 | `IV_RECRUITMENT` |
 | `IV_EVAL_CRITERION` | 8 | - |
 | `IV_EVALUATION` | 9 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
@@ -681,23 +685,23 @@ erDiagram
 | `IV_EX_TABLE` | 5 | - |
 | `IV_FOLLOW_UP` | 10 | `IV_QUESTION`, `IV_ROOM` |
 | `IV_FOLLOW_UP_SETTING` | 8 | `IV_INTERVIEW_KIND` |
-| `IV_INTERVIEW` | 12 | `IV_CANDIDATE`, `IV_PERSONA`, `IV_RECRUITMENT` |
+| `IV_INTERVIEW` | 12 | `IV_CANDIDATE`, `persona`, `IV_RECRUITMENT` |
 | `IV_INTERVIEW_ASSIGNEE` | 4 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
 | `IV_INTERVIEW_KIND` | 8 | `IV_RECRUIT_TYPE` |
 | `IV_JOB_POSTING` | 6 | `IV_RECRUITMENT` |
 | `IV_MAIL_DELIVERY` | 14 | `IV_INTERVIEW` |
 | `IV_MY_MEMO` | 5 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
-| `IV_MY_QSET` | 9 | `IV_INTERVIEW`, `IV_PERSONA`, `IV_USER_ACCOUNT` |
+| `IV_MY_QSET` | 9 | `IV_INTERVIEW`, `persona`, `IV_USER_ACCOUNT` |
 | `IV_NG_FILE` | 12 | - |
 | `IV_NG_GROUP` | 3 | - |
 | `IV_NG_QSET` | 7 | `IV_INTERVIEW` |
 | `IV_NG_REGEN_PLAN` | 4 | - |
-| `IV_PERSONA` | 12 | - |
+| `persona` | 12 | - |
 | `IV_QTYPE_CONDITION` | 5 | `IV_QUESTION_TYPE` |
 | `IV_QUESTION` | 13 | `IV_INTERVIEW`, `IV_QUESTION` |
 | `IV_QUESTION_BANK` | 8 | `IV_INTERVIEW_KIND` |
 | `IV_QUESTION_FEEDBACK` | 6 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
-| `IV_QUESTION_SETTING` | 10 | `IV_INTERVIEW_KIND`, `IV_PERSONA` |
+| `IV_QUESTION_SETTING` | 10 | `IV_INTERVIEW_KIND`, `persona` |
 | `IV_QUESTION_TYPE` | 13 | `IV_INTERVIEW_KIND` |
 | `IV_RECRUIT_TYPE` | 6 | - |
 | `IV_RECRUITMENT` | 6 | - |

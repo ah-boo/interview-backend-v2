@@ -83,7 +83,7 @@ public final class AgentConfigDtos {
         private final int maxQuestions;
         private final int maxFollowUps;
         /** 기본 페르소나. 없거나 지금 쓸 수 없으면 null. */
-        private final Long personaId;
+        private final String personaId;
         /** 정해 둔 페르소나가 지워졌거나 꺼져 있어 쓰이지 않는다. */
         private final boolean personaOff;
         private final OffsetDateTime savedAt;

@@ -120,10 +120,10 @@ public class QuestionPrepService {
             throw invalid("질문은 " + questions.getMin() + "~" + questions.getMax() + "개, 예상 꼬리 질문은 " + followUps.getMin() + "~"
                     + followUps.getMax() + "개 사이에서 정해 주세요.");
         }
-        Long personaId = null;
+        String personaId = null;
         JsonNode personaNode = Inputs.get(body, "personaId");
         if (personaNode != null && !personaNode.isNull()) {
-            personaId = whole(personaNode);
+            personaId = personaNode.isTextual() ? personaNode.asText().trim() : null;
             if (personaId == null || availablePersona(personaId) == null) {
                 throw ApiException.badRequest("PERSONA_NOT_AVAILABLE", "쓸 수 없는 페르소나입니다.");
             }
@@ -272,7 +272,7 @@ public class QuestionPrepService {
             items.add(typeDto(type, conditions.get(type.getId())));
         }
         // 정해 둔 페르소나가 지워졌거나 꺼져 있으면 쓰이지 않는다: personaId 는 null, personaOff 는 true.
-        Long chosen = setting == null ? null : setting.getPersonaId();
+        String chosen = setting == null ? null : setting.getPersonaId();
         Persona persona = chosen == null ? null : availablePersona(chosen);
         AgentConfigDtos.PrepSetting settingDto = new AgentConfigDtos.PrepSetting(maxQuestions(setting), maxFollowUps(setting),
                 persona == null ? null : persona.getId(), chosen != null && persona == null,
@@ -306,7 +306,7 @@ public class QuestionPrepService {
     }
 
     /** 쓰는 중인 페르소나만 돌려준다. 없거나 꺼져 있으면 null. */
-    private Persona availablePersona(Long personaId) {
+    private Persona availablePersona(String personaId) {
         for (Persona p : personaService.list()) {
             if (p.getId().equals(personaId)) {
                 return p.isEnabled() ? p : null;

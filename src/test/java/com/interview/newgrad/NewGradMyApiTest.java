@@ -123,13 +123,13 @@ class NewGradMyApiTest extends ApiTestSupport {
         }
         assertThat(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"interviewType\":\"NOPE\"}").expect(400).json.get("code").asText())
                 .isEqualTo("INTERVIEW_TYPE_INVALID");
-        assertThat(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"interviewType\":\"JOB\",\"personaId\":99999999}").expect(400).json
+        assertThat(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"interviewType\":\"JOB\",\"personaId\":\"PSN0000000000000000\"}").expect(400).json
                 .get("code").asText()).isEqualTo("PERSONA_NOT_AVAILABLE");
         JsonNode made = api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"interviewType\":\"JOB\",\"personaId\":"
-                + persona.get("id").asLong() + ",\"reasons\":[\"TOO_GENERAL\",\"NOPE\"],\"note\":\"전공 과목 위주로\"}").expect(200).json;
+                + persona.get("id") + ",\"reasons\":[\"TOO_GENERAL\",\"NOPE\"],\"note\":\"전공 과목 위주로\"}").expect(200).json;
         JsonNode mine = find(made.get("interviews"), "interviewType", "JOB");
         assertThat(mine.get("regen").get("round").asInt()).isEqualTo(1);
-        assertThat(mine.get("regen").get("personaId").asLong()).isEqualTo(persona.get("id").asLong());
+        assertThat(mine.get("regen").get("personaId").asText()).isEqualTo(persona.get("id").asText());
         assertThat(mine.get("regen").get("reasons").size()).isEqualTo(1);
         assertThat(mine.get("regen").get("note").asText()).isEqualTo("전공 과목 위주로");
         assertThat(mine.get("questions").size()).isEqualTo(adminJob.get("target").asInt());

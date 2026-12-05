@@ -1,0 +1,26 @@
+# 새로 구상하는 DB 설계(2026-12-04 ~)
+
+2026-12-04 사용자 지시 "지금부터 새롭게 구상하는 내용은 새롭게 폴더를 만들자"로 만든 폴더다. 브랜치는 `db-review-20261204`.
+
+- 출발점: 사용자가 준 채용 파일 업로드 항목 목록(`upload-items.md`). 이 목록으로 지원자 정보 표를 다시 구성한다. 신입부터 하나씩 이야기해 정한다.
+- 지금까지의 설계(`../20261201/`)는 참고용이다. 이 폴더에서 새로 정한 것이 그와 다르면 이 폴더의 것을 따른다. `../20261201/` 의 문서는 사용자가 말할 때만 고친다.
+
+| 파일 | 내용 |
+|---|---|
+| `upload-items.md` | 사용자가 준 "채용 파일 업로드 항목 정리"(신입 8 · 면접 일정 2 · 경력 8 파일). 원문 그대로 |
+| `upload-items-vs-db.md` | 위 목록과 `../20261201/` 설계의 차이, 지금까지 이야기한 것(3a절), 정할 것(4절) |
+| `new-grad-db.md` | 신입 지원자 DB 새 구상(표 9개, 공통 규칙, 표별 칸, 정할 것) |
+| `new-grad-db.sql` | 위 표 9개의 Oracle 생성 스크립트. `tools/db/build-newgrad-20261204.js` 가 문서의 표별 칸과 함께 만든다 |
+| `codes.md` | 코드로 관리하는 항목(코드 그룹 · 코드 · 상태가 바뀌는 때) |
+| `new-grad-schedule-db.md` | 신입 면접 일정 DB 새 구상(표 3개, 올리기 · 조 · 다른 표 맞추기 규칙, 정할 것) |
+| `new-grad-schedule-db.sql` | 위 표 3개의 Oracle 생성 스크립트. `tools/db/build-newgrad-schedule-20261204.js` 가 만든다 |
+| `new-grad-generation-db.md` | 신입 사전 리포트 · 질문 묶음 · 질문 · 판단 결과 DB 새 구상(표 4개, 상태와 다시 시도, 저장하지 않고 계산하는 상태, 정할 것) |
+| `new-grad-generation-db.sql` | 위 표 4개의 Oracle 생성 스크립트. `tools/db/build-newgrad-generation-20261204.js` 가 만든다 |
+| `sequences.md` | 공유 시퀀스 넷(신입용 · 경력용 · 질문용 · 공용)과 ID 모양, 키가 겹치지 않는 까닭 |
+| `sequences.sql` | 위 시퀀스 넷의 Oracle 생성 스크립트. 다른 생성 스크립트보다 먼저 돌린다 |
+| `persona-db.md` | 페르소나 DB 새 구상(표 1개, 지우기 · 끄기 규칙, 처음 값, 정할 것) |
+| `persona-db.sql` | 위 표의 Oracle 생성 스크립트와 처음 값 다섯. `tools/db/build-persona-20261204.js` 가 만든다 |
+| `agent-db.md` | 에이전트 관리 DB 새 구상(목업 · `../20261201/` 대조 분석, 표 6개, 추가 · 복사 · 지우기 규칙, 정할 것) |
+| `agent-db.sql` | 위 표 6개의 Oracle 생성 스크립트와 처음 에이전트 14개(유형 7 × 인성 · 직무). `tools/db/build-agent-20261204.js` 가 만든다 |
+
+생성 스크립트를 돌리는 순서: `sequences.sql` → `new-grad-db.sql` → `persona-db.sql` → `agent-db.sql` → `new-grad-schedule-db.sql` → `new-grad-generation-db.sql`(앞의 표를 외래 키로 가리키므로. 질문 묶음이 에이전트 · 페르소나 · 질문 유형을 가리킨다).

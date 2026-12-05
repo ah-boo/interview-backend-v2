@@ -70,8 +70,8 @@ public class Interview {
     private Integer durationMinutes;
 
     /** 면접관이 고른 페르소나(persona.Persona 의 id). 고르지 않았으면 null 이고 기본 선택을 따른다. */
-    @Column(name = "PERSONA_ID")
-    private Long personaId;
+    @Column(name = "PERSONA_ID", length = 20)
+    private String personaId;
 
     @Column(name = "CREATED_AT", nullable = false)
     private LocalDateTime createdAt;

@@ -100,15 +100,17 @@ public final class AgentDtos {
         private String condition;
     }
 
-    /** 페르소나 가운데 Agent 가 질문의 표현에 쓰는 부분(4.1 의 persona, 5장 context 의 persona). */
+    /** 페르소나 가운데 Agent 가 질문의 표현에 쓰는 부분(4.1 의 persona, 5장 context 의 persona). 배지 색 · 사용 여부는 보내지 않는다. */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
     public static class PersonaPart {
         private String name;
         private String description;
-        private String questionType;
-        private String followUpType;
+        private String interviewStyle;
+        /** SHORT · MEDIUM · LONG. */
+        private String questionLength;
+        private String followUpGuide;
         private String guard;
     }
 

@@ -175,7 +175,7 @@ public class BriefingService {
             return null;
         }
         Persona current = contextLoader.load(interviewId).getPersona();
-        Long currentId = current == null ? null : current.getId();
+        String currentId = current == null ? null : current.getId();
         if (currentId == null ? b.getPersonaId() == null : currentId.equals(b.getPersonaId())) {
             return null;
         }
@@ -197,9 +197,9 @@ public class BriefingService {
     /** Agent 요청과, 그 요청에 적용한 페르소나의 id(없으면 null). */
     public static class Prepared {
         private final AgentDtos.BriefingRequest request;
-        private final Long personaId;
+        private final String personaId;
 
-        Prepared(AgentDtos.BriefingRequest request, Long personaId) {
+        Prepared(AgentDtos.BriefingRequest request, String personaId) {
             this.request = request;
             this.personaId = personaId;
         }
@@ -208,7 +208,7 @@ public class BriefingService {
             return request;
         }
 
-        public Long getPersonaId() {
+        public String getPersonaId() {
             return personaId;
         }
     }
@@ -286,13 +286,13 @@ public class BriefingService {
         return result;
     }
 
-    /** Agent 로 보내는 페르소나 부분(이름, 설명, 질문·꼬리질문 유형, 지킬 것). 페르소나가 없으면 null. */
+    /** Agent 로 보내는 페르소나 부분(이름, 설명, 면접 스타일, 질문 길이, 꼬리 질문 가이드, 지침). 페르소나가 없으면 null. */
     public static AgentDtos.PersonaPart personaPart(Persona persona) {
         if (persona == null) {
             return null;
         }
-        return new AgentDtos.PersonaPart(persona.getName(), persona.getDescription(), persona.getQuestionType(),
-                persona.getFollowUpType(), persona.getGuard());
+        return new AgentDtos.PersonaPart(persona.getName(), persona.getDescription(), persona.getInterviewStyle(),
+                persona.getQuestionLength(), persona.getFollowUpGuide(), persona.getGuard());
     }
 
     /**
@@ -300,7 +300,7 @@ public class BriefingService {
      * target 이 SUMMARY 면 요약만, QUESTIONS 면 질문만 바꾼다(Agent 가 둘 다 돌려줘도 나머지는 버린다).
      */
     @Transactional
-    public void saveResult(Long interviewId, AgentDtos.BriefingResponse response, Long personaId, BriefingTarget target) {
+    public void saveResult(Long interviewId, AgentDtos.BriefingResponse response, String personaId, BriefingTarget target) {
         // 내용이 빈 응답은 저장하지 않는다: 그대로 저장하면 앞의 요약이 빈 값으로 덮이고, 아직 묻지 않은 질문이 지워진 채 "성공"이 된다(2026-11-29 검토).
         // 여기서 실패로 끝내면 작업과 사전 리포트가 FAILED 가 되고 앞의 요약과 질문은 그대로 남는다.
         if (target.summary() && response.getSummary() == null) {

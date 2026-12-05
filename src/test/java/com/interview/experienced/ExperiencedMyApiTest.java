@@ -93,15 +93,15 @@ class ExperiencedMyApiTest extends ApiTestSupport {
                 persona = p;
             }
         }
-        assertThat(api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate", "{\"personaId\":99999999}")
+        assertThat(api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate", "{\"personaId\":\"PSN0000000000000000\"}")
                 .expect(400).json.get("code").asText()).isEqualTo("PERSONA_NOT_AVAILABLE");
         JsonNode made = api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate",
-                "{\"personaId\":" + persona.get("id").asLong() + ",\"reasons\":[\"GO_DEEPER\",\"NOPE\"],\"note\":\"프로젝트를 더 깊게\"}").expect(200).json;
+                "{\"personaId\":" + persona.get("id") + ",\"reasons\":[\"GO_DEEPER\",\"NOPE\"],\"note\":\"프로젝트를 더 깊게\"}").expect(200).json;
         assertThat(made.get("regen").get("round").asInt()).isEqualTo(1);
         assertThat(made.get("regen").get("personaName").asText()).isEqualTo(persona.get("name").asText());
         assertThat(made.get("regen").get("reasons").size()).as("모르는 이유 코드는 버린다").isEqualTo(1);
         assertThat(made.get("regen").get("note").asText()).isEqualTo("프로젝트를 더 깊게");
-        assertThat(made.get("myPersona").get("id").asLong()).isEqualTo(persona.get("id").asLong());
+        assertThat(made.get("myPersona").get("id").asText()).isEqualTo(persona.get("id").asText());
         assertThat(made.get("questions").size()).isGreaterThan(0);
         assertThat(made.get("questions").get(0).get("text").asText()).startsWith("[" + persona.get("name").asText() + "]");
         assertThat(made.get("questions").get(0).get("id").asText()).contains("-r1-");

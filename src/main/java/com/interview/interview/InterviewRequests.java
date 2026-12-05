@@ -46,7 +46,7 @@ public final class InterviewRequests {
     @Setter
     public static class SetPersona {
         @NotNull(message = "personaId 는 필수입니다.")
-        private Long personaId;
+        private String personaId;
     }
 
     /** PUT /interviews/{id}/interviewers */

@@ -15,7 +15,9 @@
 | `IV_UPLOAD_BATCH` | `upload.UploadBatch` | 업로드 이력(행 수) | |
 | `IV_UPLOAD_ERROR` | `upload.UploadError` | 업로드 실패 행 | |
 | `IV_INTERVIEW` | `interview.Interview` | 면접(유형, 차수, 방식, 상태, 일정), `PERSONA_ID`(고른 페르소나, 고르지 않았으면 NULL) | |
-| `IV_PERSONA` | `persona.Persona` | 면접 페르소나. 만든 순서는 `ID` 순서 | `NAME` |
+| `persona` | `persona.Persona` | 면접 페르소나. **새 구상을 따르는 첫 표**(`docs/db-v2/20261204/persona-db.md`. 2026-12-05). 기본 키는 글자 ID `persona_id`(`PSN` + 만든 날짜 8자리 + 공용 시퀀스 `common_sequence` 번호 8자리). 지우면 줄을 지우지 않고 `is_deleted` 를 `Y` 로 바꾼다. 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 견본은 `SYSTEM`). 만든 순서는 등록일, 같으면 ID 순서. `badge_tone` 은 배지 색 코드(코드 그룹 `BADGE_COLOR`, 30자) | 없음(설계는 지우지 않은 것끼리의 이름을 함수 유니크 인덱스로 막는다. JPA · H2 로는 적을 수 없어 서버 검사만 있다) |
+| `common_code_group` | `code.CodeGroup` | 코드 그룹(새 DB 설계 3.59). 기본 키는 그룹 코드 `group_code`(번호 칸 없음) | `group_name` |
+| `common_code` | `code.CommonCode` | 코드(새 DB 설계 3.60). 기본 키는 `group_code` + `code`. 추가 내용 `extra_value_1~3`, 사용 여부 `is_enabled`(Y · N) | `group_code, code_name` |
 | `IV_INTERVIEW_ASSIGNEE` | `interview.InterviewAssignee` | 면접관 배정(`MATCHED_BY`) | `INTERVIEW_ID, USER_ID` |
 | `IV_BRIEFING` | `briefing.Briefing` | 사전 리포트. `SUMMARY_JSON`(CLOB), `PERSONA_ID`(만들 때 적용한 페르소나, 없었으면 NULL) | `INTERVIEW_ID` |
 | `IV_QUESTION` | `question.Question` | 면접별 질문. 예상 꼬리질문은 `SOURCE_KIND` = FOLLOW_UP, `PARENT_QUESTION_ID` = 그 질문, `CATEGORY` = "예상 꼬리질문" | |
@@ -42,7 +44,8 @@
 - VARCHAR2 는 `(n CHAR)` 로 만들어지고 n 은 1000 이하다. 한글 1000자는 UTF-8 로 3000바이트라 Oracle 한도(4000바이트) 안에 든다.
 - boolean 은 NUMBER(1,0).
 - 면접 유형(`INTERVIEW_TYPE`)의 값은 `JOB`, `PERSONALITY` 두 가지다. 다른 값이 든 행은 읽을 때 오류가 난다.
-- 기본 페르소나 다섯 가지는 `IV_PERSONA` 가 비어 있으면 서버가 뜰 때 넣는다(모든 프로파일).
+- 코드 그룹 "배지 색"(`BADGE_COLOR`)과 색 열 가지는 그 그룹이 없으면 서버가 뜰 때 넣는다(모든 프로파일. `code.CodeInitializer`). 다른 그룹은 그 값을 쓰는 표를 새 설계로 옮길 때 함께 넣는다.
+- 견본 페르소나 다섯 가지는 `persona` 가 비어 있으면(지움 표시한 줄도 없으면) 서버가 뜰 때 넣는다(모든 프로파일). 2026-12-05에 페르소나 ID 가 숫자에서 글자로 바뀌어, 그 전에 만든 local 의 파일 H2(`data/`)는 표 모양이 맞지 않는다. `data/` 를 지우고(또는 옮겨 두고) 새로 띄운다. local 의 파일 H2(`data/`)에 옛 `IV_PERSONA` 가 남아 있어도 쓰지 않는다. 면접 · 브리핑 · 다시 만든 질문에 남은 옛 페르소나 번호는 가리키는 것이 없어 기본 선택을 따른다(지우고 새로 띄우려면 `data/` 를 지운다).
 - 평가 항목(`IV_EVAL_CRITERION`)은 표가 비어 있으면 서버가 뜰 때 처음 값을 넣는다(모든 프로파일. `evaluation/EvalCriterionInitializer`. 2026-11-29). 처음 값은 `app.evaluation.criteria-location`(기본 `classpath:eval-criteria.yml`)의 파일에서 읽는다. 들어 있는 값은 지어낸 견본이라, 사내에서는 그 파일을 현업의 실제 평가 항목으로 바꾼 뒤 띄운다(`file:/경로/eval-criteria.yml`). 표에 한 줄이라도 있으면 넣지 않는다(이미 넣은 항목을 바꾸려면 DB 에서 고친다).
 - 조회 방식(2026-12-04 결정): 저장 · 한 표 조회는 JPA, 두 표 이상을 묶는 목록 · 검색 · 페이지 · 집계는 MyBatis XML 매퍼(`src/main/resources/mapper`)다. 매퍼의 SQL 은 Oracle 19c 와 H2 Oracle 호환 모드 양쪽에서 돌아야 한다. 규칙은 `AGENTS.md` 2.1절, 절차는 skill `add-query-mapper`. 매퍼 XML 의 표 · 칸 이름은 `OracleSchemaTest` · `validate` 가 검사하지 않으므로, Oracle 에서 확인할 때 매퍼를 쓰는 화면을 한 번씩 연다.
 - 그 밖의 기준 데이터(`IV_USER_ACCOUNT`, `IV_QUESTION_BANK`, 채용·직무)는 local 에서만 시드로 들어간다. dev/prod 에는 **사용자를 넣는 수단이 아직 없다**([open-questions.md](open-questions.md)).

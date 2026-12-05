@@ -41,10 +41,10 @@ final class ExpViews {
         ObjectNode o = Json.object();
         o.put("applicantId", applicantId);
         o.put("name", s(a, "name"));
-        if (a == null || s(a, "career_type").isEmpty()) {
+        if (a == null || s(a, "applicant_type").isEmpty()) {
             o.putNull("applicantType");
         } else {
-            o.put("applicantType", s(a, "career_type"));
+            o.put("applicantType", s(a, "applicant_type"));
         }
         o.put("applyDeptCode", s(a, "apply_dept_code"));
         o.put("applyDeptName", s(a, "apply_dept_name"));
@@ -59,7 +59,7 @@ final class ExpViews {
         o.put("lastInterviewDate", data.lastInterviewDate(id));
         o.put("applicantId", id);
         o.put("name", s(r, "name"));
-        o.put("applicantType", s(r, "career_type"));
+        o.put("applicantType", s(r, "applicant_type"));
         o.put("applyDeptCode", s(r, "apply_dept_code"));
         o.put("applyDeptName", s(r, "apply_dept_name"));
         List<ObjectNode> edus = data.of(ExpKinds.EDUCATION, id);

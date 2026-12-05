@@ -40,6 +40,31 @@ class ExperiencedApiTest extends ApiTestSupport {
     @Autowired
     private AttachmentStore attachmentStore;
 
+    @Autowired
+    private ExperiencedProperties hideProps;
+
+    /** 유형이 있는 지원자는 마지막 면접일 + hide-days 가 지나면 어디서도 빠진다(2026-12-06). 날 수를 아주 작게 해 견본으로 본다. */
+    @Test
+    void typedApplicantsAreHiddenAfterHideDays() throws Exception {
+        String admin = login("E1001");
+        JsonNode before = api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200).json;
+        int all = before.get("applicantCount").asInt();
+        int hide = hideProps.getHideDays();
+        try {
+            hideProps.setHideDays(-3650); // 일정이 있는 유형 있는 지원자 모두가 "지났다"
+            JsonNode after = apiGet(admin, BASE + "/applicant-sync").expect(200).json;
+            int hidden = after.get("hiddenCount").asInt();
+            assertThat(hidden).isGreaterThan(0);
+            assertThat(after.get("applicantCount").asInt()).isEqualTo(all - hidden);
+            JsonNode list = apiGet(admin, BASE + "/applicants?size=100").expect(200).json;
+            assertThat(list.get("total").asInt()).isEqualTo(all - hidden);
+            apiGet(admin, BASE + "/applicants/" + NEXT).expect(404);
+        } finally {
+            hideProps.setHideDays(hide);
+        }
+        assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("hiddenCount").asInt()).isZero();
+    }
+
     @Test
     void syncStoresRowsWithoutBlindColumnsAndKeepsApplicantsWhoseInterviewDayHasPassed() throws Exception {
         String admin = login("E1001");
@@ -59,6 +84,9 @@ class ExperiencedApiTest extends ApiTestSupport {
         JsonNode second = api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200).json;
         assertThat(second.get("lastSync").get("added").asInt()).isZero();
         assertThat(second.get("lastSync").get("existing").asInt()).isEqualTo(24);
+        assertThat(second.get("lastSync").get("skipped").asInt()).as("existing 의 새 이름").isEqualTo(24);
+        assertThat(second.get("untypedCount").asInt()).isGreaterThanOrEqualTo(0);
+        assertThat(second.get("hiddenCount").asInt()).as("견본의 면접일은 30일 안이다").isZero();
         assertThat(second.get("lastSync").get("kept").asInt()).isGreaterThan(0);
         assertThat(second.get("applicantCount").asInt()).isEqualTo(24);
         assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("lastSync").get("kept").asInt())
@@ -76,6 +104,12 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(one.get("mainCareer").get("employed").asBoolean()).isTrue();
         assertThat(one.get("counts").get("work").asInt()).isGreaterThan(0);
         assertThat(one.get("counts").get("attachment").asInt()).isEqualTo(2);
+        // 유형이 없는 지원자만(applicantType=NONE)
+        JsonNode none = apiGet(admin, BASE + "/applicants?applicantType=NONE&size=50").expect(200).json;
+        assertThat(none.get("total").asInt()).isEqualTo(second.get("untypedCount").asInt());
+        for (JsonNode item : none.get("items")) {
+            assertThat(item.get("applicantType").asText()).isEmpty();
+        }
         // 유형으로 거르기, 이름 · 지원자 ID 로 찾기
         JsonNode phd = apiGet(admin, BASE + "/applicants?applicantType=PHD&size=50").expect(200).json;
         assertThat(phd.get("total").asInt()).isEqualTo(6);
@@ -88,7 +122,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         // 블라인드 칸(성별 · 국적 · 병역)은 저장하지 않는다. 무엇을 버렸는지만 남는다
         ObjectNode row = store.snapshot().applicant(NEXT);
         assertThat(row.has("gender") || row.has("nationality") || row.has("military_status") || row.has("military_period")).isFalse();
-        assertThat(row.has("career_type")).isTrue();
+        assertThat(row.has("applicant_type")).isTrue();
         assertThat(store.blindedFields()).contains("gender", "nationality", "military");
         String detail = apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).text;
         assertThat(detail).doesNotContain("군필").doesNotContain("비대상").doesNotContain("military").doesNotContain("gender");

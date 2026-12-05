@@ -63,7 +63,7 @@ class ExpAutoGeneration {
      */
     int ensure(ExpQuestions.Ctx ctx, ObjectNode row, String who, boolean includeLocked) {
         String id = s(row, "applicant_id");
-        if (s(row, "career_type").isEmpty() || ctx.data.closed(id)) {
+        if (s(row, "applicant_type").isEmpty() || ctx.data.closed(id)) {
             return 0;
         }
         List<ExpAttachment> files = ctx.filesOf(id);

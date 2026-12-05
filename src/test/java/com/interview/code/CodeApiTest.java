@@ -56,7 +56,7 @@ class CodeApiTest extends ApiTestSupport {
         assertThat(navy.get("extras")).hasSize(3);
         assertThat(navy.get("extras").get(0).asText()).isEqualTo("20 40 160");
         assertThat(navy.get("extras").get(1).asText()).isEqualTo("116 148 255");
-        assertThat(navy.get("extras").get(2).asText()).isEmpty();
+        assertThat(navy.get("extras").get(2).asText()).as("추가 내용 3 = 화면 클래스(설계 시드)").isEqualTo("tone-brand");
         assertThat(navy.get("enabled").asBoolean()).isTrue();
         assertThat(navy.get("tone").isNull()).isTrue();
         assertThat(navy.get("updatedAt").isNull()).isTrue();

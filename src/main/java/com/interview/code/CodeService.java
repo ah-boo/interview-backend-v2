@@ -207,17 +207,15 @@ public class CodeService {
         return new CodeDtos.CodeGroupDto(group, sorted);
     }
 
-    /** "배지 색" · "유형" 그룹 가운데 없는 것을 그 코드와 함께 넣는다. 하나라도 넣었으면 true. */
+    /** 기본 코드 그룹(새 DB 구상의 시드 28 그룹. {@link CodeDefaults}) 가운데 없는 것을 그 코드와 함께 넣는다. 하나라도 넣었으면 true. */
     @Transactional
     public boolean insertDefaultsIfMissing() {
         boolean added = false;
-        if (!groupRepository.existsById(BADGE_COLOR)) {
-            insert(CodeDefaults.badgeColorGroup(), CodeDefaults.badgeColors());
-            added = true;
-        }
-        if (!groupRepository.existsById(APPLICANT_TYPE)) {
-            insert(CodeDefaults.applicantTypeGroup(), CodeDefaults.applicantTypes());
-            added = true;
+        for (CodeDefaults.Seed seed : CodeDefaults.load()) {
+            if (!groupRepository.existsById(seed.group.getGroupCode())) {
+                insert(seed.group, seed.codes);
+                added = true;
+            }
         }
         return added;
     }

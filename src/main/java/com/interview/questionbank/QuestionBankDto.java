@@ -33,6 +33,9 @@ public class QuestionBankDto {
 
     private String sampleAnswer;
 
+    /** 분야 이름(응답에만. 코드 그룹 QUESTION_BANK_FIELD 에서 jobCode 의 이름, 없으면 jobCode). 2026-12-06 */
+    private String jobName;
+
     public static QuestionBankDto from(QuestionBankItem item) {
         QuestionBankDto dto = new QuestionBankDto();
         dto.id = item.getId();

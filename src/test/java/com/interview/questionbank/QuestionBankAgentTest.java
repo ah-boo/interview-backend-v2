@@ -60,11 +60,30 @@ class QuestionBankAgentTest extends ApiTestSupport {
 
         // 코드가 JOB · PERSONALITY 가 아닌 면접 종류: interviewType 은 null.
         String custom = newUsableKind("은행검증 면접", "T_BANK1");
-        JsonNode other = add("{\"agentId\":\"" + custom + "\",\"text\":\"다른 면접 종류에 단 질문\"}").expect(200).json;
+        JsonNode other = add("{\"jobCode\":\"AI\",\"agentId\":\"" + custom + "\",\"text\":\"다른 면접 종류에 단 질문\"}").expect(200).json;
         remember(other);
         assertThat(other.get("agentId").asText()).isEqualTo(custom);
         assertThat(other.get("interviewType").isNull()).isTrue();
-        assertThat(other.get("jobCode").isNull()).isTrue();
+        assertThat(other.get("jobName").asText()).as("분야 이름(코드 그룹 QUESTION_BANK_FIELD)").isEqualTo("AI");
+    }
+
+    /** 분야는 코드 그룹 QUESTION_BANK_FIELD 에서 꼭 고르고, 분류는 50자까지(2026-12-06. agentId 를 보낼 때만). */
+    @Test
+    void fieldComesFromCodesAndCategoryIsShort() throws Exception {
+        JsonNode fields = apiGet(login("E1002"), BANK + "/fields").expect(200).json.get("items");
+        assertThat(fields.size()).isGreaterThanOrEqualTo(3);
+        assertThat(fields.get(0).get("code").asText()).isEqualTo("SW");
+        assertThat(fields.get(0).get("name").asText()).isEqualTo("SW");
+        String usable = newUsableKind("분야검증 면접", "T_BANK9");
+        assertError(add("{\"agentId\":\"" + usable + "\",\"text\":\"질문\"}"), "BANK_FIELD", "분야를 골라 주세요.");
+        assertError(add("{\"jobCode\":\"NOPE\",\"agentId\":\"" + usable + "\",\"text\":\"질문\"}"), "BANK_FIELD", "분야를 골라 주세요.");
+        StringBuilder longCategory = new StringBuilder();
+        for (int i = 0; i < 51; i++) {
+            longCategory.append('가');
+        }
+        assertError(add("{\"jobCode\":\"SW\",\"category\":\"" + longCategory + "\",\"agentId\":\"" + usable + "\",\"text\":\"질문\"}"),
+                "BANK_CATEGORY", "분류는 50자까지 적을 수 있습니다.");
+        assertThat(apiGet(admin, BANK + "?agentId=" + usable).expect(200).json.get("items")).isEmpty();
     }
 
     @Test
@@ -135,8 +154,8 @@ class QuestionBankAgentTest extends ApiTestSupport {
         assertThat(before.get("bank").asInt()).isZero();
         assertThat(before.get("any").asBoolean()).isFalse();
 
-        long q1 = remember(add("{\"agentId\":\"" + kind + "\",\"text\":\"쓰임검증 질문 하나\"}").expect(200).json);
-        long q2 = remember(add("{\"agentId\":\"" + kind + "\",\"text\":\"쓰임검증 질문 둘\"}").expect(200).json);
+        long q1 = remember(add("{\"jobCode\":\"SW\",\"agentId\":\"" + kind + "\",\"text\":\"쓰임검증 질문 하나\"}").expect(200).json);
+        long q2 = remember(add("{\"jobCode\":\"SW\",\"agentId\":\"" + kind + "\",\"text\":\"쓰임검증 질문 둘\"}").expect(200).json);
 
         // 하나를 읽을 때도, 목록에서도 질문 수를 센다.
         JsonNode use = apiGet(admin, AGENTS + "/" + kind).expect(200).json.get("use");

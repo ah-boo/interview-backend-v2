@@ -128,7 +128,8 @@ public class ExperiencedApplicantService {
             if (anyCheck) {
                 checkCount++;
             }
-            if (!type.isEmpty() && !type.equals(s(r, "career_type"))) {
+            // applicantType=NONE: 유형이 없는 지원자만(2026-12-06)
+            if ("NONE".equals(type) ? !s(r, "applicant_type").isEmpty() : !type.isEmpty() && !type.equals(s(r, "applicant_type"))) {
                 continue;
             }
             if (!k.isEmpty() && !s(r, "name").toLowerCase().contains(k) && !id.toLowerCase().contains(k)) {

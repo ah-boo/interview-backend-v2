@@ -388,7 +388,7 @@ class ExpGeneration {
         request.setJobTitle(job.isEmpty() ? null : job);
         request.setCandidate(new AgentDtos.CandidatePart(ExpCandidates.profile(data, row)));
         // 기존 면접자 유형에 없는 경력 유형 코드는 null 로 간다(질문 유형은 questionSetting 으로 따로 싣는다)
-        request.setApplicantType(ApplicantType.parse(s(row, "career_type")));
+        request.setApplicantType(ApplicantType.parse(s(row, "applicant_type")));
         return request;
     }
 

@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.interview.auth.CurrentUser;
 import com.interview.candidate.CandidateService;
+import com.interview.code.CodeService;
+import com.interview.code.CommonCode;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.interview.Interview;
@@ -37,6 +39,27 @@ public class QuestionBankService {
     private final InterviewAccess interviewAccess;
     private final CandidateService candidateService;
     private final BankAgentSource agentSource;
+    private final CodeService codeService;
+
+    /** 질문 은행의 분야를 고르는 코드 그룹(2026-12-06. API 명세 9.5). */
+    public static final String FIELD_GROUP = "QUESTION_BANK_FIELD";
+    private static final int CATEGORY_MAX = 50;
+
+    /** 분야로 고를 수 있는 값: 코드 그룹 QUESTION_BANK_FIELD 의 쓰는 코드(순서대로). */
+    @Transactional(readOnly = true)
+    public List<CommonCode> fields() {
+        return codeService.enabledCodes(FIELD_GROUP);
+    }
+
+    /** 분야 코드 → 이름(끈 코드도 이미 저장된 질문의 이름으로 쓴다). */
+    @Transactional(readOnly = true)
+    public Map<String, String> fieldNames() {
+        Map<String, String> names = new HashMap<String, String>();
+        for (CommonCode c : codeService.codesOrEmpty(FIELD_GROUP)) {
+            names.put(c.getCode(), c.getName());
+        }
+        return names;
+    }
 
     public List<QuestionBankItem> search(final String jobCode, final String category, final String q, final String agentId) {
         Specification<QuestionBankItem> spec = (root, query, cb) -> {
@@ -98,6 +121,17 @@ public class QuestionBankService {
             }
             if (isBlank(request.getText())) {
                 throw ApiException.badRequest("BANK_TEXT", "질문을 적어 주세요.");
+            }
+            // 분야는 코드에서 꼭 고르고, 분류는 50자까지(2026-12-06. agentId 를 보낼 때만 본다)
+            boolean field = false;
+            for (CommonCode c : fields()) {
+                field = field || c.getCode().equals(request.getJobCode() == null ? "" : request.getJobCode().trim());
+            }
+            if (!field) {
+                throw ApiException.badRequest("BANK_FIELD", "분야를 골라 주세요.");
+            }
+            if (request.getCategory() != null && request.getCategory().trim().length() > CATEGORY_MAX) {
+                throw ApiException.badRequest("BANK_CATEGORY", "분류는 50자까지 적을 수 있습니다.");
             }
             item.setAgentId(agent.getId());
             item.setInterviewType(interviewTypeOf(agent.getCode()));

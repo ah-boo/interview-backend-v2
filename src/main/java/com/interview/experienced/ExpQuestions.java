@@ -386,7 +386,7 @@ class ExpQuestions {
         List<QSet> setsOf(ObjectNode applicantRow) {
             String id = s(applicantRow, "applicant_id");
             List<QSet> sets = new ArrayList<QSet>();
-            for (AgentConfigDtos.AgentDto a : kindsFor(s(applicantRow, "career_type"))) {
+            for (AgentConfigDtos.AgentDto a : kindsFor(s(applicantRow, "applicant_type"))) {
                 sets.add(openIfEmptyToday(set(id, a)));
             }
             return sets;

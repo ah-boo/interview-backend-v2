@@ -86,7 +86,7 @@
 - VARCHAR2 는 `(n CHAR)` 로 만들어지고 n 은 1000 이하다. 한글 1000자는 UTF-8 로 3000바이트라 Oracle 한도(4000바이트) 안에 든다.
 - boolean 은 NUMBER(1,0).
 - 면접 유형(`INTERVIEW_TYPE`)의 값은 `JOB`, `PERSONALITY` 두 가지다. 다른 값이 든 행은 읽을 때 오류가 난다.
-- 코드 그룹 "배지 색"(`BADGE_COLOR`)과 색 열 가지, "유형"(`APPLICANT_TYPE`. 추가 내용 1 = 구분)과 유형 일곱은 그 그룹이 없으면 서버가 뜰 때 넣는다(모든 프로파일. `code.CodeInitializer`). 에이전트의 처음 값보다 먼저 넣는다. 다른 그룹은 그 값을 쓰는 표를 새 설계로 옮길 때 함께 넣는다.
+- 코드 그룹 28개와 그 코드(새 구상 `system-db.sql` 의 시드. 2026-12-06 부터. 앞에는 "배지 색" · "유형" 두 그룹만)는 그 그룹이 없으면 서버가 뜰 때 넣는다(모든 프로파일. `code.CodeInitializer`). 값은 리소스 `src/main/resources/code/code-defaults.tsv` 에 있고, 설계의 시드를 고치면 함께 고친다. 이미 있는 그룹은 건드리지 않는다. 에이전트의 처음 값보다 먼저 넣는다.
 - 견본 페르소나 다섯 가지는 `persona` 가 비어 있으면(지움 표시한 줄도 없으면) 서버가 뜰 때 넣는다(모든 프로파일). 2026-12-05에 페르소나 ID 가 숫자에서 글자로 바뀌어, 그 전에 만든 local 의 파일 H2(`data/`)는 표 모양이 맞지 않는다. `data/` 를 지우고(또는 옮겨 두고) 새로 띄운다. local 의 파일 H2(`data/`)에 옛 `IV_PERSONA` 가 남아 있어도 쓰지 않는다. 면접 · 브리핑 · 다시 만든 질문에 남은 옛 페르소나 번호는 가리키는 것이 없어 기본 선택을 따른다(지우고 새로 띄우려면 `data/` 를 지운다).
 - 평가 항목(`IV_EVAL_CRITERION`)은 표가 비어 있으면 서버가 뜰 때 처음 값을 넣는다(모든 프로파일. `evaluation/EvalCriterionInitializer`. 2026-11-29). 처음 값은 `app.evaluation.criteria-location`(기본 `classpath:eval-criteria.yml`)의 파일에서 읽는다. 들어 있는 값은 지어낸 견본이라, 사내에서는 그 파일을 현업의 실제 평가 항목으로 바꾼 뒤 띄운다(`file:/경로/eval-criteria.yml`). 표에 한 줄이라도 있으면 넣지 않는다(이미 넣은 항목을 바꾸려면 DB 에서 고친다).
 - 조회 방식(2026-12-04 결정): 저장 · 한 표 조회는 JPA, 두 표 이상을 묶는 목록 · 검색 · 페이지 · 집계는 MyBatis XML 매퍼(`src/main/resources/mapper`)다. 매퍼의 SQL 은 Oracle 19c 와 H2 Oracle 호환 모드 양쪽에서 돌아야 한다. 규칙은 `AGENTS.md` 2.1절, 절차는 skill `add-query-mapper`. 매퍼 XML 의 표 · 칸 이름은 `OracleSchemaTest` · `validate` 가 검사하지 않으므로, Oracle 에서 확인할 때 매퍼를 쓰는 화면을 한 번씩 연다.

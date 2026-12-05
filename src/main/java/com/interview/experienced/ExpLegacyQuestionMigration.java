@@ -132,7 +132,7 @@ class ExpLegacyQuestionMigration {
                     break;
                 }
             }
-            String typeCode = s(row, "career_type");
+            String typeCode = s(row, "applicant_type");
             for (Interview i : interviews) {
                 Briefing b = briefings.get(i.getId());
                 AgentConfigDtos.AgentDto agent = null;

@@ -14,7 +14,7 @@ import com.interview.common.json.Json;
  * 경력 화면과 질문 만들기는 줄을 읽는 모양({@link ExpStore.Snapshot})을 그대로 쓰므로, 저장한 엔티티를 앞과 같은 칸 이름의 줄로 돌려준다.
  * - 날짜는 "YYYY-MM-DD" 로 받아 그 날 0시로 저장하고, 줄로 돌려줄 때 다시 "YYYY-MM-DD" 로 쓴다. 읽을 수 없는 날짜는 비운다.
  * - 글자는 칸 길이까지만 저장한다.
- * - 유형은 줄의 career_type 칸으로 돌려준다(값은 서버가 정한 유형 코드. 채용 시스템의 경력유형은 받지 않는다).
+ * - 유형은 줄의 applicant_type 칸으로 돌려준다(값은 서버가 정한 유형 코드. 채용 시스템의 경력유형은 받지 않는다).
  * - 블라인드 칸(성별 · 국적 · 병역)은 엔티티에 칸이 없어 저장되지 않는다.
  */
 final class ExpRows {
@@ -114,7 +114,7 @@ final class ExpRows {
         r.put("apply_dept_code", a.getApplyDepartmentCode());
         r.put("apply_dept_name", a.getApplyDepartmentName());
         r.put("recruiter_code", a.getRecruiterCode());
-        r.put("career_type", a.getApplicantType());
+        r.put("applicant_type", a.getApplicantType());
         r.put("data_base_date", ymd(a.getDataBaseAt()));
         return r;
     }

@@ -81,6 +81,8 @@ class ExpStore {
         o.put("applicants", count(last.getReceivedApplicantCount()));
         o.put("added", count(last.getNewApplicantCount()));
         o.put("existing", count(last.getExistingApplicantCount()));
+        // existing 의 새 이름(목업과 같다. 2026-12-06). 프런트가 옮기면 existing 을 지운다
+        o.put("skipped", count(last.getExistingApplicantCount()));
         o.put("untyped", count(last.getUntypedApplicantCount()));
         o.put("attachments", count(last.getNewAttachmentCount()));
         o.put("interviews", count(last.getReceivedScheduleCount()));
@@ -263,6 +265,8 @@ class ExpStore {
     class Snapshot {
 
         private final Map<String, List<ObjectNode>> rows = new HashMap<String, List<ObjectNode>>();
+        private final Map<String, List<ObjectNode>> raw = new HashMap<String, List<ObjectNode>>();
+        private Set<String> hidden;
         private final Map<String, Map<String, List<ObjectNode>>> byApplicant = new HashMap<String, Map<String, List<ObjectNode>>>();
         private Map<String, String> lastDates;
         final String today = Times.today().toString();
@@ -272,14 +276,64 @@ class ExpStore {
             return blindedFields();
         }
 
-        /** 그 종류의 줄(가져온 적이 없으면 빈 목록). 돌려준 목록과 줄은 고치지 않는다. */
+        /** 그 종류의 줄(가져온 적이 없으면 빈 목록). 숨긴 지원자({@link #hidden})의 줄은 뺀다. 돌려준 목록과 줄은 고치지 않는다. */
         List<ObjectNode> rows(String kind) {
             List<ObjectNode> list = rows.get(kind);
             if (list == null) {
-                list = stored(kind);
+                Set<String> hid = hidden();
+                list = new ArrayList<ObjectNode>();
+                for (ObjectNode r : rawRows(kind)) {
+                    if (!hid.contains(s(r, "applicant_id"))) {
+                        list.add(r);
+                    }
+                }
                 rows.put(kind, list);
             }
             return list;
+        }
+
+        private List<ObjectNode> rawRows(String kind) {
+            List<ObjectNode> list = raw.get(kind);
+            if (list == null) {
+                list = stored(kind);
+                raw.put(kind, list);
+            }
+            return list;
+        }
+
+        /**
+         * 숨기는 지원자: 유형이 있고 마지막 면접일 + {@code app.experienced.hide-days}(기본 30)일이 오늘보다 앞이다(2026-12-06. API 명세 11.2).
+         * 저장하지 않고 읽을 때 센다. 유형이 없는 지원자는 숨기지 않는다.
+         */
+        Set<String> hidden() {
+            if (hidden == null) {
+                Set<String> typed = new HashSet<String>();
+                for (ObjectNode a : rawRows(ExpKinds.APPLICANT)) {
+                    if (!s(a, "applicant_type").isEmpty()) {
+                        typed.add(s(a, "applicant_id"));
+                    }
+                }
+                Map<String, String> last = new HashMap<String, String>();
+                for (ObjectNode r : rawRows(ExpKinds.INTERVIEW)) {
+                    String id = s(r, "applicant_id");
+                    String date = s(r, "interview_date");
+                    if (typed.contains(id) && !date.isEmpty() && (last.get(id) == null || last.get(id).compareTo(date) < 0)) {
+                        last.put(id, date);
+                    }
+                }
+                Set<String> out = new HashSet<String>();
+                for (Map.Entry<String, String> e : last.entrySet()) {
+                    try {
+                        if (java.time.LocalDate.parse(e.getValue()).plusDays(props.getHideDays()).isBefore(Times.today())) {
+                            out.add(e.getKey());
+                        }
+                    } catch (java.time.format.DateTimeParseException ignored) {
+                        // 날짜 꼴이 아니면 숨기지 않는다
+                    }
+                }
+                hidden = out;
+            }
+            return hidden;
         }
 
         /** 새 표에서 읽은 줄: 지우지 않은 것, 지원자ID · 순번 순. */

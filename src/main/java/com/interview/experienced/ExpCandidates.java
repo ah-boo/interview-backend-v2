@@ -115,8 +115,8 @@ class ExpCandidates {
             c.setTrack(Track.EXPERIENCED);
             c.setJobCode(dept.isEmpty() ? "EXPERIENCED" : cut(dept, 30));
             c.setJobTitle(s(row, "apply_dept_name").isEmpty() ? null : cut(s(row, "apply_dept_name"), 200));
-            // 기존 면접자 유형(ApplicantType)에 없는 경력 유형 코드(예: CAREER_PHD)는 null 로 남는다. 유형 코드는 불러올 때 서버가 정한 것이다(줄의 career_type)
-            c.setApplicantType(ApplicantType.parse(s(row, "career_type")));
+            // 기존 면접자 유형(ApplicantType)에 없는 경력 유형 코드(예: CAREER_PHD)는 null 로 남는다. 유형 코드는 불러올 때 서버가 정한 것이다(줄의 applicant_type)
+            c.setApplicantType(ApplicantType.parse(s(row, "applicant_type")));
             c.setProfile(profile(data, row));
             c.setBlindedFields(new ArrayList<String>(blinded));
             c.setSourceType(SOURCE);
@@ -160,8 +160,8 @@ class ExpCandidates {
         if (!s(a, "apply_dept_name").isEmpty()) {
             p.getExtra().put("applyDeptName", s(a, "apply_dept_name"));
         }
-        if (!s(a, "career_type").isEmpty()) {
-            p.getExtra().put("careerType", s(a, "career_type"));
+        if (!s(a, "applicant_type").isEmpty()) {
+            p.getExtra().put("careerType", s(a, "applicant_type"));
         }
         if (!activities.isEmpty()) {
             p.getExtra().put("activities", activities);

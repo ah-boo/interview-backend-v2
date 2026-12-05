@@ -37,6 +37,8 @@ class QuestionBankUsableTest extends ApiTestSupport {
     @BeforeEach
     void setUp() throws Exception {
         admin = login("E1001");
+        // 에이전트에 다는 질문은 분야를 코드 그룹 QUESTION_BANK_FIELD 에서 고른다(2026-12-06): 이 테스트의 직무 코드를 분야로 더해 둔다(있으면 409)
+        api(HttpMethod.POST, admin, "/api/v1/admin/code-groups/QUESTION_BANK_FIELD/codes", "{\"code\":\"" + JOB_CODE + "\",\"name\":\"쓰임검증 분야\"}");
     }
 
     /** 질문을 먼저 지워야 면접 종류를 지울 수 있다. */

@@ -33,7 +33,7 @@ class ExpRuleTestApplicants implements RuleTestApplicants {
         final ExpStore.Snapshot data = store.snapshot();
         final List<Person> people = new ArrayList<Person>();
         for (ObjectNode row : data.rows(ExpKinds.APPLICANT)) {
-            if (ExpStore.s(row, "career_type").equals(typeCode)) {
+            if (ExpStore.s(row, "applicant_type").equals(typeCode)) {
                 people.add(new Person(ExpStore.s(row, "applicant_id"), ExpStore.s(row, "name")));
             }
         }

@@ -62,6 +62,9 @@ public class ExperiencedProperties {
     /** 면접 방에서 질문 하나에 실시간 꼬리 질문을 자동으로 추천하는 횟수(화면에 내려 주는 값. 문서에 정해진 값이 없어 설정으로 둔다). */
     private int followUpMax = 2;
 
+    /** 유형이 있는 지원자를 마지막 면접일 + 이 날 수가 지나면 경력 화면 어디에서도 뺀다(API 명세 11.2. 줄은 지우지 않는다). */
+    private int hideDays = 30;
+
     private Fake fake = new Fake();
 
     private Seed seed = new Seed();

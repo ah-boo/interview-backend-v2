@@ -138,7 +138,7 @@ class ExpSchedule {
         row.interview = row.link == null ? null : ctx.interviewById.get(row.link.getInterviewId());
         row.room = row.interview == null ? null : rooms.get(row.interview.getId());
         ObjectNode applicant = data.applicant(s(src, "applicant_id"));
-        row.agent = ctx.agentOf(s(applicant, "career_type"), s(src, "interview_type"));
+        row.agent = ctx.agentOf(s(applicant, "applicant_type"), s(src, "interview_type"));
         row.start = ExpViews.at(s(src, "interview_date"), s(src, "start_time"));
         row.end = ExpViews.at(s(src, "interview_date"), s(src, "end_time"));
         row.status = statusOf(row.interview);

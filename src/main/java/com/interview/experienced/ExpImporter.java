@@ -80,6 +80,15 @@ class ExpImporter {
         }
         out.set("lastSync", store.syncView(data));
         out.put("applicantCount", data.rows(ExpKinds.APPLICANT).size());
+        // 유형이 없는 지원자 수(보이는 지원자 가운데)와 30일이 지나 숨긴 지원자 수(API 명세 11.2. 2026-12-06)
+        int untypedNow = 0;
+        for (ObjectNode r : data.rows(ExpKinds.APPLICANT)) {
+            if (s(r, "applicant_type").isEmpty()) {
+                untypedNow++;
+            }
+        }
+        out.put("untypedCount", untypedNow);
+        out.put("hiddenCount", data.hidden().size());
         // 마지막으로 불러온 결과: 새로 받은 지원자 먼저, 그다음 건너뛴 지원자(지원자ID 순)
         ArrayNode results = out.putArray("results");
         ExpImport last = store.lastImport();

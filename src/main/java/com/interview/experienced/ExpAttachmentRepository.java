@@ -1,15 +1,16 @@
 package com.interview.experienced;
 
+import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface ExpAttachmentRepository extends JpaRepository<ExpAttachment, Long> {
+public interface ExpAttachmentRepository extends JpaRepository<ExpAttachment, String> {
 
-    Optional<ExpAttachment> findByApplicantIdAndSeq(String applicantId, int seq);
+    /** 지우지 않은 첨부파일, 지원자ID · 순번 순. */
+    List<ExpAttachment> findByDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc();
 
-    List<ExpAttachment> findByStatus(String status);
+    List<ExpAttachment> findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(String applicantNumber);
 
-    List<ExpAttachment> findByApplicantId(String applicantId);
+    List<ExpAttachment> findByStatusInAndDeletedFalse(Collection<String> statuses);
 }

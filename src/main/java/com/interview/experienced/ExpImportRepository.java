@@ -1,0 +1,19 @@
+package com.interview.experienced;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ExpImportRepository extends JpaRepository<ExpImport, String> {
+
+    List<ExpImport> findByStatus(String status);
+
+    boolean existsByStatus(String status);
+
+    /** 그 상태로 끝난 가장 최근의 불러오기. */
+    Optional<ExpImport> findFirstByStatusAndDeletedFalseOrderByCreatedAtDescIdDesc(String status);
+
+    /** 가장 최근의 불러오기(상태와 상관없이). */
+    Optional<ExpImport> findFirstByDeletedFalseOrderByCreatedAtDescIdDesc();
+}

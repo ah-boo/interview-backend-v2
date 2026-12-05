@@ -110,19 +110,4 @@ final class ExpViews {
         }
         return works.isEmpty() ? null : works.get(works.size() - 1);
     }
-
-    /** 가져온 기록 { at, by, applicants, added, interviews, kept }. 가져온 적이 없으면 JSON null. */
-    static JsonNode sync(ExpSyncLog log) {
-        if (log == null) {
-            return NullNode.getInstance();
-        }
-        ObjectNode o = Json.object();
-        o.put("at", iso(log.getSyncedAt()));
-        o.put("by", log.getSyncedBy() == null ? "" : log.getSyncedBy());
-        o.put("applicants", log.getApplicants());
-        o.put("added", log.getAdded());
-        o.put("interviews", log.getInterviews());
-        o.put("kept", log.getKept());
-        return o;
-    }
 }

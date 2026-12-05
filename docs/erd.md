@@ -1,6 +1,6 @@
 # DB 구조 그림 (ERD)
 
-> 다루는 것: 표 56개와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30). 표와 칸의 설명은 [database.md](database.md).
+> 다루는 것: 표 82개와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30). 표와 칸의 설명은 [database.md](database.md).
 >
 > **표 사이에 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계이고, DB 가 지켜 주지 않는다(코드가 지킨다).
 >
@@ -851,7 +851,245 @@ erDiagram
 
 ## 8. 관리자 경력
 
-가져온 정보(종류마다 한 줄, 줄은 JSON), 면접 연결, 첨부파일, 질문 만들기 기록, 가져온 기록.
+지원자 정보 일곱 가지와 첨부파일, 불러오기 기록 · 결과, 면접 일정 · 면접위원, 사전 리포트 · 질문 만들기의 표 다섯, 면접 중 · 뒤의 표 아홉은 새 구상의 표 스물여섯이다(2026-12-05. 면접 방 · 받아 적은 말 · 추천 · AI 리포트 · 메일은 공통 표에서 옮겨 적는다. 아래 "경력 지원자와 불러오기" 그림. `docs/db-v2/20261204/experienced-db.md`).
+`IV_EX_TABLE`(앞 판이 줄을 JSON 으로 저장하던 표)은 이제 쓰지 않는다. 남아 있는 줄은 서버가 뜰 때 새 표로 옮기고 지운다(`ExperiencedImportInitializer`). `IV_EX_ATTACH`(앞 판의 추출 결과)는 쓰지 않는다(`experienced_applicant_attachment` 로 바뀌었다). `IV_EX_SYNC`(가져온 기록)는 쓰지 않는다(`experienced_applicant_import` 로 바뀌었다).
+
+**경력 지원자와 불러오기(새 구상)**
+
+```mermaid
+erDiagram
+    experienced_applicant_import ||--o{ experienced_applicant : "import_id"
+    experienced_applicant_import ||--o{ experienced_applicant_import_result : "import_id"
+    experienced_applicant ||..o{ experienced_applicant_education : "applicant_number"
+    experienced_applicant ||..o{ experienced_applicant_work_career : "applicant_number"
+    experienced_applicant ||..o{ experienced_applicant_research_career : "applicant_number"
+    experienced_applicant ||..o{ experienced_applicant_language_certificate : "applicant_number"
+    experienced_applicant ||..o{ experienced_applicant_activity : "applicant_number"
+    experienced_applicant ||..o{ experienced_applicant_motivation : "applicant_number"
+    experienced_applicant ||..o{ experienced_applicant_attachment : "applicant_number"
+    experienced_applicant ||..o{ experienced_interview_schedule : "applicant_number"
+    experienced_interview_schedule ||--o{ experienced_interview_schedule_interviewer : "schedule_number"
+    experienced_applicant ||..o{ experienced_pre_interview_report : "applicant_number"
+    experienced_pre_interview_report ||--o{ experienced_pre_interview_report_attachment : "pre_interview_report_id"
+    experienced_applicant_attachment ||..o{ experienced_pre_interview_report_attachment : "attachment_id"
+    experienced_applicant ||..o{ experienced_question_set : "applicant_number"
+    experienced_pre_interview_report ||..o{ experienced_question_set : "pre_interview_report_id"
+    experienced_question_set ||--o{ experienced_question : "question_set_id"
+    experienced_question_set ||--o{ experienced_question_type_judgment : "question_set_id"
+    experienced_interview_schedule ||..o| experienced_interview_session : "schedule_number"
+    experienced_interview_session ||..o{ experienced_interview_utterance : "interview_session_id"
+    experienced_interview_session ||..o{ experienced_follow_up_recommendation : "interview_session_id"
+    experienced_follow_up_recommendation ||..o{ experienced_follow_up_adoption : "recommendation_id"
+    experienced_question |o..o{ experienced_question_asked_mark : "question_id"
+    experienced_interview_schedule ||..o{ experienced_interviewer_memo : "schedule_number"
+    experienced_interview_schedule ||..o{ experienced_interview_evaluation : "schedule_number"
+    experienced_interview_schedule ||..o| experienced_interview_report : "schedule_number"
+    experienced_interview_report ||..o{ experienced_mail_delivery : "schedule_number"
+    experienced_applicant {
+        string applicant_number PK
+        string name
+        string apply_department_code
+        string apply_department_name
+        string recruiter_code
+        string applicant_type
+        string import_id FK
+    }
+    experienced_applicant_education {
+        string applicant_number PK
+        number sequence_number PK
+        string education_level
+        string graduation_status
+        string is_integrated_phd
+    }
+    experienced_applicant_work_career {
+        string applicant_number PK
+        number sequence_number PK
+        string company_name
+        string is_employed
+        text responsibilities
+    }
+    experienced_applicant_research_career {
+        string applicant_number PK
+        number sequence_number PK
+        string research_title
+        text research_detail
+    }
+    experienced_applicant_language_certificate {
+        string applicant_number PK
+        number sequence_number PK
+        string certificate_name
+        string grade_score
+    }
+    experienced_applicant_activity {
+        string applicant_number PK
+        number sequence_number PK
+        string activity_name
+        text activity_detail
+    }
+    experienced_applicant_motivation {
+        string applicant_number PK
+        number sequence_number PK
+        string item_name
+        text content
+    }
+    experienced_applicant_attachment {
+        string attachment_id PK
+        string applicant_number
+        number sequence_number
+        string source_file_key
+        string file_kind
+        string storage_path
+        string extraction_status
+        number extraction_round
+        text extracted_text
+    }
+    experienced_interview_schedule {
+        string schedule_number PK
+        string applicant_number
+        string interview_kind_code
+        datetime start_at
+        datetime end_at
+        string place_name
+        string agent_id
+        string match_status
+    }
+    experienced_interview_schedule_interviewer {
+        string schedule_number PK
+        string employee_number PK
+        string knox_id
+    }
+    experienced_pre_interview_report {
+        string pre_interview_report_id PK
+        string applicant_number
+        string generation_status
+        number attempt_count
+        datetime last_attempted_at
+        datetime next_attempt_at
+        text content
+        string failure_reason
+        string ai_model_name
+        string creation_cause
+        string is_current
+        datetime generated_at
+    }
+    experienced_pre_interview_report_attachment {
+        string pre_interview_report_id PK
+        string attachment_id PK
+        string file_name
+        string usage_status
+        number used_extraction_round
+    }
+    experienced_question_set {
+        string question_set_id PK
+        string applicant_number
+        string agent_id
+        string creator_kind
+        string interviewer_employee_number
+        string persona_id
+        string pre_interview_report_id
+        string regeneration_scope
+        string base_question_set_id
+        number target_question_count
+        string generation_result
+        number attempt_count
+        datetime last_attempted_at
+        datetime next_attempt_at
+        string failure_reason
+        string ai_model_name
+        string creation_cause
+        string is_current
+        datetime generated_at
+    }
+    experienced_question {
+        string question_id PK
+        string question_set_id
+        string parent_question_id
+        string question_type_id
+        string question_type_name
+        number question_type_priority
+        string copied_from_question_id
+        number sequence_number
+        string question_text
+        string referenced_information
+        string is_fallback
+    }
+    experienced_question_type_judgment {
+        string question_set_id PK
+        number priority_order PK
+        string question_type_id
+    }
+    experienced_interview_session {
+        string interview_session_id PK
+        string schedule_number
+        string session_status
+        datetime started_at
+        datetime ended_at
+    }
+    experienced_interview_utterance {
+        string utterance_id PK
+        string interview_session_id
+        number sequence_number
+        string speaker
+        string question_id
+    }
+    experienced_follow_up_recommendation {
+        string recommendation_id PK
+        string interview_session_id
+        string origin_kind
+        string agent_recommendation_key
+    }
+    experienced_follow_up_adoption {
+        string recommendation_id PK
+        string employee_number PK
+        string adoption_method
+    }
+    experienced_question_asked_mark {
+        string asked_mark_id PK
+        string employee_number
+        string question_id
+        string recommendation_id
+    }
+    experienced_interviewer_memo {
+        string schedule_number PK
+        string employee_number PK
+        clob memo_text
+    }
+    experienced_interview_evaluation {
+        string schedule_number PK
+        string employee_number PK
+        string report_item_id PK
+        string evaluation_text
+    }
+    experienced_interview_report {
+        string schedule_number PK
+        string report_status
+        clob content
+        datetime generated_at
+    }
+    experienced_mail_delivery {
+        string schedule_number PK
+        string employee_number PK
+        string delivery_status
+        datetime sent_at
+    }
+    experienced_applicant_import {
+        string import_id PK
+        string import_status
+        number received_applicant_count
+        number new_applicant_count
+        number existing_applicant_count
+        number untyped_applicant_count
+        datetime finished_at
+    }
+    experienced_applicant_import_result {
+        string import_id PK
+        string applicant_number PK
+        string result_code
+        string applicant_type
+    }
+```
+
+**앞 판의 줄(JSON. 옮긴 뒤에는 비어 있다), 면접 연결, 질문 만들기 기록(앞 판의 표. `IV_EX_QSET` 은 기본 질문을 면접의 질문으로 옮겨 적을 때의 질문 수 · 꼬리 질문 수만 담는다)**
 
 ```mermaid
 erDiagram
@@ -871,19 +1109,6 @@ erDiagram
         string ROOM_NAME
         string SOURCE_INTERVIEW_ID
     }
-    IV_EX_ATTACH {
-        number ID PK
-        string APPLICANT_ID
-        datetime EXTRACTED_AT
-        string EXTRACT_METHOD
-        string REASON_CODE
-        string REEXTRACTED_BY
-        number ROUND_NO
-        number SEQ_NO
-        datetime STARTED_AT
-        string STATUS
-        text EXTRACTED_TEXT
-    }
     IV_EX_QSET {
         number ID PK
         number INTERVIEW_ID FK
@@ -892,15 +1117,6 @@ erDiagram
         string REQUESTED_BY
         number ROUND_NO
         number TARGET_COUNT
-    }
-    IV_EX_SYNC {
-        number ID PK
-        number ADDED_COUNT
-        number APPLICANT_COUNT
-        number INTERVIEW_COUNT
-        number KEPT_COUNT
-        datetime SYNCED_AT
-        string SYNCED_BY
     }
     IV_INTERVIEW {
         number ID PK
@@ -953,7 +1169,7 @@ erDiagram
 
 | 어디 | 무엇으로 이어지나 |
 | --- | --- |
-| `IV_CANDIDATE.APPLICANT_NO` | 신입은 기본 채용 시즌의 신입 지원자(`new_grad_applicant.applicant_number`)의 접수번호, 경력은 가져온 정보(`IV_EX_TABLE` 의 줄)의 지원자 ID |
+| `IV_CANDIDATE.APPLICANT_NO` | 신입은 기본 채용 시즌의 신입 지원자(`new_grad_applicant.applicant_number`)의 접수번호, 경력은 경력 기본사항(`experienced_applicant.applicant_number`)의 지원자 ID |
 | `new_grad_applicant_schedule.applicant_number`, `new_grad_interviewer_schedule.employee_number` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사용자(`IV_USER_ACCOUNT.EMPLOYEE_NO`)와 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
 | `new_grad_applicant_*.applicant_number` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 채용 시즌으로만 외래 키를 걸고 지원자 표끼리는 걸지 않는다 |
 | `new_grad_applicant_schedule.group_code`, `new_grad_interviewer_schedule.group_code` | 같은 시즌 · 같은 면접 종류의 평가위원조(`new_grad_interviewer_group`) |
@@ -975,10 +1191,34 @@ erDiagram
 | `IV_CANDIDATE` | 13 | `IV_RECRUITMENT` |
 | `IV_EVAL_CRITERION` | 8 | - |
 | `IV_EVALUATION` | 9 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
-| `IV_EX_ATTACH` | 11 | - |
 | `IV_EX_INTERVIEW` | 5 | `IV_INTERVIEW` |
 | `IV_EX_QSET` | 7 | `IV_INTERVIEW` |
-| `IV_EX_SYNC` | 7 | - |
+| `experienced_applicant` | 14 | `experienced_applicant_import` |
+| `experienced_applicant_education` | 19 | - |
+| `experienced_applicant_work_career` | 16 | - |
+| `experienced_applicant_research_career` | 12 | - |
+| `experienced_applicant_language_certificate` | 11 | - |
+| `experienced_applicant_activity` | 12 | - |
+| `experienced_applicant_motivation` | 9 | - |
+| `experienced_applicant_attachment` | 22 | - |
+| `experienced_interview_schedule` | 13 | - |
+| `experienced_interview_schedule_interviewer` | 8 | - |
+| `experienced_pre_interview_report` | 17 | - |
+| `experienced_pre_interview_report_attachment` | 10 | - |
+| `experienced_question_set` | 24 | - |
+| `experienced_question` | 16 | - |
+| `experienced_question_type_judgment` | 14 | - |
+| `experienced_interview_session` | 14 | - |
+| `experienced_interview_utterance` | 15 | - |
+| `experienced_follow_up_recommendation` | 14 | - |
+| `experienced_follow_up_adoption` | 8 | - |
+| `experienced_question_asked_mark` | 10 | - |
+| `experienced_interviewer_memo` | 8 | - |
+| `experienced_interview_evaluation` | 11 | - |
+| `experienced_interview_report` | 15 | - |
+| `experienced_mail_delivery` | 13 | - |
+| `experienced_applicant_import` | 16 | - |
+| `experienced_applicant_import_result` | 10 | `experienced_applicant_import` |
 | `IV_EX_TABLE` | 5 | - |
 | `IV_FOLLOW_UP` | 10 | `IV_QUESTION`, `IV_ROOM` |
 | `IV_INTERVIEW` | 12 | `IV_CANDIDATE`, `persona`, `IV_RECRUITMENT` |

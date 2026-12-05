@@ -18,26 +18,24 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.auth.CurrentUser;
-import com.interview.briefing.Briefing;
-import com.interview.candidate.Candidate;
 import com.interview.common.ApiException;
 import com.interview.common.json.Json;
 import com.interview.common.web.PageResponse;
-import com.interview.interview.Interview;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * 관리자 > 경력 > 지원자 · 질문: 가져온 지원자마다 만들어진 질문과 사전 리포트, 첨부파일의 글자 추출 결과를 보고, 필요한 것만 다시 만들거나 다시 추출한다.
- * 질문 생성 결과는 {@link ExpQuestions} 가 기존 면접 · 브리핑 · 질문에서 계산하고, 첨부파일은 {@link ExpAttachments} 가 맡는다.
+ * 질문 생성 결과는 {@link ExpQuestions} 가 새 표(사전 리포트 · 질문 묶음 · 질문)에서 읽고, 첨부파일은 {@link ExpAttachments} 가 맡는다.
+ * 만들기 · 다시 시도는 {@link ExpGeneration} 이 한다(요청 스레드에서 Agent 를 부르지 않는다).
  */
 @Service
 @RequiredArgsConstructor
 public class ExperiencedApplicantService {
 
     private final ExpStore store;
-    private final ExpCandidates candidates;
     private final ExpQuestions questions;
+    private final ExperiencedProperties props;
     private final ExpAttachments attachments;
 
     /**
@@ -60,7 +58,7 @@ public class ExperiencedApplicantService {
         int locked = 0;
         int checkCount = 0;
         Map<String, Integer> byStatus = new LinkedHashMap<String, Integer>();
-        for (String st : new String[] { "OK", "SHORT", "FALLBACK", "FAILED", "NONE", "RUNNING", "SKIPPED" }) {
+        for (String st : new String[] { "OK", "SHORT", "FALLBACK", "FAILED", "NONE", "RUNNING", "RETRY", "SKIPPED" }) {
             byStatus.put(st, Integer.valueOf(0));
         }
         // 첨부파일 전체의 요약
@@ -174,7 +172,7 @@ public class ExperiencedApplicantService {
             by.put(e.getKey(), e.getValue().intValue());
         }
         summary.put("locked", locked);
-        // 늘 null 이다. 경력은 가져올 때 바로 만들어 저녁 자동 생성의 대상이 아니다
+        // 늘 null 이다. 경력은 첨부파일이 끝나고 일정이 맞춰지면 바로 만들어 저녁 자동 생성의 대상이 아니다
         summary.putNull("lastBatchAt");
         summary.putNull("nextBatchAt");
 
@@ -192,8 +190,8 @@ public class ExperiencedApplicantService {
         fs.put("noFile", noFile);
         fs.put("locked", fileLocked);
         fs.put("lockedIssues", lockedIssues);
-        ExpSyncLog last = store.lastSync();
-        fs.put("lastExtractAt", last == null ? null : ExpViews.iso(last.getSyncedAt()));
+        ExpImport last = store.lastImport();
+        fs.put("lastExtractAt", last == null ? null : ExpViews.iso(last.getFinishedAt()));
         out.put("checkCount", checkCount);
         return out;
     }
@@ -216,23 +214,23 @@ public class ExperiencedApplicantService {
     private ObjectNode detail(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, ObjectNode row) {
         String id = s(row, "applicant_id");
         List<ExpQuestions.QSet> sets = ctx.setsOf(row);
-        // 사전 리포트: 그 지원자의 면접들 가운데 요약이 있는 첫 브리핑. 다시 만든 기록은 가장 늦게 만든 것
-        Briefing briefing = null;
+        // 다시 만든 기록: 화면에서 다시 만든 것 가운데 가장 늦게 만든 것(질문 묶음 · 사전 리포트)
         String regeneratedAt = null;
         String regeneratedBy = "";
         for (ExpQuestions.QSet set : sets) {
-            Interview i = set.interview;
-            Briefing b = i == null ? null : ctx.briefings.get(i.getId());
-            if (b == null || b.getSummary() == null || b.getGeneratedAt() == null) {
-                continue;
-            }
-            if (briefing == null) {
-                briefing = b;
-            }
-            String madeAt = ExpViews.iso(b.getGeneratedAt());
-            if (set.round > 0 && (regeneratedAt == null || madeAt.compareTo(regeneratedAt) > 0)) {
-                regeneratedAt = madeAt;
+            if (set.round > 0 && set.generatedAt != null && (regeneratedAt == null || set.generatedAt.compareTo(regeneratedAt) > 0)) {
+                regeneratedAt = set.generatedAt;
                 regeneratedBy = set.regeneratedBy;
+            }
+        }
+        ExpQuestions.Reports reports = ctx.reportsOf(id);
+        ExpPreInterviewReport current = reports.current;
+        ExpPreInterviewReport latest = reports.latest;
+        if (reports.lastManual != null && reports.lastManual.getGeneratedAt() != null) {
+            String madeAt = ExpViews.iso(reports.lastManual.getGeneratedAt());
+            if (regeneratedAt == null || madeAt.compareTo(regeneratedAt) > 0) {
+                regeneratedAt = madeAt;
+                regeneratedBy = ctx.nameOf(reports.lastManual.getCreatedBy());
             }
         }
         ArrayNode files = attachments.filesOf(data, attachments.of(id), id);
@@ -244,13 +242,33 @@ public class ExperiencedApplicantService {
         }
         ObjectNode out = Json.object();
         out.set("applicant", ExpViews.applicantRow(data, row));
-        out.set("brief", ExpBrief.of(data, id, briefing, failed));
+        out.set("brief", ExpBrief.of(data, id, ctx.reportContent(id), failed));
         ObjectNode info = out.putObject("briefInfo");
         info.put("regeneratedAt", regeneratedAt);
         info.put("regeneratedBy", regeneratedBy);
-        // 첨부파일에서 뽑은 글은 아직 사전 리포트에 쓰지 않는다. 그래서 "다시 추출되어 낡았다"는 표시는 늘 꺼져 있다
-        info.putArray("changedAttachments");
-        info.put("stale", false);
+        // 지금 쓰는 사전 리포트를 만든 뒤에 추출 결과가 바뀐 첨부파일(다시 추출이 끝나면 바로 다시 만들므로 보통은 잠깐만 보인다)
+        ArrayNode changed = info.putArray("changedAttachments");
+        for (String name : ctx.changedSince(id, current == null ? null : current.getId())) {
+            changed.add(name);
+        }
+        info.put("stale", changed.size() > 0);
+        // 사전 리포트를 만드는 상태: NONE(만들기 전) · RUNNING · RETRY · SUCCEEDED · FAILED(지금 쓰는 줄이 있으면 지난 결과를 보여 준다)
+        String status = latest == null ? "NONE" : latest.getGenerationStatus();
+        info.put("status", status);
+        info.put("generatedAt", current == null ? null : ExpViews.iso(current.getGeneratedAt()));
+        info.put("attempts", latest == null ? 0 : latest.getAttemptCount().intValue());
+        info.put("maxAttempts", props.getGeneration().getMaxAttempts());
+        info.put("nextRetryAt", latest == null ? null : ExpViews.iso(latest.getNextAttemptAt()));
+        info.put("showingPrevious", ExpPreInterviewReport.FAILED.equals(status) && current != null);
+        info.put("needsRegeneration", false);
+        info.putNull("regenerationCause");
+        info.put("reason", latest == null || latest.getFailureReason() == null || ExpPreInterviewReport.SUCCEEDED.equals(status) ? ""
+                : latest.getFailureReason());
+        // 지금 쓰는 사전 리포트가 못 쓴 첨부파일(추출 실패 · 글자 적음 · 받기 실패)
+        ArrayNode missing = info.putArray("missingAttachments");
+        for (String name : ctx.missingOf(current == null ? null : current.getId())) {
+            missing.add(name);
+        }
         ArrayNode interviews = out.putArray("interviews");
         for (ExpQuestions.QSet set : sets) {
             interviews.add(questions.detail(set));
@@ -264,8 +282,9 @@ public class ExperiencedApplicantService {
     // ---- 질문 다시 만들기 ----
 
     /**
-     * 그 지원자의 질문과 사전 리포트를 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두.
-     * 잠겼거나(409 QUESTION_LOCKED), 만들 수 없는 면접 종류거나(409 QUESTION_NO_AGENT), 이미 만드는 중이면(409 QUESTION_RUNNING) 받지 않는다.
+     * 그 지원자의 질문을 다시 만든다(지금 쓰는 사전 리포트가 없으면 사전 리포트도). interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두.
+     * 잠겼거나(409 QUESTION_LOCKED), 맞춰진 면접 일정이 없거나(409 QUESTION_NO_SCHEDULE), 만들 수 없는 면접 종류거나(409 QUESTION_NO_AGENT),
+     * 이미 만드는 중 · 다시 시도를 기다리는 중이면(409 QUESTION_RUNNING) 받지 않는다.
      */
     @Transactional
     public ObjectNode regenerate(String applicantId, JsonNode body, CurrentUser user) {
@@ -273,7 +292,6 @@ public class ExperiencedApplicantService {
         ObjectNode row = requireApplicant(data, applicantId);
         // 이 지원자의 것만 읽는다(채용 전체를 읽지 않는다)
         ExpQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantId));
-        Candidate candidate = candidateOf(ctx, data, applicantId);
         String interviewType = body == null ? "" : body.path("interviewType").asText("").trim();
         List<ExpQuestions.QSet> sets = ctx.setsOf(row);
         if (!interviewType.isEmpty()) {
@@ -289,18 +307,21 @@ public class ExperiencedApplicantService {
             if (target.locked) {
                 throw ApiException.conflict("QUESTION_LOCKED", "면접일부터는 질문을 다시 만들 수 없습니다.");
             }
+            if (target.type != null && !target.kindOff && !target.matched) {
+                throw ApiException.conflict("QUESTION_NO_SCHEDULE", "이 면접 종류에 맞춰진 면접 일정이 없어 질문을 만들 수 없습니다.");
+            }
             if (!target.generatable()) {
                 throw ApiException.conflict("QUESTION_NO_AGENT", "이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.");
             }
-            if ("RUNNING".equals(target.status)) {
+            if (target.inFlight()) {
                 throw ApiException.conflict("QUESTION_RUNNING", "이미 질문을 만드는 중입니다.");
             }
-            questions.submit(ctx, target, candidate, user.getName(), true);
+            questions.submit(target, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL);
         } else {
             int submitted = 0;
             for (ExpQuestions.QSet set : sets) {
-                if (set.needsCheck() && set.generatable()) {
-                    questions.submit(ctx, set, candidate, user.getName(), true);
+                if (set.needsCheck() && set.generatable() && !set.inFlight()) {
+                    questions.submit(set, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL);
                     submitted++;
                 }
             }
@@ -323,16 +344,15 @@ public class ExperiencedApplicantService {
         for (ObjectNode row : data.rows(ExpKinds.APPLICANT)) {
             List<ExpQuestions.QSet> targets = new ArrayList<ExpQuestions.QSet>();
             for (ExpQuestions.QSet set : ctx.setsOf(row)) {
-                if (set.needsCheck() && set.generatable()) {
+                if (set.needsCheck() && set.generatable() && !set.inFlight()) {
                     targets.add(set);
                 }
             }
             if (targets.isEmpty()) {
                 continue;
             }
-            Candidate c = candidateOf(ctx, data, s(row, "applicant_id"));
             for (ExpQuestions.QSet set : targets) {
-                questions.submit(ctx, set, c, user.getName(), true);
+                questions.submit(set, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL);
             }
             applicants++;
             count += targets.size();
@@ -344,16 +364,6 @@ public class ExperiencedApplicantService {
         out.put("applicants", applicants);
         out.put("sets", count);
         return out;
-    }
-
-    /** 그 지원자의 면접자. 가져올 때 이미 맞춰 두지만, 없으면 지금 맞춘다. */
-    private Candidate candidateOf(ExpQuestions.Ctx ctx, ExpStore.Snapshot data, String applicantId) {
-        Candidate c = ctx.candidateById.get(applicantId);
-        if (c == null) {
-            c = candidates.sync(data, new HashSet<String>()).get(applicantId);
-            ctx.candidateById.put(applicantId, c);
-        }
-        return c;
     }
 
     // ---- 첨부파일 다시 추출 ----
@@ -386,14 +396,14 @@ public class ExperiencedApplicantService {
             if ("RUNNING".equals(target.path("status").asText())) {
                 throw ApiException.conflict("EXTRACT_RUNNING", "이미 추출하는 중입니다.");
             }
-            attachments.start(records, applicantId, seq, target.path("fileName").asText(""), user.getName(), true);
+            attachments.start(records, applicantId, seq, user.getEmployeeNo());
         } else {
             List<String[]> targets = ExpAttachments.checkTargets(files);
             if (targets.isEmpty()) {
                 throw ApiException.conflict("EXTRACT_NOTHING", "다시 추출할 첨부파일이 없습니다.");
             }
             for (String[] t : targets) {
-                attachments.start(records, applicantId, Integer.parseInt(t[0]), t[1], user.getName(), true);
+                attachments.start(records, applicantId, Integer.parseInt(t[0]), user.getEmployeeNo());
             }
         }
         return detail(data, questions.context(data, Collections.singletonList(applicantId)), row);
@@ -413,7 +423,7 @@ public class ExperiencedApplicantService {
                 continue;
             }
             for (String[] t : targets) {
-                attachments.start(records, id, Integer.parseInt(t[0]), t[1], user.getName(), true);
+                attachments.start(records, id, Integer.parseInt(t[0]), user.getEmployeeNo());
             }
             applicants++;
             count += targets.size();

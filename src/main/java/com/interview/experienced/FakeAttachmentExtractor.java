@@ -11,6 +11,9 @@ public class FakeAttachmentExtractor implements AttachmentExtractor {
     @Override
     public Extracted extract(ExperiencedSource.AttachmentFile file, String kind) {
         String method = "IMAGE".equals(kind) ? "OCR" : "TEXT";
-        return Extracted.ok(file.getSampleText(), method);
+        // 저장소에서 다시 읽은 원본에는 견본 글이 따로 없다. 견본의 원본은 글 그대로라 그것을 읽는다
+        String text = file.getSampleText() != null ? file.getSampleText()
+                : file.getBytes() == null ? "" : new String(file.getBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        return Extracted.ok(text, method);
     }
 }

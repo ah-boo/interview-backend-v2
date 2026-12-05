@@ -22,23 +22,17 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.ApiException;
 import com.interview.common.json.Json;
 import com.interview.common.web.PageResponse;
-import com.interview.job.AiJobService;
-import com.interview.job.JobDto;
-import com.interview.job.JobStatus;
-import com.interview.job.JobType;
-import com.interview.mail.MailDelivery;
 import com.interview.question.Question;
 import com.interview.question.QuestionService;
-import com.interview.report.ReportDto;
-import com.interview.report.ReportService;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * 관리자 > 경력 > 면접 일정(가져온 일정을 보기만 한다) · 면접 평가(끝난 면접마다 AI 리포트의 상태와 내용).
- * - AI 리포트는 기존 리포트 작업(면접 방을 끝내면 도는 작업)과 리포트(IV_REPORT)를 읽어 보여 준다. 여기서 만들지 않는다.
- *   기존 작업은 실패해도 스스로 다시 시도하지 않는다. 그래서 시도 횟수는 0 또는 1, 최대 1이고 "다시 시도를 기다림"은 없다.
- * - 메일: 다시 받아 적은 전사로 만든 리포트가 저장되면 면접위원에게 보낸다(ExperiencedMailService). 여기서는 그 발송 기록을 읽어 보여 준다.
+ * - AI 리포트는 새 표 `experienced_interview_report`(면접마다 한 줄)를 읽어 보여 준다. 여기서 만들지 않는다:
+ *   공통 리포트 작업(면접 방을 끝내면 도는 작업)이 만들고 그 상태와 내용을 {@link ExpInterviewRecords} 가 그 표에 옮겨 적는다.
+ *   공통 작업은 실패해도 스스로 다시 시도하지 않는다. 그래서 시도 횟수는 0 또는 1, 최대 1이고 "다시 시도를 기다림"은 없다.
+ * - 메일: 다시 받아 적은 전사로 만든 리포트가 저장되면 면접위원에게 보낸다(ExperiencedMailService). 여기서는 새 표 `experienced_mail_delivery` 를 읽어 보여 준다.
  *   메일 설정이 꺼져 있으면(app.mail.mode=off. 기본) 면접위원마다 "보내지 않음"(SKIPPED, 까닭 MAIL_OFF)으로 응답한다.
  */
 @Service
@@ -52,8 +46,8 @@ public class ExperiencedScheduleService {
     private final ExpStore store;
     private final ExpQuestions questions;
     private final ExpSchedule schedule;
-    private final AiJobService jobService;
-    private final ReportService reportService;
+    private final ExpInterviewReportRepository reportRepository;
+    private final ExpMailDeliveryRepository mailRepository;
     private final QuestionService questionService;
     private final ExperiencedMailService mailService;
     private final com.interview.evaluation.CriterionNames criterionNames;
@@ -141,7 +135,7 @@ public class ExperiencedScheduleService {
             }
         }
         out.put("applicantCount", data.rows(ExpKinds.APPLICANT).size());
-        out.set("lastSync", ExpViews.sync(store.lastSync()));
+        out.set("lastSync", store.syncView(data));
         // 일정에 들어 있는 면접위원 수(면접위원 권한의 근거가 된다)
         out.put("interviewerCount", members.size());
         return out;
@@ -153,6 +147,8 @@ public class ExperiencedScheduleService {
     static final class Work {
         ExpSchedule.Row row;
         ObjectNode report;
+        /** 새 표의 리포트 줄. 아직 없으면 null. */
+        ExpInterviewReport made;
         ObjectNode mail;
         /** 면접위원마다: 일정의 면접위원 한 줄 + 메일 상태. */
         List<ObjectNode> mails;
@@ -197,33 +193,44 @@ public class ExperiencedScheduleService {
 
     /** 끝난 면접의 줄마다 리포트 · 메일 상태를 붙인다(끝난 때가 늦은 것 먼저). */
     private List<Work> works(List<ExpSchedule.Row> done) {
-        List<Long> ids = new ArrayList<Long>();
+        // 면접ID(가져온 일정의 번호)로 새 표의 리포트 줄 · 메일 줄을 읽는다
+        List<String> numbers = new ArrayList<String>();
         for (ExpSchedule.Row r : done) {
-            ids.add(r.interview.getId());
+            numbers.add(r.link.getSourceInterviewId());
         }
-        Map<Long, JobDto> reports = new HashMap<Long, JobDto>();
-        for (JobDto j : jobService.latestPerInterview(ids, JobType.REPORT)) {
-            reports.put(j.getInterviewId(), j);
+        Map<String, ExpInterviewReport> reports = new HashMap<String, ExpInterviewReport>();
+        Map<String, Map<String, ExpMailDelivery>> deliveries = new HashMap<String, Map<String, ExpMailDelivery>>();
+        for (List<String> chunk : com.interview.common.Chunks.of(numbers)) {
+            for (ExpInterviewReport p : reportRepository.findByScheduleNumberIn(chunk)) {
+                if (!p.isDeleted()) {
+                    reports.put(p.getScheduleNumber(), p);
+                }
+            }
+            for (ExpMailDelivery d : mailRepository.findByScheduleNumberIn(chunk)) {
+                if (d.isDeleted()) {
+                    continue;
+                }
+                if (!deliveries.containsKey(d.getScheduleNumber())) {
+                    deliveries.put(d.getScheduleNumber(), new HashMap<String, ExpMailDelivery>());
+                }
+                deliveries.get(d.getScheduleNumber()).put(d.getEmployeeNumber(), d);
+            }
         }
-        Map<Long, JobDto> evaluations = new HashMap<Long, JobDto>();
-        for (JobDto j : jobService.latestPerInterview(ids, JobType.AI_EVALUATION)) {
-            evaluations.put(j.getInterviewId(), j);
-        }
-        Map<Long, Map<String, MailDelivery>> deliveries = mailService.deliveries(ids);
         boolean mailOn = mailService.enabled();
         List<Work> out = new ArrayList<Work>();
         for (ExpSchedule.Row r : done) {
             Work w = new Work();
             w.row = r;
-            w.report = reportJob(r, reports.get(r.interview.getId()), evaluations.get(r.interview.getId()));
+            w.made = reports.get(r.link.getSourceInterviewId());
+            w.report = reportView(r, w.made);
             String status = w.report.path("status").asText();
-            Map<String, MailDelivery> sentTo = deliveries.get(r.interview.getId());
+            Map<String, ExpMailDelivery> sentTo = deliveries.get(r.link.getSourceInterviewId());
             w.mails = new ArrayList<ObjectNode>();
             int sent = 0;
             int failed = 0;
             int retrying = 0;
             for (JsonNode v : r.view.path("interviewers")) {
-                MailDelivery d = sentTo == null ? null : sentTo.get(v.path("employeeNo").asText(""));
+                ExpMailDelivery d = sentTo == null ? null : sentTo.get(v.path("employeeNo").asText(""));
                 ObjectNode m = ((ObjectNode) v).deepCopy();
                 m.setAll(mailService.view(d, "SKIPPED".equals(status)));
                 w.mails.add(m);
@@ -262,30 +269,29 @@ public class ExperiencedScheduleService {
     }
 
     /**
-     * 리포트 작업의 상태. 리포트 작업이 있으면 그 상태를, 없으면: 면접 뒤의 앞 작업(AI 작업)이 실패했으면 FAILED, 돌고 있으면 PENDING(시작 전).
-     * 작업이 하나도 없으면: 에이전트가 없거나 꺼져 있는 면접은 SKIPPED(만들지 않음), 그 밖에는 PENDING.
+     * AI 리포트의 상태(새 표의 리포트 줄). 줄이 아직 없으면(끝난 직후, 옮겨 적기 전): 에이전트가 없거나 꺼져 있는 면접은 SKIPPED(만들지 않음), 그 밖에는 PENDING.
      */
-    private static ObjectNode reportJob(ExpSchedule.Row r, JobDto report, JobDto evaluation) {
-        if (report != null) {
-            boolean ok = report.getStatus() == JobStatus.SUCCEEDED;
-            boolean failed = report.getStatus() == JobStatus.FAILED;
-            return jobView(report.getStatus().name(), 1, ok && report.getFinishedAt() != null ? report.getFinishedAt().toString() : null,
-                    failed && report.getErrorMessage() != null ? report.getErrorMessage() : "", "");
+    private static ObjectNode reportView(ExpSchedule.Row r, ExpInterviewReport made) {
+        if (made == null) {
+            String skip = r.agent == null ? "NO_AGENT" : !r.agent.isEnabled() ? "AGENT_OFF" : !r.agent.isLiveEnabled() ? "LIVE_OFF" : "";
+            return jobView(skip.isEmpty() ? "PENDING" : "SKIPPED", 0, null, "", skip);
         }
-        if (evaluation != null) {
-            // 면접 뒤의 앞 작업(AI 작업)이 끝나면 리포트 작업이 이어진다. 앞 작업이 실패하면 리포트도 만들어지지 않는다
-            if (evaluation.getStatus() == JobStatus.FAILED) {
-                return jobView("FAILED", 1, null, "면접 뒤의 AI 작업이 실패해 리포트를 만들지 못했습니다."
-                        + (evaluation.getErrorMessage() == null || evaluation.getErrorMessage().isEmpty() ? "" : " (" + evaluation.getErrorMessage() + ")"), "");
-            }
-            return jobView("PENDING", 0, null, "", "");
-        }
-        // 작업이 하나도 접수되지 않은 면접: 만들지 않는 까닭이 있으면 그것을 보여 준다
-        String skip = r.agent == null ? "NO_AGENT" : !r.agent.isEnabled() ? "AGENT_OFF" : !r.agent.isLiveEnabled() ? "LIVE_OFF" : "";
-        if (!skip.isEmpty()) {
-            return jobView("SKIPPED", 0, null, "", skip);
-        }
-        return jobView("PENDING", 0, null, "", "");
+        String status = made.getReportStatus();
+        boolean ok = ExpInterviewReport.SUCCEEDED.equals(status);
+        ObjectNode o = jobView(status, made.getAttemptCount().intValue(), ok ? ExpViews.iso(made.getGeneratedAt()) : null,
+                ExpInterviewReport.FAILED.equals(status) && made.getFailureReason() != null ? made.getFailureReason() : "",
+                made.getSkipReason() == null ? "" : made.getSkipReason());
+        o.put("nextRetryAt", ExpInterviewReport.RETRY.equals(status) ? ExpViews.iso(made.getNextAttemptAt()) : null);
+        return o;
+    }
+
+    /** 화면의 AI 리포트: 상태 + 만든 모델 + 내용(다 만든 것만). */
+    ObjectNode reportOf(Work w) {
+        ObjectNode report = w.report.deepCopy();
+        boolean ok = "SUCCEEDED".equals(report.path("status").asText()) && w.made != null;
+        report.put("model", !ok || w.made.getAiModelName() == null ? "" : w.made.getAiModelName());
+        report.set("content", !ok || w.made.getContent() == null ? null : content(w.made.getContent(), w));
+        return report;
     }
 
     static ObjectNode jobView(String status, int attempts, String doneAt, String error, String skipReason) {
@@ -386,11 +392,7 @@ public class ExperiencedScheduleService {
         out.put("state", found.state);
         out.set("mail", found.mail);
         out.set("agent", ExpQuestions.agentBrief(found.row.agent));
-        ObjectNode report = found.report.deepCopy();
-        ReportDto made = "SUCCEEDED".equals(report.path("status").asText()) ? reportService.latest(found.row.interview.getId()) : null;
-        report.put("model", made == null || made.getModel() == null ? "" : made.getModel());
-        report.set("content", made == null || made.getContent() == null ? null : content(made.getContent(), found));
-        out.set("report", report);
+        out.set("report", reportOf(found));
         ArrayNode mails = out.putArray("mails");
         for (ObjectNode m : found.mails) {
             mails.add(m);
@@ -399,7 +401,7 @@ public class ExperiencedScheduleService {
     }
 
     /**
-     * 기존 리포트의 내용을 화면의 모양으로 옮긴다: headline, overall(전체 의견), items(역량마다 이름과 평가), basis(참고한 것의 수).
+     * 리포트의 내용(공통 리포트 작업이 만든 모양 그대로 저장돼 있다)을 화면의 모양으로 옮긴다: headline, overall(전체 의견), items(역량마다 이름과 평가), basis(참고한 것의 수).
      * 기존 리포트에는 항목마다의 "아쉬운 점 · 확인하지 못한 것"이 따로 없어 weak · unknown 은 null 이다.
      */
     ObjectNode content(JsonNode c, Work w) {

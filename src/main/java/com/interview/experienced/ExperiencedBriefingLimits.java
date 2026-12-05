@@ -14,11 +14,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ExperiencedBriefingLimits implements BriefingLimits {
 
-    private final ExpQuestionSetRepository setRepository;
+    private final ExpLegacyQuestionSetRepository setRepository;
 
     @Override
     public Limits limitsFor(Long interviewId) {
-        ExpQuestionSet record = setRepository.findByInterviewId(interviewId).orElse(null);
+        ExpLegacyQuestionSet record = setRepository.findByInterviewId(interviewId).orElse(null);
         return record == null ? null : new Limits(record.getTarget(), record.getMaxFollowUps());
     }
 }

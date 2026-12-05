@@ -1,0 +1,321 @@
+package com.interview.experienced;
+
+import static com.interview.experienced.ExpStore.s;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.agentconfig.AgentConfigDtos;
+import com.interview.agentconfig.AgentConfigService;
+import com.interview.recruitment.Track;
+import com.interview.common.Times;
+import com.interview.common.json.Json;
+import com.interview.user.UserAccount;
+import com.interview.user.UserService;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 경력 면접 일정의 저장(표 둘: `experienced_interview_schedule`, `experienced_interview_schedule_interviewer`).
+ * 규칙은 `docs/db-v2/20261204/experienced-db.md` 2절 6번 · 3.11 · 3.12절(2026-12-05):
+ * - 불러올 때마다 갱신한다. 면접ID로 견주어 바뀐 줄은 고치고, 새 줄은 넣고, 오지 않은 줄은 지움 표시한다.
+ * - 면접일이 지났거나 면접 방을 시작한 일정은 바꾸지 않는다(오지 않아도 지우지 않는다).
+ * - 면접위원은 그 일정의 줄을 지우고 다시 넣는다(이름 · 부서는 저장하지 않는다).
+ * - 지원자의 유형 + 면접 종류 코드로 경력 에이전트를 찾아 맞춘 결과를 남긴다. 같은 지원자의 같은 면접 종류는 하나만 맞춘다(빠른 일정이 먼저).
+ * 읽는 쪽에는 앞 판과 같은 칸 이름의 줄로 돌려준다({@link #rows}).
+ * 트랜잭션은 부르는 쪽의 것을 쓴다({@link ExpImporter}).
+ */
+@Component
+@RequiredArgsConstructor
+class ExpInterviewSchedules {
+
+    private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
+
+    private final ExpInterviewScheduleRepository scheduleRepository;
+    private final ExpInterviewScheduleInterviewerRepository interviewerRepository;
+    private final ExpApplicantRepository applicantRepository;
+    private final AgentConfigService agentConfigService;
+    private final UserService userService;
+
+    /** 갱신한 결과. */
+    static final class Result {
+        /** 받은 면접 일정 수(필수 칸이 빈 줄 · 면접ID가 겹친 줄은 뺀다) */
+        int received;
+        /** 필수 칸(면접ID · 지원자ID · 면접 종류 · 면접일 · 시작 시각)이 비었거나 너무 길어, 또는 면접ID가 겹쳐 받지 않은 줄 수 */
+        int skipped;
+        /** 맞춘 결과가 MATCHED 가 아닌 일정 수(지우지 않은 일정 전체에서) */
+        int alerts;
+    }
+
+    long count() {
+        return scheduleRepository.count();
+    }
+
+    /**
+     * 받은 면접 일정 줄로 갱신한다. rows: 받은 줄(칸 이름은 가져오는 곳의 것: interview_id, applicant_id, interview_type, interview_date,
+     * start_time, end_time, room_name, interviewers[]{employee_no, knox_id}). started: 면접 방을 시작한 일정의 면접ID.
+     * 지원자 정보를 넣은 뒤에 부른다(지원자의 유형으로 맞춘다).
+     */
+    Result refresh(List<ObjectNode> rows, Set<String> started, String who, LocalDateTime now) {
+        LocalDate today = Times.today();
+        Map<String, ExpInterviewSchedule> all = new LinkedHashMap<String, ExpInterviewSchedule>();
+        // 바꾸지 않는 일정: 면접일이 지났거나 면접 방을 시작했다
+        Set<String> locked = new HashSet<String>();
+        for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
+            all.put(e.getScheduleNumber(), e);
+            if (!e.isDeleted() && (e.getStartAt().toLocalDate().isBefore(today) || started.contains(e.getScheduleNumber()))) {
+                locked.add(e.getScheduleNumber());
+            }
+        }
+
+        Result result = new Result();
+        Map<String, ObjectNode> incoming = new LinkedHashMap<String, ObjectNode>();
+        if (rows != null) {
+            for (ObjectNode r : rows) {
+                String id = s(r, "interview_id");
+                boolean bad = id.isEmpty() || id.length() > 30 || s(r, "applicant_id").isEmpty() || s(r, "applicant_id").length() > 20
+                        || s(r, "interview_type").isEmpty() || s(r, "interview_type").length() > 30
+                        || ExpViews.at(s(r, "interview_date"), s(r, "start_time")) == null;
+                if (bad || incoming.containsKey(id)) {
+                    result.skipped++;
+                    continue;
+                }
+                incoming.put(id, r);
+            }
+        }
+        result.received = incoming.size();
+
+        // 1. 일정: 바뀐 줄은 고치고 새 줄은 넣는다(지움 표시했던 면접ID가 다시 오면 되살린다)
+        List<ExpInterviewSchedule> added = new ArrayList<ExpInterviewSchedule>();
+        Set<String> replaced = new LinkedHashSet<String>();
+        for (Map.Entry<String, ObjectNode> entry : incoming.entrySet()) {
+            String id = entry.getKey();
+            if (locked.contains(id)) {
+                continue;
+            }
+            ObjectNode r = entry.getValue();
+            LocalDateTime start = ExpViews.at(s(r, "interview_date"), s(r, "start_time"));
+            LocalDateTime end = ExpViews.at(s(r, "interview_date"), s(r, "end_time"));
+            if (end != null && !end.isAfter(start)) {
+                end = null;
+            }
+            String place = s(r, "room_name").isEmpty() ? null : ExpRows.cut(s(r, "room_name"), 100);
+            ExpInterviewSchedule e = all.get(id);
+            boolean fresh = e == null;
+            if (fresh) {
+                e = new ExpInterviewSchedule();
+                e.setScheduleNumber(id);
+                e.setFresh(true);
+                all.put(id, e);
+                added.add(e);
+            }
+            boolean changed = fresh || e.isDeleted() || !same(e.getApplicantNumber(), s(r, "applicant_id"))
+                    || !same(e.getInterviewKindCode(), s(r, "interview_type")) || !same(e.getStartAt(), start) || !same(e.getEndAt(), end)
+                    || !same(e.getPlaceName(), place);
+            if (changed) {
+                e.setApplicantNumber(s(r, "applicant_id"));
+                e.setInterviewKindCode(s(r, "interview_type"));
+                e.setStartAt(start);
+                e.setEndAt(end);
+                e.setPlaceName(place);
+                e.setDeleted(Boolean.FALSE);
+                if (fresh) {
+                    e.stamp(who, now);
+                } else {
+                    e.touch(who, now);
+                }
+            }
+            replaced.add(id);
+        }
+        // 2. 오지 않은 줄은 지움 표시한다
+        for (ExpInterviewSchedule e : all.values()) {
+            String id = e.getScheduleNumber();
+            if (!e.isDeleted() && !incoming.containsKey(id) && !locked.contains(id)) {
+                e.remove(who, now);
+                replaced.add(id);
+            }
+        }
+        // 3. 맞추기
+        match(all, locked, who, now);
+        scheduleRepository.saveAll(added);
+
+        // 4. 면접위원: 그 일정의 줄을 지우고 다시 넣는다
+        List<ExpInterviewScheduleInterviewer> old = new ArrayList<ExpInterviewScheduleInterviewer>();
+        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findAll()) {
+            if (replaced.contains(m.getScheduleNumber())) {
+                old.add(m);
+            }
+        }
+        if (!old.isEmpty()) {
+            interviewerRepository.deleteAll(old);
+            // 같은 키의 줄을 다시 넣기 전에 지운 것을 DB 에 먼저 보낸다
+            interviewerRepository.flush();
+        }
+        List<ExpInterviewScheduleInterviewer> members = new ArrayList<ExpInterviewScheduleInterviewer>();
+        for (Map.Entry<String, ObjectNode> entry : incoming.entrySet()) {
+            if (locked.contains(entry.getKey())) {
+                continue;
+            }
+            Set<String> seen = new HashSet<String>();
+            for (JsonNode v : entry.getValue().path("interviewers")) {
+                String no = s(v, "employee_no");
+                if (no.isEmpty() || no.length() > 30 || !seen.add(no)) {
+                    continue;
+                }
+                ExpInterviewScheduleInterviewer m = new ExpInterviewScheduleInterviewer();
+                m.setScheduleNumber(entry.getKey());
+                m.setEmployeeNumber(no);
+                m.setKnoxId(s(v, "knox_id").isEmpty() ? null : ExpRows.cut(s(v, "knox_id"), 50));
+                m.setFresh(true);
+                m.stamp(who, now);
+                members.add(m);
+            }
+        }
+        interviewerRepository.saveAll(members);
+
+        for (ExpInterviewSchedule e : all.values()) {
+            if (!e.isDeleted() && !ExpInterviewSchedule.MATCHED.equals(e.getMatchStatus())) {
+                result.alerts++;
+            }
+        }
+        return result;
+    }
+
+    /** 바꿀 수 있는 일정(locked 가 아닌 것)의 맞춘 결과를 다시 정한다. 같은 지원자의 같은 면접 종류는 빠른 일정 하나만 맞춘다. */
+    private void match(Map<String, ExpInterviewSchedule> all, Set<String> locked, String who, LocalDateTime now) {
+        Set<String> present = new HashSet<String>();
+        Map<String, String> types = new HashMap<String, String>();
+        for (ExpApplicant a : applicantRepository.findByDeletedFalseOrderByApplicantNumberAsc()) {
+            present.add(a.getApplicantNumber());
+            types.put(a.getApplicantNumber(), a.getApplicantType());
+        }
+        List<AgentConfigDtos.AgentDto> agents = new ArrayList<AgentConfigDtos.AgentDto>();
+        for (AgentConfigDtos.AgentDto a : agentConfigService.list()) {
+            if (a.getTrack() == Track.EXPERIENCED) {
+                agents.add(a);
+            }
+        }
+        List<ExpInterviewSchedule> live = new ArrayList<ExpInterviewSchedule>();
+        Set<String> taken = new HashSet<String>();
+        for (ExpInterviewSchedule e : all.values()) {
+            if (e.isDeleted()) {
+                continue;
+            }
+            live.add(e);
+            if (locked.contains(e.getScheduleNumber()) && ExpInterviewSchedule.MATCHED.equals(e.getMatchStatus())) {
+                taken.add(e.getApplicantNumber() + "|" + e.getInterviewKindCode());
+            }
+        }
+        Collections.sort(live, new Comparator<ExpInterviewSchedule>() {
+            @Override
+            public int compare(ExpInterviewSchedule x, ExpInterviewSchedule y) {
+                int c = x.getStartAt().compareTo(y.getStartAt());
+                return c != 0 ? c : x.getScheduleNumber().compareTo(y.getScheduleNumber());
+            }
+        });
+        for (ExpInterviewSchedule e : live) {
+            if (locked.contains(e.getScheduleNumber())) {
+                continue;
+            }
+            String status;
+            String agentId = null;
+            String type = types.get(e.getApplicantNumber());
+            if (!present.contains(e.getApplicantNumber())) {
+                status = ExpInterviewSchedule.NO_APPLICANT;
+            } else if (type == null || type.isEmpty()) {
+                status = ExpInterviewSchedule.NO_TYPE;
+            } else {
+                AgentConfigDtos.AgentDto agent = null;
+                for (AgentConfigDtos.AgentDto a : agents) {
+                    if (type.equals(a.getApplicantType()) && e.getInterviewKindCode().equals(a.getInterviewType())) {
+                        agent = a;
+                        break;
+                    }
+                }
+                if (agent == null) {
+                    status = ExpInterviewSchedule.UNKNOWN_KIND;
+                } else if (!taken.add(e.getApplicantNumber() + "|" + e.getInterviewKindCode())) {
+                    status = ExpInterviewSchedule.DUPLICATE;
+                } else {
+                    status = ExpInterviewSchedule.MATCHED;
+                    agentId = agent.getId();
+                }
+            }
+            if (!same(status, e.getMatchStatus()) || !same(agentId, e.getAgentId())) {
+                e.setMatchStatus(status);
+                e.setAgentId(agentId);
+                e.touch(who, now);
+            }
+        }
+    }
+
+    /**
+     * 지우지 않은 면접 일정의 줄(면접ID 순). 칸 이름은 앞 판과 같다: interview_id, applicant_id, interview_type, interview_date, start_time,
+     * end_time(없으면 빈 글자), room_name, interviewers[]{employee_no, name, dept_name, knox_id}. 더한 칸: match_status, agent_id.
+     * 면접위원의 이름 · 부서는 사용자 표에서 찾는다(사용자 표에 없으면 이름은 `-`, 부서는 빈 글자).
+     */
+    List<ObjectNode> rows() {
+        List<ExpInterviewSchedule> schedules = scheduleRepository.findByDeletedFalseOrderByScheduleNumberAsc();
+        Map<String, List<ExpInterviewScheduleInterviewer>> members = new HashMap<String, List<ExpInterviewScheduleInterviewer>>();
+        Set<String> numbers = new HashSet<String>();
+        if (!schedules.isEmpty()) {
+            for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByDeletedFalseOrderByScheduleNumberAscEmployeeNumberAsc()) {
+                List<ExpInterviewScheduleInterviewer> list = members.get(m.getScheduleNumber());
+                if (list == null) {
+                    list = new ArrayList<ExpInterviewScheduleInterviewer>();
+                    members.put(m.getScheduleNumber(), list);
+                }
+                list.add(m);
+                numbers.add(m.getEmployeeNumber());
+            }
+        }
+        Map<String, UserAccount> users = userService.mapByEmployeeNos(numbers);
+        List<ObjectNode> out = new ArrayList<ObjectNode>();
+        for (ExpInterviewSchedule e : schedules) {
+            ObjectNode r = Json.object();
+            r.put("interview_id", e.getScheduleNumber());
+            r.put("applicant_id", e.getApplicantNumber());
+            r.put("interview_type", e.getInterviewKindCode());
+            r.put("interview_date", e.getStartAt().toLocalDate().toString());
+            r.put("start_time", e.getStartAt().format(HM));
+            r.put("end_time", e.getEndAt() == null ? "" : e.getEndAt().format(HM));
+            r.put("room_name", e.getPlaceName() == null ? "" : e.getPlaceName());
+            r.put("match_status", e.getMatchStatus());
+            r.put("agent_id", e.getAgentId());
+            ArrayNode array = r.putArray("interviewers");
+            List<ExpInterviewScheduleInterviewer> list = members.get(e.getScheduleNumber());
+            if (list != null) {
+                for (ExpInterviewScheduleInterviewer m : list) {
+                    UserAccount u = users.get(m.getEmployeeNumber());
+                    ObjectNode o = array.addObject();
+                    o.put("employee_no", m.getEmployeeNumber());
+                    o.put("name", u == null || u.getName() == null || u.getName().isEmpty() ? "-" : u.getName());
+                    o.put("dept_name", u == null || u.getDepartment() == null ? "" : u.getDepartment());
+                    o.put("knox_id", m.getKnoxId() == null ? "" : m.getKnoxId());
+                }
+            }
+            out.add(r);
+        }
+        return out;
+    }
+
+    private static boolean same(Object a, Object b) {
+        return a == null ? b == null : a.equals(b);
+    }
+}

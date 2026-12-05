@@ -24,7 +24,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class ExpQuestionSet {
+public class ExpLegacyQuestionSet {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "ivExQsetSeq")

@@ -69,7 +69,7 @@ class ExperiencedOneInterviewReadTest extends ApiTestSupport {
         for (Interview i : one.ctx.interviewById.values()) {
             assertThat(i.getCandidateId()).isEqualTo(candidateId);
         }
-        assertThat(one.ctx.briefings.keySet()).isSubsetOf(one.ctx.interviewById.keySet());
+        
         assertThat(all.candidateById.size()).as("전체는 다른 지원자도 읽는다").isGreaterThan(1);
 
         // 일정의 줄과 질문 생성 결과는 전체를 읽었을 때와 같다

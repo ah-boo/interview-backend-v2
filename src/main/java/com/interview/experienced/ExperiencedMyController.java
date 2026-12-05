@@ -38,6 +38,12 @@ public class ExperiencedMyController {
         return service.regenerate(id, body, user);
     }
 
+    @org.springframework.web.bind.annotation.PutMapping("/interviews/{id}/evaluation")
+    public ObjectNode evaluate(@PathVariable String id, @RequestBody(required = false) JsonNode body,
+            @AuthenticationPrincipal CurrentUser user) {
+        return service.evaluate(id, body, user);
+    }
+
     @PostMapping("/interviews/{id}/questions/reset")
     public ObjectNode reset(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
         return service.reset(id, user);

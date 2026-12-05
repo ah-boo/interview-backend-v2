@@ -10,14 +10,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.auth.CurrentUser;
-import com.interview.briefing.Briefing;
 import com.interview.common.ApiException;
+import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.interview.Interview;
 import com.interview.interview.InterviewPersonas;
@@ -25,8 +26,7 @@ import com.interview.memo.MyMemoService;
 import com.interview.myquestion.MyQuestionService;
 import com.interview.myquestion.MyQuestionSet;
 import com.interview.persona.Persona;
-import com.interview.report.ReportDto;
-import com.interview.report.ReportService;
+import com.interview.persona.PersonaService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -34,10 +34,15 @@ import lombok.RequiredArgsConstructor;
  * 면접위원 > 경력(API 명세의 "면접위원" 장. 제안): 내가 면접위원인 면접, 면접 하나의 사전 리포트와 준비된 질문, 끝난 뒤의 AI 리포트.
  * - 로그인한 사람의 사번이 가져온 일정의 면접위원에 있어야 한다. 아니면 404 MY_INTERVIEW_NOT_FOUND(관리자도 같다).
  * - 면접 번호는 우리 면접(IV_INTERVIEW)의 id 다. 면접 방 · 내 메모 · 질문 API 가 같은 번호를 쓴다.
- * - 질문은 관리자 화면(경력 > 지원자 · 질문)의 생성 결과와 같은 것이다. 내가 다시 만들었으면 그 질문과 기록(regen)을 준다.
+ * - 사전 리포트는 그 지원자의 지금 쓰는 사전 리포트(새 표)다.
+ * - 기본 질문은 관리자 화면(경력 > 지원자 · 질문)의 기본 질문 묶음을 그 면접의 질문으로 옮겨 적은 것이다(면접 방이 읽는 질문과 같은 번호).
+ *   내가 다시 만들었으면 내 질문 묶음(`experienced_question_set` 의 만든 쪽 INTERVIEWER · 내 사번)의 질문과 기록(regen)을 준다.
+ *   앞 판에서 다시 만든 질문(IV_MY_QSET)은 새 묶음이 없을 때 그대로 보인다.
  *   면접 방의 질문 목록(GET /interviews/{id}/questions)은 다시 만든 질문으로 바뀌지 않는다(면접위원마다 따로인 "물었음"이 아직 없다).
+ * - 내가 다시 만든 뒤에 기본 질문이 새로 만들어졌으면(첨부파일 다시 추출 · 관리자의 다시 만들기) `defaultRenewed` 가 true 다. 내 질문은 그대로다.
+ * - 끝난 면접에는 AI 리포트(새 표 `experienced_interview_report`) · 내게 보내는 메일의 상태 · 내 평가(리포트 항목마다 적는 글. 나만 본다)가 붙는다.
  * - 다시 만들기 · 처음 질문으로는 누가 면접을 시작한 뒤에는 할 수 없다(409 REGEN_LOCKED).
- * 다시 만들기는 요청 안에서 Agent 를 부른다({@link MyQuestionService}). 그래서 여기에 트랜잭션을 걸지 않는다.
+ * 다시 만들기는 요청 안에서 Agent 를 부른다({@link ExpGeneration#generateForInterviewer}). 그래서 여기에 트랜잭션을 걸지 않는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -49,10 +54,13 @@ public class ExperiencedMyService {
     private final ExpAttachments attachments;
     private final ExperiencedScheduleService scheduleService;
     private final ExperiencedProperties props;
-    private final ReportService reportService;
+    private final ExpEvaluations evaluations;
     private final MyMemoService memoService;
     private final InterviewPersonas interviewPersonas;
     private final MyQuestionService myQuestions;
+    private final ExpQuestionSetRepository setRepository;
+    private final ExpGeneration generation;
+    private final PersonaService personaService;
 
     private static boolean mine(ExpSchedule.Row row, CurrentUser user) {
         for (JsonNode v : row.source.path("interviewers")) {
@@ -123,11 +131,55 @@ public class ExperiencedMyService {
         throw ApiException.notFound("MY_INTERVIEW_NOT_FOUND", "내가 면접위원인 면접이 아닙니다.");
     }
 
-    /** 면접 하나: 일정 줄 + agent, brief, myPersona, defaultPersona, regen, durationMinutes, followUp, myMemo, regenLocked, questions, questionNote, report, myMail */
+    /** 면접 하나: 일정 줄 + agent, brief, myPersona, defaultPersona, regen, durationMinutes, followUp, myMemo, regenLocked, questions, questionNote, report, myMail, myEvaluation */
     public ObjectNode interview(String id, CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
         ExperiencedScheduleService.One one = myOne(data, id);
         return view(data, one.ctx, myRow(one, user), user);
+    }
+
+    /** 그 지원자 × 그 에이전트에서 내가 다시 만든 묶음들(지우지 않은 것). */
+    private List<ExpQuestionSet> mySets(String applicantId, String agentId, String employeeNo) {
+        List<ExpQuestionSet> mine = new ArrayList<ExpQuestionSet>();
+        if (agentId == null || employeeNo == null) {
+            return mine;
+        }
+        for (ExpQuestionSet s : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
+            if (!s.isDefaultSet() && s.getAgentId().equals(agentId) && employeeNo.equals(s.getInterviewerEmployeeNumber())) {
+                mine.add(s);
+            }
+        }
+        return mine;
+    }
+
+    private Persona personaOf(ExpQuestionSet set) {
+        if (set.getPersonaId() == null) {
+            return null;
+        }
+        try {
+            return personaService.requireAvailable(set.getPersonaId());
+        } catch (ApiException e) {
+            return null;
+        }
+    }
+
+    /** 화면의 regen: { personaId, personaName, personaTone, reasons[], note, at, round }. 이유 · 메모는 새 표에 두지 않아 늘 비어 있다. */
+    private static ObjectNode regenView(ExpQuestionSet my, Persona persona, int round) {
+        ObjectNode o = Json.object();
+        if (persona == null) {
+            o.putNull("personaId");
+            o.put("personaName", "");
+            o.putNull("personaTone");
+        } else {
+            o.put("personaId", persona.getId());
+            o.put("personaName", persona.getName());
+            o.put("personaTone", persona.getTone());
+        }
+        o.putArray("reasons");
+        o.put("note", "");
+        o.put("at", my.getGeneratedAt() == null ? null : Times.toOffset(my.getGeneratedAt()).toString());
+        o.put("round", round);
+        return o;
     }
 
     private ObjectNode view(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, ExpSchedule.Row row, CurrentUser user) {
@@ -136,15 +188,11 @@ public class ExperiencedMyService {
         ObjectNode out = row.view.deepCopy();
         out.set("agent", row.agent == null ? null : ExpQuestions.agentBrief(row.agent));
 
-        // 사전 리포트: 이 면접의 브리핑, 없으면 그 지원자의 다른 면접 가운데 요약이 있는 것
-        Briefing briefing = usable(ctx.briefings.get(interview.getId()));
+        // 이 면접의 면접 종류(에이전트)의 기본 질문 묶음
         ExpQuestions.QSet mySet = null;
         for (ExpQuestions.QSet set : ctx.setsOf(data.applicant(applicantId))) {
-            if (set.interview != null && set.interview.getId().equals(interview.getId())) {
+            if (row.agent != null && set.agent.getId().equals(row.agent.getId())) {
                 mySet = set;
-            }
-            if (briefing == null && set.interview != null) {
-                briefing = usable(ctx.briefings.get(set.interview.getId()));
             }
         }
         Set<Integer> failed = new HashSet<Integer>();
@@ -153,15 +201,30 @@ public class ExperiencedMyService {
                 failed.add(Integer.valueOf(f.path("seq").asInt()));
             }
         }
-        out.set("brief", ExpBrief.of(data, applicantId, briefing, failed));
+        // 사전 리포트: 그 지원자의 지금 쓰는 사전 리포트
+        out.set("brief", ExpBrief.of(data, applicantId, ctx.reportContent(applicantId), failed));
 
-        MyQuestionSet my = myQuestions.find(interview.getId(), user.getId());
+        // 내가 다시 만든 질문: 새 표의 내 묶음(지금 쓰는 줄). 없으면 앞 판에서 다시 만든 것
+        ExpQuestionSet mine = null;
+        int round = 0;
+        for (ExpQuestionSet s : mySets(applicantId, row.agent == null ? null : row.agent.getId(), user.getEmployeeNo())) {
+            if (s.isDone()) {
+                round++;
+            }
+            if (s.isCurrent()) {
+                mine = s;
+            }
+        }
+        MyQuestionSet my = mine != null ? null : myQuestions.find(interview.getId(), user.getId());
         // 따로 고르지 않으면 쓰이는 페르소나: 그 면접에 적용되는 페르소나(기존 규칙)
         Persona base = interviewPersonas.effective(interview);
-        Persona now = my == null ? base : myQuestions.personaOf(my);
+        Persona now = mine != null ? personaOf(mine) : my == null ? base : myQuestions.personaOf(my);
         out.set("myPersona", MyQuestionService.personaView(now));
         out.set("defaultPersona", MyQuestionService.personaView(base));
-        out.set("regen", myQuestions.regenView(my));
+        out.set("regen", mine != null ? regenView(mine, now, round) : myQuestions.regenView(my));
+        // 내가 다시 만든 뒤에 기본 질문이 새로 만들어졌는가(내 질문은 그대로다. 화면이 알려 주기만 한다)
+        out.put("defaultRenewed", mine != null && mine.getGeneratedAt() != null && mySet != null && mySet.current != null
+                && mySet.current.getGeneratedAt() != null && mySet.current.getGeneratedAt().isAfter(mine.getGeneratedAt()));
         long minutes = row.start == null || row.end == null ? 0 : Duration.between(row.start, row.end).toMinutes();
         out.put("durationMinutes", minutes);
         // 면접 방의 꼬리 질문 추천: pick = 한 번에 추천하는 수(에이전트의 꼬리 질문 추천 설정), max = 질문 하나에 자동으로 추천하는 횟수(app.experienced.follow-up-max)
@@ -181,14 +244,19 @@ public class ExperiencedMyService {
 
         ArrayNode qs;
         String note = "";
-        if (my != null) {
+        if (mine != null) {
+            qs = questions.questions(mine.getId());
+        } else if (my != null) {
             qs = my.getQuestions() == null || !my.getQuestions().isArray() ? Json.array() : (ArrayNode) my.getQuestions().deepCopy();
         } else {
-            boolean readable = mySet == null || !("RUNNING".equals(mySet.status) || "NONE".equals(mySet.status));
-            qs = readable ? questions.questions(interview.getId()) : Json.array();
+            // 기본 질문: 면접 방이 읽는 그 면접의 질문(기본 질문 묶음을 옮겨 적은 것). 아직 옮겨 적지 못했으면 지금 쓰는 묶음의 질문
+            qs = questions.interviewQuestions(interview.getId());
+            if (qs.size() == 0 && mySet != null && mySet.current != null) {
+                qs = questions.questions(mySet.current.getId());
+            }
             if (qs.size() == 0) {
                 note = mySet == null ? "맞는 면접 종류가 없어 질문을 만들지 않았습니다."
-                        : "RUNNING".equals(mySet.status) ? "질문을 만드는 중입니다." : mySet.reason;
+                        : mySet.inFlight() ? "질문을 만드는 중입니다." : mySet.reason;
             }
         }
         // baseText · rewritten: 페르소나의 표현을 덧입히기 전의 문장과 덧입혔는지. 여기서는 Agent 가 만든 문장 그대로라 같은 글 · false 다
@@ -205,11 +273,7 @@ public class ExperiencedMyService {
             if (w == null) {
                 out.putNull("report");
             } else {
-                ObjectNode report = w.report.deepCopy();
-                ReportDto made = "SUCCEEDED".equals(report.path("status").asText()) ? reportService.latest(interview.getId()) : null;
-                report.put("model", made == null || made.getModel() == null ? "" : made.getModel());
-                report.set("content", made == null || made.getContent() == null ? null : scheduleService.content(made.getContent(), w));
-                out.set("report", report);
+                out.set("report", scheduleService.reportOf(w));
             }
             // 내게 보내는 메일: 그 면접의 면접위원 줄 가운데 내 사번의 것
             ObjectNode myMail = null;
@@ -224,18 +288,20 @@ public class ExperiencedMyService {
                 }
             }
             out.set("myMail", myMail != null ? myMail : ExperiencedScheduleService.jobView("SKIPPED", 0, null, "", ExperiencedScheduleService.MAIL_OFF));
+            // 내 평가: 리포트 항목마다 내가 적은 글(나만 본다)
+            out.set("myEvaluation", evaluations.view(row.link.getSourceInterviewId(), row.agent == null ? null : row.agent.getId(), user.getEmployeeNo()));
         } else {
             out.putNull("report");
             out.putNull("myMail");
+            out.putNull("myEvaluation");
         }
         return out;
     }
 
-    private static Briefing usable(Briefing b) {
-        return b != null && b.getSummary() != null && b.getGeneratedAt() != null ? b : null;
-    }
-
-    /** 그 면접의 질문을 나만 다시 만든다. body: { personaId, reasons[], note } */
+    /**
+     * 그 면접의 질문을 나만 다시 만든다. body: { personaId, reasons[], note }(이유 · 메모는 받기만 하고 두지 않는다).
+     * 쓸 수 없는 페르소나면 400 PERSONA_NOT_AVAILABLE, Agent 가 만들지 못하면 502 REGEN_FAILED(다시 시도하지 않는다. 앞의 질문이 그대로 쓰인다).
+     */
     public ObjectNode regenerate(String id, JsonNode body, CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
         ExperiencedScheduleService.One one = myOne(data, id);
@@ -247,9 +313,42 @@ public class ExperiencedMyService {
         if (row.agent == null || !row.agent.isEnabled()) {
             throw ApiException.conflict("REGEN_NO_AGENT", "질문을 만들 에이전트가 없습니다.");
         }
-        // 예상 꼬리 질문은 기존 요청이 정한 대로(실시간 기능을 쓰지 않는 면접에서만 만든다)
-        myQuestions.regenerate(row.interview.getId(), user, body, row.agent.getMaxQuestions(), null, String.valueOf(row.agent.getId()));
+        String applicantId = s(row.source, "applicant_id");
+        if (ExpQuestions.interviewType(row.agent.getInterviewType()) == null || data.applicant(applicantId) == null
+                || user.getEmployeeNo() == null) {
+            throw ApiException.conflict("REGEN_NO_AGENT", "질문을 만들 에이전트가 없습니다.");
+        }
+        Persona persona = null;
+        JsonNode pid = body == null ? null : body.get("personaId");
+        if (pid != null && !pid.isNull() && !pid.asText("").isEmpty()) {
+            try {
+                persona = personaService.requireAvailable(pid.asText());
+            } catch (ApiException e) {
+                throw ApiException.badRequest("PERSONA_NOT_AVAILABLE", "쓸 수 없는 페르소나입니다.");
+            }
+        }
+        // 예상 꼬리 질문은 실시간 기능을 쓰지 않는 면접 종류에서만 만든다(엔진이 에이전트의 설정대로 한다)
+        ExpQuestionSet made = generation.generateForInterviewer(applicantId, row.agent, user.getEmployeeNo(),
+                persona == null ? null : persona.getId());
+        if (made == null || !made.isDone()) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "REGEN_FAILED", "질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.");
+        }
         return view(data, ctx, row, user);
+    }
+
+    /**
+     * 끝난 면접에 내 평가를 적는다. body: { items: [{ itemId, result }] } → 면접 하나(위와 같은 모양).
+     * 끝나지 않은 면접이면 409 EVAL_NOT_DONE, 글이 1,000자를 넘으면 400 EVAL_TOO_LONG.
+     */
+    public ObjectNode evaluate(String id, JsonNode body, CurrentUser user) {
+        ExpStore.Snapshot data = store.snapshot();
+        ExperiencedScheduleService.One one = myOne(data, id);
+        ExpSchedule.Row row = myRow(one, user);
+        if (!"DONE".equals(row.status)) {
+            throw ApiException.conflict("EVAL_NOT_DONE", "면접이 끝난 뒤에 평가를 적을 수 있습니다.");
+        }
+        evaluations.save(row.link.getSourceInterviewId(), row.agent == null ? null : row.agent.getId(), user.getEmployeeNo(), body);
+        return view(data, one.ctx, row, user);
     }
 
     /** 다시 만든 것을 버리고 처음 질문으로 돌아간다. */
@@ -261,6 +360,10 @@ public class ExperiencedMyService {
         if (!"SCHEDULED".equals(row.status)) {
             throw ApiException.conflict("REGEN_LOCKED", "면접이 시작된 뒤에는 질문을 바꿀 수 없습니다.");
         }
+        if (row.agent != null && user.getEmployeeNo() != null) {
+            generation.removeInterviewerSets(s(row.source, "applicant_id"), row.agent.getId(), user.getEmployeeNo());
+        }
+        // 앞 판에서 다시 만든 것도 버린다
         myQuestions.reset(row.interview.getId(), user.getId());
         return view(data, ctx, row, user);
     }

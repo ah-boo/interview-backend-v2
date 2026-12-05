@@ -1,0 +1,95 @@
+package com.interview.experienced;
+
+import java.time.LocalDateTime;
+
+import javax.persistence.Column;
+import javax.persistence.Convert;
+import javax.persistence.Entity;
+import javax.persistence.Id;
+import javax.persistence.Index;
+import javax.persistence.Lob;
+import javax.persistence.Table;
+import javax.persistence.Transient;
+
+import org.springframework.data.domain.Persistable;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.agentconfig.AuditedRow;
+import com.interview.common.json.JsonNodeConverter;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+
+/**
+ * 경력 면접 한 건의 AI 리포트. 새 DB 구상의 표 `experienced_interview_report`(`docs/db-v2/20261204/experienced-db.md` 3.25절. 2026-12-05).
+ * 면접 방이 끝나면 넣는다(만들지 않는 면접은 SKIPPED 와 까닭). 면접마다 한 줄이고 다시 만들어져도 같은 줄을 고친다.
+ * 리포트는 지금 공통 리포트 작업(면접 방을 끝내면 도는 AI 작업)이 만들고, 그 상태와 내용을 이 표에 옮겨 적는다({@link ExpInterviewRecords}).
+ * 관리자 > 경력 > 면접 평가와 면접위원 화면이 이 표를 읽는다.
+ */
+@Entity
+@Table(name = "experienced_interview_report", indexes = @Index(name = "exp_interview_report_status_index", columnList = "report_status, next_attempt_at"))
+@Getter
+@Setter
+@NoArgsConstructor
+public class ExpInterviewReport extends AuditedRow implements Persistable<String> {
+
+    public static final String PENDING = "PENDING";
+    public static final String RUNNING = "RUNNING";
+    public static final String RETRY = "RETRY";
+    public static final String SUCCEEDED = "SUCCEEDED";
+    public static final String FAILED = "FAILED";
+    public static final String SKIPPED = "SKIPPED";
+
+    /** 어느 면접의 리포트인가 → experienced_interview_schedule.schedule_number */
+    @Id
+    @Column(name = "schedule_number", length = 30)
+    private String scheduleNumber;
+
+    @Column(name = "report_status", nullable = false, length = 20)
+    private String reportStatus;
+
+    /** 리포트 전체(JSON 하나). 만들기 전이면 NULL */
+    @Lob
+    @Convert(converter = JsonNodeConverter.class)
+    @Column(name = "content")
+    private JsonNode content;
+
+    /** 참고한 질문 수 */
+    @Column(name = "referenced_question_count", precision = 5)
+    private Integer referencedQuestionCount;
+
+    @Column(name = "ai_model_name", length = 100)
+    private String aiModelName;
+
+    @Column(name = "attempt_count", nullable = false, precision = 3)
+    private Integer attemptCount = Integer.valueOf(0);
+
+    /** 다음에 다시 시도할 때. RETRY 일 때만 */
+    @Column(name = "next_attempt_at")
+    private LocalDateTime nextAttemptAt;
+
+    @Column(name = "failure_reason", length = 1000)
+    private String failureReason;
+
+    /** 만들지 않은 까닭 NO_AGENT · AGENT_OFF · LIVE_OFF. SKIPPED 일 때만 */
+    @Column(name = "skip_reason", length = 30)
+    private String skipReason;
+
+    @Column(name = "generated_at")
+    private LocalDateTime generatedAt;
+
+    @Transient
+    private boolean fresh;
+
+    @Override
+    public String getId() {
+        return scheduleNumber;
+    }
+
+    @Override
+    public boolean isNew() {
+        return fresh;
+    }
+}

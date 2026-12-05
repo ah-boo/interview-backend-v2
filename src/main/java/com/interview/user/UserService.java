@@ -67,6 +67,17 @@ public class UserService {
         return userRepository.save(u);
     }
 
+    /** 사번 → 사용자. 사용자 표에 없는 사번은 빠진다. */
+    public Map<String, UserAccount> mapByEmployeeNos(Collection<String> employeeNos) {
+        Map<String, UserAccount> map = new HashMap<String, UserAccount>();
+        for (List<String> chunk : Chunks.of(employeeNos)) {
+            for (UserAccount u : userRepository.findByEmployeeNoIn(chunk)) {
+                map.put(u.getEmployeeNo(), u);
+            }
+        }
+        return map;
+    }
+
     public Map<Long, UserAccount> mapByIds(Collection<Long> ids) {
         Map<Long, UserAccount> map = new HashMap<Long, UserAccount>();
         for (List<Long> chunk : Chunks.of(ids)) {

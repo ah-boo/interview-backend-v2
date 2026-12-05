@@ -35,12 +35,18 @@ class ExperiencedApiTest extends ApiTestSupport {
     private ExpStore store;
     @Autowired
     private ExpCandidates candidates;
+    @Autowired
+    private ExpAttachmentRepository attachmentRepository;
+    @Autowired
+    private AttachmentStore attachmentStore;
 
     @Test
     void syncStoresRowsWithoutBlindColumnsAndKeepsApplicantsWhoseInterviewDayHasPassed() throws Exception {
         String admin = login("E1001");
         JsonNode first = api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200).json;
-        assertThat(first.get("items").size()).isEqualTo(8);
+        assertThat(first.get("items").size()).isEqualTo(9);
+        // 지원동기는 문항마다 한 줄(견본은 지원자마다 두 문항)
+        assertThat(find(first.get("items"), "table", "exp_motivation").get("rows").asInt()).isEqualTo(48);
         assertThat(first.get("applicantCount").asInt()).isEqualTo(24);
         assertThat(find(first.get("items"), "table", "exp_applicant").get("rows").asInt()).isEqualTo(24);
         assertThat(find(first.get("items"), "table", "exp_interview").get("name").asText()).isEqualTo("면접 일정");
@@ -49,9 +55,10 @@ class ExperiencedApiTest extends ApiTestSupport {
         // 일정이 없는 한 명을 뺀 23명에게 직무 · 인성 면접 한 건씩
         assertThat(first.get("lastSync").get("interviews").asInt()).isEqualTo(46);
 
-        // 다시 가져온다: 새로 들어온 사람은 없고, 면접일이 지난 지원자는 그대로 둔다
+        // 다시 불러온다: 새로 들어온 사람은 없고(모두 이미 있어 건너뛴다), 면접일이 지난 지원자의 일정은 그대로 둔다
         JsonNode second = api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200).json;
         assertThat(second.get("lastSync").get("added").asInt()).isZero();
+        assertThat(second.get("lastSync").get("existing").asInt()).isEqualTo(24);
         assertThat(second.get("lastSync").get("kept").asInt()).isGreaterThan(0);
         assertThat(second.get("applicantCount").asInt()).isEqualTo(24);
         assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("lastSync").get("kept").asInt())
@@ -81,7 +88,8 @@ class ExperiencedApiTest extends ApiTestSupport {
         // 블라인드 칸(성별 · 국적 · 병역)은 저장하지 않는다. 무엇을 버렸는지만 남는다
         ObjectNode row = store.snapshot().applicant(NEXT);
         assertThat(row.has("gender") || row.has("nationality") || row.has("military_status") || row.has("military_period")).isFalse();
-        assertThat(store.snapshot().table(ExpKinds.APPLICANT).getBlindedFields()).contains("gender", "nationality", "military");
+        assertThat(row.has("career_type")).isTrue();
+        assertThat(store.blindedFields()).contains("gender", "nationality", "military");
         String detail = apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).text;
         assertThat(detail).doesNotContain("군필").doesNotContain("비대상").doesNotContain("military").doesNotContain("gender");
         JsonNode brief = objectMapper.readTree(detail).get("brief");
@@ -153,6 +161,21 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(resume.get("text").asText()).contains("이 력 서");
         assertThat(resume.get("round").asInt()).isZero();
         assertThat(resume.get("extractedAt").isNull()).isFalse();
+        assertThat(resume.get("extractionStatus").asText()).isEqualTo("OK");
+        // 첨부파일은 새 표의 줄이다: 원본을 받아 파일 저장소에 두고(위치 · 지문), 뽑은 글과 글자 수를 남긴다. 회차는 1부터
+        ExpAttachment stored = attachmentRepository.findById(resume.get("attachmentId").asText()).get();
+        assertThat(stored.getId()).matches("EXA[0-9]{16}");
+        assertThat(stored.getSourceFileKey()).isEqualTo(BAD_FILE + "/" + resume.get("seq").asInt());
+        assertThat(stored.getFileKind()).isEqualTo(resume.get("kind").asText());
+        assertThat(stored.getStoragePath()).isNotEmpty();
+        assertThat(stored.getFileFingerprint()).matches("[0-9a-f]{64}");
+        assertThat(attachmentStore.read(stored.getStoragePath())).isNotEmpty();
+        assertThat(stored.getCharacterCount()).isEqualTo(resume.get("chars").asInt());
+        assertThat(stored.getRound()).isEqualTo(1);
+        ExpAttachment unsupported = attachmentRepository.findById(hwp.get("attachmentId").asText()).get();
+        assertThat(unsupported.getStatus()).isEqualTo("FAILED");
+        assertThat(unsupported.getFailureReason()).contains("지원하지 않는 파일 형식");
+        assertThat(unsupported.getStoragePath()).isNotEmpty();
 
         // 파일 하나를 다시 추출한다(정상이어도 된다): 횟수와 누른 사람이 남는다. 형식이 안 맞는 파일은 다시 해도 실패다
         JsonNode again = api(HttpMethod.POST, admin, BASE + "/applicants/" + BAD_FILE + "/attachments/re-extract",
@@ -161,6 +184,12 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(resume2.get("round").asInt()).isEqualTo(1);
         assertThat(resume2.get("reextractedBy").asText()).isEqualTo("김서연");
         assertThat(resume2.get("status").asText()).isEqualTo("OK");
+        // 다시 추출은 받아 둔 원본으로 한다. 회차가 늘고 누른 사람의 사번이 수정아이디에 남는다
+        ExpAttachment restored = attachmentRepository.findById(resume.get("attachmentId").asText()).get();
+        assertThat(restored.getRound()).isEqualTo(2);
+        assertThat(restored.getUpdatedBy()).isEqualTo("E1001");
+        assertThat(restored.getFileFingerprint()).isEqualTo(stored.getFileFingerprint());
+        assertThat(restored.getText()).contains("이 력 서");
         JsonNode all = api(HttpMethod.POST, admin, BASE + "/applicants/" + BAD_FILE + "/attachments/re-extract", "{}").expect(200).json;
         JsonNode hwp2 = find(all.get("attachments"), "seq", String.valueOf(hwp.get("seq").asInt()));
         assertThat(hwp2.get("status").asText()).isEqualTo("FAILED");
@@ -188,7 +217,8 @@ class ExperiencedApiTest extends ApiTestSupport {
         final String admin = login("E1001");
         api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
 
-        // 가져오면 아직 만든 적이 없는 질문 만들기를 접수한다(app.experienced.generate-on-sync). 면접일이 오늘이거나 지난 것은 만들지 않는다
+        // 가져오면 사전 리포트(첨부파일이 모두 끝난 지원자)와 일정이 맞춰진 면접 종류의 질문 만들기를 시작한다(app.experienced.generate-on-sync).
+        // 면접일이 오늘이거나 지난 것은 만들지 않는다
         await("다음 평일 면접 지원자의 직무 질문", new Callable<Boolean>() {
             @Override
             public Boolean call() throws Exception {
@@ -204,14 +234,30 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(job.get("agent").get("track").asText()).isEqualTo("EXPERIENCED");
         assertThat(job.get("round").asInt()).isZero();
         assertThat(detail.get("brief").get("points").size()).as("AI 요약의 주요 내용").isGreaterThan(0);
-        // 일정이 없는 지원자도 만든다(잠기지 않는다)
-        await("일정이 없는 지원자의 직무 질문", new Callable<Boolean>() {
+        // 질문은 새 표의 줄이다(질문 번호는 글자). 상태 · 시도 횟수가 함께 나온다
+        assertThat(job.get("questions").get(0).get("id").asText()).matches("EQI[0-9]{16}");
+        assertThat(job.get("attempts").asInt()).isEqualTo(1);
+        assertThat(job.get("maxAttempts").asInt()).isEqualTo(3);
+        assertThat(job.get("showingPrevious").asBoolean()).isFalse();
+        assertThat(job.get("missingAttachments").size()).isZero();
+        assertThat(job.get("changedAttachments").size()).isZero();
+        assertThat(detail.get("briefInfo").get("status").asText()).isEqualTo("SUCCEEDED");
+        assertThat(detail.get("briefInfo").get("generatedAt").isNull()).isFalse();
+        assertThat(detail.get("briefInfo").get("stale").asBoolean()).isFalse();
+        // 일정이 없는 지원자: 사전 리포트는 만들고, 질문은 만들지 않는다(맞춰진 면접 일정이 없다)
+        await("일정이 없는 지원자의 사전 리포트", new Callable<Boolean>() {
             @Override
             public Boolean call() throws Exception {
-                return "OK".equals(set(apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json, "JOB").get("status").asText());
+                return "SUCCEEDED".equals(apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json.get("briefInfo").get("status").asText());
             }
         });
-        assertThat(set(apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json, "JOB").get("interviewDate").isNull()).isTrue();
+        JsonNode skipped = set(apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json, "JOB");
+        assertThat(skipped.get("status").asText()).isEqualTo("SKIPPED");
+        assertThat(skipped.get("interviewDate").isNull()).isTrue();
+        assertThat(skipped.get("check").asBoolean()).isFalse();
+        assertThat(skipped.get("questions").size()).isZero();
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + NO_SCHEDULE + "/questions/regenerate", "{\"interviewType\":\"JOB\"}")
+                .expect(409).json.get("code").asText()).isEqualTo("QUESTION_NO_SCHEDULE");
 
         // 오늘 면접인 지원자: 질문이 없으면 잠기지 않아 가져올 때 만든다. 질문이 생긴 뒤에는 잠겨 다시 만들 수 없다
         await("오늘 면접인 지원자의 직무 질문", new Callable<Boolean>() {

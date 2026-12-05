@@ -37,6 +37,7 @@ public class AiJobService {
         job.setCreatedAt(Times.now());
         jobRepository.save(job);
         events.publishEvent(new AiJobSubmitted(job.getId()));
+        events.publishEvent(new AiJobChangedEvent(interviewId, type));
         return job;
     }
 
@@ -120,6 +121,7 @@ public class AiJobService {
         job.setStatus(JobStatus.RUNNING);
         job.setStartedAt(Times.now());
         job.setWorkerId(workerId.get());
+        events.publishEvent(new AiJobChangedEvent(job.getInterviewId(), job.getType()));
         return job;
     }
 
@@ -131,6 +133,7 @@ public class AiJobService {
             job.setFinishedAt(Times.now());
             job.setErrorCode(null);
             job.setErrorMessage(null);
+            events.publishEvent(new AiJobChangedEvent(job.getInterviewId(), job.getType()));
         }
     }
 
@@ -143,6 +146,7 @@ public class AiJobService {
             job.setErrorCode(errorCode);
             job.setErrorMessage(errorMessage != null && errorMessage.length() > 1000
                     ? errorMessage.substring(0, 1000) : errorMessage);
+            events.publishEvent(new AiJobChangedEvent(job.getInterviewId(), job.getType()));
         }
     }
 

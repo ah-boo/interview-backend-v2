@@ -27,23 +27,28 @@ class ExpExtractStuckTest extends ApiTestSupport {
     @Autowired
     private ExperiencedProperties props;
 
-    private final List<Long> ids = new ArrayList<Long>();
+    private final List<String> ids = new ArrayList<String>();
 
     @AfterEach
     void cleanUp() {
-        for (Long id : ids) {
+        for (String id : ids) {
             repository.deleteById(id);
         }
     }
 
-    private Long running(int seq, LocalDateTime startedAt) {
+    /** status 로 남아 있는 첨부파일. 마지막으로 고친 때가 at 이다. */
+    private String busy(int seq, String status, LocalDateTime at) {
         ExpAttachment a = new ExpAttachment();
-        a.setApplicantId("T-STUCK-" + System.nanoTime() % 1000000L);
-        a.setSeq(seq);
-        a.setStatus("RUNNING");
+        a.setApplicantNumber("T-STUCK-" + System.nanoTime() % 1000000L);
+        a.setSequenceNumber(Integer.valueOf(seq));
+        a.setSourceFileKey("T-STUCK/" + seq);
+        a.setFileName("stuck.pdf");
+        a.setFileKind("PDF");
+        a.setStatus(status);
+        a.setStoragePath("RUNNING".equals(status) ? "stuck.pdf" : null);
         a.setMethod("TEXT");
-        a.setStartedAt(startedAt);
-        Long id = repository.save(a).getId();
+        a.stamp("SYSTEM", at);
+        String id = repository.save(a).getId();
         ids.add(id);
         return id;
     }
@@ -51,16 +56,19 @@ class ExpExtractStuckTest extends ApiTestSupport {
     @Test
     void onlyExtractionsRunningForTooLongAreFailed() {
         // 다른 서버가 방금 시작해 추출하고 있는 것
-        Long fresh = running(1, Times.now());
+        String fresh = busy(1, "RUNNING", Times.now());
         // 추출하던 서버가 멈춰 오래 남은 것
-        Long stuck = running(2, Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L));
+        String stuck = busy(2, "RUNNING", Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L));
+        // 원본을 받기 전에 서버가 멈춘 것은 받기 실패로 돌린다(다시 추출하면 파일부터 다시 받는다)
+        String waiting = busy(3, "WAITING", Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L));
 
         attachments.failInterrupted();
 
         assertThat(repository.findById(fresh).get().getStatus()).isEqualTo("RUNNING");
         ExpAttachment failed = repository.findById(stuck).get();
         assertThat(failed.getStatus()).isEqualTo("FAILED");
-        assertThat(failed.getReasonCode()).isEqualTo("INTERRUPTED");
+        assertThat(failed.getFailureReason()).contains("중단");
+        assertThat(repository.findById(waiting).get().getStatus()).isEqualTo("DOWNLOAD_FAILED");
         assertThat(failed.getExtractedAt()).isNotNull();
 
         // 실패로 돌린 뒤에 한 번 더 돌아도 방금 시작한 것은 그대로다

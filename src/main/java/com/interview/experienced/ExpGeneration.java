@@ -1,0 +1,855 @@
+package com.interview.experienced;
+
+import static com.interview.experienced.ExpStore.s;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.agent.AgentClient;
+import com.interview.agent.dto.AgentDtos;
+import com.interview.agentconfig.AgentConfigDtos;
+import com.interview.agentconfig.AgentConfigService;
+import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.QuestionPrepService;
+import com.interview.briefing.BriefingProperties;
+import com.interview.briefing.BriefingService;
+import com.interview.briefing.BriefingTarget;
+import com.interview.candidate.ApplicantType;
+import com.interview.common.Chunks;
+import com.interview.common.Times;
+import com.interview.common.json.Json;
+import com.interview.interview.Interview;
+import com.interview.interview.InterviewService;
+import com.interview.interview.InterviewStatus;
+import com.interview.interview.InterviewType;
+import com.interview.persona.Persona;
+import com.interview.persona.PersonaService;
+import com.interview.recruitment.Track;
+
+/**
+ * 경력 지원자의 사전 리포트와 질문을 만든다(`docs/db-v2/20261204/experienced-db.md` 2절 9번 · 3.13 ~ 3.16절. 신입의 NewGradGeneration 과 같은 방식).
+ * - 시작: 줄을 "만드는 중"으로 넣고, 트랜잭션이 끝나면 다른 스레드에서 Agent 를 부른다({@link ExpGenerationRunner}).
+ * - 사전 리포트가 먼저다: 그 지원자의 사전 리포트가 만드는 중 · 다시 시도 기다림이면 기본 질문 묶음은 기다렸다가 리포트가 끝나면(성공 · 실패) 돈다.
+ * - 사전 리포트를 만들 때 그때의 첨부파일을 "사전 리포트 × 첨부파일" 줄로 남긴다(쓴 파일은 USED 와 추출 회차, 못 쓴 파일은 그 까닭).
+ * - 결과: 질문 줄을 한꺼번에 넣고 그 줄을 "지금 쓰는 줄"로 바꾼다(앞의 지금 쓰는 줄은 지난 줄이 된다).
+ * - 오류(Agent 가 응답하지 않음 · 시간 초과 · 질문을 하나도 못 만듦): 시도 횟수가 남았으면 다시 시도 기다림, 아니면 실패. 다시 시도는 같은 줄을 고친다.
+ * - 기본 질문 묶음이 지금 쓰는 줄이 되면 그 면접 종류의 맞춘 일정에 이어진 우리 면접(IV_INTERVIEW)의 사전 리포트 · 질문에도 옮겨 적는다
+ *   ({@link #publish}. 면접 방과 면접 뒤의 리포트가 아직 그 표를 읽는다. 방 · 리포트 표를 옮길 때 없앤다).
+ * Agent 호출은 트랜잭션 밖에서 한다. 저장만 짧은 트랜잭션으로 한다. Agent 로 가는 값에 이름 · 지원자ID 는 넣지 않는다.
+ * 첨부파일에서 뽑은 글은 아직 Agent 로 보내지 않는다(글 안의 이름 · 블라인드 항목을 가리는 일이 정해지지 않았다. `docs/open-questions.md`).
+ */
+@Component
+class ExpGeneration {
+
+    private static final Logger log = LoggerFactory.getLogger(ExpGeneration.class);
+    private static final List<String> SUMMARY_ONLY = Collections.singletonList("SUMMARY");
+    private static final List<String> QUESTIONS_ONLY = Collections.singletonList("QUESTIONS");
+
+    private final ExpPreInterviewReportRepository reportRepository;
+    private final ExpPreInterviewReportAttachmentRepository reportFileRepository;
+    private final ExpQuestionSetRepository setRepository;
+    private final ExpQuestionRepository questionRepository;
+    private final ExpAttachmentRepository attachmentRepository;
+    private final ExpInterviewScheduleRepository scheduleRepository;
+    private final ExpInterviewLinkRepository linkRepository;
+    private final ExpLegacyQuestionSetRepository legacySetRepository;
+    private final ExpStore store;
+    private final AgentConfigService agentConfigService;
+    private final QuestionPrepService questionPrepService;
+    private final PersonaService personaService;
+    private final AgentClient agentClient;
+    private final ExperiencedProperties props;
+    private final BriefingProperties briefingProps;
+    private final BriefingService briefingService;
+    private final InterviewService interviewService;
+    private final ExpGenerationRunner runner;
+    private final TransactionTemplate tx;
+    /** 이 서버에서 지금 Agent 를 부르고 있는 줄(같은 줄을 두 번 돌리지 않게). */
+    private final Set<String> working = ConcurrentHashMap.newKeySet();
+
+    ExpGeneration(ExpPreInterviewReportRepository reportRepository, ExpPreInterviewReportAttachmentRepository reportFileRepository,
+            ExpQuestionSetRepository setRepository, ExpQuestionRepository questionRepository, ExpAttachmentRepository attachmentRepository,
+            ExpInterviewScheduleRepository scheduleRepository, ExpInterviewLinkRepository linkRepository,
+            ExpLegacyQuestionSetRepository legacySetRepository, ExpStore store, AgentConfigService agentConfigService,
+            QuestionPrepService questionPrepService, PersonaService personaService, AgentClient agentClient, ExperiencedProperties props,
+            BriefingProperties briefingProps, BriefingService briefingService, InterviewService interviewService,
+            @Lazy ExpGenerationRunner runner, PlatformTransactionManager transactionManager) {
+        this.reportRepository = reportRepository;
+        this.reportFileRepository = reportFileRepository;
+        this.setRepository = setRepository;
+        this.questionRepository = questionRepository;
+        this.attachmentRepository = attachmentRepository;
+        this.scheduleRepository = scheduleRepository;
+        this.linkRepository = linkRepository;
+        this.legacySetRepository = legacySetRepository;
+        this.store = store;
+        this.agentConfigService = agentConfigService;
+        this.questionPrepService = questionPrepService;
+        this.personaService = personaService;
+        this.agentClient = agentClient;
+        this.props = props;
+        this.briefingProps = briefingProps;
+        this.briefingService = briefingService;
+        this.interviewService = interviewService;
+        this.runner = runner;
+        this.tx = new TransactionTemplate(transactionManager);
+    }
+
+    // ---- 시작 ----
+
+    /**
+     * 사전 리포트 만들기를 시작한다(부르는 쪽의 트랜잭션 안에서). 만드는 중 · 다시 시도 기다림인 줄이 있는지는 부르는 쪽이 먼저 본다.
+     * who: 누른 사람의 사번(작업이면 SYSTEM), cause: FIRST · ATTACHMENT_CHANGED · MANUAL.
+     */
+    ExpPreInterviewReport startReport(String applicantId, String who, String cause) {
+        LocalDateTime now = Times.now();
+        ExpPreInterviewReport report = new ExpPreInterviewReport();
+        report.setApplicantNumber(applicantId);
+        report.setCreationCause(cause);
+        report.setLastAttemptedAt(now);
+        report.stamp(who, now);
+        report = reportRepository.save(report);
+        final String reportId = report.getId();
+        afterCommit(new Runnable() {
+            @Override
+            public void run() {
+                kickReport(reportId);
+            }
+        });
+        return report;
+    }
+
+    /**
+     * 기본 질문 묶음 만들기를 시작한다(부르는 쪽의 트랜잭션 안에서). 그 지원자의 사전 리포트가 없으면(지금 쓰는 것도 만드는 중인 것도) 리포트도 함께 시작한다.
+     * 같은 (지원자, 에이전트)에 만드는 중 · 다시 시도 기다림인 묶음이 있는지는 부르는 쪽이 먼저 본다.
+     */
+    ExpQuestionSet startDefault(String applicantId, AgentConfigDtos.AgentDto agent, String who, String cause) {
+        LocalDateTime now = Times.now();
+        ExpQuestionSet set = setRepository.save(newSet(applicantId, agent, who, cause, now));
+        boolean any = false;
+        boolean usable = false;
+        for (ExpPreInterviewReport r : reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
+            any = true;
+            usable = usable || r.isInFlight() || r.isCurrent();
+        }
+        if (!usable) {
+            startReport(applicantId, who, any ? cause : ExpQuestionSet.CAUSE_FIRST);
+        }
+        final String setId = set.getId();
+        afterCommit(new Runnable() {
+            @Override
+            public void run() {
+                kickSet(setId);
+            }
+        });
+        return set;
+    }
+
+    private static ExpQuestionSet newSet(String applicantId, AgentConfigDtos.AgentDto agent, String who, String cause, LocalDateTime now) {
+        ExpQuestionSet set = new ExpQuestionSet();
+        set.setApplicantNumber(applicantId);
+        set.setAgentId(agent.getId());
+        set.setTargetQuestionCount(Integer.valueOf(Math.max(1, Math.min(10, agent.getMaxQuestions()))));
+        set.setCreationCause(cause);
+        set.setLastAttemptedAt(now);
+        set.stamp(who, now);
+        return set;
+    }
+
+    /** 다른 스레드에 맡긴다. 이미 맡겼거나 돌고 있으면 아무것도 하지 않는다. 스레드풀이 받지 못하면 줄은 그대로 남고, 멈춘 줄 확인이 다시 돌린다. */
+    private void kickReport(String reportId) {
+        if (!working.add(reportId)) {
+            return;
+        }
+        try {
+            runner.runReport(reportId);
+        } catch (RuntimeException e) {
+            working.remove(reportId);
+            log.warn("경력 사전 리포트 만들기를 맡기지 못했습니다(대기열이 가득 찼습니다): {}", reportId, e);
+        }
+    }
+
+    private void kickSet(String setId) {
+        if (!working.add(setId)) {
+            return;
+        }
+        try {
+            runner.runSet(setId);
+        } catch (RuntimeException e) {
+            working.remove(setId);
+            log.warn("경력 질문 만들기를 맡기지 못했습니다(대기열이 가득 찼습니다): {}", setId, e);
+        }
+    }
+
+    private static void afterCommit(final Runnable work) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            work.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                work.run();
+            }
+        });
+    }
+
+    // ---- 사전 리포트 × 첨부파일 ----
+
+    /** 첨부파일의 추출 상태 → 사전 리포트에서의 쓰임(USED · LOW · FAILED · DOWNLOAD_FAILED). 받는 중 · 추출 중이면 null. */
+    static String usageOf(ExpAttachment a) {
+        if (ExpAttachment.OK.equals(a.getStatus())) {
+            return ExpPreInterviewReportAttachment.USED;
+        }
+        if (ExpAttachment.LOW.equals(a.getStatus())) {
+            return ExpPreInterviewReportAttachment.LOW;
+        }
+        if (ExpAttachment.FAILED.equals(a.getStatus())) {
+            return ExpPreInterviewReportAttachment.FAILED;
+        }
+        if (ExpAttachment.DOWNLOAD_FAILED.equals(a.getStatus())) {
+            return ExpPreInterviewReportAttachment.DOWNLOAD_FAILED;
+        }
+        return null;
+    }
+
+    /** 지금의 첨부파일들을 한 글자로(끝난 파일만. 쓴 파일은 추출 회차까지). 사전 리포트가 쓴 것과 견줄 때 쓴다. */
+    static String signature(Collection<ExpAttachment> files) {
+        Set<String> parts = new TreeSet<String>();
+        for (ExpAttachment a : files) {
+            String usage = usageOf(a);
+            if (usage != null) {
+                parts.add(a.getId() + "=" + usage + (ExpPreInterviewReportAttachment.USED.equals(usage) ? "#" + a.getRound() : ""));
+            }
+        }
+        return parts.toString();
+    }
+
+    /** 사전 리포트를 만들 때 남긴 첨부파일 줄들을 한 글자로. */
+    static String signatureOf(Collection<ExpPreInterviewReportAttachment> rows) {
+        Set<String> parts = new TreeSet<String>();
+        for (ExpPreInterviewReportAttachment r : rows) {
+            parts.add(r.getAttachmentId() + "=" + r.getUsageStatus()
+                    + (ExpPreInterviewReportAttachment.USED.equals(r.getUsageStatus()) ? "#" + r.getUsedExtractionRound() : ""));
+        }
+        return parts.toString();
+    }
+
+    /** 그 사전 리포트의 첨부파일 줄을 지금의 첨부파일로 다시 적는다(만들기 직전에. 다시 시도하면 그때의 것으로 바뀐다). */
+    void recordFiles(ExpPreInterviewReport report, LocalDateTime now) {
+        List<ExpPreInterviewReportAttachment> old = reportFileRepository
+                .findByPreInterviewReportIdInAndDeletedFalse(Collections.singletonList(report.getId()));
+        if (!old.isEmpty()) {
+            reportFileRepository.deleteAll(old);
+            reportFileRepository.flush();
+        }
+        for (ExpAttachment a : attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(report.getApplicantNumber())) {
+            String usage = usageOf(a);
+            if (usage == null) {
+                continue;
+            }
+            ExpPreInterviewReportAttachment row = new ExpPreInterviewReportAttachment();
+            row.setPreInterviewReportId(report.getId());
+            row.setAttachmentId(a.getId());
+            row.setFileName(cut(a.getFileName(), 255));
+            row.setUsageStatus(usage);
+            row.setUsedExtractionRound(ExpPreInterviewReportAttachment.USED.equals(usage) ? a.getRound() : null);
+            row.stamp(report.getCreatedBy(), now);
+            reportFileRepository.save(row);
+        }
+    }
+
+    // ---- 사전 리포트 ----
+
+    /** 사전 리포트 한 줄을 만든다(다른 스레드에서). 끝나면(성공 · 실패) 기다리던 질문 묶음을 돌린다. */
+    void executeReport(final String reportId) {
+        working.add(reportId);
+        try {
+            final String[] blocked = { null };
+            AgentDtos.BriefingRequest request = tx.execute(status -> {
+                ExpPreInterviewReport report = reportRepository.findById(reportId).orElse(null);
+                if (report == null || report.isDeleted() || !ExpPreInterviewReport.RUNNING.equals(report.getGenerationStatus())) {
+                    return null;
+                }
+                // 멈춘 줄을 가리는 기준은 Agent 를 부르기 시작한 때다(대기열에서 기다린 시간은 세지 않는다)
+                LocalDateTime now = Times.now();
+                report.setLastAttemptedAt(now);
+                reportRepository.save(report);
+                recordFiles(report, now);
+                ExpStore.Snapshot data = store.snapshot();
+                ObjectNode row = data.applicant(report.getApplicantNumber());
+                if (row == null) {
+                    blocked[0] = "지원자 정보가 없습니다.";
+                    return new AgentDtos.BriefingRequest();
+                }
+                AgentDtos.BriefingRequest r = baseRequest(data, row);
+                // 사전 리포트는 면접 종류와 상관없이 지원자마다 하나다. 요청의 면접 종류 칸은 인성으로 채운다
+                r.setInterviewType(InterviewType.PERSONALITY);
+                r.setQuestionCount(new AgentDtos.QuestionCount(0, 0));
+                r.setParts(SUMMARY_ONLY);
+                return r;
+            });
+            if (request == null) {
+                return;
+            }
+            String error = blocked[0];
+            AgentDtos.BriefingResponse response = null;
+            if (error == null) {
+                try {
+                    response = agentClient.createBriefing(request);
+                    if (response == null || response.getSummary() == null || response.getSummary().isNull()) {
+                        error = "AI가 사전 리포트를 만들지 못했습니다.";
+                    }
+                } catch (RuntimeException e) {
+                    error = message(e);
+                }
+            }
+            final String failed = error;
+            final boolean retryable = blocked[0] == null;
+            final AgentDtos.BriefingResponse result = response;
+            Boolean finished = tx.execute(status -> {
+                ExpPreInterviewReport report = reportRepository.findById(reportId).orElse(null);
+                if (report == null || !ExpPreInterviewReport.RUNNING.equals(report.getGenerationStatus())) {
+                    return Boolean.FALSE;
+                }
+                LocalDateTime now = Times.now();
+                if (failed != null) {
+                    return Boolean.valueOf(failReport(report, failed, retryable, now));
+                }
+                ObjectNode content = result.getSummary().isObject() ? ((ObjectNode) result.getSummary()).deepCopy() : Json.object();
+                ArrayNode excluded = content.putArray("excluded");
+                if (result.getExcluded() != null) {
+                    for (String x : result.getExcluded()) {
+                        excluded.add(x);
+                    }
+                }
+                for (ExpPreInterviewReport other : reportRepository
+                        .findByApplicantNumberInAndDeletedFalse(Collections.singletonList(report.getApplicantNumber()))) {
+                    if (other.isCurrent() && !other.getId().equals(report.getId())) {
+                        other.setCurrent(Boolean.FALSE);
+                        other.touch(AuditedRow.SYSTEM, now);
+                        reportRepository.save(other);
+                    }
+                }
+                report.setContent(content);
+                report.setAiModelName(cut(result.getModel(), 100));
+                report.setGenerationStatus(ExpPreInterviewReport.SUCCEEDED);
+                report.setFailureReason(null);
+                report.setGeneratedAt(now);
+                report.setCurrent(Boolean.TRUE);
+                report.touch(AuditedRow.SYSTEM, now);
+                reportRepository.save(report);
+                return Boolean.TRUE;
+            });
+            if (Boolean.TRUE.equals(finished)) {
+                kickWaitingSets(reportId);
+            }
+        } catch (RuntimeException e) {
+            log.error("경력 사전 리포트 만들기가 실패했습니다: {}", reportId, e);
+        } finally {
+            working.remove(reportId);
+        }
+    }
+
+    /** 오류를 적는다. 끝났으면(FAILED) true, 다시 시도를 기다리면 false. */
+    private boolean failReport(ExpPreInterviewReport report, String reason, boolean retryable, LocalDateTime now) {
+        boolean retry = retryable && report.getAttemptCount().intValue() < props.getGeneration().getMaxAttempts();
+        report.setGenerationStatus(retry ? ExpPreInterviewReport.RETRY : ExpPreInterviewReport.FAILED);
+        report.setNextAttemptAt(retry ? now.plusSeconds(props.getGeneration().getRetrySeconds()) : null);
+        report.setFailureReason(cut(reason, 1000));
+        report.touch(AuditedRow.SYSTEM, now);
+        reportRepository.save(report);
+        return !retry;
+    }
+
+    /** Agent 로 가는 지원자 부분. 이름 · 지원자ID 는 넣지 않는다(프로필은 블라인드 항목이 빠진 값이다). */
+    private static AgentDtos.BriefingRequest baseRequest(ExpStore.Snapshot data, ObjectNode row) {
+        AgentDtos.BriefingRequest request = new AgentDtos.BriefingRequest();
+        request.setTrack(Track.EXPERIENCED);
+        String job = s(row, "apply_dept_name");
+        request.setJobTitle(job.isEmpty() ? null : job);
+        request.setCandidate(new AgentDtos.CandidatePart(ExpCandidates.profile(data, row)));
+        // 기존 면접자 유형에 없는 경력 유형 코드는 null 로 간다(질문 유형은 questionSetting 으로 따로 싣는다)
+        request.setApplicantType(ApplicantType.parse(s(row, "career_type")));
+        return request;
+    }
+
+    /** 사전 리포트가 끝났다: 그 지원자의 만드는 중인 기본 질문 묶음을 돌린다. */
+    private void kickWaitingSets(final String reportId) {
+        List<String> ids = tx.execute(status -> {
+            List<String> waiting = new ArrayList<String>();
+            ExpPreInterviewReport report = reportRepository.findById(reportId).orElse(null);
+            if (report != null) {
+                for (ExpQuestionSet set : setRepository
+                        .findByApplicantNumberInAndDeletedFalse(Collections.singletonList(report.getApplicantNumber()))) {
+                    if (ExpQuestionSet.RUNNING.equals(set.getGenerationResult()) && set.isDefaultSet()) {
+                        waiting.add(set.getId());
+                    }
+                }
+            }
+            return waiting;
+        });
+        for (String id : ids) {
+            kickSet(id);
+        }
+    }
+
+    // ---- 질문 묶음 ----
+
+    /** Agent 로 보낼 것. */
+    private static final class Prepared {
+        AgentDtos.BriefingRequest request;
+        AgentConfigDtos.AgentDto agent;
+        String reportId;
+        String personaId;
+        /** 만들 수 없는 까닭(다시 시도해도 같다). */
+        String blocked;
+    }
+
+    /** 질문 묶음 한 줄을 만든다(다른 스레드에서). 그 지원자의 사전 리포트가 아직 끝나지 않았으면 아무것도 하지 않는다(리포트가 끝날 때 다시 불린다). */
+    void executeSet(final String setId) {
+        working.add(setId);
+        boolean waiting = false;
+        try {
+            waiting = run(setId, true);
+        } catch (RuntimeException e) {
+            log.error("경력 질문 만들기가 실패했습니다: {}", setId, e);
+        } finally {
+            working.remove(setId);
+        }
+        // 기다리기로 한 사이에 사전 리포트가 끝났으면(그쪽의 "기다리던 묶음 돌리기"가 이 줄을 건너뛰었다) 바로 다시 돌린다
+        if (waiting && !reportInFlight(setId)) {
+            kickSet(setId);
+        }
+    }
+
+    private boolean reportInFlight(final String setId) {
+        Boolean inFlight = tx.execute(status -> {
+            ExpQuestionSet set = setRepository.findById(setId).orElse(null);
+            return Boolean.valueOf(set != null && reportInFlight(set));
+        });
+        return Boolean.TRUE.equals(inFlight);
+    }
+
+    private boolean reportInFlight(ExpQuestionSet set) {
+        for (ExpPreInterviewReport r : reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(set.getApplicantNumber()))) {
+            if (r.isInFlight()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 면접위원이 자기 질문을 다시 만든다: 요청 안에서 바로 Agent 를 부르고 결과를 돌려준다(화면이 응답으로 새 질문을 받는다).
+     * 다시 시도하지 않는다: 실패하면 그 줄은 FAILED 로 남고 앞의 지금 쓰는 줄이 그대로 쓰인다. 돌려주는 값: 끝난 뒤의 묶음.
+     * 면접위원 묶음은 우리 면접(IV_INTERVIEW)의 질문으로 옮겨 적지 않는다. 트랜잭션 밖에서 부른다.
+     */
+    ExpQuestionSet generateForInterviewer(final String applicantId, final AgentConfigDtos.AgentDto agent, final String employeeNo,
+            final String personaId) {
+        final String setId = tx.execute(status -> {
+            LocalDateTime now = Times.now();
+            ExpQuestionSet set = newSet(applicantId, agent, employeeNo, ExpQuestionSet.CAUSE_MANUAL, now);
+            set.setCreatorKind(ExpQuestionSet.CREATOR_INTERVIEWER);
+            set.setInterviewerEmployeeNumber(employeeNo);
+            set.setPersonaId(personaId);
+            return setRepository.save(set).getId();
+        });
+        working.add(setId);
+        try {
+            run(setId, false);
+        } finally {
+            working.remove(setId);
+        }
+        return setRepository.findById(setId).orElse(null);
+    }
+
+    /** 돌려주는 값: 사전 리포트를 기다리느라 아무것도 하지 않았으면 true. */
+    private boolean run(final String setId, final boolean retryable) {
+        final boolean[] waiting = { false };
+        final Prepared prepared = tx.execute(status -> {
+            ExpQuestionSet set = setRepository.findById(setId).orElse(null);
+            if (set == null || set.isDeleted() || !ExpQuestionSet.RUNNING.equals(set.getGenerationResult())) {
+                return null;
+            }
+            Prepared p = prepare(set);
+            if (p == null) {
+                waiting[0] = true;
+            } else {
+                set.setLastAttemptedAt(Times.now());
+                setRepository.save(set);
+            }
+            return p;
+        });
+        if (prepared == null) {
+            return waiting[0];
+        }
+        String error = prepared.blocked;
+        AgentDtos.BriefingResponse response = null;
+        if (error == null) {
+            try {
+                response = agentClient.createBriefing(prepared.request);
+                if (response == null || response.getQuestions() == null || response.getQuestions().isEmpty()) {
+                    error = "AI가 질문을 하나도 만들지 못했습니다.";
+                }
+            } catch (RuntimeException e) {
+                error = message(e);
+            }
+        }
+        final String failed = error;
+        final AgentDtos.BriefingResponse result = response;
+        Boolean made = tx.execute(status -> {
+            ExpQuestionSet set = setRepository.findById(setId).orElse(null);
+            if (set == null || !ExpQuestionSet.RUNNING.equals(set.getGenerationResult())) {
+                return Boolean.FALSE;
+            }
+            LocalDateTime now = Times.now();
+            if (failed != null) {
+                failSet(set, failed, retryable && prepared.blocked == null, now);
+                return Boolean.FALSE;
+            }
+            return Boolean.valueOf(saveQuestions(set, prepared, result, now) && set.isDefaultSet());
+        });
+        if (Boolean.TRUE.equals(made)) {
+            publish(setId, prepared.agent, result);
+        }
+        return false;
+    }
+
+    /** 요청을 만든다. 사전 리포트가 아직 끝나지 않았으면 null(기다린다). */
+    private Prepared prepare(ExpQuestionSet set) {
+        ExpPreInterviewReport current = null;
+        for (ExpPreInterviewReport r : reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(set.getApplicantNumber()))) {
+            if (r.isInFlight() && set.isDefaultSet()) {
+                return null;
+            }
+            if (r.isCurrent()) {
+                current = r;
+            }
+        }
+        Prepared p = new Prepared();
+        ExpStore.Snapshot data = store.snapshot();
+        ObjectNode row = data.applicant(set.getApplicantNumber());
+        AgentConfigDtos.AgentDto agent = null;
+        for (AgentConfigDtos.AgentDto a : agentConfigService.list()) {
+            if (a.getId().equals(set.getAgentId())) {
+                agent = a;
+            }
+        }
+        InterviewType type = agent == null ? null : ExpQuestions.interviewType(agent.getInterviewType());
+        if (row == null) {
+            p.blocked = "지원자 정보가 없습니다.";
+            return p;
+        }
+        if (agent == null || !agent.isEnabled() || type == null) {
+            p.blocked = "이 면접 종류는 없거나 사용하지 않아 질문을 만들 수 없습니다.";
+            return p;
+        }
+        AgentDtos.BriefingRequest request = baseRequest(data, row);
+        request.setInterviewType(type);
+        int total = set.getTargetQuestionCount().intValue();
+        int jd = total * briefingProps.getJdQuestionCount()
+                / Math.max(1, briefingProps.getJdQuestionCount() + briefingProps.getResumeQuestionCount());
+        request.setQuestionCount(new AgentDtos.QuestionCount(jd, total - jd));
+        // 실시간 기능을 쓰지 않는 면접 종류는 면접 중에 꼬리 질문 추천이 없으므로 예상 꼬리 질문을 함께 만든다
+        if (!agent.isLiveEnabled()) {
+            request.setPredictedFollowUps(Integer.valueOf(Math.max(0, agent.getMaxFollowUps())));
+        }
+        request.setQuestionSetting(questionPrepService.findFor(Track.EXPERIENCED, agent.getApplicantType(), agent.getInterviewType()));
+        Persona persona = null;
+        if (set.isDefaultSet()) {
+            persona = personaService.resolver().defaultChoice();
+        } else if (set.getPersonaId() != null) {
+            persona = personaService.resolver().resolve(set.getPersonaId(), false);
+        }
+        request.setPersona(BriefingService.personaPart(persona));
+        request.setParts(QUESTIONS_ONLY);
+        if (current != null && current.getContent() != null && current.getContent().isObject()) {
+            ObjectNode summary = current.getContent().deepCopy();
+            summary.remove("excluded");
+            request.setSummary(summary);
+            p.reportId = current.getId();
+        }
+        p.request = request;
+        p.agent = agent;
+        p.personaId = persona == null ? null : persona.getId();
+        return p;
+    }
+
+    private void failSet(ExpQuestionSet set, String reason, boolean retryable, LocalDateTime now) {
+        boolean retry = retryable && set.getAttemptCount().intValue() < props.getGeneration().getMaxAttempts();
+        set.setGenerationResult(retry ? ExpQuestionSet.RETRY : ExpQuestionSet.FAILED);
+        set.setNextAttemptAt(retry ? now.plusSeconds(props.getGeneration().getRetrySeconds()) : null);
+        set.setFailureReason(cut(reason, 1000));
+        set.touch(AuditedRow.SYSTEM, now);
+        setRepository.save(set);
+    }
+
+    /**
+     * 결과를 저장한다: 질문 줄을 한꺼번에 넣고, 결과(OK · SHORT · FALLBACK)를 정하고, 이 줄을 지금 쓰는 줄로 바꾼다.
+     * 돌려주는 값: 지금 쓰는 줄이 됐으면 true(질문을 하나도 못 넣어 실패로 돌렸으면 false).
+     */
+    private boolean saveQuestions(ExpQuestionSet set, Prepared prepared, AgentDtos.BriefingResponse response, LocalDateTime now) {
+        int target = set.getTargetQuestionCount().intValue();
+        int maxFollowUps = Math.max(0, prepared.agent.getMaxFollowUps());
+        String who = set.getCreatedBy();
+        int count = 0;
+        int fallbacks = 0;
+        for (AgentDtos.GeneratedQuestion g : response.getQuestions()) {
+            if (count >= target) {
+                break;
+            }
+            if (g == null || g.getText() == null || g.getText().trim().isEmpty()) {
+                continue;
+            }
+            count++;
+            ExpQuestion q = new ExpQuestion();
+            q.setQuestionSetId(set.getId());
+            q.setSequenceNumber(Integer.valueOf(count));
+            q.setQuestionText(cut(g.getText().trim(), 1000));
+            String typeName = g.getCategory() == null ? "" : g.getCategory().trim();
+            q.setQuestionTypeName(typeName.isEmpty() ? null : cut(typeName, 100));
+            // Agent 는 질문 유형의 이름만 돌려준다: 그 에이전트의 질문 유형 가운데 이름이 같은 것을 찾아 잇는다(없으면 비운다)
+            List<AgentConfigDtos.QuestionTypeBrief> types = prepared.agent.getQuestionTypes();
+            for (int i = 0; types != null && i < types.size(); i++) {
+                if (types.get(i).getName().equals(typeName)) {
+                    q.setQuestionTypeId(types.get(i).getId());
+                    q.setQuestionTypePriority(Integer.valueOf(i + 1));
+                    break;
+                }
+            }
+            q.setFallback(Boolean.valueOf(g.isFallback()));
+            if (g.isFallback()) {
+                fallbacks++;
+            }
+            q.stamp(who, now);
+            q = questionRepository.save(q);
+            int order = 0;
+            for (String f : g.getFollowUps() == null ? new ArrayList<String>() : g.getFollowUps()) {
+                if (order >= maxFollowUps) {
+                    break;
+                }
+                if (f == null || f.trim().isEmpty()) {
+                    continue;
+                }
+                order++;
+                ExpQuestion child = new ExpQuestion();
+                child.setQuestionSetId(set.getId());
+                child.setParentQuestionId(q.getId());
+                child.setSequenceNumber(Integer.valueOf(order));
+                child.setQuestionText(cut(f.trim(), 1000));
+                child.stamp(who, now);
+                questionRepository.save(child);
+            }
+        }
+        if (count == 0) {
+            failSet(set, "AI가 질문을 하나도 만들지 못했습니다.", set.isDefaultSet(), now);
+            return false;
+        }
+        for (ExpQuestionSet other : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(set.getApplicantNumber()))) {
+            if (other.isCurrent() && !other.getId().equals(set.getId()) && other.getAgentId().equals(set.getAgentId())
+                    && other.getCreatorKind().equals(set.getCreatorKind())
+                    && same(other.getInterviewerEmployeeNumber(), set.getInterviewerEmployeeNumber())) {
+                other.setCurrent(Boolean.FALSE);
+                other.touch(AuditedRow.SYSTEM, now);
+                setRepository.save(other);
+            }
+        }
+        if (fallbacks > 0) {
+            set.setGenerationResult(ExpQuestionSet.FALLBACK);
+            set.setFailureReason("AI가 만들지 못한 질문 " + fallbacks + "개에 대체 질문을 넣었습니다.");
+        } else if (count < target) {
+            set.setGenerationResult(ExpQuestionSet.SHORT);
+            set.setFailureReason("AI가 질문 " + target + "개 가운데 " + count + "개만 만들었습니다.");
+        } else {
+            set.setGenerationResult(ExpQuestionSet.OK);
+            set.setFailureReason(null);
+        }
+        set.setPreInterviewReportId(prepared.reportId);
+        set.setPersonaId(prepared.personaId);
+        set.setAiModelName(cut(response.getModel(), 100));
+        set.setGeneratedAt(now);
+        set.setCurrent(Boolean.TRUE);
+        set.touch(AuditedRow.SYSTEM, now);
+        setRepository.save(set);
+        return true;
+    }
+
+    // ---- 우리 면접(IV_INTERVIEW)으로 옮겨 적기 ----
+
+    /**
+     * 지금 쓰는 줄이 된 기본 질문 묶음을 그 면접 종류의 맞춘 일정에 이어진 우리 면접의 사전 리포트 · 질문에 옮겨 적는다(면접 방이 그 질문을 읽는다).
+     * 이어진 면접이 없거나, 면접을 시작했거나 취소했으면 하지 않는다. 실패해도 새 표의 결과는 그대로다(로그만 남긴다).
+     */
+    private void publish(final String setId, final AgentConfigDtos.AgentDto agent, final AgentDtos.BriefingResponse response) {
+        try {
+            tx.execute(status -> {
+                ExpQuestionSet set = setRepository.findById(setId).orElse(null);
+                if (set == null || !set.isCurrent() || !set.isDefaultSet()) {
+                    return null;
+                }
+                Long interviewId = linkedInterview(set.getApplicantNumber(), set.getAgentId());
+                if (interviewId == null) {
+                    return null;
+                }
+                ExpLegacyQuestionSet record = legacySetRepository.findByInterviewId(interviewId).orElse(null);
+                if (record == null) {
+                    record = new ExpLegacyQuestionSet();
+                    record.setInterviewId(interviewId);
+                }
+                record.setTarget(set.getTargetQuestionCount().intValue());
+                record.setMaxFollowUps(Math.max(0, agent.getMaxFollowUps()));
+                record.setRequestedAt(Times.now());
+                legacySetRepository.save(record);
+                AgentDtos.BriefingResponse copy = new AgentDtos.BriefingResponse();
+                copy.setQuestions(response.getQuestions());
+                copy.setModel(response.getModel());
+                ExpPreInterviewReport report = set.getPreInterviewReportId() == null ? null
+                        : reportRepository.findById(set.getPreInterviewReportId()).orElse(null);
+                JsonNode content = report == null ? null : report.getContent();
+                if (content != null && content.isObject()) {
+                    ObjectNode summary = content.deepCopy();
+                    List<String> excluded = new ArrayList<String>();
+                    for (JsonNode x : summary.path("excluded")) {
+                        excluded.add(x.asText());
+                    }
+                    summary.remove("excluded");
+                    copy.setSummary(summary);
+                    copy.setExcluded(excluded);
+                    briefingService.saveResult(interviewId, copy, set.getPersonaId(), BriefingTarget.ALL);
+                } else {
+                    briefingService.saveResult(interviewId, copy, set.getPersonaId(), BriefingTarget.QUESTIONS);
+                }
+                return null;
+            });
+        } catch (RuntimeException e) {
+            log.warn("경력 질문을 면접의 질문으로 옮겨 적지 못했습니다(새 표의 질문은 그대로입니다): {}", setId, e);
+        }
+    }
+
+    /** 그 지원자 × 에이전트의 맞춘 일정에 이어진 우리 면접(시작 전인 것)의 id. 없으면 null. */
+    private Long linkedInterview(String applicantId, String agentId) {
+        for (ExpInterviewSchedule e : scheduleRepository.findByApplicantNumberAndDeletedFalse(applicantId)) {
+            if (!ExpInterviewSchedule.MATCHED.equals(e.getMatchStatus()) || !agentId.equals(e.getAgentId())) {
+                continue;
+            }
+            ExpInterviewLink link = linkRepository.findBySourceInterviewId(e.getScheduleNumber()).orElse(null);
+            if (link == null) {
+                continue;
+            }
+            for (Interview i : interviewService.findByIds(Collections.singletonList(link.getInterviewId()))) {
+                if (!ExperiencedSyncService.started(i) && i.getStatus() != InterviewStatus.CANCELED) {
+                    return i.getId();
+                }
+            }
+        }
+        return null;
+    }
+
+    // ---- 다시 시도 · 멈춘 줄 ----
+
+    /**
+     * 주기적으로 본다({@link ExpGenerationRunner#poll}): 다시 시도할 때가 된 줄을 다시 돌리고, 만드는 중인 채 너무 오래된 줄(서버가 멈췄다)은 오류로 친다.
+     * 돌려주는 값: 다시 돌린 줄 수.
+     */
+    int sweep(final LocalDateTime now) {
+        final List<String> reports = new ArrayList<String>();
+        final List<String> sets = new ArrayList<String>();
+        tx.execute(status -> {
+            LocalDateTime staleBefore = now.minusMinutes(props.getGeneration().getStaleMinutes());
+            for (ExpPreInterviewReport r : reportRepository
+                    .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(ExpPreInterviewReport.RUNNING, staleBefore)) {
+                if (!working.contains(r.getId())) {
+                    failReport(r, "서버가 멈춰 만들기가 끝나지 않았습니다.", true, now);
+                }
+            }
+            for (ExpQuestionSet s : setRepository.findByGenerationResultAndLastAttemptedAtLessThanAndDeletedFalse(ExpQuestionSet.RUNNING,
+                    staleBefore)) {
+                // 사전 리포트를 기다리는 묶음은 멈춘 것이 아니다
+                if (!working.contains(s.getId()) && !reportInFlight(s)) {
+                    failSet(s, "서버가 멈춰 만들기가 끝나지 않았습니다.", s.isDefaultSet(), now);
+                }
+            }
+            for (ExpPreInterviewReport r : reportRepository
+                    .findByGenerationStatusAndNextAttemptAtLessThanEqualAndDeletedFalse(ExpPreInterviewReport.RETRY, now)) {
+                r.setGenerationStatus(ExpPreInterviewReport.RUNNING);
+                r.setAttemptCount(Integer.valueOf(r.getAttemptCount().intValue() + 1));
+                r.setLastAttemptedAt(now);
+                r.setNextAttemptAt(null);
+                r.touch(AuditedRow.SYSTEM, now);
+                reportRepository.save(r);
+                reports.add(r.getId());
+            }
+            for (ExpQuestionSet s : setRepository.findByGenerationResultAndNextAttemptAtLessThanEqualAndDeletedFalse(ExpQuestionSet.RETRY, now)) {
+                s.setGenerationResult(ExpQuestionSet.RUNNING);
+                s.setAttemptCount(Integer.valueOf(s.getAttemptCount().intValue() + 1));
+                s.setLastAttemptedAt(now);
+                s.setNextAttemptAt(null);
+                s.touch(AuditedRow.SYSTEM, now);
+                setRepository.save(s);
+                sets.add(s.getId());
+            }
+            return null;
+        });
+        for (String id : reports) {
+            kickReport(id);
+        }
+        for (String id : sets) {
+            kickSet(id);
+        }
+        return reports.size() + sets.size();
+    }
+
+    /** 면접위원이 다시 만든 묶음을 버린다(처음 질문으로). 묶음과 질문에 지움 표시를 한다. */
+    void removeInterviewerSets(final String applicantId, final String agentId, final String employeeNo) {
+        tx.execute(status -> {
+            LocalDateTime now = Times.now();
+            List<String> ids = new ArrayList<String>();
+            for (ExpQuestionSet s : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
+                if (!s.isDefaultSet() && s.getAgentId().equals(agentId) && employeeNo.equals(s.getInterviewerEmployeeNumber())) {
+                    s.remove(employeeNo, now);
+                    setRepository.save(s);
+                    ids.add(s.getId());
+                }
+            }
+            for (List<String> chunk : Chunks.of(ids)) {
+                for (ExpQuestion q : questionRepository.findByQuestionSetIdInAndDeletedFalse(chunk)) {
+                    q.remove(employeeNo, now);
+                    questionRepository.save(q);
+                }
+            }
+            return null;
+        });
+    }
+
+    private static String message(RuntimeException e) {
+        String m = e.getMessage();
+        return m == null || m.trim().isEmpty() ? "질문과 사전 리포트를 만들지 못했습니다." : m;
+    }
+
+    private static boolean same(Object a, Object b) {
+        return a == null ? b == null : a.equals(b);
+    }
+
+    private static String cut(String s, int max) {
+        return s == null || s.length() <= max ? s : s.substring(0, max);
+    }
+}

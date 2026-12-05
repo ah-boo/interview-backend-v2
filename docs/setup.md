@@ -107,7 +107,9 @@ java -jar build/libs/interview-backend-0.1.0.jar
 | `app.briefing.night.parallel` | `1` | 동시에 만드는 수(1 또는 2). Agent 가 쓰는 LLM 키의 수에 맞춘다 |
 | `app.briefing.night.poll-millis` · `failure-pause-minutes` | `15000` · `10` | 앞의 것이 끝났는지 보는 간격, 실패한 뒤 쉬는 시간 |
 | `app.new-grad.regen-plan.enabled` · `poll-millis` | `true` · `5000` | 신입의 "모두 다시 만들기"를 차례로 접수하는 일(지금 바로 · 시각을 정해) |
-| `app.experienced.generate-on-sync` | `true` | 경력은 지원자 정보를 가져올 때 바로 만든다 |
+| `app.experienced.generate-on-sync` | `true` | 경력의 사전 리포트 · 기본 질문을 스스로 만든다(첨부파일이 모두 끝나면 사전 리포트, 일정이 맞춰진 면접 종류의 질문, 다시 추출이 끝나면 둘 다 다시). `false` 면 화면의 "다시 만들기"로만 만든다 |
+| `app.experienced.generation.max-attempts` · `retry-seconds` · `stale-minutes` · `poll-millis` | `3` · `300` · `30` · `30000` | 경력 사전 리포트 · 질문 만들기의 다시 시도(시도 횟수, 다시 시도까지 기다리는 시간, 멈춘 줄로 보는 시간, 확인 주기). 신입의 `app.new-grad.generation.*` 과 같은 뜻이다 |
+| `app.experienced.records.poll-millis` | `30000` | 경력 면접 중 · 뒤의 기록(면접 방 · AI 리포트 · 메일)을 경력의 표에 옮겨 적다 놓친 것을 다시 맞추는 주기. 보통은 바뀔 때 바로 옮겨 적는다 |
 | `app.new-grad.generate-on-upload` | `false` | 신입은 올릴 때 만들지 않는다(저녁 자동 생성이 만든다) |
 
 - 저녁 자동 생성과 예약의 상태는 시스템 관리 > 시스템 상태에서 본다(`GET /api/v1/admin/night-batch`).

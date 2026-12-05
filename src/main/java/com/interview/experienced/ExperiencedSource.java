@@ -20,10 +20,13 @@ public interface ExperiencedSource {
     /** 종류(ExpKinds 의 키) → 줄. 없는 종류는 빈 목록으로 본다. */
     Map<String, List<ObjectNode>> fetch();
 
-    /** 첨부파일 하나의 원본. 없으면 null. 글자를 뽑는 것은 {@link AttachmentExtractor} 가 한다. */
-    AttachmentFile openAttachment(String applicantId, int seq);
+    /**
+     * 첨부파일 하나의 원본. fileKey: 첨부파일 목록의 원본 파일 키(file_key). 없으면 null. 글자를 뽑는 것은 {@link AttachmentExtractor} 가 한다.
+     * (원본 파일은 목록과 따로 하나씩 받기로 정했다. 2026-12-05)
+     */
+    AttachmentFile openAttachment(String fileKey);
 
-    /** 첨부파일의 원본. bytes 는 실제 연동에서 쓰고, sampleText 는 견본 구현이 "제대로 뽑혔을 때의 글"을 넘기는 자리다. */
+    /** 첨부파일의 원본. bytes 는 원본의 내용(파일 저장소에 둔다)이고, sampleText 는 견본 구현이 "제대로 뽑혔을 때의 글"을 넘기는 자리다(저장소에서 다시 읽은 원본에는 없다). */
     class AttachmentFile {
         private final String fileName;
         private final byte[] bytes;

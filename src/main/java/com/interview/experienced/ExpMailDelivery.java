@@ -1,0 +1,76 @@
+package com.interview.experienced;
+
+import java.time.LocalDateTime;
+
+import javax.persistence.Column;
+import javax.persistence.Entity;
+import javax.persistence.Id;
+import javax.persistence.IdClass;
+import javax.persistence.Index;
+import javax.persistence.Table;
+import javax.persistence.Transient;
+
+import org.springframework.data.domain.Persistable;
+
+import com.interview.agentconfig.AuditedRow;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+
+/**
+ * AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 새 DB 구상의 표 `experienced_mail_delivery`(`docs/db-v2/20261204/experienced-db.md` 3.26절. 2026-12-05).
+ * 메일 제목 · 본문은 저장하지 않는다. 실제 발송은 mail 패키지가 하고(발송 기록 IV_MAIL_DELIVERY), 그 상태를 이 표에 옮겨 적는다.
+ * 화면은 줄이 없는 면접위원을 "대기"(또는 보내지 않음)로 보인다.
+ */
+@Entity
+@Table(name = "experienced_mail_delivery", indexes = @Index(name = "exp_mail_delivery_status_index", columnList = "delivery_status, next_attempt_at"))
+@IdClass(ExpMailDeliveryKey.class)
+@Getter
+@Setter
+@NoArgsConstructor
+public class ExpMailDelivery extends AuditedRow implements Persistable<ExpMailDeliveryKey> {
+
+    @Id
+    @Column(name = "schedule_number", length = 30)
+    private String scheduleNumber;
+
+    @Id
+    @Column(name = "employee_number", length = 30)
+    private String employeeNumber;
+
+    /** AI 리포트와 같은 여섯 값 */
+    @Column(name = "delivery_status", nullable = false, length = 20)
+    private String deliveryStatus;
+
+    /** 보낸 주소(사내 메일 아이디) */
+    @Column(name = "recipient_email", length = 200)
+    private String recipientEmail;
+
+    @Column(name = "attempt_count", nullable = false, precision = 3)
+    private Integer attemptCount = Integer.valueOf(0);
+
+    @Column(name = "next_attempt_at")
+    private LocalDateTime nextAttemptAt;
+
+    @Column(name = "failure_reason", length = 1000)
+    private String failureReason;
+
+    @Column(name = "sent_at")
+    private LocalDateTime sentAt;
+
+    /** 아직 DB 에 없는 줄인가. DB 에서 읽은 줄은 false. */
+    @Transient
+    private boolean fresh;
+
+    @Override
+    public ExpMailDeliveryKey getId() {
+        return new ExpMailDeliveryKey(scheduleNumber, employeeNumber);
+    }
+
+    @Override
+    public boolean isNew() {
+        return fresh;
+    }
+}

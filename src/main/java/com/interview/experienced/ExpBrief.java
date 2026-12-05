@@ -14,13 +14,13 @@ import java.util.Set;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.briefing.Briefing;
 import com.interview.common.json.Json;
 
 /**
  * 경력 지원자의 사전 리포트(화면의 모양).
  * - 이력(history)은 가져온 줄에서 그대로 만든다(학력, 근무경력, 연구경력, 활동, 첨부파일).
  * - 한 줄 요약(headline) · 주요 내용(points) · 확인할 점(checks)은 AI 가 만든 요약(브리핑의 headline · keyPoints · checkPoints)에서 온다.
+ *   (새 표 `experienced_pre_interview_report` 의 내용. 2026-12-05)
  *   아직 만들지 않았으면 headline 은 가져온 줄로 만들고(최종 학력 · 대표 경력) points 와 checks 는 비운다.
  * - excluded 는 저장하지 않은 블라인드 항목의 이름이다.
  */
@@ -50,8 +50,8 @@ final class ExpBrief {
         return column;
     }
 
-    /** briefing: 그 지원자의 면접들 가운데 요약이 있는 브리핑(없으면 null). failedDocs: 추출에 실패한 첨부파일의 순번. 지원자가 없으면 null. */
-    static ObjectNode of(ExpStore.Snapshot data, String applicantId, Briefing briefing, Set<Integer> failedDocs) {
+    /** content: 지금 쓰는 사전 리포트의 내용(요약과 excluded. 없으면 null). failedDocs: 추출에 실패한 첨부파일의 순번. 지원자가 없으면 null. */
+    static ObjectNode of(ExpStore.Snapshot data, String applicantId, JsonNode content, Set<Integer> failedDocs) {
         ObjectNode a = data.applicant(applicantId);
         if (a == null) {
             return null;
@@ -69,7 +69,7 @@ final class ExpBrief {
         }
         List<ObjectNode> works = data.of(ExpKinds.WORK, applicantId);
         ObjectNode main = ExpViews.mainCareer(works);
-        JsonNode summary = briefing == null ? null : briefing.getSummary();
+        JsonNode summary = content;
         boolean made = summary != null && summary.isObject();
 
         ObjectNode out = Json.object();
@@ -116,8 +116,10 @@ final class ExpBrief {
         }
         // 빠진 항목: 받았지만 저장하지 않은 블라인드 항목 + AI 가 글에서 걸러 낸 항목
         Set<String> excluded = new LinkedHashSet<String>(ExpCandidates.blinded(data));
-        if (briefing != null && briefing.getExcluded() != null) {
-            excluded.addAll(briefing.getExcluded());
+        if (made) {
+            for (JsonNode x : summary.path("excluded")) {
+                excluded.add(x.asText(""));
+            }
         }
         ArrayNode ex = out.putArray("excluded");
         List<String> seen = new ArrayList<String>();

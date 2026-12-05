@@ -10,6 +10,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.agentconfig.AuditedRow;
 
 import lombok.RequiredArgsConstructor;
 
@@ -36,7 +37,7 @@ public class ExperiencedSeed implements ApplicationRunner {
             return;
         }
         // 견본은 오늘 · 지난 면접에도 볼 질문이 있게, 잠긴 것까지 만든다
-        ObjectNode view = syncService.sync("견본", true);
+        ObjectNode view = syncService.sync(AuditedRow.SYSTEM, "견본", true);
         log.info("경력 견본을 가져왔습니다. 지원자 {}명.", Integer.valueOf(view.path("applicantCount").asInt()));
     }
 }

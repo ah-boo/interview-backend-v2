@@ -20,18 +20,29 @@
 |---|---|---|---|---|---|
 | 1 | `RECRUITMENT_HALF` | 채용 시즌 반기 | `new_grad_recruitment.recruitment_half` | N | **(결정)** 2026-12-04 |
 | 2 | `RECRUITMENT_STATUS` | 채용 시즌 상태 | `new_grad_recruitment.status` | Y | **(결정)** 2026-12-04 |
-| 3 | `APPLICANT_TYPE` | 유형 | `new_grad_applicant.applicant_type` · `agent.applicant_type` | Y | **(결정)** 2026-12-04. 신입 · 경력을 한 그룹으로 합치고 유형 표를 두지 않는다(같은 날 사용자 "그렇게 확정하자") |
+| 3 | `APPLICANT_TYPE` | 유형 | `new_grad_applicant.applicant_type` · `agent.applicant_type` · `experienced_applicant.applicant_type` | Y | **(결정)** 2026-12-04. 신입 · 경력을 한 그룹으로 합치고 유형 표를 두지 않는다(같은 날 사용자 "그렇게 확정하자") |
 | 4 | `NEW_GRAD_APPLICANT_TYPE_RULE` | 신입 유형 판정 | (칸 없음. 기본사항을 올릴 때 서버가 읽는다) | Y | **(권장)** `new-grad-db.md` 2절 4번 |
 | 5 | `NEW_GRAD_INTERVIEW_KIND` | 신입 면접 종류 | 평가위원조 · 지원자 일정 · 면접위원 일정 · 질문 묶음의 `interview_kind_code` | Y | **(결정)** 2026-12-04 |
-| 6 | `REPORT_GENERATION_STATUS` | 사전 리포트 상태 | `new_grad_pre_interview_report.generation_status` | Y | **(권장)** `new-grad-generation-db.md` 2.1 |
-| 7 | `QUESTION_RESULT` | 질문 생성 결과 | `new_grad_question_set.generation_result` | Y | **(결정)** 2026-12-04. 목업 코드 관리와 같은 그룹 코드 |
-| 8 | `GENERATION_CAUSE` | 만든 까닭 | 두 표의 `creation_cause` · `needs_regeneration_cause` | Y | **(권장)** 같은 곳 2.2 |
-| 9 | `JUDGMENT_RESULT` | 판단 결과 | `new_grad_question_type_judgment.judgment_result` | Y | **(권장)** 같은 곳 3.4 |
+| 6 | `REPORT_GENERATION_STATUS` | 사전 리포트 상태 | `new_grad_pre_interview_report.generation_status` · 경력 `experienced_pre_interview_report.generation_status` | Y | **(권장)** `new-grad-generation-db.md` 2.1 |
+| 7 | `QUESTION_RESULT` | 질문 생성 결과 | `new_grad_question_set.generation_result` · 경력 `experienced_question_set.generation_result` | Y | **(결정)** 2026-12-04. 목업 코드 관리와 같은 그룹 코드 |
+| 8 | `GENERATION_CAUSE` | 만든 까닭 | 신입 두 표의 `creation_cause` · `needs_regeneration_cause`, 경력 두 표의 `creation_cause` | Y | **(권장)** 같은 곳 2.2 |
+| 9 | `JUDGMENT_RESULT` | 판단 결과 | `new_grad_question_type_judgment.judgment_result` · 경력 `experienced_question_type_judgment.judgment_result` | Y | **(권장)** 같은 곳 3.4 |
 | 10 | `QUESTION_LENGTH` | 질문 길이 | `persona.question_length` | Y | **(권장)** `persona-db.md` 2절 8번 |
-| 11 | `QUESTION_TARGET` | 질문 대상 | `new_grad_question_type_judgment.target_kind` (질문 유형 표를 다시 정하면 그 표의 칸도) | Y | **(결정)** 2026-12-04. 목업 코드 관리와 같은 그룹 |
+| 11 | `QUESTION_TARGET` | 질문 대상 | `new_grad_question_type_judgment.target_kind` · `question_type.target_kind` · 경력 `experienced_question_type_judgment.target_kind` (질문 유형 표를 다시 정하면 그 표의 칸도) | Y | **(결정)** 2026-12-04. 목업 코드 관리와 같은 그룹 |
 | 12 | `BADGE_COLOR` | 배지 색 | `persona.badge_tone` | N | **(결정)** 2026-12-04 사용자 "배지색을 코드값으로 관리하고 선택하는 화면을 만들자" |
 | 13 | `TRACK` | 구분 | `agent.track` | Y | **(권장)** `agent-db.md` |
 | 14 | `RULE_UNSURE` | 애매할 때 | `question_type.unsure_action` | Y | **(권장)** `agent-db.md`. 목업 코드 관리와 같은 그룹 코드 |
+| 15 | `ATTACHMENT_STATUS` | 첨부파일 상태 | `experienced_applicant_attachment.extraction_status` | Y | **(권장)** 2026-12-05 경력 설계(`experienced-db.md`). 사용자 "옮기자" |
+| 16 | `EXTRACTION_METHOD` | 추출 방법 | `experienced_applicant_attachment.extraction_method` | Y | **(권장)** 2026-12-05 경력 설계(`experienced-db.md`). 사용자 "옮기자" |
+| 17 | `FILE_KIND` | 원본 형식 | `experienced_applicant_attachment.file_kind` | Y | **(권장)** 2026-12-05 경력 설계(`experienced-db.md`). 사용자 "옮기자" |
+| 18 | `ATTACHMENT_USAGE` | 첨부파일을 쓴 결과 | `experienced_pre_interview_report_attachment.usage_status` | Y | **(권장)** 2026-12-05 경력 설계(`experienced-db.md`). 사용자 "옮기자" |
+| 19 | `IMPORT_STATUS` | 불러오기 결과 | `experienced_applicant_import.import_status` | Y | **(권장)** 2026-12-05 경력 설계(`experienced-db.md`). 사용자 "옮기자" |
+| 20 | `IMPORT_RESULT` | 지원자별 불러오기 결과 | `experienced_applicant_import_result.result_code` | Y | **(권장)** 2026-12-05 경력 설계(`experienced-db.md`). 사용자 "옮기자" |
+| 21 | `SCHEDULE_MATCH` | 일정 맞춤 결과 | `experienced_interview_schedule.match_status` | Y | **(권장)** 2026-12-05 경력 설계(`experienced-db.md`). 사용자 "옮기자" |
+| 22 | `SESSION_STATUS` | 면접 방 상태 | `experienced_interview_session.session_status` | Y | **(권장)** 2026-12-05 경력 설계(`experienced-db.md`). 사용자 "옮기자" |
+| 23 | `SPEAKER` | 말한 사람 | `experienced_interview_utterance.speaker` | Y | **(권장)** 2026-12-05 경력 설계(`experienced-db.md`). 사용자 "옮기자" |
+| 24 | `JOB_STATUS` | 자동 작업 상태 | `experienced_interview_report.report_status` · `experienced_mail_delivery.delivery_status` | Y | **(권장)** 2026-12-05 경력 설계(`experienced-db.md`). 사용자 "옮기자" |
+| 25 | `REPORT_SKIP_REASON` | 리포트를 만들지 않은 까닭 | `experienced_interview_report.skip_reason` | Y | **(권장)** 2026-12-05 경력 설계(`experienced-db.md`). 사용자 "옮기자" |
 
 ## 2. 그룹별 코드
 
@@ -82,6 +93,7 @@
 
 - 신입 지원자 표 · 에이전트 표의 `applicant_type` 에 코드를 저장한다. 두 표 모두 `CHECK` 를 두지 않고 이 코드 그룹으로만 관리한다(2026-12-05 사용자 "코드로 관리하자". 유형을 늘릴 때 코드만 더하면 되게). 서버가 넣을 때 코드 그룹에 있는지, 구분이 추가 내용 1과 맞는지(신입 지원자 표는 `NEW_GRAD`) 확인한다. 칸 길이는 둘 다 30자(코드 최대 길이).
 - 처음 이름은 `NEW_GRAD_APPLICANT_TYPE`(신입 셋)이었다. 에이전트를 다시 정하며(2026-12-04) 유형 표(`../20261201/` 3.15)를 두지 않고 이 그룹으로 합쳤다(2026-12-04 사용자 "그렇게 확정하자", `agent-db.md` 4절 1번). 유형을 더하거나 고치는 화면이 목업에 없고, 유형마다 딸린 설정은 모두 에이전트에 붙어 있어서다.
+- 경력 지원자 표의 `applicant_type` 은 불러올 때 서버가 학력 · 근무경력으로 정한다(`experienced-db.md` 2절 3번, 2026-12-05 사용자). 맞는 유형이 없으면 NULL.
 - 추가 내용 1 = 구분 코드(2.13). 코드 그룹 설명에 "추가 내용 1 = 구분"이라고 적는다. 경력 코드 글자(`PHD` 등)는 **(임시)** 다.
 
 ### 2.4 `NEW_GRAD_APPLICANT_TYPE_RULE` — 신입 유형 판정 (권장)
@@ -148,8 +160,10 @@
 | 1 | `FIRST` | 처음 |
 | 2 | `APPLICANT_INFO_CHANGED` | 지원자 정보가 바뀜 |
 | 3 | `MANUAL` | 다시 만들기를 누름 |
+| 4 | `ATTACHMENT_CHANGED` | 첨부파일이 바뀜 |
 
-- 경력의 `ATTACHMENT_CHANGED`(첨부파일이 바뀜)는 경력 DB를 다시 정할 때 더한다.
+- 신입은 `FIRST` · `APPLICANT_INFO_CHANGED` · `MANUAL`, 경력은 `FIRST` · `ATTACHMENT_CHANGED` · `MANUAL` 을 쓴다(각 표의 `CHECK`).
+- 경력 사전 리포트 · 질문 묶음의 만든 까닭은 `FIRST` · `ATTACHMENT_CHANGED`(다시 추출해 첨부파일이 바뀜, 자동으로 다시 만듦) · `MANUAL` 셋이다(`experienced-db.md` 2절 9번, 2026-12-05).
 - 질문 묶음의 만든 쪽(`DEFAULT` · `INTERVIEWER`)과 범위(`ALL` · `SELECTED`)는 화면에 이름으로 내지 않는 내부 값이라 코드 그룹에 두지 않고 `CHECK` 만 둔다 **(임시)**.
 
 ### 2.9 `JUDGMENT_RESULT` — 판단 결과 (권장)
@@ -225,10 +239,124 @@
 
 - 질문 유형 표의 `unsure_action` 에 저장한다. 대상 조건 판단이 "판단 불가"일 때 서버가 이 값을 보고 질문을 만들지 정하므로 `CHECK (unsure_action IN ('SKIP', 'ASK'))` 도 둔다. 그룹 코드는 목업 코드 관리(`mocks/codes.js`)와 같다.
 
+### 2.15 `ATTACHMENT_STATUS` — 첨부파일 상태 (권장)
+
+| 순서 | 코드 | 이름 | 뜻 |
+|---|---|---|---|
+| 1 | `WAITING` | 받기 전 | 목록은 받았고 파일은 아직 |
+| 2 | `DOWNLOAD_FAILED` | 받기 실패 | API로 파일을 받지 못함 |
+| 3 | `RUNNING` | 추출 중 | 파일을 받아 글자를 뽑는 중 |
+| 4 | `OK` | 정상 | |
+| 5 | `LOW` | 글자 적음 | 뽑힌 글자가 너무 적음 |
+| 6 | `FAILED` | 실패 | 추출 실패 |
+
+- 받기 전 → 추출 중 → 정상 · 글자 적음 · 실패, 받지 못하면 받기 실패. 다시 추출하면 받기 실패는 받기부터, 나머지는 추출 중으로 간다(`experienced-db.md` 2절 5번).
+
+### 2.16 `EXTRACTION_METHOD` — 추출 방법 (권장)
+
+| 순서 | 코드 | 이름 |
+|---|---|---|
+| 1 | `TEXT` | 텍스트 추출 |
+| 2 | `OCR` | OCR |
+
+- 워드 · PPT · PDF는 텍스트 추출, 이미지 · 스캔한 PDF는 OCR(2026-11-27 사용자 결정).
+
+### 2.17 `FILE_KIND` — 원본 형식 (권장)
+
+| 순서 | 코드 | 이름 |
+|---|---|---|
+| 1 | `WORD` | 워드 |
+| 2 | `PPT` | PPT |
+| 3 | `PDF` | PDF |
+| 4 | `IMAGE` | 이미지 |
+| 5 | `OTHER` | 기타 |
+
+- 파일명의 확장자로 서버가 정한다. 확장자와 형식의 짝은 서버 코드에 둔다 **(권장)**.
+
+### 2.18 `ATTACHMENT_USAGE` — 첨부파일을 쓴 결과 (권장)
+
+| 순서 | 코드 | 이름 |
+|---|---|---|
+| 1 | `USED` | 썼음 |
+| 2 | `FAILED` | 추출 실패라 뺌 |
+| 3 | `LOW` | 글자 적음이라 뺌 |
+| 4 | `DOWNLOAD_FAILED` | 받지 못해 뺌 |
+
+### 2.19 `IMPORT_STATUS` — 불러오기 결과 (권장)
+
+| 순서 | 코드 | 이름 |
+|---|---|---|
+| 1 | `RUNNING` | 불러오는 중 |
+| 2 | `SUCCEEDED` | 성공 |
+| 3 | `FAILED` | 실패 |
+
+### 2.20 `IMPORT_RESULT` — 지원자별 불러오기 결과 (권장)
+
+| 순서 | 코드 | 이름 |
+|---|---|---|
+| 1 | `NEW` | 새로 받음 |
+| 2 | `EXISTS` | 이미 있어 건너뜀 |
+
+- 2026-12-05 사용자 결정 "새 지원자만 받음"(`experienced-db.md` 2절 2번).
+
+### 2.21 `SCHEDULE_MATCH` — 일정 맞춤 결과 (권장)
+
+| 순서 | 코드 | 이름 |
+|---|---|---|
+| 1 | `MATCHED` | 맞춤 |
+| 2 | `DUPLICATE` | 같은 일정이 두 번 옴 |
+| 3 | `UNKNOWN_KIND` | 모르는 면접 종류 |
+| 4 | `NO_TYPE` | 유형을 정하지 못한 지원자 |
+| 5 | `NO_APPLICANT` | 기본사항에 없는 지원자 |
+
+- 맞춤이 아닌 넷은 불러오기 결과에 알린다(`experienced-db.md` 2절 6번).
+
+### 2.22 `SESSION_STATUS` — 면접 방 상태 (권장)
+
+| 순서 | 코드 | 이름 |
+|---|---|---|
+| 1 | `CREATED` | 시작 전 |
+| 2 | `LIVE` | 진행 중 |
+| 3 | `ENDED` | 끝남 |
+
+### 2.23 `SPEAKER` — 말한 사람 (권장)
+
+| 순서 | 코드 | 이름 |
+|---|---|---|
+| 1 | `INTERVIEWER` | 면접위원 |
+| 2 | `CANDIDATE` | 지원자 |
+| 3 | `UNKNOWN` | 미확인 |
+
+- 말한 사람을 알아낸 방법(`speaker_method`)은 화면에 이름으로 나오지 않아 코드로 두지 않는다(아래 "코드로 두지 않는 값").
+
+### 2.24 `JOB_STATUS` — 자동 작업 상태 (권장)
+
+| 순서 | 코드 | 이름 |
+|---|---|---|
+| 1 | `PENDING` | 대기 |
+| 2 | `RUNNING` | 하는 중 |
+| 3 | `RETRY` | 다시 시도 기다림 |
+| 4 | `SUCCEEDED` | 됨 |
+| 5 | `FAILED` | 실패 |
+| 6 | `SKIPPED` | 하지 않음 |
+
+- AI 리포트 · 메일 발송이 함께 쓴다. 목업의 이름(대기 · 만들지 않음 등)과 맞춘다.
+
+### 2.25 `REPORT_SKIP_REASON` — 리포트를 만들지 않은 까닭 (권장)
+
+| 순서 | 코드 | 이름 |
+|---|---|---|
+| 1 | `NO_AGENT` | 맞는 에이전트 없음 |
+| 2 | `AGENT_OFF` | 에이전트 사용 안 함 |
+| 3 | `LIVE_OFF` | 면접 AI 사용 안 함 |
+
 ### 코드로 두지 않는 값
 
 - 질문 묶음의 만든 쪽(`creator_kind`) · 만든 범위(`regeneration_scope`): 화면에 이름으로 보이지 않는 내부 값이라 `CHECK` 만 둔다(2026-12-04 점검). 페르소나 배지 색은 2.12로 코드가 되었다.
 - 지원자 파일의 학력구분 · 병역구분 같은 값: 채용 시스템이 정한 글자를 그대로 저장한다. 우리가 값을 정하지 않는다.
+- 경력에서 화면에 이름으로 나오지 않는 내부 값: 추천 출처(`origin_kind`), 채택 방법(`adoption_method`), 말한 사람을 알아낸 방법(`speaker_method`), 경력 질문 묶음의 만든 쪽 · 범위. `CHECK` 만 둔다(2026-12-05).
+- 경력 뷰에서 받는 글자(발굴경로 · 문서유형 · 활동구분 · 어학/자격 구분): 화면에 보이기만 하므로 받은 글자 그대로 둔다(2026-12-05).
+- 숫자 설정(경력 최종 면접 뒤 숨기기 30일, 다시 시도 3번 · 5분 · 멈춤 30분): 값 목록이 아니라 서버 설정에 둔다 **(임시)**.
 
 - 신입 면접 시각(`new_grad_applicant_schedule.time_slot`): 파일의 글자 "오전" · "오후"를 그대로 저장한다(2026-12-04 사용자 결정). `CHECK (time_slot IS NULL OR time_slot IN ('오전', '오후'))`.
 
@@ -238,3 +366,5 @@
 2. 준비 중에서 바로 마감할 수 있는지.
 3. 신입 유형 판정을 코드 그룹으로 둘지(2.4).
 4. ~~신입 유형을 코드(2.3)와 유형 표(`../20261201/` 3.15) 가운데 어디에 둘지~~ **정함(2026-12-04 사용자 "그렇게 확정하자")**: 신입 · 경력 유형 일곱을 코드 그룹 `APPLICANT_TYPE` 하나로 합치고 유형 표를 두지 않는다. 그래서 면접 종류 · 에이전트 표가 유형 표의 번호 대신 유형 코드 글자를 가리킨다(외래 키 대신 서버가 검사. 신입 지원자 표 · 에이전트 표의 `CHECK` 는 2026-12-05에 뺐다). 남은 것: 경력 유형 코드 글자(임시).
+5. 경력 학력의 "구분"(학사 · 석사 · 박사) · "졸업여부"(졸업)는 유형 판정에 쓴다(`experienced-db.md` 2절 3번). 뷰가 주는 글자를 받아 본 뒤, 원본 글자 → 학위로 바꾸는 표를 코드 그룹으로 둘지 정한다.
+6. 2.15 ~ 2.25(경력 설계에서 생긴 그룹 열하나)의 그룹 코드 · 코드 · 이름 **(임시)**. 2026-12-05 사용자 "옮기자"로 목록에 올렸다.

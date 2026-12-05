@@ -6,9 +6,9 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface ExpQuestionSetRepository extends JpaRepository<ExpQuestionSet, Long> {
+public interface ExpLegacyQuestionSetRepository extends JpaRepository<ExpLegacyQuestionSet, Long> {
 
-    Optional<ExpQuestionSet> findByInterviewId(Long interviewId);
+    Optional<ExpLegacyQuestionSet> findByInterviewId(Long interviewId);
 
-    List<ExpQuestionSet> findByInterviewIdIn(Collection<Long> interviewIds);
+    List<ExpLegacyQuestionSet> findByInterviewIdIn(Collection<Long> interviewIds);
 }

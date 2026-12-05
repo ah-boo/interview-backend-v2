@@ -7,7 +7,6 @@ import static com.interview.experienced.ExpStore.ym;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -87,7 +86,7 @@ class ExpCandidates {
         return map;
     }
 
-    /** 지원자 기본의 지원자 전부를 면접자로 맞춘다. skip 에 든 지원자(면접일이 지난 지원자)는 건드리지 않는다. */
+    /** 지원자 기본의 지원자 전부를 면접자로 맞춘다. skip 에 든 지원자(이미 있어 다시 받지 않은 지원자)는 면접자가 있으면 건드리지 않는다. */
     Map<String, Candidate> sync(ExpStore.Snapshot data, Set<String> skip) {
         List<ObjectNode> applicants = data.rows(ExpKinds.APPLICANT);
         if (applicants.isEmpty()) {
@@ -116,7 +115,7 @@ class ExpCandidates {
             c.setTrack(Track.EXPERIENCED);
             c.setJobCode(dept.isEmpty() ? "EXPERIENCED" : cut(dept, 30));
             c.setJobTitle(s(row, "apply_dept_name").isEmpty() ? null : cut(s(row, "apply_dept_name"), 200));
-            // 기존 면접자 유형(ApplicantType)에 없는 경력 유형 코드(예: CAREER_PHD)는 null 로 남는다. 유형 코드는 가져온 줄의 career_type 을 쓴다
+            // 기존 면접자 유형(ApplicantType)에 없는 경력 유형 코드(예: CAREER_PHD)는 null 로 남는다. 유형 코드는 불러올 때 서버가 정한 것이다(줄의 career_type)
             c.setApplicantType(ApplicantType.parse(s(row, "career_type")));
             c.setProfile(profile(data, row));
             c.setBlindedFields(new ArrayList<String>(blinded));
@@ -129,14 +128,7 @@ class ExpCandidates {
 
     /** 받았지만 저장하지 않은 블라인드 항목의 이름(겹치지 않게). */
     static List<String> blinded(ExpStore.Snapshot data) {
-        Set<String> all = new LinkedHashSet<String>();
-        for (String[] t : ExpKinds.TABLES) {
-            ExpTable table = data.table(t[0]);
-            if (table != null && table.getBlindedFields() != null) {
-                all.addAll(table.getBlindedFields());
-            }
-        }
-        return new ArrayList<String>(all);
+        return new ArrayList<String>(data.blinded());
     }
 
     /** 가져온 줄로 만든 프로필(Agent 로 가는 값). 이름 · 지원자 ID는 넣지 않는다. */

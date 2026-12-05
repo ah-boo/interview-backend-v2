@@ -1,0 +1,60 @@
+package com.interview.experienced;
+
+import static com.interview.experienced.ExpStore.s;
+
+import java.util.List;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+/**
+ * 경력 지원자의 유형 판정(`docs/db-v2/20261204/experienced-db.md` 2절 3번. 2026-12-05 결정).
+ * 불러올 때 서버가 학력 · 근무경력으로 정한다. 채용 시스템의 경력유형은 받지 않는다. 처음 받을 때 한 번 정한다.
+ *
+ * <pre>
+ * CAREER_PHD(기업경력+박사)    박사 졸업 있음              근무경력 있음
+ * CAREER_MASTER(기업경력+석사) 박사 졸업 없음, 석사 졸업 있음 근무경력 있음
+ * CAREER(기업경력)            박사 · 석사 졸업 없음        근무경력 있음
+ * PHD(신입박사)               박사 졸업 있음              근무경력 없음
+ * (유형 없음)                 박사 졸업 없음              근무경력 없음
+ * </pre>
+ * - 학위는 그 구분의 줄이 있고 졸업여부가 "졸업"이어야 인정한다(수료 · 재학 · 중퇴는 인정하지 않는다).
+ * - 석박사통합(구분이 "석박사통합"이거나 석박사통합이 Y)은 박사로 본다.
+ * - 근무경력은 줄이 하나라도 있으면 있음이다(재직 중 포함). 연구경력은 근무경력이 아니다.
+ * - "구분" · "졸업여부"에 실제로 오는 글자는 뷰를 받은 뒤에 맞춘다(임시).
+ */
+final class ExpTypes {
+
+    static final String CAREER_PHD = "CAREER_PHD";
+    static final String CAREER_MASTER = "CAREER_MASTER";
+    static final String CAREER = "CAREER";
+    static final String PHD = "PHD";
+
+    private static final String GRADUATED = "졸업";
+
+    private ExpTypes() {
+    }
+
+    /** 학력 줄(edu_level, is_integrated_phd, graduation_status)과 근무경력 줄로 유형 코드를 정한다. 맞는 유형이 없으면 null. */
+    static String decide(List<ObjectNode> educations, List<ObjectNode> works) {
+        boolean phd = false;
+        boolean master = false;
+        if (educations != null) {
+            for (ObjectNode e : educations) {
+                if (!GRADUATED.equals(s(e, "graduation_status"))) {
+                    continue;
+                }
+                String level = s(e, "edu_level").replaceAll("\\s+", "");
+                if ("박사".equals(level) || "석박사통합".equals(level) || "Y".equalsIgnoreCase(s(e, "is_integrated_phd"))) {
+                    phd = true;
+                } else if ("석사".equals(level)) {
+                    master = true;
+                }
+            }
+        }
+        boolean worked = works != null && !works.isEmpty();
+        if (worked) {
+            return phd ? CAREER_PHD : master ? CAREER_MASTER : CAREER;
+        }
+        return phd ? PHD : null;
+    }
+}

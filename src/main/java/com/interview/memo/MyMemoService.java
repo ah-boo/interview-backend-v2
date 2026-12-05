@@ -22,6 +22,7 @@ public class MyMemoService {
     private final MyMemoRepository memoRepository;
     private final InterviewAccess interviewAccess;
     private final MemoProperties props;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     @Transactional(readOnly = true)
     public MyMemoDto get(Long interviewId, CurrentUser user) {
@@ -46,7 +47,21 @@ public class MyMemoService {
         }
         memo.setMemo(text.isEmpty() ? null : text);
         memo.setSavedAt(Times.now());
-        return MyMemoDto.from(memoRepository.save(memo));
+        MyMemo saved = memoRepository.save(memo);
+        events.publishEvent(new MyMemoSavedEvent(interviewId, user.getId()));
+        return MyMemoDto.from(saved);
+    }
+
+    /** 그 면접에 그 사용자가 적은 메모. 없으면 null. 권한을 보지 않는다(다른 기능이 서버 안에서 읽을 때 쓴다). */
+    @Transactional(readOnly = true)
+    public MyMemo find(Long interviewId, Long userId) {
+        return memoRepository.findByInterviewIdAndUserId(interviewId, userId).orElse(null);
+    }
+
+    /** 그 면접의 메모 모두. 권한을 보지 않는다(다른 기능이 서버 안에서 옮겨 적을 때 쓴다). */
+    @Transactional(readOnly = true)
+    public java.util.List<MyMemo> listOf(Long interviewId) {
+        return memoRepository.findByInterviewId(interviewId);
     }
 
     private void requireMine(Long interviewId, CurrentUser user) {

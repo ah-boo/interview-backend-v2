@@ -99,12 +99,15 @@ class ExperiencedMyApiTest extends ApiTestSupport {
                 "{\"personaId\":" + persona.get("id") + ",\"reasons\":[\"GO_DEEPER\",\"NOPE\"],\"note\":\"프로젝트를 더 깊게\"}").expect(200).json;
         assertThat(made.get("regen").get("round").asInt()).isEqualTo(1);
         assertThat(made.get("regen").get("personaName").asText()).isEqualTo(persona.get("name").asText());
-        assertThat(made.get("regen").get("reasons").size()).as("모르는 이유 코드는 버린다").isEqualTo(1);
-        assertThat(made.get("regen").get("note").asText()).isEqualTo("프로젝트를 더 깊게");
+        // 이유 · 메모는 받기만 하고 두지 않는다(새 표에 칸이 없다. 신입과 같다)
+        assertThat(made.get("regen").get("reasons").size()).isZero();
+        assertThat(made.get("regen").get("note").asText()).isEmpty();
+        assertThat(made.get("defaultRenewed").asBoolean()).isFalse();
         assertThat(made.get("myPersona").get("id").asText()).isEqualTo(persona.get("id").asText());
         assertThat(made.get("questions").size()).isGreaterThan(0);
         assertThat(made.get("questions").get(0).get("text").asText()).startsWith("[" + persona.get("name").asText() + "]");
-        assertThat(made.get("questions").get(0).get("id").asText()).contains("-r1-");
+        // 내가 다시 만든 질문은 새 표의 내 묶음이다(질문 번호는 글자)
+        assertThat(made.get("questions").get(0).get("id").asText()).matches("EQI[0-9]{16}");
         JsonNode others = apiGet(second, BASE + "/interviews/" + interviewId).expect(200).json;
         assertThat(others.get("regen").isNull()).as("다른 면접위원에게는 처음 질문이 그대로").isTrue();
         assertThat(others.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
@@ -112,7 +115,8 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         // 관리자 화면의 처음 질문과 면접 방의 질문 목록도 그대로
         JsonNode adminSet = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
         assertThat(adminSet.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
-        assertThat(apiGet(first, "/api/v1/interviews/" + interviewId + "/questions").expect(200).text).doesNotContain("-r1-");
+        assertThat(apiGet(first, "/api/v1/interviews/" + interviewId + "/questions").expect(200).text)
+                .doesNotContain("[" + persona.get("name").asText() + "]");
         JsonNode again = api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate", "{}").expect(200).json;
         assertThat(again.get("regen").get("round").asInt()).isEqualTo(2);
         assertThat(again.get("regen").get("personaId").isNull()).isTrue();

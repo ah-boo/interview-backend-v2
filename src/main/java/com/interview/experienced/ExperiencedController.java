@@ -37,7 +37,7 @@ public class ExperiencedController {
 
     @PostMapping("/applicant-sync")
     public ObjectNode runApplicantSync(@AuthenticationPrincipal CurrentUser user) {
-        return syncService.sync(user.getName());
+        return syncService.sync(user.getEmployeeNo(), user.getName());
     }
 
     @GetMapping("/applicants")

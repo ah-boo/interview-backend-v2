@@ -45,6 +45,7 @@ public class RoomService {
     private final LiveProperties liveProps;
     private final RoomProperties roomProps;
     private final UserService userService;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     /** 방 만들기. 이미 있으면 그 방을 돌려준다. */
     @Transactional
@@ -60,6 +61,7 @@ public class RoomService {
             room.setStatus(RoomStatus.CREATED);
             room.setCreatedAt(Times.now());
             roomRepository.save(room);
+            events.publishEvent(new RoomChangedEvent(interviewId));
         }
         return toDto(room);
     }
@@ -98,6 +100,7 @@ public class RoomService {
         // 위의 update 가 영속성 컨텍스트를 비우므로 방과 면접을 다시 읽는다.
         room = requireRoom(roomId);
         interviewAccess.requireExisting(room.getInterviewId()).setStatus(InterviewStatus.IN_PROGRESS);
+        events.publishEvent(new RoomChangedEvent(room.getInterviewId()));
         return toDto(room);
     }
 
@@ -127,6 +130,7 @@ public class RoomService {
         room = requireRoom(roomId);
         interview = interviewAccess.requireExisting(room.getInterviewId());
         interview.setStatus(InterviewStatus.EVALUATING);
+        events.publishEvent(new RoomChangedEvent(interview.getId()));
         // 면접 중에 이미 모두 평가를 제출했다면 바로 DONE 이 된다.
         evaluationService.completeIfAllSubmitted(interview.getId());
 
@@ -182,6 +186,8 @@ public class RoomService {
                 .orElseThrow(() -> ApiException.notFound("FOLLOW_UP_NOT_FOUND", "꼬리질문 후보를 찾을 수 없습니다."));
         Room room = requireRoom(followUp.getRoomId());
         interviewAccess.requireWritable(room.getInterviewId(), user);
+        // 누가 채택했는지는 듣는 쪽이 남긴다(이 요청이 저장된 뒤에)
+        events.publishEvent(new FollowUpUsedEvent(room.getInterviewId(), followUpId, user.getId()));
         Question adopted = adoptedQuestion(room.getInterviewId(), followUp);
         if (adopted != null) {
             return adopted;
@@ -275,6 +281,12 @@ public class RoomService {
             out.addAll(roomRepository.findByInterviewIdIn(chunk));
         }
         return out;
+    }
+
+    /** 그 방의 꼬리 질문 후보(넣은 순서). 권한을 보지 않는다(다른 기능이 서버 안에서 읽을 때 쓴다). */
+    @Transactional(readOnly = true)
+    public List<FollowUp> followUpsOf(Long roomId) {
+        return followUpRepository.findByRoomIdOrderByIdAsc(roomId);
     }
 
     public Room requireRoom(Long roomId) {

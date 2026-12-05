@@ -23,6 +23,7 @@ public class TranscriptService {
     private final RoomRepository roomRepository;
     private final UtteranceRepository utteranceRepository;
     private final QuestionService questionService;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     /**
      * 실시간 확정 전사 저장. (roomId, seq)가 같으면 덮어쓴다.
@@ -75,6 +76,7 @@ public class TranscriptService {
             utteranceRepository.save(u);
             questionService.markAsked(room.getInterviewId(), in.getMatchedQuestionId(), in.getSeq());
         }
+        events.publishEvent(new RoomChangedEvent(room.getInterviewId()));
         return items.size();
     }
 

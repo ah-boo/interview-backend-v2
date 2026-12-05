@@ -176,6 +176,8 @@ class ExpSchedule {
         o.put("interviewTypeName", kindName(row.agent, s(src, "interview_type")));
         // 면접 종류 코드와 맞는 면접 종류가 없는 일정(코드가 없거나 한 번도 쓰지 않은 면접 종류)
         o.put("kindMissing", row.agent == null || (!row.agent.isEnabled() && !row.agent.isEverUsed()));
+        // 맞춘 결과(저장한 값): MATCHED · DUPLICATE · UNKNOWN_KIND · NO_TYPE · NO_APPLICANT
+        o.put("matchStatus", s(src, "match_status"));
         o.put("date", s(src, "interview_date"));
         o.put("startTime", s(src, "start_time"));
         o.put("endTime", s(src, "end_time"));

@@ -1,0 +1,75 @@
+package com.interview.experienced;
+
+import javax.persistence.Column;
+import javax.persistence.Entity;
+import javax.persistence.GeneratedValue;
+import javax.persistence.Id;
+import javax.persistence.Index;
+import javax.persistence.Table;
+import javax.persistence.UniqueConstraint;
+
+import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.Parameter;
+
+import com.interview.agentconfig.AuditedRow;
+import com.interview.common.DatedIdGenerator;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+
+/**
+ * 면접 방에서 받아 적은 말 한 토막. 새 DB 구상의 표 `experienced_interview_utterance`(`docs/db-v2/20261204/experienced-db.md` 3.19절. 2026-12-05).
+ * 보관 기간을 두지 않고 남긴다. 공통 면접 방의 전사(IV_UTTERANCE)를 방이 끝날 때와 다시 받아 적은 전사가 올 때 옮겨 적는다.
+ * 방 안의 순번은 겹치지 않는다. 다시 받아 적어 순번이 줄면 남는 줄은 지움 표시한다.
+ */
+@Entity
+@Table(name = "experienced_interview_utterance", uniqueConstraints = @UniqueConstraint(name = "exp_interview_utterance_order_unique", columnNames = {
+        "interview_session_id", "sequence_number" }), indexes = @Index(name = "exp_interview_utterance_question_id_index", columnList = "question_id"))
+@Getter
+@Setter
+@NoArgsConstructor
+public class ExpInterviewUtterance extends AuditedRow {
+
+    @Id
+    @GeneratedValue(generator = "expInterviewUtteranceId")
+    @GenericGenerator(name = "expInterviewUtteranceId", strategy = DatedIdGenerator.STRATEGY, parameters = {
+            @Parameter(name = "sequence_name", value = "experienced_sequence"),
+            @Parameter(name = "increment_size", value = "1"),
+            @Parameter(name = DatedIdGenerator.PREFIX, value = "EUT") })
+    @Column(name = "utterance_id", length = 20)
+    private String id;
+
+    @Column(name = "interview_session_id", nullable = false, length = 20)
+    private String interviewSessionId;
+
+    /** 방 안의 순번(1부터) */
+    @Column(name = "sequence_number", nullable = false, precision = 10)
+    private Integer sequenceNumber;
+
+    /** INTERVIEWER · CANDIDATE · UNKNOWN */
+    @Column(name = "speaker", nullable = false, length = 20)
+    private String speaker;
+
+    /** MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL. 모르면 NULL */
+    @Column(name = "speaker_method", length = 20)
+    private String speakerMethod;
+
+    /** 받아 적은 그대로의 글(1000자까지. 넘는 부분은 자른다). 빈 글은 Oracle 에서 NULL 이라 비울 수 있게 둔다 */
+    @Column(name = "raw_text", length = 1000)
+    private String rawText;
+
+    @Column(name = "refined_text", length = 1000)
+    private String refinedText;
+
+    @Column(name = "start_offset_milliseconds", precision = 10)
+    private Long startOffsetMilliseconds;
+
+    @Column(name = "end_offset_milliseconds", precision = 10)
+    private Long endOffsetMilliseconds;
+
+    /** 어느 질문에 대한 말인가 → experienced_question.question_id. 모르면 NULL */
+    @Column(name = "question_id", length = 20)
+    private String questionId;
+}

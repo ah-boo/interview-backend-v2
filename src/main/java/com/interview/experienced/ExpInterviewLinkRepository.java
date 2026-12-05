@@ -15,6 +15,23 @@ public interface ExpInterviewLinkRepository extends JpaRepository<ExpInterviewLi
 
     Optional<ExpInterviewLink> findByInterviewId(Long interviewId);
 
+    /** 채용 시스템의 면접ID(면접 일정의 기본 키)로 찾는다. */
+    Optional<ExpInterviewLink> findBySourceInterviewId(String sourceInterviewId);
+
+    /** 면접 방이 있는데 새 표(`experienced_interview_session`)에 방이 없는 경력 면접의 id. 일정이 새 표에 있는 것만. */
+    @Query("select l.interviewId from ExpInterviewLink l where exists (select r.id from Room r where r.interviewId = l.interviewId)"
+            + " and exists (select s.scheduleNumber from ExpInterviewSchedule s where s.scheduleNumber = l.sourceInterviewId)"
+            + " and not exists (select n.id from ExpInterviewSession n where n.scheduleNumber = l.sourceInterviewId and n.deleted = false)"
+            + " order by l.interviewId desc")
+    List<Long> findRoomsWithoutSession(Pageable page);
+
+    /** 면접 방이 끝났는데 새 표(`experienced_interview_report`)에 리포트 줄이 없는 경력 면접의 id. 일정이 새 표에 있는 것만. */
+    @Query("select l.interviewId from ExpInterviewLink l where exists (select r.id from Room r where r.interviewId = l.interviewId and r.status = :ended)"
+            + " and exists (select s.scheduleNumber from ExpInterviewSchedule s where s.scheduleNumber = l.sourceInterviewId)"
+            + " and not exists (select p.scheduleNumber from ExpInterviewReport p where p.scheduleNumber = l.sourceInterviewId)"
+            + " order by l.interviewId desc")
+    List<Long> findEndedWithoutReport(@Param("ended") com.interview.room.RoomStatus ended, Pageable page);
+
     /**
      * 그 근거(basis)의 리포트가 since ~ until 사이에 저장됐는데 메일 발송 기록이 하나도 없는 경력 면접의 id(최근 면접 먼저).
      * 메일 접수가 빠진 면접을 다시 접수할 때 쓴다(ExperiencedMailService.requestMissing. 2026-11-29 검토). 읽는 수는 page 로 제한한다.

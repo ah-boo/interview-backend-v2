@@ -3,16 +3,15 @@
 -- 운영 DB 에 이미 테이블이 있으면 이 파일을 통째로 실행하지 말고, 바뀐 부분만 ALTER 문으로 옮긴다(docs/database.md).
 
 create sequence common_sequence start with 1 increment by  1;
+create sequence experienced_sequence start with 1 increment by  1;
 create sequence iv_ai_evaluation_seq start with 1 increment by  1;
 create sequence iv_ai_job_seq start with 1 increment by  1;
 create sequence iv_briefing_seq start with 1 increment by  1;
 create sequence iv_candidate_seq start with 1 increment by  1;
 create sequence iv_eval_criterion_seq start with 1 increment by  1;
 create sequence iv_evaluation_seq start with 1 increment by  1;
-create sequence iv_ex_attach_seq start with 1 increment by  1;
 create sequence iv_ex_interview_seq start with 1 increment by  1;
 create sequence iv_ex_qset_seq start with 1 increment by  1;
-create sequence iv_ex_sync_seq start with 1 increment by  1;
 create sequence iv_ex_table_seq start with 1 increment by  1;
 create sequence iv_follow_up_seq start with 1 increment by  1;
 create sequence iv_interview_assignee_seq start with 1 increment by  1;
@@ -82,6 +81,461 @@ create sequence question_sequence start with 1 increment by  1;
         group_name varchar2(100 char) not null,
         sort_order number(10,0) not null,
         primary key (group_code)
+    );
+
+    create table experienced_applicant (
+       applicant_number varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        applicant_type varchar2(30 char),
+        apply_department_code varchar2(20 char),
+        apply_department_name varchar2(100 char),
+        data_base_at timestamp,
+        import_id varchar2(20 char) not null,
+        name varchar2(50 char) not null,
+        recruiter_code varchar2(30 char),
+        sourcing_channel varchar2(50 char),
+        primary key (applicant_number)
+    );
+
+    create table experienced_applicant_activity (
+       applicant_number varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        activity_detail clob,
+        activity_name varchar2(200 char),
+        activity_type varchar2(30 char),
+        end_at timestamp,
+        start_at timestamp,
+        primary key (applicant_number, sequence_number)
+    );
+
+    create table experienced_applicant_attachment (
+       attachment_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        applicant_number varchar2(20 char) not null,
+        extracted_character_count number(10,0),
+        document_type varchar2(30 char),
+        extracted_at timestamp,
+        failure_reason varchar2(1000 char),
+        file_fingerprint varchar2(64 char),
+        file_kind varchar2(20 char) not null,
+        file_name varchar2(255 char) not null,
+        file_size number(19,0),
+        extraction_method varchar2(10 char),
+        extraction_round number(10,0) not null,
+        sequence_number number(10,0) not null,
+        source_file_key varchar2(200 char) not null,
+        extraction_status varchar2(20 char) not null,
+        storage_path varchar2(500 char),
+        extracted_text clob,
+        primary key (attachment_id)
+    );
+
+    create table experienced_applicant_education (
+       applicant_number varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        admission_at timestamp,
+        advisor varchar2(50 char),
+        education_level varchar2(30 char),
+        is_final_education varchar2(1 char),
+        graduation_at timestamp,
+        graduation_status varchar2(20 char),
+        is_integrated_phd varchar2(1 char),
+        lab_name varchar2(100 char),
+        major_field varchar2(50 char),
+        major_name varchar2(100 char),
+        school_location varchar2(100 char),
+        school_name varchar2(100 char),
+        primary key (applicant_number, sequence_number)
+    );
+
+    create table experienced_applicant_import (
+       import_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        existing_applicant_count number(10,0),
+        failure_reason varchar2(1000 char),
+        finished_at timestamp,
+        new_applicant_count number(10,0),
+        new_attachment_count number(10,0),
+        received_applicant_count number(10,0),
+        received_schedule_count number(10,0),
+        schedule_alert_count number(10,0),
+        import_status varchar2(20 char) not null,
+        untyped_applicant_count number(10,0),
+        primary key (import_id)
+    );
+
+    create table experienced_applicant_import_result (
+       applicant_number varchar2(20 char) not null,
+        import_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        applicant_name varchar2(50 char),
+        applicant_type varchar2(30 char),
+        result_code varchar2(20 char) not null,
+        primary key (applicant_number, import_id)
+    );
+
+    create table experienced_applicant_language_certificate (
+       applicant_number varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        category varchar2(20 char),
+        certificate_name varchar2(100 char),
+        grade_score varchar2(30 char),
+        language varchar2(30 char),
+        primary key (applicant_number, sequence_number)
+    );
+
+    create table experienced_applicant_motivation (
+       applicant_number varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        content clob,
+        item_name varchar2(200 char),
+        primary key (applicant_number, sequence_number)
+    );
+
+    create table experienced_applicant_research_career (
+       applicant_number varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        end_at timestamp,
+        research_detail clob,
+        research_organization varchar2(100 char),
+        research_title varchar2(300 char),
+        start_at timestamp,
+        primary key (applicant_number, sequence_number)
+    );
+
+    create table experienced_applicant_work_career (
+       applicant_number varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        company_name varchar2(100 char),
+        is_employed varchar2(1 char),
+        job_duty varchar2(100 char),
+        job_title varchar2(50 char),
+        join_at timestamp,
+        leave_at timestamp,
+        is_main_career varchar2(1 char),
+        responsibilities clob,
+        work_country varchar2(50 char),
+        primary key (applicant_number, sequence_number)
+    );
+
+    create table experienced_follow_up_adoption (
+       employee_number varchar2(30 char) not null,
+        recommendation_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        adoption_method varchar2(20 char) not null,
+        primary key (employee_number, recommendation_id)
+    );
+
+    create table experienced_follow_up_recommendation (
+       recommendation_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        agent_recommendation_key varchar2(50 char),
+        interview_session_id varchar2(20 char) not null,
+        origin_kind varchar2(20 char) not null,
+        prepared_question_id varchar2(20 char),
+        question_id varchar2(20 char),
+        rationale varchar2(500 char),
+        recommendation_text varchar2(1000 char) not null,
+        utterance_id varchar2(20 char),
+        primary key (recommendation_id)
+    );
+
+    create table experienced_interview_evaluation (
+       employee_number varchar2(30 char) not null,
+        report_item_id varchar2(20 char) not null,
+        schedule_number varchar2(30 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        evaluation_text varchar2(1000 char) not null,
+        report_item_name varchar2(100 char) not null,
+        report_item_sort_order number(10,0) not null,
+        primary key (employee_number, report_item_id, schedule_number)
+    );
+
+    create table experienced_interview_report (
+       schedule_number varchar2(30 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        ai_model_name varchar2(100 char),
+        attempt_count number(10,0) not null,
+        content clob,
+        failure_reason varchar2(1000 char),
+        generated_at timestamp,
+        next_attempt_at timestamp,
+        referenced_question_count number(10,0),
+        report_status varchar2(20 char) not null,
+        skip_reason varchar2(30 char),
+        primary key (schedule_number)
+    );
+
+    create table experienced_interview_schedule (
+       schedule_number varchar2(30 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        agent_id varchar2(20 char),
+        applicant_number varchar2(20 char) not null,
+        end_at timestamp,
+        interview_kind_code varchar2(30 char) not null,
+        match_status varchar2(20 char) not null,
+        place_name varchar2(100 char),
+        start_at timestamp not null,
+        primary key (schedule_number)
+    );
+
+    create table experienced_interview_schedule_interviewer (
+       employee_number varchar2(30 char) not null,
+        schedule_number varchar2(30 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        knox_id varchar2(50 char),
+        primary key (employee_number, schedule_number)
+    );
+
+    create table experienced_interview_session (
+       interview_session_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        ended_at timestamp,
+        ended_by varchar2(30 char),
+        main_interviewer_employee_number varchar2(30 char),
+        schedule_number varchar2(30 char) not null,
+        session_status varchar2(20 char) not null,
+        speech_recognition_model_name varchar2(100 char),
+        started_at timestamp,
+        started_by varchar2(30 char),
+        primary key (interview_session_id)
+    );
+
+    create table experienced_interview_utterance (
+       utterance_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        end_offset_milliseconds number(19,0),
+        interview_session_id varchar2(20 char) not null,
+        question_id varchar2(20 char),
+        raw_text varchar2(1000 char),
+        refined_text varchar2(1000 char),
+        sequence_number number(10,0) not null,
+        speaker varchar2(20 char) not null,
+        speaker_method varchar2(20 char),
+        start_offset_milliseconds number(19,0),
+        primary key (utterance_id)
+    );
+
+    create table experienced_interviewer_memo (
+       employee_number varchar2(30 char) not null,
+        schedule_number varchar2(30 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        memo_text clob,
+        primary key (employee_number, schedule_number)
+    );
+
+    create table experienced_mail_delivery (
+       employee_number varchar2(30 char) not null,
+        schedule_number varchar2(30 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        attempt_count number(10,0) not null,
+        delivery_status varchar2(20 char) not null,
+        failure_reason varchar2(1000 char),
+        next_attempt_at timestamp,
+        recipient_email varchar2(200 char),
+        sent_at timestamp,
+        primary key (employee_number, schedule_number)
+    );
+
+    create table experienced_pre_interview_report (
+       pre_interview_report_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        ai_model_name varchar2(100 char),
+        applicant_number varchar2(20 char) not null,
+        attempt_count number(10,0) not null,
+        content clob,
+        creation_cause varchar2(30 char) not null,
+        is_current varchar2(1 char) not null,
+        failure_reason varchar2(1000 char),
+        generated_at timestamp,
+        generation_status varchar2(20 char) not null,
+        last_attempted_at timestamp not null,
+        next_attempt_at timestamp,
+        primary key (pre_interview_report_id)
+    );
+
+    create table experienced_pre_interview_report_attachment (
+       attachment_id varchar2(20 char) not null,
+        pre_interview_report_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        file_name varchar2(255 char) not null,
+        usage_status varchar2(20 char) not null,
+        used_extraction_round number(10,0),
+        primary key (attachment_id, pre_interview_report_id)
+    );
+
+    create table experienced_question (
+       question_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        copied_from_question_id varchar2(20 char),
+        is_fallback varchar2(1 char) not null,
+        parent_question_id varchar2(20 char),
+        question_set_id varchar2(20 char) not null,
+        question_text varchar2(1000 char) not null,
+        question_type_id varchar2(20 char),
+        question_type_name varchar2(100 char),
+        question_type_priority number(10,0),
+        referenced_information varchar2(500 char),
+        sequence_number number(10,0) not null,
+        primary key (question_id)
+    );
+
+    create table experienced_question_asked_mark (
+       asked_mark_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        asked_at_sequence_number number(10,0),
+        employee_number varchar2(30 char) not null,
+        question_id varchar2(20 char),
+        recommendation_id varchar2(20 char),
+        primary key (asked_mark_id)
+    );
+
+    create table experienced_question_set (
+       question_set_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        agent_id varchar2(20 char) not null,
+        ai_model_name varchar2(100 char),
+        applicant_number varchar2(20 char) not null,
+        attempt_count number(10,0) not null,
+        base_question_set_id varchar2(20 char),
+        creation_cause varchar2(30 char) not null,
+        creator_kind varchar2(20 char) not null,
+        is_current varchar2(1 char) not null,
+        failure_reason varchar2(1000 char),
+        generated_at timestamp,
+        generation_result varchar2(20 char) not null,
+        interviewer_employee_number varchar2(30 char),
+        last_attempted_at timestamp not null,
+        next_attempt_at timestamp,
+        persona_id varchar2(20 char),
+        pre_interview_report_id varchar2(20 char),
+        regeneration_scope varchar2(20 char) not null,
+        target_question_count number(10,0) not null,
+        primary key (question_set_id)
+    );
+
+    create table experienced_question_type_judgment (
+       priority_order number(10,0) not null,
+        question_set_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        judgment_reason varchar2(1000 char),
+        judgment_result varchar2(20 char) not null,
+        is_question_made varchar2(1 char) not null,
+        question_type_id varchar2(20 char) not null,
+        question_type_name varchar2(100 char) not null,
+        target_kind varchar2(10 char) not null,
+        target_rule varchar2(1000 char),
+        primary key (priority_order, question_set_id)
     );
 
     create table follow_up_setting (
@@ -177,21 +631,6 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (id)
     );
 
-    create table iv_ex_attach (
-       id number(19,0) not null,
-        applicant_id varchar2(50 char) not null,
-        extracted_at timestamp,
-        extract_method varchar2(10 char),
-        reason_code varchar2(20 char),
-        reextracted_by varchar2(100 char),
-        round_no number(10,0) not null,
-        seq_no number(10,0) not null,
-        started_at timestamp,
-        status varchar2(10 char) not null,
-        extracted_text clob,
-        primary key (id)
-    );
-
     create table iv_ex_interview (
        id number(19,0) not null,
         applicant_id varchar2(50 char) not null,
@@ -209,17 +648,6 @@ create sequence question_sequence start with 1 increment by  1;
         requested_by varchar2(100 char),
         round_no number(10,0) not null,
         target_count number(10,0) not null,
-        primary key (id)
-    );
-
-    create table iv_ex_sync (
-       id number(19,0) not null,
-        added_count number(10,0) not null,
-        applicant_count number(10,0) not null,
-        interview_count number(10,0) not null,
-        kept_count number(10,0) not null,
-        synced_at timestamp not null,
-        synced_by varchar2(100 char),
         primary key (id)
     );
 
@@ -982,6 +1410,45 @@ create index agent_applicant_type_sort_order_index on agent (applicant_type, sor
 
     alter table common_code_group 
        add constraint common_code_group_group_name_unique unique (group_name);
+create index exp_applicant_applicant_type_index on experienced_applicant (applicant_type);
+create index exp_applicant_import_id_index on experienced_applicant (import_id);
+create index exp_applicant_attachment_applicant_number_index on experienced_applicant_attachment (applicant_number, sequence_number);
+create index exp_applicant_import_created_at_index on experienced_applicant_import (created_at);
+create index exp_applicant_import_result_applicant_number_index on experienced_applicant_import_result (applicant_number);
+create index exp_follow_up_recommendation_agent_key_index on experienced_follow_up_recommendation (interview_session_id, agent_recommendation_key);
+create index exp_follow_up_recommendation_utterance_id_index on experienced_follow_up_recommendation (utterance_id);
+create index exp_follow_up_recommendation_question_id_index on experienced_follow_up_recommendation (question_id);
+create index exp_follow_up_recommendation_prepared_question_id_index on experienced_follow_up_recommendation (prepared_question_id);
+create index exp_interview_evaluation_report_item_id_index on experienced_interview_evaluation (report_item_id);
+create index exp_interview_report_status_index on experienced_interview_report (report_status, next_attempt_at);
+create index exp_interview_schedule_applicant_number_index on experienced_interview_schedule (applicant_number);
+create index exp_interview_schedule_start_at_index on experienced_interview_schedule (start_at);
+create index exp_interview_schedule_agent_id_index on experienced_interview_schedule (agent_id);
+create index exp_interview_schedule_interviewer_employee_number_index on experienced_interview_schedule_interviewer (employee_number);
+create index exp_interview_session_schedule_index on experienced_interview_session (schedule_number);
+create index exp_interview_utterance_question_id_index on experienced_interview_utterance (question_id);
+
+    alter table experienced_interview_utterance 
+       add constraint exp_interview_utterance_order_unique unique (interview_session_id, sequence_number);
+create index exp_mail_delivery_status_index on experienced_mail_delivery (delivery_status, next_attempt_at);
+create index exp_pre_interview_report_applicant_number_index on experienced_pre_interview_report (applicant_number);
+create index exp_pre_interview_report_generation_status_next_attempt_at_index on experienced_pre_interview_report (generation_status, next_attempt_at);
+create index exp_pre_interview_report_attachment_attachment_id_index on experienced_pre_interview_report_attachment (attachment_id);
+create index exp_question_set_index on experienced_question (question_set_id, parent_question_id, sequence_number);
+create index exp_question_parent_question_id_index on experienced_question (parent_question_id);
+create index exp_question_copied_from_question_id_index on experienced_question (copied_from_question_id);
+create index exp_question_question_type_id_index on experienced_question (question_type_id);
+create index exp_question_asked_mark_question_index on experienced_question_asked_mark (employee_number, question_id);
+create index exp_question_asked_mark_recommendation_index on experienced_question_asked_mark (employee_number, recommendation_id);
+create index exp_question_asked_mark_question_id_index on experienced_question_asked_mark (question_id);
+create index exp_question_asked_mark_recommendation_id_index on experienced_question_asked_mark (recommendation_id);
+create index exp_question_set_applicant_number_agent_id_index on experienced_question_set (applicant_number, agent_id);
+create index exp_question_set_agent_id_index on experienced_question_set (agent_id);
+create index exp_question_set_generation_result_next_attempt_at_index on experienced_question_set (generation_result, next_attempt_at);
+create index exp_question_set_pre_interview_report_id_index on experienced_question_set (pre_interview_report_id);
+create index exp_question_set_base_question_set_id_index on experienced_question_set (base_question_set_id);
+create index exp_question_set_persona_id_index on experienced_question_set (persona_id);
+create index exp_question_type_judgment_question_type_id_index on experienced_question_type_judgment (question_type_id);
 
     alter table iv_ai_evaluation 
        add constraint UK_IV_AI_EVAL_INTERVIEW unique (interview_id);
@@ -999,9 +1466,6 @@ create index IX_IV_AI_JOB_STATUS on iv_ai_job (status);
 
     alter table iv_evaluation 
        add constraint UK_IV_EVALUATION unique (interview_id, user_id);
-
-    alter table iv_ex_attach 
-       add constraint UK_IV_EX_ATTACH unique (applicant_id, seq_no);
 
     alter table iv_ex_interview 
        add constraint UK_IV_EX_INTERVIEW_SRC unique (source_interview_id);

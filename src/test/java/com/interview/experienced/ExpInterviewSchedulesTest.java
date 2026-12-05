@@ -1,0 +1,228 @@
+package com.interview.experienced;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.common.Times;
+import com.interview.common.json.Json;
+import com.interview.support.ApiTestSupport;
+
+/**
+ * 경력 면접 일정의 갱신 규칙(`docs/db-v2/20261204/experienced-db.md` 2절 6번 · 3.11 · 3.12절. 2026-12-05):
+ * 면접ID로 견주어 고치고 · 넣고 · 지움 표시하고, 면접일이 지났거나 방을 시작한 일정은 바꾸지 않고, 유형 + 면접 종류로 에이전트를 맞춘다.
+ * 가져오는 곳은 견본(FakeExperiencedSource)이고, 이 테스트가 더한 일정은 끝에 지운다(테스트끼리 DB 를 같이 쓴다).
+ */
+class ExpInterviewSchedulesTest extends ApiTestSupport {
+
+    private static final String BASE = "/api/v1/experienced";
+    private static final String NEXT = "EX-2026-0005";
+    private static final String NO_SCHEDULE = "EX-2026-0015";
+    private static final String WHO = "E1001";
+
+    @Autowired
+    private ExpInterviewSchedules schedules;
+    @Autowired
+    private ExpInterviewScheduleRepository scheduleRepository;
+    @Autowired
+    private ExpInterviewScheduleInterviewerRepository interviewerRepository;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Test
+    void schedulesAreRefreshedByIdAndMatchedToAgents() throws Exception {
+        String admin = login(WHO);
+        JsonNode synced = api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200).json;
+        // 견본의 일정은 모두 맞는다. 받은 일정 수와 일정 알림 수가 불러오기 기록에 남는다
+        assertThat(synced.get("lastSync").get("interviews").asInt()).isEqualTo(46);
+        assertThat(synced.get("lastSync").get("scheduleAlerts").asInt()).isZero();
+        final List<ObjectNode> base = schedules.rows();
+        assertThat(base).hasSize(46);
+        ObjectNode nextJob = null;
+        for (ObjectNode r : base) {
+            assertThat(r.get("match_status").asText()).isEqualTo("MATCHED");
+            assertThat(r.get("agent_id").asText()).isNotEmpty();
+            assertThat(r.get("interviewers").size()).isEqualTo(3);
+            // 면접위원의 이름 · 부서는 사용자 표에서 찾는다
+            assertThat(r.get("interviewers").get(0).get("name").asText()).isNotEqualTo("-");
+            if (NEXT.equals(r.get("applicant_id").asText()) && "JOB".equals(r.get("interview_type").asText())) {
+                nextJob = r;
+            }
+        }
+        assertThat(nextJob).isNotNull();
+        final String nextJobId = nextJob.get("interview_id").asText();
+        // 일정 화면의 줄에도 맞춘 결과가 나온다
+        JsonNode item = apiGet(admin, BASE + "/schedule?q=" + NEXT).expect(200).json.get("items").get(0);
+        assertThat(item.get("matchStatus").asText()).isEqualTo("MATCHED");
+
+        String far = Times.today().plusDays(300).toString();
+        String yesterday = Times.today().minusDays(1).toString();
+        try {
+            // 1. 새 줄 넷: 겹친 일정 · 그 유형에 없는 면접 종류 · 기본사항에 없는 지원자 · 어제의 일정
+            final List<ObjectNode> first = new ArrayList<ObjectNode>(base);
+            first.add(row("T3-DUP", NEXT, "JOB", far, "10:00", "11:00", "T동 1호"));
+            first.add(row("T3-KIND", NEXT, "NOPE", far, "13:00", "14:00", "T동 1호"));
+            first.add(row("T3-NONE", "EX-NONE-0001", "JOB", far, "10:00", "11:00", "T동 1호"));
+            // 끝 시각이 시작보다 빠르면 끝 시각을 넣지 않는다. 같은 사번은 한 번만 넣는다
+            first.add(row("T3-PAST", NO_SCHEDULE, "JOB", yesterday, "10:00", "09:00", "T동 2호", "E1004", "E1004", "T3-NOBODY"));
+            // 필수 칸이 빈 줄 · 면접ID가 겹친 줄은 받지 않는다
+            first.add(row("T3-BAD", NEXT, "JOB", "", "10:00", "11:00", ""));
+            first.add(row("T3-DUP", NEXT, "JOB", far, "15:00", "16:00", ""));
+            ExpInterviewSchedules.Result r1 = refresh(first, new HashSet<String>());
+            assertThat(r1.received).isEqualTo(50);
+            assertThat(r1.skipped).isEqualTo(2);
+            assertThat(r1.alerts).isEqualTo(3);
+            assertThat(status("T3-DUP")).isEqualTo("DUPLICATE");
+            assertThat(status("T3-KIND")).isEqualTo("UNKNOWN_KIND");
+            assertThat(status("T3-NONE")).isEqualTo("NO_APPLICANT");
+            assertThat(scheduleRepository.findById("T3-DUP").get().getAgentId()).isNull();
+            ExpInterviewSchedule past = scheduleRepository.findById("T3-PAST").get();
+            assertThat(past.getMatchStatus()).isEqualTo("MATCHED");
+            assertThat(past.getAgentId()).isNotEmpty();
+            assertThat(past.getEndAt()).isNull();
+            assertThat(past.getCreatedBy()).isEqualTo(WHO);
+            assertThat(status(nextJobId)).as("먼저 있는(빠른) 일정이 맞춘 일정으로 남는다").isEqualTo("MATCHED");
+            ObjectNode pastRow = find("T3-PAST");
+            assertThat(pastRow.get("end_time").asText()).isEmpty();
+            assertThat(pastRow.get("interviewers").size()).isEqualTo(2);
+            // 사용자 표에 없는 면접위원의 이름은 - 로 나온다
+            assertThat(member(pastRow, "T3-NOBODY").get("name").asText()).isEqualTo("-");
+            assertThat(member(pastRow, "E1004").get("name").asText()).isNotEqualTo("-");
+
+            // 2. 다시 받는다: 바뀐 줄은 고치고, 오지 않은 줄은 지움 표시하고, 면접일이 지났거나 방을 시작한 일정은 그대로 둔다
+            final List<ObjectNode> second = new ArrayList<ObjectNode>();
+            String startedId = null;
+            for (ObjectNode r : base) {
+                ObjectNode copy = r.deepCopy();
+                String id = r.get("interview_id").asText();
+                if (id.equals(nextJobId)) {
+                    copy.put("room_name", "T동 9호");
+                    copy.put("start_time", "07:00");
+                    copy.set("interviewers", members("E1004"));
+                } else if (startedId == null && r.get("interview_date").asText().compareTo(Times.today().toString()) > 0) {
+                    startedId = id;
+                    copy.put("room_name", "T동 8호");
+                }
+                second.add(copy);
+            }
+            assertThat(startedId).isNotNull();
+            second.add(row("T3-PAST", NO_SCHEDULE, "JOB", far, "10:00", "11:00", "T동 7호", "E1004"));
+            ExpInterviewSchedules.Result r2 = refresh(second, new HashSet<String>(Arrays.asList(startedId)));
+            assertThat(r2.alerts).isZero();
+            ExpInterviewSchedule changed = scheduleRepository.findById(nextJobId).get();
+            assertThat(changed.getPlaceName()).isEqualTo("T동 9호");
+            assertThat(changed.getStartAt().toLocalTime().toString()).isEqualTo("07:00");
+            assertThat(find(nextJobId).get("interviewers").size()).isEqualTo(1);
+            assertThat(scheduleRepository.findById(startedId).get().getPlaceName()).as("방을 시작한 일정").isNotEqualTo("T동 8호");
+            ExpInterviewSchedule kept = scheduleRepository.findById("T3-PAST").get();
+            assertThat(kept.getPlaceName()).as("면접일이 지난 일정").isEqualTo("T동 2호");
+            assertThat(kept.getStartAt().toLocalDate().toString()).isEqualTo(yesterday);
+            assertThat(find("T3-PAST").get("interviewers").size()).isEqualTo(2);
+            for (String id : new String[] { "T3-DUP", "T3-KIND", "T3-NONE" }) {
+                assertThat(scheduleRepository.findById(id).get().isDeleted()).as(id).isTrue();
+                assertThat(find(id)).as(id).isNull();
+            }
+
+            // 3. 지움 표시한 면접ID가 다시 오면 되살린다. 면접일이 지난 일정은 오지 않아도 지우지 않는다
+            final List<ObjectNode> third = new ArrayList<ObjectNode>(base);
+            third.add(row("T3-KIND", NEXT, "NOPE", far, "13:00", "14:00", "T동 1호"));
+            ExpInterviewSchedules.Result r3 = refresh(third, new HashSet<String>());
+            assertThat(r3.alerts).isEqualTo(1);
+            assertThat(scheduleRepository.findById("T3-KIND").get().isDeleted()).isFalse();
+            assertThat(scheduleRepository.findById("T3-PAST").get().isDeleted()).isFalse();
+            assertThat(scheduleRepository.findById(nextJobId).get().getPlaceName()).isEqualTo(nextJob.get("room_name").asText());
+            assertThat(find(nextJobId).get("interviewers").size()).isEqualTo(3);
+        } finally {
+            // 이 테스트가 더한 줄을 지우고 견본의 일정으로 되돌린다
+            new TransactionTemplate(transactionManager).execute(new TransactionCallback<Object>() {
+                @Override
+                public Object doInTransaction(org.springframework.transaction.TransactionStatus status) {
+                    for (ExpInterviewScheduleInterviewer m : interviewerRepository.findAll()) {
+                        if (m.getScheduleNumber().startsWith("T3-")) {
+                            interviewerRepository.delete(m);
+                        }
+                    }
+                    for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
+                        if (e.getScheduleNumber().startsWith("T3-")) {
+                            scheduleRepository.delete(e);
+                        }
+                    }
+                    return null;
+                }
+            });
+            refresh(base, new HashSet<String>());
+        }
+        assertThat(schedules.rows()).hasSize(46);
+    }
+
+    private ExpInterviewSchedules.Result refresh(final List<ObjectNode> rows, final Set<String> started) {
+        final LocalDateTime now = Times.now();
+        return new TransactionTemplate(transactionManager).execute(new TransactionCallback<ExpInterviewSchedules.Result>() {
+            @Override
+            public ExpInterviewSchedules.Result doInTransaction(org.springframework.transaction.TransactionStatus status) {
+                return schedules.refresh(rows, started, WHO, now);
+            }
+        });
+    }
+
+    private String status(String id) {
+        return scheduleRepository.findById(id).get().getMatchStatus();
+    }
+
+    private ObjectNode find(String id) {
+        for (ObjectNode r : schedules.rows()) {
+            if (id.equals(r.get("interview_id").asText())) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    private static JsonNode member(ObjectNode row, String employeeNo) {
+        for (JsonNode v : row.get("interviewers")) {
+            if (employeeNo.equals(v.get("employee_no").asText())) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    private static ArrayNode members(String... employeeNos) {
+        ArrayNode array = Json.array();
+        for (String no : employeeNos) {
+            ObjectNode o = array.addObject();
+            o.put("employee_no", no);
+            o.put("knox_id", "knox-" + no.toLowerCase());
+        }
+        return array;
+    }
+
+    private static ObjectNode row(String id, String applicantId, String type, String date, String start, String end, String room,
+            String... employeeNos) {
+        ObjectNode r = Json.object();
+        r.put("interview_id", id);
+        r.put("applicant_id", applicantId);
+        r.put("interview_type", type);
+        r.put("interview_date", date);
+        r.put("start_time", start);
+        r.put("end_time", end);
+        r.put("room_name", room);
+        r.set("interviewers", members(employeeNos));
+        return r;
+    }
+}

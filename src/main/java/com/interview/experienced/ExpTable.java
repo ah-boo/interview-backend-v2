@@ -25,7 +25,7 @@ import lombok.Setter;
 /**
  * 가져온 경력 지원자 정보 한 종류(종류마다 한 줄): 지원자 기본 · 학력 · 근무경력 · 연구경력 · 어학자격 · 면담/지원활동 · 첨부파일 · 면접 일정.
  * 줄은 JSON 배열로 통째로 둔다. 다시 가져오면 이 줄의 내용이 바뀐다. 블라인드 칸의 값은 여기까지 오지 않는다(무엇을 버렸는지만 남긴다).
- * 첨부파일의 줄에는 파일 이름과 크기만 있다. 뽑은 글은 {@link ExpAttachment} 에 둔다.
+ * 지금은 면접 일정의 줄만 담는다(지원자 정보와 첨부파일은 새 구상의 표로 옮겼다. 2026-12-05).
  */
 @Entity
 @Table(name = "IV_EX_TABLE", uniqueConstraints = @UniqueConstraint(name = "UK_IV_EX_TABLE_KIND", columnNames = "TABLE_KIND"))

@@ -11,8 +11,8 @@
 | 시퀀스 | 쓰는 곳 | 쓰는 표(ID 머리글자) |
 |---|---|---|
 | `new_grad_sequence` | 신입용 | 채용 시즌 `new_grad_recruitment`(`NGR`), 사전 리포트 `new_grad_pre_interview_report`(`NGP`) |
-| `experienced_sequence` | 경력용 | (경력 DB를 다시 정할 때 정한다) |
-| `question_sequence` | 질문용 | 질문 묶음 `new_grad_question_set`(`NGQ`), 면접 질문 `new_grad_question`(`NGI`). 경력의 질문 표도 여기를 쓴다 **(권장)** |
+| `experienced_sequence` | 경력용 | 경력 첨부파일(`EXA`), 불러오기 기록(`EXI`), 사전 리포트(`EPR`), 면접 방(`ERM`), 받아 적은 말(`EUT`), 꼬리 질문 추천(`EFR`), 물었음 표시(`EAM`)(`experienced-db.md`). 경력 지원자 · 면접 일정은 뷰의 ID를 키로 쓴다 |
+| `question_sequence` | 질문용 | 질문 묶음 `new_grad_question_set`(`NGQ`), 면접 질문 `new_grad_question`(`NGI`), 경력 질문 묶음 `experienced_question_set`(`EQS`), 경력 면접 질문 `experienced_question`(`EQI`). 경력의 질문 표도 여기를 쓴다 **(권장)** |
 | `common_sequence` | 공용 | 페르소나 `persona`(`PSN`), 에이전트 `agent`(`AGT`), 질문 유형 `question_type`(`QTP`), 리포트 항목 `report_item`(`RPI`) |
 
 - 어느 표가 어느 시퀀스를 쓰는지는 **(권장)** 이다. 사전 리포트는 신입 전용 표라 신입용에, 질문 묶음은 "질문"이라 질문용에 두었다.
@@ -34,7 +34,7 @@
 
 ID가 겹치려면 **머리글자 · 날짜 · 번호가 모두 같아야** 한다.
 
-1. 시퀀스 하나를 여러 표가 나눠 써도 표마다 머리글자가 다르므로(`NGR` · `NGP` · `NGQ` · `NGI` · `PSN` · `AGT` · `QTP` · `RPI`) 번호가 같아도 ID는 다르다. 한 표 안에서는 시퀀스가 같은 번호를 두 번 주지 않는다.
+1. 시퀀스 하나를 여러 표가 나눠 써도 표마다 머리글자가 다르므로(`NGR` · `NGP` · `NGQ` · `NGI` · `PSN` · `AGT` · `QTP` · `RPI` · `EXA` · `EXI` · `EPR` · `EQS` · `EQI` · `ERM` · `EUT` · `EFR` · `EAM`) 번호가 같아도 ID는 다르다. 한 표 안에서는 시퀀스가 같은 번호를 두 번 주지 않는다.
 2. 순환(99,999,999 다음 1)해도, 같은 날 안에 그 시퀀스를 1억 번 쓰지 않는 한 날짜가 달라 겹치지 않는다. 신입 지원자 1천 명 × 질문 묶음 · 질문 수십 줄 × 다시 만들기를 해도 하루에 많아야 수만 번이다. 그래서 겹치지 않는다고 본다 **(결정, 2026-12-04 사용자 "특별히 키 중복은 일어나지 않을꺼 같아")**.
 3. 만에 하나 겹치면 기본 키가 막아 그 줄이 저장되지 않는다(조용히 덮어쓰지 않는다).
 

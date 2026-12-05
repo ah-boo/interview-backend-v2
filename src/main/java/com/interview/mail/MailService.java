@@ -34,9 +34,11 @@ public class MailService {
     private final MailProperties props;
     private final List<MailSender> senders;
     private final TransactionTemplate tx;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public MailService(MailDeliveryRepository repository, MailProperties props, List<MailSender> senders,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager, org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.repository = repository;
         this.props = props;
         this.senders = senders;
@@ -88,6 +90,9 @@ public class MailService {
             repository.save(d);
             added++;
         }
+        if (added > 0) {
+            events.publishEvent(new MailDeliveryChangedEvent(interviewId));
+        }
         return added;
     }
 
@@ -121,6 +126,7 @@ public class MailService {
             // 한 번 더 보내지 않고 실패로 둔다(전에는 최대 횟수보다 한 번 더 나갔다. 2026-11-29 검토)
             if (mine.getAttempts() > props.getMaxAttempts()) {
                 exhausted(id);
+                events.publishEvent(new MailDeliveryChangedEvent(mine.getInterviewId()));
                 continue;
             }
             tried++;
@@ -135,6 +141,8 @@ public class MailService {
                 log.warn("메일을 보내지 못했습니다 id={} interviewId={} 시도={} : {}", id, mine.getInterviewId(), mine.getAttempts(), error);
             }
             finish(id, error);
+            // 보낸 결과가 저장된 뒤에 알린다(여기에는 트랜잭션이 없다)
+            events.publishEvent(new MailDeliveryChangedEvent(mine.getInterviewId()));
         }
         return tried;
     }

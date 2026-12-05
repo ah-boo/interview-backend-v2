@@ -4,9 +4,7 @@ import static com.interview.experienced.ExpStore.s;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,11 +15,9 @@ import org.springframework.stereotype.Service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.Times;
-import com.interview.mail.MailDelivery;
 import com.interview.mail.MailMessage;
 import com.interview.mail.MailRequestRecovery;
 import com.interview.mail.MailService;
-import com.interview.mail.MailStatus;
 import com.interview.report.ReportBasis;
 import com.interview.report.ReportDto;
 import com.interview.report.ReportSavedEvent;
@@ -35,7 +31,7 @@ import lombok.RequiredArgsConstructor;
  * - 면접이 끝난 뒤 다시 받아 적은 전사(사후 STT 보정본)로 만든 리포트(REFINED)가 저장되면 그때 한 번 보낸다.
  *   면접 직후의 초안 리포트(LIVE)로는 보내지 않는다.
  * - 받는 사람은 그 면접의 면접위원(가져온 일정의 사번 · 녹스 아이디)이다.
- * 실제 발송은 mail 패키지가 한다(app.mail.mode. off 면 접수하지 않는다).
+ * 실제 발송은 mail 패키지가 한다(app.mail.mode. off 면 접수하지 않는다). 발송 상태는 새 표 `experienced_mail_delivery` 에 옮겨 적고({@link ExpInterviewRecords}) 화면은 그 표를 읽는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -172,24 +168,12 @@ public class ExperiencedMailService implements MailRequestRecovery {
 
     // ---- 화면에 주는 메일 상태(ExperiencedScheduleService · ExperiencedMyService 가 쓴다) ----
 
-    /** 면접 번호 → (사번 → 발송 기록). */
-    Map<Long, Map<String, MailDelivery>> deliveries(List<Long> interviewIds) {
-        Map<Long, Map<String, MailDelivery>> out = new HashMap<Long, Map<String, MailDelivery>>();
-        for (MailDelivery d : mailService.findByInterviewIds(interviewIds)) {
-            if (!out.containsKey(d.getInterviewId())) {
-                out.put(d.getInterviewId(), new HashMap<String, MailDelivery>());
-            }
-            out.get(d.getInterviewId()).put(d.getEmployeeNo(), d);
-        }
-        return out;
-    }
-
     /**
      * 면접위원 한 명의 메일 상태(리포트 작업과 같은 모양: status, attempts, maxAttempts, doneAt, error, nextRetryAt, skipReason).
-     * 발송 기록이 있으면 그 상태를, 없으면: 메일 설정이 꺼져 있으면 SKIPPED(MAIL_OFF), 리포트를 만들지 않는 면접이면 SKIPPED(NO_REPORT),
+     * 발송 줄(새 표 `experienced_mail_delivery`)이 있으면 그 상태를, 없으면: 메일 설정이 꺼져 있으면 SKIPPED(MAIL_OFF), 리포트를 만들지 않는 면접이면 SKIPPED(NO_REPORT),
      * 그 밖에는 PENDING(다시 받아 적은 전사로 리포트가 만들어지기를 기다린다).
      */
-    ObjectNode view(MailDelivery d, boolean reportSkipped) {
+    ObjectNode view(ExpMailDelivery d, boolean reportSkipped) {
         if (d == null) {
             if (!mailService.isEnabled()) {
                 return ExperiencedScheduleService.jobView("SKIPPED", 0, null, "", MAIL_OFF);
@@ -198,11 +182,11 @@ public class ExperiencedMailService implements MailRequestRecovery {
             o.put("maxAttempts", mailService.maxAttempts());
             return o;
         }
-        String status = d.getStatus() == MailStatus.SENDING ? "RUNNING" : d.getStatus().name();
-        ObjectNode o = ExperiencedScheduleService.jobView(status, d.getAttempts(), ExpViews.iso(d.getSentAt()),
-                d.getStatus() == MailStatus.SUCCEEDED || d.getErrorMessage() == null ? "" : d.getErrorMessage(), "");
+        String status = d.getDeliveryStatus();
+        ObjectNode o = ExperiencedScheduleService.jobView(status, d.getAttemptCount().intValue(), ExpViews.iso(d.getSentAt()),
+                ExpInterviewReport.SUCCEEDED.equals(status) || d.getFailureReason() == null ? "" : d.getFailureReason(), "");
         o.put("maxAttempts", mailService.maxAttempts());
-        o.put("nextRetryAt", d.getStatus() == MailStatus.RETRY ? ExpViews.iso(d.getNextRetryAt()) : null);
+        o.put("nextRetryAt", ExpInterviewReport.RETRY.equals(status) ? ExpViews.iso(d.getNextAttemptAt()) : null);
         return o;
     }
 

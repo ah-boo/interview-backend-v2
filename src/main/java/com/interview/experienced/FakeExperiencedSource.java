@@ -126,7 +126,6 @@ public class FakeExperiencedSource implements ExperiencedSource {
             out.put(t[0], new ArrayList<ObjectNode>());
         }
         int n = count();
-        int certId = 0;
         for (int i = 0; i < n; i++) {
             String id = applicantId(i);
             String t = type(i);
@@ -143,7 +142,6 @@ public class FakeExperiencedSource implements ExperiencedSource {
             a.put("apply_dept_code", dept(i)[0]);
             a.put("apply_dept_name", dept(i)[1]);
             a.put("recruiter_code", "R" + (100 + (i % 4)));
-            a.put("career_type", t);
             a.put("data_base_date", Times.today().minusDays(7).toString());
             out.get(ExpKinds.APPLICANT).add(a);
 
@@ -181,8 +179,8 @@ public class FakeExperiencedSource implements ExperiencedSource {
 
             // 어학자격
             ObjectNode c = Json.object();
-            c.put("cert_id", ++certId);
             c.put("applicant_id", id);
+            c.put("seq", 1);
             c.put("category", "어학");
             c.put("cert_name", i % 2 == 1 ? "OPIc" : "TOEIC");
             c.put("language", "영어");
@@ -203,6 +201,18 @@ public class FakeExperiencedSource implements ExperiencedSource {
                 out.get(ExpKinds.ACTIVITY).add(x);
             }
 
+            // 지원동기(문항마다 한 줄. 순번은 오지 않는다)
+            ObjectNode m1 = Json.object();
+            m1.put("applicant_id", id);
+            m1.put("item_name", "지원 동기");
+            m1.put("content", dept(i)[1] + "의 과제가 지금까지 해 온 " + f[1] + " 분야의 일과 맞닿아 있어 지원했습니다.");
+            out.get(ExpKinds.MOTIVATION).add(m1);
+            ObjectNode m2 = Json.object();
+            m2.put("applicant_id", id);
+            m2.put("item_name", "입사 후 하고 싶은 일");
+            m2.put("content", f[3] + "에서 얻은 경험을 양산 과제에 적용해 보고 싶습니다.");
+            out.get(ExpKinds.MOTIVATION).add(m2);
+
             // 첨부파일(원본의 이름과 크기. 글은 openAttachment 가 준다)
             for (String[] doc : docs(i)) {
                 ObjectNode d = Json.object();
@@ -210,6 +220,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
                 d.put("seq", Integer.parseInt(doc[0]));
                 d.put("doc_type", doc[1]);
                 d.put("file_name", id + "_" + doc[1] + "." + doc[2]);
+                d.put("file_key", id + "/" + doc[0]);
                 d.put("file_size", 180000 + ((i * 7919 + Integer.parseInt(doc[0]) * 331) % 900000));
                 out.get(ExpKinds.ATTACHMENT).add(d);
             }
@@ -290,9 +301,14 @@ public class FakeExperiencedSource implements ExperiencedSource {
     }
 
     @Override
-    public AttachmentFile openAttachment(String applicantId, int seq) {
+    public AttachmentFile openAttachment(String fileKey) {
+        // 견본의 원본 파일 키는 "지원자ID/순번"이다
+        int slash = fileKey == null ? -1 : fileKey.lastIndexOf('/');
+        String applicantId = slash < 0 ? "" : fileKey.substring(0, slash);
         int i;
+        int seq;
         try {
+            seq = Integer.parseInt(fileKey.substring(slash + 1));
             i = Integer.parseInt(applicantId.substring(applicantId.length() - 4)) - 1;
         } catch (RuntimeException e) {
             return null;
@@ -302,7 +318,9 @@ public class FakeExperiencedSource implements ExperiencedSource {
         }
         for (String[] doc : docs(i)) {
             if (Integer.parseInt(doc[0]) == seq) {
-                return new AttachmentFile(applicantId + "_" + doc[1] + "." + doc[2], new byte[0], text(i, doc[1]));
+                // 견본의 원본은 "제대로 뽑혔을 때의 글" 그대로다(저장소에 두었다가 다시 추출할 때 그 글을 읽는다)
+                String text = text(i, doc[1]);
+                return new AttachmentFile(applicantId + "_" + doc[1] + "." + doc[2], text.getBytes(java.nio.charset.StandardCharsets.UTF_8), text);
             }
         }
         return null;

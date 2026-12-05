@@ -33,7 +33,7 @@ public class AuthService {
         grantService.requireUsable(user);
         String refreshToken = UUID.randomUUID().toString() + UUID.randomUUID().toString().replace("-", "");
         tokenStore.save(refreshToken, user.getId(), props.getRefreshTtlSeconds());
-        return new TokenResponse(jwtTokenService.createAccessToken(user), refreshToken, props.getAccessTtlSeconds(),
+        return new TokenResponse(jwtTokenService.createAccessToken(user, grantService.roleOf(user)), refreshToken, props.getAccessTtlSeconds(),
                 grantService.view(user));
     }
 

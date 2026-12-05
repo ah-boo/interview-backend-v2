@@ -128,6 +128,66 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         api(HttpMethod.POST, second, BASE + "/interviews/0/questions/reset", null).expect(404);
     }
 
+    /** 고른 질문만 다시 만들기(2026-12-06. API 명세 11.3 · 12.2): 면접위원은 지금 보이는 질문에서, 관리자는 기본 질문에서 고른다. */
+    @Test
+    void onlyPickedQuestionsAreRegenerated() throws Exception {
+        final String admin = login("E1001");
+        api(HttpMethod.POST, admin, ADMIN_BASE + "/applicant-sync", null).expect(200);
+        JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "JOB");
+        final long interviewId = row.get("interviewId").asLong();
+        final String first = login(row.get("interviewers").get(0).get("employeeNo").asText());
+        final String url = BASE + "/interviews/" + interviewId;
+        await("가져올 때 접수한 질문 만들기", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return apiGet(first, url).expect(200).json.get("questions").size() > 1;
+            }
+        });
+        api(HttpMethod.POST, first, url + "/questions/reset", null).expect(200);
+
+        // 면접위원: 기본 질문(id 는 면접의 질문 번호)에서 하나를 고른다 → 그 질문만 새로 만든 내 묶음
+        JsonNode base = apiGet(first, url).expect(200).json.get("questions");
+        assertThat(base.get(0).get("regenerated").asBoolean()).isFalse();
+        assertThat(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"NOPE\"]}").expect(409).json.get("code").asText())
+                .isEqualTo("QUESTION_CHANGED");
+        JsonNode mine = api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"" + base.get(1).get("id").asText() + "\"]}")
+                .expect(200).json;
+        assertThat(mine.get("regen").get("round").asInt()).isEqualTo(1);
+        assertThat(mine.get("regen").get("personaId").isNull()).as("다시 만든 적이 없으면 페르소나 없이").isTrue();
+        JsonNode qs = mine.get("questions");
+        assertThat(qs.size()).isEqualTo(base.size());
+        assertThat(qs.get(0).get("text").asText()).isEqualTo(base.get(0).get("text").asText());
+        assertThat(qs.get(0).get("regenerated").asBoolean()).isFalse();
+        assertThat(qs.get(1).get("regenerated").asBoolean()).isTrue();
+        assertThat(qs.get(1).get("id").asText()).matches("EQI[0-9]{16}");
+        // 내 묶음에서 다시 고른다: 앞에 새로 만든 질문은 이제 옮겨 적은 줄이다
+        JsonNode again = api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"" + qs.get(2).get("id").asText() + "\"]}")
+                .expect(200).json;
+        assertThat(again.get("regen").get("round").asInt()).isEqualTo(2);
+        assertThat(again.get("questions").get(1).get("text").asText()).isEqualTo(qs.get(1).get("text").asText());
+        assertThat(again.get("questions").get(1).get("regenerated").asBoolean()).isFalse();
+        assertThat(again.get("questions").get(2).get("regenerated").asBoolean()).isTrue();
+        api(HttpMethod.POST, first, url + "/questions/reset", null).expect(200);
+
+        // 관리자: 기본 질문에서 고른다. 요청 안에서 끝나고 면접의 질문으로도 옮겨 적는다
+        JsonNode adminSet = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
+        String pick = adminSet.get("questions").get(0).get("id").asText();
+        assertThat(api(HttpMethod.POST, admin, ADMIN_BASE + "/applicants/" + NEXT + "/questions/regenerate", "{\"questionIds\":[\"" + pick + "\"]}")
+                .expect(400).json.get("code").asText()).isEqualTo("VALIDATION");
+        assertThat(api(HttpMethod.POST, admin, ADMIN_BASE + "/applicants/" + NEXT + "/questions/regenerate",
+                "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + base.get(0).get("id").asText() + "\"]}").expect(409).json.get("code").asText())
+                        .as("면접의 질문 번호가 아니라 기본 질문 묶음의 id 다").isEqualTo("QUESTION_CHANGED");
+        JsonNode picked = find(api(HttpMethod.POST, admin, ADMIN_BASE + "/applicants/" + NEXT + "/questions/regenerate",
+                "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + pick + "\"]}").expect(200).json.get("interviews"), "interviewType", "JOB");
+        assertThat(picked.get("round").asInt()).isEqualTo(adminSet.get("round").asInt() + 1);
+        assertThat(picked.get("questions").size()).isEqualTo(adminSet.get("questions").size());
+        assertThat(picked.get("questions").get(0).get("regenerated").asBoolean()).isTrue();
+        assertThat(picked.get("questions").get(1).get("regenerated").asBoolean()).isFalse();
+        assertThat(picked.get("questions").get(1).get("text").asText()).isEqualTo(adminSet.get("questions").get(1).get("text").asText());
+        JsonNode published = apiGet(first, url).expect(200).json.get("questions");
+        assertThat(published.get(0).get("text").asText()).isEqualTo(picked.get("questions").get(0).get("text").asText());
+    }
+
     @Test
     void questionsAreLockedOnceTheInterviewHasStarted() throws Exception {
         String admin = login("E1001");

@@ -23,7 +23,7 @@ import lombok.Setter;
  * 권한 연결: 사람 한 명 또는 부서 하나에 권한 하나를 준 것. 새 DB 구상의 표 `permission_assignment`(`docs/db-v2/20261204/system-db.md` 3.2절. 2026-12-05).
  * 사번과 부서 코드 가운데 하나만 채운다. 부서로는 관리자가 준 것(MANUAL)만 있다. 면접위원 권한은 일정으로만 생긴다(NEW_GRAD_SCHEDULE · EXPERIENCED_SCHEDULE).
  * 만료 · 거두기는 줄을 실제로 지운다(2절 4번). 같은 (권한, 사람 또는 부서, 받은 곳)은 하나뿐이다(서버가 지킨다).
- * 지금은 표만 있다. 권한 주기 · 확인은 아직 앞 판의 사용자 표로 한다.
+ * 지금은 부서에 준 관리자 권한만 이 표에 둔다(2026-12-06. {@link DepartmentAdmins}). 개인의 권한 주기 · 확인은 아직 앞 판의 사용자 표로 한다.
  */
 @Entity
 @Table(name = "permission_assignment", indexes = {

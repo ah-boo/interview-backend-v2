@@ -689,6 +689,11 @@ class ExpQuestions {
             }
         });
         Map<String, List<String>> followUps = new LinkedHashMap<String, List<String>>();
+        // 고른 질문만 다시 만든 묶음(옮겨 적은 줄이 있다)이면 새로 만든 질문에 regenerated(2026-12-06. API 명세 12.1)
+        boolean partly = false;
+        for (ExpQuestion q : all) {
+            partly = partly || q.getCopiedFromQuestionId() != null;
+        }
         for (ExpQuestion q : all) {
             if (q.getParentQuestionId() != null) {
                 List<String> list = followUps.get(q.getParentQuestionId());
@@ -728,8 +733,23 @@ class ExpQuestions {
                 }
             }
             item.put("fallback", q.isFallback());
+            item.put("regenerated", partly && q.getCopiedFromQuestionId() == null);
         }
         return out;
+    }
+
+    /** 관리자가 기본 질문 묶음에서 고른 질문만 다시 만든다(요청 안에서. 2026-12-06). 돌려주는 값: 끝난 묶음. */
+    ExpQuestionSet regenerateSelected(QSet set, String who, java.util.Set<String> selected) {
+        return generation.regenerateSelectedDefault(set.applicantId, set.agent, who, set.current.getId(), selected);
+    }
+
+    /** 그 묶음의 질문 ID(예상 꼬리 질문 빼고). */
+    java.util.Set<String> topIds(String questionSetId) {
+        java.util.Set<String> ids = new java.util.LinkedHashSet<String>();
+        for (JsonNode q : questions(questionSetId)) {
+            ids.add(q.path("id").asText());
+        }
+        return ids;
     }
 
     /**

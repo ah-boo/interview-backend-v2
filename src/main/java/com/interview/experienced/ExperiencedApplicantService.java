@@ -7,10 +7,12 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -296,27 +298,7 @@ public class ExperiencedApplicantService {
         String interviewType = body == null ? "" : body.path("interviewType").asText("").trim();
         List<ExpQuestions.QSet> sets = ctx.setsOf(row);
         if (!interviewType.isEmpty()) {
-            ExpQuestions.QSet target = null;
-            for (ExpQuestions.QSet set : sets) {
-                if (set.agent.getInterviewType().equals(interviewType)) {
-                    target = set;
-                }
-            }
-            if (target == null) {
-                throw ApiException.badRequest("VALIDATION", "면접 종류를 확인해 주세요.");
-            }
-            if (target.locked) {
-                throw ApiException.conflict("QUESTION_LOCKED", "면접일부터는 질문을 다시 만들 수 없습니다.");
-            }
-            if (target.type != null && !target.kindOff && !target.matched) {
-                throw ApiException.conflict("QUESTION_NO_SCHEDULE", "이 면접 종류에 맞춰진 면접 일정이 없어 질문을 만들 수 없습니다.");
-            }
-            if (!target.generatable()) {
-                throw ApiException.conflict("QUESTION_NO_AGENT", "이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.");
-            }
-            if (target.inFlight()) {
-                throw ApiException.conflict("QUESTION_RUNNING", "이미 질문을 만드는 중입니다.");
-            }
+            ExpQuestions.QSet target = regenTarget(sets, interviewType);
             questions.submit(target, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL);
         } else {
             int submitted = 0;
@@ -331,6 +313,69 @@ public class ExperiencedApplicantService {
             }
         }
         // 접수한 뒤의 모습(만드는 중)을 돌려준다
+        ExpStore.Snapshot after = store.snapshot();
+        return detail(after, questions.context(after, Collections.singletonList(applicantId)), requireApplicant(after, applicantId));
+    }
+
+    /** 다시 만들 면접 종류. 없거나(400 VALIDATION) 잠겼거나 · 일정이 없거나 · 만들 수 없거나 · 만드는 중이면 409. */
+    private static ExpQuestions.QSet regenTarget(List<ExpQuestions.QSet> sets, String interviewType) {
+        ExpQuestions.QSet target = null;
+        for (ExpQuestions.QSet set : sets) {
+            if (set.agent.getInterviewType().equals(interviewType)) {
+                target = set;
+            }
+        }
+        if (target == null) {
+            throw ApiException.badRequest("VALIDATION", "면접 종류를 확인해 주세요.");
+        }
+        if (target.locked) {
+            throw ApiException.conflict("QUESTION_LOCKED", "면접일부터는 질문을 다시 만들 수 없습니다.");
+        }
+        if (target.type != null && !target.kindOff && !target.matched) {
+            throw ApiException.conflict("QUESTION_NO_SCHEDULE", "이 면접 종류에 맞춰진 면접 일정이 없어 질문을 만들 수 없습니다.");
+        }
+        if (!target.generatable()) {
+            throw ApiException.conflict("QUESTION_NO_AGENT", "이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.");
+        }
+        if (target.inFlight()) {
+            throw ApiException.conflict("QUESTION_RUNNING", "이미 질문을 만드는 중입니다.");
+        }
+        return target;
+    }
+
+    /** body 의 questionIds(비어 있으면 빈 집합). */
+    public static Set<String> questionIds(JsonNode body) {
+        Set<String> ids = new LinkedHashSet<String>();
+        JsonNode list = body == null ? null : body.get("questionIds");
+        if (list != null && list.isArray()) {
+            for (JsonNode v : list) {
+                ids.add(v.asText(""));
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * 고른 질문만 다시 만든다(API 명세 11.3. 2026-12-06): body { interviewType, questionIds[] }. 사전 리포트는 그대로다.
+     * 요청 안에서 Agent 를 부르므로 트랜잭션을 걸지 않는다. 지금 질문이 아닌 id 가 있으면 409 QUESTION_CHANGED, 만들지 못하면 502 REGEN_FAILED.
+     */
+    public ObjectNode regeneratePicked(String applicantId, JsonNode body, CurrentUser user) {
+        ExpStore.Snapshot data = store.snapshot();
+        ObjectNode row = requireApplicant(data, applicantId);
+        ExpQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantId));
+        String interviewType = body == null ? "" : body.path("interviewType").asText("").trim();
+        if (interviewType.isEmpty()) {
+            throw ApiException.badRequest("VALIDATION", "면접 종류를 골라 주세요.");
+        }
+        ExpQuestions.QSet target = regenTarget(ctx.setsOf(row), interviewType);
+        Set<String> picked = questionIds(body);
+        if (target.current == null || !target.current.isDone() || !questions.topIds(target.current.getId()).containsAll(picked)) {
+            throw ApiException.conflict("QUESTION_CHANGED", "질문이 바뀌었습니다. 화면을 새로 읽어 주세요.");
+        }
+        ExpQuestionSet made = questions.regenerateSelected(target, user.getEmployeeNo(), picked);
+        if (made == null || !made.isDone()) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "REGEN_FAILED", "질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.");
+        }
         ExpStore.Snapshot after = store.snapshot();
         return detail(after, questions.context(after, Collections.singletonList(applicantId)), requireApplicant(after, applicantId));
     }

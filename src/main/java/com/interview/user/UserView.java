@@ -17,12 +17,17 @@ public class UserView extends UserDto {
     private final OffsetDateTime roleAt;
     private final String roleBy;
     private final GrantDto grant;
+    /** 목록의 줄 종류(사람은 USER. 부서 줄은 AdminUserService 가 따로 만든다). 2026-12-06 */
+    private final String kind = "USER";
+    /** 관리자 권한을 받은 곳: PERSON · DEPARTMENT · null. 2026-12-06 */
+    private final String adminVia;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private final Boolean me;
 
-    UserView(UserAccount u, GrantDto grant, Boolean me) {
-        super(u);
+    UserView(UserAccount u, UserRole role, String adminVia, GrantDto grant, Boolean me) {
+        super(u, role);
+        this.adminVia = adminVia;
         this.roleAt = Times.toOffset(u.getRoleAt());
         this.roleBy = u.getRoleBy();
         this.grant = grant;

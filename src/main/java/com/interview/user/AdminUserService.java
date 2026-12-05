@@ -4,8 +4,11 @@ import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,16 +31,37 @@ public class AdminUserService {
     private final UserAccountRepository userRepository;
     private final HrDirectory hrDirectory;
     private final GrantService grantService;
+    private final DepartmentAdmins departmentAdmins;
+    private final DepartmentDirectory departmentDirectory;
 
-    /** 관리자 먼저, 그 안에서는 이름 순(한글). 읽기 전에 면접위원 권한을 다시 맞춘다. */
-    public List<UserView> list(CurrentUser current) {
+    /** 관리자 부서(부서 이름 순) 먼저, 그다음 관리자, 그 안에서는 이름 순(한글). 읽기 전에 면접위원 권한을 다시 맞춘다. */
+    public List<Object> list(CurrentUser current) {
         grantService.sync();
+        final Collator byName = Collator.getInstance(Locale.KOREAN);
+        List<Map<String, Object>> depts = new ArrayList<Map<String, Object>>();
+        String myCode = myDepartmentCode(current);
+        for (PermissionAssignment a : departmentAdmins.rows()) {
+            depts.add(departmentView(a, myCode));
+        }
+        Collections.sort(depts, new Comparator<Map<String, Object>>() {
+            @Override
+            public int compare(Map<String, Object> a, Map<String, Object> b) {
+                return byName.compare(String.valueOf(a.get("name")), String.valueOf(b.get("name")));
+            }
+        });
+        List<Object> out = new ArrayList<Object>(depts);
+        out.addAll(people(current));
+        return out;
+    }
+
+    private List<UserView> people(CurrentUser current) {
         List<UserAccount> users = new ArrayList<UserAccount>(userRepository.findAll());
+        final Set<String> admins = departmentAdmins.codes();
         final Collator korean = Collator.getInstance(Locale.KOREAN);
         Collections.sort(users, new Comparator<UserAccount>() {
             @Override
             public int compare(UserAccount a, UserAccount b) {
-                int byRole = Integer.compare(order(a), order(b));
+                int byRole = Integer.compare(order(a, admins), order(b, admins));
                 return byRole != 0 ? byRole : korean.compare(a.getName(), b.getName());
             }
         });
@@ -55,10 +79,18 @@ public class AdminUserService {
     }
 
     @Transactional
-    public UserView add(JsonNode body, CurrentUser current) {
+    public Object add(JsonNode body, CurrentUser current) {
+        // 부서에 주기(2026-12-06): { departmentCode, role }
+        if (!text(body, "departmentCode").isEmpty()) {
+            return addDepartment(text(body, "departmentCode").trim(), text(body, "role"), current);
+        }
         HrDirectory.Person person = findNew(normalize(text(body, "employeeNo")));
         if (!UserRole.ADMIN.name().equals(text(body, "role"))) {
             throw ApiException.badRequest("ROLE_INVALID", "면접위원은 면접 일정이 들어오면 저절로 추가됩니다. 여기서는 관리자만 추가합니다.");
+        }
+        String code = departmentDirectory.departmentCodeOf(person.getEmployeeNo(), person.getDepartment()).orElse(null);
+        if (code != null && departmentAdmins.codes().contains(code)) {
+            throw ApiException.conflict("ALREADY_ADMIN", "부서(" + person.getDepartment() + ")로 이미 관리자 권한이 있습니다.");
         }
         UserAccount u = new UserAccount();
         u.setEmployeeNo(person.getEmployeeNo());
@@ -81,13 +113,107 @@ public class AdminUserService {
         if (u.getId().equals(current.getId())) {
             throw ApiException.conflict("SELF_ROLE", "내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.");
         }
-        if (u.getRole() == UserRole.ADMIN && role != UserRole.ADMIN && userRepository.countByRoleAndActiveTrue(UserRole.ADMIN) <= 1) {
+        // 부서로 받은 관리자 권한은 여기서 바꾸지 않는다(2026-12-06)
+        boolean byDept = departmentAdmins.isAdmin(u);
+        if (u.getRole() != UserRole.ADMIN && byDept) {
+            String dept = u.getDepartment();
+            if (role == UserRole.ADMIN) {
+                throw ApiException.conflict("ALREADY_ADMIN", "부서(" + dept + ")로 이미 관리자 권한이 있습니다.");
+            }
+            throw ApiException.conflict("DEPT_ADMIN", "부서(" + dept + ")로 받은 관리자 권한입니다. 목록에서 그 부서 줄을 빼 주세요.");
+        }
+        if (u.getRole() == UserRole.ADMIN && role != UserRole.ADMIN && adminCount(u.getId(), null) == 0) {
             throw ApiException.conflict("LAST_ADMIN", "관리자가 한 명은 있어야 합니다.");
         }
         u.setRole(role);
         u.setRoleAt(Times.now());
         u.setRoleBy(current.getName());
         return grantService.view(u, current.getId());
+    }
+
+    // ---- 부서에 관리자 권한 주기(API 명세 8장. 2026-12-06) ----
+
+    /** 부서 찾기: { code, name, memberCount, admin }(8개까지). */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> departments(String q) {
+        Set<String> admins = departmentAdmins.codes();
+        List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
+        for (DepartmentDirectory.Department d : departmentDirectory.search(q, 8)) {
+            Map<String, Object> o = new LinkedHashMap<String, Object>();
+            o.put("code", d.getCode());
+            o.put("name", d.getName());
+            o.put("memberCount", departmentDirectory.memberCount(d.getCode()));
+            o.put("admin", admins.contains(d.getCode()));
+            items.add(o);
+        }
+        return items;
+    }
+
+    private Map<String, Object> addDepartment(String code, String role, CurrentUser current) {
+        if (!UserRole.ADMIN.name().equals(role)) {
+            throw ApiException.badRequest("ROLE_INVALID", "면접위원은 면접 일정이 들어오면 저절로 추가됩니다. 여기서는 관리자만 추가합니다.");
+        }
+        if (!departmentDirectory.find(code).isPresent()) {
+            throw ApiException.notFound("DEPARTMENT_NOT_FOUND", "부서를 찾을 수 없습니다.");
+        }
+        if (departmentAdmins.codes().contains(code)) {
+            throw ApiException.conflict("DEPARTMENT_EXISTS", "이미 관리자 권한이 있는 부서입니다.");
+        }
+        return departmentView(departmentAdmins.grant(code, current.getEmployeeNo()), myDepartmentCode(current));
+    }
+
+    /** 관리자 부서 빼기 = 그 부서 줄을 지운다. 개인으로 받은 관리자와 일정으로 받은 면접위원 권한은 그대로다. */
+    @Transactional
+    public void removeDepartment(String code, CurrentUser current) {
+        if (!departmentAdmins.codes().contains(code)) {
+            throw ApiException.notFound("DEPARTMENT_NOT_FOUND", "관리자 권한이 있는 부서가 아닙니다.");
+        }
+        UserAccount me = userRepository.findById(current.getId()).orElse(null);
+        if (me != null && me.getRole() != UserRole.ADMIN && code.equals(departmentAdmins.codeOf(me))) {
+            throw ApiException.conflict("SELF_ROLE", "내 권한은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.");
+        }
+        if (adminCount(null, code) == 0) {
+            throw ApiException.conflict("LAST_ADMIN", "관리자가 한 명은 있어야 합니다.");
+        }
+        departmentAdmins.revoke(code);
+    }
+
+    /** 관리자 수(부서로 받은 사람도 센다). skipUserId: 그 사람의 개인 권한을 뺀다면, skipCode: 그 부서 줄을 뺀다면. */
+    private int adminCount(Long skipUserId, String skipCode) {
+        Set<String> codes = departmentAdmins.codes();
+        if (skipCode != null) {
+            codes.remove(skipCode);
+        }
+        int n = 0;
+        for (UserAccount u : userRepository.findByActiveTrueOrderByNameAsc()) {
+            if ((u.getRole() == UserRole.ADMIN && !u.getId().equals(skipUserId)) || departmentAdmins.isAdmin(u, codes)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private String myDepartmentCode(CurrentUser current) {
+        UserAccount me = current == null ? null : userRepository.findById(current.getId()).orElse(null);
+        return me == null ? null : departmentAdmins.codeOf(me);
+    }
+
+    /** 부서 줄: { kind, id, code, name, department, role, memberCount, roleAt, roleBy, me } */
+    private Map<String, Object> departmentView(PermissionAssignment a, String myCode) {
+        String code = a.getDepartmentCode();
+        String name = departmentDirectory.find(code).map(DepartmentDirectory.Department::getName).orElse(code);
+        Map<String, Object> o = new LinkedHashMap<String, Object>();
+        o.put("kind", "DEPARTMENT");
+        o.put("id", "D:" + code);
+        o.put("code", code);
+        o.put("name", name);
+        o.put("department", name);
+        o.put("role", UserRole.ADMIN.name());
+        o.put("memberCount", departmentDirectory.memberCount(code));
+        o.put("roleAt", Times.toOffset(a.getCreatedAt()));
+        o.put("roleBy", userRepository.findByEmployeeNo(a.getCreatedBy()).map(UserAccount::getName).orElse("-"));
+        o.put("me", code.equals(myCode));
+        return o;
     }
 
     private HrDirectory.Person findNew(String employeeNo) {
@@ -98,8 +224,8 @@ public class AdminUserService {
                 .orElseThrow(() -> ApiException.notFound("HR_NOT_FOUND", "인사 정보에서 찾을 수 없는 사번입니다."));
     }
 
-    private static int order(UserAccount u) {
-        return u.getRole() == UserRole.ADMIN ? 0 : 1;
+    private int order(UserAccount u, Set<String> admins) {
+        return u.getRole() == UserRole.ADMIN || departmentAdmins.isAdmin(u, admins) ? 0 : 1;
     }
 
     /** 사번은 앞뒤 공백을 떼고 대문자로 본다. */

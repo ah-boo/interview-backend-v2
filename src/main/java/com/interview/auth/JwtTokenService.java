@@ -24,12 +24,17 @@ public class JwtTokenService {
     private final AppSecurityProperties props;
 
     public String createAccessToken(UserAccount user) {
+        return createAccessToken(user, user.getRole());
+    }
+
+    /** role: 실제 역할(부서로 받은 관리자 권한을 합친 것. 2026-12-06). */
+    public String createAccessToken(UserAccount user, UserRole role) {
         Date now = new Date();
         return Jwts.builder()
                 .setSubject(String.valueOf(user.getId()))
                 .claim("employeeNo", user.getEmployeeNo())
                 .claim("name", user.getName())
-                .claim("role", user.getRole().name())
+                .claim("role", role.name())
                 .setIssuedAt(now)
                 .setExpiration(new Date(now.getTime() + props.getAccessTtlSeconds() * 1000L))
                 .signWith(key(), SignatureAlgorithm.HS256)

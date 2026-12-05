@@ -252,6 +252,23 @@ class NewGradApiTest extends ApiTestSupport {
         JsonNode job = find(apiGet(admin, BASE + "/applicants/QG-0001").json.get("interviews"), "interviewType", "JOB");
         assertThat(job.get("round").asInt()).isEqualTo(2);
 
+        // 고른 질문만 다시 만들기(2026-12-06. API 명세 10.3): 요청 안에서 만들고, 고른 질문만 바뀌고 순서 · 수는 그대로다
+        String pick = job.get("questions").get(1).get("id").asText();
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/questions/regenerate", "{\"questionIds\":[\"" + pick + "\"]}")
+                .expect(400).json.get("code").asText()).isEqualTo("VALIDATION");
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/questions/regenerate", "{\"interviewType\":\"JOB\",\"questionIds\":[\"NOPE\"]}")
+                .expect(409).json.get("code").asText()).isEqualTo("QUESTION_CHANGED");
+        JsonNode picked = find(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/questions/regenerate",
+                "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + pick + "\"]}").expect(200).json.get("interviews"), "interviewType", "JOB");
+        assertThat(picked.get("status").asText()).as("요청 안에서 끝난다").isEqualTo("OK");
+        assertThat(picked.get("round").asInt()).isEqualTo(3);
+        assertThat(picked.get("questions").size()).isEqualTo(5);
+        assertThat(picked.get("questions").get(0).get("text").asText()).isEqualTo(job.get("questions").get(0).get("text").asText());
+        assertThat(picked.get("questions").get(0).get("followUps").size()).as("그대로 둔 질문의 예상 꼬리 질문").isEqualTo(2);
+        assertThat(picked.get("questions").get(0).get("regenerated").asBoolean()).isFalse();
+        assertThat(picked.get("questions").get(1).get("regenerated").asBoolean()).isTrue();
+        assertThat(picked.get("questions").get(1).get("id").asText()).isNotEqualTo(pick);
+
         // 질문 엑셀: 정상으로 만들어진 것만. 창을 열 때는 수만 받는다
         JsonNode count = apiGet(admin, BASE + "/questions/export?countOnly=Y").expect(200).json;
         assertThat(count.get("applicants").asInt()).isEqualTo(3);

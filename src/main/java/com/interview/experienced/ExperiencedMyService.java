@@ -6,8 +6,11 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.http.HttpStatus;
@@ -263,6 +266,10 @@ public class ExperiencedMyService {
         for (JsonNode q : qs) {
             ((ObjectNode) q).put("baseText", q.path("text").asText(""));
             ((ObjectNode) q).put("rewritten", false);
+            // 고른 질문만 다시 만든 내 묶음에서 새로 만든 질문(2026-12-06). 그 밖은 늘 false
+            if (!q.has("regenerated")) {
+                ((ObjectNode) q).put("regenerated", false);
+            }
         }
         out.set("questions", qs);
         out.put("questionNote", note);
@@ -300,6 +307,7 @@ public class ExperiencedMyService {
 
     /**
      * 그 면접의 질문을 나만 다시 만든다. body: { personaId, reasons[], note }(이유 · 메모는 받기만 하고 두지 않는다).
+     * body 에 questionIds[] 가 있으면 지금 내게 보이는 질문 가운데 그 질문만 다시 만든다(2026-12-06. 지금 적용된 페르소나로. personaId 는 보지 않는다).
      * 쓸 수 없는 페르소나면 400 PERSONA_NOT_AVAILABLE, Agent 가 만들지 못하면 502 REGEN_FAILED(다시 시도하지 않는다. 앞의 질문이 그대로 쓰인다).
      */
     public ObjectNode regenerate(String id, JsonNode body, CurrentUser user) {
@@ -318,6 +326,16 @@ public class ExperiencedMyService {
                 || user.getEmployeeNo() == null) {
             throw ApiException.conflict("REGEN_NO_AGENT", "질문을 만들 에이전트가 없습니다.");
         }
+        Set<String> picked = new LinkedHashSet<String>();
+        JsonNode ids = body == null ? null : body.get("questionIds");
+        if (ids != null && ids.isArray()) {
+            for (JsonNode v : ids) {
+                picked.add(v.asText(""));
+            }
+        }
+        if (!picked.isEmpty()) {
+            return regeneratePicked(data, ctx, row, applicantId, picked, user);
+        }
         Persona persona = null;
         JsonNode pid = body == null ? null : body.get("personaId");
         if (pid != null && !pid.isNull() && !pid.asText("").isEmpty()) {
@@ -330,6 +348,76 @@ public class ExperiencedMyService {
         // 예상 꼬리 질문은 실시간 기능을 쓰지 않는 면접 종류에서만 만든다(엔진이 에이전트의 설정대로 한다)
         ExpQuestionSet made = generation.generateForInterviewer(applicantId, row.agent, user.getEmployeeNo(),
                 persona == null ? null : persona.getId());
+        if (made == null || !made.isDone()) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "REGEN_FAILED", "질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.");
+        }
+        return view(data, ctx, row, user);
+    }
+
+    private static ApiException changed() {
+        return ApiException.conflict("QUESTION_CHANGED", "질문이 바뀌었습니다. 화면을 새로 읽어 주세요.");
+    }
+
+    /**
+     * 고른 질문만 다시 만든다(API 명세 12.2. 2026-12-06). 바탕은 지금 내게 보이는 질문이다:
+     * 내 묶음이 있으면 그 묶음, 없으면 기본 질문 묶음(화면의 id 는 그 면접의 질문 번호라 같은 순서 · 같은 글의 질문으로 맞춘다).
+     * 앞 판에서 다시 만든 질문을 보고 있거나 보이는 질문이 아니면 409 QUESTION_CHANGED.
+     */
+    private ObjectNode regeneratePicked(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, ExpSchedule.Row row, String applicantId, Set<String> picked,
+            CurrentUser user) {
+        ExpQuestionSet mine = null;
+        for (ExpQuestionSet s : mySets(applicantId, row.agent.getId(), user.getEmployeeNo())) {
+            if (s.isCurrent()) {
+                mine = s;
+            }
+        }
+        String baseSetId;
+        String personaId = null;
+        // 화면의 질문 id → 바탕 묶음의 질문 id
+        Map<String, String> shown = new HashMap<String, String>();
+        if (mine != null) {
+            baseSetId = mine.getId();
+            personaId = mine.getPersonaId();
+            for (String qid : questions.topIds(baseSetId)) {
+                shown.put(qid, qid);
+            }
+        } else if (myQuestions.find(row.interview.getId(), user.getId()) != null) {
+            throw changed();
+        } else {
+            ExpQuestions.QSet def = null;
+            for (ExpQuestions.QSet set : ctx.setsOf(data.applicant(applicantId))) {
+                if (set.agent.getId().equals(row.agent.getId())) {
+                    def = set;
+                }
+            }
+            if (def == null || def.current == null) {
+                throw changed();
+            }
+            baseSetId = def.current.getId();
+            ArrayNode base = questions.questions(baseSetId);
+            ArrayNode seen = questions.interviewQuestions(row.interview.getId());
+            if (seen.size() == 0) {
+                seen = base;
+            }
+            if (seen.size() != base.size()) {
+                throw changed();
+            }
+            for (int i = 0; i < base.size(); i++) {
+                if (!seen.get(i).path("text").asText("").equals(base.get(i).path("text").asText(""))) {
+                    throw changed();
+                }
+                shown.put(seen.get(i).path("id").asText(), base.get(i).path("id").asText());
+            }
+        }
+        Set<String> selected = new LinkedHashSet<String>();
+        for (String id : picked) {
+            String to = shown.get(id);
+            if (to == null) {
+                throw changed();
+            }
+            selected.add(to);
+        }
+        ExpQuestionSet made = generation.generateForInterviewer(applicantId, row.agent, user.getEmployeeNo(), personaId, baseSetId, selected);
         if (made == null || !made.isDone()) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "REGEN_FAILED", "질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.");
         }

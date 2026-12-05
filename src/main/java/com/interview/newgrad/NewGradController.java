@@ -64,6 +64,10 @@ public class NewGradController {
     @PostMapping("/applicants/{applicantNo}/questions/regenerate")
     public ObjectNode regenerate(@PathVariable(required = false) String seasonId, @PathVariable String applicantNo, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
+        // questionIds 가 있으면 고른 질문만(요청 안에서 만든다. 2026-12-06)
+        if (!NewGradApplicantService.questionIds(body).isEmpty()) {
+            return applicantService.regeneratePicked(seasonId, applicantNo, body, user);
+        }
         return applicantService.regenerate(seasonId, applicantNo, body, user);
     }
 

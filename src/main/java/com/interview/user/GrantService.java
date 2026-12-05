@@ -31,6 +31,20 @@ public class GrantService {
     private final UserAccountRepository userRepository;
     private final List<GrantSource> sources;
     private final GrantProperties props;
+    private final DepartmentAdmins departmentAdmins;
+
+    /** 관리자 권한을 받은 곳: PERSON(개인) · DEPARTMENT(부서로만) · null(관리자 아님). 2026-12-06 */
+    public String adminVia(UserAccount u) {
+        if (u.getRole() == UserRole.ADMIN) {
+            return "PERSON";
+        }
+        return departmentAdmins.isAdmin(u) ? "DEPARTMENT" : null;
+    }
+
+    /** 실제 역할: 개인이나 부서로 관리자 권한이 있으면 ADMIN. 토큰과 화면이 이것을 쓴다. */
+    public UserRole roleOf(UserAccount u) {
+        return adminVia(u) != null ? UserRole.ADMIN : u.getRole();
+    }
 
     /**
      * 지금 면접을 맡고 있는 사람의 권한을 다시 맞춘다(구분별 마지막 면접일, 만료일).
@@ -67,19 +81,21 @@ public class GrantService {
         }
     }
 
-    /** 저장된 값으로 본 오늘의 권한. 관리자는 null. */
+    /** 저장된 값으로 본 오늘의 권한. 관리자(부서로 받은 관리자 포함)는 null. */
     public GrantDto grantOf(UserAccount u) {
-        return GrantDto.of(u, Times.today(), props.getSoonDays());
+        return roleOf(u) == UserRole.ADMIN ? null : GrantDto.of(u, Times.today(), props.getSoonDays());
     }
 
     /** 로그인 응답 · GET /me 의 user. */
     public UserView view(UserAccount u) {
-        return new UserView(u, grantOf(u), null);
+        String via = adminVia(u);
+        return new UserView(u, via != null ? UserRole.ADMIN : u.getRole(), via, grantOf(u), null);
     }
 
     /** 사용자 목록의 한 줄. me: 지금 로그인한 본인인가. */
     public UserView view(UserAccount u, Long currentUserId) {
-        return new UserView(u, grantOf(u), Boolean.valueOf(u.getId().equals(currentUserId)));
+        String via = adminVia(u);
+        return new UserView(u, via != null ? UserRole.ADMIN : u.getRole(), via, grantOf(u), Boolean.valueOf(u.getId().equals(currentUserId)));
     }
 
     /**

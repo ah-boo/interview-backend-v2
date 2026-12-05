@@ -27,7 +27,7 @@ public class AdminUserController {
     private final AdminUserService adminUserService;
 
     @GetMapping
-    public ListResponse<UserView> list(@AuthenticationPrincipal CurrentUser user) {
+    public ListResponse<Object> list(@AuthenticationPrincipal CurrentUser user) {
         return ListResponse.of(adminUserService.list(user));
     }
 
@@ -37,7 +37,7 @@ public class AdminUserController {
     }
 
     @PostMapping
-    public UserView add(@RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
+    public Object add(@RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
         return adminUserService.add(body, user);
     }
 

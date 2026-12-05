@@ -549,6 +549,15 @@ class NewGradQuestions {
      * who: 누른 사람의 사번(저녁 자동 생성 · 견본은 SYSTEM), cause: FIRST · APPLICANT_INFO_CHANGED · MANUAL.
      * 만드는 중 · 다시 시도 기다림인지는 부르는 쪽이 먼저 본다({@link QSet#inFlight}).
      */
+    /** 그 묶음의 질문 ID(예상 꼬리 질문 빼고). */
+    java.util.Set<String> topIds(String questionSetId) {
+        java.util.Set<String> ids = new java.util.LinkedHashSet<String>();
+        for (JsonNode q : questions(questionSetId)) {
+            ids.add(q.path("id").asText());
+        }
+        return ids;
+    }
+
     void submit(Ctx ctx, QSet set, String who, String cause) {
         NewGradQuestionSet started = generation.startDefault(ctx.data.recruitmentId(), set.applicantNo, set.agent, who, cause);
         set.latest = started;

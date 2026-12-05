@@ -130,6 +130,7 @@ mybatis:
 | `matching.InterviewerMatcher` | `JdBasedInterviewerMatcher` | `app.matching.strategy=jd` |
 | `job.AiJobHandler` | 브리핑·AI 평가·보고서 실행기 | `JobType` |
 | `user.HrDirectory` | `FakeHrDirectory`(지어낸 견본). 실제 인사 정보 연동은 아직 없다 | `app.hr.mode=fake` |
+| `user.DepartmentDirectory` | `FakeDepartmentDirectory`(지어낸 견본 부서 여섯. 사람의 부서는 사용자의 부서 이름으로 찾는다). 부서에 관리자 권한 주기가 쓴다(2026-12-06). 사내 DEPARTMENT · USERS 표를 읽는 구현은 사내에서 붙인다 | `app.hr.mode=fake` |
 | `user.GrantSource` | `InterviewGrantSource`(기존 면접의 면접위원 배정), `newgrad.NewGradGrantSource`(신입 평가위원조의 면접위원과 면접일). 구현이 여럿이면 모두 읽어 합친다 | `app.grant.interview-source=true\|false`, `app.new-grad.grant-source=true\|false` |
 | `newgrad.NewGradFileReader` | `ExcelNewGradFileReader`(엑셀의 첫 행 = 열 이름. 열 표는 `newgrad-columns.yml`) | 구현은 하나만 뜬다. 열 이름만 바뀌면 `app.new-grad.columns-location` 의 파일을 고친다 |
 | `briefing.BriefingLimits` | `newgrad.NewGradBriefingLimits` · `experienced.ExperiencedBriefingLimits`(경력 가져오기로 만든 면접은 에이전트의 질문 생성 설정을 쓴다. 신입은 2026-12-05 부터 면접을 만들지 않아 `NewGradBriefingLimits` 는 앞 판의 면접에만 닿는다). 값을 주는 구현이 없는 면접은 `app.briefing.*` | 구현이 맡는 면접인지로 정한다 |

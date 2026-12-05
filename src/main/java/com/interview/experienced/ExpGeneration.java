@@ -6,7 +6,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
@@ -84,6 +87,8 @@ class ExpGeneration {
     private final TransactionTemplate tx;
     /** 이 서버에서 지금 Agent 를 부르고 있는 줄(같은 줄을 두 번 돌리지 않게). */
     private final Set<String> working = ConcurrentHashMap.newKeySet();
+    /** 고른 질문만 다시 만드는 묶음(범위 SELECTED)의 고른 질문 ID. 요청 안에서 만드는 동안만 둔다. */
+    private final Map<String, Set<String>> selections = new ConcurrentHashMap<String, Set<String>>();
 
     ExpGeneration(ExpPreInterviewReportRepository reportRepository, ExpPreInterviewReportAttachmentRepository reportFileRepository,
             ExpQuestionSetRepository setRepository, ExpQuestionRepository questionRepository, ExpAttachmentRepository attachmentRepository,
@@ -482,6 +487,51 @@ class ExpGeneration {
         return setRepository.findById(setId).orElse(null);
     }
 
+    /**
+     * 면접위원이 고른 질문만 다시 만든다(범위 SELECTED. 2026-12-06): 바탕 묶음(baseSetId)의 질문 가운데 selected 만 Agent 가 새로 만든 질문으로 바꾸고
+     * 나머지는 예상 꼬리 질문과 함께 그대로 옮겨 적는다(옮겨 적은 줄은 copied_from_question_id 로 바탕 줄을 가리킨다). 트랜잭션 밖에서 부른다.
+     */
+    ExpQuestionSet generateForInterviewer(final String applicantId, final AgentConfigDtos.AgentDto agent, final String employeeNo,
+            final String personaId, final String baseSetId, final Set<String> selected) {
+        final String setId = tx.execute(status -> {
+            ExpQuestionSet set = newSet(applicantId, agent, employeeNo, ExpQuestionSet.CAUSE_MANUAL, Times.now());
+            set.setCreatorKind(ExpQuestionSet.CREATOR_INTERVIEWER);
+            set.setInterviewerEmployeeNumber(employeeNo);
+            set.setPersonaId(personaId);
+            set.setRegenerationScope(ExpQuestionSet.SCOPE_SELECTED);
+            set.setBaseQuestionSetId(baseSetId);
+            return setRepository.save(set).getId();
+        });
+        return runSelected(setId, selected);
+    }
+
+    /**
+     * 관리자가 기본 질문 묶음에서 고른 질문만 다시 만든다(2026-12-06. API 명세 11.3): 요청 안에서 Agent 를 부르고 끝난 묶음을 돌려준다.
+     * 사전 리포트는 그대로다. 지금 쓰는 줄이 되면 우리 면접의 질문으로도 옮겨 적는다. 다시 시도하지 않는다. 트랜잭션 밖에서 부른다.
+     */
+    ExpQuestionSet regenerateSelectedDefault(final String applicantId, final AgentConfigDtos.AgentDto agent, final String who,
+            final String baseSetId, final Set<String> selected) {
+        final String setId = tx.execute(status -> {
+            ExpQuestionSet set = newSet(applicantId, agent, who, ExpQuestionSet.CAUSE_MANUAL, Times.now());
+            set.setRegenerationScope(ExpQuestionSet.SCOPE_SELECTED);
+            set.setBaseQuestionSetId(baseSetId);
+            return setRepository.save(set).getId();
+        });
+        return runSelected(setId, selected);
+    }
+
+    private ExpQuestionSet runSelected(String setId, Set<String> selected) {
+        working.add(setId);
+        selections.put(setId, selected);
+        try {
+            run(setId, false);
+        } finally {
+            working.remove(setId);
+            selections.remove(setId);
+        }
+        return setRepository.findById(setId).orElse(null);
+    }
+
     /** 돌려주는 값: 사전 리포트를 기다리느라 아무것도 하지 않았으면 true. */
     private boolean run(final String setId, final boolean retryable) {
         final boolean[] waiting = { false };
@@ -608,9 +658,11 @@ class ExpGeneration {
      * 돌려주는 값: 지금 쓰는 줄이 됐으면 true(질문을 하나도 못 넣어 실패로 돌렸으면 false).
      */
     private boolean saveQuestions(ExpQuestionSet set, Prepared prepared, AgentDtos.BriefingResponse response, LocalDateTime now) {
+        if (ExpQuestionSet.SCOPE_SELECTED.equals(set.getRegenerationScope())) {
+            Set<String> selected = selections.get(set.getId());
+            return saveSelected(set, prepared, response, selected == null ? Collections.<String>emptySet() : selected, now);
+        }
         int target = set.getTargetQuestionCount().intValue();
-        int maxFollowUps = Math.max(0, prepared.agent.getMaxFollowUps());
-        String who = set.getCreatedBy();
         int count = 0;
         int fallbacks = 0;
         for (AgentDtos.GeneratedQuestion g : response.getQuestions()) {
@@ -621,49 +673,156 @@ class ExpGeneration {
                 continue;
             }
             count++;
-            ExpQuestion q = new ExpQuestion();
-            q.setQuestionSetId(set.getId());
-            q.setSequenceNumber(Integer.valueOf(count));
-            q.setQuestionText(cut(g.getText().trim(), 1000));
-            String typeName = g.getCategory() == null ? "" : g.getCategory().trim();
-            q.setQuestionTypeName(typeName.isEmpty() ? null : cut(typeName, 100));
-            // Agent 는 질문 유형의 이름만 돌려준다: 그 에이전트의 질문 유형 가운데 이름이 같은 것을 찾아 잇는다(없으면 비운다)
-            List<AgentConfigDtos.QuestionTypeBrief> types = prepared.agent.getQuestionTypes();
-            for (int i = 0; types != null && i < types.size(); i++) {
-                if (types.get(i).getName().equals(typeName)) {
-                    q.setQuestionTypeId(types.get(i).getId());
-                    q.setQuestionTypePriority(Integer.valueOf(i + 1));
-                    break;
-                }
-            }
-            q.setFallback(Boolean.valueOf(g.isFallback()));
-            if (g.isFallback()) {
+            if (addGenerated(set, prepared, g, count, now)) {
                 fallbacks++;
-            }
-            q.stamp(who, now);
-            q = questionRepository.save(q);
-            int order = 0;
-            for (String f : g.getFollowUps() == null ? new ArrayList<String>() : g.getFollowUps()) {
-                if (order >= maxFollowUps) {
-                    break;
-                }
-                if (f == null || f.trim().isEmpty()) {
-                    continue;
-                }
-                order++;
-                ExpQuestion child = new ExpQuestion();
-                child.setQuestionSetId(set.getId());
-                child.setParentQuestionId(q.getId());
-                child.setSequenceNumber(Integer.valueOf(order));
-                child.setQuestionText(cut(f.trim(), 1000));
-                child.stamp(who, now);
-                questionRepository.save(child);
             }
         }
         if (count == 0) {
             failSet(set, "AI가 질문을 하나도 만들지 못했습니다.", set.isDefaultSet(), now);
             return false;
         }
+        return finish(set, prepared, response, count, target, fallbacks, now);
+    }
+
+    /** Agent 가 만든 질문 하나와 그 예상 꼬리 질문을 넣는다. 돌려주는 값: 대체 질문인가. */
+    private boolean addGenerated(ExpQuestionSet set, Prepared prepared, AgentDtos.GeneratedQuestion g, int sequence, LocalDateTime now) {
+        int maxFollowUps = Math.max(0, prepared.agent.getMaxFollowUps());
+        String who = set.getCreatedBy();
+        ExpQuestion q = new ExpQuestion();
+        q.setQuestionSetId(set.getId());
+        q.setSequenceNumber(Integer.valueOf(sequence));
+        q.setQuestionText(cut(g.getText().trim(), 1000));
+        String typeName = g.getCategory() == null ? "" : g.getCategory().trim();
+        q.setQuestionTypeName(typeName.isEmpty() ? null : cut(typeName, 100));
+        // Agent 는 질문 유형의 이름만 돌려준다: 그 에이전트의 질문 유형 가운데 이름이 같은 것을 찾아 잇는다(없으면 비운다)
+        List<AgentConfigDtos.QuestionTypeBrief> types = prepared.agent.getQuestionTypes();
+        for (int i = 0; types != null && i < types.size(); i++) {
+            if (types.get(i).getName().equals(typeName)) {
+                q.setQuestionTypeId(types.get(i).getId());
+                q.setQuestionTypePriority(Integer.valueOf(i + 1));
+                break;
+            }
+        }
+        q.setFallback(Boolean.valueOf(g.isFallback()));
+        q.stamp(who, now);
+        q = questionRepository.save(q);
+        int order = 0;
+        for (String f : g.getFollowUps() == null ? new ArrayList<String>() : g.getFollowUps()) {
+            if (order >= maxFollowUps) {
+                break;
+            }
+            if (f == null || f.trim().isEmpty()) {
+                continue;
+            }
+            order++;
+            ExpQuestion child = new ExpQuestion();
+            child.setQuestionSetId(set.getId());
+            child.setParentQuestionId(q.getId());
+            child.setSequenceNumber(Integer.valueOf(order));
+            child.setQuestionText(cut(f.trim(), 1000));
+            child.stamp(who, now);
+            questionRepository.save(child);
+        }
+        return g.isFallback();
+    }
+
+    /**
+     * 고른 질문만 다시 만든 묶음을 저장한다: 바탕 묶음의 질문을 순서대로 훑으며 고른 질문은 Agent 가 새로 만든 질문으로 바꾸고
+     * (같은 질문 유형의 것을 먼저, 없으면 남은 것), 나머지는 예상 꼬리 질문과 함께 그대로 옮겨 적는다. 질문의 수와 순서는 바탕과 같다.
+     * 새로 만든 질문이 하나도 없으면 실패다(다시 시도하지 않는다).
+     */
+    private boolean saveSelected(ExpQuestionSet set, Prepared prepared, AgentDtos.BriefingResponse response, Set<String> selected,
+            LocalDateTime now) {
+        List<ExpQuestion> base = new ArrayList<ExpQuestion>(
+                questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(set.getBaseQuestionSetId())));
+        Collections.sort(base, new Comparator<ExpQuestion>() {
+            @Override
+            public int compare(ExpQuestion x, ExpQuestion y) {
+                return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
+            }
+        });
+        Map<String, List<ExpQuestion>> children = new HashMap<String, List<ExpQuestion>>();
+        for (ExpQuestion q : base) {
+            if (q.getParentQuestionId() != null) {
+                List<ExpQuestion> list = children.get(q.getParentQuestionId());
+                if (list == null) {
+                    list = new ArrayList<ExpQuestion>();
+                    children.put(q.getParentQuestionId(), list);
+                }
+                list.add(q);
+            }
+        }
+        List<AgentDtos.GeneratedQuestion> fresh = new ArrayList<AgentDtos.GeneratedQuestion>();
+        for (AgentDtos.GeneratedQuestion g : response.getQuestions()) {
+            if (g != null && g.getText() != null && !g.getText().trim().isEmpty()) {
+                fresh.add(g);
+            }
+        }
+        String who = set.getCreatedBy();
+        int count = 0;
+        int made = 0;
+        int fallbacks = 0;
+        for (ExpQuestion old : base) {
+            if (old.getParentQuestionId() != null) {
+                continue;
+            }
+            count++;
+            AgentDtos.GeneratedQuestion g = null;
+            if (selected.contains(old.getId()) && !fresh.isEmpty()) {
+                int at = 0;
+                for (int i = 0; i < fresh.size(); i++) {
+                    String category = fresh.get(i).getCategory() == null ? "" : fresh.get(i).getCategory().trim();
+                    if (!category.isEmpty() && category.equals(old.getQuestionTypeName())) {
+                        at = i;
+                        break;
+                    }
+                }
+                g = fresh.remove(at);
+            }
+            if (g != null) {
+                made++;
+                if (addGenerated(set, prepared, g, count, now)) {
+                    fallbacks++;
+                }
+                continue;
+            }
+            // 그대로 옮겨 적는다(고르지 않았거나, 고른 것을 바꿀 새 질문이 모자란다)
+            ExpQuestion copy = copyOf(old, set.getId(), null, count, who, now);
+            if (copy.isFallback()) {
+                fallbacks++;
+            }
+            int order = 0;
+            for (ExpQuestion child : children.get(old.getId()) == null ? new ArrayList<ExpQuestion>() : children.get(old.getId())) {
+                order++;
+                copyOf(child, set.getId(), copy.getId(), order, who, now);
+            }
+        }
+        if (made == 0) {
+            failSet(set, "AI가 고른 질문을 다시 만들지 못했습니다.", false, now);
+            return false;
+        }
+        return finish(set, prepared, response, count, count, fallbacks, now);
+    }
+
+    private ExpQuestion copyOf(ExpQuestion old, String setId, String parentId, int sequence, String who, LocalDateTime now) {
+        ExpQuestion q = new ExpQuestion();
+        q.setQuestionSetId(setId);
+        q.setParentQuestionId(parentId);
+        q.setCopiedFromQuestionId(old.getId());
+        q.setSequenceNumber(Integer.valueOf(sequence));
+        q.setQuestionText(old.getQuestionText());
+        q.setQuestionTypeId(old.getQuestionTypeId());
+        q.setQuestionTypeName(old.getQuestionTypeName());
+        q.setQuestionTypePriority(old.getQuestionTypePriority());
+        q.setReferencedInformation(old.getReferencedInformation());
+        q.setFallback(Boolean.valueOf(old.isFallback()));
+        q.stamp(who, now);
+        return questionRepository.save(q);
+    }
+
+    /** 결과(OK · SHORT · FALLBACK)를 정하고 이 줄을 지금 쓰는 줄로 바꾼다(같은 쪽의 앞 줄은 지난 줄로). 늘 true. */
+    private boolean finish(ExpQuestionSet set, Prepared prepared, AgentDtos.BriefingResponse response, int count, int target, int fallbacks,
+            LocalDateTime now) {
         for (ExpQuestionSet other : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(set.getApplicantNumber()))) {
             if (other.isCurrent() && !other.getId().equals(set.getId()) && other.getAgentId().equals(set.getAgentId())
                     && other.getCreatorKind().equals(set.getCreatorKind())

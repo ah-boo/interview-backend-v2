@@ -421,6 +421,29 @@ class NewGradGeneration {
         return setRepository.findById(setId).orElse(null);
     }
 
+    /**
+     * 관리자가 기본 질문 묶음에서 고른 질문만 다시 만든다(2026-12-06. API 명세 10.3): 요청 안에서 Agent 를 부르고 끝난 묶음을 돌려준다.
+     * 사전 리포트는 그대로다. 다시 시도하지 않는다. 트랜잭션 밖에서 부른다.
+     */
+    NewGradQuestionSet regenerateSelectedDefault(final String recruitmentId, final String applicantNo, final AgentConfigDtos.AgentDto agent,
+            final String who, final String baseSetId, final Set<String> selected) {
+        final String setId = tx.execute(status -> {
+            NewGradQuestionSet set = newSet(recruitmentId, applicantNo, agent, who, NewGradQuestionSet.CAUSE_MANUAL, Times.now());
+            set.setRegenerationScope(NewGradQuestionSet.SCOPE_SELECTED);
+            set.setBaseQuestionSetId(baseSetId);
+            return setRepository.save(set).getId();
+        });
+        working.add(setId);
+        selections.put(setId, selected);
+        try {
+            run(setId, false);
+        } finally {
+            working.remove(setId);
+            selections.remove(setId);
+        }
+        return setRepository.findById(setId).orElse(null);
+    }
+
     /** 돌려주는 값: 사전 리포트를 기다리느라 아무것도 하지 않았으면 true. */
     private boolean run(final String setId, final boolean retryable) {
         final boolean[] waiting = { false };

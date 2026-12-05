@@ -1,0 +1,258 @@
+package com.interview.newgrad;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.ByteArrayOutputStream;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.agent.FakeAgentClient;
+import com.interview.agentconfig.AuditedRow;
+import com.interview.common.Times;
+import com.interview.support.ApiTestSupport;
+
+/**
+ * 신입 사전 리포트 · 질문 만들기(새 표. 2026-12-05): 오류가 나면 같은 줄로 다시 시도하고(최대 3번), 끝내 실패하면 지난 결과를 보여 준다.
+ * 지원자 정보를 다시 올려 내용이 바뀌면 "다시 만들 것"이 되고 저녁 자동 생성이 다시 만든다. 기본사항에서 빠진 지원자의 것은 지워진다.
+ */
+class NewGradGenerationTest extends ApiTestSupport {
+
+    private static final String BASE = "/api/v1/new-grad";
+
+    @Autowired
+    private NewGradStore rowStore;
+    @Autowired
+    private NewGradSeasons rowSeasons;
+    @Autowired
+    private NewGradGeneration generation;
+    @Autowired
+    private NewGradApplicantService applicantService;
+    @Autowired
+    private NewGradRecruitmentRepository seasonRepository;
+    @Autowired
+    private FakeAgentClient fakeAgent;
+    private Map<String, List<ObjectNode>> rowsBefore;
+
+    @BeforeEach
+    void setAside() {
+        rowsBefore = NewGradTestRows.setAside(rowStore, rowSeasons);
+        // 저녁 자동 생성은 마감하지 않은 모든 시즌을 본다: 다른 테스트가 남긴 시즌의 지원자가 먼저 골라지지 않게 지운다
+        for (NewGradRecruitment season : seasonRepository.findByDeletedFalse()) {
+            if (!rowSeasons.isDefault(season)) {
+                season.remove(AuditedRow.SYSTEM, Times.now());
+                seasonRepository.save(season);
+            }
+        }
+    }
+
+    @AfterEach
+    void putBack() {
+        fakeAgent.failBriefingsOf(null);
+        NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
+    }
+
+    @Test
+    void failuresAreRetriedOnTheSameRowAndThePreviousResultStaysVisible() throws Exception {
+        final String admin = login("E1001");
+        final String url = BASE + "/applicants/GE-0001";
+        uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category" },
+                new String[][] { { "GE-0001", "실패하나", "OPEN", "실패검증직군" } }), "table", "applicant").expect(200);
+
+        // Agent 가 응답하지 않는다: 사전 리포트가 먼저 다시 시도를 기다리고, 질문 묶음은 그동안 만드는 중으로 기다린다
+        fakeAgent.failBriefingsOf("실패검증직군");
+        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{}").expect(200);
+        await("사전 리포트의 다시 시도 기다림", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return "RETRY".equals(apiGet(admin, url).json.path("briefInfo").path("status").asText());
+            }
+        });
+        JsonNode waiting = apiGet(admin, url).expect(200).json;
+        assertThat(waiting.get("briefInfo").get("attempts").asInt()).isEqualTo(1);
+        assertThat(waiting.get("briefInfo").get("maxAttempts").asInt()).isEqualTo(3);
+        assertThat(waiting.get("briefInfo").get("nextRetryAt").asText()).isNotEmpty();
+        assertThat(waiting.get("questionState").asText()).isEqualTo("RUNNING");
+        assertThat(job(waiting).get("status").asText()).as("사전 리포트를 기다린다").isEqualTo("RUNNING");
+
+        // 사전 리포트가 3번 모두 실패하면 리포트 없이 질문을 만든다. 질문도 실패하면 다시 시도를 기다린다
+        sweepUntil(admin, url, "사전 리포트 실패 뒤 질문의 다시 시도 기다림", new Check() {
+            @Override
+            public boolean ok(JsonNode d) {
+                return "FAILED".equals(d.get("briefInfo").get("status").asText()) && "RETRY".equals(job(d).get("status").asText());
+            }
+        });
+        JsonNode retry = apiGet(admin, url).expect(200).json;
+        assertThat(retry.get("briefInfo").get("attempts").asInt()).isEqualTo(3);
+        assertThat(job(retry).get("attempts").asInt()).isEqualTo(1);
+        assertThat(job(retry).get("maxAttempts").asInt()).isEqualTo(3);
+        assertThat(job(retry).get("nextRetryAt").asText()).isNotEmpty();
+        assertThat(job(retry).get("reason").asText()).contains("다시 시도");
+        assertThat(job(retry).get("check").asBoolean()).as("기다리는 동안은 확인 필요가 아니다").isFalse();
+        assertThat(retry.get("questionState").asText()).isEqualTo("RUNNING");
+        assertThat(apiGet(admin, BASE + "/applicants?q=GE-0001").expect(200).json.get("questionSummary").get("byStatus").get("RETRY").asInt())
+                .isGreaterThanOrEqualTo(1);
+        // 기다리는 동안에는 새로 만들기를 받지 않는다
+        assertThat(api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"JOB\"}").expect(409).json.get("code").asText())
+                .isEqualTo("QUESTION_RUNNING");
+
+        // Agent 가 돌아오면 같은 줄로 다시 시도해 만든다(시도 2번째). 사전 리포트는 실패한 채다(올린 줄로 만든 한 줄 요약이 보인다)
+        fakeAgent.failBriefingsOf(null);
+        sweepUntil(admin, url, "다시 시도해서 만듦", new Check() {
+            @Override
+            public boolean ok(JsonNode d) {
+                return "OK".equals(d.get("questionState").asText());
+            }
+        });
+        JsonNode made = apiGet(admin, url).expect(200).json;
+        assertThat(job(made).get("status").asText()).isEqualTo("OK");
+        assertThat(job(made).get("attempts").asInt()).isEqualTo(2);
+        assertThat(job(made).get("questions").size()).isGreaterThan(0);
+        assertThat(job(made).get("questions").get(0).get("id").asText()).startsWith("NGI");
+        assertThat(job(made).get("judgments").isArray()).isTrue();
+        assertThat(made.get("briefInfo").get("status").asText()).isEqualTo("FAILED");
+        assertThat(made.get("brief").get("points").size()).isZero();
+        String firstText = job(made).get("questions").get(0).get("text").asText();
+
+        // 다시 만들기가 끝내 실패하면(3번) 실패로 남고, 지난 결과를 그대로 보여 준다
+        fakeAgent.failBriefingsOf("실패검증직군");
+        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"JOB\"}").expect(200);
+        sweepUntil(admin, url, "끝내 실패", new Check() {
+            @Override
+            public boolean ok(JsonNode d) {
+                return "FAILED".equals(job(d).get("status").asText());
+            }
+        });
+        JsonNode failed = apiGet(admin, url).expect(200).json;
+        assertThat(job(failed).get("attempts").asInt()).isEqualTo(3);
+        assertThat(job(failed).get("showingPrevious").asBoolean()).isTrue();
+        assertThat(job(failed).get("questions").get(0).get("text").asText()).isEqualTo(firstText);
+        assertThat(job(failed).get("check").asBoolean()).isTrue();
+        assertThat(failed.get("questionState").asText()).isEqualTo("CHECK");
+        assertThat(applicantService.pendingCount()).as("실패한 것은 저녁 자동 생성이 다시 만들지 않는다").isZero();
+    }
+
+    @Test
+    void changedApplicantsAreMarkedForRegenerationAndRemovedOnesAreDropped() throws Exception {
+        final String admin = login("E1001");
+        String[] headers = { "applicant_no", "name", "applicant_type", "job_category", "major_field" };
+        uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(headers,
+                new String[][] { { "GN-0001", "변경하나", "OPEN", "변경검증직군", "전기전자" }, { "GN-0002", "빠질사람", "OPEN", "변경검증직군", "기계" },
+                        { "GN-0003", "그대로", "OPEN", "변경검증직군", "화학" } }),
+                "table", "applicant").expect(200);
+        for (final String no : new String[] { "GN-0001", "GN-0002", "GN-0003" }) {
+            api(HttpMethod.POST, admin, BASE + "/applicants/" + no + "/questions/regenerate", "{}").expect(200);
+            await("질문 만들기 " + no, new Callable<Boolean>() {
+                @Override
+                public Boolean call() throws Exception {
+                    return "OK".equals(apiGet(admin, BASE + "/applicants/" + no).json.path("questionState").asText());
+                }
+            });
+        }
+        assertThat(applicantService.pendingCount()).isZero();
+        String setBefore = job(apiGet(admin, BASE + "/applicants/GN-0001").json).get("questions").get(0).get("id").asText();
+
+        // 다시 올린다: 하나는 내용이 바뀌고, 하나는 빠지고, 하나는 그대로다
+        uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(headers,
+                new String[][] { { "GN-0001", "변경하나", "OPEN", "변경검증직군", "신소재" }, { "GN-0003", "그대로", "OPEN", "변경검증직군", "화학" } }),
+                "table", "applicant").expect(200);
+        JsonNode changed = apiGet(admin, BASE + "/applicants/GN-0001").expect(200).json;
+        assertThat(job(changed).get("status").asText()).as("질문은 그대로 보인다").isEqualTo("OK");
+        assertThat(job(changed).get("needsRegeneration").asBoolean()).isTrue();
+        assertThat(job(changed).get("regenerationCause").asText()).isEqualTo("APPLICANT_INFO_CHANGED");
+        assertThat(changed.get("briefInfo").get("needsRegeneration").asBoolean()).isTrue();
+        JsonNode same = apiGet(admin, BASE + "/applicants/GN-0003").expect(200).json;
+        assertThat(job(same).get("needsRegeneration").asBoolean()).isFalse();
+        assertThat(same.get("briefInfo").get("needsRegeneration").asBoolean()).isFalse();
+        apiGet(admin, BASE + "/applicants/GN-0002").expect(404);
+
+        // 저녁 자동 생성이 다시 만든다(바뀐 지원자의 면접 종류마다 하나씩)
+        int pending = applicantService.pendingCount();
+        assertThat(pending).isEqualTo(changed.get("interviews").size());
+        for (int i = 0; i < pending; i++) {
+            assertThat(applicantService.nearestPending(true)).isNotNull();
+            await("다시 만들기", new Callable<Boolean>() {
+                @Override
+                public Boolean call() {
+                    return generation.activeCount() == 0;
+                }
+            });
+        }
+        assertThat(applicantService.pendingCount()).isZero();
+        assertThat(applicantService.nearestPending(true)).isNull();
+        JsonNode again = apiGet(admin, BASE + "/applicants/GN-0001").expect(200).json;
+        assertThat(job(again).get("status").asText()).isEqualTo("OK");
+        assertThat(job(again).get("needsRegeneration").asBoolean()).isFalse();
+        assertThat(job(again).get("round").asInt()).as("사람이 다시 만든 횟수는 그대로").isEqualTo(1);
+        assertThat(job(again).get("questions").get(0).get("id").asText()).as("새 묶음의 질문").isNotEqualTo(setBefore);
+        assertThat(again.get("briefInfo").get("needsRegeneration").asBoolean()).isFalse();
+        assertThat(again.get("briefInfo").get("status").asText()).isEqualTo("SUCCEEDED");
+
+        // 빠졌던 지원자가 다시 들어와도 앞의 질문은 되살아나지 않는다
+        uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(headers,
+                new String[][] { { "GN-0001", "변경하나", "OPEN", "변경검증직군", "신소재" }, { "GN-0002", "빠질사람", "OPEN", "변경검증직군", "기계" },
+                        { "GN-0003", "그대로", "OPEN", "변경검증직군", "화학" } }),
+                "table", "applicant").expect(200);
+        JsonNode back = apiGet(admin, BASE + "/applicants/GN-0002").expect(200).json;
+        assertThat(job(back).get("status").asText()).isEqualTo("NONE");
+        assertThat(back.get("briefInfo").get("status").asText()).isEqualTo("NONE");
+        assertThat(job(apiGet(admin, BASE + "/applicants/GN-0001").json).get("needsRegeneration").asBoolean()).as("같은 내용을 다시 올리면 표시하지 않는다")
+                .isFalse();
+    }
+
+    private interface Check {
+        boolean ok(JsonNode detail);
+    }
+
+    /** 다시 시도할 때가 지난 것처럼 확인을 돌려 가며 기다린다(다시 시도 간격은 5분이다). */
+    private void sweepUntil(String admin, String url, String what, Check check) throws Exception {
+        for (int i = 0; i < 100; i++) {
+            if (check.ok(apiGet(admin, url).expect(200).json)) {
+                return;
+            }
+            if (generation.activeCount() == 0 || i % 5 == 0) {
+                generation.sweep(Times.now().plusMinutes(6));
+            }
+            Thread.sleep(200L);
+        }
+        throw new AssertionError("시간 안에 끝나지 않음: " + what + " " + apiGet(admin, url).text);
+    }
+
+    private static JsonNode job(JsonNode detail) {
+        for (JsonNode i : detail.get("interviews")) {
+            if ("JOB".equals(i.get("interviewType").asText())) {
+                return i;
+            }
+        }
+        throw new AssertionError("직무 면접이 없음");
+    }
+
+    private static byte[] sheet(String[] headers, String[][] rows) throws Exception {
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = wb.createSheet("Sheet1");
+            Row header = sheet.createRow(0);
+            for (int i = 0; i < headers.length; i++) {
+                header.createCell(i).setCellValue(headers[i]);
+            }
+            for (int r = 0; r < rows.length; r++) {
+                Row row = sheet.createRow(r + 1);
+                for (int i = 0; i < rows[r].length; i++) {
+                    row.createCell(i).setCellValue(rows[r][i]);
+                }
+            }
+            wb.write(out);
+            return out.toByteArray();
+        }
+    }
+}

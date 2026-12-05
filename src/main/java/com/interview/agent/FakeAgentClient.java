@@ -86,9 +86,20 @@ public class FakeAgentClient implements AgentClient {
         this.briefingHold = latch;
     }
 
+    private volatile String failingJobTitle;
+
+    /** 테스트용: 그 직무명의 브리핑 호출을 실패시킨다(Agent 가 응답하지 않을 때의 다시 시도 · 실패를 볼 때). null 이면 실패시키지 않는다. */
+    public void failBriefingsOf(String jobTitle) {
+        this.failingJobTitle = jobTitle;
+    }
+
     @Override
     public AgentDtos.BriefingResponse createBriefing(AgentDtos.BriefingRequest request) {
         record(request);
+        String failing = failingJobTitle;
+        if (failing != null && failing.equals(request.getJobTitle())) {
+            throw new AgentException(AgentException.AGENT_UNAVAILABLE, "Agent 가 응답하지 않습니다. (가짜 장애)", null);
+        }
         java.util.concurrent.CountDownLatch hold = briefingHold;
         if (hold != null && heldJobTitle != null && heldJobTitle.equals(request.getJobTitle())) {
             try {

@@ -21,8 +21,8 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
   - `VARCHAR` 길이는 1000 이하(한글 3바이트 × 1000 < Oracle 한도 4000바이트). 더 길면 `@Lob`.
   - 빈 문자열은 Oracle 에서 NULL 이다. 자유 입력 문자열 컬럼에 `nullable = false` 를 걸지 않는다. `'' = ''` 같은 비교에 기대지 않는다.
   - `IN (...)` 에 1000개 넘게 넣지 않는다 → `Chunks.of(ids)` 로 나눈다.
-  - **새 DB 설계(`docs/db-v2/`)로 옮긴 표는 그 설계를 따른다**(IV_ 없음, 이름 128자까지, 예 · 아니오는 `YnConverter`). 옮긴 표는 `OracleSchemaTest` 의 `NEW_DESIGN_TABLES` 에 더한다. 지금은 `persona`, `common_code_group`, `common_code` 와 에이전트 관리의 여섯 표(`agent`, `question_generation_setting`, `question_type`, `follow_up_setting`, `report_setting`, `report_item`)다.
-  - **새 구상(`docs/db-v2/20261204/`)이 있는 표는 그 구상을 따른다**(2026-12-05. 예전 설계 `docs/db-v2/db-design.md` 와 다르면 새 구상이 기준이다). 지금은 `persona` 와 에이전트 관리의 여섯 표(`docs/db-v2/20261204/agent-db.md`)다. 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스 넷), 지우기는 줄을 지우지 않고 `is_deleted` 를 `Y` 로, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`).
+  - **새 DB 설계(`docs/db-v2/`)로 옮긴 표는 그 설계를 따른다**(IV_ 없음, 이름 128자까지, 예 · 아니오는 `YnConverter`). 옮긴 표는 `OracleSchemaTest` 의 `NEW_DESIGN_TABLES` 에 더한다. 지금은 `persona`, `common_code_group`, `common_code` 와 에이전트 관리의 여섯 표(`agent`, `question_generation_setting`, `question_type`, `follow_up_setting`, `report_setting`, `report_item`), 신입의 채용 시즌 `new_grad_recruitment` 와 지원자 표 아홉(`new_grad_applicant`, `new_grad_applicant_basic` · `_education` · `_course` · `_certificate` · `_award` · `_activity` · `_career` · `_essay`), 신입 면접 일정의 표 셋(`new_grad_interviewer_group`, `new_grad_applicant_schedule`, `new_grad_interviewer_schedule`), 신입 질문 만들기의 표 넷(`new_grad_pre_interview_report`, `new_grad_question_set`, `new_grad_question`, `new_grad_question_type_judgment`)이다.
+  - **새 구상(`docs/db-v2/20261204/`)이 있는 표는 그 구상을 따른다**(2026-12-05. 예전 설계 `docs/db-v2/db-design.md` 와 다르면 새 구상이 기준이다). 지금은 `persona`, 에이전트 관리의 여섯 표(`docs/db-v2/20261204/agent-db.md`), 신입의 채용 시즌과 지원자 표 아홉(`docs/db-v2/20261204/new-grad-db.md`), 신입 면접 일정의 표 셋(`docs/db-v2/20261204/new-grad-schedule-db.md`), 신입 질문 만들기의 표 넷(`docs/db-v2/20261204/new-grad-generation-db.md`)이다. 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스 넷), 지우기는 줄을 지우지 않고 `is_deleted` 를 `Y` 로, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`).
 - **엔티티 사이에 `@ManyToOne` 등 연관을 걸지 않는다.** 다른 엔티티는 `Long xxxId`(글자 ID 인 표는 `String xxxId`)로만 가리킨다(기능 패키지 간 결합과 지연 로딩 문제를 피한다).
 - JSON 모양 데이터(profile, summary, content, scores)는 `@Lob @Convert(converter = JsonNodeConverter.class)` 로 CLOB 에 저장한다.
 - **블라인드 항목(성별, 생년월일, 가족, 주소 등)을 저장·응답·Agent 요청에 넣지 않는다.** Agent 로 가는 DTO(`agent/dto/AgentDtos`)와 방 context 에 면접자 이름·수험번호를 넣지 않는다. 바꿨으면 `BlindFieldTest` 를 돌린다.
@@ -109,9 +109,9 @@ mybatis:
 | `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |
 | `apidocs` | API 문서 화면(Swagger UI)의 설정. `springdoc.api-docs.enabled` 가 켜져 있을 때만 뜬다(local 의 기본). API 명세의 원본은 여전히 `docs/contract/api-contract.md` 다. 컨트롤러에 Swagger 애너테이션을 달지 않는다(설명은 문서에 쓴다) |
 | `memo` | 면접 방의 내 메모(면접위원마다 따로 저장하고 적은 사람만 본다) |
-| `newgrad` | 관리자 > 신입: 지원자 정보 파일 8종과 면접 일정 파일 2종(줄을 JSON 으로 저장), 평가위원조 계산과 고치기, 지원자 × 면접 종류의 질문 생성 결과(기존 면접 · 브리핑 · 질문에서 계산). 관리자 전용 |
+| `newgrad` | 관리자 > 신입: 채용 시즌, 시즌마다 지원자 정보 파일 8종(지원자 표 아홉)과 면접 일정 파일(인성 · 직무 × 지원자 · 면접위원. 일정 표 셋), 평가위원조 보기와 고치기, 시즌의 마감일과 자동 마감, 시즌마다 지원자의 사전 리포트와 지원자 × 면접 종류의 질문(질문 만들기의 표 넷. 만들기 · 다시 시도는 `NewGradGeneration` 이 AI 작업 표를 거치지 않고 스스로 한다). 관리자 전용 |
 | `experienced` | 관리자 > 경력: 채용 시스템에서 가져온 지원자 정보 8종(줄을 JSON 으로 저장)과 면접 일정, 지원자 × 면접 종류의 질문 생성 결과(신입과 같은 방식), 첨부파일의 글자 추출, 면접 일정과 면접 평가(기존 면접 · 방 · 리포트 작업을 읽어 조립). 관리자 전용 |
-| `myquestion` | 면접위원마다 다시 만든 질문(면접 × 면접위원마다 하나. 내 화면에만 쓰인다). 신입 조 면접(`newgrad.NewGradMyService`)과 경력 면접 전(`experienced.ExperiencedMyService`)이 같이 쓴다. **다시 만들기는 요청 안에서 Agent 를 부른다**(5장 5번의 예외: 화면이 응답으로 새 질문을 받는다. Agent 호출은 트랜잭션 밖) |
+| `myquestion` | 면접위원마다 다시 만든 질문(면접 × 면접위원마다 하나. 내 화면에만 쓰인다). 경력 면접 전(`experienced.ExperiencedMyService`)이 쓴다(신입 조 면접은 2026-12-05 부터 `new_grad_question_set` 의 면접위원 묶음을 쓴다. `newgrad.NewGradMyService`). **다시 만들기는 요청 안에서 Agent 를 부른다**(5장 5번의 예외: 화면이 응답으로 새 질문을 받는다. Agent 호출은 트랜잭션 밖) |
 
 - 다른 기능의 데이터가 필요하면 그 기능의 **service** 를 부른다. 읽기 전용 조립(`InterviewAssembler`)만 repository 를 직접 쓴다.
 - enum, 오류 코드, 설정(`@ConfigurationProperties`)은 **주인 기능의 패키지**에 둔다. 예: `InterviewStatus` → `interview`, `app.matching.*` → `matching/MatchingProperties`, `app.live.*` → `interview/LiveProperties`, `app.evaluation.*` → `evaluation/EvaluationProperties`.
@@ -132,7 +132,7 @@ mybatis:
 | `user.HrDirectory` | `FakeHrDirectory`(지어낸 견본). 실제 인사 정보 연동은 아직 없다 | `app.hr.mode=fake` |
 | `user.GrantSource` | `InterviewGrantSource`(기존 면접의 면접위원 배정), `newgrad.NewGradGrantSource`(신입 평가위원조의 면접위원과 면접일). 구현이 여럿이면 모두 읽어 합친다 | `app.grant.interview-source=true\|false`, `app.new-grad.grant-source=true\|false` |
 | `newgrad.NewGradFileReader` | `ExcelNewGradFileReader`(엑셀의 첫 행 = 열 이름. 열 표는 `newgrad-columns.yml`) | 구현은 하나만 뜬다. 열 이름만 바뀌면 `app.new-grad.columns-location` 의 파일을 고친다 |
-| `briefing.BriefingLimits` | `newgrad.NewGradBriefingLimits` · `experienced.ExperiencedBriefingLimits`(신입 파일 · 경력 가져오기로 만든 면접은 에이전트의 질문 생성 설정을 쓴다). 값을 주는 구현이 없는 면접은 `app.briefing.*` | 구현이 맡는 면접인지로 정한다 |
+| `briefing.BriefingLimits` | `newgrad.NewGradBriefingLimits` · `experienced.ExperiencedBriefingLimits`(경력 가져오기로 만든 면접은 에이전트의 질문 생성 설정을 쓴다. 신입은 2026-12-05 부터 면접을 만들지 않아 `NewGradBriefingLimits` 는 앞 판의 면접에만 닿는다). 값을 주는 구현이 없는 면접은 `app.briefing.*` | 구현이 맡는 면접인지로 정한다 |
 | `experienced.ExperiencedSource` | `FakeExperiencedSource`(지어낸 견본). 고객 채용 시스템 연동은 아직 없다 | `app.experienced.source=fake` |
 | `mail.MailSender` | `LogMailSender`(보내지 않고 로그만), `KnoxMailSender`(사내 메일. 자리만 있다. 사내에서 채운다 → `docs/mail.md`) | `app.mail.mode=off\|log\|knox`(기본 off: 보내지 않는다) |
 | `interview.ScheduleSource` | `experienced.ExperiencedScheduleSource` · `newgrad.NewGradScheduleSource`(이 면접의 일정이 올린 줄에서 오는가). 구현이 여럿이면 하나라도 맡으면 "파일에서 온 면접"이다 | 그런 면접의 일정을 바꾸게 할지는 `app.interview.reschedule-from-file=false\|true` |
@@ -146,7 +146,7 @@ mybatis:
 2. 주인 패키지를 정한다(없으면 새 패키지). 엔티티 → repository → service → dto → controller 순으로 만든다. 여러 표를 묶는 조회면 repository 대신(또는 함께) 조회 매퍼를 만든다(2.1절).
 3. 엔티티를 만들거나 바꿨으면 `./gradlew generateOracleSchema` 로 `db/oracle/schema.sql` 을 다시 만든다.
 4. 권한을 건다: ADMIN 전용은 컨트롤러에 `@PreAuthorize("hasRole('ADMIN')")`, 면접 단위 쓰기는 서비스 첫 줄에 `interviewAccess.requireWritable(interviewId, user)`.
-5. 오래 걸리는 Agent 호출은 요청 스레드에서 하지 않는다. `AiJobService.submit(...)` + `AiJobHandler` 로 만든다. Agent 호출은 트랜잭션 밖, 저장만 `@Transactional`.
+5. 오래 걸리는 Agent 호출은 요청 스레드에서 하지 않는다. `AiJobService.submit(...)` + `AiJobHandler` 로 만든다. Agent 호출은 트랜잭션 밖, 저장만 `@Transactional`. (신입의 사전 리포트 · 질문 만들기는 자기 표에 상태 · 다시 시도를 두므로 `newgrad.NewGradGeneration` 이 같은 스레드풀에서 스스로 돌린다.)
 6. 테스트를 쓴다(`ApiTestSupport` 를 상속하면 로그인·호출·대기 도우미가 있다). local 에서 화면이 보이게 하려면 `seed/LocalSeedRunner` 에 가짜 데이터를 더한다.
 7. 문서를 고친다(`docs/` 의 해당 파일, 필요하면 이 파일).
 8. `./gradlew build` 가 통과하는지 확인한다.
@@ -217,7 +217,7 @@ mybatis:
 | `docs/excel-upload.md` | 엑셀 매핑, 오류 코드 |
 | `docs/mail.md` | 메일 발송(언제 보내는가, 설정, 사내 메일을 붙이는 법) |
 | `docs/open-questions.md` | 가정으로 구현한 것과 바꿀 위치 |
-| `docs/db-v2/` | 새 DB 설계(설계 · 규칙 · Oracle 스크립트 · ERD · 비교 · 옮기는 순서. 2026-12-04 공통 설계에서 복사). `20261204/` 는 그 뒤의 새 구상(페르소나 · 에이전트 · 시퀀스 · 코드. 2026-12-05 복사)이고, 다르면 새 구상이 기준이다 |
+| `docs/db-v2/` | 새 DB 설계(설계 · 규칙 · Oracle 스크립트 · ERD · 비교 · 옮기는 순서. 2026-12-04 공통 설계에서 복사). `20261204/` 는 그 뒤의 새 구상(페르소나 · 에이전트 · 신입 지원자 · 시퀀스 · 코드. 2026-12-05 복사)이고, 다르면 새 구상이 기준이다 |
 | `.opencode/skills/*/SKILL.md` | 작업별 절차 |
 
 문서는 사실만 간결하게 쓰고, 코드가 바뀌면 같은 PR 에서 고친다.

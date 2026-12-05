@@ -31,29 +31,23 @@ final class NewGradViews {
         return ApiException.badRequest("VALIDATION", message);
     }
 
-    /** 올린 기록 한 줄. 올린 적이 없으면 JSON null. */
-    static JsonNode uploadOrNull(NewGradFile f) {
-        return f == null ? NullNode.getInstance() : upload(f);
-    }
-
     /**
-     * { fileName, rows, uploadedAt, uploadedBy, edits, editedAt, editedBy, kept }.
-     * edits · editedAt · editedBy: 올린 뒤 화면(면접 일정)에서 고친 횟수와 마지막으로 고친 때 · 사람.
-     * f 가 null 이면 빈 객체가 아니라 호출한 쪽에서 {@link #uploadOrNull} 을 쓴다.
+     * 지원자 파일 · 일정 파일 카드의 올린 기록(새 표에서 읽은 것). 줄이 없으면 JSON null.
+     * 올린 기록을 따로 두지 않으므로 파일 이름은 null, 고친 기록 · kept 는 없다(앞 판의 응답 모양을 지키려고 칸은 둔다).
      */
-    static ObjectNode upload(NewGradFile f) {
-        ObjectNode o = Json.object();
-        if (f == null) {
-            return o;
+    static JsonNode uploadOrNull(NewGradStore.Upload u, NewGradNames.Lookup names) {
+        if (u == null) {
+            return NullNode.getInstance();
         }
-        o.put("fileName", f.getFileName());
-        o.put("rows", f.getRowCount());
-        o.put("uploadedAt", iso(f.getUploadedAt()));
-        o.put("uploadedBy", f.getUploadedBy() == null ? "" : f.getUploadedBy());
-        o.put("edits", f.getEdits());
-        o.put("editedAt", iso(f.getEditedAt()));
-        o.put("editedBy", f.getEditedBy() == null ? "" : f.getEditedBy());
-        o.put("kept", f.getKept());
+        ObjectNode o = Json.object();
+        o.putNull("fileName");
+        o.put("rows", u.rows);
+        o.put("uploadedAt", iso(u.at));
+        o.put("uploadedBy", names.of(u.by));
+        o.put("edits", 0);
+        o.putNull("editedAt");
+        o.put("editedBy", "");
+        o.put("kept", 0);
         return o;
     }
 

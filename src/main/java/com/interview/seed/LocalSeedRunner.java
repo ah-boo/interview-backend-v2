@@ -34,8 +34,8 @@ import com.interview.evaluation.AiEvaluation;
 import com.interview.evaluation.AiEvaluationRepository;
 import com.interview.experienced.ExpInterviewLink;
 import com.interview.experienced.ExpInterviewLinkRepository;
-import com.interview.newgrad.NewGradQuestionSet;
-import com.interview.newgrad.NewGradQuestionSetRepository;
+import com.interview.newgrad.NewGradLegacyQuestionSet;
+import com.interview.newgrad.NewGradLegacyQuestionSetRepository;
 import com.interview.evaluation.EvalCriterion;
 import com.interview.evaluation.EvalCriterionRepository;
 import com.interview.evaluation.InterviewerEvaluation;
@@ -126,7 +126,7 @@ public class LocalSeedRunner implements ApplicationRunner {
     private final FollowUpRepository followUpRepository;
     private final AiJobRepository aiJobRepository;
     private final ExpInterviewLinkRepository expLinkRepository;
-    private final NewGradQuestionSetRepository newGradSetRepository;
+    private final NewGradLegacyQuestionSetRepository newGradSetRepository;
 
     @Value("${app.seed.shift-dates-to-today:true}")
     private boolean shiftDatesToToday;
@@ -167,7 +167,7 @@ public class LocalSeedRunner implements ApplicationRunner {
         for (ExpInterviewLink link : expLinkRepository.findAll()) {
             fromFiles.add(link.getInterviewId());
         }
-        for (NewGradQuestionSet set : newGradSetRepository.findAll()) {
+        for (NewGradLegacyQuestionSet set : newGradSetRepository.findAll()) {
             fromFiles.add(set.getInterviewId());
         }
         for (Interview i : all) {

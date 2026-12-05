@@ -1,5 +1,6 @@
 package com.interview.newgrad;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
@@ -37,8 +38,15 @@ class NewGradUploadByTypeTest extends ApiTestSupport {
 
     private final Map<String, NewGradFile> before = new HashMap<String, NewGradFile>();
 
+    @Autowired
+    private NewGradStore rowStore;
+    @Autowired
+    private NewGradSeasons rowSeasons;
+    private Map<String, List<ObjectNode>> rowsBefore;
+
     @BeforeEach
     void setAsideStoredFiles() {
+        rowsBefore = NewGradTestRows.setAside(rowStore, rowSeasons);
         before.clear();
         for (String kind : TOUCHED) {
             NewGradFile f = fileRepository.findByKind(kind).orElse(null);
@@ -51,6 +59,7 @@ class NewGradUploadByTypeTest extends ApiTestSupport {
 
     @AfterEach
     void putStoredFilesBack() {
+        NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
         for (String kind : TOUCHED) {
             NewGradFile now = fileRepository.findByKind(kind).orElse(null);
             if (now != null) {
@@ -78,7 +87,7 @@ class NewGradUploadByTypeTest extends ApiTestSupport {
         JsonNode all = apiGet(admin, BASE + "/applicants?size=100").expect(200).json.get("items");
         assertThat(find(all, "TY-0004").get("applicantType").asText()).isEqualTo("INTERN");
         assertThat(find(all, "TY-0001").get("applicantType").asText()).isEqualTo("OPEN");
-        assertThat(find(all, "TY-0006").get("applicantType").asText()).as("유형을 고르지 않았으면 빈 칸은 그대로 둔다").isEmpty();
+        assertThat(find(all, "TY-0006").get("applicantType").asText()).as("빈 칸은 공채로 저장한다(표의 유형 칸은 비울 수 없다)").isEqualTo("OPEN");
     }
 
     @Test
@@ -171,15 +180,26 @@ class NewGradUploadByTypeTest extends ApiTestSupport {
     }
 
     @Test
-    void uploadWithoutTypeReplacesEverythingAsBefore() throws Exception {
+    void uploadWithoutTypeReplacesOnlyTheTypesInTheFile() throws Exception {
         String admin = login("E1001");
         uploadBasic(admin, null, new String[][] { { "TY-4001", "공채하나", "공채" }, { "TY-4002", "인턴하나", "인턴" } }).expect(200);
+        // 장학생만 든 파일: 공채 · 인턴의 앞 줄은 그대로 둔다
         JsonNode second = uploadBasic(admin, "", new String[][] { { "TY-4003", "장학하나", "장학생" } }).expect(200).json;
-        assertThat(second.get("rows").asInt()).isEqualTo(1);
+        assertThat(second.get("rows").asInt()).isEqualTo(3);
         assertThat(second.get("applicantType").isNull()).isTrue();
-        assertThat(second.get("keptOtherRows").asInt()).isZero();
-        assertThat(numbers(admin, "")).containsExactly("TY-4003");
+        assertThat(second.get("applicantTypes").toString()).isEqualTo("[\"SCHOLARSHIP\"]");
+        assertThat(second.get("keptOtherRows").asInt()).isEqualTo(2);
+        assertThat(numbers(admin, "")).containsExactly("TY-4001", "TY-4002", "TY-4003");
         assertThat(numbers(admin, "SCHOLARSHIP")).containsExactly("TY-4003");
+        // 공채만 든 파일: 앞의 공채(TY-4001)는 빠지고 인턴 · 장학생은 그대로다
+        JsonNode third = uploadBasic(admin, null, new String[][] { { "TY-4004", "공채둘", "공채" } }).expect(200).json;
+        assertThat(third.get("keptOtherRows").asInt()).isEqualTo(2);
+        assertThat(numbers(admin, "")).containsExactly("TY-4002", "TY-4003", "TY-4004");
+        // 세 유형이 모두 든 파일: 전체가 바뀐다
+        JsonNode all = uploadBasic(admin, null, new String[][] { { "TY-4005", "공채셋", "공채" }, { "TY-4006", "인턴둘", "인턴" },
+                { "TY-4007", "장학둘", "장학생" } }).expect(200).json;
+        assertThat(all.get("keptOtherRows").asInt()).isZero();
+        assertThat(numbers(admin, "")).containsExactly("TY-4005", "TY-4006", "TY-4007");
     }
 
     // ---- 도우미 ----

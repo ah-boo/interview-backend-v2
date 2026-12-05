@@ -1,5 +1,7 @@
 package com.interview.newgrad;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
@@ -21,8 +23,8 @@ import org.springframework.http.HttpMethod;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.briefing.BriefingNightBatch;
 import com.interview.common.Times;
+import com.interview.agentconfig.AuditedRow;
 import com.interview.job.AiJobService;
-import com.interview.job.JobType;
 import com.interview.support.ApiTestSupport;
 
 /**
@@ -41,6 +43,10 @@ class NewGradNightBatchTest extends ApiTestSupport {
     @Autowired
     private AiJobService jobService;
     @Autowired
+    private NewGradGeneration generation;
+    @Autowired
+    private NewGradRecruitmentRepository seasonRepository;
+    @Autowired
     private NewGradRegenPlanRunner planRunner;
     @Autowired
     private NewGradApplicantService applicantService;
@@ -49,10 +55,24 @@ class NewGradNightBatchTest extends ApiTestSupport {
 
     private final Map<String, NewGradFile> before = new HashMap<String, NewGradFile>();
 
+    @Autowired
+    private NewGradStore rowStore;
+    @Autowired
+    private NewGradSeasons rowSeasons;
+    private Map<String, List<ObjectNode>> rowsBefore;
+
     @BeforeEach
     void setAsideStoredFiles() {
+        rowsBefore = NewGradTestRows.setAside(rowStore, rowSeasons);
         // 다른 테스트가 남긴 "모두 다시 만들기"가 있으면 이 테스트의 지원자까지 접수해 수가 어긋난다
-        applicantService.cancelRegenPlan();
+        applicantService.clearRegenPlan(rowSeasons.defaultSeason().getId());
+        // 저녁 자동 생성은 마감하지 않은 모든 시즌을 본다: 다른 테스트가 남긴 시즌의 지원자가 먼저 골라지지 않게 지운다
+        for (NewGradRecruitment season : seasonRepository.findByDeletedFalse()) {
+            if (!rowSeasons.isDefault(season)) {
+                season.remove(AuditedRow.SYSTEM, Times.now());
+                seasonRepository.save(season);
+            }
+        }
         before.clear();
         for (String kind : TOUCHED) {
             NewGradFile f = fileRepository.findByKind(kind).orElse(null);
@@ -65,6 +85,7 @@ class NewGradNightBatchTest extends ApiTestSupport {
 
     @AfterEach
     void putStoredFilesBack() {
+        NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
         for (String kind : TOUCHED) {
             NewGradFile now = fileRepository.findByKind(kind).orElse(null);
             if (now != null) {
@@ -114,18 +135,18 @@ class NewGradNightBatchTest extends ApiTestSupport {
         awaitIdle();
         assertThat(nightBatch.runOnce(noon)).isZero();
         assertThat(nightBatch.runOnce(morning)).isZero();
-        assertThat(jobService.activeCount(JobType.BRIEFING)).isZero();
+        assertThat(generation.activeCount()).isZero();
 
         // 밤에는 한 번에 하나만 접수한다. 먼저 면접인 지원자의 것이 다 만들어질 때까지 나중 면접인 지원자는 그대로다
         int submitted = 0;
         for (int i = 0; i < 40 && !"OK".equals(state(admin, "NB-0001")); i++) {
-            long active = jobService.activeCount(JobType.BRIEFING);
+            long active = generation.activeCount();
             int n = nightBatch.runOnce(i % 2 == 0 ? night : dawn);
             if (n > 0) {
                 submitted += n;
                 assertThat(n).as("parallel 이 1 이면 한 번에 하나").isEqualTo(1);
                 assertThat(active).as("돌고 있는 것이 없을 때만 접수한다").isZero();
-                assertThat(jobService.activeCount(JobType.BRIEFING)).as("한 번에 하나").isLessThanOrEqualTo(1);
+                assertThat(generation.activeCount()).as("한 번에 하나").isLessThanOrEqualTo(1);
             }
             awaitIdle();
         }
@@ -178,14 +199,14 @@ class NewGradNightBatchTest extends ApiTestSupport {
         JsonNode view = apiGet(admin, plan).expect(200).json;
         assertThat(view.get("startAt").asText()).isEqualTo(reserved.get("startAt").asText());
         assertThat(view.get("requestedBy").asText()).isEqualTo("김서연");
-        assertThat(jobService.activeCount(JobType.BRIEFING)).isZero();
+        assertThat(generation.activeCount()).isZero();
         assertThat(state(admin, "NP-0001", "NP-")).isEqualTo("CHECK");
 
         // 취소하고 다시 예약한다
         api(HttpMethod.DELETE, admin, plan, null).expect(204);
         assertThat(apiGet(admin, plan).expect(200).json.get("startAt").isNull()).isTrue();
         api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", "{\"startAt\":\"23:59\"}").expect(200);
-        LocalDateTime startAt = applicantService.regenPlan().getStartAt();
+        LocalDateTime startAt = rowSeasons.defaultSeason().getRegenerationScheduledAt();
 
         // 시각 전에는 돌지 않는다. 시각부터 하나씩, 먼저 면접인 지원자부터 접수한다
         assertThat(planRunner.runOnce(startAt.minusMinutes(1))).isZero();
@@ -197,7 +218,7 @@ class NewGradNightBatchTest extends ApiTestSupport {
         assertThat(state(admin, "NP-0002", "NP-")).isEqualTo("CHECK");
 
         // 끝까지 돌리면 모두 만들고 예약이 지워진다
-        for (int i = 0; i < 20 && applicantService.regenPlan() != null; i++) {
+        for (int i = 0; i < 20 && rowSeasons.defaultSeason().getRegenerationScheduledAt() != null; i++) {
             planRunner.runOnce(startAt.plusMinutes(1));
             awaitIdle();
         }
@@ -210,7 +231,7 @@ class NewGradNightBatchTest extends ApiTestSupport {
     }
 
     private void awaitIdle() throws Exception {
-        await("사전 리포트 작업이 끝남", () -> jobService.activeCount(JobType.BRIEFING) == 0);
+        await("질문 만들기가 끝남", () -> generation.activeCount() == 0);
     }
 
     private JsonNode applicant(String token, String no) throws Exception {

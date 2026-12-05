@@ -27,25 +27,29 @@ public class NewGradMyController {
         return service.groups(user);
     }
 
-    @GetMapping("/groups/{code}")
-    public ObjectNode group(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
-        return service.group(code, user);
-    }
+    // ---- 시즌 · 면접 종류 · 조 코드로 가리는 경로(2026-12-05) ----
 
-    @GetMapping("/groups/{code}/applicants/{applicantNo}")
-    public ObjectNode applicant(@PathVariable String code, @PathVariable String applicantNo, @AuthenticationPrincipal CurrentUser user) {
-        return service.applicant(code, applicantNo, user);
-    }
-
-    @PostMapping("/groups/{code}/applicants/{applicantNo}/questions/regenerate")
-    public ObjectNode regenerate(@PathVariable String code, @PathVariable String applicantNo, @RequestBody(required = false) JsonNode body,
+    @GetMapping("/seasons/{seasonId}/groups/{type}/{code}")
+    public ObjectNode group(@PathVariable String seasonId, @PathVariable String type, @PathVariable String code,
             @AuthenticationPrincipal CurrentUser user) {
-        return service.regenerate(code, applicantNo, body, user);
+        return service.group(seasonId, type, code, user);
     }
 
-    @PostMapping("/groups/{code}/applicants/{applicantNo}/questions/reset")
-    public ObjectNode reset(@PathVariable String code, @PathVariable String applicantNo, @RequestBody(required = false) JsonNode body,
-            @AuthenticationPrincipal CurrentUser user) {
-        return service.reset(code, applicantNo, body, user);
+    @GetMapping("/seasons/{seasonId}/groups/{type}/{code}/applicants/{applicantNo}")
+    public ObjectNode applicant(@PathVariable String seasonId, @PathVariable String type, @PathVariable String code,
+            @PathVariable String applicantNo, @AuthenticationPrincipal CurrentUser user) {
+        return service.applicant(seasonId, type, code, applicantNo, user);
+    }
+
+    @PostMapping("/seasons/{seasonId}/groups/{type}/{code}/applicants/{applicantNo}/questions/regenerate")
+    public ObjectNode regenerate(@PathVariable String seasonId, @PathVariable String type, @PathVariable String code,
+            @PathVariable String applicantNo, @RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
+        return service.regenerate(seasonId, type, code, applicantNo, body, user);
+    }
+
+    @PostMapping("/seasons/{seasonId}/groups/{type}/{code}/applicants/{applicantNo}/questions/reset")
+    public ObjectNode reset(@PathVariable String seasonId, @PathVariable String type, @PathVariable String code,
+            @PathVariable String applicantNo, @RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
+        return service.reset(seasonId, type, code, applicantNo, body, user);
     }
 }

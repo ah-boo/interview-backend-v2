@@ -25,73 +25,70 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AgentConfigDtos;
+import com.interview.agentconfig.AuditedRow;
 import com.interview.auth.CurrentUser;
-import com.interview.briefing.Briefing;
 import com.interview.candidate.ApplicantType;
-import com.interview.candidate.Candidate;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.common.web.PageResponse;
-import com.interview.interview.Interview;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * 관리자 > 신입 > 지원자 · 질문: 지원자 정보 파일 8종을 올리고, 지원자마다 만들어진 질문과 사전 리포트를 보고, 필요한 지원자만 다시 만든다.
- * - 같은 정보를 다시 올리면 그 정보 전체가 새 파일의 내용으로 바뀐다. 다만 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(kept).
- * - 유형(공채 · 인턴 · 장학생)을 골라 올리면 그 유형인 지원자의 줄만 바뀌고 다른 유형의 줄은 그대로 남는다(keptOtherRows).
- * - 지원자 목록은 기본사항 파일의 줄이다. 질문 생성 결과는 {@link NewGradQuestions} 가 기존 면접 · 브리핑 · 질문에서 계산한다.
+ * - 지원자 정보는 채용 시즌마다 새 DB 구상의 표 9개에 줄 단위로 둔다(2026-12-05. {@link NewGradStore}).
+ * - 같은 정보를 다시 올리면 파일에 든 유형의 지원자 줄을 지우고 새로 넣는다. 다만 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(kept).
+ * - 파일에 없는 유형(유형을 골라 올렸으면 고르지 않은 유형)인 지원자의 줄은 그대로 남는다(keptOtherRows).
+ * - 지원자 목록은 기본사항의 줄이다.
+ * - 질문 만들기 · 예약 · 질문 엑셀도 채용 시즌마다 따로다. 질문 생성 결과는 {@link NewGradQuestions} 가 새 표(사전 리포트 · 질문 묶음 · 질문)에서 읽고,
+ *   만들기는 {@link NewGradGeneration} 이 한다.
+ * - 지원자 정보를 다시 올려 내용이 바뀐 지원자의 사전 리포트 · 질문은 "다시 만들 것"으로 표시한다(저녁 자동 생성이 다시 만든다).
+ *   기본사항에서 빠진 지원자의 사전 리포트 · 질문은 지움으로 표시한다.
  */
 @Service
 @RequiredArgsConstructor
 public class NewGradApplicantService {
 
     private final NewGradStore store;
+    private final NewGradSeasons seasons;
+    private final NewGradNames names;
     private final NewGradFileReader reader;
-    private final NewGradCandidates candidates;
     private final NewGradQuestions questions;
     private final NewGradProperties props;
-    private final NewGradRegenPlanRepository planRepository;
+    private final NewGradGeneration generation;
+    private final NewGradRecruitmentRepository seasonRepository;
 
     // ---- 파일 ----
 
     @Transactional(readOnly = true)
-    public ObjectNode files() {
-        NewGradStore.Snapshot data = store.snapshot();
+    public ObjectNode files(String seasonId) {
+        String recruitmentId = seasons.resolve(seasonId).getId();
+        NewGradNames.Lookup who = names.lookup();
         ObjectNode out = Json.object();
         ArrayNode items = out.putArray("items");
         for (String[] t : NewGradKinds.APPLICANT_TABLES) {
             ObjectNode item = items.addObject();
             item.put("table", t[0]);
             item.put("name", t[1]);
-            item.set("upload", NewGradViews.uploadOrNull(data.file(t[0])));
+            item.set("upload", NewGradViews.uploadOrNull(store.uploadOf(recruitmentId, t[0]), who));
         }
-        out.put("applicantCount", data.rows(NewGradKinds.APPLICANT).size());
+        out.put("applicantCount", store.applicantCount(recruitmentId));
         // 기본사항에 없는 접수번호의 줄 수(다른 일곱 정보를 합쳐서)
-        Set<String> known = NewGradGroups.knownApplicants(data);
-        int orphans = 0;
-        for (String[] t : NewGradKinds.APPLICANT_TABLES) {
-            if (NewGradKinds.APPLICANT.equals(t[0])) {
-                continue;
-            }
-            for (ObjectNode r : data.rows(t[0])) {
-                if (!known.contains(s(r, "applicant_no"))) {
-                    orphans++;
-                }
-            }
-        }
-        out.put("orphanRows", orphans);
+        out.put("orphanRows", store.orphanRows(recruitmentId));
         return out;
     }
 
     /**
-     * 지원자 정보 파일 하나를 올린다.
-     * applicantType(유형 코드)이 없으면 그 정보 전체를 바꾸고, 있으면 그 유형인 지원자의 줄만 바꾼다(다른 유형의 줄은 그대로).
+     * 지원자 정보 파일 하나를 그 채용 시즌에 올린다(마감한 시즌이면 409 SEASON_CLOSED).
+     * 그 정보의 표에서 바꿀 유형인 지원자의 줄을 지우고 파일의 줄을 넣는다({@link #replace}).
      * 기본사항의 "유형" 칸은 코드로 맞춰 저장한다(알 수 없는 값이면 파일을 받지 않는다).
+     * 기본사항이 아닌 파일은 그 시즌에 지원자가 있어야 받는다(409 APPLICANT_BASIC_FIRST).
      */
     @Transactional
-    public ObjectNode upload(String table, String applicantType, MultipartFile file, CurrentUser user) {
+    public ObjectNode upload(String seasonId, String table, String applicantType, MultipartFile file, CurrentUser user) {
+        NewGradRecruitment season = seasons.writable(seasonId);
+        String recruitmentId = season.getId();
         String fileName = NewGradViews.excelName(file);
         String key = table == null ? "" : table.trim();
         String name = NewGradKinds.tableName(key);
@@ -105,122 +102,173 @@ public class NewGradApplicantService {
         } catch (IOException e) {
             throw ApiException.badRequest("FILE_UNREADABLE", "파일을 읽을 수 없습니다.");
         }
-        if (NewGradKinds.APPLICANT.equals(key)) {
+        boolean basic = NewGradKinds.APPLICANT.equals(key);
+        NewGradStore.Snapshot before = store.snapshot(season);
+        if (basic) {
             NewGradTypes.normalize(read.getRows(), read.getLines(), chosen);
+        } else if (before.rows(NewGradKinds.APPLICANT).isEmpty()) {
+            throw ApiException.conflict("APPLICANT_BASIC_FIRST", "기본사항을 먼저 올려 주세요.");
         }
-        int[] keptOther = new int[1];
-        NewGradFile saved = replace(key, fileName, read.getRows(), read.getBlinded(), user.getName(), chosen, keptOther);
+        LocalDateTime now = Times.now();
+        String who = NewGradNames.who(user);
+        Replaced replaced = replace(before, key, read.getRows(), read.getLines(), chosen, who, now);
+        // 줄을 지우면서 영속성 컨텍스트가 비워졌다: 시즌을 다시 읽어 고친다(준비 중 → 진행 중, 수정 칸)
+        seasons.uploaded(recruitmentId, basic, who, now);
 
-        // 올린 내용으로 면접자(프로필)를 맞춘다. 설정이 켜져 있으면 아직 만든 적이 없는 질문 만들기를 접수한다
-        NewGradStore.Snapshot after = store.snapshot();
-        Map<String, Candidate> synced = candidates.sync(after);
+        // 내용이 바뀐 지원자의 사전 리포트 · 질문은 "다시 만들 것"으로, 기본사항에서 빠진 지원자의 것은 지움으로 표시한다.
+        // 설정이 켜져 있으면 아직 만든 적이 없는 질문 만들기를 접수한다
+        NewGradStore.Snapshot after = store.snapshot(seasons.require(recruitmentId));
+        markChanges(before, after, key, basic, who, now);
         if (props.isGenerateOnUpload()) {
-            generateMissing(after, synced, false);
+            generateMissing(after, false);
         }
         ObjectNode out = Json.object();
         out.put("table", key);
         out.put("name", name);
-        out.setAll(NewGradViews.upload(saved));
+        out.put("fileName", fileName);
+        out.put("rows", after.rows(key).size());
+        out.put("uploadedAt", NewGradViews.iso(now));
+        out.put("uploadedBy", user.getName() == null ? "" : user.getName());
+        out.put("edits", 0);
+        out.putNull("editedAt");
+        out.put("editedBy", "");
+        out.put("kept", replaced.kept);
         out.put("applicantType", chosen);
-        out.put("keptOtherRows", keptOther[0]);
+        ArrayNode types = out.putArray("applicantTypes");
+        for (String t : replaced.types) {
+            types.add(t);
+        }
+        out.put("keptOtherRows", replaced.keptOther);
+        return out;
+    }
+
+    /** {@link #replace} 의 결과. */
+    static final class Replaced {
+        /** 면접일이 지나 앞의 줄을 그대로 둔 지원자 수. */
+        int kept;
+        /** 바꿀 유형이 아니라서 건드리지 않은 앞 줄 수. */
+        int keptOther;
+        /** 줄을 바꾼 유형 코드. */
+        List<String> types = new ArrayList<String>();
+    }
+
+    /**
+     * 그 시즌 · 그 종류의 줄을 새 줄로 바꾼다: 바꿀 유형인 지원자의 앞 줄을 지우고 새 줄을 넣는다.
+     * - 바꿀 유형: chosen(고른 유형 코드)이 있으면 그 유형, 없으면 파일에 든 유형
+     *   (기본사항은 줄의 유형, 나머지는 파일의 접수번호를 저장된 기본사항에서 찾은 유형).
+     * - 그대로 두는 앞 줄(그 수가 keptOther): 바꿀 유형이 아닌 지원자의 줄, 그리고 기본사항에 없는 접수번호의 줄.
+     *   고르지 않았고 세 유형이 모두 든 파일이면 그대로 두는 줄 없이 전체를 바꾼다.
+     * - 새 파일에 든 접수번호의 앞 줄은 유형과 상관없이 새 줄로 바뀐다(같은 지원자의 줄이 두 벌이 되지 않게).
+     * - 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(새 파일의 그 지원자 줄은 넣지 않는다. 그 수가 kept).
+     */
+    Replaced replace(NewGradStore.Snapshot data, String kind, List<ObjectNode> fresh, List<Integer> lines, String chosen, String who,
+            LocalDateTime now) {
+        boolean basic = NewGradKinds.APPLICANT.equals(kind);
+        Map<String, String> typeOf = new HashMap<String, String>();
+        Set<String> closed = new HashSet<String>();
+        for (ObjectNode r : data.rows(NewGradKinds.APPLICANT)) {
+            String no = s(r, "applicant_no");
+            typeOf.put(no, NewGradTypes.of(r));
+            if (data.closed(no)) {
+                closed.add(no);
+            }
+        }
+        Set<String> freshNos = new HashSet<String>();
+        Set<String> found = new HashSet<String>();
+        for (ObjectNode r : fresh) {
+            String no = s(r, "applicant_no");
+            freshNos.add(no);
+            if (basic) {
+                // 표의 이름 · 유형 칸은 비울 수 없다: 빈 이름은 접수번호, 빈 유형은 공채
+                if (s(r, "applicant_type").isEmpty()) {
+                    r.put("applicant_type", NewGradCandidates.DEFAULT_TYPE);
+                }
+                if (s(r, "name").isEmpty()) {
+                    r.put("name", no);
+                }
+                found.add(NewGradTypes.of(r));
+            } else if (typeOf.containsKey(no)) {
+                found.add(typeOf.get(no));
+            }
+        }
+        Replaced out = new Replaced();
+        for (String code : NewGradTypes.codes()) {
+            if (chosen != null ? chosen.equals(code) : found.contains(code)) {
+                out.types.add(code);
+            }
+        }
+        boolean everything = chosen == null && out.types.size() == NewGradTypes.codes().size();
+        Set<String> remove = new HashSet<String>();
+        Set<String> keep = new HashSet<String>();
+        for (ObjectNode r : data.rows(kind)) {
+            String no = s(r, "applicant_no");
+            String type = basic ? NewGradTypes.of(r) : typeOf.get(no);
+            boolean target = everything || freshNos.contains(no) || (type != null && out.types.contains(type));
+            if (!target) {
+                out.keptOther++;
+            } else if (closed.contains(no)) {
+                keep.add(no);
+            } else {
+                remove.add(no);
+            }
+        }
+        List<ObjectNode> rows = fresh;
+        List<Integer> rowLines = lines;
+        if (!keep.isEmpty()) {
+            rows = new ArrayList<ObjectNode>();
+            rowLines = new ArrayList<Integer>();
+            for (int i = 0; i < fresh.size(); i++) {
+                if (!keep.contains(s(fresh.get(i), "applicant_no"))) {
+                    rows.add(fresh.get(i));
+                    rowLines.add(Integer.valueOf(lines != null && i < lines.size() ? lines.get(i).intValue() : 0));
+                }
+            }
+        }
+        out.kept = keep.size();
+        store.replaceRows(data.recruitmentId(), kind, everything && keep.isEmpty() ? null : remove, rows, rowLines, who, now);
         return out;
     }
 
     /**
-     * 그 종류의 줄을 새 줄로 바꾼다. 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다.
-     * chosen(고른 유형 코드)이 있으면 앞 줄 가운데 다음은 건드리지 않고 그대로 둔다(그 줄 수를 keptOther[0] 에 적는다):
-     * 지금 저장된 기본사항에서 고른 유형이 아닌 지원자의 줄, 그리고 기본사항에 없는 접수번호의 줄.
-     * 다만 새 파일에 든 접수번호의 앞 줄은 유형과 상관없이 새 줄로 바뀐다(같은 지원자의 줄이 두 벌이 되지 않게).
+     * 다시 올리기 앞뒤를 견준다(그 정보의 줄만): 줄이 달라진 지원자의 지금 쓰는 사전 리포트 · 질문 묶음에 "다시 만들 것"을 켜고,
+     * 기본사항에서 빠진 지원자의 사전 리포트 · 질문에는 지움 표시를 한다. 처음 올린 지원자는 표시할 것이 없다.
      */
-    NewGradFile replace(String kind, String fileName, List<ObjectNode> fresh, List<String> blinded, String by, String chosen,
-            int[] keptOther) {
-        NewGradStore.Snapshot data = store.snapshot();
-        Set<String> closed = new HashSet<String>();
-        for (ObjectNode r : data.rows(NewGradKinds.APPLICANT)) {
-            if (data.closed(s(r, "applicant_no"))) {
-                closed.add(s(r, "applicant_no"));
+    private void markChanges(NewGradStore.Snapshot before, NewGradStore.Snapshot after, String kind, boolean basic, String who,
+            LocalDateTime now) {
+        Map<String, List<ObjectNode>> was = before.byApplicant(kind);
+        Map<String, List<ObjectNode>> is = after.byApplicant(kind);
+        Set<String> nos = new HashSet<String>(was.keySet());
+        nos.addAll(is.keySet());
+        Set<String> changed = new HashSet<String>();
+        Set<String> removed = new HashSet<String>();
+        for (String no : nos) {
+            List<ObjectNode> a = was.get(no);
+            List<ObjectNode> b = is.get(no);
+            if (basic && b == null) {
+                removed.add(no);
+            } else if (!String.valueOf(a).equals(String.valueOf(b))) {
+                changed.add(no);
             }
         }
-        List<ObjectNode> old = data.rows(kind);
-        List<ObjectNode> others = new ArrayList<ObjectNode>();
-        if (chosen != null && !old.isEmpty()) {
-            Map<String, String> typeOf = new HashMap<String, String>();
-            for (ObjectNode r : data.rows(NewGradKinds.APPLICANT)) {
-                typeOf.put(s(r, "applicant_no"), NewGradTypes.of(r));
-            }
-            Set<String> freshNos = new HashSet<String>();
-            for (ObjectNode r : fresh) {
-                freshNos.add(s(r, "applicant_no"));
-            }
-            List<ObjectNode> target = new ArrayList<ObjectNode>();
-            for (ObjectNode r : old) {
-                String no = s(r, "applicant_no");
-                if (!freshNos.contains(no) && !chosen.equals(typeOf.get(no))) {
-                    others.add(r.deepCopy());
-                } else {
-                    target.add(r);
-                }
-            }
-            old = target;
+        if (!removed.isEmpty()) {
+            generation.removeApplicants(after.recruitmentId(), removed, who, now);
         }
-        keptOther[0] = others.size();
-        List<ObjectNode> rows = fresh;
-        int kept = 0;
-        if (!closed.isEmpty() && !old.isEmpty()) {
-            Map<String, List<ObjectNode>> oldBy = new LinkedHashMap<String, List<ObjectNode>>();
-            for (ObjectNode r : old) {
-                String no = s(r, "applicant_no");
-                if (!closed.contains(no)) {
-                    continue;
-                }
-                List<ObjectNode> list = oldBy.get(no);
-                if (list == null) {
-                    list = new ArrayList<ObjectNode>();
-                    oldBy.put(no, list);
-                }
-                list.add(r.deepCopy());
-            }
-            rows = new ArrayList<ObjectNode>();
-            Set<String> done = new HashSet<String>();
-            for (ObjectNode r : fresh) {
-                String no = s(r, "applicant_no");
-                if (!oldBy.containsKey(no)) {
-                    rows.add(r);
-                } else if (done.add(no)) {
-                    rows.addAll(oldBy.get(no));
-                }
-            }
-            // 새 파일에는 없는 지난 지원자도 지우지 않는다
-            for (Map.Entry<String, List<ObjectNode>> e : oldBy.entrySet()) {
-                if (!done.contains(e.getKey())) {
-                    rows.addAll(e.getValue());
-                }
-            }
-            kept = oldBy.size();
+        if (!changed.isEmpty()) {
+            generation.markChanged(after.recruitmentId(), changed, who, now);
         }
-        if (!others.isEmpty()) {
-            // 다른 유형의 앞 줄을 앞에 두고, 고른 유형의 새 줄을 뒤에 둔다
-            others.addAll(rows);
-            rows = others;
-        }
-        return store.saveUploaded(kind, fileName, rows, by, kept, blinded);
     }
 
     /**
-     * 아직 질문을 만든 적이 없는(브리핑이 없는) 지원자 × 면접 종류의 만들기를 접수한다. 돌려주는 값은 접수한 건수.
+     * 아직 질문을 만든 적이 없는 지원자 × 면접 종류의 만들기를 접수한다. 돌려주는 값은 접수한 건수.
      * includeLocked: 면접일이 오늘이거나 지난 지원자도 만든다(견본을 넣을 때만 쓴다).
      */
-    int generateMissing(NewGradStore.Snapshot data, Map<String, Candidate> synced, boolean includeLocked) {
+    int generateMissing(NewGradStore.Snapshot data, boolean includeLocked) {
         NewGradQuestions.Ctx ctx = questions.context(data);
         int submitted = 0;
         for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
-            Candidate c = synced.get(s(row, "applicant_no"));
-            if (c == null) {
-                continue;
-            }
             for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
                 if ("NONE".equals(set.status) && set.generatable() && (includeLocked || !set.locked)) {
-                    questions.submit(ctx, set, c, "", false);
+                    questions.submit(ctx, set, AuditedRow.SYSTEM, NewGradQuestionSet.CAUSE_FIRST);
                     submitted++;
                 }
             }
@@ -229,28 +277,26 @@ public class NewGradApplicantService {
     }
 
     /**
-     * 저녁 자동 생성: 아직 질문을 만든 적이 없는 지원자 × 면접 종류 가운데 면접일이 가장 가까운 하나.
+     * 저녁 자동 생성: 마감하지 않은 모든 시즌에서, 아직 만들지 않았거나 지원자 정보가 바뀌어 다시 만들 지원자 × 면접 종류 가운데 면접일이 가장 가까운 하나.
      * submit 이 true 면 그 하나의 만들기를 접수한다. 돌려주는 값은 그 면접일(면접일이 없으면 빈 글자), 만들 것이 없으면 null.
-     * 면접일이 지난 것, 만들었다가 실패한 것은 고르지 않는다(generateMissing 과 같은 기준). 면접일이 오늘인 것은 질문이 없으므로 고른다(자정이 지난 밤).
+     * 면접일이 지난 것, 만들었다가 실패한 것, 만드는 중인 것은 고르지 않는다. 면접일이 오늘이고 질문이 없는 것은 고른다(자정이 지난 밤).
      */
     @Transactional
-    public String nearestMissing(boolean submit) {
-        NewGradStore.Snapshot data = store.snapshot();
-        NewGradQuestions.Ctx ctx = questions.context(data);
+    public String nearestPending(boolean submit) {
         NewGradQuestions.QSet best = null;
-        Candidate bestCandidate = null;
-        for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
-            Candidate c = ctx.candidateByNo.get(s(row, "applicant_no"));
-            if (c == null) {
-                continue;
-            }
-            for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
-                if (!"NONE".equals(set.status) || !set.generatable() || set.locked) {
-                    continue;
-                }
-                if (best == null || (set.interviewDate != null && (best.interviewDate == null || set.interviewDate.compareTo(best.interviewDate) < 0))) {
-                    best = set;
-                    bestCandidate = c;
+        NewGradQuestions.Ctx bestCtx = null;
+        for (NewGradRecruitment season : seasons.open()) {
+            NewGradStore.Snapshot data = store.snapshot(season);
+            NewGradQuestions.Ctx ctx = questions.context(data);
+            for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
+                for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
+                    if (!set.pendingForNight()) {
+                        continue;
+                    }
+                    if (best == null || (set.interviewDate != null && (best.interviewDate == null || set.interviewDate.compareTo(best.interviewDate) < 0))) {
+                        best = set;
+                        bestCtx = ctx;
+                    }
                 }
             }
         }
@@ -258,24 +304,23 @@ public class NewGradApplicantService {
             return null;
         }
         if (submit) {
-            questions.submit(ctx, best, bestCandidate, "", false);
+            questions.submit(bestCtx, best, AuditedRow.SYSTEM, best.nightCause());
         }
         return best.interviewDate == null ? "" : best.interviewDate;
     }
 
-    /** 저녁 자동 생성이 만들 것의 수: 아직 질문을 만든 적이 없는 지원자 × 면접 종류(nearestMissing 과 같은 기준). */
+    /** 저녁 자동 생성이 만들 것의 수(nearestPending 과 같은 기준). */
     @Transactional(readOnly = true)
-    public int missingCount() {
-        NewGradStore.Snapshot data = store.snapshot();
-        NewGradQuestions.Ctx ctx = questions.context(data);
+    public int pendingCount() {
         int count = 0;
-        for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
-            if (ctx.candidateByNo.get(s(row, "applicant_no")) == null) {
-                continue;
-            }
-            for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
-                if ("NONE".equals(set.status) && set.generatable() && !set.locked) {
-                    count++;
+        for (NewGradRecruitment season : seasons.open()) {
+            NewGradStore.Snapshot data = store.snapshot(season);
+            NewGradQuestions.Ctx ctx = questions.context(data);
+            for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
+                for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
+                    if (set.pendingForNight()) {
+                        count++;
+                    }
                 }
             }
         }
@@ -310,15 +355,19 @@ public class NewGradApplicantService {
     }
 
     /**
-     * 지원자 목록. q(이름 · 접수번호), applicantType(유형 코드), questionState=CHECK(확인이 필요한 지원자만)로 거른다.
-     * 응답: { items[지원자 한 줄 + questions[] + questionState], page, size, total, questionSummary(거르기 전 전체의 요약) }
+     * 지원자 목록. q(이름 · 접수번호), applicantType(유형 코드), applyDivision(지원부문. 같은 값만), questionState=CHECK(확인이 필요한 지원자만)로 거른다.
+     * 응답: { items[지원자 한 줄 + questions[] + questionState], page, size, total, questionSummary(거르기 전 전체의 요약),
+     * applyDivisions[그 시즌 지원자 전체의 지원부문. 가나다순] }
      */
     @Transactional(readOnly = true)
-    public ObjectNode list(String q, String applicantType, String questionState, Integer page, Integer size) {
-        NewGradStore.Snapshot data = store.snapshot();
+    public ObjectNode list(String seasonId, String q, String applicantType, String applyDivision, String questionState, Integer page,
+            Integer size) {
+        NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId));
         NewGradQuestions.Ctx ctx = questions.context(data);
         String k = q == null ? "" : q.trim().toLowerCase();
         String type = applicantType == null ? "" : applicantType.trim();
+        String division = applyDivision == null ? "" : applyDivision.trim();
+        java.util.TreeSet<String> divisions = new java.util.TreeSet<String>();
 
         ObjectNode summary = Json.object();
         int ok = 0;
@@ -326,7 +375,7 @@ public class NewGradApplicantService {
         int running = 0;
         int locked = 0;
         Map<String, Integer> byStatus = new LinkedHashMap<String, Integer>();
-        for (String st : new String[] { "OK", "SHORT", "FALLBACK", "FAILED", "NONE", "RUNNING", "SKIPPED" }) {
+        for (String st : new String[] { "OK", "SHORT", "FALLBACK", "FAILED", "NONE", "RUNNING", "RETRY", "SKIPPED" }) {
             byStatus.put(st, Integer.valueOf(0));
         }
         List<ObjectNode> picked = new ArrayList<ObjectNode>();
@@ -350,7 +399,13 @@ public class NewGradApplicantService {
             } else {
                 running++;
             }
+            if (!s(r, "apply_division").isEmpty()) {
+                divisions.add(s(r, "apply_division"));
+            }
             if (!type.isEmpty() && !type.equals(s(r, "applicant_type"))) {
+                continue;
+            }
+            if (!division.isEmpty() && !division.equals(s(r, "apply_division"))) {
                 continue;
             }
             if (!k.isEmpty() && !s(r, "name").toLowerCase().contains(k) && !s(r, "applicant_no").toLowerCase().contains(k)) {
@@ -391,6 +446,10 @@ public class NewGradApplicantService {
         summary.putNull("lastBatchAt");
         summary.putNull("nextBatchAt");
         out.set("questionSummary", summary);
+        ArrayNode ds = out.putArray("applyDivisions");
+        for (String d : divisions) {
+            ds.add(d);
+        }
         return out;
     }
 
@@ -404,41 +463,46 @@ public class NewGradApplicantService {
 
     /** 지원자 팝업: 지원자 한 줄 + 사전 리포트 + 면접 종류마다 질문. */
     @Transactional(readOnly = true)
-    public ObjectNode detail(String applicantNo) {
-        NewGradStore.Snapshot data = store.snapshot();
+    public ObjectNode detail(String seasonId, String applicantNo) {
+        NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId));
         return detail(data, questions.context(data, Collections.singletonList(applicantNo)), requireApplicant(data, applicantNo));
     }
 
     private ObjectNode detail(NewGradStore.Snapshot data, NewGradQuestions.Ctx ctx, ObjectNode row) {
         String no = s(row, "applicant_no");
         List<NewGradQuestions.QSet> sets = ctx.setsOf(row);
-        // 사전 리포트: 그 지원자의 면접들 가운데 요약이 있는 첫 브리핑. 다시 만든 기록은 가장 늦게 만든 것
-        Briefing briefing = null;
+        // 사전 리포트: 지원자마다 하나(지금 쓰는 줄). 다시 만든 기록은 사람이 다시 만든 질문 묶음 가운데 가장 늦게 만든 것
         String regeneratedAt = null;
         String regeneratedBy = "";
         for (NewGradQuestions.QSet set : sets) {
-            Interview i = set.interview;
-            Briefing b = i == null ? null : ctx.briefings.get(i.getId());
-            if (b == null || b.getSummary() == null || b.getGeneratedAt() == null) {
-                continue;
-            }
-            if (briefing == null) {
-                briefing = b;
-            }
-            String madeAt = NewGradViews.iso(b.getGeneratedAt());
-            if (set.round > 0 && (regeneratedAt == null || madeAt.compareTo(regeneratedAt) > 0)) {
-                regeneratedAt = madeAt;
+            if (set.round > 0 && set.generatedAt != null && (regeneratedAt == null || set.generatedAt.compareTo(regeneratedAt) > 0)) {
+                regeneratedAt = set.generatedAt;
                 regeneratedBy = set.regeneratedBy;
             }
         }
+        NewGradQuestions.Reports reports = ctx.reportsOf(no);
+        NewGradPreInterviewReport latest = reports.latest;
+        NewGradPreInterviewReport current = reports.current;
         ObjectNode out = Json.object();
         out.set("applicant", applicantRow(data, row));
-        out.set("brief", NewGradBrief.of(data, no, briefing));
+        out.set("brief", NewGradBrief.of(data, no, ctx.reportContent(no), ctx.blindedOf(no)));
         ObjectNode info = out.putObject("briefInfo");
         info.put("regeneratedAt", regeneratedAt);
         info.put("regeneratedBy", regeneratedBy);
         info.putArray("changedAttachments");
         info.put("stale", false);
+        // 사전 리포트를 만드는 상태: NONE(만들기 전) · RUNNING · RETRY · SUCCEEDED · FAILED(지금 쓰는 줄이 있으면 지난 결과를 보여 준다)
+        String status = latest == null ? "NONE" : latest.getGenerationStatus();
+        info.put("status", status);
+        info.put("generatedAt", current == null ? null : NewGradViews.iso(current.getGeneratedAt()));
+        info.put("attempts", latest == null ? 0 : latest.getAttemptCount().intValue());
+        info.put("maxAttempts", props.getGeneration().getMaxAttempts());
+        info.put("nextRetryAt", latest == null ? null : NewGradViews.iso(latest.getNextAttemptAt()));
+        info.put("showingPrevious", NewGradPreInterviewReport.FAILED.equals(status) && current != null);
+        info.put("needsRegeneration", current != null && current.isNeedsRegeneration());
+        info.put("regenerationCause", current == null ? null : current.getNeedsRegenerationCause());
+        info.put("reason", latest == null || latest.getFailureReason() == null || NewGradPreInterviewReport.SUCCEEDED.equals(status) ? ""
+                : latest.getFailureReason());
         ArrayNode interviews = out.putArray("interviews");
         for (NewGradQuestions.QSet set : sets) {
             interviews.add(questions.detail(set));
@@ -450,16 +514,18 @@ public class NewGradApplicantService {
     // ---- 다시 만들기 ----
 
     /**
-     * 그 지원자의 질문과 사전 리포트를 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두.
-     * 잠겼거나(409 QUESTION_LOCKED), 만들 수 없는 면접 종류거나(409 QUESTION_NO_AGENT), 이미 만드는 중이면(409 QUESTION_RUNNING) 받지 않는다.
+     * 그 지원자의 질문을 다시 만든다(사전 리포트가 없거나 "다시 만들 것"이면 사전 리포트도). interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두.
+     * 마감한 시즌이거나(409 SEASON_CLOSED), 잠겼거나(409 QUESTION_LOCKED), 만들 수 없는 면접 종류거나(409 QUESTION_NO_AGENT),
+     * 이미 만드는 중 · 다시 시도를 기다리는 중이면(409 QUESTION_RUNNING) 받지 않는다.
      */
     @Transactional
-    public ObjectNode regenerate(String applicantNo, JsonNode body, CurrentUser user) {
-        NewGradStore.Snapshot data = store.snapshot();
+    public ObjectNode regenerate(String seasonId, String applicantNo, JsonNode body, CurrentUser user) {
+        NewGradRecruitment season = seasons.writable(seasonId);
+        NewGradStore.Snapshot data = store.snapshot(season);
         ObjectNode row = requireApplicant(data, applicantNo);
         // 이 지원자의 것만 읽는다(채용 전체를 읽지 않는다)
         NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
-        Candidate candidate = candidateOf(ctx, data, applicantNo);
+        String who = NewGradNames.who(user);
         String interviewType = body == null ? "" : body.path("interviewType").asText("").trim();
         List<NewGradQuestions.QSet> sets = ctx.setsOf(row);
         if (!interviewType.isEmpty()) {
@@ -478,15 +544,15 @@ public class NewGradApplicantService {
             if (!target.generatable()) {
                 throw ApiException.conflict("QUESTION_NO_AGENT", "이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.");
             }
-            if ("RUNNING".equals(target.status)) {
+            if (target.inFlight()) {
                 throw ApiException.conflict("QUESTION_RUNNING", "이미 질문을 만드는 중입니다.");
             }
-            questions.submit(ctx, target, candidate, user.getName(), true);
+            questions.submit(ctx, target, who, NewGradQuestionSet.CAUSE_MANUAL);
         } else {
             int submitted = 0;
             for (NewGradQuestions.QSet set : sets) {
                 if (set.needsCheck() && set.generatable()) {
-                    questions.submit(ctx, set, candidate, user.getName(), true);
+                    questions.submit(ctx, set, who, NewGradQuestionSet.CAUSE_MANUAL);
                     submitted++;
                 }
             }
@@ -495,20 +561,21 @@ public class NewGradApplicantService {
             }
         }
         // 접수한 뒤의 모습(만드는 중)을 돌려준다
-        NewGradStore.Snapshot after = store.snapshot();
+        NewGradStore.Snapshot after = store.snapshot(season);
         return detail(after, questions.context(after, Collections.singletonList(applicantNo)), requireApplicant(after, applicantNo));
     }
 
     /**
-     * 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets, startAt }
+     * 그 시즌의 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets, startAt }
      * 한꺼번에 접수하지 않는다: 접수할 것을 "예약"으로 적어 두고 {@link NewGradRegenPlanRunner} 가 면접일이 가까운 것부터 차례로 접수한다
      * (사내 LLM 은 키마다 호출 제한이 있어, 여러 명을 한꺼번에 접수하면 줄을 서다가 제한 시간을 넘겨 실패한다).
      * - body 의 startAt("HH:mm")이 없으면 지금부터 차례로 만든다(응답의 startAt 은 null). 첫 하나는 이 요청에서 바로 접수한다.
      * - startAt 이 있으면 그 시각부터 만든다(오늘 그 시각이 지났으면 내일).
-     * 예약은 하나만 둔다: 다시 누르면 앞의 것이 바뀐다. applicants · sets 는 누른 때에 확인이 필요한 수다.
+     * 예약은 시즌마다 하나다(채용 시즌 줄의 예약 칸 셋): 다시 누르면 앞의 것이 바뀐다. applicants · sets 는 누른 때에 확인이 필요한 수다.
      */
     @Transactional
-    public ObjectNode regenerateCheck(JsonNode body, CurrentUser user) {
+    public ObjectNode regenerateCheck(String seasonId, JsonNode body, CurrentUser user) {
+        NewGradRecruitment season = seasons.writable(seasonId);
         String at = body == null || body.path("startAt").isNull() ? "" : body.path("startAt").asText("").trim();
         LocalTime time = null;
         if (!at.isEmpty()) {
@@ -519,7 +586,7 @@ public class NewGradApplicantService {
             }
         }
         // 다시 만들 것이 하나도 없으면 적어 두지 않는다
-        NewGradStore.Snapshot data = store.snapshot();
+        NewGradStore.Snapshot data = store.snapshot(season);
         NewGradQuestions.Ctx ctx = questions.context(data);
         int applicants = 0;
         int count = 0;
@@ -546,15 +613,14 @@ public class NewGradApplicantService {
                 startAt = startAt.plusDays(1);
             }
         }
-        planRepository.deleteAllInBatch();
-        NewGradRegenPlan plan = new NewGradRegenPlan();
-        plan.setStartAt(startAt);
-        plan.setRequestedAt(now);
-        plan.setRequestedBy(user.getName());
-        planRepository.save(plan);
+        season.setRegenerationScheduledAt(startAt);
+        season.setRegenerationRequestedAt(now);
+        season.setRegenerationRequestedBy(NewGradNames.who(user));
+        season.touch(NewGradNames.who(user), now);
+        seasonRepository.saveAndFlush(season);
         if (time == null) {
             // 지금 바로: 첫 하나는 기다리지 않고 접수한다. 나머지는 차례로 접수된다
-            submitNextOfPlan(plan.getId());
+            submitNextOfPlan(season.getId());
         }
         ObjectNode out = Json.object();
         out.put("applicants", applicants);
@@ -563,88 +629,90 @@ public class NewGradApplicantService {
         return out;
     }
 
-    /** 예약한 "모두 다시 만들기". 없으면 null. */
+    /** "모두 다시 만들기"를 예약해 둔(마감하지 않은) 시즌들. */
     @Transactional(readOnly = true)
-    public NewGradRegenPlan regenPlan() {
-        return planRepository.findFirstByOrderByIdDesc().orElse(null);
+    public List<NewGradRecruitment> plannedSeasons() {
+        List<NewGradRecruitment> planned = new ArrayList<NewGradRecruitment>();
+        for (NewGradRecruitment season : seasonRepository.findByRegenerationScheduledAtIsNotNullAndDeletedFalse()) {
+            if (!season.isClosed()) {
+                planned.add(season);
+            }
+        }
+        return planned;
     }
 
     /** 예약의 모습: { startAt, requestedAt, requestedBy, started }. started 는 시작 시각이 지나 지금 차례로 만들고 있는가. 예약이 없으면 모두 null. */
     @Transactional(readOnly = true)
-    public ObjectNode regenPlanView() {
-        NewGradRegenPlan plan = regenPlan();
+    public ObjectNode regenPlanView(String seasonId) {
+        NewGradRecruitment season = seasons.resolve(seasonId);
         ObjectNode out = Json.object();
-        if (plan == null) {
+        if (season.getRegenerationScheduledAt() == null) {
             out.putNull("startAt");
             out.putNull("requestedAt");
             out.putNull("requestedBy");
             out.putNull("started");
         } else {
-            out.put("startAt", NewGradViews.iso(plan.getStartAt()));
-            out.put("requestedAt", NewGradViews.iso(plan.getRequestedAt()));
-            out.put("requestedBy", plan.getRequestedBy());
-            out.put("started", !plan.getStartAt().isAfter(Times.now()));
+            String name = names.lookup().of(season.getRegenerationRequestedBy());
+            out.put("startAt", NewGradViews.iso(season.getRegenerationScheduledAt()));
+            out.put("requestedAt", NewGradViews.iso(season.getRegenerationRequestedAt()));
+            out.put("requestedBy", name == null ? "" : name);
+            out.put("started", !season.getRegenerationScheduledAt().isAfter(Times.now()));
         }
         return out;
     }
 
-    /** 예약을 지운다(취소했거나, 다 접수했다). 이미 접수한 작업은 그대로 돈다. */
+    /** 예약을 취소한다(마감한 시즌이면 409 SEASON_CLOSED). 이미 접수한 것은 그대로 돈다. */
     @Transactional
-    public void cancelRegenPlan() {
-        planRepository.deleteAllInBatch();
+    public void cancelRegenPlan(String seasonId) {
+        clearRegenPlan(seasons.writable(seasonId).getId());
+    }
+
+    /** 예약을 지운다(취소했거나, 다 접수했다). */
+    @Transactional
+    public void clearRegenPlan(String recruitmentId) {
+        NewGradRecruitment season = seasons.find(recruitmentId);
+        if (season == null || season.getRegenerationScheduledAt() == null) {
+            return;
+        }
+        season.setRegenerationScheduledAt(null);
+        season.setRegenerationRequestedAt(null);
+        season.setRegenerationRequestedBy(null);
+        seasonRepository.save(season);
     }
 
     /**
-     * 예약에서 다음 하나를 접수한다: 확인이 필요한 것 가운데 면접일이 가장 가까운 것. 접수했으면 true, 더 없으면 false.
+     * 그 시즌의 예약에서 다음 하나를 접수한다: 확인이 필요한 것 가운데 면접일이 가장 가까운 것. 접수했으면 true, 더 없으면 false.
      * 이 예약을 한 뒤에 한 번이라도 접수한 것(이 예약이 접수했거나, 그 사이에 화면에서 누른 것)은 다시 접수하지 않는다.
      */
     @Transactional
-    public boolean submitNextOfPlan(Long planId) {
-        NewGradRegenPlan plan = planRepository.findById(planId).orElse(null);
-        if (plan == null) {
+    public boolean submitNextOfPlan(String recruitmentId) {
+        NewGradRecruitment season = seasons.find(recruitmentId);
+        if (season == null || season.isClosed() || season.getRegenerationRequestedAt() == null) {
             return false;
         }
-        NewGradStore.Snapshot data = store.snapshot();
+        LocalDateTime requestedAt = season.getRegenerationRequestedAt();
+        NewGradStore.Snapshot data = store.snapshot(season);
         NewGradQuestions.Ctx ctx = questions.context(data);
         NewGradQuestions.QSet best = null;
-        String bestNo = null;
         for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
             for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
                 if (!set.needsCheck() || !set.generatable()) {
                     continue;
                 }
-                NewGradQuestionSet record = set.interview == null ? null : ctx.records.get(set.interview.getId());
-                if (record != null && record.getRequestedAt() != null && !record.getRequestedAt().isBefore(plan.getRequestedAt())) {
+                if (set.latest != null && !set.latest.getCreatedAt().isBefore(requestedAt)) {
                     continue;
                 }
                 if (best == null || (set.interviewDate != null && (best.interviewDate == null || set.interviewDate.compareTo(best.interviewDate) < 0))) {
                     best = set;
-                    bestNo = s(row, "applicant_no");
                 }
             }
         }
         if (best == null) {
             return false;
         }
-        Candidate c = ctx.candidateByNo.get(bestNo);
-        if (c == null) {
-            c = candidates.sync(data).get(bestNo);
-        }
-        if (c == null) {
-            return false;
-        }
-        questions.submit(ctx, best, c, plan.getRequestedBy(), true);
+        String who = season.getRegenerationRequestedBy();
+        questions.submit(ctx, best, who == null ? AuditedRow.SYSTEM : who, NewGradQuestionSet.CAUSE_MANUAL);
         return true;
-    }
-
-    /** 그 지원자의 면접자. 파일을 올릴 때 이미 맞춰 두지만, 없으면 지금 맞춘다. */
-    private Candidate candidateOf(NewGradQuestions.Ctx ctx, NewGradStore.Snapshot data, String applicantNo) {
-        Candidate c = ctx.candidateByNo.get(applicantNo);
-        if (c == null) {
-            c = candidates.sync(data).get(applicantNo);
-            ctx.candidateByNo.put(applicantNo, c);
-        }
-        return c;
     }
 
     // ---- 면접 질문 엑셀 내려받기 ----
@@ -655,8 +723,8 @@ public class NewGradApplicantService {
      * countOnly=Y 면 줄 없이 수만 준다(창을 열 때). 화면이 이 줄로 엑셀 파일을 만든다.
      */
     @Transactional(readOnly = true)
-    public ObjectNode questionExport(String interviewTypes, String followUps, String dateParam, String countOnly) {
-        NewGradStore.Snapshot data = store.snapshot();
+    public ObjectNode questionExport(String seasonId, String interviewTypes, String followUps, String dateParam, String countOnly) {
+        NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId));
         NewGradQuestions.Ctx ctx = questions.context(data);
         // 고를 수 있는 면접 종류: 코드마다 하나. 유형마다 이름이 다르면 " / "로 잇는다
         Map<String, List<String>> kindNames = new LinkedHashMap<String, List<String>>();
@@ -722,7 +790,7 @@ public class NewGradApplicantService {
         int exOther = 0;
         final Map<ObjectNode, Object[]> whereOf = new java.util.IdentityHashMap<ObjectNode, Object[]>();
         Map<ObjectNode, List<NewGradQuestions.QSet>> okSets = new LinkedHashMap<ObjectNode, List<NewGradQuestions.QSet>>();
-        Map<Long, ArrayNode> questionCache = new HashMap<Long, ArrayNode>();
+        Map<String, ArrayNode> questionCache = new HashMap<String, ArrayNode>();
         int questionCount = 0;
         for (ObjectNode r : people) {
             List<NewGradQuestions.QSet> ok = new ArrayList<NewGradQuestions.QSet>();
@@ -733,12 +801,12 @@ public class NewGradApplicantService {
                 if (!types.contains(set.agent.getInterviewType())) {
                     continue;
                 }
-                if ("OK".equals(set.status) && set.count > 0) {
+                if ("OK".equals(set.status) && set.count > 0 && set.current != null) {
                     ok.add(set);
                 } else {
                     bad = true;
                     badCheck = badCheck || set.needsCheck();
-                    badRunning = badRunning || "RUNNING".equals(set.status);
+                    badRunning = badRunning || set.inFlight();
                 }
             }
             if (badCheck) {
@@ -820,8 +888,8 @@ public class NewGradApplicantService {
         int follow = 0;
         for (List<NewGradQuestions.QSet> sets : okSets.values()) {
             for (NewGradQuestions.QSet set : sets) {
-                ArrayNode qs = questions.questions(set.interview.getId());
-                questionCache.put(set.interview.getId(), qs);
+                ArrayNode qs = questions.questions(set.current.getId());
+                questionCache.put(set.current.getId(), qs);
                 if (withFollowUps) {
                     for (JsonNode q : qs) {
                         follow = Math.max(follow, q.path("followUps").size());
@@ -845,9 +913,8 @@ public class NewGradApplicantService {
             Object[] w = whereOf.get(r);
             ApplicantType type = ApplicantType.parse(NewGradCandidates.typeCode(r));
             for (NewGradQuestions.QSet set : okSets.get(r)) {
-                Briefing b = ctx.briefings.get(set.interview.getId());
-                String madeAt = b == null || b.getGeneratedAt() == null ? "" : b.getGeneratedAt().format(stamp);
-                for (JsonNode q : questionCache.get(set.interview.getId())) {
+                String madeAt = set.current.getGeneratedAt() == null ? "" : set.current.getGeneratedAt().format(stamp);
+                for (JsonNode q : questionCache.get(set.current.getId())) {
                     ArrayNode line = rows.addArray();
                     line.add(rows.size());
                     line.add(w == null || w[0] == null ? "" : (String) w[0]);
@@ -869,7 +936,11 @@ public class NewGradApplicantService {
                         JsonNode f = q.path("followUps").get(i);
                         line.add(f == null ? "" : f.asText(""));
                     }
-                    line.add("");
+                    StringBuilder basis = new StringBuilder();
+                    for (JsonNode b : q.path("basis")) {
+                        basis.append(basis.length() == 0 ? "" : ", ").append(b.asText(""));
+                    }
+                    line.add(basis.toString());
                     line.add(madeAt);
                 }
             }

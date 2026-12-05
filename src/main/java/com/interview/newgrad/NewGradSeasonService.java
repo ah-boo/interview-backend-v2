@@ -1,0 +1,238 @@
+package com.interview.newgrad;
+
+import static com.interview.newgrad.NewGradStore.s;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.agentconfig.AuditedRow;
+import com.interview.auth.CurrentUser;
+import com.interview.common.ApiException;
+import com.interview.common.Times;
+import com.interview.common.json.Json;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 관리자 > 신입 > 채용 시즌(API 명세 10.4): 목록 · 만들기 · 하나 보기 · 마감 · 지우기.
+ * - 마감한 시즌은 보기만 된다. 다시 열기는 없다(`docs/db-v2/20261204/new-grad-db.md` 3.1절).
+ * - 지우기는 시즌에 지움 표시만 한다. 그 아래의 지원자 · 일정 · 질문 줄은 그대로 두고, 지운 시즌은 어느 경로로도 열리지 않는다.
+ * - 마감일(`closed_at` = 마지막 면접일 + 3일)은 면접 일정이 바뀔 때마다 다시 넣는다({@link NewGradScheduleStore#refreshClosedAt}).
+ *   진행 중인 시즌은 마감일 다음 날 00:00 부터 저절로 마감된다({@link #autoClose}. 수정아이디 SYSTEM).
+ */
+@Service
+@RequiredArgsConstructor
+public class NewGradSeasonService {
+
+    static final int NAME_MAX = 60;
+    /** 마감한 시즌이 목록에 보이는 날 수(마감일, 없으면 마감한 때부터). */
+    static final int LIST_DAYS_AFTER_CLOSE = 30;
+
+    private final NewGradRecruitmentRepository repository;
+    private final NewGradSeasons seasons;
+    private final NewGradStore store;
+    private final NewGradNames names;
+
+    /** 지우지 않은 시즌, 최근에 만든 것부터. 마감하고 30일이 지난 시즌은 빠진다(주소로는 열린다). */
+    @Transactional(readOnly = true)
+    public ObjectNode list() {
+        List<NewGradRecruitment> all = new ArrayList<NewGradRecruitment>(repository.findByDeletedFalse());
+        Collections.sort(all, new Comparator<NewGradRecruitment>() {
+            @Override
+            public int compare(NewGradRecruitment a, NewGradRecruitment b) {
+                int c = b.getCreatedAt().compareTo(a.getCreatedAt());
+                return c != 0 ? c : b.getId().compareTo(a.getId());
+            }
+        });
+        NewGradNames.Lookup who = names.lookup();
+        LocalDate today = Times.today();
+        ObjectNode out = Json.object();
+        ArrayNode items = out.putArray("items");
+        for (NewGradRecruitment season : all) {
+            LocalDate until = listUntil(season);
+            if (until == null || !today.isAfter(until)) {
+                items.add(view(season, who));
+            }
+        }
+        return out;
+    }
+
+    @Transactional(readOnly = true)
+    public ObjectNode get(String id) {
+        return view(seasons.require(id), names.lookup());
+    }
+
+    /** body { name, year, half } → 준비 중인 새 시즌. */
+    @Transactional
+    public ObjectNode create(JsonNode body, CurrentUser user) {
+        String name = body == null ? "" : body.path("name").asText("").trim();
+        int year = body == null ? 0 : body.path("year").asInt(0);
+        String half = body == null ? "" : body.path("half").asText("").trim();
+        if (name.isEmpty()) {
+            throw ApiException.badRequest("SEASON_NAME_REQUIRED", "채용 시즌 이름을 적어 주세요.");
+        }
+        if (name.length() > NAME_MAX) {
+            throw ApiException.badRequest("SEASON_NAME_TOO_LONG", "채용 시즌 이름은 " + NAME_MAX + "자까지 적을 수 있습니다.");
+        }
+        if (year < 2000 || year > 2100) {
+            throw ApiException.badRequest("SEASON_YEAR_INVALID", "연도를 골라 주세요.");
+        }
+        if (halfName(half) == null) {
+            throw ApiException.badRequest("SEASON_HALF_INVALID", "상반기 · 하반기를 골라 주세요.");
+        }
+        if (seasons.nameTaken(name)) {
+            throw ApiException.conflict("SEASON_NAME_TAKEN", "\"" + name + "\"은 이미 있는 채용 시즌 이름입니다. 다른 이름을 적어 주세요.");
+        }
+        NewGradRecruitment season = new NewGradRecruitment();
+        season.setName(name);
+        season.setYear(Integer.valueOf(year));
+        season.setHalf(half);
+        season.stamp(NewGradNames.who(user), Times.now());
+        return view(repository.save(season), names.lookup());
+    }
+
+    /** 마감: 그 시즌의 올리기 · 고치기 · 질문 다시 만들기를 막는다. 예약해 둔 "모두 다시 만들기"는 없앤다. 마감일(closed_at)은 바꾸지 않는다. */
+    @Transactional
+    public ObjectNode close(String id, CurrentUser user) {
+        NewGradRecruitment season = seasons.require(id);
+        if (season.isClosed()) {
+            throw ApiException.conflict("SEASON_ALREADY_CLOSED", "이미 마감한 채용 시즌입니다. 화면을 새로 읽어 주세요.");
+        }
+        season.setStatus(NewGradRecruitment.CLOSED);
+        season.touch(NewGradNames.who(user), Times.now());
+        clearPlan(season);
+        return view(repository.save(season), names.lookup());
+    }
+
+    /**
+     * 자동 마감: 진행 중이고 마감일이 어제이거나 그 앞인 시즌을 마감으로 바꾼다(마감일 하루까지는 진행 중). 수정아이디는 SYSTEM.
+     * 준비 중인 시즌(지원자를 올린 적이 없다)은 건드리지 않는다. 돌려주는 값: 마감한 시즌 수.
+     */
+    @Transactional
+    public int autoClose() {
+        LocalDate today = Times.today();
+        int closed = 0;
+        for (NewGradRecruitment season : repository.findByDeletedFalse()) {
+            if (!NewGradRecruitment.OPEN.equals(season.getStatus()) || season.getClosedAt() == null
+                    || !season.getClosedAt().toLocalDate().isBefore(today)) {
+                continue;
+            }
+            season.setStatus(NewGradRecruitment.CLOSED);
+            season.touch(AuditedRow.SYSTEM, Times.now());
+            clearPlan(season);
+            repository.save(season);
+            closed++;
+        }
+        return closed;
+    }
+
+    /** 예약해 둔 "모두 다시 만들기"를 없앤다(마감 · 지우기). */
+    private static void clearPlan(NewGradRecruitment season) {
+        season.setRegenerationScheduledAt(null);
+        season.setRegenerationRequestedAt(null);
+        season.setRegenerationRequestedBy(null);
+    }
+
+    /** 지우기(지움 표시). 준비 중 · 진행 중 · 마감 어느 쪽이든 지울 수 있다. */
+    @Transactional
+    public ObjectNode delete(String id, CurrentUser user) {
+        NewGradRecruitment season = seasons.require(id);
+        season.remove(NewGradNames.who(user), Times.now());
+        clearPlan(season);
+        repository.save(season);
+        ObjectNode out = Json.object();
+        out.put("id", season.getId());
+        return out;
+    }
+
+    /** 마감한 시즌이 목록에 보이는 마지막 날. 마감하지 않았으면 null. */
+    private static LocalDate listUntil(NewGradRecruitment season) {
+        if (!season.isClosed()) {
+            return null;
+        }
+        LocalDateTime base = season.getClosedAt() != null ? season.getClosedAt() : season.getUpdatedAt();
+        return base.toLocalDate().plusDays(LIST_DAYS_AFTER_CLOSE);
+    }
+
+    static String halfName(String half) {
+        return "H1".equals(half) ? "상반기" : "H2".equals(half) ? "하반기" : null;
+    }
+
+    static String statusName(String status) {
+        return NewGradRecruitment.READY.equals(status) ? "준비 중" : NewGradRecruitment.OPEN.equals(status) ? "진행 중" : "마감";
+    }
+
+    /** 시즌 한 줄: 시즌의 칸 + 지원자 수(유형) + 면접 일정에서 센 것(조 · 면접위원 수, 면접 기간, 면접이 남은 지원자 수). */
+    private ObjectNode view(NewGradRecruitment season, NewGradNames.Lookup who) {
+        ObjectNode o = Json.object();
+        o.put("id", season.getId());
+        o.put("name", season.getName());
+        o.put("year", season.getYear().intValue());
+        o.put("half", season.getHalf());
+        o.put("halfName", halfName(season.getHalf()));
+        o.put("status", season.getStatus());
+        o.put("statusName", statusName(season.getStatus()));
+        o.put("closedAt", NewGradViews.iso(season.getClosedAt()));
+        o.put("autoClosed", season.isClosed() && AuditedRow.SYSTEM.equals(season.getUpdatedBy()));
+        LocalDate until = listUntil(season);
+        o.put("listUntil", until == null ? null : until.toString());
+        o.put("createdAt", NewGradViews.iso(season.getCreatedAt()));
+        o.put("createdBy", who.of(season.getCreatedBy()));
+        o.put("updatedAt", NewGradViews.iso(season.getUpdatedAt()));
+        o.put("updatedBy", who.of(season.getUpdatedBy()));
+
+        NewGradStore.Snapshot data = store.snapshot(season);
+        List<ObjectNode> applicants = data.rows(NewGradKinds.APPLICANT);
+        o.put("applicants", applicants.size());
+        Set<String> types = new HashSet<String>();
+        for (ObjectNode r : applicants) {
+            types.add(NewGradTypes.of(r));
+        }
+        ArrayNode typeCodes = o.putArray("applicantTypes");
+        for (String code : NewGradTypes.codes()) {
+            if (types.contains(code)) {
+                typeCodes.add(code);
+            }
+        }
+        // 면접 일정: 두 면접 종류의 조를 합쳐 센다(면접위원 · 지원자는 한 번씩)
+        List<NewGradGroups.Group> groups = NewGradGroups.of(data);
+        Set<String> interviewers = new HashSet<String>();
+        Set<String> upcoming = new HashSet<String>();
+        String first = null;
+        String last = null;
+        String today = Times.today().toString();
+        for (NewGradGroups.Group g : groups) {
+            for (ObjectNode m : g.members) {
+                interviewers.add(s(m, "employee_no"));
+            }
+            if (g.date == null || g.date.isEmpty()) {
+                continue;
+            }
+            first = first == null || g.date.compareTo(first) < 0 ? g.date : first;
+            last = last == null || g.date.compareTo(last) > 0 ? g.date : last;
+            if (g.date.compareTo(today) >= 0) {
+                for (ObjectNode a : g.applicants) {
+                    upcoming.add(s(a, "applicant_no"));
+                }
+            }
+        }
+        o.put("groups", groups.size());
+        o.put("interviewers", interviewers.size());
+        o.put("firstDate", first);
+        o.put("lastDate", last);
+        o.put("upcomingApplicants", upcoming.size());
+        return o;
+    }
+}

@@ -19,6 +19,23 @@ public class NewGradProperties {
     /** recruitmentId 가 없을 때 찾거나 만드는 신입 채용의 이름. */
     private String recruitmentTitle = "신입 지원자(파일 등록)";
 
+    /**
+     * 기본 채용 시즌의 이름(옮기는 동안만). 시즌 없는 경로(`/api/v1/new-grad/…`)와 아직 시즌별 표로 옮기지 않은 것(면접 일정 · 질문 만들기 ·
+     * 면접위원 화면)이 이 이름의 시즌을 쓴다. 서버가 뜰 때 없으면 아래 연도 · 반기로 만든다.
+     */
+    private String defaultSeasonName = "2026년 하반기 신입 채용";
+
+    private int defaultSeasonYear = 2026;
+
+    /** H1(상반기) · H2(하반기). */
+    private String defaultSeasonHalf = "H2";
+
+    /** 채용 시즌의 마감일 = 그 시즌의 마지막 면접일 + 이 날 수. */
+    private int closeDays = 3;
+
+    /** 마감일 다음 날 00:00 에 진행 중인 시즌을 저절로 마감한다. false 면 손으로만 마감한다. */
+    private boolean autoClose = true;
+
     /** 열 표의 위치(엑셀의 열 이름 ↔ 행의 키, 블라인드 열). */
     private String columnsLocation = "classpath:newgrad-columns.yml";
 
@@ -38,6 +55,21 @@ public class NewGradProperties {
     private String defaultCompany = "";
 
     private Seed seed = new Seed();
+
+    private Generation generation = new Generation();
+
+    /** 사전 리포트 · 질문 만들기의 다시 시도(화면에서 고치지 않는 숫자라 표가 아니라 여기에 둔다). */
+    @Getter
+    @Setter
+    public static class Generation {
+        /** 한 번 만들기에 시도하는 횟수의 상한(처음 시도 포함). */
+        private int maxAttempts = 3;
+        /** 오류가 난 뒤 다시 시도할 때까지 기다리는 초. */
+        private int retrySeconds = 300;
+        /** 만드는 중인 채 이 분을 넘기면 서버가 멈춘 것으로 보고 오류로 친다. */
+        private int staleMinutes = 30;
+    }
+
 
     @Getter
     @Setter

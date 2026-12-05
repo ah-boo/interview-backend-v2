@@ -1,0 +1,44 @@
+package com.interview.newgrad;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import com.interview.common.Times;
+import com.interview.job.JobConfig;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 신입 사전 리포트 · 질문 만들기를 요청 스레드 밖에서 돌린다(AI 작업과 같은 스레드풀). 다시 시도할 때가 된 줄과 멈춘 줄은 주기적으로 본다
+ * (`app.new-grad.generation.poll-millis`).
+ */
+@Component
+@RequiredArgsConstructor
+class NewGradGenerationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(NewGradGenerationRunner.class);
+
+    private final NewGradGeneration generation;
+
+    @Async(JobConfig.EXECUTOR)
+    public void runReport(String reportId) {
+        generation.executeReport(reportId);
+    }
+
+    @Async(JobConfig.EXECUTOR)
+    public void runSet(String setId) {
+        generation.executeSet(setId);
+    }
+
+    @Scheduled(initialDelayString = "${app.new-grad.generation.poll-millis:30000}", fixedDelayString = "${app.new-grad.generation.poll-millis:30000}")
+    public void poll() {
+        try {
+            generation.sweep(Times.now());
+        } catch (RuntimeException e) {
+            log.warn("신입 질문 만들기의 다시 시도 확인에 실패했습니다. 다음 차례에 다시 봅니다.", e);
+        }
+    }
+}

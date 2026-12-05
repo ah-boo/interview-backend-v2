@@ -1,6 +1,6 @@
 # DB 구조 그림 (ERD)
 
-> 다루는 것: 표 40개와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30). 표와 칸의 설명은 [database.md](database.md).
+> 다루는 것: 표 56개와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30). 표와 칸의 설명은 [database.md](database.md).
 >
 > **표 사이에 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계이고, DB 가 지켜 주지 않는다(코드가 지킨다).
 >
@@ -512,7 +512,303 @@ erDiagram
 
 ## 7. 관리자 신입
 
-올린 파일(종류마다 한 줄, 줄은 JSON), 조의 날짜, 질문 만들기 기록, 다시 만들기 예약.
+채용 시즌과 지원자 정보는 새 구상(`docs/db-v2/20261204/new-grad-db.md`)의 표 열이다(2026-12-05): 채용 시즌 → 신입 지원자 → 정보마다 한 표.
+지원자 표 아홉은 (채용 시즌, 접수번호[, 순서 번호])가 기본 키이고, 다시 올리면 줄을 실제로 지우고 새로 넣는다. 지원자 표끼리는 외래 키 없이 접수번호 글자로 잇는다
+(기본사항에 없는 접수번호의 줄도 받아 둔다). 칸이 많은 표는 키 칸과 몇 칸만 그렸다. 모든 칸은 `db/oracle/schema.sql` 과 설계 문서에 있다.
+
+```mermaid
+erDiagram
+    new_grad_recruitment ||--o{ new_grad_applicant : "recruitment_id"
+    new_grad_applicant ||..|| new_grad_applicant_basic : "접수번호"
+    new_grad_applicant ||..o{ new_grad_applicant_education : "접수번호"
+    new_grad_applicant ||..o{ new_grad_applicant_course : "접수번호"
+    new_grad_applicant ||..o{ new_grad_applicant_certificate : "접수번호"
+    new_grad_applicant ||..o{ new_grad_applicant_award : "접수번호"
+    new_grad_applicant ||..o{ new_grad_applicant_activity : "접수번호"
+    new_grad_applicant ||..o{ new_grad_applicant_career : "접수번호"
+    new_grad_applicant ||..o| new_grad_applicant_essay : "접수번호"
+    new_grad_recruitment {
+        string recruitment_id PK
+        string recruitment_name
+        number recruitment_year
+        string recruitment_half
+        string status
+        datetime closed_at
+        datetime regeneration_scheduled_at
+        datetime regeneration_requested_at
+        string regeneration_requested_by
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+    new_grad_applicant {
+        string recruitment_id PK
+        string applicant_number PK
+        string name
+        string applicant_type
+        string company_name
+        number recruitment_year
+        string recruitment_category
+        string recruitment_round
+        string apply_division
+        string job_group
+        string job_category
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+    new_grad_applicant_basic {
+        string recruitment_id PK
+        string applicant_number PK
+        string major_field
+        string final_education
+        string apply_education
+        text main_activities
+        string etc "나머지 54칸"
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+    new_grad_applicant_education {
+        string recruitment_id PK
+        string applicant_number PK
+        number sequence_number PK
+        string education_level
+        string school_name
+        string major_name
+        string etc "나머지 16칸"
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+    new_grad_applicant_course {
+        string recruitment_id PK
+        string applicant_number PK
+        number sequence_number PK
+        string course_name
+        number credit
+        string grade
+        string etc "나머지 8칸"
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+    new_grad_applicant_certificate {
+        string recruitment_id PK
+        string applicant_number PK
+        number sequence_number PK
+        string category
+        string certificate_name
+        string certificate_grade
+        number score
+        number maximum_score
+        datetime acquired_at
+        string certificate_number
+        string test_location
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+    new_grad_applicant_award {
+        string recruitment_id PK
+        string applicant_number PK
+        number sequence_number PK
+        string award_type
+        string award_year_month
+        string award_name
+        string award_organization
+        text award_detail
+        string season_id
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+    new_grad_applicant_activity {
+        string recruitment_id PK
+        string applicant_number PK
+        number sequence_number PK
+        string category_code
+        string category
+        string activity_type
+        string start_year_month
+        string end_year_month
+        string activity_name
+        text activity_detail
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+    new_grad_applicant_career {
+        string recruitment_id PK
+        string applicant_number PK
+        number sequence_number PK
+        string company_name
+        string department
+        string position
+        string job_duty
+        text career_detail
+        string etc "나머지 5칸"
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+    new_grad_applicant_essay {
+        string recruitment_id PK
+        string applicant_number PK
+        string rw
+        string essay_topic_1
+        text essay_1
+        string etc "주제 · 에세이 2 ~ 4"
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+```
+
+면접 일정도 새 구상(`docs/db-v2/20261204/new-grad-schedule-db.md`)의 표 셋이다(2026-12-05): 평가위원조 → 지원자 일정 · 면접위원 일정.
+일정은 채용 시즌 · 면접 종류(`PERSONALITY` 인성 · `JOB` 직무)마다 따로다. 같은 조 코드라도 인성 A1 과 직무 A1 은 다른 조다. 조의 면접일은 조 표에 하나만 둔다.
+다시 올리거나 화면에서 조를 고치면 달라진 줄만 실제로 지우고 새로 넣는다. 조의 내용이 바뀌면 조의 수정일이 바뀐다(화면이 읽은 뒤에 다른 사람이 고쳤는지 이 값으로 안다).
+지원자 · 면접위원 표와는 외래 키 없이 접수번호 · 사번 글자로 잇는다. 한 조 안에서 면접 순서는 겹치지 않는다(유니크).
+
+```mermaid
+erDiagram
+    new_grad_recruitment ||--o{ new_grad_interviewer_group : "recruitment_id"
+    new_grad_interviewer_group ||..o{ new_grad_applicant_schedule : "면접 종류 + 조 코드"
+    new_grad_interviewer_group ||..o{ new_grad_interviewer_schedule : "면접 종류 + 조 코드"
+    new_grad_interviewer_group {
+        string recruitment_id PK
+        string interview_kind_code PK
+        string group_code PK
+        datetime interview_at
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+    new_grad_applicant_schedule {
+        string recruitment_id PK
+        string interview_kind_code PK
+        string applicant_number PK
+        string group_code
+        number interview_order
+        string time_slot
+        string file_applicant_name
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+    new_grad_interviewer_schedule {
+        string recruitment_id PK
+        string interview_kind_code PK
+        string group_code PK
+        string employee_number PK
+        string knox_id
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
+    }
+```
+
+### 신입 질문 만들기
+
+사전 리포트는 지원자마다, 질문 묶음은 지원자 × 에이전트(면접 종류) × 만든 쪽마다 있고 다시 만들면 줄이 는다. 화면에는 "지금 쓰는 줄"(`is_current` = Y)이 보인다.
+
+```mermaid
+erDiagram
+    new_grad_recruitment ||--o{ new_grad_pre_interview_report : "recruitment_id"
+    new_grad_recruitment ||--o{ new_grad_question_set : "recruitment_id"
+    agent ||--o{ new_grad_question_set : "agent_id"
+    new_grad_pre_interview_report ||--o{ new_grad_question_set : "pre_interview_report_id"
+    new_grad_question_set ||--o{ new_grad_question : "question_set_id"
+    new_grad_question ||--o{ new_grad_question : "parent_question_id"
+    new_grad_question_set ||--o{ new_grad_question_type_judgment : "question_set_id"
+    new_grad_pre_interview_report {
+        string pre_interview_report_id PK
+        string recruitment_id FK
+        string applicant_number
+        string generation_status
+        number attempt_count
+        datetime last_attempted_at
+        datetime next_attempt_at
+        text content
+        string failure_reason
+        string ai_model_name
+        string creation_cause
+        string is_current
+        string needs_regeneration
+        string needs_regeneration_cause
+        datetime generated_at
+    }
+    new_grad_question_set {
+        string question_set_id PK
+        string recruitment_id FK
+        string agent_id FK
+        string applicant_number
+        string creator_kind
+        string interviewer_employee_number
+        string persona_id FK
+        string pre_interview_report_id FK
+        string regeneration_scope
+        string base_question_set_id FK
+        number target_question_count
+        string generation_result
+        number attempt_count
+        datetime last_attempted_at
+        datetime next_attempt_at
+        string failure_reason
+        string creation_cause
+        string is_current
+        string needs_regeneration
+        datetime generated_at
+    }
+    new_grad_question {
+        string question_id PK
+        string question_set_id FK
+        string parent_question_id FK
+        string question_type_id FK
+        string question_type_name
+        number question_type_priority
+        number sequence_number
+        string question_text
+        string referenced_information
+        string is_fallback
+    }
+    new_grad_question_type_judgment {
+        string question_set_id PK
+        number priority_order PK
+        string question_type_id FK
+        string judgment_result
+    }
+```
+
+질문 만들기는 새 구상의 표 넷이다(2026-12-05. 아래 "신입 질문 만들기" 그림). 다시 만들기 예약은 채용 시즌 줄의 예약 칸 셋에 둔다(앞의 표 `IV_NG_REGEN_PLAN` 은 없앴다).
+`IV_NG_QSET`(앞 판의 질문 만들기 기록)은 이제 쓰지 않는다: 서버가 뜰 때 남아 있는 줄의 질문을 기본 채용 시즌의 새 표로 옮기고 지운다.
+`IV_NG_FILE`(올린 파일, 줄은 JSON) 과 `IV_NG_GROUP`(조의 날짜)은 이제 쓰지 않는다: 서버가 뜰 때 남아 있는 줄을 새 표로 옮기고 지운다(지원자 정보는 지원자 표로, 일정 파일 두 줄과 조의 날짜는 기본 채용 시즌의 인성 면접 일정으로). 옮길 것이 없어진 뒤에 표를 없앤다.
 
 ```mermaid
 erDiagram
@@ -544,12 +840,6 @@ erDiagram
         string REQUESTED_BY
         number ROUND_NO
         number TARGET_COUNT
-    }
-    IV_NG_REGEN_PLAN {
-        number ID PK
-        datetime REQUESTED_AT
-        string REQUESTED_BY
-        datetime START_AT
     }
     IV_INTERVIEW {
         number ID PK
@@ -622,7 +912,7 @@ erDiagram
 
 ## 9. 엑셀 올리기(예전 방식)
 
-새 목업의 화면에서는 쓰지 않는다. 신입은 IV_NG_FILE 로 올린다.
+새 목업의 화면에서는 쓰지 않는다. 신입은 채용 시즌의 지원자 표(7절)로 올린다.
 
 ```mermaid
 erDiagram
@@ -663,9 +953,10 @@ erDiagram
 
 | 어디 | 무엇으로 이어지나 |
 | --- | --- |
-| `IV_CANDIDATE.APPLICANT_NO` | 신입은 올린 파일(`IV_NG_FILE` 의 줄)의 접수번호, 경력은 가져온 정보(`IV_EX_TABLE` 의 줄)의 지원자 ID |
-| `IV_NG_FILE` 의 줄(JSON) | 줄 안의 접수번호 · 평가위원조 · 사번으로 지원자 · 조 · 면접위원이 이어진다. 표 하나에 파일 종류마다 한 줄이다(`FILE_KIND`) |
-| `IV_NG_GROUP.GROUP_CODE` | 일정 파일 줄의 평가위원조 |
+| `IV_CANDIDATE.APPLICANT_NO` | 신입은 기본 채용 시즌의 신입 지원자(`new_grad_applicant.applicant_number`)의 접수번호, 경력은 가져온 정보(`IV_EX_TABLE` 의 줄)의 지원자 ID |
+| `new_grad_applicant_schedule.applicant_number`, `new_grad_interviewer_schedule.employee_number` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사용자(`IV_USER_ACCOUNT.EMPLOYEE_NO`)와 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
+| `new_grad_applicant_*.applicant_number` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 채용 시즌으로만 외래 키를 걸고 지원자 표끼리는 걸지 않는다 |
+| `new_grad_applicant_schedule.group_code`, `new_grad_interviewer_schedule.group_code` | 같은 시즌 · 같은 면접 종류의 평가위원조(`new_grad_interviewer_group`) |
 | `IV_EX_INTERVIEW.SOURCE_INTERVIEW_ID`, `APPLICANT_ID` | 채용 시스템이 준 면접 번호와 지원자 ID(가져온 줄의 값) |
 | `IV_EX_ATTACH.APPLICANT_ID` | 가져온 줄의 지원자 ID |
 | `IV_CANDIDATE.JOB_CODE`, `IV_QUESTION_BANK.JOB_CODE` | `IV_JOB_POSTING.JOB_CODE`(같은 채용 안에서) |
@@ -699,7 +990,6 @@ erDiagram
 | `IV_NG_FILE` | 12 | - |
 | `IV_NG_GROUP` | 3 | - |
 | `IV_NG_QSET` | 7 | `IV_INTERVIEW` |
-| `IV_NG_REGEN_PLAN` | 4 | - |
 | `persona` | 12 | - |
 | `agent` | 14 | - |
 | `question_generation_setting` | 13 | `agent` |
@@ -707,6 +997,23 @@ erDiagram
 | `follow_up_setting` | 10 | `agent` |
 | `report_setting` | 11 | `agent` |
 | `report_item` | 10 | `agent` |
+| `new_grad_recruitment` | 14 | - |
+| `new_grad_applicant` | 16 | `new_grad_recruitment` |
+| `new_grad_applicant_basic` | 65 | `new_grad_recruitment` |
+| `new_grad_applicant_education` | 27 | `new_grad_recruitment` |
+| `new_grad_applicant_course` | 19 | `new_grad_recruitment` |
+| `new_grad_applicant_certificate` | 16 | `new_grad_recruitment` |
+| `new_grad_applicant_award` | 14 | `new_grad_recruitment` |
+| `new_grad_applicant_activity` | 15 | `new_grad_recruitment` |
+| `new_grad_applicant_career` | 18 | `new_grad_recruitment` |
+| `new_grad_applicant_essay` | 16 | `new_grad_recruitment` |
+| `new_grad_interviewer_group` | 9 | `new_grad_recruitment` |
+| `new_grad_applicant_schedule` | 12 | `new_grad_recruitment`, `new_grad_interviewer_group` |
+| `new_grad_interviewer_schedule` | 10 | `new_grad_recruitment`, `new_grad_interviewer_group` |
+| `new_grad_pre_interview_report` | 20 | `new_grad_recruitment`, `new_grad_applicant` |
+| `new_grad_question_set` | 27 | `new_grad_recruitment`, `agent`, `new_grad_applicant`, `persona`, `new_grad_pre_interview_report`, `new_grad_question_set` |
+| `new_grad_question` | 16 | `new_grad_question_set`, `new_grad_question`, `question_type` |
+| `new_grad_question_type_judgment` | 14 | `new_grad_question_set`, `question_type` |
 | `IV_QUESTION` | 13 | `IV_INTERVIEW`, `IV_QUESTION` |
 | `IV_QUESTION_BANK` | 8 | `agent` |
 | `IV_QUESTION_FEEDBACK` | 6 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |

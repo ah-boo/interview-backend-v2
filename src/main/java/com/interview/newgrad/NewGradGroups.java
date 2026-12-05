@@ -3,14 +3,12 @@ package com.interview.newgrad;
 import static com.interview.newgrad.NewGradStore.n;
 import static com.interview.newgrad.NewGradStore.s;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -19,16 +17,20 @@ import com.interview.common.Times;
 import com.interview.common.json.Json;
 
 /**
- * 면접 일정의 두 파일(지원자 일정, 면접위원)을 평가위원조로 이어 조를 만든다. 저장하지 않고 읽을 때마다 계산한다.
- * - 조의 날짜는 그 조 첫 지원자 줄의 면접일이다. 화면에서 지원자를 모두 뺀 조는 따로 적어 둔 날짜(IV_NG_GROUP)를 쓴다.
+ * 면접 일정의 표 셋(평가위원조 · 지원자 일정 · 면접위원 일정)을 조로 묶는다. 조는 면접 종류 + 조 코드로 가린다(인성 A1 과 직무 A1 은 다른 조).
+ * - 조의 날짜는 평가위원조 표의 면접일이다(조마다 하나).
  * - 면접일이 지난 조(면접일 다음 날부터)는 고칠 수 없다(locked). 오늘의 조는 고칠 수 있다.
- * - 순서: 날짜(없는 조는 맨 뒤) → 조 코드(숫자는 숫자로 견준다. A2 가 A10 보다 앞).
+ * - 순서: 날짜(없는 조는 맨 뒤) → 면접 종류(인성 → 직무) → 조 코드(숫자는 숫자로 견준다. A2 가 A10 보다 앞).
  */
 final class NewGradGroups {
 
     /** 조 하나. */
     static final class Group {
+        /** 면접 종류 코드(PERSONALITY · JOB). */
+        final String kind;
         final String code;
+        /** 조의 내용을 마지막으로 고친 때. */
+        final LocalDateTime updatedAt;
         /** YYYY-MM-DD. 없으면 null. */
         final String date;
         final boolean locked;
@@ -37,8 +39,11 @@ final class NewGradGroups {
         /** 면접위원 파일의 줄, 평가위원번호대로. */
         final List<ObjectNode> members;
 
-        Group(String code, String date, boolean locked, List<ObjectNode> applicants, List<ObjectNode> members) {
+        Group(String kind, String code, LocalDateTime updatedAt, String date, boolean locked, List<ObjectNode> applicants,
+                List<ObjectNode> members) {
+            this.kind = kind;
             this.code = code;
+            this.updatedAt = updatedAt;
             this.date = date;
             this.locked = locked;
             this.applicants = applicants;
@@ -57,9 +62,12 @@ final class NewGradGroups {
         /** 관리자 화면의 조 한 줄. known: 그 지원자가 지원자 목록(기본사항)에 있는가. */
         ObjectNode view(Set<String> knownApplicants) {
             ObjectNode o = Json.object();
+            o.put("interviewType", kind);
+            o.put("interviewTypeName", NewGradKinds.kindName(kind));
             o.put("groupCode", code);
             o.put("date", date);
             o.put("locked", locked);
+            o.put("updatedAt", NewGradViews.iso(updatedAt));
             ArrayNode as = o.putArray("applicants");
             for (ObjectNode r : applicants) {
                 ObjectNode a = as.addObject();
@@ -88,56 +96,48 @@ final class NewGradGroups {
     private NewGradGroups() {
     }
 
+    /** 그 면접 종류의 조만. kind 가 null 이면 모든 면접 종류. */
+    static List<Group> of(NewGradStore.Snapshot data, String kind) {
+        List<Group> groups = new ArrayList<Group>();
+        for (Group g : of(data)) {
+            if (kind == null || kind.equals(g.kind)) {
+                groups.add(g);
+            }
+        }
+        return groups;
+    }
+
     static List<Group> of(NewGradStore.Snapshot data) {
         List<ObjectNode> apps = data.rows(NewGradKinds.SCHEDULE_APPLICANT);
         List<ObjectNode> mems = data.rows(NewGradKinds.SCHEDULE_INTERVIEWER);
-        Map<String, LocalDate> meta = data.groupDates();
-        Set<String> codes = new LinkedHashSet<String>();
-        for (ObjectNode r : apps) {
-            codes.add(s(r, "group_code"));
-        }
-        for (ObjectNode r : mems) {
-            codes.add(s(r, "group_code"));
-        }
-        codes.addAll(meta.keySet());
         String today = Times.today().toString();
         List<Group> groups = new ArrayList<Group>();
-        for (String code : codes) {
+        for (NewGradInterviewerGroup row : data.schedule().groups) {
+            String kind = row.getInterviewKindCode();
+            String code = row.getGroupCode();
+            // 줄은 이미 면접 종류 → 조 → 순번(사번) 순이다
             List<ObjectNode> a = new ArrayList<ObjectNode>();
             for (ObjectNode r : apps) {
-                if (s(r, "group_code").equals(code)) {
+                if (s(r, "group_code").equals(code) && s(r, "interview_kind").equals(kind)) {
                     a.add(r);
                 }
             }
-            Collections.sort(a, new Comparator<ObjectNode>() {
-                @Override
-                public int compare(ObjectNode x, ObjectNode y) {
-                    return Integer.compare(n(x, "order_no"), n(y, "order_no"));
-                }
-            });
             List<ObjectNode> m = new ArrayList<ObjectNode>();
             for (ObjectNode r : mems) {
-                if (s(r, "group_code").equals(code)) {
+                if (s(r, "group_code").equals(code) && s(r, "interview_kind").equals(kind)) {
                     m.add(r);
                 }
             }
-            Collections.sort(m, new Comparator<ObjectNode>() {
-                @Override
-                public int compare(ObjectNode x, ObjectNode y) {
-                    return Integer.compare(n(x, "member_no"), n(y, "member_no"));
-                }
-            });
-            String date = a.isEmpty() ? "" : s(a.get(0), "interview_date");
-            if (date.isEmpty()) {
-                LocalDate saved = meta.get(code);
-                date = saved == null ? null : saved.toString();
-            }
-            groups.add(new Group(code, date, date != null && date.compareTo(today) < 0, a, m));
+            String date = row.getInterviewAt() == null ? null : row.getInterviewAt().toLocalDate().toString();
+            groups.add(new Group(kind, code, row.getUpdatedAt(), date, date != null && date.compareTo(today) < 0, a, m));
         }
         Collections.sort(groups, new Comparator<Group>() {
             @Override
             public int compare(Group x, Group y) {
                 int c = (x.date == null ? "9" : x.date).compareTo(y.date == null ? "9" : y.date);
+                if (c == 0) {
+                    c = NewGradKinds.kindOrder(x.kind) - NewGradKinds.kindOrder(y.kind);
+                }
                 return c != 0 ? c : natural(x.code, y.code);
             }
         });

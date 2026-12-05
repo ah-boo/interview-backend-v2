@@ -1,5 +1,8 @@
 package com.interview.newgrad;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -18,14 +21,29 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.interview.Interview;
 import com.interview.support.ApiTestSupport;
 
 /**
- * 지원자 한 명을 볼 때는 그 지원자의 것만 읽는다(채용 전체의 면접자 · 면접을 읽지 않는다. 2026-11-29 검토).
+ * 지원자 한 명을 볼 때는 그 지원자의 것만 읽는다(시즌 전체의 사전 리포트 · 질문 묶음을 읽지 않는다. 2026-11-29 검토).
  * 올린 파일은 종류마다 하나라 이 테스트가 필요한 파일을 스스로 올린다.
  */
 class NewGradOneApplicantReadTest extends ApiTestSupport {
+
+    @Autowired
+    private NewGradStore rowStore;
+    @Autowired
+    private NewGradSeasons rowSeasons;
+    private Map<String, List<ObjectNode>> rowsBefore;
+
+    @BeforeEach
+    void setAsideApplicantRows() {
+        rowsBefore = NewGradTestRows.setAside(rowStore, rowSeasons);
+    }
+
+    @AfterEach
+    void putApplicantRowsBack() {
+        NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
+    }
 
     private static final String BASE = "/api/v1/new-grad";
 
@@ -42,7 +60,7 @@ class NewGradOneApplicantReadTest extends ApiTestSupport {
                 new String[][] { { "ON-0001", "한명하나", "OPEN", "가상사업부", "회로설계", "전기전자", "학사" },
                         { "ON-0002", "한명둘", "OPEN", "가상사업부", "회로설계", "전기전자", "석사" } }),
                 "table", "applicant").expect(200);
-        // 두 지원자 모두 질문을 만들어 면접 · 브리핑 · 질문이 있게 한다
+        // 두 지원자 모두 질문을 만들어 사전 리포트 · 질문 묶음 · 질문이 있게 한다
         api(HttpMethod.POST, admin, BASE + "/applicants/ON-0001/questions/regenerate", "{}").expect(200);
         api(HttpMethod.POST, admin, BASE + "/applicants/ON-0002/questions/regenerate", "{}").expect(200);
         await("질문 만들기", new Callable<Boolean>() {
@@ -58,19 +76,9 @@ class NewGradOneApplicantReadTest extends ApiTestSupport {
         NewGradQuestions.Ctx all = questions.context(data);
 
         // 한 명의 것만 들어 있다
-        assertThat(one.candidateByNo.keySet()).containsExactly("ON-0001");
-        Long candidateId = one.candidateByNo.get("ON-0001").getId();
-        assertThat(one.interviewsByCandidate.keySet()).containsExactly(candidateId);
-        List<Long> interviewIds = new ArrayList<Long>();
-        for (Interview i : one.interviewsByCandidate.get(candidateId)) {
-            interviewIds.add(i.getId());
-        }
-        assertThat(interviewIds).isNotEmpty();
-        assertThat(one.briefings.keySet()).isSubsetOf(interviewIds);
-        assertThat(one.counts.keySet()).isSubsetOf(interviewIds);
-        assertThat(one.records.keySet()).isSubsetOf(interviewIds);
-        assertThat(all.candidateByNo.size()).as("전체는 다른 지원자도 읽는다").isGreaterThan(1);
-        assertThat(all.interviewsByCandidate.size()).isGreaterThan(1);
+        assertThat(one.reportsOf("ON-0001").latest).as("그 지원자의 사전 리포트").isNotNull();
+        assertThat(one.reportsOf("ON-0002").latest).as("다른 지원자의 것은 읽지 않는다").isNull();
+        assertThat(all.reportsOf("ON-0002").latest).as("전체는 다른 지원자도 읽는다").isNotNull();
 
         // 결과는 전체를 읽었을 때와 같다
         ObjectNode row = data.of(NewGradKinds.APPLICANT, "ON-0001").get(0);
@@ -89,7 +97,7 @@ class NewGradOneApplicantReadTest extends ApiTestSupport {
     private static List<String> briefs(List<NewGradQuestions.QSet> sets) {
         List<String> out = new ArrayList<String>();
         for (NewGradQuestions.QSet set : sets) {
-            out.add(set.brief().toString() + "#" + (set.interview == null ? null : set.interview.getId()));
+            out.add(set.brief().toString() + "#" + (set.current == null ? null : set.current.getId()));
         }
         return out;
     }

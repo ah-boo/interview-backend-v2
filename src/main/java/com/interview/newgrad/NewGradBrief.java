@@ -12,13 +12,12 @@ import java.util.Set;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.briefing.Briefing;
 import com.interview.common.json.Json;
 
 /**
  * 지원자의 사전 리포트: { headline, points[], checks[], history[{ label, text }], excluded[] }.
  * - 이력(history)은 올린 줄에서 그대로 만든다(학력, 경력, 대내외활동, 수상, 어학 · 자격).
- * - 한 줄 요약(headline) · 주요 내용(points) · 확인할 점(checks)은 AI 가 만든 요약(브리핑의 headline · keyPoints · checkPoints)에서 온다.
+ * - 한 줄 요약(headline) · 주요 내용(points) · 확인할 점(checks)은 AI 가 만든 사전 리포트(new_grad_pre_interview_report 의 headline · keyPoints · checkPoints)에서 온다.
  *   아직 만들지 않았으면 headline 은 올린 줄로 만들고(전공 · 학력 · 지원 직군 · 학점) points 와 checks 는 비운다.
  * - excluded 는 읽지 않은 블라인드 항목의 이름이다.
  */
@@ -38,8 +37,11 @@ final class NewGradBrief {
     private NewGradBrief() {
     }
 
-    /** briefing: 그 지원자의 면접들 가운데 요약이 있는 브리핑(없으면 null). 지원자 정보(기본사항)가 없으면 null 을 돌려준다. */
-    static ObjectNode of(NewGradStore.Snapshot data, String applicantNo, Briefing briefing) {
+    /**
+     * content: 그 지원자의 지금 쓰는 사전 리포트의 내용(없으면 null). 지원자 정보(기본사항)가 없으면 null 을 돌려준다.
+     * blinded: 지원자 정보 파일에서 읽지 않는 블라인드 항목의 이름(없으면 null).
+     */
+    static ObjectNode of(NewGradStore.Snapshot data, String applicantNo, JsonNode content, List<String> blinded) {
         List<ObjectNode> basics = data.of(NewGradKinds.APPLICANT, applicantNo);
         if (basics.isEmpty()) {
             return null;
@@ -56,7 +58,7 @@ final class NewGradBrief {
         if (last == null && !edus.isEmpty()) {
             last = edus.get(edus.size() - 1);
         }
-        JsonNode summary = briefing == null ? null : briefing.getSummary();
+        JsonNode summary = content;
         boolean made = summary != null && summary.isObject();
 
         ObjectNode out = Json.object();
@@ -107,9 +109,14 @@ final class NewGradBrief {
                     NewGradCandidates.join(" ", s(c, "cert_name"), s(c, "cert_grade"), score));
         }
         // 빠진 항목: 파일에 있었지만 읽지 않은 블라인드 항목 + AI 가 글에서 걸러 낸 항목
-        Set<String> excluded = new LinkedHashSet<String>(NewGradCandidates.blinded(data));
-        if (briefing != null && briefing.getExcluded() != null) {
-            excluded.addAll(briefing.getExcluded());
+        Set<String> excluded = new LinkedHashSet<String>();
+        if (blinded != null) {
+            excluded.addAll(blinded);
+        }
+        if (made) {
+            for (JsonNode x : summary.path("excluded")) {
+                excluded.add(x.asText(""));
+            }
         }
         ArrayNode ex = out.putArray("excluded");
         List<String> seen = new ArrayList<String>();

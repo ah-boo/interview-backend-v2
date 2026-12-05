@@ -47,8 +47,10 @@ public class NewGradColumns {
         private String key;
         /** 열 이름의 다른 표기(한국어). */
         private List<String> names = new ArrayList<String>();
-        /** text | int | number | date */
+        /** text | int | number | date | ym(년월) | yn(여부) */
         private String kind = "text";
+        /** 지원자 정보 8종에서 그 값을 넣는 DB 칸 이름. 적지 않으면 key 와 같다({@link NewGradRowMapper}). */
+        private String column;
         private boolean required;
         /** 블라인드 항목의 이름. 있으면 값을 읽지 않는다. */
         private String blind;
@@ -67,6 +69,11 @@ public class NewGradColumns {
                 }
             }
             return false;
+        }
+
+        /** 그 값을 넣는 DB 칸 이름. */
+        String storeColumn() {
+            return column == null || column.trim().isEmpty() ? key : column.trim();
         }
 
         /** 오류 글에 쓰는 열 이름: 한국어 표기가 있으면 그것. */

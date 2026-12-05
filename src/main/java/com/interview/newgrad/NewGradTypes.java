@@ -22,6 +22,15 @@ final class NewGradTypes {
     private NewGradTypes() {
     }
 
+    /** 신입의 유형 코드 셋(순서대로). */
+    static List<String> codes() {
+        List<String> codes = new ArrayList<String>();
+        for (String[] t : TYPES) {
+            codes.add(t[0]);
+        }
+        return codes;
+    }
+
     /** 적힌 글자 → 유형 코드. 코드(대소문자 무시)나 한글 이름(공백 무시)을 받는다. 비어 있거나 알 수 없으면 null. */
     static String code(String text) {
         String key = text == null ? "" : text.replaceAll("\\s+", "");

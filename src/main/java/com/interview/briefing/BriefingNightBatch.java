@@ -79,17 +79,38 @@ public class BriefingNightBatch {
         if (!inWindow(now.toLocalTime(), start, end)) {
             return 0;
         }
-        LocalDateTime failedAt = jobService.lastFinishedIfFailed(JobType.BRIEFING);
+        LocalDateTime failedAt = lastFailedAt();
         if (failedAt != null && Duration.between(failedAt, now).toMinutes() < failurePauseMinutes) {
             return 0;
         }
-        // 동시에 parallel 개까지: 기다리거나 돌고 있는 사전 리포트 작업(낮에 누른 것, 경력의 것 포함)을 빼고 모자란 만큼만 접수한다
-        long active = jobService.activeCount(JobType.BRIEFING);
+        // 동시에 parallel 개까지: 기다리거나 돌고 있는 것(낮에 누른 것, 경력의 사전 리포트 작업, 신입이 만드는 중인 것)을 빼고 모자란 만큼만 접수한다
+        long active = activeCount();
         int submitted = 0;
         while (active + submitted < parallel && submitNext()) {
             submitted++;
         }
         return submitted;
+    }
+
+    /** 기다리거나 돌고 있는 수: 사전 리포트 작업 + 스스로 만드는 곳(신입)이 만드는 중인 것. */
+    private long activeCount() {
+        long active = jobService.activeCount(JobType.BRIEFING);
+        for (NightBatchSource source : sources) {
+            active += source.activeCount();
+        }
+        return active;
+    }
+
+    /** 가장 최근의 실패(사전 리포트 작업과 스스로 만드는 곳 가운데 늦은 쪽). 없으면 null. */
+    private LocalDateTime lastFailedAt() {
+        LocalDateTime failedAt = jobService.lastFinishedIfFailed(JobType.BRIEFING);
+        for (NightBatchSource source : sources) {
+            LocalDateTime at = source.lastFinishedIfFailed();
+            if (at != null && (failedAt == null || at.isAfter(failedAt))) {
+                failedAt = at;
+            }
+        }
+        return failedAt;
     }
 
     /** 면접일이 가장 가까운 것 하나를 접수한다. 접수했으면 true. */
@@ -113,7 +134,7 @@ public class BriefingNightBatch {
     /**
      * 시스템 상태 화면에 보여 줄 모습(GET /api/v1/admin/night-batch).
      * window 는 가장 최근의 시간대다: 지금이 시간대 안이면 이번 시간대(시작 ~ 지금), 밖이면 방금 끝난 시간대(시작 ~ 끝).
-     * 건수는 그 시간대에 접수된 사전 리포트 작업을 센 것이다(저녁 자동 생성이 접수한 것만 따로 표시하지 않으므로,
+     * 건수는 그 시간대에 접수된 사전 리포트 작업과 신입의 질문 묶음을 센 것이다(저녁 자동 생성이 접수한 것만 따로 표시하지 않으므로,
      * 그 시간에 화면에서 누른 것과 경력의 것도 함께 들어간다).
      */
     public ObjectNode status(LocalDateTime now) {
@@ -121,9 +142,20 @@ public class BriefingNightBatch {
         LocalDateTime to = from.plus(windowLength(start, end));
         boolean inWindow = now.isBefore(to);
         Map<JobStatus, Long> counts = jobService.countsCreatedBetween(JobType.BRIEFING, from, inWindow ? now.plusSeconds(1) : to);
+        LocalDateTime until = inWindow ? now.plusSeconds(1) : to;
         int pending = 0;
+        long[] own = new long[3];
+        LocalDateTime lastAt = jobService.lastSucceededCreatedBetween(JobType.BRIEFING, from, until);
         for (NightBatchSource source : sources) {
             pending += source.pendingCount();
+            long[] c = source.countsCreatedBetween(from, until);
+            for (int i = 0; i < own.length; i++) {
+                own[i] += c[i];
+            }
+            LocalDateTime at = source.lastSucceededCreatedBetween(from, until);
+            if (at != null && (lastAt == null || at.isAfter(lastAt))) {
+                lastAt = at;
+            }
         }
         ObjectNode out = Json.object();
         out.put("enabled", enabled);
@@ -132,15 +164,14 @@ public class BriefingNightBatch {
         out.put("parallel", parallel);
         out.put("inWindow", enabled && inWindow);
         out.put("pending", pending);
-        out.put("active", jobService.activeCount(JobType.BRIEFING));
+        out.put("active", activeCount());
         ObjectNode window = out.putObject("window");
         window.put("from", Times.toOffset(from).toString());
         window.put("to", Times.toOffset(inWindow ? now : to).toString());
-        window.put("succeeded", count(counts, JobStatus.SUCCEEDED));
-        window.put("failed", count(counts, JobStatus.FAILED));
-        window.put("running", count(counts, JobStatus.PENDING) + count(counts, JobStatus.RUNNING));
+        window.put("succeeded", count(counts, JobStatus.SUCCEEDED) + own[0]);
+        window.put("failed", count(counts, JobStatus.FAILED) + own[1]);
+        window.put("running", count(counts, JobStatus.PENDING) + count(counts, JobStatus.RUNNING) + own[2]);
         // 지원자 · 질문 화면의 "지난번 · 다음" 줄이 읽는다(2026-11-30): 그 시간대에 접수된 것 가운데 마지막으로 만들어진 때와, 다음 시간대가 시작하는 때
-        LocalDateTime lastAt = jobService.lastSucceededCreatedBetween(JobType.BRIEFING, from, inWindow ? now.plusSeconds(1) : to);
         if (lastAt == null) {
             window.putNull("lastSucceededAt");
         } else {
@@ -151,7 +182,7 @@ public class BriefingNightBatch {
         } else {
             out.putNull("nextStart");
         }
-        LocalDateTime failedAt = jobService.lastFinishedIfFailed(JobType.BRIEFING);
+        LocalDateTime failedAt = lastFailedAt();
         boolean paused = enabled && inWindow && failedAt != null && Duration.between(failedAt, now).toMinutes() < failurePauseMinutes;
         out.put("pausedAfterFailure", paused);
         return out;

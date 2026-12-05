@@ -21,9 +21,13 @@ import com.interview.auth.CurrentUser;
 
 import lombok.RequiredArgsConstructor;
 
-/** 관리자 > 신입(API 명세의 "관리자 신입" 장. 제안): 지원자 파일 · 지원자와 질문 · 면접 일정. 모두 관리자만 쓴다. */
+/**
+ * 관리자 > 신입(API 명세의 "관리자 신입" 장. 제안): 지원자 파일 · 지원자와 질문 · 면접 일정. 모두 관리자만 쓴다.
+ * 경로는 채용 시즌 아래다(`/new-grad/seasons/{seasonId}/…`). 시즌 없는 경로(`/new-grad/…`)는 기본 시즌으로 처리한다(옮기는 동안만. seasonId 가 null).
+ * 질문 만들기 · 예약 · 질문 엑셀도 채용 시즌마다 따로다.
+ */
 @RestController
-@RequestMapping("/api/v1/new-grad")
+@RequestMapping({ "/api/v1/new-grad", "/api/v1/new-grad/seasons/{seasonId}" })
 @PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 public class NewGradController {
@@ -34,96 +38,108 @@ public class NewGradController {
     // ---- 지원자 파일 · 지원자와 질문 ----
 
     @GetMapping("/applicant-files")
-    public ObjectNode applicantFiles() {
-        return applicantService.files();
+    public ObjectNode applicantFiles(@PathVariable(required = false) String seasonId) {
+        return applicantService.files(seasonId);
     }
 
     @PostMapping(value = "/applicant-files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ObjectNode uploadApplicantFile(@RequestPart(value = "file", required = false) MultipartFile file,
+    public ObjectNode uploadApplicantFile(@PathVariable(required = false) String seasonId, @RequestPart(value = "file", required = false) MultipartFile file,
             @RequestParam(value = "table", required = false) String table,
             @RequestParam(value = "applicantType", required = false) String applicantType, @AuthenticationPrincipal CurrentUser user) {
-        return applicantService.upload(table, applicantType, file, user);
+        return applicantService.upload(seasonId, table, applicantType, file, user);
     }
 
     @GetMapping("/applicants")
-    public ObjectNode applicants(@RequestParam(required = false) String q, @RequestParam(required = false) String applicantType,
-            @RequestParam(required = false) String questionState, @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size) {
-        return applicantService.list(q, applicantType, questionState, page, size);
+    public ObjectNode applicants(@PathVariable(required = false) String seasonId, @RequestParam(required = false) String q, @RequestParam(required = false) String applicantType,
+            @RequestParam(required = false) String applyDivision, @RequestParam(required = false) String questionState,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return applicantService.list(seasonId, q, applicantType, applyDivision, questionState, page, size);
     }
 
     @GetMapping("/applicants/{applicantNo}")
-    public ObjectNode applicant(@PathVariable String applicantNo) {
-        return applicantService.detail(applicantNo);
+    public ObjectNode applicant(@PathVariable(required = false) String seasonId, @PathVariable String applicantNo) {
+        return applicantService.detail(seasonId, applicantNo);
     }
 
     @PostMapping("/applicants/{applicantNo}/questions/regenerate")
-    public ObjectNode regenerate(@PathVariable String applicantNo, @RequestBody(required = false) JsonNode body,
+    public ObjectNode regenerate(@PathVariable(required = false) String seasonId, @PathVariable String applicantNo, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
-        return applicantService.regenerate(applicantNo, body, user);
+        return applicantService.regenerate(seasonId, applicantNo, body, user);
     }
 
     /** body { startAt?: "HH:mm" }. startAt 이 없으면 지금 모두 접수하고, 있으면 그 시각으로 예약한다. */
     @PostMapping("/questions/regenerate-check")
-    public ObjectNode regenerateCheck(@RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
-        return applicantService.regenerateCheck(body, user);
+    public ObjectNode regenerateCheck(@PathVariable(required = false) String seasonId, @RequestBody(required = false) JsonNode body,
+            @AuthenticationPrincipal CurrentUser user) {
+        return applicantService.regenerateCheck(seasonId, body, user);
     }
 
     @GetMapping("/questions/regenerate-plan")
-    public ObjectNode regeneratePlan() {
-        return applicantService.regenPlanView();
+    public ObjectNode regeneratePlan(@PathVariable(required = false) String seasonId) {
+        return applicantService.regenPlanView(seasonId);
     }
 
     @DeleteMapping("/questions/regenerate-plan")
-    public org.springframework.http.ResponseEntity<Void> cancelRegeneratePlan() {
-        applicantService.cancelRegenPlan();
+    public org.springframework.http.ResponseEntity<Void> cancelRegeneratePlan(@PathVariable(required = false) String seasonId) {
+        applicantService.cancelRegenPlan(seasonId);
         return org.springframework.http.ResponseEntity.noContent().build();
     }
 
     @GetMapping("/questions/export")
-    public ObjectNode questionExport(@RequestParam(required = false) String interviewTypes,
+    public ObjectNode questionExport(@PathVariable(required = false) String seasonId, @RequestParam(required = false) String interviewTypes,
             @RequestParam(required = false) String followUps, @RequestParam(required = false) String date,
             @RequestParam(required = false) String countOnly) {
-        return applicantService.questionExport(interviewTypes, followUps, date, countOnly);
+        return applicantService.questionExport(seasonId, interviewTypes, followUps, date, countOnly);
     }
 
-    // ---- 면접 일정 ----
+    // ---- 면접 일정(채용 시즌 · 면접 종류마다. interviewType 을 주지 않으면 인성 면접) ----
 
     @GetMapping("/schedule-files")
-    public ObjectNode scheduleFiles() {
-        return scheduleService.files();
+    public ObjectNode scheduleFiles(@PathVariable(required = false) String seasonId) {
+        return scheduleService.files(seasonId);
     }
 
     @PostMapping(value = "/schedule-files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ObjectNode uploadScheduleFile(@RequestPart(value = "file", required = false) MultipartFile file,
-            @RequestParam(value = "kind", required = false) String kind,
+    public ObjectNode uploadScheduleFile(@PathVariable(required = false) String seasonId, @RequestPart(value = "file", required = false) MultipartFile file,
+            @RequestParam(value = "kind", required = false) String kind, @RequestParam(value = "interviewType", required = false) String interviewType,
             @RequestParam(value = "applicantType", required = false) String applicantType, @AuthenticationPrincipal CurrentUser user) {
-        return scheduleService.upload(kind, applicantType, file, user);
+        return scheduleService.upload(seasonId, kind, interviewType, applicantType, file, user);
     }
 
     @GetMapping("/schedule")
-    public ObjectNode schedule() {
-        return scheduleService.schedule();
+    public ObjectNode schedule(@PathVariable(required = false) String seasonId, @RequestParam(required = false) String interviewType) {
+        return scheduleService.schedule(seasonId, interviewType);
     }
 
     @GetMapping("/schedule/members")
-    public ObjectNode scheduleMembers(@RequestParam(required = false) String q, @RequestParam(required = false) String groupCode) {
-        return scheduleService.members(q, groupCode);
+    public ObjectNode scheduleMembers(@PathVariable(required = false) String seasonId, @RequestParam(required = false) String q,
+            @RequestParam(required = false) String groupCode, @RequestParam(required = false) String interviewType) {
+        return scheduleService.members(seasonId, q, groupCode, interviewType);
     }
 
     @GetMapping("/schedule/applicants")
-    public ObjectNode scheduleApplicants(@RequestParam(required = false) String q) {
-        return scheduleService.applicants(q);
+    public ObjectNode scheduleApplicants(@PathVariable(required = false) String seasonId, @RequestParam(required = false) String q,
+            @RequestParam(required = false) String interviewType) {
+        return scheduleService.applicants(seasonId, q, interviewType);
     }
 
+    /** 조는 면접 종류 + 조 코드로 가린다. */
+    @PutMapping("/schedule/groups/{interviewType}/{code}")
+    public ObjectNode saveGroup(@PathVariable(required = false) String seasonId, @PathVariable String interviewType, @PathVariable String code,
+            @RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
+        return scheduleService.saveGroup(seasonId, interviewType, code, body, user);
+    }
+
+    /** 앞 판의 경로(면접 종류 없음): 인성 면접의 조로 본다. 프런트가 새 경로로 바뀌면 없앤다. */
     @PutMapping("/schedule/groups/{code}")
-    public ObjectNode saveGroup(@PathVariable String code, @RequestBody(required = false) JsonNode body,
+    public ObjectNode saveGroup(@PathVariable(required = false) String seasonId, @PathVariable String code, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
-        return scheduleService.saveGroup(code, body, user);
+        return scheduleService.saveGroup(seasonId, null, code, body, user);
     }
 
     @GetMapping("/schedule/export")
-    public ObjectNode scheduleExport(@RequestParam(required = false) String date) {
-        return scheduleService.export(date);
+    public ObjectNode scheduleExport(@PathVariable(required = false) String seasonId, @RequestParam(required = false) String date,
+            @RequestParam(required = false) String interviewType) {
+        return scheduleService.export(seasonId, date, interviewType);
     }
 }

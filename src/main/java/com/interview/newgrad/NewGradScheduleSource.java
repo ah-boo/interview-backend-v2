@@ -12,7 +12,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class NewGradScheduleSource implements ScheduleSource {
 
-    private final NewGradQuestionSetRepository setRepository;
+    private final NewGradLegacyQuestionSetRepository setRepository;
 
     @Override
     @Transactional(readOnly = true)

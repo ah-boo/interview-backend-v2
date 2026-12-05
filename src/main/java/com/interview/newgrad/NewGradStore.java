@@ -1,11 +1,12 @@
 package com.interview.newgrad;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,135 +15,260 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.agentconfig.AuditedRow;
+import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
+import com.interview.user.UserAccount;
+import com.interview.user.UserService;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- * 올린 신입 파일(IV_NG_FILE)과 화면에서 고친 조의 날짜(IV_NG_GROUP)를 읽고 쓴다.
- * 요청 하나를 처리하는 동안에는 {@link Snapshot} 하나를 만들어 같은 파일을 여러 번 읽지 않는다.
+ * 신입의 지원자 정보와 면접 일정을 읽고 쓴다.
+ * - 지원자 정보 8종: 새 DB 구상의 표 9개(new_grad_applicant…)에 채용 시즌마다 줄 단위로 둔다(2026-12-05).
+ *   읽을 때는 앞과 같이 { 키: 값 } 줄로 돌려준다({@link NewGradRowMapper}).
+ * - 면접 일정: 새 DB 구상의 표 셋(평가위원조 · 지원자 일정 · 면접위원 일정)에 채용 시즌 · 면접 종류마다 둔다({@link NewGradScheduleStore}).
+ *   읽을 때는 앞과 같이 올린 파일의 줄 모양({ 키: 값 })으로도 돌려준다(조 계산 · 면접위원 화면 · 질문 만들기가 그 모양을 쓴다).
+ * 요청 하나를 처리하는 동안에는 {@link Snapshot} 하나를 만들어 같은 것을 여러 번 읽지 않는다.
  */
 @Component
 @RequiredArgsConstructor
 class NewGradStore {
 
     private final NewGradFileRepository fileRepository;
-    private final NewGradGroupMetaRepository metaRepository;
+    private final NewGradScheduleStore scheduleStore;
+    private final UserService userService;
+    private final NewGradProperties props;
+    private final NewGradSeasons seasons;
+    private final NewGradRowMapper mapper;
+    private final NewGradApplicantRepository applicantRepository;
+    private final NewGradApplicantBasicRepository basicRepository;
+    private final NewGradApplicantEducationRepository educationRepository;
+    private final NewGradApplicantCourseRepository courseRepository;
+    private final NewGradApplicantCertificateRepository certificateRepository;
+    private final NewGradApplicantAwardRepository awardRepository;
+    private final NewGradApplicantActivityRepository activityRepository;
+    private final NewGradApplicantCareerRepository careerRepository;
+    private final NewGradApplicantEssayRepository essayRepository;
 
+    /** 기본 시즌의 것(옮기는 동안만: 면접 일정 · 질문 만들기 · 면접위원 화면 · 저녁 자동 생성이 쓴다). 기본 시즌이 없으면 빈 것. */
     Snapshot snapshot() {
-        return new Snapshot();
+        NewGradRecruitment season = seasons.findDefault();
+        return new Snapshot(season == null ? null : season.getId(), season != null);
     }
 
-    NewGradFile find(String kind) {
-        return fileRepository.findByKind(kind).orElse(null);
+    /** 그 채용 시즌의 것. */
+    Snapshot snapshot(NewGradRecruitment season) {
+        return new Snapshot(season.getId(), seasons.isDefault(season));
     }
 
-    /**
-     * 면접 일정 파일 두 줄(지원자 일정, 면접위원)을 잠근다. 일정을 고치는 요청(조 고치기, 일정 파일 올리기)은 맨 먼저 이것을 부른다:
-     * 일정은 전체를 읽고 통째로 다시 쓰므로, 두 요청이 겹치면 뒤 요청은 앞 요청이 끝난 뒤의 내용을 읽어야 한다.
-     * 반드시 스냅샷을 만들기 전에 부른다(먼저 읽으면 기다린 뒤에도 옛 내용을 들고 있게 된다).
-     */
-    void lockSchedule() {
-        fileRepository.lockByKinds(Arrays.asList(NewGradKinds.SCHEDULE_APPLICANT, NewGradKinds.SCHEDULE_INTERVIEWER));
+    NewGradScheduleStore schedule() {
+        return scheduleStore;
     }
 
-    /**
-     * 면접 일정의 버전: 일정 파일 두 줄이 바뀔 때마다 달라지는 글자. 화면이 읽은 버전을 조 고치기에 실어 보내면,
-     * 그 사이에 다른 사람이 일정을 고쳤는지 알 수 있다. 값의 모양에는 뜻이 없다(같은지만 본다).
-     */
-    static String scheduleVersion(Snapshot data) {
-        return versionPart(data.file(NewGradKinds.SCHEDULE_APPLICANT)) + "-" + versionPart(data.file(NewGradKinds.SCHEDULE_INTERVIEWER));
-    }
+    // ---- 지원자 정보 8종(새 표) ----
 
-    /** 올린 시각(초까지: DB 에 다녀오면 그 아래는 달라질 수 있다) · 고친 횟수 · 줄 수. 올린 적이 없으면 0. */
-    private static String versionPart(NewGradFile f) {
-        if (f == null) {
-            return "0";
+    /** 그 종류의 표를 읽고 쓰는 곳. 기본사항은 [신입 지원자, 기본사항]. */
+    @SuppressWarnings("rawtypes")
+    private NewGradRowRepository[] repositories(String kind) {
+        if (NewGradKinds.APPLICANT.equals(kind)) {
+            return new NewGradRowRepository[] { applicantRepository, basicRepository };
         }
-        String at = f.getUploadedAt() == null ? "" : f.getUploadedAt().truncatedTo(ChronoUnit.SECONDS).toString().replaceAll("[^0-9]", "");
-        return f.getId() + "." + at + "." + f.getEdits() + "." + f.getRowCount();
-    }
-
-    boolean anyFile() {
-        return fileRepository.count() > 0;
-    }
-
-    /** 파일을 올린 결과를 저장한다(그 종류의 줄 전체가 바뀐다. 화면에서 고친 기록은 지워진다). */
-    NewGradFile saveUploaded(String kind, String fileName, List<ObjectNode> rows, String by, int kept, List<String> blinded) {
-        NewGradFile f = find(kind);
-        if (f == null) {
-            f = new NewGradFile();
-            f.setKind(kind);
+        if (NewGradKinds.EDUCATION.equals(kind)) {
+            return new NewGradRowRepository[] { educationRepository };
         }
-        f.setFileName(cut(fileName, 300));
-        f.setRows(toArray(rows));
-        f.setRowCount(rows.size());
-        f.setUploadedAt(Times.now());
-        f.setUploadedBy(by);
-        f.setEdits(0);
-        f.setEditedAt(null);
-        f.setEditedBy(null);
-        f.setKept(kept);
-        f.setBlindedFields(new ArrayList<String>(blinded));
-        return fileRepository.save(f);
-    }
-
-    /** 화면에서 고친 줄을 저장한다. 올린 적이 없는 종류면 "화면에서 만듦"으로 새로 둔다. */
-    NewGradFile saveEdited(String kind, List<ObjectNode> rows, String by) {
-        LocalDateTime now = Times.now();
-        NewGradFile f = find(kind);
-        if (f == null) {
-            f = new NewGradFile();
-            f.setKind(kind);
-            f.setFileName("화면에서 만듦");
-            f.setUploadedAt(now);
-            f.setUploadedBy(by);
+        if (NewGradKinds.COURSE.equals(kind)) {
+            return new NewGradRowRepository[] { courseRepository };
         }
-        f.setRows(toArray(rows));
-        f.setRowCount(rows.size());
-        f.setEdits(f.getEdits() + 1);
-        f.setEditedAt(now);
-        f.setEditedBy(by);
-        return fileRepository.save(f);
-    }
-
-    void saveGroupDate(String groupCode, LocalDate date) {
-        NewGradGroupMeta m = metaRepository.findByGroupCode(groupCode).orElse(null);
-        if (m == null) {
-            m = new NewGradGroupMeta();
-            m.setGroupCode(groupCode);
+        if (NewGradKinds.CERTIFICATE.equals(kind)) {
+            return new NewGradRowRepository[] { certificateRepository };
         }
-        m.setInterviewDate(date);
-        metaRepository.save(m);
+        if (NewGradKinds.AWARD.equals(kind)) {
+            return new NewGradRowRepository[] { awardRepository };
+        }
+        if (NewGradKinds.ACTIVITY.equals(kind)) {
+            return new NewGradRowRepository[] { activityRepository };
+        }
+        if (NewGradKinds.CAREER.equals(kind)) {
+            return new NewGradRowRepository[] { careerRepository };
+        }
+        if (NewGradKinds.ESSAY.equals(kind)) {
+            return new NewGradRowRepository[] { essayRepository };
+        }
+        throw new IllegalArgumentException("지원자 정보가 아닙니다: " + kind);
     }
 
-    void clearGroupDates() {
-        metaRepository.deleteAllInBatch();
+    /** 화면의 "지원자 파일" 카드 하나: 줄 수와 가장 늦게 넣은 줄의 때 · 사람(사번). */
+    static final class Upload {
+        final int rows;
+        final LocalDateTime at;
+        final String by;
+
+        Upload(int rows, LocalDateTime at, String by) {
+            this.rows = rows;
+            this.at = at;
+            this.by = by;
+        }
     }
 
-    /** 그 조들의 날짜만 지운다(유형을 골라 일정 파일을 올렸을 때: 새 파일에 든 조만 새 내용으로 바뀐다). */
-    void clearGroupDates(Set<String> groupCodes) {
-        for (String code : groupCodes) {
-            NewGradGroupMeta m = metaRepository.findByGroupCode(code).orElse(null);
-            if (m != null) {
-                metaRepository.delete(m);
+    /** 그 시즌 · 그 정보의 카드. 줄이 없으면 null(올리지 않음). */
+    Upload uploadOf(String recruitmentId, String kind) {
+        NewGradRowRepository<?, ?> repository = repositories(kind)[0];
+        Object last = repository.findFirstByRecruitmentIdAndDeletedFalseOrderByCreatedAtDesc(recruitmentId).orElse(null);
+        if (last == null) {
+            return null;
+        }
+        AuditedRow row = (AuditedRow) last;
+        return new Upload((int) repository.countByRecruitmentIdAndDeletedFalse(recruitmentId), row.getCreatedAt(), row.getCreatedBy());
+    }
+
+    /** 그 시즌의 지원자 수(기본사항의 줄 수). */
+    int applicantCount(String recruitmentId) {
+        return (int) applicantRepository.countByRecruitmentIdAndDeletedFalse(recruitmentId);
+    }
+
+    /** 기본사항에 없는 접수번호의 줄 수(다른 일곱 정보를 합쳐서). */
+    int orphanRows(String recruitmentId) {
+        long count = 0;
+        for (String[] t : NewGradKinds.APPLICANT_TABLES) {
+            if (!NewGradKinds.APPLICANT.equals(t[0])) {
+                count += repositories(t[0])[0].countOrphans(recruitmentId);
             }
         }
+        return (int) count;
     }
 
-    private static ArrayNode toArray(List<ObjectNode> rows) {
-        ArrayNode array = Json.array();
-        for (ObjectNode r : rows) {
-            array.add(r);
+    /**
+     * 그 시즌 · 그 정보의 줄을 바꾼다(다시 올리기): 지울 지원자의 줄을 실제로 지우고 새 줄을 넣는다. 부르는 쪽의 트랜잭션 안에서 한다.
+     * 새 줄의 지원자는 지울 지원자에 없어도 먼저 지운다(같은 키의 줄이 두 벌이 되지 않게).
+     * 지운 뒤에는 영속성 컨텍스트가 비워지므로, 앞에서 읽어 둔 엔티티(시즌 등)는 다시 읽어 쓴다.
+     *
+     * @param remove 줄을 지울 접수번호. null 이면 그 시즌의 그 정보 전체
+     * @param rows   새 줄({ 키: 값 })
+     * @param lines  rows 와 같은 순서의 엑셀 줄 번호(오류 글에 쓴다. 없으면 null)
+     * @return 넣은 줄 수
+     */
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    int replaceRows(String recruitmentId, String kind, Collection<String> remove, List<ObjectNode> rows, List<Integer> lines, String who,
+            LocalDateTime now) {
+        NewGradRowRepository[] repositories = repositories(kind);
+        boolean sequenced = NewGradRowMapper.hasSequence(kind);
+        boolean fileSequence = NewGradKinds.EDUCATION.equals(kind) || NewGradKinds.AWARD.equals(kind) || NewGradKinds.ACTIVITY.equals(kind)
+                || NewGradKinds.CAREER.equals(kind);
+        Map<String, Set<Integer>> used = new HashMap<String, Set<Integer>>();
+        Map<String, Integer> highest = new HashMap<String, Integer>();
+        // 지원자당 한 줄인 정보: 같은 접수번호가 여러 줄이면 마지막 줄
+        Map<String, Object[]> single = new LinkedHashMap<String, Object[]>();
+        List<List<Object>> out = new ArrayList<List<Object>>();
+        for (int t = 0; t < repositories.length; t++) {
+            out.add(new ArrayList<Object>());
         }
-        return array;
+        // 줄을 먼저 모두 만든다(값이 틀리면 지우기 전에 멈춘다)
+        for (int i = 0; i < rows.size(); i++) {
+            ObjectNode row = rows.get(i);
+            String no = s(row, "applicant_no");
+            int line = lines != null && i < lines.size() ? lines.get(i).intValue() : 0;
+            Integer sequence = null;
+            if (sequenced) {
+                Set<Integer> taken = used.get(no);
+                if (taken == null) {
+                    taken = new HashSet<Integer>();
+                    used.put(no, taken);
+                }
+                int top = highest.containsKey(no) ? highest.get(no).intValue() : 0;
+                int wanted = fileSequence ? n(row, "seq") : 0;
+                int number = wanted > 0 && !taken.contains(Integer.valueOf(wanted)) ? wanted : top + 1;
+                taken.add(Integer.valueOf(number));
+                highest.put(no, Integer.valueOf(Math.max(top, number)));
+                sequence = Integer.valueOf(number);
+            }
+            Object[] entities = mapper.toEntities(kind, recruitmentId, row, sequence, line, who, now);
+            if (sequenced) {
+                for (int t = 0; t < entities.length; t++) {
+                    out.get(t).add(entities[t]);
+                }
+            } else {
+                single.put(no, entities);
+            }
+        }
+        for (Object[] entities : single.values()) {
+            for (int t = 0; t < entities.length; t++) {
+                out.get(t).add(entities[t]);
+            }
+        }
+        Set<String> gone = null;
+        if (remove != null) {
+            gone = new HashSet<String>(remove);
+            for (ObjectNode r : rows) {
+                gone.add(s(r, "applicant_no"));
+            }
+        }
+        for (NewGradRowRepository repository : repositories) {
+            if (gone == null) {
+                repository.deleteAllOf(recruitmentId);
+            } else {
+                for (List<String> chunk : Chunks.of(new ArrayList<String>(gone))) {
+                    repository.deleteOf(recruitmentId, chunk);
+                }
+            }
+        }
+        for (int t = 0; t < repositories.length; t++) {
+            repositories[t].saveAll(out.get(t));
+            repositories[t].flush();
+        }
+        return out.get(0).size();
     }
 
-    private static String cut(String s, int max) {
-        return s == null || s.length() <= max ? s : s.substring(0, max);
+    /** 그 시즌 · 그 정보의 줄을 { 키: 값 } 으로 읽는다(접수번호, 순서 번호 순). */
+    private List<ObjectNode> readRows(String recruitmentId, String kind) {
+        List<ObjectNode> list = new ArrayList<ObjectNode>();
+        if (NewGradKinds.APPLICANT.equals(kind)) {
+            Map<String, NewGradApplicantBasic> basics = new HashMap<String, NewGradApplicantBasic>();
+            for (NewGradApplicantBasic b : basicRepository.findByRecruitmentIdAndDeletedFalse(recruitmentId)) {
+                basics.put(b.getApplicantNumber(), b);
+            }
+            List<NewGradApplicant> applicants = new ArrayList<NewGradApplicant>(applicantRepository.findByRecruitmentIdAndDeletedFalse(recruitmentId));
+            Collections.sort(applicants, new Comparator<NewGradApplicant>() {
+                @Override
+                public int compare(NewGradApplicant a, NewGradApplicant b) {
+                    return a.getApplicantNumber().compareTo(b.getApplicantNumber());
+                }
+            });
+            for (NewGradApplicant a : applicants) {
+                list.add(mapper.toRow(kind, a, basics.get(a.getApplicantNumber())));
+            }
+            return list;
+        }
+        List<Object> found = new ArrayList<Object>(repositories(kind)[0].findByRecruitmentIdAndDeletedFalse(recruitmentId));
+        if (NewGradRowMapper.hasSequence(kind)) {
+            Collections.sort(found, new Comparator<Object>() {
+                @Override
+                public int compare(Object x, Object y) {
+                    NewGradApplicantSeqRow a = (NewGradApplicantSeqRow) x;
+                    NewGradApplicantSeqRow b = (NewGradApplicantSeqRow) y;
+                    int c = a.getApplicantNumber().compareTo(b.getApplicantNumber());
+                    return c != 0 ? c : a.getSequenceNumber().compareTo(b.getSequenceNumber());
+                }
+            });
+        } else {
+            Collections.sort(found, new Comparator<Object>() {
+                @Override
+                public int compare(Object x, Object y) {
+                    return ((NewGradApplicantRow) x).getApplicantNumber().compareTo(((NewGradApplicantRow) y).getApplicantNumber());
+                }
+            });
+        }
+        for (Object e : found) {
+            list.add(mapper.toRow(kind, e));
+        }
+        return list;
+    }
+
+    /** 올린 것이 하나라도 있는가(앞 판의 올린 파일이나 어느 시즌이든 지원자). 견본을 넣을지 볼 때 쓴다. */
+    boolean anyFile() {
+        return fileRepository.count() > 0 || applicantRepository.count() > 0;
     }
 
     // ---- 줄에서 값을 꺼내는 도우미 ----
@@ -167,37 +293,146 @@ class NewGradStore {
         }
     }
 
-    /** 요청 하나 동안 읽은 파일을 들고 있는다. */
+    /** 요청 하나 동안 읽은 것을 들고 있는다(채용 시즌 하나의 것). */
     class Snapshot {
 
-        private final Map<String, NewGradFile> files = new HashMap<String, NewGradFile>();
+        /** 채용 시즌. null 이면 빈 것(기본 시즌이 없을 때). */
+        private final String recruitmentId;
+        /** 기본 시즌인가. 면접 일정(과 질문 만들기)은 아직 기본 시즌에만 있다. */
+        private final boolean defaultSeason;
+        private NewGradScheduleStore.Data schedule;
         private final Map<String, List<ObjectNode>> rows = new HashMap<String, List<ObjectNode>>();
         private final Map<String, Map<String, List<ObjectNode>>> byApplicant = new HashMap<String, Map<String, List<ObjectNode>>>();
-        private Map<String, String> interviewDates;
-        private Map<String, LocalDate> groupDates;
+        /** 접수번호 → 면접 종류 → 면접일(YYYY-MM-DD) */
+        private Map<String, Map<String, String>> interviewDates;
 
-        /** 올린 적이 없으면 null. */
-        NewGradFile file(String kind) {
-            if (!files.containsKey(kind)) {
-                files.put(kind, find(kind));
-            }
-            return files.get(kind);
+        Snapshot(String recruitmentId, boolean defaultSeason) {
+            this.recruitmentId = recruitmentId;
+            this.defaultSeason = defaultSeason;
+        }
+
+        String recruitmentId() {
+            return recruitmentId;
+        }
+
+        boolean isDefaultSeason() {
+            return defaultSeason;
         }
 
         /** 그 종류의 줄(올린 적이 없으면 빈 목록). 돌려준 목록과 줄은 고치지 않는다. */
         List<ObjectNode> rows(String kind) {
             List<ObjectNode> list = rows.get(kind);
-            if (list == null) {
-                list = new ArrayList<ObjectNode>();
-                NewGradFile f = file(kind);
-                if (f != null && f.getRows() != null && f.getRows().isArray()) {
-                    for (JsonNode r : f.getRows()) {
-                        if (r.isObject()) {
-                            list.add((ObjectNode) r);
-                        }
-                    }
-                }
+            if (list == null && NewGradRowMapper.isApplicantKind(kind)) {
+                list = recruitmentId == null ? new ArrayList<ObjectNode>() : readRows(recruitmentId, kind);
                 rows.put(kind, list);
+            }
+            if (list == null) {
+                list = NewGradKinds.SCHEDULE_APPLICANT.equals(kind) ? seatRows()
+                        : NewGradKinds.SCHEDULE_INTERVIEWER.equals(kind) ? memberRows() : new ArrayList<ObjectNode>();
+                rows.put(kind, list);
+            }
+            return list;
+        }
+
+        /** 이 시즌의 면접 일정 줄(표 셋). 요청 하나 동안 한 번만 읽는다. */
+        NewGradScheduleStore.Data schedule() {
+            if (schedule == null) {
+                schedule = scheduleStore.read(recruitmentId);
+            }
+            return schedule;
+        }
+
+        /** 면접 종류 · 조 코드 → 면접일(YYYY-MM-DD. 모르면 표에 없다). 키는 "면접 종류:조 코드". */
+        private Map<String, String> groupDateOf() {
+            Map<String, String> dates = new HashMap<String, String>();
+            for (NewGradInterviewerGroup g : schedule().groups) {
+                if (g.getInterviewAt() != null) {
+                    dates.put(g.getInterviewKindCode() + ":" + g.getGroupCode(), g.getInterviewAt().toLocalDate().toString());
+                }
+            }
+            return dates;
+        }
+
+        /**
+         * 지원자 일정의 줄을 올리는 양식의 키로: interview_kind, name, applicant_no, division, job_category, major_field, group_code, order_no,
+         * interview_date, half. 이름 · 부문 · 직군 · 전공계열은 신입 지원자 표에서 읽고, 그 표에 없는 접수번호는 파일에 적혔던 이름만 있다.
+         * 순서: 면접 종류(인성 → 직무) → 조 코드 → 순번.
+         */
+        private List<ObjectNode> seatRows() {
+            Map<String, String> dates = groupDateOf();
+            List<NewGradApplicantSchedule> seats = new ArrayList<NewGradApplicantSchedule>(schedule().applicants);
+            Collections.sort(seats, new Comparator<NewGradApplicantSchedule>() {
+                @Override
+                public int compare(NewGradApplicantSchedule a, NewGradApplicantSchedule b) {
+                    int c = NewGradKinds.kindOrder(a.getInterviewKindCode()) - NewGradKinds.kindOrder(b.getInterviewKindCode());
+                    if (c == 0) {
+                        c = NewGradGroups.natural(a.getGroupCode(), b.getGroupCode());
+                    }
+                    return c != 0 ? c : a.getInterviewOrder().compareTo(b.getInterviewOrder());
+                }
+            });
+            List<ObjectNode> list = new ArrayList<ObjectNode>();
+            for (NewGradApplicantSchedule a : seats) {
+                List<ObjectNode> known = of(NewGradKinds.APPLICANT, a.getApplicantNumber());
+                ObjectNode info = known.isEmpty() ? null : known.get(0);
+                ObjectNode r = Json.object();
+                r.put("interview_kind", a.getInterviewKindCode());
+                r.put("no", list.size() + 1);
+                r.put("name", info != null ? s(info, "name") : a.getFileApplicantName() == null ? "" : a.getFileApplicantName());
+                r.put("applicant_no", a.getApplicantNumber());
+                r.put("division", s(info, "apply_division"));
+                r.put("job_category", s(info, "job_category"));
+                r.put("major_field", s(info, "major_field"));
+                r.put("group_code", a.getGroupCode());
+                r.put("order_no", a.getInterviewOrder().intValue());
+                String date = dates.get(a.getInterviewKindCode() + ":" + a.getGroupCode());
+                r.put("interview_date", date == null ? "" : date);
+                r.put("half", a.getTimeSlot() == null ? "" : a.getTimeSlot());
+                list.add(r);
+            }
+            return list;
+        }
+
+        /**
+         * 면접위원 일정의 줄을 올리는 양식의 키로: interview_kind, group_code, member_no, employee_no, name, company, department, knox_id.
+         * 이름 · 부서는 사용자 표에서 읽는다(없는 사번은 이름 "-"). 평가위원번호는 조 안에서 사번 순으로 매긴다(파일의 번호는 저장하지 않는다).
+         * 순서: 면접 종류 → 조 코드 → 사번.
+         */
+        private List<ObjectNode> memberRows() {
+            List<NewGradInterviewerSchedule> members = new ArrayList<NewGradInterviewerSchedule>(schedule().members);
+            Collections.sort(members, new Comparator<NewGradInterviewerSchedule>() {
+                @Override
+                public int compare(NewGradInterviewerSchedule a, NewGradInterviewerSchedule b) {
+                    int c = NewGradKinds.kindOrder(a.getInterviewKindCode()) - NewGradKinds.kindOrder(b.getInterviewKindCode());
+                    if (c == 0) {
+                        c = NewGradGroups.natural(a.getGroupCode(), b.getGroupCode());
+                    }
+                    return c != 0 ? c : a.getEmployeeNumber().compareTo(b.getEmployeeNumber());
+                }
+            });
+            Map<String, UserAccount> users = new HashMap<String, UserAccount>();
+            List<ObjectNode> list = new ArrayList<ObjectNode>();
+            String group = null;
+            int memberNo = 0;
+            for (NewGradInterviewerSchedule m : members) {
+                String key = m.getInterviewKindCode() + ":" + m.getGroupCode();
+                memberNo = key.equals(group) ? memberNo + 1 : 1;
+                group = key;
+                if (!users.containsKey(m.getEmployeeNumber())) {
+                    users.put(m.getEmployeeNumber(), userService.findByEmployeeNo(m.getEmployeeNumber()));
+                }
+                UserAccount u = users.get(m.getEmployeeNumber());
+                ObjectNode r = Json.object();
+                r.put("interview_kind", m.getInterviewKindCode());
+                r.put("no", list.size() + 1);
+                r.put("group_code", m.getGroupCode());
+                r.put("member_no", memberNo);
+                r.put("employee_no", m.getEmployeeNumber());
+                r.put("name", u == null || u.getName() == null ? NewGradNames.UNKNOWN : u.getName());
+                r.put("company", props.getDefaultCompany() == null ? "" : props.getDefaultCompany());
+                r.put("department", u == null || u.getDepartment() == null ? "" : u.getDepartment());
+                r.put("knox_id", m.getKnoxId() == null ? "" : m.getKnoxId());
+                list.add(r);
             }
             return list;
         }
@@ -226,18 +461,42 @@ class NewGradStore {
             return list == null ? new ArrayList<ObjectNode>() : list;
         }
 
-        /** 지원자의 면접일(지원자 일정 파일의 줄). 일정이 없으면 null. */
-        String interviewDate(String applicantNo) {
+        private Map<String, String> datesOf(String applicantNo) {
             if (interviewDates == null) {
-                interviewDates = new HashMap<String, String>();
+                interviewDates = new HashMap<String, Map<String, String>>();
                 for (ObjectNode r : rows(NewGradKinds.SCHEDULE_APPLICANT)) {
                     String date = s(r, "interview_date");
-                    if (!date.isEmpty()) {
-                        interviewDates.put(s(r, "applicant_no"), date);
+                    if (date.isEmpty()) {
+                        continue;
                     }
+                    Map<String, String> of = interviewDates.get(s(r, "applicant_no"));
+                    if (of == null) {
+                        of = new HashMap<String, String>();
+                        interviewDates.put(s(r, "applicant_no"), of);
+                    }
+                    of.put(s(r, "interview_kind"), date);
                 }
             }
             return interviewDates.get(applicantNo);
+        }
+
+        /** 지원자의 면접일: 면접 종류가 여럿이면 가장 이른 날(그날부터 지원자의 줄을 바꾸지 않는다). 일정이 없으면 null. */
+        String interviewDate(String applicantNo) {
+            Map<String, String> of = datesOf(applicantNo);
+            String first = null;
+            if (of != null) {
+                for (String date : of.values()) {
+                    first = first == null || date.compareTo(first) < 0 ? date : first;
+                }
+            }
+            return first;
+        }
+
+        /** 그 면접 종류의 면접일. 그 면접 종류의 일정에 없으면 다른 면접 종류의 면접일을 쓴다(한 가지 일정만 올린 시즌). 일정이 없으면 null. */
+        String interviewDate(String applicantNo, String interviewKind) {
+            Map<String, String> of = datesOf(applicantNo);
+            String date = of == null || interviewKind == null ? null : of.get(interviewKind);
+            return date != null ? date : interviewDate(applicantNo);
         }
 
         /** 면접일이 지났는가(면접일 다음 날부터). 일정이 없으면 지나지 않은 것이다. */
@@ -246,15 +505,5 @@ class NewGradStore {
             return date != null && date.compareTo(Times.today().toString()) < 0;
         }
 
-        /** 화면에서 고친 조의 날짜: 조 코드 → 날짜(없을 수 있다). */
-        Map<String, LocalDate> groupDates() {
-            if (groupDates == null) {
-                groupDates = new LinkedHashMap<String, LocalDate>();
-                for (NewGradGroupMeta m : metaRepository.findAll()) {
-                    groupDates.put(m.getGroupCode(), m.getInterviewDate());
-                }
-            }
-            return groupDates;
-        }
     }
 }

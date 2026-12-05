@@ -1,5 +1,8 @@
 package com.interview.newgrad;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
@@ -26,6 +29,22 @@ import com.interview.support.ApiTestSupport;
  * API 로는 거절되는 파일만 올린다(거절되면 아무것도 저장되지 않는다).
  */
 class NewGradUploadCheckTest extends ApiTestSupport {
+
+    @Autowired
+    private NewGradStore rowStore;
+    @Autowired
+    private NewGradSeasons rowSeasons;
+    private Map<String, List<ObjectNode>> rowsBefore;
+
+    @BeforeEach
+    void setAsideApplicantRows() {
+        rowsBefore = NewGradTestRows.setAside(rowStore, rowSeasons);
+    }
+
+    @AfterEach
+    void putApplicantRowsBack() {
+        NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
+    }
 
     private static final String BASE = "/api/v1/new-grad";
     private static final String[] SCHEDULE_HEADERS = { "접수번호", "이름", "평가위원조", "평가조", "면접일자" };

@@ -9,107 +9,171 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.agentconfig.AgentConfigService;
-import com.interview.briefing.Briefing;
-import com.interview.briefing.BriefingService;
-import com.interview.candidate.Candidate;
+import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.interview.Interview;
-import com.interview.interview.InterviewService;
 import com.interview.interview.InterviewType;
-import com.interview.job.AiJobService;
-import com.interview.job.JobDto;
-import com.interview.job.JobStatus;
-import com.interview.job.JobType;
-import com.interview.question.Question;
-import com.interview.question.QuestionService;
-import com.interview.question.QuestionSource;
-import com.interview.recruitment.Recruitment;
 import com.interview.recruitment.Track;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- * 지원자 × 면접 종류의 질문 생성 결과를 기존 데이터에서 계산한다(저장하는 상태 값이 따로 없다).
+ * 지원자 × 면접 종류의 질문 생성 결과를 새 표(`new_grad_pre_interview_report` · `new_grad_question_set` · `new_grad_question`)에서 읽어
+ * 화면에 보일 상태로 만든다(`docs/db-v2/20261204/new-grad-generation-db.md` 2.5절). 채용 시즌마다 따로다.
  * - 면접 종류: 에이전트 관리에서 그 유형(신입 · 유형 코드)에 등록된 것 가운데 사용 여부가 Y이거나 켰다가 끈 것.
- * - 질문과 사전 리포트: 지원자(면접자) × 면접 종류마다 둔 면접(IV_INTERVIEW)의 브리핑과 질문.
- * - 상태: OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 섞임) · FAILED(실패) · NONE(만들기 전) · RUNNING(만드는 중).
- * - 잠금: 면접일이 오늘이거나 지났으면 그 지원자의 질문을 다시 만들 수 없다. 일정이 없는 지원자는 잠기지 않는다.
- * 지금 질문을 만들 수 있는 면접 종류는 코드가 기존 면접 유형(JOB, PERSONALITY)과 같은 것뿐이다. 그 밖의 코드는 FAILED 로 보인다.
+ * - 상태: 가장 최근 줄이 만드는 중이면 RUNNING, 다시 시도 기다림이면 RETRY, 실패면 FAILED(앞의 지금 쓰는 줄이 있으면 그 질문을 그대로 보여 준다),
+ *   줄이 없으면 NONE(만들기 전), 그 밖에는 지금 쓰는 줄의 결과 OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 섞임).
+ * - 다시 만들 것: 지금 쓰는 줄을 만든 뒤에 지원자 정보가 바뀌었다(needsRegeneration). 저녁 자동 생성이 다시 만든다.
+ * - 잠금: 면접일이 오늘이거나 지났으면, 또는 마감한 시즌이면 그 지원자의 질문을 다시 만들 수 없다. 일정이 없는 지원자는 잠기지 않는다.
+ * 지금 질문을 만들 수 있는 면접 종류는 코드가 기존 면접 유형(JOB, PERSONALITY)과 같은 것뿐이다(Agent 요청의 면접 종류 칸). 그 밖의 코드는 FAILED 로 보인다.
  */
 @Component
 @RequiredArgsConstructor
 class NewGradQuestions {
 
     private final AgentConfigService agentConfigService;
-    private final NewGradCandidates candidates;
-    private final InterviewService interviewService;
-    private final BriefingService briefingService;
-    private final QuestionService questionService;
-    private final AiJobService jobService;
     private final NewGradQuestionSetRepository setRepository;
+    private final NewGradQuestionRepository questionRepository;
+    private final NewGradPreInterviewReportRepository reportRepository;
+    private final NewGradGeneration generation;
+    private final NewGradNames names;
+    private final NewGradColumns columns;
+    private final NewGradProperties props;
+    private final NewGradSeasons seasons;
+
+    /** 한 지원자 × 한 에이전트의 묶음들. */
+    private static final class Sets {
+        NewGradQuestionSet current;
+        NewGradQuestionSet latest;
+        int manualRounds;
+        NewGradQuestionSet lastManual;
+    }
+
+    /** 한 지원자의 사전 리포트들. */
+    static final class Reports {
+        NewGradPreInterviewReport current;
+        NewGradPreInterviewReport latest;
+    }
 
     /** 요청 하나 동안 한꺼번에 읽어 둔 것. */
     final class Ctx {
         final NewGradStore.Snapshot data;
-        final Map<String, Candidate> candidateByNo;
-        final Map<Long, List<Interview>> interviewsByCandidate = new HashMap<Long, List<Interview>>();
-        final Map<Long, Briefing> briefings = new HashMap<Long, Briefing>();
-        final Map<Long, long[]> counts;
-        final Map<Long, NewGradQuestionSet> records = new HashMap<Long, NewGradQuestionSet>();
+        private final Map<String, Sets> sets = new HashMap<String, Sets>();
+        private final Map<String, Reports> reports = new HashMap<String, Reports>();
+        private final Map<String, Integer> counts = new HashMap<String, Integer>();
         private final Map<String, List<AgentConfigDtos.AgentDto>> kindsByType = new HashMap<String, List<AgentConfigDtos.AgentDto>>();
         private List<AgentConfigDtos.AgentDto> allKinds;
+        private NewGradNames.Lookup who;
         final String today = Times.today().toString();
+        final boolean seasonClosed;
         /** 읽어 둔 지원자(접수번호). null 이면 전부. */
         private final Set<String> scope;
 
-        /** applicantNos: 읽을 지원자. null 이면 채용 전체(목록 · 내려받기 · 한꺼번에 만들기), 있으면 그 지원자의 면접자 · 면접 · 브리핑 · 질문 수 · 기록만 읽는다. */
+        /** applicantNos: 읽을 지원자. null 이면 시즌 전체(목록 · 내려받기 · 한꺼번에 만들기), 있으면 그 지원자의 리포트 · 묶음만 읽는다. */
         Ctx(NewGradStore.Snapshot data, Collection<String> applicantNos) {
             this.data = data;
             this.scope = applicantNos == null ? null : new HashSet<String>(applicantNos);
-            this.candidateByNo = scope == null ? candidates.byApplicantNo() : candidates.byApplicantNo(scope);
-            List<Long> ids = new ArrayList<Long>();
-            List<Interview> interviews = new ArrayList<Interview>();
-            if (scope == null) {
-                Recruitment r = candidates.recruitment(false);
-                if (r != null) {
-                    interviews = interviewService.listOfRecruitment(r.getId());
-                }
+            String rid = data.recruitmentId();
+            NewGradRecruitment season = rid == null ? null : seasons.find(rid);
+            this.seasonClosed = season != null && season.isClosed();
+            List<NewGradQuestionSet> allSets = new ArrayList<NewGradQuestionSet>();
+            List<NewGradPreInterviewReport> allReports = new ArrayList<NewGradPreInterviewReport>();
+            if (rid == null) {
+                // 읽을 것이 없다
+            } else if (scope == null) {
+                allSets = setRepository.findByRecruitmentIdAndCreatorKindAndDeletedFalse(rid, NewGradQuestionSet.CREATOR_DEFAULT);
+                allReports = reportRepository.findByRecruitmentIdAndDeletedFalse(rid);
             } else {
-                List<Long> candidateIds = new ArrayList<Long>();
-                for (Candidate c : candidateByNo.values()) {
-                    candidateIds.add(c.getId());
-                }
-                interviews = interviewService.listOfCandidates(candidateIds);
-            }
-            for (Interview i : interviews) {
-                List<Interview> list = interviewsByCandidate.get(i.getCandidateId());
-                if (list == null) {
-                    list = new ArrayList<Interview>();
-                    interviewsByCandidate.put(i.getCandidateId(), list);
-                }
-                list.add(i);
-                ids.add(i.getId());
-            }
-            for (Briefing b : briefingService.findByInterviewIds(ids)) {
-                briefings.put(b.getInterviewId(), b);
-            }
-            this.counts = questionService.generatedCounts(ids);
-            for (List<Long> chunk : com.interview.common.Chunks.of(ids)) {
-                for (NewGradQuestionSet q : setRepository.findByInterviewIdIn(chunk)) {
-                    records.put(q.getInterviewId(), q);
+                for (List<String> chunk : Chunks.of(new ArrayList<String>(scope))) {
+                    for (NewGradQuestionSet set : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(rid, chunk)) {
+                        if (set.isDefaultSet()) {
+                            allSets.add(set);
+                        }
+                    }
+                    allReports.addAll(reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(rid, chunk));
                 }
             }
+            List<String> currentIds = new ArrayList<String>();
+            for (NewGradQuestionSet set : allSets) {
+                String key = set.getApplicantNumber() + "\n" + set.getAgentId();
+                Sets of = sets.get(key);
+                if (of == null) {
+                    of = new Sets();
+                    sets.put(key, of);
+                }
+                if (set.isCurrent()) {
+                    of.current = set;
+                    currentIds.add(set.getId());
+                }
+                if (of.latest == null || later(set.getCreatedAt(), set.getId(), of.latest.getCreatedAt(), of.latest.getId())) {
+                    of.latest = set;
+                }
+                if (NewGradQuestionSet.CAUSE_MANUAL.equals(set.getCreationCause())) {
+                    of.manualRounds++;
+                    if (of.lastManual == null
+                            || later(set.getCreatedAt(), set.getId(), of.lastManual.getCreatedAt(), of.lastManual.getId())) {
+                        of.lastManual = set;
+                    }
+                }
+            }
+            for (NewGradPreInterviewReport r : allReports) {
+                Reports of = reports.get(r.getApplicantNumber());
+                if (of == null) {
+                    of = new Reports();
+                    reports.put(r.getApplicantNumber(), of);
+                }
+                if (r.isCurrent()) {
+                    of.current = r;
+                }
+                if (of.latest == null || later(r.getCreatedAt(), r.getId(), of.latest.getCreatedAt(), of.latest.getId())) {
+                    of.latest = r;
+                }
+            }
+            for (List<String> chunk : Chunks.of(currentIds)) {
+                for (Object[] row : questionRepository.countMains(chunk)) {
+                    counts.put((String) row[0], Integer.valueOf(((Number) row[1]).intValue()));
+                }
+            }
+        }
+
+        /** 그 지원자의 사전 리포트(지금 쓰는 줄 · 가장 최근 줄). 없으면 빈 것. */
+        Reports reportsOf(String applicantNo) {
+            Reports of = reports.get(applicantNo);
+            return of == null ? new Reports() : of;
+        }
+
+        /** 지금 쓰는 사전 리포트의 내용(요약과 excluded). 없으면 null. */
+        JsonNode reportContent(String applicantNo) {
+            Reports of = reports.get(applicantNo);
+            return of == null || of.current == null ? null : of.current.getContent();
+        }
+
+        /** 그 지원자의 줄이 있는 정보 파일에서 읽지 않는 블라인드 항목의 이름. */
+        List<String> blindedOf(String applicantNo) {
+            Set<String> blinded = new LinkedHashSet<String>();
+            for (String[] t : NewGradKinds.APPLICANT_TABLES) {
+                if (data.of(t[0], applicantNo).isEmpty()) {
+                    continue;
+                }
+                for (NewGradColumns.Column c : columns.of(t[0])) {
+                    if (c.getBlind() != null && !c.getBlind().isEmpty()) {
+                        blinded.add(c.getBlind());
+                    }
+                }
+            }
+            return new ArrayList<String>(blinded);
         }
 
         /** 신입의 면접 종류 전부(사용 여부가 Y이거나 켰다가 끈 것), 유형 · 순서대로. */
@@ -146,39 +210,25 @@ class NewGradQuestions {
             return list;
         }
 
-        Interview interview(Candidate c, InterviewType type) {
-            if (c == null || type == null) {
-                return null;
-            }
-            List<Interview> list = interviewsByCandidate.get(c.getId());
-            if (list != null) {
-                for (Interview i : list) {
-                    if (i.getType() == type) {
-                        return i;
-                    }
-                }
-            }
-            return null;
-        }
-
         /** 지원자 한 명의 면접 종류마다의 결과. */
         List<QSet> setsOf(ObjectNode applicantRow) {
             String no = s(applicantRow, "applicant_no");
-            List<QSet> sets = new ArrayList<QSet>();
+            List<QSet> list = new ArrayList<QSet>();
             for (AgentConfigDtos.AgentDto a : kindsFor(NewGradCandidates.typeCode(applicantRow))) {
-                sets.add(openIfEmptyToday(set(no, a)));
+                list.add(openIfEmptyToday(set(no, a)));
             }
-            return sets;
+            return list;
         }
 
         /**
          * 면접일이 오늘인데 질문이 하나도 없으면(만들기 전이거나 만들다 실패했다) 잠그지 않는다(2026-11-30 사용자 결정).
          * 면접 전에 관리자가 "확인 필요"로 보고 바로 만들 수 있어야 한다. 질문이 하나라도 있으면 그대로 잠근다(면접에 쓸 질문을 바꾸지 않는다).
+         * 마감한 시즌은 풀지 않는다.
          */
         private QSet openIfEmptyToday(QSet set) {
             boolean none = "NONE".equals(set.status);
             boolean empty = none || ("FAILED".equals(set.status) && set.count == 0);
-            if (!set.locked || !empty || set.type == null) {
+            if (!set.locked || !empty || set.type == null || seasonClosed) {
                 return set;
             }
             if (today.equals(set.interviewDate)) {
@@ -195,10 +245,12 @@ class NewGradQuestions {
             set.applicantNo = applicantNo;
             set.agent = a;
             set.kindOff = !a.isEnabled();
-            set.interviewDate = data.interviewDate(applicantNo);
-            set.locked = set.interviewDate != null && set.interviewDate.compareTo(today) <= 0;
+            // 일정은 면접 종류마다 따로다. 그 면접 종류의 일정이 없으면 다른 면접 종류의 면접일을 쓴다
+            set.interviewDate = data.interviewDate(applicantNo, a.getInterviewType());
+            set.locked = seasonClosed || (set.interviewDate != null && set.interviewDate.compareTo(today) <= 0);
             set.target = a.getMaxQuestions();
             set.maxFollowUps = a.getMaxFollowUps();
+            set.maxAttempts = props.getGeneration().getMaxAttempts();
             set.type = interviewType(a.getInterviewType());
             if (set.type == null) {
                 set.status = "FAILED";
@@ -210,47 +262,62 @@ class NewGradQuestions {
                 // 읽어 두지 않은 지원자를 "만들기 전"으로 잘못 보여 주지 않게 막는다
                 throw new IllegalStateException("이 지원자는 읽어 두지 않았습니다: " + applicantNo);
             }
-            set.interview = interview(candidateByNo.get(applicantNo), set.type);
-            Briefing b = set.interview == null ? null : briefings.get(set.interview.getId());
-            NewGradQuestionSet record = set.interview == null ? null : records.get(set.interview.getId());
-            if (record != null) {
-                set.target = record.getTarget();
-                set.maxFollowUps = record.getMaxFollowUps();
-                set.round = record.getRound();
-                set.regeneratedBy = record.getRequestedBy() == null ? "" : record.getRequestedBy();
-            }
-            if (b == null) {
+            Sets of = sets.get(applicantNo + "\n" + a.getId());
+            if (of == null || of.latest == null) {
                 set.status = "NONE";
                 set.reason = "아직 이 지원자의 질문을 만들지 않았습니다. ‘다시 만들기’로 만들 수 있습니다.";
                 return set;
             }
-            if (b.getStatus() == JobStatus.PENDING || b.getStatus() == JobStatus.RUNNING) {
+            NewGradQuestionSet latest = of.latest;
+            NewGradQuestionSet current = of.current;
+            set.current = current;
+            set.latest = latest;
+            set.round = of.manualRounds;
+            if (of.lastManual != null) {
+                if (who == null) {
+                    who = names.lookup();
+                }
+                String name = who.of(of.lastManual.getCreatedBy());
+                set.regeneratedBy = name == null ? "" : name;
+            }
+            set.attempts = latest.getAttemptCount().intValue();
+            set.lastAttemptedAt = NewGradViews.iso(latest.getLastAttemptedAt());
+            set.nextRetryAt = NewGradViews.iso(latest.getNextAttemptAt());
+            if (current != null) {
+                Integer c = counts.get(current.getId());
+                set.count = c == null ? 0 : c.intValue();
+                set.target = current.getTargetQuestionCount().intValue();
+                set.generatedAt = NewGradViews.iso(current.getGeneratedAt());
+            }
+            set.needsRegeneration = (current != null && current.isNeedsRegeneration()) || (latest.isInFlight() && latest.isNeedsRegeneration());
+            if (set.needsRegeneration) {
+                NewGradQuestionSet flagged = current != null && current.isNeedsRegeneration() ? current : latest;
+                set.regenerationCause = flagged.getNeedsRegenerationCause();
+            }
+            String result = latest.getGenerationResult();
+            if (NewGradQuestionSet.RUNNING.equals(result)) {
                 set.status = "RUNNING";
-                return set;
-            }
-            long[] c = counts.get(set.interview.getId());
-            set.count = c == null ? 0 : (int) c[0];
-            int fallbacks = c == null ? 0 : (int) c[1];
-            set.generatedAt = NewGradViews.iso(b.getGeneratedAt());
-            if (b.getStatus() == JobStatus.FAILED) {
+            } else if (NewGradQuestionSet.RETRY.equals(result)) {
+                set.status = "RETRY";
+                set.reason = set.attempts + "번 시도했지만 만들지 못했습니다. 잠시 뒤에 다시 시도합니다(" + (set.attempts + 1) + " / " + set.maxAttempts
+                        + "번째)." + (latest.getFailureReason() == null ? "" : " (" + latest.getFailureReason() + ")");
+            } else if (NewGradQuestionSet.FAILED.equals(result)) {
                 set.status = "FAILED";
-                set.reason = "질문과 사전 리포트를 만들지 못했습니다.";
-                return set;
-            }
-            if (set.count == 0) {
-                set.status = "FAILED";
-                set.reason = "AI가 질문을 하나도 만들지 못했습니다.";
-            } else if (fallbacks > 0) {
-                set.status = "FALLBACK";
-                set.reason = "AI가 만들지 못한 질문 " + fallbacks + "개에 대체 질문을 넣었습니다.";
-            } else if (set.count < set.target) {
-                set.status = "SHORT";
-                set.reason = "AI가 질문 " + set.target + "개 가운데 " + set.count + "개만 만들었습니다.";
+                set.showingPrevious = current != null;
+                set.reason = "질문을 만들지 못했습니다(" + set.attempts + "번 시도)."
+                        + (latest.getFailureReason() == null ? "" : " (" + latest.getFailureReason() + ")")
+                        + (set.showingPrevious ? " 지난 결과를 보여 주는 중입니다." : "");
             } else {
-                set.status = "OK";
+                set.status = result;
+                set.reason = latest.getFailureReason() == null ? "" : latest.getFailureReason();
             }
             return set;
         }
+    }
+
+    private static boolean later(java.time.LocalDateTime at, String id, java.time.LocalDateTime thanAt, String thanId) {
+        int c = at.compareTo(thanAt);
+        return c != 0 ? c > 0 : id.compareTo(thanId) > 0;
     }
 
     /** 지원자 한 명 × 면접 종류 하나의 결과. */
@@ -259,7 +326,10 @@ class NewGradQuestions {
         AgentConfigDtos.AgentDto agent;
         /** 기존 면접 유형. 면접 종류의 코드가 JOB · PERSONALITY 가 아니면 null(질문을 만들 수 없다). */
         InterviewType type;
-        Interview interview;
+        /** 지금 쓰는 묶음(화면에 보이는 질문). 없으면 null. */
+        NewGradQuestionSet current;
+        /** 가장 최근 묶음(상태). 없으면 null. */
+        NewGradQuestionSet latest;
         String status;
         String reason = "";
         int count;
@@ -271,6 +341,18 @@ class NewGradQuestions {
         String generatedAt;
         int round;
         String regeneratedBy = "";
+        int attempts;
+        int maxAttempts;
+        String lastAttemptedAt;
+        String nextRetryAt;
+        boolean showingPrevious;
+        boolean needsRegeneration;
+        String regenerationCause;
+
+        /** 만드는 중이거나 다시 시도를 기다리는가(새로 만들기를 받지 않는다). */
+        boolean inFlight() {
+            return "RUNNING".equals(status) || "RETRY".equals(status);
+        }
 
         /** 확인이 필요한가: 정상이 아니고(개수 부족 · 대체 질문 · 실패 · 만들기 전) 잠기지 않았고 쓰는 면접 종류다. */
         boolean needsCheck() {
@@ -281,6 +363,26 @@ class NewGradQuestions {
         /** 다시 만들 수 있는 면접 종류인가(코드가 기존 면접 유형과 맞고, 쓰는 면접 종류다). */
         boolean generatable() {
             return type != null && !kindOff;
+        }
+
+        /** 저녁 자동 생성이 만들 것인가: 만들기 전이거나, 다 만들었는데 지원자 정보가 바뀌어 다시 만들 것. 잠긴 것 · 실패한 것은 아니다. */
+        boolean pendingForNight() {
+            return generatable() && !locked && ("NONE".equals(status) || (needsRegeneration && !inFlight() && !"FAILED".equals(status)));
+        }
+
+        /** 저녁 자동 생성이 만들 때의 까닭. */
+        String nightCause() {
+            return "NONE".equals(status) ? NewGradQuestionSet.CAUSE_FIRST
+                    : regenerationCause == null ? NewGradQuestionSet.CAUSE_INFO_CHANGED : regenerationCause;
+        }
+
+        private void putState(ObjectNode o) {
+            o.put("attempts", attempts);
+            o.put("maxAttempts", maxAttempts);
+            o.put("nextRetryAt", nextRetryAt);
+            o.put("showingPrevious", showingPrevious);
+            o.put("needsRegeneration", needsRegeneration);
+            o.put("regenerationCause", regenerationCause);
         }
 
         /** 목록 한 줄에 붙이는 요약(질문 문장은 뺀다). */
@@ -298,13 +400,14 @@ class NewGradQuestions {
             o.put("generatedAt", generatedAt);
             o.put("round", round);
             o.put("check", needsCheck());
+            putState(o);
             o.putArray("missingAttachments");
             o.putArray("changedAttachments");
             return o;
         }
     }
 
-    /** 채용 전체를 읽는다(목록 · 내려받기 · 한꺼번에 만들기). */
+    /** 시즌 전체를 읽는다(목록 · 내려받기 · 한꺼번에 만들기). */
     Ctx context(NewGradStore.Snapshot data) {
         return new Ctx(data, null);
     }
@@ -323,11 +426,11 @@ class NewGradQuestions {
         return null;
     }
 
-    /** 지원자 한 명의 상태: RUNNING(만드는 중인 것이 있다) · CHECK(확인이 필요한 것이 있다) · OK */
+    /** 지원자 한 명의 상태: RUNNING(만드는 중 · 다시 시도 기다림인 것이 있다) · CHECK(확인이 필요한 것이 있다) · OK */
     static String stateOf(List<QSet> sets) {
         boolean check = false;
         for (QSet s : sets) {
-            if ("RUNNING".equals(s.status)) {
+            if (s.inFlight()) {
                 return "RUNNING";
             }
             check = check || s.needsCheck();
@@ -347,7 +450,7 @@ class NewGradQuestions {
         return o;
     }
 
-    /** 팝업의 면접 종류 한 칸: 요약에 에이전트, 질문 문장, 예상 꼬리 질문을 더한다. */
+    /** 팝업의 면접 종류 한 칸: 요약에 에이전트, 질문 문장, 예상 꼬리 질문을 더한다. 질문은 지금 쓰는 묶음의 것이다(다시 만드는 동안에도 보인다). */
     ObjectNode detail(QSet set) {
         ObjectNode o = Json.object();
         o.put("interviewType", set.agent.getInterviewType());
@@ -360,26 +463,17 @@ class NewGradQuestions {
         o.put("round", set.round);
         o.put("regeneratedBy", set.regeneratedBy);
         o.put("generatedAt", set.generatedAt);
-        String reason = set.reason;
-        if ("FAILED".equals(set.status) && set.interview != null) {
-            // 실패한 작업이 남긴 까닭이 있으면 덧붙인다
-            List<JobDto> jobs = jobService.listByInterview(set.interview.getId());
-            for (JobDto j : jobs) {
-                if (j.getType() == JobType.BRIEFING) {
-                    if (j.getStatus() == JobStatus.FAILED && j.getErrorMessage() != null && !j.getErrorMessage().isEmpty()) {
-                        reason = reason + " (" + j.getErrorMessage() + ")";
-                    }
-                    break;
-                }
-            }
-        }
-        o.put("reason", reason);
-        o.set("questions", set.interview == null || "RUNNING".equals(set.status) ? Json.array() : questions(set.interview.getId()));
+        o.put("reason", set.reason);
+        o.set("questions", set.current == null ? Json.array() : questions(set.current.getId()));
         o.put("status", set.status);
         if (set.kindOff) {
             o.put("kindOff", true);
         }
-        // 그 에이전트의 기본 페르소나: 기존 파이프라인은 면접에 적용되는 페르소나 규칙(persona 패키지)을 쓴다. 여기서는 주지 않는다
+        set.putState(o);
+        o.put("lastAttemptedAt", set.lastAttemptedAt);
+        // 질문 유형별 판단 결과: Agent 가 판단을 돌려주지 않아 아직 늘 비어 있다
+        o.putArray("judgments");
+        // 그 에이전트의 기본 페르소나: 만들 때 쓰는 페르소나는 쓰는 것 가운데 맨 앞의 것이다. 여기서는 주지 않는다
         o.putNull("defaultPersona");
         o.putArray("missingAttachments");
         o.putArray("changedAttachments");
@@ -388,35 +482,40 @@ class NewGradQuestions {
     }
 
     /**
-     * 그 면접의 준비된 질문(브리핑이 만든 것)과 질문마다의 예상 꼬리 질문.
-     * typeName 은 질문의 분류, priority 는 순서다. 참고한 지원자 정보(basis)는 기존 질문에 그 값이 없어 비운다.
+     * 그 묶음의 준비된 질문과 질문마다의 예상 꼬리 질문(순서대로).
+     * typeName 은 만든 때의 질문 유형 이름, priority 는 그 유형의 우선순위(모르면 순서), basis 는 참고한 지원자 정보다.
      */
-    ArrayNode questions(Long interviewId) {
-        List<Question> all = questionService.list(interviewId);
-        Map<Long, List<String>> followUps = new LinkedHashMap<Long, List<String>>();
-        for (Question q : all) {
-            if (QuestionService.isPredictedFollowUp(q) && q.getParentQuestionId() != null) {
+    ArrayNode questions(String questionSetId) {
+        List<NewGradQuestion> all = new ArrayList<NewGradQuestion>(
+                questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(questionSetId)));
+        Collections.sort(all, new Comparator<NewGradQuestion>() {
+            @Override
+            public int compare(NewGradQuestion x, NewGradQuestion y) {
+                return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
+            }
+        });
+        Map<String, List<String>> followUps = new LinkedHashMap<String, List<String>>();
+        for (NewGradQuestion q : all) {
+            if (q.getParentQuestionId() != null) {
                 List<String> list = followUps.get(q.getParentQuestionId());
                 if (list == null) {
                     list = new ArrayList<String>();
                     followUps.put(q.getParentQuestionId(), list);
                 }
-                list.add(q.getText());
+                list.add(q.getQuestionText());
             }
         }
         ArrayNode out = Json.array();
         int order = 0;
-        for (Question q : all) {
-            boolean generated = q.getSource() == QuestionSource.JD || q.getSource() == QuestionSource.RESUME
-                    || q.getSource() == QuestionSource.BANK;
-            if (!generated || q.isHidden()) {
+        for (NewGradQuestion q : all) {
+            if (q.getParentQuestionId() != null) {
                 continue;
             }
             order++;
             ObjectNode item = out.addObject();
             item.put("id", q.getId());
             item.put("order", order);
-            item.put("text", q.getText());
+            item.put("text", q.getQuestionText());
             ArrayNode fs = item.putArray("followUps");
             List<String> list = followUps.get(q.getId());
             if (list != null) {
@@ -424,44 +523,29 @@ class NewGradQuestions {
                     fs.add(f);
                 }
             }
-            item.put("typeName", q.getCategory() == null ? "" : q.getCategory());
-            item.put("priority", order);
-            item.putArray("basis");
+            item.put("typeName", q.getQuestionTypeName() == null ? "" : q.getQuestionTypeName());
+            item.put("priority", q.getQuestionTypePriority() == null ? order : q.getQuestionTypePriority().intValue());
+            ArrayNode basis = item.putArray("basis");
+            if (q.getReferencedInformation() != null) {
+                for (String b : q.getReferencedInformation().split(",")) {
+                    if (!b.trim().isEmpty()) {
+                        basis.add(b.trim());
+                    }
+                }
+            }
             item.put("fallback", q.isFallback());
         }
         return out;
     }
 
     /**
-     * 질문과 사전 리포트 만들기를 접수한다(요청 스레드에서 Agent 를 부르지 않는다. 기존 BRIEFING 작업으로 돈다).
-     * 면접이 없으면 만든다. 접수할 때의 에이전트 설정을 적어 두고, 만드는 쪽({@link NewGradBriefingLimits})이 그 값을 쓴다.
-     * manual: 화면의 "다시 만들기"인가(횟수를 올리고 누른 사람을 적는다).
+     * 질문(과 필요하면 사전 리포트) 만들기를 시작한다(요청 스레드에서 Agent 를 부르지 않는다. {@link NewGradGeneration}).
+     * who: 누른 사람의 사번(저녁 자동 생성 · 견본은 SYSTEM), cause: FIRST · APPLICANT_INFO_CHANGED · MANUAL.
+     * 만드는 중 · 다시 시도 기다림인지는 부르는 쪽이 먼저 본다({@link QSet#inFlight}).
      */
-    void submit(Ctx ctx, QSet set, Candidate candidate, String by, boolean manual) {
-        Interview interview = set.interview;
-        if (interview == null) {
-            interview = interviewService.createBare(candidate, set.type);
-            set.interview = interview;
-            List<Interview> list = ctx.interviewsByCandidate.get(candidate.getId());
-            if (list == null) {
-                list = new ArrayList<Interview>();
-                ctx.interviewsByCandidate.put(candidate.getId(), list);
-            }
-            list.add(interview);
-        }
-        NewGradQuestionSet record = ctx.records.get(interview.getId());
-        if (record == null) {
-            record = new NewGradQuestionSet();
-            record.setInterviewId(interview.getId());
-        }
-        if (manual) {
-            record.setRound(record.getRound() + 1);
-            record.setRequestedBy(by);
-        }
-        record.setTarget(set.agent.getMaxQuestions());
-        record.setMaxFollowUps(set.agent.getMaxFollowUps());
-        record.setRequestedAt(Times.now());
-        ctx.records.put(interview.getId(), setRepository.save(record));
-        briefingService.requestGenerate(interview.getId());
+    void submit(Ctx ctx, QSet set, String who, String cause) {
+        NewGradQuestionSet started = generation.startDefault(ctx.data.recruitmentId(), set.applicantNo, set.agent, who, cause);
+        set.latest = started;
+        set.status = "RUNNING";
     }
 }

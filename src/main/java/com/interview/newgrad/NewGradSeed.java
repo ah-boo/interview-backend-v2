@@ -2,6 +2,7 @@ package com.interview.newgrad;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -19,7 +20,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.candidate.Candidate;
+import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 
@@ -61,7 +62,7 @@ public class NewGradSeed implements ApplicationRunner {
             { "E2004", "신하람", "설비기술팀" } };
 
     private final NewGradStore store;
-    private final NewGradCandidates candidates;
+    private final NewGradSeasons seasons;
     private final NewGradScheduleService scheduleService;
     private final NewGradApplicantService applicantService;
     private final NewGradProperties props;
@@ -159,7 +160,6 @@ public class NewGradSeed implements ApplicationRunner {
             String[] courses = { "전공기초", "전공심화", "설계실습" };
             for (int n = 0; n < courses.length; n++) {
                 ObjectNode c = Json.object();
-                c.put("course_id", course.size() + 1);
                 c.put("applicant_no", no);
                 c.put("grade_year", 2 + n);
                 c.put("course_year", 2021 + n);
@@ -174,7 +174,6 @@ public class NewGradSeed implements ApplicationRunner {
                 course.add(c);
             }
             ObjectNode cert = Json.object();
-            cert.put("cert_id", certificate.size() + 1);
             cert.put("applicant_no", no);
             cert.put("category", "어학");
             cert.put("cert_name", "영어 말하기 시험");
@@ -263,22 +262,24 @@ public class NewGradSeed implements ApplicationRunner {
                 }
             }
         }
-        List<String> none = Collections.<String>emptyList();
-        store.saveUploaded(NewGradKinds.APPLICANT, "기본사항_견본.xlsx", applicant, BY, 0, none);
-        store.saveUploaded(NewGradKinds.EDUCATION, "학력사항_견본.xlsx", education, BY, 0, none);
-        store.saveUploaded(NewGradKinds.COURSE, "입력과목_견본.xlsx", course, BY, 0, none);
-        store.saveUploaded(NewGradKinds.CERTIFICATE, "어학및자격사항_견본.xlsx", certificate, BY, 0, none);
-        store.saveUploaded(NewGradKinds.AWARD, "수상경력_견본.xlsx", award, BY, 0, none);
-        store.saveUploaded(NewGradKinds.ACTIVITY, "대내외활동_견본.xlsx", activity, BY, 0, none);
-        store.saveUploaded(NewGradKinds.CAREER, "경력사항_견본.xlsx", career, BY, 0, none);
-        store.saveUploaded(NewGradKinds.ESSAY, "에세이_견본.xlsx", essay, BY, 0, none);
-        store.saveUploaded(NewGradKinds.SCHEDULE_APPLICANT, "면접일정_지원자_견본.xlsx", scheduleApplicant, BY, 0, none);
-        store.saveUploaded(NewGradKinds.SCHEDULE_INTERVIEWER, "면접일정_면접위원_견본.xlsx", scheduleMember, BY, 0, none);
+        // 지원자 정보와 일정은 기본 채용 시즌의 새 표에 넣는다(등록아이디 SYSTEM)
+        String recruitmentId = seasons.ensureDefault().getId();
+        LocalDateTime now = Times.now();
+        store.replaceRows(recruitmentId, NewGradKinds.APPLICANT, null, applicant, null, AuditedRow.SYSTEM, now);
+        store.replaceRows(recruitmentId, NewGradKinds.EDUCATION, null, education, null, AuditedRow.SYSTEM, now);
+        store.replaceRows(recruitmentId, NewGradKinds.COURSE, null, course, null, AuditedRow.SYSTEM, now);
+        store.replaceRows(recruitmentId, NewGradKinds.CERTIFICATE, null, certificate, null, AuditedRow.SYSTEM, now);
+        store.replaceRows(recruitmentId, NewGradKinds.AWARD, null, award, null, AuditedRow.SYSTEM, now);
+        store.replaceRows(recruitmentId, NewGradKinds.ACTIVITY, null, activity, null, AuditedRow.SYSTEM, now);
+        store.replaceRows(recruitmentId, NewGradKinds.CAREER, null, career, null, AuditedRow.SYSTEM, now);
+        store.replaceRows(recruitmentId, NewGradKinds.ESSAY, null, essay, null, AuditedRow.SYSTEM, now);
+        seasons.uploaded(recruitmentId, true, AuditedRow.SYSTEM, now);
+        // 일정은 인성 면접의 것으로 넣는다(직무 면접의 일정은 비워 둔다: 면접위원 화면 · 질문 만들기는 아직 면접 종류를 가리지 않는다)
         scheduleService.ensureUsers(scheduleMember);
+        scheduleService.replaceKind(recruitmentId, NewGradKinds.DEFAULT_INTERVIEW_KIND, scheduleApplicant, scheduleMember, null, AuditedRow.SYSTEM, now);
 
         NewGradStore.Snapshot data = store.snapshot();
-        Map<String, Candidate> synced = candidates.sync(data);
-        return props.getSeed().isGenerate() ? applicantService.generateMissing(data, synced, true) : 0;
+        return props.getSeed().isGenerate() ? applicantService.generateMissing(data, true) : 0;
     }
 
     /** n 번째 면접일: 0 = 지난 평일, 1 = 오늘, 2 이상 = 그 뒤의 평일들. */

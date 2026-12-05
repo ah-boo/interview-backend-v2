@@ -212,7 +212,9 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
             if ("int".equals(kind)) {
                 out.put(def.getKey(), Math.round(value.doubleValue()));
             } else {
-                out.put(def.getKey(), new BigDecimal(String.valueOf(value)).stripTrailingZeros());
+                // 100 이 1E+2 로 보이지 않게, 끝의 0 을 뗀 뒤 정수는 지수 없이 둔다
+                BigDecimal number = new BigDecimal(String.valueOf(value)).stripTrailingZeros();
+                out.put(def.getKey(), number.scale() < 0 ? number.setScale(0) : number);
             }
             return true;
         }

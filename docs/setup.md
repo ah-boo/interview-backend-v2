@@ -111,5 +111,6 @@ java -jar build/libs/interview-backend-0.1.0.jar
 | `app.new-grad.generate-on-upload` | `false` | 신입은 올릴 때 만들지 않는다(저녁 자동 생성이 만든다) |
 
 - 저녁 자동 생성과 예약의 상태는 시스템 관리 > 시스템 상태에서 본다(`GET /api/v1/admin/night-batch`).
-- 2026-11-29에 표 `IV_NG_REGEN_PLAN`(시퀀스 `IV_NG_REGEN_PLAN_SEQ`)이 늘었다. `db/oracle/schema.sql` 에 들어 있다.
+- "모두 다시 만들기" 예약은 채용 시즌 줄(`new_grad_recruitment` 의 예약 칸 셋)에 둔다(2026-12-05. 앞의 표 `IV_NG_REGEN_PLAN` 은 없앴다).
+- 신입의 사전 리포트 · 질문 만들기는 오류가 나면 다시 시도한다: `app.new-grad.generation.max-attempts`(3) · `retry-seconds`(300) · `stale-minutes`(30) · `poll-millis`(30000). 값은 임시다.
 - 서버가 두 대면 저녁 자동 생성과 예약을 두 대가 각각 본다. 동시 수는 DB 를 보고 세지만 같은 순간에 보면 그 수를 넘겨 접수할 수 있다.

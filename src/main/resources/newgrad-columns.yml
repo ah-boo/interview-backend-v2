@@ -6,11 +6,15 @@
 # - blind 가 있는 열은 값을 읽지 않는다. 파일에 그 열이 있었다는 사실만 blind 의 이름으로 남긴다.
 #   (생년월일, 국적, 병역, 학교 지역. 기준이 바뀌면 여기에서 고친다)
 # - kind: text(기본. 글자 그대로) | int(정수) | number(소수) | date(YYYY-MM-DD 로 맞춘다)
+#         | ym(년월. 저장은 YYYYMM, 읽을 때 YYYY-MM) | yn(여부. Y · N 으로 맞춘다)
+# - column: 지원자 정보 8종에서 그 값을 넣는 DB 칸(새 DB 구상 new-grad-db.md 3절의 칸 이름). 적지 않으면 key 와 같다.
+#   기본사항은 신입 지원자 표(new_grad_applicant)와 기본사항 표(new_grad_applicant_basic) 가운데 그 칸이 있는 표에 들어간다.
+#   blind 가 아닌 열의 칸이 표에 없으면 서버가 뜨지 않는다(newgrad/NewGradRowMapper).
 # - required: true 인 열이 없으면 파일을 받지 않는다(400 HEADER_MISSING). 그 값이 빈 줄은 건너뛴다.
-# - 지원자 정보 8종의 key 는 고객이 준 신입 지원자 DB 구조의 칸 이름이다. 일정 2종의 names 는 일정 엑셀의 열 이름이다.
+# - 지원자 정보 8종의 key 는 코드가 줄에서 값을 꺼내는 이름이다(처음에 고객이 준 신입 지원자 DB 구조의 칸 이름이었다). 일정 2종의 names 는 일정 엑셀의 열 이름이다.
 files:
   applicant:
-    - { key: applicant_no, names: [접수번호], required: true }
+    - { key: applicant_no, names: [접수번호], required: true, column: applicant_number }
     - { key: birth_date, names: [생년월일], blind: birthDate }
     - { key: name, names: [이름, 성명] }
     # 유형: 공채 · 인턴(인턴 전환) · 장학생 또는 OPEN · INTERN · SCHOLARSHIP. 코드로 맞춰 저장하고 그 밖의 값이면 파일을 받지 않는다(newgrad/NewGradTypes)
@@ -20,7 +24,7 @@ files:
     - { key: job_category, names: [지원직군] }
     - { key: major_field, names: [전공계열] }
     - { key: nationality, names: [국적], blind: nationality }
-    - { key: hobby_skill, names: [취미및특기] }
+    - { key: hobby_skill, names: [취미및특기], column: hobby_and_skill }
     - { key: respected_person, names: [존경인물] }
     - { key: respected_reason, names: [존경이유] }
     - { key: test_type, names: [검사유형] }
@@ -35,29 +39,78 @@ files:
     - { key: enlist_date, names: [입대일], blind: military }
     - { key: discharge_date, names: [전역일], blind: military }
     - { key: main_activities, names: [주요활동사항] }
-  applicant_education:
-    - { key: applicant_no, names: [접수번호], required: true }
-    - { key: seq, names: [순서], kind: int }
-    - { key: edu_level, names: [학력] }
-    - { key: admission_ym, names: [입학년월] }
-    - { key: graduation_ym, names: [졸업년월] }
+    # ---- 아래는 새 DB 구상(new-grad-db.md 3.2 · 3.3)이 더 저장하기로 한 항목이다. 키 = DB 칸 이름 ----
+    - { key: company_name, names: [지원회사명] }
+    - { key: recruitment_year, names: [채용년도], kind: int }
+    - { key: recruitment_category, names: [채용구분] }
+    - { key: recruitment_round, names: [채용차수] }
+    - { key: progress_stage, names: [진행단계] }
+    - { key: pass_status, names: [합불상태] }
+    - { key: apply_division_1, names: [지원부문_1] }
+    - { key: job_group_1, names: [그룹직군_1] }
+    - { key: desired_job_1, names: [희망직군1] }
+    - { key: desired_job_2, names: [희망직군2] }
+    - { key: desired_job_3, names: [희망직군3] }
+    - { key: desired_region_1, names: [희망지역1] }
+    - { key: desired_region_2, names: [희망지역2] }
+    - { key: desired_region_3, names: [희망지역3] }
+    - { key: job_posting_number, names: [지원공고번호] }
+    # 지원학력의 학교 정보(저장만 한다. 화면 · 질문 만들기는 학력사항을 쓴다)
+    - { key: admission_year_month, names: [입학년월], kind: ym }
+    - { key: graduation_year_month, names: [졸업년월], kind: ym }
     - { key: graduation_status, names: [졸업여부] }
     - { key: school_name, names: [학교명] }
-    - { key: is_apply_education, names: [지원학력여부] }
+    - { key: major_name, names: [전공명] }
+    - { key: college_name, names: [단과대학] }
+    - { key: school_region, names: [학교지역], blind: schoolRegion }
+    - { key: grade_point_maximum, names: [만점학점], kind: number }
+    - { key: grade_point_earned, names: [취득학점], kind: number }
+    - { key: grade_point_converted, names: [환산학점], kind: number }
+    - { key: academic_note, names: [학업과정중특기사항, 학업과정중특이사항] }
+    - { key: graduate_detail_major, names: [석사이상세부전공] }
+    - { key: graduate_thesis_title, names: [석사이상논문명] }
+    - { key: advisor, names: [지도교수] }
+    - { key: major_credit, names: [전공이수학점], kind: number }
+    - { key: major_grade_point_average, names: [전공평균평점], kind: number }
+    - { key: major_grade_point_maximum, names: [전공만점], kind: number }
+    - { key: major_grade_point_converted, names: [전공환산학점], kind: number }
+    - { key: liberal_credit, names: [교양기타이수학점], kind: number }
+    - { key: liberal_grade_point_average, names: [교양기타평균평점], kind: number }
+    - { key: liberal_grade_point_maximum, names: [교양기타만점], kind: number }
+    - { key: liberal_grade_point_converted, names: [교양기타환산학점], kind: number }
+    - { key: total_credit, names: [전체이수학점], kind: number }
+    - { key: total_grade_point_average, names: [전체평균평점], kind: number }
+    - { key: total_grade_point_maximum, names: [전체만점], kind: number }
+    - { key: total_grade_point_converted, names: [전체환산학점], kind: number }
+    - { key: required_language, names: [필수어학] }
+    - { key: required_language_test_at, names: [응시일자], kind: date }
+    - { key: required_language_grade, names: [등급] }
+    - { key: required_language_test_location, names: [응시장소] }
+    - { key: required_language_certificate_number, names: [자격번호] }
+  applicant_education:
+    - { key: applicant_no, names: [접수번호], required: true, column: applicant_number }
+    - { key: seq, names: [순서], kind: int, column: sequence_number }
+    - { key: edu_level, names: [학력], column: education_level }
+    - { key: admission_ym, names: [입학년월], column: admission_year_month, kind: ym }
+    - { key: graduation_ym, names: [졸업년월], column: graduation_year_month, kind: ym }
+    - { key: graduation_status, names: [졸업여부] }
+    - { key: school_name, names: [학교명] }
+    - { key: is_apply_education, names: [지원학력여부], kind: yn }
     - { key: major_field, names: [전공계열] }
     - { key: major_name, names: [전공명] }
     - { key: college_name, names: [단과대학] }
     - { key: school_region, names: [학교지역], blind: schoolRegion }
-    - { key: gpa_max, names: [만점학점], kind: number }
-    - { key: gpa_earned, names: [취득학점], kind: number }
-    - { key: gpa_converted, names: [환산학점], kind: number }
-    - { key: academic_note, names: [학업과정중특이사항] }
-    - { key: grad_detail_major, names: [석사이상세부전공] }
-    - { key: grad_thesis_title, names: [석사이상논문명] }
+    - { key: gpa_max, names: [만점학점], kind: number, column: grade_point_maximum }
+    - { key: gpa_earned, names: [취득학점], kind: number, column: grade_point_earned }
+    - { key: gpa_converted, names: [환산학점], kind: number, column: grade_point_converted }
+    - { key: academic_note, names: [학업과정중특이사항, 학업과정중특기사항] }
+    - { key: grad_detail_major, names: [석사이상세부전공], column: graduate_detail_major }
+    - { key: grad_thesis_title, names: [석사이상논문명], column: graduate_thesis_title }
     - { key: advisor, names: [지도교수] }
+    - { key: school_code, names: [학교코드] }
+    - { key: school_region_code, names: [학교지역코드], blind: schoolRegion }
   applicant_course:
-    - { key: course_id, names: [과목ID], kind: int }
-    - { key: applicant_no, names: [접수번호], required: true }
+    - { key: applicant_no, names: [접수번호], required: true, column: applicant_number }
     - { key: grade_year, names: [학년], kind: int }
     - { key: course_year, names: [수강년도], kind: int }
     - { key: semester, names: [학기] }
@@ -70,53 +123,58 @@ files:
     - { key: major_field, names: [전공계열] }
     - { key: major_name, names: [전공] }
   applicant_certificate:
-    - { key: cert_id, names: [자격ID], kind: int }
-    - { key: applicant_no, names: [접수번호], required: true }
-    - { key: category, names: [구분값] }
-    - { key: cert_name, names: [자격종류] }
-    - { key: cert_grade, names: [자격등급] }
+    - { key: applicant_no, names: [접수번호], required: true, column: applicant_number }
+    - { key: category, names: [구분값, GBN] }
+    - { key: cert_name, names: [자격종류], column: certificate_name }
+    - { key: cert_grade, names: [자격등급], column: certificate_grade }
     - { key: score, names: [자격취득점수], kind: number }
-    - { key: max_score, names: [자격만점], kind: number }
-    - { key: acquired_date, names: [취득일자], kind: date }
-    - { key: cert_number, names: [취득번호] }
+    - { key: max_score, names: [자격만점], kind: number, column: maximum_score }
+    - { key: acquired_date, names: [취득일자], kind: date, column: acquired_at }
+    - { key: cert_number, names: [취득번호], column: certificate_number }
     - { key: test_location, names: [응시장소] }
   applicant_award:
-    - { key: applicant_no, names: [접수번호], required: true }
-    - { key: seq, names: [입력순서], kind: int }
+    - { key: applicant_no, names: [접수번호], required: true, column: applicant_number }
+    - { key: seq, names: [입력순서], kind: int, column: sequence_number }
     - { key: award_type, names: [구분] }
-    - { key: award_ym, names: [수상년월] }
+    - { key: award_ym, names: [수상년월], column: award_year_month, kind: ym }
     - { key: award_name, names: [수상명] }
-    - { key: award_org, names: [수상단체] }
+    - { key: award_org, names: [수상단체], column: award_organization }
     - { key: award_detail, names: [수상상세설명] }
+    - { key: season_id, names: [SEASONID] }
   applicant_activity:
-    - { key: applicant_no, names: [접수번호], required: true }
-    - { key: seq, names: [입력순서], kind: int }
+    - { key: applicant_no, names: [접수번호], required: true, column: applicant_number }
+    - { key: seq, names: [입력순서], kind: int, column: sequence_number }
     - { key: category, names: [구분] }
     - { key: activity_type, names: [활동구분] }
-    - { key: start_ym, names: [시작년월] }
-    - { key: end_ym, names: [종료년월] }
+    - { key: start_ym, names: [시작년월], column: start_year_month, kind: ym }
+    - { key: end_ym, names: [종료년월], column: end_year_month, kind: ym }
     - { key: activity_name, names: [활동명] }
     - { key: activity_detail, names: [활동상세설명] }
+    - { key: category_code, names: [GBNCD] }
   applicant_career:
-    - { key: applicant_no, names: [접수번호], required: true }
-    - { key: seq, names: [경력입력순서], kind: int }
+    - { key: applicant_no, names: [접수번호], required: true, column: applicant_number }
+    - { key: seq, names: [경력입력순서], kind: int, column: sequence_number }
     - { key: company_name, names: [근무처] }
     - { key: department, names: [부서명] }
     - { key: position, names: [직위] }
     - { key: job_duty, names: [직무] }
     - { key: location, names: [소재지] }
-    - { key: is_intern, names: [인턴여부] }
+    - { key: is_intern, names: [인턴여부], kind: yn }
     - { key: career_detail, names: [경력상세설명] }
+    - { key: is_employed, names: [재직여부], kind: yn }
+    - { key: join_year_month, names: [입사년월], kind: ym }
+    - { key: leave_year_month, names: [퇴직년월], kind: ym }
   applicant_essay:
-    - { key: applicant_no, names: [접수번호], required: true }
-    - { key: essay_topic1, names: [에세이주제1] }
-    - { key: essay1, names: [에세이1] }
-    - { key: essay_topic2, names: [에세이주제2] }
-    - { key: essay2, names: [에세이2] }
-    - { key: essay_topic3, names: [에세이주제3] }
-    - { key: essay3, names: [에세이3] }
-    - { key: essay_topic4, names: [에세이주제4] }
-    - { key: essay4, names: [에세이4] }
+    - { key: applicant_no, names: [접수번호], required: true, column: applicant_number }
+    - { key: essay_topic1, names: [에세이주제1], column: essay_topic_1 }
+    - { key: essay1, names: [에세이1], column: essay_1 }
+    - { key: essay_topic2, names: [에세이주제2], column: essay_topic_2 }
+    - { key: essay2, names: [에세이2], column: essay_2 }
+    - { key: essay_topic3, names: [에세이주제3], column: essay_topic_3 }
+    - { key: essay3, names: [에세이3], column: essay_3 }
+    - { key: essay_topic4, names: [에세이주제4], column: essay_topic_4 }
+    - { key: essay4, names: [에세이4], column: essay_4 }
+    - { key: rw, names: [RW] }
   # 면접 일정: 지원자 일정 파일
   SCHEDULE_APPLICANT:
     - { key: "no", names: [번호], kind: int }

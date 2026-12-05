@@ -1,5 +1,6 @@
 package com.interview.newgrad;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
@@ -40,8 +41,15 @@ class NewGradScheduleUploadByTypeTest extends ApiTestSupport {
     private final Map<String, NewGradFile> before = new HashMap<String, NewGradFile>();
     private String day;
 
+    @Autowired
+    private NewGradStore rowStore;
+    @Autowired
+    private NewGradSeasons rowSeasons;
+    private Map<String, List<ObjectNode>> rowsBefore;
+
     @BeforeEach
     void setAsideStoredFiles() {
+        rowsBefore = NewGradTestRows.setAside(rowStore, rowSeasons);
         day = Times.today().plusDays(6).toString();
         before.clear();
         for (String kind : TOUCHED) {
@@ -55,6 +63,7 @@ class NewGradScheduleUploadByTypeTest extends ApiTestSupport {
 
     @AfterEach
     void putStoredFilesBack() {
+        NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
         for (String kind : TOUCHED) {
             NewGradFile now = fileRepository.findByKind(kind).orElse(null);
             if (now != null) {
@@ -120,14 +129,17 @@ class NewGradScheduleUploadByTypeTest extends ApiTestSupport {
     }
 
     @Test
-    void uploadWithoutTypeReplacesTheWholeFileAsBefore() throws Exception {
+    void uploadWithoutTypeReplacesOnlyTheTypesInTheFile() throws Exception {
         String admin = login("E1001");
         seed(admin);
-        JsonNode up = upload(admin, "APPLICANT", null, APPLICANTS, new String[][] { { "SY-2001", "인턴하나", "SB1", "1", day } }).expect(200).json;
+        // 유형을 주지 않으면 파일에 든 지원자의 유형(여기서는 인턴)만 바꾼다: 공채의 줄은 그대로다
+        JsonNode up = upload(admin, "APPLICANT", null, APPLICANTS, new String[][] { { "SY-2001", "인턴하나", "SB2", "1", day } }).expect(200).json;
         assertThat(up.get("applicantType").isNull()).isTrue();
-        assertThat(up.get("keptOtherRows").asInt()).isZero();
-        assertThat(up.get("rows").asInt()).isEqualTo(1);
-        assertThat(applicantsOf(admin, "SA1")).isEmpty();
+        assertThat(up.get("applicantTypes").toString()).contains("INTERN").doesNotContain("OPEN");
+        assertThat(up.get("keptOtherRows").asInt()).isEqualTo(2);
+        assertThat(up.get("rows").asInt()).isEqualTo(3);
+        assertThat(applicantsOf(admin, "SA1")).containsExactlyInAnyOrder("SY-1001", "SY-1002");
+        assertThat(applicantsOf(admin, "SB2")).containsExactly("SY-2001");
     }
 
     /** 조 고치기: 화면이 읽은 버전이 지금과 다르면(그 사이에 다른 사람이 고쳤다) 받지 않는다. 먼저 저장한 사람의 것이 남는다. */
@@ -160,8 +172,12 @@ class NewGradScheduleUploadByTypeTest extends ApiTestSupport {
 
         // 일정 파일을 올려도 버전이 바뀐다
         String before = apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText();
-        upload(admin, "INTERVIEWER", null, MEMBERS, new String[][] { { "SA1", "1", "E1002", "박준호" } }).expect(200);
-        assertThat(apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText()).isNotEqualTo(before);
+        upload(admin, "INTERVIEWER", null, MEMBERS, new String[][] { { "SA1", "1", "E1003", "이하린" } }).expect(200);
+        String changed = apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText();
+        assertThat(changed).isNotEqualTo(before);
+        // 내용이 같은 파일을 다시 올리면 줄이 그대로라 버전도 그대로다
+        upload(admin, "INTERVIEWER", null, MEMBERS, new String[][] { { "SA1", "1", "E1003", "이하린" } }).expect(200);
+        assertThat(apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText()).isEqualTo(changed);
     }
 
     // ---- 도우미 ----

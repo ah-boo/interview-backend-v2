@@ -24,7 +24,6 @@ create sequence iv_my_qset_seq start with 1 increment by  1;
 create sequence iv_ng_file_seq start with 1 increment by  1;
 create sequence iv_ng_group_seq start with 1 increment by  1;
 create sequence iv_ng_qset_seq start with 1 increment by  1;
-create sequence iv_ng_regen_plan_seq start with 1 increment by  1;
 create sequence iv_question_bank_seq start with 1 increment by  1;
 create sequence iv_question_feedback_seq start with 1 increment by  1;
 create sequence iv_question_seq start with 1 increment by  1;
@@ -36,6 +35,8 @@ create sequence iv_upload_batch_seq start with 1 increment by  1;
 create sequence iv_upload_error_seq start with 1 increment by  1;
 create sequence iv_user_account_seq start with 1 increment by  1;
 create sequence iv_utterance_seq start with 1 increment by  1;
+create sequence new_grad_sequence start with 1 increment by  1;
+create sequence question_sequence start with 1 increment by  1;
 
     create table agent (
        agent_id varchar2(20 char) not null,
@@ -353,14 +354,6 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         primary key (id)
     );
 
-    create table iv_ng_regen_plan (
-       id number(19,0) not null,
-        requested_at timestamp not null,
-        requested_by varchar2(100 char),
-        start_at timestamp not null,
-        primary key (id)
-    );
-
     create table iv_question (
        id number(19,0) not null,
         is_asked number(1,0) not null,
@@ -498,6 +491,402 @@ create sequence iv_utterance_seq start with 1 increment by  1;
         speaker_method varchar2(20 char) not null,
         start_ms number(19,0),
         primary key (id)
+    );
+
+    create table new_grad_applicant (
+       applicant_number varchar2(20 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        applicant_type varchar2(20 char) not null,
+        apply_division varchar2(50 char),
+        company_name varchar2(100 char),
+        job_category varchar2(50 char),
+        job_group varchar2(50 char),
+        name varchar2(50 char) not null,
+        recruitment_category varchar2(50 char),
+        recruitment_round varchar2(20 char),
+        recruitment_year number(10,0),
+        primary key (applicant_number, recruitment_id)
+    );
+
+    create table new_grad_applicant_activity (
+       applicant_number varchar2(20 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        activity_detail clob,
+        activity_name varchar2(200 char),
+        activity_type varchar2(30 char),
+        category varchar2(20 char),
+        category_code varchar2(20 char),
+        end_year_month varchar2(6 char),
+        start_year_month varchar2(6 char),
+        primary key (applicant_number, recruitment_id, sequence_number)
+    );
+
+    create table new_grad_applicant_award (
+       applicant_number varchar2(20 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        award_detail clob,
+        award_name varchar2(200 char),
+        award_organization varchar2(100 char),
+        award_type varchar2(20 char),
+        award_year_month varchar2(6 char),
+        season_id varchar2(50 char),
+        primary key (applicant_number, recruitment_id, sequence_number)
+    );
+
+    create table new_grad_applicant_basic (
+       applicant_number varchar2(20 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        academic_note clob,
+        admission_year_month varchar2(6 char),
+        advisor varchar2(50 char),
+        apply_division_1 varchar2(50 char),
+        apply_education varchar2(50 char),
+        college_name varchar2(100 char),
+        desired_job_1 varchar2(50 char),
+        desired_job_2 varchar2(50 char),
+        desired_job_3 varchar2(50 char),
+        desired_region_1 varchar2(50 char),
+        desired_region_2 varchar2(50 char),
+        desired_region_3 varchar2(50 char),
+        final_education varchar2(50 char),
+        grade_point_converted number(5,2),
+        grade_point_earned number(3,2),
+        grade_point_maximum number(3,2),
+        graduate_detail_major varchar2(100 char),
+        graduate_thesis_title varchar2(300 char),
+        graduation_status varchar2(20 char),
+        graduation_year_month varchar2(6 char),
+        hobby_and_skill varchar2(200 char),
+        job_group_1 varchar2(50 char),
+        job_posting_number varchar2(50 char),
+        liberal_credit number(5,1),
+        liberal_grade_point_average number(5,2),
+        liberal_grade_point_converted number(5,2),
+        liberal_grade_point_maximum number(5,2),
+        main_activities clob,
+        major_credit number(5,1),
+        major_field varchar2(50 char),
+        major_grade_point_average number(5,2),
+        major_grade_point_converted number(5,2),
+        major_grade_point_maximum number(5,2),
+        major_name varchar2(100 char),
+        military_branch varchar2(20 char),
+        military_discharge_rank varchar2(20 char),
+        military_discharge_type varchar2(20 char),
+        military_discharged_at timestamp,
+        military_enlisted_at timestamp,
+        military_exemption_reason varchar2(200 char),
+        military_exemption_type varchar2(20 char),
+        military_service_status varchar2(20 char),
+        pass_status varchar2(50 char),
+        progress_stage varchar2(50 char),
+        required_language varchar2(100 char),
+        required_language_certificate_number varchar2(50 char),
+        required_language_grade varchar2(30 char),
+        required_language_test_at timestamp,
+        required_language_test_location varchar2(100 char),
+        respected_person varchar2(100 char),
+        respected_reason clob,
+        school_name varchar2(100 char),
+        school_region varchar2(50 char),
+        test_type varchar2(50 char),
+        total_credit number(5,1),
+        total_grade_point_average number(5,2),
+        total_grade_point_converted number(5,2),
+        total_grade_point_maximum number(5,2),
+        primary key (applicant_number, recruitment_id)
+    );
+
+    create table new_grad_applicant_career (
+       applicant_number varchar2(20 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        career_detail clob,
+        company_name varchar2(100 char),
+        department varchar2(100 char),
+        is_employed varchar2(1 char),
+        is_intern varchar2(1 char),
+        job_duty varchar2(100 char),
+        join_year_month varchar2(6 char),
+        leave_year_month varchar2(6 char),
+        location varchar2(100 char),
+        position varchar2(50 char),
+        primary key (applicant_number, recruitment_id, sequence_number)
+    );
+
+    create table new_grad_applicant_certificate (
+       applicant_number varchar2(20 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        acquired_at timestamp,
+        category varchar2(20 char),
+        certificate_grade varchar2(30 char),
+        certificate_name varchar2(100 char),
+        certificate_number varchar2(50 char),
+        maximum_score number(6,1),
+        score number(6,1),
+        test_location varchar2(100 char),
+        primary key (applicant_number, recruitment_id, sequence_number)
+    );
+
+    create table new_grad_applicant_course (
+       applicant_number varchar2(20 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        course_name varchar2(100 char),
+        course_type varchar2(20 char),
+        course_year number(10,0),
+        credit number(3,1),
+        grade varchar2(5 char),
+        grade_year number(10,0),
+        major_field varchar2(50 char),
+        major_name varchar2(100 char),
+        remark varchar2(200 char),
+        school_name varchar2(100 char),
+        semester varchar2(10 char),
+        primary key (applicant_number, recruitment_id, sequence_number)
+    );
+
+    create table new_grad_applicant_education (
+       applicant_number varchar2(20 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        sequence_number number(10,0) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        academic_note clob,
+        admission_year_month varchar2(6 char),
+        advisor varchar2(50 char),
+        college_name varchar2(100 char),
+        education_level varchar2(30 char),
+        grade_point_converted number(5,2),
+        grade_point_earned number(3,2),
+        grade_point_maximum number(3,2),
+        graduate_detail_major varchar2(100 char),
+        graduate_thesis_title varchar2(300 char),
+        graduation_status varchar2(20 char),
+        graduation_year_month varchar2(6 char),
+        is_apply_education varchar2(1 char),
+        major_field varchar2(50 char),
+        major_name varchar2(100 char),
+        school_code varchar2(20 char),
+        school_name varchar2(100 char),
+        school_region varchar2(50 char),
+        school_region_code varchar2(20 char),
+        primary key (applicant_number, recruitment_id, sequence_number)
+    );
+
+    create table new_grad_applicant_essay (
+       applicant_number varchar2(20 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        essay_1 clob,
+        essay_2 clob,
+        essay_3 clob,
+        essay_4 clob,
+        essay_topic_1 varchar2(500 char),
+        essay_topic_2 varchar2(500 char),
+        essay_topic_3 varchar2(500 char),
+        essay_topic_4 varchar2(500 char),
+        rw varchar2(50 char),
+        primary key (applicant_number, recruitment_id)
+    );
+
+    create table new_grad_applicant_schedule (
+       applicant_number varchar2(20 char) not null,
+        interview_kind_code varchar2(30 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        file_applicant_name varchar2(50 char),
+        group_code varchar2(30 char) not null,
+        interview_order number(10,0) not null,
+        time_slot varchar2(10 char),
+        primary key (applicant_number, interview_kind_code, recruitment_id)
+    );
+
+    create table new_grad_interviewer_group (
+       group_code varchar2(30 char) not null,
+        interview_kind_code varchar2(30 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        interview_at timestamp,
+        primary key (group_code, interview_kind_code, recruitment_id)
+    );
+
+    create table new_grad_interviewer_schedule (
+       employee_number varchar2(30 char) not null,
+        group_code varchar2(30 char) not null,
+        interview_kind_code varchar2(30 char) not null,
+        recruitment_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        knox_id varchar2(50 char),
+        primary key (employee_number, group_code, interview_kind_code, recruitment_id)
+    );
+
+    create table new_grad_pre_interview_report (
+       pre_interview_report_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        ai_model_name varchar2(100 char),
+        applicant_number varchar2(20 char) not null,
+        attempt_count number(10,0) not null,
+        content clob,
+        creation_cause varchar2(30 char) not null,
+        is_current varchar2(1 char) not null,
+        failure_reason varchar2(1000 char),
+        generated_at timestamp,
+        generation_status varchar2(20 char) not null,
+        last_attempted_at timestamp not null,
+        needs_regeneration varchar2(1 char) not null,
+        needs_regeneration_cause varchar2(30 char),
+        next_attempt_at timestamp,
+        recruitment_id varchar2(20 char) not null,
+        primary key (pre_interview_report_id)
+    );
+
+    create table new_grad_question (
+       question_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        copied_from_question_id varchar2(20 char),
+        is_fallback varchar2(1 char) not null,
+        parent_question_id varchar2(20 char),
+        question_set_id varchar2(20 char) not null,
+        question_text varchar2(1000 char) not null,
+        question_type_id varchar2(20 char),
+        question_type_name varchar2(100 char),
+        question_type_priority number(10,0),
+        referenced_information varchar2(500 char),
+        sequence_number number(10,0) not null,
+        primary key (question_id)
+    );
+
+    create table new_grad_question_set (
+       question_set_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        agent_id varchar2(20 char) not null,
+        ai_model_name varchar2(100 char),
+        applicant_number varchar2(20 char) not null,
+        attempt_count number(10,0) not null,
+        base_question_set_id varchar2(20 char),
+        creation_cause varchar2(30 char) not null,
+        creator_kind varchar2(20 char) not null,
+        is_current varchar2(1 char) not null,
+        failure_reason varchar2(1000 char),
+        generated_at timestamp,
+        generation_result varchar2(20 char) not null,
+        interviewer_employee_number varchar2(30 char),
+        last_attempted_at timestamp not null,
+        needs_regeneration varchar2(1 char) not null,
+        needs_regeneration_cause varchar2(30 char),
+        next_attempt_at timestamp,
+        persona_id varchar2(20 char),
+        pre_interview_report_id varchar2(20 char),
+        recruitment_id varchar2(20 char) not null,
+        regeneration_scope varchar2(20 char) not null,
+        target_question_count number(10,0) not null,
+        primary key (question_set_id)
+    );
+
+    create table new_grad_question_type_judgment (
+       priority_order number(10,0) not null,
+        question_set_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        judgment_reason varchar2(1000 char),
+        judgment_result varchar2(20 char) not null,
+        is_question_made varchar2(1 char) not null,
+        question_type_id varchar2(20 char) not null,
+        question_type_name varchar2(100 char) not null,
+        target_kind varchar2(10 char) not null,
+        target_rule varchar2(1000 char),
+        primary key (priority_order, question_set_id)
+    );
+
+    create table new_grad_recruitment (
+       recruitment_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        closed_at timestamp,
+        recruitment_half varchar2(2 char) not null,
+        recruitment_name varchar2(60 char) not null,
+        regeneration_requested_at timestamp,
+        regeneration_requested_by varchar2(30 char),
+        regeneration_scheduled_at timestamp,
+        status varchar2(20 char) not null,
+        recruitment_year number(10,0) not null,
+        primary key (recruitment_id)
     );
 
     create table persona (
@@ -676,5 +1065,32 @@ create index IX_IV_UPLOAD_ERROR_BATCH on iv_upload_error (batch_id);
 
     alter table iv_utterance 
        add constraint UK_IV_UTTERANCE_SEQ unique (room_id, seq_no);
+create index new_grad_applicant_created_at_index on new_grad_applicant (recruitment_id, created_at);
+create index new_grad_applicant_activity_created_at_index on new_grad_applicant_activity (recruitment_id, created_at);
+create index new_grad_applicant_award_created_at_index on new_grad_applicant_award (recruitment_id, created_at);
+create index new_grad_applicant_basic_created_at_index on new_grad_applicant_basic (recruitment_id, created_at);
+create index new_grad_applicant_career_created_at_index on new_grad_applicant_career (recruitment_id, created_at);
+create index new_grad_applicant_certificate_created_at_index on new_grad_applicant_certificate (recruitment_id, created_at);
+create index new_grad_applicant_course_created_at_index on new_grad_applicant_course (recruitment_id, created_at);
+create index new_grad_applicant_education_created_at_index on new_grad_applicant_education (recruitment_id, created_at);
+create index new_grad_applicant_essay_created_at_index on new_grad_applicant_essay (recruitment_id, created_at);
+
+    alter table new_grad_applicant_schedule 
+       add constraint new_grad_applicant_schedule_unique_1 unique (recruitment_id, interview_kind_code, group_code, interview_order);
+create index new_grad_interviewer_schedule_employee_number_index on new_grad_interviewer_schedule (employee_number);
+create index new_grad_pre_interview_report_applicant_index on new_grad_pre_interview_report (recruitment_id, applicant_number);
+create index new_grad_pre_interview_report_retry_index on new_grad_pre_interview_report (generation_status, next_attempt_at);
+create index new_grad_question_set_index on new_grad_question (question_set_id, parent_question_id, sequence_number);
+create index new_grad_question_parent_index on new_grad_question (parent_question_id);
+create index new_grad_question_copied_from_index on new_grad_question (copied_from_question_id);
+create index new_grad_question_question_type_id_index on new_grad_question (question_type_id);
+create index new_grad_question_set_applicant_index on new_grad_question_set (recruitment_id, agent_id, applicant_number);
+create index new_grad_question_set_agent_id_index on new_grad_question_set (agent_id);
+create index new_grad_question_set_retry_index on new_grad_question_set (generation_result, next_attempt_at);
+create index new_grad_question_set_report_index on new_grad_question_set (pre_interview_report_id);
+create index new_grad_question_set_base_index on new_grad_question_set (base_question_set_id);
+create index new_grad_question_set_persona_id_index on new_grad_question_set (persona_id);
+create index new_grad_question_type_judgment_question_type_id_index on new_grad_question_type_judgment (question_type_id);
+create index new_grad_recruitment_status_closed_at_index on new_grad_recruitment (status, closed_at);
 create index question_type_agent_id_priority_order_index on question_type (agent_id, priority_order);
 create index report_item_agent_id_sort_order_index on report_item (agent_id, sort_order);

@@ -18,6 +18,12 @@
 | `persona` | `persona.Persona` | 면접 페르소나. **새 구상을 따르는 첫 표**(`docs/db-v2/20261204/persona-db.md`. 2026-12-05). 기본 키는 글자 ID `persona_id`(`PSN` + 만든 날짜 8자리 + 공용 시퀀스 `common_sequence` 번호 8자리). 지우면 줄을 지우지 않고 `is_deleted` 를 `Y` 로 바꾼다. 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 견본은 `SYSTEM`). 만든 순서는 등록일, 같으면 ID 순서. `badge_tone` 은 배지 색 코드(코드 그룹 `BADGE_COLOR`, 30자) | 없음(설계는 지우지 않은 것끼리의 이름을 함수 유니크 인덱스로 막는다. JPA · H2 로는 적을 수 없어 서버 검사만 있다) |
 | `common_code_group` | `code.CodeGroup` | 코드 그룹(새 DB 설계 3.59). 기본 키는 그룹 코드 `group_code`(번호 칸 없음) | `group_name` |
 | `common_code` | `code.CommonCode` | 코드(새 DB 설계 3.60). 기본 키는 `group_code` + `code`. 추가 내용 `extra_value_1~3`, 사용 여부 `is_enabled`(Y · N) | `group_code, code_name` |
+| `agent` | `agentconfig.Agent` | 에이전트(구분 × 지원자 유형 × 면접 종류 하나). **새 구상의 표**(`docs/db-v2/20261204/agent-db.md`. 2026-12-05). 기본 키는 글자 ID `agent_id`(`AGT` + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리). 면접 종류 코드 `interview_kind_code`(신입은 서버가 `KIND_` + ID 의 날짜 · 번호 16자리로 붙인다). 유형 `applicant_type` 은 `CHECK` 없이 코드 그룹 `APPLICANT_TYPE` 으로만 관리한다(서버가 그 그룹에 있는지, 구분이 추가 내용 1 과 같은지 확인), 면접 AI 사용 `is_ai_enabled`, 사용 `is_enabled`, 사용한 적 `has_been_enabled`(Y · N). 지우면 `is_deleted` 를 `Y` 로(설정 다섯 표도 함께). 처음 열넷(코드 그룹의 유형마다 인성 · 직무)은 서버가 뜰 때 넣는다(`SYSTEM`) | 지우지 않은 줄에서 `applicant_type` + 이름, `applicant_type` + 코드(코드가 검사한다) |
+| `question_generation_setting` | `agentconfig.QuestionGenerationSetting` | 질문 생성 설정과 공통 금지 질문. 에이전트마다 한 줄(기본 키 `agent_id`). 저장한 사람 · 때를 설정과 금지 질문에 따로 둔다(비우지 않는다. 사번 자리가 `SYSTEM` 이면 저장한 적 없음) | |
+| `question_type` | `agentconfig.QuestionType` | 질문 유형. 글자 ID `question_type_id`(`QTP…`). 대상 조건은 글 한 덩이: `target_kind`(RULE · ALL), `target_rule`, `unsure_action`(SKIP · ASK), 마지막으로 테스트한 글 `tested_target_rule` | 지우지 않은 줄에서 `agent_id` + 이름(코드가 검사한다) |
+| `follow_up_setting` | `agentconfig.FollowUpSetting` | 꼬리 질문 추천 설정. 에이전트마다 한 줄(기본 키 `agent_id`). 기본값으로 채운 줄은 수정아이디가 `SYSTEM`(= 저장한 적 없음) | |
+| `report_setting` | `agentconfig.ReportSetting` | 리포트 작성 설정. 에이전트마다 한 줄(기본 키 `agent_id`) | |
+| `report_item` | `agentconfig.ReportItem` | 리포트 항목. 글자 ID `report_item_id`(`RPI…`). 저장할 때 ID 를 주고받아 있던 줄은 고치고 보내지 않은 줄만 지움 표시한다(평가가 항목 ID 를 가리킬 수 있게) | 지우지 않은 줄에서 `agent_id` + 이름(코드가 검사한다) |
 | `IV_INTERVIEW_ASSIGNEE` | `interview.InterviewAssignee` | 면접관 배정(`MATCHED_BY`) | `INTERVIEW_ID, USER_ID` |
 | `IV_BRIEFING` | `briefing.Briefing` | 사전 리포트. `SUMMARY_JSON`(CLOB), `PERSONA_ID`(만들 때 적용한 페르소나, 없었으면 NULL) | `INTERVIEW_ID` |
 | `IV_QUESTION` | `question.Question` | 면접별 질문. 예상 꼬리질문은 `SOURCE_KIND` = FOLLOW_UP, `PARENT_QUESTION_ID` = 그 질문, `CATEGORY` = "예상 꼬리질문" | |
@@ -44,7 +50,7 @@
 - VARCHAR2 는 `(n CHAR)` 로 만들어지고 n 은 1000 이하다. 한글 1000자는 UTF-8 로 3000바이트라 Oracle 한도(4000바이트) 안에 든다.
 - boolean 은 NUMBER(1,0).
 - 면접 유형(`INTERVIEW_TYPE`)의 값은 `JOB`, `PERSONALITY` 두 가지다. 다른 값이 든 행은 읽을 때 오류가 난다.
-- 코드 그룹 "배지 색"(`BADGE_COLOR`)과 색 열 가지는 그 그룹이 없으면 서버가 뜰 때 넣는다(모든 프로파일. `code.CodeInitializer`). 다른 그룹은 그 값을 쓰는 표를 새 설계로 옮길 때 함께 넣는다.
+- 코드 그룹 "배지 색"(`BADGE_COLOR`)과 색 열 가지, "유형"(`APPLICANT_TYPE`. 추가 내용 1 = 구분)과 유형 일곱은 그 그룹이 없으면 서버가 뜰 때 넣는다(모든 프로파일. `code.CodeInitializer`). 에이전트의 처음 값보다 먼저 넣는다. 다른 그룹은 그 값을 쓰는 표를 새 설계로 옮길 때 함께 넣는다.
 - 견본 페르소나 다섯 가지는 `persona` 가 비어 있으면(지움 표시한 줄도 없으면) 서버가 뜰 때 넣는다(모든 프로파일). 2026-12-05에 페르소나 ID 가 숫자에서 글자로 바뀌어, 그 전에 만든 local 의 파일 H2(`data/`)는 표 모양이 맞지 않는다. `data/` 를 지우고(또는 옮겨 두고) 새로 띄운다. local 의 파일 H2(`data/`)에 옛 `IV_PERSONA` 가 남아 있어도 쓰지 않는다. 면접 · 브리핑 · 다시 만든 질문에 남은 옛 페르소나 번호는 가리키는 것이 없어 기본 선택을 따른다(지우고 새로 띄우려면 `data/` 를 지운다).
 - 평가 항목(`IV_EVAL_CRITERION`)은 표가 비어 있으면 서버가 뜰 때 처음 값을 넣는다(모든 프로파일. `evaluation/EvalCriterionInitializer`. 2026-11-29). 처음 값은 `app.evaluation.criteria-location`(기본 `classpath:eval-criteria.yml`)의 파일에서 읽는다. 들어 있는 값은 지어낸 견본이라, 사내에서는 그 파일을 현업의 실제 평가 항목으로 바꾼 뒤 띄운다(`file:/경로/eval-criteria.yml`). 표에 한 줄이라도 있으면 넣지 않는다(이미 넣은 항목을 바꾸려면 DB 에서 고친다).
 - 조회 방식(2026-12-04 결정): 저장 · 한 표 조회는 JPA, 두 표 이상을 묶는 목록 · 검색 · 페이지 · 집계는 MyBatis XML 매퍼(`src/main/resources/mapper`)다. 매퍼의 SQL 은 Oracle 19c 와 H2 Oracle 호환 모드 양쪽에서 돌아야 한다. 규칙은 `AGENTS.md` 2.1절, 절차는 skill `add-query-mapper`. 매퍼 XML 의 표 · 칸 이름은 `OracleSchemaTest` · `validate` 가 검사하지 않으므로, Oracle 에서 확인할 때 매퍼를 쓰는 화면을 한 번씩 연다.

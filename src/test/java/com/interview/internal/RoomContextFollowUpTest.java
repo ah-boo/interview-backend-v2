@@ -31,8 +31,8 @@ class RoomContextFollowUpTest extends FixtureTestSupport {
     private FollowUpSettingRepository followUpSettingRepository;
 
     private String admin;
-    /** 이 테스트가 꼬리 질문 설정을 저장한 면접 종류. 끝나면 저장한 줄을 지워 기본값으로 되돌린다. */
-    private final List<Long> savedKinds = new ArrayList<Long>();
+    /** 이 테스트가 꼬리 질문 설정을 고친 줄의 고치기 전 값. 끝나면 되돌린다(에이전트마다 줄이 하나씩 반드시 있어 지우지 않는다). */
+    private final List<FollowUpSetting> before = new ArrayList<FollowUpSetting>();
 
     @BeforeEach
     void setUp() throws Exception {
@@ -41,20 +41,31 @@ class RoomContextFollowUpTest extends FixtureTestSupport {
 
     @AfterEach
     void cleanUp() {
-        for (Long kindId : savedKinds) {
-            FollowUpSetting setting = followUpSettingRepository.findByInterviewKindId(kindId).orElse(null);
-            if (setting != null) {
-                followUpSettingRepository.delete(setting);
-            }
+        for (FollowUpSetting old : before) {
+            FollowUpSetting setting = followUpSettingRepository.findById(old.getAgentId()).get();
+            setting.setPrompt(old.getPrompt());
+            setting.setCount(old.getCount());
+            setting.setUsePersonaTone(old.getUsePersonaTone());
+            setting.setBan(old.getBan());
+            setting.touch(old.getUpdatedBy(), old.getUpdatedAt());
+            followUpSettingRepository.saveAndFlush(setting);
         }
-        savedKinds.clear();
+        before.clear();
     }
 
     @Test
     void contextCarriesTheFollowUpSettingOfTheMatchingAgent() throws Exception {
         // 경력 · 기업경력+석사 · 인성 면접의 꼬리 질문 설정을 저장한다.
-        long kind = seededId("EXPERIENCED", "CAREER_MASTER", "PERSONALITY");
-        savedKinds.add(Long.valueOf(kind));
+        String kind = seededId("EXPERIENCED", "CAREER_MASTER", "PERSONALITY");
+        FollowUpSetting saved = followUpSettingRepository.findById(kind).get();
+        FollowUpSetting old = new FollowUpSetting();
+        old.setAgentId(kind);
+        old.setPrompt(saved.getPrompt());
+        old.setCount(saved.getCount());
+        old.setUsePersonaTone(saved.getUsePersonaTone());
+        old.setBan(saved.getBan());
+        old.touch(saved.getUpdatedBy(), saved.getUpdatedAt());
+        before.add(old);
         api(HttpMethod.PUT, admin, AGENTS + "/" + kind + "/follow-up",
                 "{\"prompt\":\"방정보검증 지침\",\"count\":3,\"usePersonaTone\":false,\"ban\":\"방정보검증 금지 질문\"}").expect(200);
 
@@ -133,11 +144,11 @@ class RoomContextFollowUpTest extends FixtureTestSupport {
     }
 
     /** 처음 넣은 열네 개 가운데 하나의 ID. */
-    private long seededId(String track, String applicantType, String interviewType) throws Exception {
+    private String seededId(String track, String applicantType, String interviewType) throws Exception {
         for (JsonNode a : apiGet(admin, AGENTS).expect(200).json.get("items")) {
             if (track.equals(a.get("track").asText()) && applicantType.equals(a.get("applicantType").asText())
                     && interviewType.equals(a.get("interviewType").asText())) {
-                return a.get("id").asLong();
+                return a.get("id").asText();
             }
         }
         throw new AssertionError("처음 넣은 면접 종류가 없습니다: " + track + " " + applicantType + " " + interviewType);

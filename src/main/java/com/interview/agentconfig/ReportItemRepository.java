@@ -4,7 +4,10 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface ReportItemRepository extends JpaRepository<ReportItem, Long> {
+public interface ReportItemRepository extends JpaRepository<ReportItem, String> {
 
-    List<ReportItem> findByReportSettingIdOrderBySortNoAscIdAsc(Long reportSettingId);
+    /** 한 에이전트의 리포트 항목, 순서대로. */
+    List<ReportItem> findByAgentIdAndDeletedFalseOrderBySortOrderAscIdAsc(String agentId);
+
+    List<ReportItem> findByDeletedFalse();
 }

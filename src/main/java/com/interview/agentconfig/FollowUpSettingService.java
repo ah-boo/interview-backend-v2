@@ -2,10 +2,11 @@ package com.interview.agentconfig;
 
 import static com.interview.agentconfig.Inputs.emptyToNull;
 import static com.interview.agentconfig.Inputs.invalid;
-import static com.interview.agentconfig.Inputs.limit;
+import static com.interview.agentconfig.Inputs.maxLen;
 import static com.interview.agentconfig.Inputs.nullToEmpty;
 import static com.interview.agentconfig.Inputs.txt;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,63 +27,58 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 꼬리 질문 추천: 면접 중 지원자의 답변을 듣고 AI 가 실시간 꼬리 질문을 만들 때 따르는 지침.
- * 저장한 적이 없는 면접 종류는 기본값({@link AgentConfigDefaults})을 쓴다.
+ * 에이전트마다 한 줄이 반드시 있다(에이전트를 만들 때 기본값 {@link AgentConfigDefaults} 이나 복사한 값으로 채운다).
+ * 서버가 기본값으로 채우고 사람이 저장한 적 없는 줄은 응답의 updatedAt · updatedBy 가 null 이다.
  */
 @Service
 @RequiredArgsConstructor
 public class FollowUpSettingService {
 
-    /** 지침 · 금지 글의 글자 수 상한. 컬럼이 CLOB 이라 DB 는 막지 않으므로 여기서 막는다(2026-11-29 검토). */
+    /** 지침(CLOB)의 글자 수 상한. DB 는 막지 않으므로 여기서 막는다. */
     private static final int GUIDE_MAX = 4000;
+    /** 금지 질문 칸의 길이. */
+    private static final int BAN_MAX = 1000;
 
-    private final InterviewKinds kinds;
+    private final Agents agents;
     private final FollowUpSettingRepository repository;
     private final AgentClient agentClient;
     private final AgentConfigProperties props;
 
     @Transactional(readOnly = true)
-    public AgentConfigDtos.FollowUpDto get(Long kindId) {
-        InterviewKind kind = kinds.get(kindId);
-        return effective(kind, kinds.typeOf(kind).getTrack());
+    public AgentConfigDtos.FollowUpDto get(String agentId) {
+        return dto(setting(agents.get(agentId).getId()));
     }
 
     /**
-     * 면접 한 건에 맞는 면접 종류의 꼬리 질문 설정(저장한 적이 없으면 기본값). 방 정보(context)를 만들 때 부른다.
-     * 구분 · 유형 코드 · 면접 종류 코드로 면접 종류를 찾고, 맞는 것이 없으면 null.
+     * 면접 한 건에 맞는 에이전트의 꼬리 질문 설정. 방 정보(context)를 만들 때 부른다.
+     * 구분 · 유형 코드 · 면접 종류 코드로 에이전트를 찾고, 맞는 것이 없으면 null.
      */
     @Transactional(readOnly = true)
     public AgentConfigDtos.FollowUpDto findFor(Track track, String typeCode, String kindCode) {
-        InterviewKind kind = kinds.find(track, typeCode, kindCode);
-        return kind == null ? null : effective(kind, track);
+        Agent agent = agents.find(track, typeCode, kindCode);
+        return agent == null ? null : dto(setting(agent.getId()));
     }
 
     @Transactional(readOnly = true)
-    public AgentConfigDtos.FollowUpDefaultDto defaults(Long kindId) {
-        return defaults(kinds.typeOf(kinds.get(kindId)).getTrack());
+    public AgentConfigDtos.FollowUpDefaultDto defaults(String agentId) {
+        return defaults(agents.get(agentId).getTrack());
     }
 
     @Transactional
-    public AgentConfigDtos.FollowUpDto save(Long kindId, JsonNode body, CurrentUser user) {
-        InterviewKind kind = kinds.get(kindId);
+    public AgentConfigDtos.FollowUpDto save(String agentId, JsonNode body, CurrentUser user) {
+        Agent agent = agents.get(agentId);
         String prompt = txt(body, "prompt");
         if (prompt.isEmpty()) {
             throw invalid("AI에게 주는 지침을 적어 주세요.");
         }
-        // 2026-11-29 검토: 끝없이 긴 글이 저장돼 면접마다 Agent 로 가지 않게 상한을 둔다.
-        limit(prompt, GUIDE_MAX, "AI에게 주는 지침");
-        limit(txt(body, "ban"), GUIDE_MAX, "금지 질문");
-        FollowUpSetting setting = repository.findByInterviewKindId(kind.getId()).orElse(null);
-        if (setting == null) {
-            setting = new FollowUpSetting();
-            setting.setInterviewKindId(kind.getId());
-        }
+        maxLen(prompt, GUIDE_MAX, "AI에게 주는 지침은");
+        maxLen(txt(body, "ban"), BAN_MAX, "금지 질문은");
+        FollowUpSetting setting = setting(agent.getId());
         setting.setPrompt(prompt);
         setting.setCount(count(Inputs.get(body, "count")));
-        setting.setUsePersonaTone(!Boolean.FALSE.equals(Inputs.bool(body, "usePersonaTone")));
+        setting.setUsePersonaTone(Boolean.valueOf(!Boolean.FALSE.equals(Inputs.bool(body, "usePersonaTone"))));
         setting.setBan(emptyToNull(txt(body, "ban")));
-        setting.setUpdatedAt(Times.now());
-        setting.setUpdatedBy(user.getName());
-        repository.save(setting);
+        setting.touch(Agents.who(user), Times.now());
         return dto(setting);
     }
 
@@ -91,9 +87,9 @@ public class FollowUpSettingService {
      * 트랜잭션을 걸지 않는다: Agent 호출이 느려도 DB 커넥션을 잡고 기다리지 않게.
      * Agent 로는 샘플 답변과 지침만 간다. 지원자 정보는 넣지 않는다.
      */
-    public List<String> test(Long kindId, JsonNode body) {
-        InterviewKind kind = kinds.get(kindId);
-        if (!kind.isLiveEnabled()) {
+    public List<String> test(String agentId, JsonNode body) {
+        Agent agent = agents.get(agentId);
+        if (!agent.isLiveEnabled()) {
             throw ApiException.conflict("LIVE_DISABLED", "면접 AI를 쓰지 않는 에이전트는 실시간 꼬리 질문이 없어 테스트할 수 없습니다.");
         }
         String answer = txt(body, "answer");
@@ -101,13 +97,12 @@ public class FollowUpSettingService {
             throw invalid("샘플 답변을 적어 주세요.");
         }
         JsonNode setting = Inputs.get(body, "setting");
-        // 저장할 때와 같은 상한(2026-11-29 검토). 저장하지 않는 글도 Agent 로 가므로 같이 막는다.
-        limit(txt(setting, "prompt"), GUIDE_MAX, "AI에게 주는 지침");
-        limit(txt(setting, "ban"), GUIDE_MAX, "금지 질문");
-        Track track = kinds.typeOf(kind).getTrack();
+        // 저장할 때와 같은 상한. 저장하지 않는 글도 Agent 로 가므로 같이 막는다.
+        maxLen(txt(setting, "prompt"), GUIDE_MAX, "AI에게 주는 지침은");
+        maxLen(txt(setting, "ban"), BAN_MAX, "금지 질문은");
         int count = count(Inputs.get(setting, "count"));
         FollowUpTestDtos.Request request = new FollowUpTestDtos.Request(answer, txt(setting, "prompt"), count, txt(setting, "ban"),
-                track, kind.getName());
+                agent.getTrack(), agent.getName());
         FollowUpTestDtos.Response response;
         try {
             response = agentClient.followUpTest(request);
@@ -125,41 +120,44 @@ public class FollowUpSettingService {
         return items;
     }
 
-    /** 다른 면접 종류의 지금 값(저장한 적이 없으면 그 기본값)을 복사한다. */
+    /**
+     * 새 에이전트의 꼬리 질문 추천 줄을 만든다. from 이 있으면 그 에이전트의 지금 값을 복사하고(저장한 사람은 복사한 관리자),
+     * 없으면 기본값으로 채운다(등록아이디 SYSTEM = 저장한 적 없음).
+     */
     @Transactional
-    public void copy(InterviewKind from, Track track, InterviewKind to, CurrentUser user) {
-        AgentConfigDtos.FollowUpDto source = effective(from, track);
+    public void createFor(Agent to, Agent from, CurrentUser user) {
         FollowUpSetting setting = new FollowUpSetting();
-        setting.setInterviewKindId(to.getId());
-        setting.setPrompt(source.getPrompt());
-        setting.setCount(source.getCount());
-        setting.setUsePersonaTone(source.isUsePersonaTone());
-        setting.setBan(emptyToNull(source.getBan()));
-        setting.setUpdatedAt(Times.now());
-        setting.setUpdatedBy(user.getName());
+        setting.setAgentId(to.getId());
+        if (from == null) {
+            AgentConfigDtos.FollowUpDefaultDto d = defaults(to.getTrack());
+            setting.setPrompt(d.getPrompt());
+            setting.setCount(d.getCount());
+            setting.setUsePersonaTone(Boolean.valueOf(d.isUsePersonaTone()));
+            setting.setBan(emptyToNull(d.getBan()));
+            setting.stamp(AuditedRow.SYSTEM, Times.now());
+        } else {
+            FollowUpSetting source = setting(from.getId());
+            setting.setPrompt(source.getPrompt());
+            setting.setCount(source.getCount());
+            setting.setUsePersonaTone(Boolean.valueOf(source.isUsePersonaTone()));
+            setting.setBan(source.getBan());
+            setting.stamp(Agents.who(user), Times.now());
+        }
         repository.save(setting);
     }
 
+    /** 에이전트를 지울 때 그 줄을 지움 표시한다. */
     @Transactional
-    public void deleteAllOf(Long kindId) {
-        FollowUpSetting setting = repository.findByInterviewKindId(kindId).orElse(null);
-        if (setting != null) {
-            repository.delete(setting);
-        }
+    public void removeOf(String agentId, String who, LocalDateTime now) {
+        setting(agentId).remove(who, now);
     }
 
-    /** 한 번에 추천하는 수. 저장한 값이 없으면 기본값. */
-    int countOf(FollowUpSetting setting) {
-        return setting == null ? props.getFollowUpCount().getDefaultValue() : setting.getCount();
-    }
-
-    private AgentConfigDtos.FollowUpDto effective(InterviewKind kind, Track track) {
-        FollowUpSetting setting = repository.findByInterviewKindId(kind.getId()).orElse(null);
-        if (setting != null) {
-            return dto(setting);
+    private FollowUpSetting setting(String agentId) {
+        FollowUpSetting setting = repository.findById(agentId).orElse(null);
+        if (setting == null) {
+            throw new IllegalStateException("에이전트 " + agentId + " 의 꼬리 질문 추천 줄이 없습니다.");
         }
-        AgentConfigDtos.FollowUpDefaultDto d = defaults(track);
-        return new AgentConfigDtos.FollowUpDto(d.getPrompt(), d.getCount(), d.isUsePersonaTone(), d.getBan(), null, null);
+        return setting;
     }
 
     private AgentConfigDtos.FollowUpDefaultDto defaults(Track track) {
@@ -180,8 +178,9 @@ public class FollowUpSettingService {
         return value == 0 ? range.getMin() : range.clamp(value);
     }
 
-    private static AgentConfigDtos.FollowUpDto dto(FollowUpSetting s) {
-        return new AgentConfigDtos.FollowUpDto(nullToEmpty(s.getPrompt()), s.getCount(), s.isUsePersonaTone(),
-                nullToEmpty(s.getBan()), Times.toOffset(s.getUpdatedAt()), s.getUpdatedBy());
+    /** 사람이 저장한 적 없는 줄(수정아이디 SYSTEM)은 updatedAt · updatedBy 가 null 이다. */
+    private AgentConfigDtos.FollowUpDto dto(FollowUpSetting s) {
+        return new AgentConfigDtos.FollowUpDto(nullToEmpty(s.getPrompt()), s.getCount(), s.isUsePersonaTone(), nullToEmpty(s.getBan()),
+                s.isUntouched() ? null : Times.toOffset(s.getUpdatedAt()), agents.names().of(s.getUpdatedBy()));
     }
 }

@@ -31,6 +31,8 @@ public class CodeService {
 
     /** 페르소나 이름 배지의 색. 추가 내용 1 = 밝은 화면의 RGB, 2 = 어두운 화면의 RGB. */
     public static final String BADGE_COLOR = "BADGE_COLOR";
+    /** 지원자 유형. 추가 내용 1 = 구분(NEW_GRAD · EXPERIENCED). 에이전트 관리가 읽는다. */
+    public static final String APPLICANT_TYPE = "APPLICANT_TYPE";
 
     private static final Pattern GROUP_CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,29}");
     private static final Pattern CODE = Pattern.compile("[A-Z0-9][A-Z0-9_]{0,29}");
@@ -64,6 +66,12 @@ public class CodeService {
     @Transactional(readOnly = true)
     public List<CommonCode> codes(String groupCode) {
         requireGroup(groupCode);
+        return codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(groupCode);
+    }
+
+    /** 그 그룹의 코드(쓰지 않는 것 포함), 순서대로. 그룹이 없으면 빈 목록. */
+    @Transactional(readOnly = true)
+    public List<CommonCode> codesOrEmpty(String groupCode) {
         return codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(groupCode);
     }
 
@@ -204,17 +212,25 @@ public class CodeService {
         return new CodeDtos.CodeGroupDto(group, sorted);
     }
 
-    /** "배지 색" 그룹이 없으면 색 열 가지와 함께 넣는다. 넣었으면 true. */
+    /** "배지 색" · "유형" 그룹 가운데 없는 것을 그 코드와 함께 넣는다. 하나라도 넣었으면 true. */
     @Transactional
     public boolean insertDefaultsIfMissing() {
-        if (groupRepository.existsById(BADGE_COLOR)) {
-            return false;
+        boolean added = false;
+        if (!groupRepository.existsById(BADGE_COLOR)) {
+            insert(CodeDefaults.badgeColorGroup(), CodeDefaults.badgeColors());
+            added = true;
         }
-        CodeGroup group = CodeDefaults.badgeColorGroup();
+        if (!groupRepository.existsById(APPLICANT_TYPE)) {
+            insert(CodeDefaults.applicantTypeGroup(), CodeDefaults.applicantTypes());
+            added = true;
+        }
+        return added;
+    }
+
+    private void insert(CodeGroup group, List<CommonCode> codes) {
         group.setSortOrder((int) groupRepository.count() + 1);
         groupRepository.saveAndFlush(group);
-        codeRepository.saveAll(CodeDefaults.badgeColors());
-        return true;
+        codeRepository.saveAll(codes);
     }
 
     private CodeGroup requireGroup(String groupCode) {
@@ -260,6 +276,9 @@ public class CodeService {
         }
         if (BADGE_COLOR.equals(c.getGroupCode()) && !(rgbOrEmpty(extras[0]) && rgbOrEmpty(extras[1]))) {
             throw ApiException.badRequest("CODE_EXTRA_INVALID", "색은 0~255 의 수 셋을 빈칸으로 띄워 적어 주세요(예: 20 40 160).");
+        }
+        if (APPLICANT_TYPE.equals(c.getGroupCode()) && !("NEW_GRAD".equals(extras[0]) || "EXPERIENCED".equals(extras[0]))) {
+            throw ApiException.badRequest("CODE_EXTRA_INVALID", "유형의 추가 내용 1에는 구분을 NEW_GRAD(신입)나 EXPERIENCED(경력)로 적어 주세요.");
         }
         c.setExtra1(extras[0]);
         c.setExtra2(extras[1]);

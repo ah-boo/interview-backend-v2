@@ -2,13 +2,16 @@ package com.interview.agentconfig;
 
 import static com.interview.agentconfig.Inputs.emptyToNull;
 import static com.interview.agentconfig.Inputs.invalid;
-import static com.interview.agentconfig.Inputs.limit;
+import static com.interview.agentconfig.Inputs.maxLen;
 import static com.interview.agentconfig.Inputs.nullToEmpty;
 import static com.interview.agentconfig.Inputs.txt;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -18,59 +21,76 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.auth.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
-import com.interview.recruitment.Track;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * 리포트 작성: 면접이 끝난 뒤 AI 가 리포트를 쓸 때 따르는 기준(리포트 항목, 항목마다 정리할 내용, 지침).
- * 저장한 적이 없는 면접 종류는 구분과 면접 종류에 맞는 기본값({@link AgentConfigDefaults})을 쓴다.
+ * 에이전트마다 설정 한 줄과 항목 여러 줄이 반드시 있다(에이전트를 만들 때 기본값 {@link AgentConfigDefaults} 이나 복사한 값으로 채운다).
+ * 리포트 항목은 ID 를 주고받는다: 경력 면접 평가가 항목 ID 를 가리키므로 모두 지우고 다시 넣지 않는다.
  */
 @Service
 @RequiredArgsConstructor
 public class ReportSettingService {
 
     private static final int NAME_MAX = 100;
-    private static final int DESCRIPTION_MAX = 1000;
-    /** 리포트 작성 지침의 글자 수 상한과 리포트 항목 수 상한. DB 는 막지 않으므로 여기서 막는다(2026-11-29 검토). */
+    private static final int DESCRIPTION_MAX = 500;
+    /** 리포트 작성 지침(CLOB)의 글자 수 상한과 리포트 항목 수 상한. DB 는 막지 않으므로 여기서 막는다. */
     private static final int GUIDE_MAX = 4000;
     private static final int ITEMS_MAX = 30;
 
-    private final InterviewKinds kinds;
+    private final Agents agents;
     private final ReportSettingRepository repository;
     private final ReportItemRepository itemRepository;
 
     @Transactional(readOnly = true)
-    public AgentConfigDtos.ReportDto get(Long kindId) {
-        InterviewKind kind = kinds.get(kindId);
-        return effective(kind, kinds.typeOf(kind).getTrack());
+    public AgentConfigDtos.ReportDto get(String agentId) {
+        Agent agent = agents.get(agentId);
+        return dto(setting(agent.getId()), itemsOf(agent.getId()));
     }
 
     @Transactional(readOnly = true)
-    public AgentConfigDtos.ReportDefaultDto defaults(Long kindId) {
-        InterviewKind kind = kinds.get(kindId);
-        return defaults(kind, kinds.typeOf(kind).getTrack());
+    public AgentConfigDtos.ReportDefaultDto defaults(String agentId) {
+        Agent agent = agents.get(agentId);
+        List<AgentConfigDtos.ReportItemDto> items = new ArrayList<AgentConfigDtos.ReportItemDto>();
+        for (String[] item : AgentConfigDefaults.reportItems(agent.getTrack(), agent.getCode())) {
+            items.add(new AgentConfigDtos.ReportItemDto(null, item[0], item[1]));
+        }
+        return new AgentConfigDtos.ReportDefaultDto(items,
+                new AgentConfigDtos.Include(AgentConfigDefaults.REPORT_INCLUDE_GOOD, AgentConfigDefaults.REPORT_INCLUDE_BAD,
+                        AgentConfigDefaults.REPORT_INCLUDE_QUOTE, AgentConfigDefaults.REPORT_INCLUDE_UNKNOWN),
+                AgentConfigDefaults.REPORT_PROMPT);
     }
 
+    /**
+     * 탭 전체를 한 번에 저장한다. 항목은 보낸 순서가 리포트에 나오는 순서다.
+     * 이 에이전트에 있던 id 면 그 줄을 고치고, id 가 없거나 모르는 id 면(다른 에이전트의 것 · 기본값 · 두 번 보낸 id) 새 줄, 보내지 않은 줄은 지움 표시한다.
+     * <br>이름 유니크 인덱스(지우지 않은 줄에서 에이전트 + 이름)는 문장 끝이 아니라 줄마다 검사한다. 두 항목의 이름을 맞바꾸거나 지운 항목의 이름을
+     * 다른 항목에 줘도 걸리지 않게 `agent-db.md` 2절 10번의 순서로 저장한다: 설정 줄 잠금 → 지움 표시 → 임시 이름(그 줄의 ID) → 최종 값과 새 줄.
+     */
     @Transactional
-    public AgentConfigDtos.ReportDto save(Long kindId, JsonNode body, CurrentUser user) {
-        InterviewKind kind = kinds.get(kindId);
-        List<AgentConfigDtos.ReportItemDto> items = new ArrayList<AgentConfigDtos.ReportItemDto>();
+    public AgentConfigDtos.ReportDto save(String agentId, JsonNode body, CurrentUser user) {
+        Agent agent = agents.get(agentId);
         JsonNode itemsNode = Inputs.get(body, "items");
         boolean named = itemsNode != null && itemsNode.isArray() && itemsNode.size() > 0;
         Set<String> names = new HashSet<String>();
+        int size = 0;
         if (named) {
             for (JsonNode node : itemsNode) {
                 String name = txt(node, "name");
                 named = named && !name.isEmpty();
                 names.add(name);
-                items.add(new AgentConfigDtos.ReportItemDto(name, txt(node, "description")));
+                size++;
             }
         }
         if (!named) {
             throw invalid("리포트 항목의 이름을 채워 주세요.");
         }
-        if (names.size() != items.size()) {
+        for (JsonNode node : itemsNode) {
+            maxLen(txt(node, "name"), NAME_MAX, "리포트 항목 이름은");
+            maxLen(txt(node, "description"), DESCRIPTION_MAX, "리포트 항목의 기준은");
+        }
+        if (names.size() != size) {
             throw ApiException.conflict("REPORT_ITEM_EXISTS", "같은 이름의 리포트 항목이 있습니다.");
         }
         JsonNode include = Inputs.get(body, "include");
@@ -85,103 +105,142 @@ public class ReportSettingService {
         if (prompt.isEmpty()) {
             throw invalid("리포트 작성 지침을 적어 주세요.");
         }
-        // 2026-11-29 검토: 항목 수와 지침 글에 상한을 둔다(끝없이 긴 설정이 저장돼 리포트마다 Agent 로 가지 않게).
-        if (items.size() > ITEMS_MAX) {
+        if (size > ITEMS_MAX) {
             throw invalid("리포트 항목은 " + ITEMS_MAX + "개까지 둘 수 있습니다.");
         }
-        limit(prompt, GUIDE_MAX, "리포트 작성 지침");
-        // DB 컬럼 길이
-        for (AgentConfigDtos.ReportItemDto item : items) {
-            limit(item.getName(), NAME_MAX, "리포트 항목 이름");
-            limit(item.getDescription(), DESCRIPTION_MAX, "리포트 항목의 기준");
-        }
+        maxLen(prompt, GUIDE_MAX, "리포트 작성 지침은");
 
-        ReportSetting setting = repository.findByInterviewKindId(kind.getId()).orElse(null);
+        String who = Agents.who(user);
+        LocalDateTime now = Times.now();
+        // 0. 같은 에이전트의 리포트 작성을 두 사람이 동시에 저장하지 않게 설정 줄을 잠근다.
+        ReportSetting setting = repository.findWithLockByAgentId(agent.getId()).orElse(null);
         if (setting == null) {
-            setting = new ReportSetting();
-            setting.setInterviewKindId(kind.getId());
-        } else {
-            itemRepository.deleteAll(itemRepository.findByReportSettingIdOrderBySortNoAscIdAsc(setting.getId()));
+            throw new IllegalStateException("에이전트 " + agent.getId() + " 의 리포트 작성 줄이 없습니다.");
         }
-        setting.setIncludeGood(good);
-        setting.setIncludeBad(bad);
-        setting.setIncludeQuote(quote);
-        setting.setIncludeUnknown(unknown);
+        Map<String, ReportItem> had = new HashMap<String, ReportItem>();
+        for (ReportItem item : itemsOf(agent.getId())) {
+            had.put(item.getId(), item);
+        }
+        // 보낸 줄마다 고칠 줄을 짝짓는다. remove: 같은 id 를 두 번 보내면 둘째부터는 새 줄이 된다.
+        List<ReportItem> kept = new ArrayList<ReportItem>();
+        for (JsonNode node : itemsNode) {
+            kept.add(had.remove(txt(node, "id")));
+        }
+        // 1. 보내지 않은 줄을 지움 표시한다.
+        for (ReportItem gone : had.values()) {
+            gone.remove(who, now);
+        }
+        itemRepository.flush();
+        // 2. 이름이 바뀌는 줄의 이름을 잠시 그 줄의 ID 로 바꾼다(ID 는 겹치지 않는다).
+        int index = 0;
+        for (JsonNode node : itemsNode) {
+            ReportItem item = kept.get(index++);
+            if (item != null && !item.getName().equals(txt(node, "name"))) {
+                item.setName(item.getId());
+            }
+        }
+        itemRepository.flush();
+        // 3. 고치는 줄에 최종 이름 · 순서 · 기준을 넣고 새 줄을 넣는다.
+        List<ReportItem> saved = new ArrayList<ReportItem>();
+        int sortOrder = 0;
+        for (JsonNode node : itemsNode) {
+            ReportItem item = kept.get(sortOrder);
+            if (item == null) {
+                item = new ReportItem();
+                item.setAgentId(agent.getId());
+                item.stamp(who, now);
+            } else {
+                item.touch(who, now);
+            }
+            item.setSortOrder(++sortOrder);
+            item.setName(txt(node, "name"));
+            item.setDescription(emptyToNull(txt(node, "description")));
+            saved.add(itemRepository.save(item));
+        }
+        itemRepository.flush();
+        setting.setIncludeGood(Boolean.valueOf(good));
+        setting.setIncludeBad(Boolean.valueOf(bad));
+        setting.setIncludeQuote(Boolean.valueOf(quote));
+        setting.setIncludeUnknown(Boolean.valueOf(unknown));
         setting.setPrompt(prompt);
-        setting.setUpdatedAt(Times.now());
-        setting.setUpdatedBy(user.getName());
-        repository.save(setting);
-        saveItems(setting.getId(), items);
-        return new AgentConfigDtos.ReportDto(items, new AgentConfigDtos.Include(good, bad, quote, unknown), prompt,
-                Times.toOffset(setting.getUpdatedAt()), setting.getUpdatedBy());
+        setting.touch(who, now);
+        return dto(setting, saved);
     }
 
-    /** 다른 면접 종류의 지금 값(저장한 적이 없으면 그 기본값)을 항목까지 새 ID 로 복사한다. */
+    /**
+     * 새 에이전트의 리포트 작성 줄과 항목을 만든다. from 이 있으면 그 에이전트의 지금 값을 항목까지 새 ID 로 복사하고(저장한 사람은 복사한 관리자),
+     * 없으면 구분과 면접 종류에 맞는 기본값으로 채운다(등록아이디 SYSTEM = 저장한 적 없음).
+     */
     @Transactional
-    public void copy(InterviewKind from, Track track, InterviewKind to, CurrentUser user) {
-        AgentConfigDtos.ReportDto source = effective(from, track);
+    public void createFor(Agent to, Agent from, CurrentUser user) {
+        LocalDateTime now = Times.now();
+        String who = from == null ? AuditedRow.SYSTEM : Agents.who(user);
         ReportSetting setting = new ReportSetting();
-        setting.setInterviewKindId(to.getId());
-        setting.setIncludeGood(source.getInclude().isGood());
-        setting.setIncludeBad(source.getInclude().isBad());
-        setting.setIncludeQuote(source.getInclude().isQuote());
-        setting.setIncludeUnknown(source.getInclude().isUnknown());
-        setting.setPrompt(source.getPrompt());
-        setting.setUpdatedAt(Times.now());
-        setting.setUpdatedBy(user.getName());
-        repository.save(setting);
-        saveItems(setting.getId(), source.getItems());
-    }
-
-    @Transactional
-    public void deleteAllOf(Long kindId) {
-        ReportSetting setting = repository.findByInterviewKindId(kindId).orElse(null);
-        if (setting != null) {
-            itemRepository.deleteAll(itemRepository.findByReportSettingIdOrderBySortNoAscIdAsc(setting.getId()));
-            repository.delete(setting);
+        setting.setAgentId(to.getId());
+        List<String[]> items = new ArrayList<String[]>();
+        if (from == null) {
+            setting.setIncludeGood(Boolean.valueOf(AgentConfigDefaults.REPORT_INCLUDE_GOOD));
+            setting.setIncludeBad(Boolean.valueOf(AgentConfigDefaults.REPORT_INCLUDE_BAD));
+            setting.setIncludeQuote(Boolean.valueOf(AgentConfigDefaults.REPORT_INCLUDE_QUOTE));
+            setting.setIncludeUnknown(Boolean.valueOf(AgentConfigDefaults.REPORT_INCLUDE_UNKNOWN));
+            setting.setPrompt(AgentConfigDefaults.REPORT_PROMPT);
+            items.addAll(AgentConfigDefaults.reportItems(to.getTrack(), to.getCode()));
+        } else {
+            ReportSetting source = setting(from.getId());
+            setting.setIncludeGood(Boolean.valueOf(source.isIncludeGood()));
+            setting.setIncludeBad(Boolean.valueOf(source.isIncludeBad()));
+            setting.setIncludeQuote(Boolean.valueOf(source.isIncludeQuote()));
+            setting.setIncludeUnknown(Boolean.valueOf(source.isIncludeUnknown()));
+            setting.setPrompt(source.getPrompt());
+            for (ReportItem item : itemsOf(from.getId())) {
+                items.add(new String[] { item.getName(), item.getDescription() });
+            }
         }
-    }
-
-    /** 저장한 적이 없는 면접 종류의 리포트 항목 수(기본값의 항목 수). */
-    int defaultItemCount(InterviewKind kind, Track track) {
-        return AgentConfigDefaults.reportItems(track, kind.getCode()).size();
-    }
-
-    private void saveItems(Long settingId, List<AgentConfigDtos.ReportItemDto> items) {
-        int sortNo = 0;
-        for (AgentConfigDtos.ReportItemDto dto : items) {
+        setting.stamp(who, now);
+        repository.save(setting);
+        int sortOrder = 0;
+        for (String[] source : items) {
             ReportItem item = new ReportItem();
-            item.setReportSettingId(settingId);
-            item.setName(dto.getName());
-            item.setDescription(emptyToNull(dto.getDescription()));
-            item.setSortNo(++sortNo);
+            item.setAgentId(to.getId());
+            item.setSortOrder(++sortOrder);
+            item.setName(source[0]);
+            item.setDescription(emptyToNull(source[1]));
+            item.stamp(who, now);
             itemRepository.save(item);
         }
     }
 
-    private AgentConfigDtos.ReportDto effective(InterviewKind kind, Track track) {
-        ReportSetting setting = repository.findByInterviewKindId(kind.getId()).orElse(null);
-        if (setting == null) {
-            AgentConfigDtos.ReportDefaultDto d = defaults(kind, track);
-            return new AgentConfigDtos.ReportDto(d.getItems(), d.getInclude(), d.getPrompt(), null, null);
+    /** 에이전트를 지울 때 그 줄과 항목을 지움 표시한다. */
+    @Transactional
+    public void removeAllOf(String agentId, String who, LocalDateTime now) {
+        for (ReportItem item : itemsOf(agentId)) {
+            item.remove(who, now);
         }
-        List<AgentConfigDtos.ReportItemDto> items = new ArrayList<AgentConfigDtos.ReportItemDto>();
-        for (ReportItem item : itemRepository.findByReportSettingIdOrderBySortNoAscIdAsc(setting.getId())) {
-            items.add(new AgentConfigDtos.ReportItemDto(item.getName(), nullToEmpty(item.getDescription())));
-        }
-        return new AgentConfigDtos.ReportDto(items, new AgentConfigDtos.Include(setting.isIncludeGood(), setting.isIncludeBad(),
-                setting.isIncludeQuote(), setting.isIncludeUnknown()), nullToEmpty(setting.getPrompt()),
-                Times.toOffset(setting.getUpdatedAt()), setting.getUpdatedBy());
+        setting(agentId).remove(who, now);
     }
 
-    private static AgentConfigDtos.ReportDefaultDto defaults(InterviewKind kind, Track track) {
-        List<AgentConfigDtos.ReportItemDto> items = new ArrayList<AgentConfigDtos.ReportItemDto>();
-        for (String[] item : AgentConfigDefaults.reportItems(track, kind.getCode())) {
-            items.add(new AgentConfigDtos.ReportItemDto(item[0], item[1]));
+    private List<ReportItem> itemsOf(String agentId) {
+        return itemRepository.findByAgentIdAndDeletedFalseOrderBySortOrderAscIdAsc(agentId);
+    }
+
+    private ReportSetting setting(String agentId) {
+        ReportSetting setting = repository.findById(agentId).orElse(null);
+        if (setting == null) {
+            throw new IllegalStateException("에이전트 " + agentId + " 의 리포트 작성 줄이 없습니다.");
         }
-        return new AgentConfigDtos.ReportDefaultDto(items,
-                new AgentConfigDtos.Include(AgentConfigDefaults.REPORT_INCLUDE_GOOD, AgentConfigDefaults.REPORT_INCLUDE_BAD,
-                        AgentConfigDefaults.REPORT_INCLUDE_QUOTE, AgentConfigDefaults.REPORT_INCLUDE_UNKNOWN),
-                AgentConfigDefaults.REPORT_PROMPT);
+        return setting;
+    }
+
+    /** 사람이 저장한 적 없는 줄(수정아이디 SYSTEM)은 updatedAt · updatedBy 가 null 이다. */
+    private AgentConfigDtos.ReportDto dto(ReportSetting setting, List<ReportItem> rows) {
+        List<AgentConfigDtos.ReportItemDto> items = new ArrayList<AgentConfigDtos.ReportItemDto>();
+        for (ReportItem item : rows) {
+            items.add(new AgentConfigDtos.ReportItemDto(item.getId(), item.getName(), nullToEmpty(item.getDescription())));
+        }
+        return new AgentConfigDtos.ReportDto(items,
+                new AgentConfigDtos.Include(setting.isIncludeGood(), setting.isIncludeBad(), setting.isIncludeQuote(),
+                        setting.isIncludeUnknown()),
+                nullToEmpty(setting.getPrompt()), setting.isUntouched() ? null : Times.toOffset(setting.getUpdatedAt()),
+                agents.names().of(setting.getUpdatedBy()));
     }
 }

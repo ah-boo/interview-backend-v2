@@ -17,7 +17,7 @@ public interface QuestionBankRepository
     List<QuestionBankItem> findByJobCodeAndText(String jobCode, String text);
 
     /** 그 에이전트(면접 종류)에 달린 질문 수. */
-    long countByAgentId(Long agentId);
+    long countByAgentId(String agentId);
 
     /** 에이전트마다 달린 질문 수: [에이전트 id, 질문 수] 가 에이전트마다 한 행. 질문이 없는 에이전트는 행이 없다. */
     @Query("select b.agentId, count(b) from QuestionBankItem b where b.agentId is not null group by b.agentId")

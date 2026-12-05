@@ -43,8 +43,8 @@ public class QuestionBankItem {
     private InterviewType interviewType;
 
     /** 이 질문을 쓰는 에이전트(agentconfig 의 면접 종류 id). 에이전트를 정하지 않은 질문은 null. */
-    @Column(name = "INTERVIEW_KIND_ID")
-    private Long agentId;
+    @Column(name = "INTERVIEW_KIND_ID", length = 20)
+    private String agentId;
 
     @Column(name = "CATEGORY", length = 100)
     private String category;

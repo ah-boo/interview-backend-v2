@@ -7,5 +7,5 @@ package com.interview.questionbank;
 public interface BankAgentSource {
 
     /** 그 id 의 에이전트. 없으면 null. */
-    BankAgent find(Long agentId);
+    BankAgent find(String agentId);
 }

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 서버가 뜰 때 "배지 색" 코드 그룹이 없으면 넣는다(모든 프로파일). 페르소나 견본(PersonaInitializer)보다 먼저 돈다.
+ * 서버가 뜰 때 "배지 색" · "유형" 코드 그룹이 없으면 넣는다(모든 프로파일). 페르소나 견본(PersonaInitializer)과 에이전트(AgentConfigInitializer)보다 먼저 돈다.
  * 서버 여러 대가 동시에 뜨면 둘 다 넣으려 할 수 있다. 그때는 기본 키에 걸린 쪽이 넣지 않고 넘어간다.
  */
 @Component
@@ -27,10 +27,10 @@ public class CodeInitializer implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         try {
             if (codeService.insertDefaultsIfMissing()) {
-                log.info("코드 그룹 '배지 색'과 색 열 가지를 넣었습니다.");
+                log.info("처음 코드 그룹(배지 색 · 유형)을 넣었습니다.");
             }
         } catch (DataIntegrityViolationException e) {
-            log.info("코드 그룹 '배지 색'은 다른 서버가 이미 넣었습니다.");
+            log.info("처음 코드 그룹은 다른 서버가 이미 넣었습니다.");
         }
     }
 }

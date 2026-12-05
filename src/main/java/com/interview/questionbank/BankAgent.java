@@ -6,13 +6,13 @@ import lombok.Getter;
 @Getter
 public class BankAgent {
 
-    private final Long id;
+    private final String id;
     /** 면접 종류 코드. */
     private final String code;
     /** 사용 여부와 면접 AI 사용 여부가 모두 켜져 있는가. */
     private final boolean usable;
 
-    public BankAgent(Long id, String code, boolean usable) {
+    public BankAgent(String id, String code, boolean usable) {
         this.id = id;
         this.code = code;
         this.usable = usable;

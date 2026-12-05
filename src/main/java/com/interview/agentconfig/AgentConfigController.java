@@ -33,6 +33,7 @@ public class AgentConfigController {
     private final QuestionPrepService prepService;
     private final FollowUpSettingService followUpService;
     private final ReportSettingService reportService;
+    private final RuleTestService ruleTestService;
 
     @GetMapping
     public ListResponse<AgentConfigDtos.AgentDto> list() {
@@ -40,7 +41,7 @@ public class AgentConfigController {
     }
 
     @GetMapping("/{id}")
-    public AgentConfigDtos.AgentDto get(@PathVariable Long id) {
+    public AgentConfigDtos.AgentDto get(@PathVariable String id) {
         return agentConfigService.get(id);
     }
 
@@ -50,96 +51,121 @@ public class AgentConfigController {
     }
 
     @PatchMapping("/{id}")
-    public AgentConfigDtos.AgentDto patch(@PathVariable Long id, @RequestBody(required = false) JsonNode body,
+    public AgentConfigDtos.AgentDto patch(@PathVariable String id, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
         return agentConfigService.patch(id, body, user);
     }
 
     @DeleteMapping("/{id}")
-    public AgentConfigDtos.Ok delete(@PathVariable Long id) {
-        agentConfigService.delete(id);
+    public AgentConfigDtos.Ok delete(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        agentConfigService.delete(id, user);
         return new AgentConfigDtos.Ok();
     }
 
     // ---- 질문 준비 ----
 
     @GetMapping("/{id}/question-types")
-    public AgentConfigDtos.PrepDto questionTypes(@PathVariable Long id) {
+    public AgentConfigDtos.PrepDto questionTypes(@PathVariable String id) {
         return prepService.get(id);
     }
 
     @PutMapping("/{id}/question-ban")
-    public AgentConfigDtos.PrepDto saveQuestionBan(@PathVariable Long id, @RequestBody(required = false) JsonNode body,
+    public AgentConfigDtos.PrepDto saveQuestionBan(@PathVariable String id, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
         return prepService.saveBan(id, body, user);
     }
 
     @PutMapping("/{id}/question-setting")
-    public AgentConfigDtos.PrepDto saveQuestionSetting(@PathVariable Long id, @RequestBody(required = false) JsonNode body,
+    public AgentConfigDtos.PrepDto saveQuestionSetting(@PathVariable String id, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
         return prepService.saveSetting(id, body, user);
     }
 
     @PostMapping("/{id}/question-types")
-    public AgentConfigDtos.QuestionTypeDto addQuestionType(@PathVariable Long id, @RequestBody(required = false) JsonNode body,
+    public AgentConfigDtos.QuestionTypeDto addQuestionType(@PathVariable String id, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
         return prepService.addType(id, body, user);
     }
 
     @PostMapping("/{id}/question-types/order")
-    public AgentConfigDtos.PrepDto orderQuestionTypes(@PathVariable Long id, @RequestBody(required = false) JsonNode body) {
-        return prepService.order(id, body);
+    public AgentConfigDtos.PrepDto orderQuestionTypes(@PathVariable String id, @RequestBody(required = false) JsonNode body,
+            @AuthenticationPrincipal CurrentUser user) {
+        return prepService.order(id, body, user);
+    }
+
+    /** 대상 조건에서 고를 수 있는 지원자 정보와 항목. */
+    @GetMapping("/{id}/applicant-sources")
+    public ListResponse<AgentConfigDtos.ApplicantSourceDto> applicantSources(@PathVariable String id) {
+        return ListResponse.of(ruleTestService.sources(id));
+    }
+
+    /** 저장하기 전의 대상 조건 글을 실제 지원자 몇 명으로 판단해 본다. */
+    @PostMapping("/{id}/question-types/test")
+    public AgentConfigDtos.RuleTestDto testQuestionRule(@PathVariable String id, @RequestBody(required = false) JsonNode body) {
+        return ruleTestService.test(id, body);
+    }
+
+    @GetMapping("/{id}/question-types/importable")
+    public AgentConfigDtos.ImportableDto importableQuestionTypes(@PathVariable String id) {
+        return prepService.importable(id);
+    }
+
+    @PostMapping("/{id}/question-types/import")
+    public AgentConfigDtos.ImportDto importQuestionTypes(@PathVariable String id, @RequestBody(required = false) JsonNode body,
+            @AuthenticationPrincipal CurrentUser user) {
+        return prepService.importTypes(id, body, user);
     }
 
     @PutMapping("/{id}/question-types/{questionTypeId}")
-    public AgentConfigDtos.QuestionTypeDto saveQuestionType(@PathVariable Long id, @PathVariable Long questionTypeId,
+    public AgentConfigDtos.QuestionTypeDto saveQuestionType(@PathVariable String id, @PathVariable String questionTypeId,
             @RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
         return prepService.updateType(id, questionTypeId, body, user);
     }
 
     @DeleteMapping("/{id}/question-types/{questionTypeId}")
-    public ResponseEntity<Void> deleteQuestionType(@PathVariable Long id, @PathVariable Long questionTypeId) {
-        prepService.deleteType(id, questionTypeId);
+    public ResponseEntity<Void> deleteQuestionType(@PathVariable String id, @PathVariable String questionTypeId,
+            @AuthenticationPrincipal CurrentUser user) {
+        prepService.deleteType(id, questionTypeId, user);
         return ResponseEntity.noContent().build();
     }
 
     // ---- 꼬리 질문 추천 ----
 
     @GetMapping("/{id}/follow-up")
-    public AgentConfigDtos.FollowUpDto followUp(@PathVariable Long id) {
+    public AgentConfigDtos.FollowUpDto followUp(@PathVariable String id) {
         return followUpService.get(id);
     }
 
     @GetMapping("/{id}/follow-up/default")
-    public AgentConfigDtos.FollowUpDefaultDto followUpDefault(@PathVariable Long id) {
+    public AgentConfigDtos.FollowUpDefaultDto followUpDefault(@PathVariable String id) {
         return followUpService.defaults(id);
     }
 
     @PutMapping("/{id}/follow-up")
-    public AgentConfigDtos.FollowUpDto saveFollowUp(@PathVariable Long id, @RequestBody(required = false) JsonNode body,
+    public AgentConfigDtos.FollowUpDto saveFollowUp(@PathVariable String id, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
         return followUpService.save(id, body, user);
     }
 
     @PostMapping("/{id}/follow-up/test")
-    public ListResponse<String> testFollowUp(@PathVariable Long id, @RequestBody(required = false) JsonNode body) {
+    public ListResponse<String> testFollowUp(@PathVariable String id, @RequestBody(required = false) JsonNode body) {
         return ListResponse.of(followUpService.test(id, body));
     }
 
     // ---- 리포트 작성 ----
 
     @GetMapping("/{id}/report")
-    public AgentConfigDtos.ReportDto report(@PathVariable Long id) {
+    public AgentConfigDtos.ReportDto report(@PathVariable String id) {
         return reportService.get(id);
     }
 
     @GetMapping("/{id}/report/default")
-    public AgentConfigDtos.ReportDefaultDto reportDefault(@PathVariable Long id) {
+    public AgentConfigDtos.ReportDefaultDto reportDefault(@PathVariable String id) {
         return reportService.defaults(id);
     }
 
     @PutMapping("/{id}/report")
-    public AgentConfigDtos.ReportDto saveReport(@PathVariable Long id, @RequestBody(required = false) JsonNode body,
+    public AgentConfigDtos.ReportDto saveReport(@PathVariable String id, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
         return reportService.save(id, body, user);
     }

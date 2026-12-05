@@ -1,10 +1,10 @@
 package com.interview.agentconfig;
 
-import java.util.Optional;
+import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface FollowUpSettingRepository extends JpaRepository<FollowUpSetting, Long> {
+public interface FollowUpSettingRepository extends JpaRepository<FollowUpSetting, String> {
 
-    Optional<FollowUpSetting> findByInterviewKindId(Long interviewKindId);
+    List<FollowUpSetting> findByDeletedFalse();
 }

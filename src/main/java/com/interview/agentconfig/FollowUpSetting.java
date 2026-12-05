@@ -1,59 +1,52 @@
 package com.interview.agentconfig;
 
-import java.time.LocalDateTime;
-
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.Entity;
-import javax.persistence.GeneratedValue;
-import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.Lob;
-import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
-import javax.persistence.UniqueConstraint;
+
+import com.interview.common.YnConverter;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** 면접 종류 하나의 꼬리 질문 추천 설정(면접 종류 1 : 1). 줄이 없으면 저장한 적이 없는 것이고 기본값을 쓴다. */
+/**
+ * 꼬리 질문 추천 설정(에이전트 1 : 1). 새 DB 구상의 표 `follow_up_setting`(`agent-db.md` 3.4). 기본 키가 에이전트 ID 다.
+ * 면접 AI 를 쓰지 않는 에이전트도 줄을 가진다. 서버가 기본값으로 채운 줄(수정아이디 SYSTEM)은 "저장한 적 없음"이다.
+ */
 @Entity
-@Table(name = "IV_FOLLOW_UP_SETTING", uniqueConstraints = @UniqueConstraint(name = "UK_IV_FUSETTING_KIND", columnNames = "INTERVIEW_KIND_ID"))
+@Table(name = "follow_up_setting")
 @Getter
 @Setter
 @NoArgsConstructor
-public class FollowUpSetting {
+public class FollowUpSetting extends AuditedRow {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "ivFollowUpSettingSeq")
-    @SequenceGenerator(name = "ivFollowUpSettingSeq", sequenceName = "IV_FOLLOW_UP_SETTING_SEQ", allocationSize = 1)
-    @Column(name = "ID")
-    private Long id;
-
-    @Column(name = "INTERVIEW_KIND_ID", nullable = false)
-    private Long interviewKindId;
+    @Column(name = "agent_id", length = 20)
+    private String agentId;
 
     /** AI 에게 주는 지침. */
     @Lob
-    @Column(name = "PROMPT_TEXT")
+    @Column(name = "generation_guide", nullable = false)
     private String prompt;
 
-    /** 한 번에 추천할 꼬리 질문 수. */
-    @Column(name = "RECOMMEND_COUNT", nullable = false)
+    /** 한 번에 추천할 꼬리 질문 수(1~3). */
+    @Column(name = "recommendation_count", nullable = false)
     private int count;
 
-    /** 면접에 고른 페르소나의 말투를 꼬리 질문에도 따르는가. */
-    @Column(name = "IS_PERSONA_TONE", nullable = false)
-    private boolean usePersonaTone;
+    /** 면접위원이 고른 페르소나를 꼬리 질문에도 따르는가. */
+    @Convert(converter = YnConverter.class)
+    @Column(name = "use_persona_tone", nullable = false, length = 1)
+    private Boolean usePersonaTone = Boolean.TRUE;
 
-    /** 금지 질문(면접 중 실시간 꼬리 질문에만 적용). */
-    @Lob
-    @Column(name = "BAN_TEXT")
+    /** 금지 질문(면접 중 실시간 꼬리 질문에만 쓴다). */
+    @Column(name = "banned_question", length = 1000)
     private String ban;
 
-    @Column(name = "UPDATED_AT")
-    private LocalDateTime updatedAt;
-
-    @Column(name = "UPDATED_BY", length = 100)
-    private String updatedBy;
+    public boolean isUsePersonaTone() {
+        return Boolean.TRUE.equals(usePersonaTone);
+    }
 }

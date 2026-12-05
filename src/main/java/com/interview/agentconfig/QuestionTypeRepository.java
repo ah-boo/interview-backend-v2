@@ -4,11 +4,11 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface QuestionTypeRepository extends JpaRepository<QuestionType, Long> {
+public interface QuestionTypeRepository extends JpaRepository<QuestionType, String> {
 
-    /** 한 면접 종류의 질문 유형, 우선순위 순. */
-    List<QuestionType> findByInterviewKindIdOrderByPriorityAscIdAsc(Long interviewKindId);
+    /** 한 에이전트의 질문 유형, 우선순위 순. */
+    List<QuestionType> findByAgentIdAndDeletedFalseOrderByPriorityAscIdAsc(String agentId);
 
     /** 모든 질문 유형, 우선순위 순(에이전트 목록에 붙일 때). */
-    List<QuestionType> findAllByOrderByPriorityAscIdAsc();
+    List<QuestionType> findByDeletedFalseOrderByPriorityAscIdAsc();
 }

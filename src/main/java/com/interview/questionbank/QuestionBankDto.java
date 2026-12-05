@@ -23,7 +23,7 @@ public class QuestionBankDto {
     private InterviewType interviewType;
 
     /** 이 질문을 쓰는 에이전트(면접 종류)의 id. 없으면 null. */
-    private Long agentId;
+    private String agentId;
 
     @Size(max = 100)
     private String category;

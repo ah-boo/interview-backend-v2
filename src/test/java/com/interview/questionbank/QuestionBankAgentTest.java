@@ -25,7 +25,7 @@ class QuestionBankAgentTest extends ApiTestSupport {
 
     private String admin;
     private final List<Long> createdItems = new ArrayList<Long>();
-    private final List<Long> createdKinds = new ArrayList<Long>();
+    private final List<String> createdKinds = new ArrayList<String>();
 
     @BeforeEach
     void setUp() throws Exception {
@@ -38,7 +38,7 @@ class QuestionBankAgentTest extends ApiTestSupport {
         for (Long id : createdItems) {
             api(HttpMethod.DELETE, admin, BANK + "/" + id, null);
         }
-        for (Long id : createdKinds) {
+        for (String id : createdKinds) {
             api(HttpMethod.DELETE, admin, AGENTS + "/" + id, null);
         }
         createdItems.clear();
@@ -48,11 +48,10 @@ class QuestionBankAgentTest extends ApiTestSupport {
     @Test
     void addWithAgentFillsInterviewTypeFromTheAgent() throws Exception {
         // 처음 넣은 경력 · 기업경력 · 직무 면접(코드 JOB, 사용 Y, 면접 AI Y): interviewType 은 그 코드.
-        long seededJob = seededId("EXPERIENCED", "CAREER", "JOB");
-        JsonNode added = add("{\"jobCode\":\" SW \",\"category\":\" CS기초 \",\"agentId\":" + seededJob
-                + ",\"interviewType\":\"PERSONALITY\",\"text\":\"  에이전트에 단 질문 하나  \"}").expect(200).json;
+        String seededJob = seededId("EXPERIENCED", "CAREER", "JOB");
+        JsonNode added = add("{\"jobCode\":\" SW \",\"category\":\" CS기초 \",\"agentId\":\"" + seededJob + "\",\"interviewType\":\"PERSONALITY\",\"text\":\"  에이전트에 단 질문 하나  \"}").expect(200).json;
         remember(added);
-        assertThat(added.get("agentId").asLong()).isEqualTo(seededJob);
+        assertThat(added.get("agentId").asText()).isEqualTo(seededJob);
         // 보낸 interviewType 이 아니라 에이전트의 면접 종류 코드로 채운다.
         assertThat(added.get("interviewType").asText()).isEqualTo("JOB");
         assertThat(added.get("jobCode").asText()).isEqualTo("SW");
@@ -60,10 +59,10 @@ class QuestionBankAgentTest extends ApiTestSupport {
         assertThat(added.get("text").asText()).isEqualTo("에이전트에 단 질문 하나");
 
         // 코드가 JOB · PERSONALITY 가 아닌 면접 종류: interviewType 은 null.
-        long custom = newUsableKind("은행검증 면접", "T_BANK1");
-        JsonNode other = add("{\"agentId\":" + custom + ",\"text\":\"다른 면접 종류에 단 질문\"}").expect(200).json;
+        String custom = newUsableKind("은행검증 면접", "T_BANK1");
+        JsonNode other = add("{\"agentId\":\"" + custom + "\",\"text\":\"다른 면접 종류에 단 질문\"}").expect(200).json;
         remember(other);
-        assertThat(other.get("agentId").asLong()).isEqualTo(custom);
+        assertThat(other.get("agentId").asText()).isEqualTo(custom);
         assertThat(other.get("interviewType").isNull()).isTrue();
         assertThat(other.get("jobCode").isNull()).isTrue();
     }
@@ -71,20 +70,20 @@ class QuestionBankAgentTest extends ApiTestSupport {
     @Test
     void addWithAgentChecksAgentThenText() throws Exception {
         // 없는 에이전트: 글이 비어 있어도 에이전트 오류가 먼저다.
-        assertError(add("{\"agentId\":999999999,\"text\":\"\"}"), "BANK_AGENT", "에이전트를 골라 주세요.");
+        assertError(add("{\"agentId\":\"AGT1999010100000001\",\"text\":\"\"}"), "BANK_AGENT", "에이전트를 골라 주세요.");
 
         // 사용 여부가 꺼진 에이전트(새 면접 종류는 사용 여부 N 으로 시작한다).
-        long off = newKind("꺼진 은행검증 면접", "T_BANK2", true);
-        assertError(add("{\"agentId\":" + off + ",\"text\":\"질문\"}"), "BANK_AGENT_OFF", "면접 AI를 쓰는 에이전트만 고를 수 있습니다.");
+        String off = newKind("꺼진 은행검증 면접", "T_BANK2", true);
+        assertError(add("{\"agentId\":\"" + off + "\",\"text\":\"질문\"}"), "BANK_AGENT_OFF", "면접 AI를 쓰는 에이전트만 고를 수 있습니다.");
 
         // 면접 AI 사용 여부가 꺼진 에이전트(처음 넣은 신입 면접 종류는 면접 AI N).
-        long noLive = seededId("NEW_GRAD", "OPEN", "JOB");
-        assertError(add("{\"agentId\":" + noLive + ",\"text\":\"질문\"}"), "BANK_AGENT_OFF", "면접 AI를 쓰는 에이전트만 고를 수 있습니다.");
+        String noLive = seededId("NEW_GRAD", "OPEN", "JOB");
+        assertError(add("{\"agentId\":\"" + noLive + "\",\"text\":\"질문\"}"), "BANK_AGENT_OFF", "면접 AI를 쓰는 에이전트만 고를 수 있습니다.");
 
         // 글이 빈 질문.
-        long usable = newUsableKind("글검증 면접", "T_BANK3");
-        assertError(add("{\"agentId\":" + usable + ",\"text\":\"   \"}"), "BANK_TEXT", "질문을 적어 주세요.");
-        assertError(add("{\"agentId\":" + usable + "}"), "BANK_TEXT", "질문을 적어 주세요.");
+        String usable = newUsableKind("글검증 면접", "T_BANK3");
+        assertError(add("{\"agentId\":\"" + usable + "\",\"text\":\"   \"}"), "BANK_TEXT", "질문을 적어 주세요.");
+        assertError(add("{\"agentId\":\"" + usable + "\"}"), "BANK_TEXT", "질문을 적어 주세요.");
 
         // 막힌 요청은 아무것도 넣지 않았다.
         assertThat(apiGet(admin, BANK + "?agentId=" + usable).expect(200).json.get("items")).isEmpty();
@@ -112,11 +111,11 @@ class QuestionBankAgentTest extends ApiTestSupport {
 
     @Test
     void searchFiltersByAgent() throws Exception {
-        long first = newUsableKind("거르기검증 면접 가", "T_BANK4");
-        long second = newUsableKind("거르기검증 면접 나", "T_BANK5");
-        long a1 = remember(add("{\"jobCode\":\"SW\",\"agentId\":" + first + ",\"text\":\"거르기검증 사과 질문\"}").expect(200).json);
-        long a2 = remember(add("{\"jobCode\":\"HW\",\"agentId\":" + first + ",\"text\":\"거르기검증 배 질문\"}").expect(200).json);
-        long b1 = remember(add("{\"jobCode\":\"SW\",\"agentId\":" + second + ",\"text\":\"거르기검증 사과 질문 둘\"}").expect(200).json);
+        String first = newUsableKind("거르기검증 면접 가", "T_BANK4");
+        String second = newUsableKind("거르기검증 면접 나", "T_BANK5");
+        long a1 = remember(add("{\"jobCode\":\"SW\",\"agentId\":\"" + first + "\",\"text\":\"거르기검증 사과 질문\"}").expect(200).json);
+        long a2 = remember(add("{\"jobCode\":\"HW\",\"agentId\":\"" + first + "\",\"text\":\"거르기검증 배 질문\"}").expect(200).json);
+        long b1 = remember(add("{\"jobCode\":\"SW\",\"agentId\":\"" + second + "\",\"text\":\"거르기검증 사과 질문 둘\"}").expect(200).json);
 
         assertThat(ids(apiGet(admin, BANK + "?agentId=" + first).expect(200).json)).containsExactly(a1, a2);
         assertThat(ids(apiGet(admin, BANK + "?agentId=" + second).expect(200).json)).containsExactly(b1);
@@ -131,13 +130,13 @@ class QuestionBankAgentTest extends ApiTestSupport {
 
     @Test
     void agentWithBankQuestionsCannotBeDeletedOrRecoded() throws Exception {
-        long kind = newUsableKind("쓰임검증 면접", "T_BANK6");
+        String kind = newUsableKind("쓰임검증 면접", "T_BANK6");
         JsonNode before = apiGet(admin, AGENTS + "/" + kind).expect(200).json.get("use");
         assertThat(before.get("bank").asInt()).isZero();
         assertThat(before.get("any").asBoolean()).isFalse();
 
-        long q1 = remember(add("{\"agentId\":" + kind + ",\"text\":\"쓰임검증 질문 하나\"}").expect(200).json);
-        long q2 = remember(add("{\"agentId\":" + kind + ",\"text\":\"쓰임검증 질문 둘\"}").expect(200).json);
+        long q1 = remember(add("{\"agentId\":\"" + kind + "\",\"text\":\"쓰임검증 질문 하나\"}").expect(200).json);
+        long q2 = remember(add("{\"agentId\":\"" + kind + "\",\"text\":\"쓰임검증 질문 둘\"}").expect(200).json);
 
         // 하나를 읽을 때도, 목록에서도 질문 수를 센다.
         JsonNode use = apiGet(admin, AGENTS + "/" + kind).expect(200).json.get("use");
@@ -146,7 +145,7 @@ class QuestionBankAgentTest extends ApiTestSupport {
         assertThat(use.get("interviews").asInt()).isZero();
         assertThat(use.get("any").asBoolean()).isTrue();
         for (JsonNode a : apiGet(admin, AGENTS).expect(200).json.get("items")) {
-            assertThat(a.get("use").get("bank").asInt()).isEqualTo(a.get("id").asLong() == kind ? 2 : 0);
+            assertThat(a.get("use").get("bank").asInt()).isEqualTo(kind.equals(a.get("id").asText()) ? 2 : 0);
         }
 
         // 지우기 · 코드 바꾸기는 409 AGENT_IN_USE. 이름과 스위치는 바꿀 수 있다.
@@ -196,26 +195,26 @@ class QuestionBankAgentTest extends ApiTestSupport {
     }
 
     /** 경력 · 기업경력+박사 유형에 면접 종류를 새로 만든다(사용 여부 N 으로 시작한다). */
-    private long newKind(String name, String code, boolean liveEnabled) throws Exception {
-        long id = api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER_PHD\",\"name\":\"" + name
-                + "\",\"code\":\"" + code + "\",\"liveEnabled\":" + liveEnabled + "}").expect(200).json.get("id").asLong();
-        createdKinds.add(Long.valueOf(id));
+    private String newKind(String name, String code, boolean liveEnabled) throws Exception {
+        String id = api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER_PHD\",\"name\":\"" + name
+                + "\",\"code\":\"" + code + "\",\"liveEnabled\":" + liveEnabled + "}").expect(200).json.get("id").asText();
+        createdKinds.add(id);
         return id;
     }
 
     /** 사용 여부와 면접 AI 사용 여부가 모두 켜진 새 면접 종류. */
-    private long newUsableKind(String name, String code) throws Exception {
-        long id = newKind(name, code, true);
+    private String newUsableKind(String name, String code) throws Exception {
+        String id = newKind(name, code, true);
         api(HttpMethod.PATCH, admin, AGENTS + "/" + id, "{\"enabled\":true}").expect(200);
         return id;
     }
 
     /** 처음 넣은 열네 개 가운데 하나의 ID. */
-    private long seededId(String track, String applicantType, String interviewType) throws Exception {
+    private String seededId(String track, String applicantType, String interviewType) throws Exception {
         for (JsonNode a : apiGet(admin, AGENTS).expect(200).json.get("items")) {
             if (track.equals(a.get("track").asText()) && applicantType.equals(a.get("applicantType").asText())
                     && interviewType.equals(a.get("interviewType").asText())) {
-                return a.get("id").asLong();
+                return a.get("id").asText();
             }
         }
         throw new AssertionError("처음 넣은 면접 종류가 없습니다: " + track + " " + applicantType + " " + interviewType);

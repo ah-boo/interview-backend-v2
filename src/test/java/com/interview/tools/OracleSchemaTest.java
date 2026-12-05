@@ -32,7 +32,8 @@ class OracleSchemaTest {
      * 새 DB 설계(`docs/db-v2/`)로 옮긴 표. 이 표와 그 칸 · 제약 · 시퀀스는 새 설계의 이름 규칙을 따른다:
      * IV_ 접두사 없음, 이름 128자까지(Oracle 12.2 부터). 표를 옮길 때마다 여기에 더한다. 모두 옮기면 위 규칙을 새 규칙으로 바꾼다.
      */
-    private static final Set<String> NEW_DESIGN_TABLES = new HashSet<String>(Arrays.asList("PERSONA", "COMMON_CODE_GROUP", "COMMON_CODE"));
+    private static final Set<String> NEW_DESIGN_TABLES = new HashSet<String>(Arrays.asList("PERSONA", "COMMON_CODE_GROUP", "COMMON_CODE",
+            "AGENT", "QUESTION_GENERATION_SETTING", "QUESTION_TYPE", "FOLLOW_UP_SETTING", "REPORT_SETTING", "REPORT_ITEM"));
     private static final int NEW_DESIGN_MAX_IDENTIFIER = 128;
 
     /** 컬럼·테이블 이름으로 쓰면 안 되는 Oracle 예약어(와 문제를 일으키는 키워드). */

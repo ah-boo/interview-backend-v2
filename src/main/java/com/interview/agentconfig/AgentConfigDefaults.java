@@ -6,7 +6,9 @@ import java.util.List;
 import com.interview.recruitment.Track;
 
 /**
- * 에이전트 관리의 정해 둔 값: 처음 넣는 유형 · 면접 종류와, 저장한 적 없는 면접 종류가 쓰는 꼬리 질문 · 리포트 기본값의 글.
+ * 에이전트 관리의 정해 둔 값: 처음 넣는 면접 종류, 새 면접 종류의 설정을 채우는 꼬리 질문 · 리포트 기본값의 글.
+ * 유형은 여기에 두지 않고 코드 그룹 `APPLICANT_TYPE` 에서 읽는다({@link Agents#types()}).
+ * 기본값은 DB 에 두지 않고 여기에 둔다(`agent-db.md` 2절 11번). 설치할 때 넣는 처음 값도 같은 값이다.
  * 글은 프런트엔드 모의 데이터(src/mocks/data.js 의 agents, followUpDefault, reportDefault)와 같다.
  */
 final class AgentConfigDefaults {
@@ -33,10 +35,16 @@ final class AgentConfigDefaults {
         return track == Track.EXPERIENCED ? FOLLOW_UP_BAN_EXPERIENCED : "";
     }
 
-    /** 리포트 항목의 기본값: { 이름, 기준 }. 직무 면접 / 경력의 그 밖 / 신입의 그 밖. */
+    /**
+     * 리포트 항목의 기본값: { 이름, 기준 }. 경력의 직무 면접 / 신입의 직무 면접 / 경력의 그 밖 / 신입의 그 밖.
+     * 경력 직무 면접은 글로벌인재포털의 평가 항목이다(목업 2026-12-03 결정. 경력 면접위원이 면접 후에 이 항목마다 평가를 적는다).
+     */
     static List<String[]> reportItems(Track track, String kindCode) {
         List<String[]> items = new ArrayList<String[]>();
-        if (KIND_JOB.equals(kindCode)) {
+        if (KIND_JOB.equals(kindCode) && track == Track.EXPERIENCED) {
+            items.add(new String[] { "Job Description", "공고의 직무 내용과 지원자의 경력 · 경험이 맞는가" });
+            items.add(new String[] { "보유역량 FIT", "업무 경험/성과, 전문지식" });
+        } else if (KIND_JOB.equals(kindCode)) {
             items.add(new String[] { "직무 역량", "직무 지식과 경험을 구체적 사례로 설명하는가" });
             items.add(new String[] { "문제 해결", "문제의 원인을 파악하고 해결한 과정이 논리적인가" });
             items.add(new String[] { "협업과 소통", "함께 일하는 상황에서 본인의 역할과 행동이 드러나는가" });
@@ -52,46 +60,29 @@ final class AgentConfigDefaults {
         return items;
     }
 
-    /** 처음 넣는 유형 일곱 가지. 이 순서로 넣는다. */
-    static List<RecruitType> recruitTypes() {
-        List<RecruitType> list = new ArrayList<RecruitType>();
-        list.add(type(Track.NEW_GRAD, "OPEN", "공채", 1));
-        list.add(type(Track.NEW_GRAD, "INTERN", "인턴", 2));
-        list.add(type(Track.NEW_GRAD, "SCHOLARSHIP", "장학생", 3));
-        list.add(type(Track.EXPERIENCED, "PHD", "신입박사", 1));
-        list.add(type(Track.EXPERIENCED, "CAREER", "기업경력", 2));
-        list.add(type(Track.EXPERIENCED, "CAREER_PHD", "기업경력+박사", 3));
-        list.add(type(Track.EXPERIENCED, "CAREER_MASTER", "기업경력+석사", 4));
+    /** 처음 넣는 에이전트: 유형마다 인성 면접 · 직무 면접(유형 일곱이면 열넷). 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y. */
+    static List<Agent> agents(Agents.Types types) {
+        List<Agent> list = new ArrayList<Agent>();
+        for (String typeCode : types.codes()) {
+            Track track = types.trackOf(typeCode);
+            if (track != null) {
+                list.add(agent(track, typeCode, KIND_PERSONALITY, "인성 면접", 1));
+                list.add(agent(track, typeCode, KIND_JOB, "직무 면접", 2));
+            }
+        }
         return list;
     }
 
-    /** 유형마다 처음 넣는 면접 종류 둘: 인성 면접, 직무 면접. 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y. */
-    static List<InterviewKind> interviewKinds(RecruitType type) {
-        List<InterviewKind> list = new ArrayList<InterviewKind>();
-        list.add(kind(type, KIND_PERSONALITY, "인성 면접", 1));
-        list.add(kind(type, KIND_JOB, "직무 면접", 2));
-        return list;
-    }
-
-    private static RecruitType type(Track track, String code, String name, int sortNo) {
-        RecruitType t = new RecruitType();
-        t.setTrack(track);
-        t.setCode(code);
-        t.setName(name);
-        t.setSortNo(sortNo);
-        t.setEnabled(true);
-        return t;
-    }
-
-    private static InterviewKind kind(RecruitType type, String code, String name, int sortNo) {
-        InterviewKind k = new InterviewKind();
-        k.setRecruitTypeId(type.getId());
-        k.setCode(code);
-        k.setName(name);
-        k.setSortNo(sortNo);
-        k.setLiveEnabled(type.getTrack() == Track.EXPERIENCED);
-        k.setEnabled(true);
-        k.setEverUsed(true);
-        return k;
+    private static Agent agent(Track track, String typeCode, String code, String name, int sortOrder) {
+        Agent a = new Agent();
+        a.setTrack(track);
+        a.setApplicantType(typeCode);
+        a.setCode(code);
+        a.setName(name);
+        a.setSortOrder(sortOrder);
+        a.setLiveEnabled(Boolean.valueOf(track == Track.EXPERIENCED));
+        a.setEnabled(Boolean.TRUE);
+        a.setEverUsed(Boolean.TRUE);
+        return a;
     }
 }

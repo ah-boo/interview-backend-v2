@@ -25,6 +25,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.FollowUpTestDtos;
+import com.interview.agent.dto.RuleTestDtos;
 import com.interview.auth.AppSecurityProperties;
 import com.interview.internal.InternalKeyFilter;
 
@@ -48,6 +49,10 @@ public class HttpAgentClient implements AgentClient {
     /** 꼬리 질문 테스트의 제한 시간(초). 화면에서 기다리는 호출이라 짧게 둔다. 설정의 주인은 agentconfig/AgentConfigProperties 다. */
     @Value("${app.agent-config.follow-up-test-timeout-seconds:30}")
     private int followUpTestTimeoutSeconds = 30;
+
+    /** 대상 조건 테스트의 제한 시간(초). 지원자 여러 명을 한 번에 판단하므로 꼬리 질문 테스트보다 길다. */
+    @Value("${app.agent-config.rule-test-timeout-seconds:60}")
+    private int ruleTestTimeoutSeconds = 60;
 
     public HttpAgentClient(AgentProperties props, AppSecurityProperties securityProps, ObjectMapper objectMapper) {
         this.props = props;
@@ -146,6 +151,11 @@ public class HttpAgentClient implements AgentClient {
     @Override
     public FollowUpTestDtos.Response followUpTest(FollowUpTestDtos.Request request) {
         return post("/internal/v1/follow-ups/test", request, FollowUpTestDtos.Response.class, followUpTestTimeoutSeconds);
+    }
+
+    @Override
+    public RuleTestDtos.Response ruleTest(RuleTestDtos.Request request) {
+        return post("/internal/v1/question-types/rule-test", request, RuleTestDtos.Response.class, ruleTestTimeoutSeconds);
     }
 
     private <T> T post(String path, Object body, Class<T> responseType, int readTimeoutSeconds) {

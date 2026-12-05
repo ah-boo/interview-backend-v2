@@ -2,6 +2,7 @@ package com.interview.agent;
 
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.FollowUpTestDtos;
+import com.interview.agent.dto.RuleTestDtos;
 
 /**
  * Agent(별도 Python 서비스) 호출의 교체 지점. API 명세 4장.
@@ -38,4 +39,10 @@ public interface AgentClient {
      * Agent 의 POST /internal/v1/follow-ups/test. 지원자 정보는 보내지 않는다.
      */
     FollowUpTestDtos.Response followUpTest(FollowUpTestDtos.Request request);
+
+    /**
+     * 대상 조건 테스트: 저장하기 전의 대상 조건 글에 지원자 몇 명이 해당하는지 판단해 본다(에이전트 관리의 질문 유형 팝업).
+     * Agent 의 POST /internal/v1/question-types/rule-test. 이름 · 번호 · 블라인드 항목은 보내지 않는다.
+     */
+    RuleTestDtos.Response ruleTest(RuleTestDtos.Request request);
 }

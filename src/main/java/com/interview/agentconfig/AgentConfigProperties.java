@@ -29,6 +29,12 @@ public class AgentConfigProperties {
     /** 꼬리 질문 테스트(Agent 호출)의 제한 시간(초). agent.HttpAgentClient 가 읽는다. */
     private int followUpTestTimeoutSeconds = 30;
 
+    /** 대상 조건 테스트(Agent 호출)의 제한 시간(초). agent.HttpAgentClient 가 읽는다. */
+    private int ruleTestTimeoutSeconds = 60;
+
+    /** 대상 조건 테스트에서 한 번에 뽑는 지원자 수(화면이 더한 번호는 따로 더 넣는다). */
+    private int ruleTestSize = 6;
+
     @Getter
     @Setter
     public static class Range {

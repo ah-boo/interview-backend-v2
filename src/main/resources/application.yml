@@ -139,6 +139,7 @@ app:
       default-value: 2
     # 꼬리 질문 테스트(Agent 호출)의 제한 시간(초)
     follow-up-test-timeout-seconds: 30
+    rule-test-timeout-seconds: 60
 
   # 인사 정보 조회(관리자 추가 때 사번 → 이름 · 부서): fake = 지어낸 견본 네 명. 실제 연동은 아직 없다(user/HrDirectory)
   hr:

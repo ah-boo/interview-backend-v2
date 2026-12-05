@@ -1,6 +1,6 @@
 # DB 구조 그림 (ERD)
 
-> 다루는 것: 표 42개와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30). 표와 칸의 설명은 [database.md](database.md).
+> 다루는 것: 표 40개와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30). 표와 칸의 설명은 [database.md](database.md).
 >
 > **표 사이에 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계이고, DB 가 지켜 주지 않는다(코드가 지킨다).
 >
@@ -154,7 +154,7 @@ erDiagram
     IV_QUESTION |o--o{ IV_QUESTION : "PARENT_QUESTION_ID"
     IV_INTERVIEW ||--o{ IV_QUESTION_FEEDBACK : "INTERVIEW_ID"
     IV_USER_ACCOUNT ||--o{ IV_QUESTION_FEEDBACK : "USER_ID"
-    IV_INTERVIEW_KIND |o--o{ IV_QUESTION_BANK : "INTERVIEW_KIND_ID"
+    agent |o--o{ IV_QUESTION_BANK : "INTERVIEW_KIND_ID"
     IV_INTERVIEW ||--o{ IV_MY_QSET : "INTERVIEW_ID"
     persona |o--o{ IV_MY_QSET : "PERSONA_ID"
     IV_USER_ACCOUNT ||--o{ IV_MY_QSET : "USER_ID"
@@ -233,9 +233,8 @@ erDiagram
     persona {
         string persona_id PK
     }
-    IV_INTERVIEW_KIND {
-        number ID PK
-        number RECRUIT_TYPE_ID FK
+    agent {
+        string agent_id PK
     }
 ```
 
@@ -407,100 +406,107 @@ erDiagram
 
 ## 6. 에이전트 관리
 
-유형 → 면접 종류(에이전트) → 질문 유형 · 질문 생성 설정 · 꼬리 질문 설정 · 리포트 설정.
+에이전트(구분 × 지원자 유형 × 면접 종류) → 질문 생성 설정 · 질문 유형 · 꼬리 질문 추천 설정 · 리포트 작성 설정 · 리포트 항목.
+새 구상(`docs/db-v2/20261204/agent-db.md`)을 따르는 표 여섯이다(2026-12-05): 이름이 소문자이고 IV_ 가 없다. ID 는 글자(`AGT` · `QTP` · `RPI` + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리),
+지우면 줄을 지우지 않고 `is_deleted` 를 `Y` 로 바꾸며, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`). 설정 세 표는 에이전트마다 줄이 하나씩 반드시 있어 기본 키가 `agent_id` 다.
+지원자 유형은 표가 아니라 코드 그룹 `APPLICANT_TYPE` 의 코드(처음 값: 공채 · 인턴 · 장학생 · 신입박사 · 기업경력 · 기업경력+박사 · 기업경력+석사)다. 표에 `CHECK` 를 두지 않고 서버가 코드 그룹에서 확인한다.
+리포트 항목은 이름 유니크(지우지 않은 줄에서 에이전트 + 이름) 때문에 지움 표시 → 임시 이름(그 줄의 ID) → 최종 이름 순서로 저장하고, 저장 처음에 `report_setting` 의 그 줄을 잠근다.
 
 ```mermaid
 erDiagram
-    IV_RECRUIT_TYPE ||--o{ IV_INTERVIEW_KIND : "RECRUIT_TYPE_ID"
-    IV_INTERVIEW_KIND ||--o{ IV_QUESTION_TYPE : "INTERVIEW_KIND_ID"
-    IV_QUESTION_TYPE ||--o{ IV_QTYPE_CONDITION : "QUESTION_TYPE_ID"
-    IV_INTERVIEW_KIND ||--o| IV_QUESTION_SETTING : "INTERVIEW_KIND_ID"
-    persona |o--o{ IV_QUESTION_SETTING : "PERSONA_ID"
-    IV_INTERVIEW_KIND ||--o| IV_FOLLOW_UP_SETTING : "INTERVIEW_KIND_ID"
-    IV_INTERVIEW_KIND ||--o| IV_REPORT_SETTING : "INTERVIEW_KIND_ID"
-    IV_REPORT_SETTING ||--o{ IV_REPORT_ITEM : "REPORT_SETTING_ID"
-    IV_RECRUIT_TYPE {
-        number ID PK
-        string TYPE_CODE
-        number IS_ENABLED
-        string NAME
-        number SORT_NO
-        string TRACK
+    agent ||--|| question_generation_setting : "agent_id"
+    agent ||--o{ question_type : "agent_id"
+    agent ||--|| follow_up_setting : "agent_id"
+    agent ||--|| report_setting : "agent_id"
+    agent ||--o{ report_item : "agent_id"
+    agent {
+        string agent_id PK
+        string track
+        string applicant_type
+        string interview_kind_code
+        string interview_kind_name
+        number sort_order
+        string is_ai_enabled
+        string is_enabled
+        string has_been_enabled
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
     }
-    IV_INTERVIEW_KIND {
-        number ID PK
-        string KIND_CODE
-        number IS_ENABLED
-        number IS_EVER_USED
-        number IS_LIVE_ENABLED
-        string NAME
-        number RECRUIT_TYPE_ID FK
-        number SORT_NO
+    question_generation_setting {
+        string agent_id PK
+        number max_question_count
+        number expected_follow_up_count
+        string question_setting_updated_by
+        datetime question_setting_updated_at
+        string banned_question
+        string banned_question_updated_by
+        datetime banned_question_updated_at
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
     }
-    IV_QUESTION_TYPE {
-        number ID PK
-        text BAN_TEXT
-        string CONDITION_JOIN
-        text CRITERIA
-        string DESCRIPTION
-        number IS_ENABLED
-        text EXAMPLES
-        text FALLBACK_TEXT
-        number INTERVIEW_KIND_ID FK
-        string NAME
-        number PRIORITY_NO
-        datetime UPDATED_AT
-        string UPDATED_BY
+    question_type {
+        string question_type_id PK
+        string agent_id FK
+        number priority_order
+        string question_type_name
+        string description
+        text generation_criteria
+        string target_kind
+        string target_rule
+        string unsure_action
+        string tested_target_rule
+        string question_examples
+        string fallback_question
+        string banned_question
+        string is_enabled
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
     }
-    IV_QTYPE_CONDITION {
-        number ID PK
-        string CONDITION_TEXT
-        string FIELD_KEYS
-        number QUESTION_TYPE_ID FK
-        string SOURCE_KEY
+    follow_up_setting {
+        string agent_id PK
+        text generation_guide
+        number recommendation_count
+        string use_persona_tone
+        string banned_question
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
     }
-    IV_QUESTION_SETTING {
-        number ID PK
-        text BAN_TEXT
-        datetime BAN_AT
-        string BAN_BY
-        number INTERVIEW_KIND_ID FK
-        number MAX_FOLLOW_UPS
-        number MAX_QUESTIONS
-        string PERSONA_ID FK
-        datetime SAVED_AT
-        string SAVED_BY
+    report_setting {
+        string agent_id PK
+        string include_good
+        string include_weak
+        string include_unknown
+        string include_quote
+        text writing_guide
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
     }
-    IV_FOLLOW_UP_SETTING {
-        number ID PK
-        text BAN_TEXT
-        number RECOMMEND_COUNT
-        number INTERVIEW_KIND_ID FK
-        text PROMPT_TEXT
-        datetime UPDATED_AT
-        string UPDATED_BY
-        number IS_PERSONA_TONE
-    }
-    IV_REPORT_SETTING {
-        number ID PK
-        number INCLUDE_BAD
-        number INCLUDE_GOOD
-        number INCLUDE_QUOTE
-        number INCLUDE_UNKNOWN
-        number INTERVIEW_KIND_ID FK
-        text PROMPT_TEXT
-        datetime UPDATED_AT
-        string UPDATED_BY
-    }
-    IV_REPORT_ITEM {
-        number ID PK
-        string DESCRIPTION
-        string NAME
-        number REPORT_SETTING_ID FK
-        number SORT_NO
-    }
-    persona {
-        string persona_id PK
+    report_item {
+        string report_item_id PK
+        string agent_id FK
+        number sort_order
+        string item_name
+        string description
+        string is_deleted
+        string created_by
+        datetime created_at
+        string updated_by
+        datetime updated_at
     }
 ```
 
@@ -665,7 +671,7 @@ erDiagram
 | `IV_CANDIDATE.JOB_CODE`, `IV_QUESTION_BANK.JOB_CODE` | `IV_JOB_POSTING.JOB_CODE`(같은 채용 안에서) |
 | `IV_MAIL_DELIVERY.EMPLOYEE_NO` | `IV_USER_ACCOUNT.EMPLOYEE_NO` |
 | `IV_EVAL_CRITERION` | 번호로 이어지지 않는다. 면접의 구분(`TRACK`)과 면접 유형(`INTERVIEW_TYPE`)이 같은 항목을 쓴다 |
-| `IV_RECRUIT_TYPE.TYPE_CODE`, `IV_INTERVIEW_KIND.KIND_CODE` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
+| `agent.applicant_type`, `agent.interview_kind_code` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
 | `…_BY` 칸(`UPLOADED_BY`, `REQUESTED_BY`, `UPDATED_BY` 등) | 사람의 이름을 글자로 적어 둔 것이다(번호가 아니다) |
 
 ## 11. 표 목록
@@ -684,10 +690,8 @@ erDiagram
 | `IV_EX_SYNC` | 7 | - |
 | `IV_EX_TABLE` | 5 | - |
 | `IV_FOLLOW_UP` | 10 | `IV_QUESTION`, `IV_ROOM` |
-| `IV_FOLLOW_UP_SETTING` | 8 | `IV_INTERVIEW_KIND` |
 | `IV_INTERVIEW` | 12 | `IV_CANDIDATE`, `persona`, `IV_RECRUITMENT` |
 | `IV_INTERVIEW_ASSIGNEE` | 4 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
-| `IV_INTERVIEW_KIND` | 8 | `IV_RECRUIT_TYPE` |
 | `IV_JOB_POSTING` | 6 | `IV_RECRUITMENT` |
 | `IV_MAIL_DELIVERY` | 14 | `IV_INTERVIEW` |
 | `IV_MY_MEMO` | 5 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
@@ -697,17 +701,17 @@ erDiagram
 | `IV_NG_QSET` | 7 | `IV_INTERVIEW` |
 | `IV_NG_REGEN_PLAN` | 4 | - |
 | `persona` | 12 | - |
-| `IV_QTYPE_CONDITION` | 5 | `IV_QUESTION_TYPE` |
+| `agent` | 14 | - |
+| `question_generation_setting` | 13 | `agent` |
+| `question_type` | 19 | `agent` |
+| `follow_up_setting` | 10 | `agent` |
+| `report_setting` | 11 | `agent` |
+| `report_item` | 10 | `agent` |
 | `IV_QUESTION` | 13 | `IV_INTERVIEW`, `IV_QUESTION` |
-| `IV_QUESTION_BANK` | 8 | `IV_INTERVIEW_KIND` |
+| `IV_QUESTION_BANK` | 8 | `agent` |
 | `IV_QUESTION_FEEDBACK` | 6 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
-| `IV_QUESTION_SETTING` | 10 | `IV_INTERVIEW_KIND`, `persona` |
-| `IV_QUESTION_TYPE` | 13 | `IV_INTERVIEW_KIND` |
-| `IV_RECRUIT_TYPE` | 6 | - |
 | `IV_RECRUITMENT` | 6 | - |
 | `IV_REPORT` | 8 | `IV_INTERVIEW` |
-| `IV_REPORT_ITEM` | 5 | `IV_REPORT_SETTING` |
-| `IV_REPORT_SETTING` | 9 | `IV_INTERVIEW_KIND` |
 | `IV_ROOM` | 8 | `IV_INTERVIEW`, `IV_USER_ACCOUNT` |
 | `IV_ROOM_EVENT` | 6 | `IV_ROOM` |
 | `IV_UPLOAD_BATCH` | 9 | `IV_RECRUITMENT`, `IV_USER_ACCOUNT` |

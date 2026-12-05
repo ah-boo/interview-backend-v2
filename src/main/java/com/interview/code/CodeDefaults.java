@@ -6,7 +6,8 @@ import java.util.List;
 import com.interview.common.Times;
 
 /**
- * 서버가 처음 넣는 코드. 지금은 "배지 색" 그룹 하나다(2026-12-04 사용자 결정: 실제로 코드에서 읽는 것만 넣는다).
+ * 서버가 처음 넣는 코드. 지금은 "배지 색"과 "유형" 두 그룹이다(2026-12-04 사용자 결정: 실제로 코드에서 읽는 것만 넣는다).
+ * "유형"은 에이전트 관리가 읽는다(2026-12-05. 에이전트 표의 CHECK 를 빼고 코드로만 관리한다. `codes.md` 2.3).
  * 나머지 그룹은 그 값을 쓰는 표를 새 DB 설계로 옮길 때 함께 넣는다.
  * 색의 이름과 RGB 는 프런트엔드 모의 데이터(src/mocks/codes.js)와 같다.
  */
@@ -39,6 +40,42 @@ final class CodeDefaults {
         add(list, "BROWN", "갈색", "120 80 50", "196 150 110");
         add(list, "SLATE", "청회색", "71 85 105", "148 163 184");
         return list;
+    }
+
+    static CodeGroup applicantTypeGroup() {
+        CodeGroup g = new CodeGroup();
+        g.setGroupCode(CodeService.APPLICANT_TYPE);
+        g.setName("유형");
+        g.setDescription("지원자 유형입니다. 에이전트 관리에서 유형마다 면접 종류를 둡니다. "
+                + "추가 내용 1에는 구분(NEW_GRAD 신입 · EXPERIENCED 경력)을 적습니다.");
+        g.setSortOrder(2);
+        g.setCreatedAt(Times.now());
+        return g;
+    }
+
+    /** 유형 일곱: 신입 셋, 경력 넷. 추가 내용 1 = 구분. 이 순서가 에이전트 목록의 순서다. */
+    static List<CommonCode> applicantTypes() {
+        List<CommonCode> list = new ArrayList<CommonCode>();
+        add(list, "OPEN", "공채", "NEW_GRAD");
+        add(list, "INTERN", "인턴", "NEW_GRAD");
+        add(list, "SCHOLARSHIP", "장학생", "NEW_GRAD");
+        add(list, "PHD", "신입박사", "EXPERIENCED");
+        add(list, "CAREER", "기업경력", "EXPERIENCED");
+        add(list, "CAREER_PHD", "기업경력+박사", "EXPERIENCED");
+        add(list, "CAREER_MASTER", "기업경력+석사", "EXPERIENCED");
+        return list;
+    }
+
+    private static void add(List<CommonCode> list, String code, String name, String track) {
+        CommonCode c = new CommonCode();
+        c.setGroupCode(CodeService.APPLICANT_TYPE);
+        c.setCode(code);
+        c.setName(name);
+        c.setExtra1(track);
+        c.setSortOrder(list.size() + 1);
+        c.setEnabled(true);
+        c.setCreatedAt(Times.now());
+        list.add(c);
     }
 
     private static void add(List<CommonCode> list, String code, String name, String light, String dark) {

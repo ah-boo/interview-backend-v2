@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.FollowUpTestDtos;
+import com.interview.agent.dto.RuleTestDtos;
 import com.interview.candidate.CandidateProfile;
 import com.interview.common.json.Json;
 import com.interview.report.ReportDetail;
@@ -279,6 +280,30 @@ public class FakeAgentClient implements AgentClient {
         FollowUpTestDtos.Response response = new FollowUpTestDtos.Response();
         for (int i = 0; i < FOLLOW_UP_SAMPLES.length && i < request.getCount(); i++) {
             response.getItems().add(FOLLOW_UP_SAMPLES[i]);
+        }
+        return response;
+    }
+
+    /**
+     * 대상 조건 테스트가 돌려주는 판단(정해 둔 규칙이다. 실제 Agent 는 글과 값을 읽고 판단한다).
+     * 임시 키와 글 길이로 해당 · 해당 없음을 고르고, 받은 첫 값을 근거로 적는다.
+     */
+    @Override
+    public RuleTestDtos.Response ruleTest(RuleTestDtos.Request request) {
+        record(request);
+        RuleTestDtos.Response response = new RuleTestDtos.Response();
+        int salt = request.getRule() == null ? 0 : request.getRule().length();
+        for (RuleTestDtos.Applicant applicant : request.getApplicants()) {
+            String shown = "";
+            for (RuleTestDtos.Value value : applicant.getData()) {
+                if (!value.getValues().isEmpty()) {
+                    shown = " · " + value.getField() + " " + cut(value.getValues().get(0), 24);
+                    break;
+                }
+            }
+            boolean hit = Math.abs((applicant.getKey() + ":" + salt).hashCode()) % 5 < 2;
+            response.getItems().add(new RuleTestDtos.Item(applicant.getKey(), hit ? "HIT" : "MISS",
+                    (hit ? "조건에 맞는 내용이 확인됨" : "조건에 맞는 내용이 없음") + shown));
         }
         return response;
     }

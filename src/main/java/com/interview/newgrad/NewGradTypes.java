@@ -8,7 +8,7 @@ import com.interview.common.ApiException;
 
 /**
  * 신입 지원자의 유형: 공채(OPEN) · 인턴(INTERN) · 장학생(SCHOLARSHIP). 에이전트 관리의 신입 유형 코드와 같은 값이다.
- * 에이전트 관리의 유형은 관리자가 더하지 않는 정해진 값(agentconfig.RecruitType, 처음 넣는 값은 AgentConfigDefaults.recruitTypes)이라
+ * 에이전트 관리의 유형은 관리자가 더하지 않는 정해진 값(agentconfig.AgentConfigDefaults 의 유형 일곱 가지)이라
  * 여기에서도 세 가지만 받는다. 기본사항 파일의 "유형" 칸과 올리기의 applicantType 인자를 이 코드로 맞춘다.
  */
 final class NewGradTypes {

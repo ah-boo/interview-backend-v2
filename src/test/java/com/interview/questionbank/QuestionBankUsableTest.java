@@ -32,7 +32,7 @@ class QuestionBankUsableTest extends ApiTestSupport {
 
     private String admin;
     private final List<Long> createdItems = new ArrayList<Long>();
-    private final List<Long> createdKinds = new ArrayList<Long>();
+    private final List<String> createdKinds = new ArrayList<String>();
 
     @BeforeEach
     void setUp() throws Exception {
@@ -45,7 +45,7 @@ class QuestionBankUsableTest extends ApiTestSupport {
         for (Long id : createdItems) {
             api(HttpMethod.DELETE, admin, BANK + "/" + id, null);
         }
-        for (Long id : createdKinds) {
+        for (String id : createdKinds) {
             api(HttpMethod.DELETE, admin, AGENTS + "/" + id, null);
         }
         createdItems.clear();
@@ -55,8 +55,8 @@ class QuestionBankUsableTest extends ApiTestSupport {
     @Test
     void questionOfAgentWithoutInterviewTypeIsNotGivenToInterviews() throws Exception {
         // 코드가 JOB · PERSONALITY 가 아닌 에이전트에 단 질문: 면접 유형이 null 이다.
-        long custom = newUsableKind("새는지검증 면접", "T_USABLE1");
-        JsonNode attached = add("{\"jobCode\":\"" + JOB_CODE + "\",\"agentId\":" + custom + ",\"text\":\"에이전트에만 쓰는 질문\"}");
+        String custom = newUsableKind("새는지검증 면접", "T_USABLE1");
+        JsonNode attached = add("{\"jobCode\":\"" + JOB_CODE + "\",\"agentId\":\"" + custom + "\",\"text\":\"에이전트에만 쓰는 질문\"}");
         assertThat(attached.get("interviewType").isNull()).isTrue();
         // 에이전트도 면접 유형도 없는 질문: 공통이다.
         JsonNode common = add("{\"jobCode\":\"" + JOB_CODE + "\",\"text\":\"어느 면접에나 쓰는 질문\"}");
@@ -94,10 +94,10 @@ class QuestionBankUsableTest extends ApiTestSupport {
     }
 
     /** 경력 · 기업경력+박사 유형에 사용 여부와 면접 AI 사용 여부가 모두 켜진 면접 종류를 새로 만든다. */
-    private long newUsableKind(String name, String code) throws Exception {
-        long id = api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER_PHD\",\"name\":\"" + name
-                + "\",\"code\":\"" + code + "\",\"liveEnabled\":true}").expect(200).json.get("id").asLong();
-        createdKinds.add(Long.valueOf(id));
+    private String newUsableKind(String name, String code) throws Exception {
+        String id = api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER_PHD\",\"name\":\"" + name
+                + "\",\"code\":\"" + code + "\",\"liveEnabled\":true}").expect(200).json.get("id").asText();
+        createdKinds.add(id);
         api(HttpMethod.PATCH, admin, AGENTS + "/" + id, "{\"enabled\":true}").expect(200);
         return id;
     }

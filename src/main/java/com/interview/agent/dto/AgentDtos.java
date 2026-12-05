@@ -84,20 +84,15 @@ public final class AgentDtos {
         private String name;
         private String description;
         private String criteria;
-        private String conditionMode;
-        private List<QuestionConditionPart> conditions = new ArrayList<QuestionConditionPart>();
+        /** RULE(대상 조건에 해당하는 지원자) · ALL(모든 지원자). */
+        private String target;
+        /** 「지원자 정보.항목」을 넣은 대상 조건 글. ALL 이면 "". */
+        private String rule;
+        /** 판단이 애매하면 SKIP(질문을 만들지 않음) · ASK(질문을 만듦). */
+        private String unsure;
         private String examples;
         private String fallback;
         private String ban;
-    }
-
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class QuestionConditionPart {
-        private String source;
-        private List<String> fields = new ArrayList<String>();
-        private String condition;
     }
 
     /** 페르소나 가운데 Agent 가 질문의 표현에 쓰는 부분(4.1 의 persona, 5장 context 의 persona). 배지 색 · 사용 여부는 보내지 않는다. */

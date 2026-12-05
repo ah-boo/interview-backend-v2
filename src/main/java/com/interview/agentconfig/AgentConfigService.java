@@ -3,12 +3,11 @@ package com.interview.agentconfig;
 import static com.interview.agentconfig.Inputs.has;
 import static com.interview.agentconfig.Inputs.invalid;
 import static com.interview.agentconfig.Inputs.txt;
-import static com.interview.agentconfig.Inputs.whole;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -21,20 +20,16 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.auth.CurrentUser;
 import com.interview.common.ApiException;
+import com.interview.common.Times;
 import com.interview.questionbank.QuestionBankService;
 import com.interview.recruitment.Track;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- * 에이전트 관리: 에이전트 = 면접 종류 하나. 유형(구분 · 유형) 하나에 면접 종류 여러 개가 매달린다.
- * 관리자가 면접 종류를 더하고(다른 면접 종류의 설정을 복사할 수 있다. 같은 구분 안에서만), 이름 · 코드 · 스위치를 고치고, 지운다.
- *
- * 규칙:
- * - 같은 유형 안에서 이름과 코드는 겹치지 않는다(AGENT_NAME_DUPLICATE, AGENT_CODE_DUPLICATE).
- * - 경력의 코드는 관리자가 적고(채용 시스템이 면접 일정에 주는 값), 신입의 코드는 시스템이 KIND{id} 로 붙인다.
- * - 새 면접 종류는 사용 여부 N 으로 시작한다. 사용 여부를 켜면 everUsed 가 true 가 된다.
- * - 유형의 마지막 면접 종류(AGENT_LAST)와 쓰인 곳이 있는 면접 종류(AGENT_IN_USE)는 지울 수 없다.
+ * 에이전트(= 면접 종류) 목록, 추가, 고치기, 지우기.
+ * 구분 → 유형 → 면접 종류 여러 개. 유형은 정해진 일곱 가지이고 면접 종류는 관리자가 더하고 지우고 이름을 고친다.
+ * 표는 새 DB 구상(`docs/db-v2/20261204/agent-db.md`)을 따른다: 글자 ID, 지우면 지움 표시, 에이전트를 만들 때 설정 세 줄을 함께 만든다.
  */
 @Service
 @RequiredArgsConstructor
@@ -44,14 +39,15 @@ public class AgentConfigService {
     private static final String PART_QUESTION = "QUESTION";
     private static final String PART_FOLLOW_UP = "FOLLOW_UP";
     private static final String PART_REPORT = "REPORT";
+    /** 신입 면접 종류 코드의 머리글자. 뒤에 에이전트 ID 의 날짜 · 번호 16자리가 붙는다(`agent-db.md` 2절 3번. ID 가 겹치지 않으니 코드도 겹치지 않는다). */
+    private static final int ID_PREFIX_LENGTH = 3;
+    private static final String NEW_GRAD_CODE_PREFIX = "KIND_";
 
-    private final InterviewKinds kinds;
-    private final RecruitTypeRepository recruitTypeRepository;
-    private final InterviewKindRepository kindRepository;
+    private final Agents agents;
+    private final AgentRepository agentRepository;
     private final QuestionTypeRepository questionTypeRepository;
-    private final QuestionSettingRepository questionSettingRepository;
+    private final QuestionGenerationSettingRepository questionSettingRepository;
     private final FollowUpSettingRepository followUpSettingRepository;
-    private final ReportSettingRepository reportSettingRepository;
     private final ReportItemRepository reportItemRepository;
     private final QuestionPrepService prepService;
     private final FollowUpSettingService followUpService;
@@ -62,136 +58,110 @@ public class AgentConfigService {
     /** 모든 에이전트: 구분(신입 → 경력), 유형, 유형 안의 순서대로. */
     @Transactional(readOnly = true)
     public List<AgentConfigDtos.AgentDto> list() {
-        final Map<Long, RecruitType> types = new HashMap<Long, RecruitType>();
-        for (RecruitType type : recruitTypeRepository.findAll()) {
-            types.put(type.getId(), type);
-        }
-        List<InterviewKind> all = new ArrayList<InterviewKind>(kindRepository.findAll());
-        Collections.sort(all, new Comparator<InterviewKind>() {
-            @Override
-            public int compare(InterviewKind a, InterviewKind b) {
-                RecruitType ta = types.get(a.getRecruitTypeId());
-                RecruitType tb = types.get(b.getRecruitTypeId());
-                int c = ta.getTrack().compareTo(tb.getTrack());
-                c = c != 0 ? c : Integer.compare(ta.getSortNo(), tb.getSortNo());
-                c = c != 0 ? c : ta.getId().compareTo(tb.getId());
-                c = c != 0 ? c : Integer.compare(a.getSortNo(), b.getSortNo());
-                return c != 0 ? c : a.getId().compareTo(b.getId());
-            }
-        });
-
-        // 목록은 표를 통째로 한 번씩 읽어 조립한다(면접 종류마다 따로 묻지 않게).
+        List<Agent> all = agents.sorted(agentRepository.findByDeletedFalse());
+        // 목록은 표를 통째로 한 번씩 읽어 조립한다(에이전트마다 따로 묻지 않게).
         Settings settings = new Settings();
-        for (QuestionType q : questionTypeRepository.findAllByOrderByPriorityAscIdAsc()) {
+        for (QuestionType q : questionTypeRepository.findByDeletedFalseOrderByPriorityAscIdAsc()) {
             settings.addQuestionType(q);
         }
-        for (QuestionSetting s : questionSettingRepository.findAll()) {
-            settings.question.put(s.getInterviewKindId(), s);
+        for (QuestionGenerationSetting s : questionSettingRepository.findByDeletedFalse()) {
+            settings.question.put(s.getAgentId(), s);
         }
-        for (FollowUpSetting s : followUpSettingRepository.findAll()) {
-            settings.followUp.put(s.getInterviewKindId(), s);
+        for (FollowUpSetting s : followUpSettingRepository.findByDeletedFalse()) {
+            settings.followUpCount.put(s.getAgentId(), Integer.valueOf(s.getCount()));
         }
-        for (ReportSetting s : reportSettingRepository.findAll()) {
-            settings.report.put(s.getInterviewKindId(), s);
-        }
-        for (ReportItem item : reportItemRepository.findAll()) {
-            Integer count = settings.reportItemCount.get(item.getReportSettingId());
-            settings.reportItemCount.put(item.getReportSettingId(), Integer.valueOf(count == null ? 1 : count.intValue() + 1));
+        for (ReportItem item : reportItemRepository.findByDeletedFalse()) {
+            increase(settings.reportItemCount, item.getAgentId());
         }
         settings.bankCount.putAll(questionBankService.countsByAgent());
-        for (InterviewKind kind : all) {
-            Integer count = settings.kindCount.get(kind.getRecruitTypeId());
-            settings.kindCount.put(kind.getRecruitTypeId(), Integer.valueOf(count == null ? 1 : count.intValue() + 1));
+        for (Agent agent : all) {
+            increase(settings.kindCount, agent.getApplicantType());
         }
         List<AgentConfigDtos.AgentDto> items = new ArrayList<AgentConfigDtos.AgentDto>();
-        for (InterviewKind kind : all) {
-            items.add(dto(kind, types.get(kind.getRecruitTypeId()), settings));
+        for (Agent agent : all) {
+            items.add(dto(agent, settings));
         }
         return items;
     }
 
     @Transactional(readOnly = true)
-    public AgentConfigDtos.AgentDto get(Long id) {
-        InterviewKind kind = kinds.get(id);
-        return view(kind, kinds.typeOf(kind));
+    public AgentConfigDtos.AgentDto get(String id) {
+        return view(agents.get(id));
     }
 
-    /** 면접 종류 추가. 처음에는 사용 여부 N 이다. copyFrom 이 있으면 그 면접 종류의 설정을 새 ID 로 복사한다. */
+    /**
+     * 면접 종류 추가. 같은 트랜잭션에서 에이전트 한 줄과 설정 세 줄(질문 준비 · 꼬리 질문 추천 · 리포트 작성)을 만든다.
+     * 처음에는 사용 여부 N 이다. copyFrom 이 있으면 고른 부분을 그 면접 종류에서 새 ID 로 복사하고, 나머지는 기본값으로 채운다.
+     */
     @Transactional
     public AgentConfigDtos.AgentDto create(JsonNode body, CurrentUser user) {
         Track track = track(txt(body, "track"));
-        RecruitType type = track == null ? null
-                : recruitTypeRepository.findByTrackAndCode(track, txt(body, "applicantType")).orElse(null);
-        if (type == null) {
+        String typeCode = txt(body, "applicantType");
+        // 유형은 코드 그룹 APPLICANT_TYPE 에 있어야 하고 그 구분(추가 내용 1)의 것이어야 한다(표에 CHECK 가 없다).
+        if (!agents.types().is(track, typeCode)) {
             throw invalid("구분과 유형을 확인해 주세요.");
         }
         boolean experienced = track == Track.EXPERIENCED;
         if (experienced && txt(body, "code").isEmpty()) {
             throw invalid("면접 종류 코드를 적어 주세요.");
         }
-        List<InterviewKind> siblings = kindRepository.findByRecruitTypeIdOrderBySortNoAscIdAsc(type.getId());
+        List<Agent> siblings = agents.siblings(typeCode);
         checkName(txt(body, "name"), siblings);
         if (experienced) {
             checkCode(code(body), siblings);
         }
-        InterviewKind from = copySource(body);
-        if (from != null && kinds.typeOf(from).getTrack() != track) {
+        Agent from = copySource(body);
+        if (from != null && from.getTrack() != track) {
             throw ApiException.badRequest("COPY_TRACK_MISMATCH", "신입과 경력은 참고하는 지원자 정보가 달라 서로 복사할 수 없습니다.");
         }
 
-        int sortNo = 0;
-        for (InterviewKind sibling : siblings) {
-            sortNo = Math.max(sortNo, sibling.getSortNo());
+        int sortOrder = 0;
+        for (Agent sibling : siblings) {
+            sortOrder = Math.max(sortOrder, sibling.getSortOrder());
         }
         Boolean liveEnabled = Inputs.bool(body, "liveEnabled");
-        InterviewKind kind = new InterviewKind();
-        kind.setRecruitTypeId(type.getId());
-        kind.setName(txt(body, "name"));
-        kind.setSortNo(sortNo + 1);
-        kind.setLiveEnabled(liveEnabled != null ? liveEnabled.booleanValue() : from != null && from.isLiveEnabled());
-        kind.setEnabled(false);
-        kind.setEverUsed(false);
-        // 신입은 일정 파일에 면접 종류 칸이 없어 코드를 시스템이 붙인다(번호를 받은 뒤에). 경력은 관리자가 적은 코드를 쓴다.
-        kind.setCode(experienced ? code(body) : null);
-        kindRepository.save(kind);
+        Agent agent = new Agent();
+        agent.setTrack(track);
+        agent.setApplicantType(typeCode);
+        agent.setName(txt(body, "name"));
+        agent.setSortOrder(sortOrder + 1);
+        agent.setLiveEnabled(Boolean.valueOf(liveEnabled != null ? liveEnabled.booleanValue() : from != null && from.isLiveEnabled()));
+        agent.setEnabled(Boolean.FALSE);
+        agent.setEverUsed(Boolean.FALSE);
+        // 신입은 일정 파일에 면접 종류 칸이 없어 코드를 시스템이 붙인다(ID 를 받은 뒤에). 경력은 관리자가 적은 코드를 쓴다.
+        agent.setCode(experienced ? code(body) : NEW_GRAD_CODE_PREFIX);
+        agent.stamp(Agents.who(user), Times.now());
+        agentRepository.save(agent);
         if (!experienced) {
-            kind.setCode("KIND" + kind.getId());
+            agent.setCode(NEW_GRAD_CODE_PREFIX + agent.getId().substring(ID_PREFIX_LENGTH));
         }
-        kindRepository.saveAndFlush(kind);
+        agentRepository.flush();
 
-        if (from != null) {
-            List<String> parts = copyParts(body);
-            if (parts.contains(PART_QUESTION)) {
-                prepService.copy(from, kind, user);
-            }
-            if (parts.contains(PART_FOLLOW_UP)) {
-                followUpService.copy(from, track, kind, user);
-            }
-            if (parts.contains(PART_REPORT)) {
-                reportService.copy(from, track, kind, user);
-            }
-        }
-        return view(kind, type);
+        List<String> parts = from == null ? Collections.<String>emptyList() : copyParts(body);
+        prepService.createFor(agent, parts.contains(PART_QUESTION) ? from : null, user);
+        followUpService.createFor(agent, parts.contains(PART_FOLLOW_UP) ? from : null, user);
+        reportService.createFor(agent, parts.contains(PART_REPORT) ? from : null, user);
+        agentRepository.flush();
+        return view(agent);
     }
 
     /** 보낸 것만 바꾼다: name, code(경력만), liveEnabled, enabled. */
     @Transactional
-    public AgentConfigDtos.AgentDto patch(Long id, JsonNode body, CurrentUser user) {
-        InterviewKind kind = kinds.get(id);
-        RecruitType type = kinds.typeOf(kind);
+    public AgentConfigDtos.AgentDto patch(String id, JsonNode body, CurrentUser user) {
+        Agent agent = agents.get(id);
         boolean hasName = has(body, "name");
         boolean hasCode = has(body, "code");
         if (hasName || hasCode) {
-            if (hasCode && type.getTrack() != Track.EXPERIENCED) {
+            if (hasCode && agent.getTrack() != Track.EXPERIENCED) {
                 throw invalid("신입의 면접 종류 코드는 시스템이 정합니다.");
             }
             // 코드는 쓰인 곳이 없을 때만 바꾼다(이미 이어진 면접 일정 · 질문이 끊기지 않게).
-            if (hasCode && !code(body).equals(kind.getCode()) && usageOf(kind, type).isAny()) {
+            if (hasCode && !code(body).equals(agent.getCode()) && usageOf(agent).isAny()) {
                 throw ApiException.conflict("AGENT_IN_USE", "이 면접 종류로 만든 질문이나 면접 일정이 있어 코드를 바꿀 수 없습니다.");
             }
-            List<InterviewKind> siblings = new ArrayList<InterviewKind>();
-            for (InterviewKind sibling : kindRepository.findByRecruitTypeIdOrderBySortNoAscIdAsc(type.getId())) {
-                if (!sibling.getId().equals(kind.getId())) {
+            List<Agent> siblings = new ArrayList<Agent>();
+            for (Agent sibling : agents.siblings(agent.getApplicantType())) {
+                if (!sibling.getId().equals(agent.getId())) {
                     siblings.add(sibling);
                 }
             }
@@ -202,51 +172,53 @@ public class AgentConfigService {
                 checkCode(code(body), siblings);
             }
             if (hasName) {
-                kind.setName(txt(body, "name"));
+                agent.setName(txt(body, "name"));
             }
             if (hasCode) {
-                kind.setCode(code(body));
+                agent.setCode(code(body));
             }
         }
         Boolean liveEnabled = Inputs.bool(body, "liveEnabled");
         if (liveEnabled != null) {
-            kind.setLiveEnabled(liveEnabled.booleanValue());
+            agent.setLiveEnabled(liveEnabled);
         }
         Boolean enabled = Inputs.bool(body, "enabled");
         if (enabled != null) {
-            kind.setEnabled(enabled.booleanValue());
-            if (kind.isEnabled()) {
-                kind.setEverUsed(true);
+            agent.setEnabled(enabled);
+            if (agent.isEnabled()) {
+                agent.setEverUsed(Boolean.TRUE);
             }
         }
-        kindRepository.saveAndFlush(kind);
-        return view(kind, type);
+        agent.touch(Agents.who(user), Times.now());
+        agentRepository.flush();
+        return view(agent);
     }
 
-    /** 면접 종류와 그 설정(질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성)을 지운다. */
+    /** 에이전트와 그 설정(질문 준비 · 질문 유형 · 꼬리 질문 추천 · 리포트 작성 · 리포트 항목)을 한 트랜잭션에서 지움 표시한다. */
     @Transactional
-    public void delete(Long id) {
-        InterviewKind kind = kinds.get(id);
-        RecruitType type = kinds.typeOf(kind);
-        if (kindRepository.countByRecruitTypeId(type.getId()) <= 1) {
+    public void delete(String id, CurrentUser user) {
+        Agent agent = agents.get(id);
+        if (agentRepository.countByApplicantTypeAndDeletedFalse(agent.getApplicantType()) <= 1) {
             throw ApiException.conflict("AGENT_LAST", "유형마다 면접 종류가 하나는 있어야 합니다.");
         }
-        AgentConfigDtos.Usage use = usageOf(kind, type);
+        AgentConfigDtos.Usage use = usageOf(agent);
         if (use.isAny()) {
             throw ApiException.conflict("AGENT_IN_USE", useText(use) + "이 있어 지울 수 없습니다. 대신 사용 여부를 N으로 바꿔 주세요.");
         }
-        prepService.deleteAllOf(kind.getId());
-        followUpService.deleteAllOf(kind.getId());
-        reportService.deleteAllOf(kind.getId());
-        kindRepository.delete(kind);
+        String who = Agents.who(user);
+        LocalDateTime now = Times.now();
+        prepService.removeAllOf(agent.getId(), who, now);
+        followUpService.removeOf(agent.getId(), who, now);
+        reportService.removeAllOf(agent.getId(), who, now);
+        agent.remove(who, now);
     }
 
     /**
      * 이 면접 종류가 쓰인 곳: 이 면접 종류로 질문을 만든 지원자 수, 면접 일정 수, 질문 은행의 질문 수.
-     * 질문 은행의 질문 수만 센다. 지원자 수와 면접 일정 수는 0 이다: 지원자 · 면접 일정을 면접 종류에 이어 저장하는 것이 아직 없다. 생기면 여기서 센다.
+     * 질문 은행의 질문 수만 센다. 지원자 수와 면접 일정 수는 0 이다: 질문 묶음 · 면접 일정을 에이전트에 이어 저장하는 표를 아직 옮기지 않았다. 옮기면 여기서 센다.
      */
-    AgentConfigDtos.Usage usageOf(InterviewKind kind, RecruitType type) {
-        return usage(questionBankService.countOfAgent(kind.getId()));
+    AgentConfigDtos.Usage usageOf(Agent agent) {
+        return usage(questionBankService.countOfAgent(agent.getId()));
     }
 
     private static AgentConfigDtos.Usage usage(long bank) {
@@ -272,67 +244,53 @@ public class AgentConfigService {
         return sb.toString();
     }
 
-    /** 면접 종류 하나의 응답. 그 면접 종류의 설정만 읽는다. */
-    private AgentConfigDtos.AgentDto view(InterviewKind kind, RecruitType type) {
+    /** 에이전트 하나의 응답. 그 에이전트의 설정만 읽는다. */
+    private AgentConfigDtos.AgentDto view(Agent agent) {
         Settings settings = new Settings();
-        for (QuestionType q : questionTypeRepository.findByInterviewKindIdOrderByPriorityAscIdAsc(kind.getId())) {
+        for (QuestionType q : questionTypeRepository.findByAgentIdAndDeletedFalseOrderByPriorityAscIdAsc(agent.getId())) {
             settings.addQuestionType(q);
         }
-        QuestionSetting question = questionSettingRepository.findByInterviewKindId(kind.getId()).orElse(null);
-        if (question != null) {
-            settings.question.put(kind.getId(), question);
-        }
-        FollowUpSetting followUp = followUpSettingRepository.findByInterviewKindId(kind.getId()).orElse(null);
-        if (followUp != null) {
-            settings.followUp.put(kind.getId(), followUp);
-        }
-        ReportSetting report = reportSettingRepository.findByInterviewKindId(kind.getId()).orElse(null);
-        if (report != null) {
-            settings.report.put(kind.getId(), report);
-            settings.reportItemCount.put(report.getId(),
-                    Integer.valueOf(reportItemRepository.findByReportSettingIdOrderBySortNoAscIdAsc(report.getId()).size()));
-        }
-        settings.bankCount.put(kind.getId(), Long.valueOf(questionBankService.countOfAgent(kind.getId())));
-        settings.kindCount.put(type.getId(), Integer.valueOf((int) kindRepository.countByRecruitTypeId(type.getId())));
-        return dto(kind, type, settings);
+        settings.question.put(agent.getId(), prepService.setting(agent.getId()));
+        settings.followUpCount.put(agent.getId(), Integer.valueOf(followUpService.get(agent.getId()).getCount()));
+        settings.reportItemCount.put(agent.getId(),
+                Integer.valueOf(reportItemRepository.findByAgentIdAndDeletedFalseOrderBySortOrderAscIdAsc(agent.getId()).size()));
+        settings.bankCount.put(agent.getId(), Long.valueOf(questionBankService.countOfAgent(agent.getId())));
+        settings.kindCount.put(agent.getApplicantType(),
+                Integer.valueOf((int) agentRepository.countByApplicantTypeAndDeletedFalse(agent.getApplicantType())));
+        return dto(agent, settings);
     }
 
-    private AgentConfigDtos.AgentDto dto(InterviewKind kind, RecruitType type, Settings settings) {
+    private AgentConfigDtos.AgentDto dto(Agent agent, Settings settings) {
         List<AgentConfigDtos.QuestionTypeBrief> briefs = new ArrayList<AgentConfigDtos.QuestionTypeBrief>();
-        List<QuestionType> questionTypes = settings.questionTypes.get(kind.getId());
+        List<QuestionType> questionTypes = settings.questionTypes.get(agent.getId());
         if (questionTypes != null) {
             for (QuestionType q : questionTypes) {
                 briefs.add(new AgentConfigDtos.QuestionTypeBrief(q.getId(), q.getName(), q.isEnabled()));
             }
         }
-        QuestionSetting question = settings.question.get(kind.getId());
-        ReportSetting report = settings.report.get(kind.getId());
-        int reportItemCount;
-        if (report == null) {
-            reportItemCount = reportService.defaultItemCount(kind, type.getTrack());
-        } else {
-            Integer count = settings.reportItemCount.get(report.getId());
-            reportItemCount = count == null ? 0 : count.intValue();
-        }
-        Integer kindCount = settings.kindCount.get(type.getId());
-        Long bankCount = settings.bankCount.get(kind.getId());
-        return new AgentConfigDtos.AgentDto(kind.getId(), type.getTrack(), type.getCode(), kind.getCode(), kind.getName(),
-                kind.getSortNo(), kind.isLiveEnabled(), kind.isEnabled(), kind.isEverUsed(), briefs,
-                prepService.maxQuestions(question), prepService.maxFollowUps(question),
-                followUpService.countOf(settings.followUp.get(kind.getId())), reportItemCount,
-                usage(bankCount == null ? 0 : bankCount.longValue()),
+        QuestionGenerationSetting question = settings.question.get(agent.getId());
+        Integer followUpCount = settings.followUpCount.get(agent.getId());
+        Integer reportItemCount = settings.reportItemCount.get(agent.getId());
+        Integer kindCount = settings.kindCount.get(agent.getApplicantType());
+        Long bankCount = settings.bankCount.get(agent.getId());
+        return new AgentConfigDtos.AgentDto(agent.getId(), agent.getTrack(), agent.getApplicantType(), agent.getCode(), agent.getName(),
+                agent.getSortOrder(), agent.isLiveEnabled(), agent.isEnabled(), agent.isEverUsed(), briefs,
+                question == null ? props.getMaxQuestions().getDefaultValue() : question.getMaxQuestions(),
+                question == null ? props.getMaxFollowUps().getDefaultValue() : question.getMaxFollowUps(),
+                followUpCount == null ? props.getFollowUpCount().getDefaultValue() : followUpCount.intValue(),
+                reportItemCount == null ? 0 : reportItemCount.intValue(), usage(bankCount == null ? 0 : bankCount.longValue()),
                 kindCount == null || kindCount.intValue() <= 1);
     }
 
     /** 이름 검사: 빈칸, 글자 수, 같은 유형 안의 중복. */
-    private void checkName(String name, List<InterviewKind> siblings) {
+    private void checkName(String name, List<Agent> siblings) {
         if (name.isEmpty()) {
             throw invalid("면접 종류 이름을 적어 주세요.");
         }
         if (name.length() > props.getNameMaxLength()) {
             throw invalid("면접 종류 이름은 " + props.getNameMaxLength() + "자까지 쓸 수 있습니다.");
         }
-        for (InterviewKind sibling : siblings) {
+        for (Agent sibling : siblings) {
             if (name.equals(sibling.getName())) {
                 throw ApiException.conflict("AGENT_NAME_DUPLICATE", "같은 유형에 같은 이름의 면접 종류가 있습니다.");
             }
@@ -340,11 +298,11 @@ public class AgentConfigService {
     }
 
     /** 코드 검사: 형식, 같은 유형 안의 중복. */
-    private static void checkCode(String code, List<InterviewKind> siblings) {
+    private static void checkCode(String code, List<Agent> siblings) {
         if (!CODE.matcher(code).matches()) {
             throw invalid("면접 종류 코드는 영문 대문자 · 숫자 · _ · - 로 30자까지 적어 주세요.");
         }
-        for (InterviewKind sibling : siblings) {
+        for (Agent sibling : siblings) {
             if (code.equals(sibling.getCode())) {
                 throw ApiException.conflict("AGENT_CODE_DUPLICATE", "같은 유형에 같은 코드의 면접 종류가 있습니다.");
             }
@@ -365,17 +323,10 @@ public class AgentConfigService {
         return null;
     }
 
-    /** copyFrom.agentId 가 가리키는 면접 종류. 복사하지 않으면 null. */
-    private InterviewKind copySource(JsonNode body) {
-        JsonNode agentId = Inputs.get(Inputs.get(body, "copyFrom"), "agentId");
-        if (agentId == null || agentId.isNull()) {
-            return null;
-        }
-        Long id = whole(agentId);
-        if (id == null) {
-            throw ApiException.notFound("AGENT_NOT_FOUND", "에이전트를 찾을 수 없습니다.");
-        }
-        return id.longValue() == 0 ? null : kinds.get(id);
+    /** copyFrom.agentId 가 가리키는 에이전트. 복사하지 않으면 null. */
+    private Agent copySource(JsonNode body) {
+        String agentId = txt(Inputs.get(Inputs.get(body, "copyFrom"), "agentId"));
+        return agentId.isEmpty() ? null : agents.get(agentId);
     }
 
     /** 복사할 것. parts 를 보내지 않으면 셋 다. */
@@ -391,40 +342,48 @@ public class AgentConfigService {
         return list;
     }
 
-    /** 응답을 조립할 때 쓰는, 면접 종류 ID 로 찾는 설정 묶음. */
+    private static <K> void increase(Map<K, Integer> counts, K key) {
+        Integer count = counts.get(key);
+        counts.put(key, Integer.valueOf(count == null ? 1 : count.intValue() + 1));
+    }
+
+    /** 응답을 조립할 때 쓰는, 에이전트 ID 로 찾는 설정 묶음. */
     private static class Settings {
-        final Map<Long, List<QuestionType>> questionTypes = new HashMap<Long, List<QuestionType>>();
-        final Map<Long, QuestionSetting> question = new HashMap<Long, QuestionSetting>();
-        final Map<Long, FollowUpSetting> followUp = new HashMap<Long, FollowUpSetting>();
-        final Map<Long, ReportSetting> report = new HashMap<Long, ReportSetting>();
-        /** 리포트 설정 ID → 항목 수. */
-        final Map<Long, Integer> reportItemCount = new HashMap<Long, Integer>();
-        /** 유형 ID → 면접 종류 수. */
-        final Map<Long, Integer> kindCount = new HashMap<Long, Integer>();
-        /** 면접 종류 ID → 질문 은행의 질문 수. */
-        final Map<Long, Long> bankCount = new HashMap<Long, Long>();
+        final Map<String, List<QuestionType>> questionTypes = new HashMap<String, List<QuestionType>>();
+        final Map<String, QuestionGenerationSetting> question = new HashMap<String, QuestionGenerationSetting>();
+        final Map<String, Integer> followUpCount = new HashMap<String, Integer>();
+        final Map<String, Integer> reportItemCount = new HashMap<String, Integer>();
+        /** 유형 코드 → 면접 종류 수. */
+        final Map<String, Integer> kindCount = new HashMap<String, Integer>();
+        /** 에이전트 ID → 질문 은행의 질문 수. */
+        final Map<String, Long> bankCount = new HashMap<String, Long>();
 
         void addQuestionType(QuestionType q) {
-            List<QuestionType> list = questionTypes.get(q.getInterviewKindId());
+            List<QuestionType> list = questionTypes.get(q.getAgentId());
             if (list == null) {
                 list = new ArrayList<QuestionType>();
-                questionTypes.put(q.getInterviewKindId(), list);
+                questionTypes.put(q.getAgentId(), list);
             }
             list.add(q);
         }
     }
 
-    /** 표가 비어 있으면 유형 일곱 가지와 유형마다 면접 종류 둘(인성 면접, 직무 면접)을 넣는다. 넣었으면 true. */
+    /**
+     * 표가 비어 있으면(지움 표시한 줄도 없으면) 코드 그룹 APPLICANT_TYPE 의 유형마다 인성 면접 · 직무 면접(처음 값이면 열넷)과 그 설정을 넣는다. 넣었으면 true.
+     * 서버가 넣은 줄의 등록아이디는 SYSTEM 이다. 질문 유형은 넣지 않는다(빈 채로 시작한다).
+     */
     @Transactional
     public boolean insertDefaultsIfEmpty() {
-        if (recruitTypeRepository.count() > 0) {
+        if (agentRepository.count() > 0) {
             return false;
         }
-        for (RecruitType type : AgentConfigDefaults.recruitTypes()) {
-            recruitTypeRepository.save(type);
-            for (InterviewKind kind : AgentConfigDefaults.interviewKinds(type)) {
-                kindRepository.save(kind);
-            }
+        LocalDateTime now = Times.now();
+        for (Agent agent : AgentConfigDefaults.agents(agents.types())) {
+            agent.stamp(AuditedRow.SYSTEM, now);
+            agentRepository.save(agent);
+            prepService.createFor(agent, null, null);
+            followUpService.createFor(agent, null, null);
+            reportService.createFor(agent, null, null);
         }
         return true;
     }

@@ -76,10 +76,10 @@ final class Inputs {
         return value == null ? "" : value;
     }
 
-    /** 글자 수 제한(DB 컬럼 길이). 넘으면 400 VALIDATION. */
-    static String limit(String value, int max, String label) {
+    /** 글자 수 제한(DB 칸의 길이). 넘으면 400 TEXT_TOO_LONG. subject 는 조사까지 붙인 칸 이름(예: "질문 유형 이름은"). */
+    static String maxLen(String value, int max, String subject) {
         if (value != null && value.length() > max) {
-            throw invalid(label + "은(는) " + max + "자까지 쓸 수 있습니다.");
+            throw ApiException.badRequest("TEXT_TOO_LONG", subject + " " + String.format("%,d", Integer.valueOf(max)) + "자까지 적을 수 있습니다.");
         }
         return value;
     }

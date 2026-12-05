@@ -38,7 +38,7 @@ public class QuestionBankService {
     private final CandidateService candidateService;
     private final BankAgentSource agentSource;
 
-    public List<QuestionBankItem> search(final String jobCode, final String category, final String q, final Long agentId) {
+    public List<QuestionBankItem> search(final String jobCode, final String category, final String q, final String agentId) {
         Specification<QuestionBankItem> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<Predicate>();
             if (!isBlank(jobCode)) {
@@ -67,15 +67,15 @@ public class QuestionBankService {
     }
 
     /** 그 에이전트(면접 종류)에 달린 질문 수. agentconfig 가 면접 종류가 쓰인 곳을 셀 때 부른다. */
-    public long countOfAgent(Long agentId) {
+    public long countOfAgent(String agentId) {
         return repository.countByAgentId(agentId);
     }
 
     /** 에이전트 id → 달린 질문 수. 질문이 없는 에이전트는 들어 있지 않다. */
-    public Map<Long, Long> countsByAgent() {
-        Map<Long, Long> counts = new HashMap<Long, Long>();
+    public Map<String, Long> countsByAgent() {
+        Map<String, Long> counts = new HashMap<String, Long>();
         for (Object[] row : repository.countGroupedByAgent()) {
-            counts.put((Long) row[0], (Long) row[1]);
+            counts.put((String) row[0], (Long) row[1]);
         }
         return counts;
     }

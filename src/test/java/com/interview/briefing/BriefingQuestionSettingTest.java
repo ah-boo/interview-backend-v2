@@ -13,10 +13,8 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.dto.AgentDtos;
-import com.interview.agentconfig.InterviewKind;
-import com.interview.agentconfig.InterviewKindRepository;
-import com.interview.agentconfig.RecruitType;
-import com.interview.agentconfig.RecruitTypeRepository;
+import com.interview.agentconfig.Agent;
+import com.interview.agentconfig.AgentRepository;
 import com.interview.candidate.Candidate;
 import com.interview.candidate.CandidateRepository;
 import com.interview.interview.Interview;
@@ -38,17 +36,15 @@ class BriefingQuestionSettingTest extends ApiTestSupport {
     @Autowired
     private CandidateRepository candidateRepository;
     @Autowired
-    private RecruitTypeRepository recruitTypeRepository;
-    @Autowired
-    private InterviewKindRepository kindRepository;
+    private AgentRepository agentRepository;
 
     private String admin;
-    private Long kindId;
-    private final List<Long> createdTypes = new ArrayList<Long>();
+    private String kindId;
+    private final List<String> createdTypes = new ArrayList<String>();
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (Long id : createdTypes) {
+        for (String id : createdTypes) {
             api(HttpMethod.DELETE, admin, AGENTS + "/" + kindId + "/question-types/" + id, null);
         }
         createdTypes.clear();
@@ -64,11 +60,13 @@ class BriefingQuestionSettingTest extends ApiTestSupport {
             if (c == null || c.getApplicantType() == null) {
                 continue;
             }
-            RecruitType type = recruitTypeRepository.findByTrackAndCode(i.getTrack(), c.getApplicantType().name()).orElse(null);
-            InterviewKind kind = type == null ? null : kindRepository.findByRecruitTypeIdAndCode(type.getId(), i.getType().name()).orElse(null);
-            if (kind != null) {
-                interview = i;
-                kindId = kind.getId();
+            for (Agent agent : agentRepository.findByApplicantTypeAndDeletedFalseOrderBySortOrderAscIdAsc(c.getApplicantType().name())) {
+                if (agent.getTrack() == i.getTrack() && agent.getCode().equals(i.getType().name())) {
+                    interview = i;
+                    kindId = agent.getId();
+                }
+            }
+            if (interview != null) {
                 break;
             }
         }
@@ -76,9 +74,9 @@ class BriefingQuestionSettingTest extends ApiTestSupport {
         String url = AGENTS + "/" + kindId + "/question-types";
         int before = sent(interview.getId()) == null ? 0 : sent(interview.getId()).getTypes().size();
 
-        long first = add(url, "테스트 유형 가", true);
-        long off = add(url, "테스트 유형 나(끔)", false);
-        long last = add(url, "테스트 유형 다", true);
+        String first = add(url, "테스트 유형 가", true);
+        String off = add(url, "테스트 유형 나(끔)", false);
+        String last = add(url, "테스트 유형 다", true);
 
         AgentDtos.QuestionSettingPart setting = sent(interview.getId());
         assertThat(setting).isNotNull();
@@ -92,27 +90,28 @@ class BriefingQuestionSettingTest extends ApiTestSupport {
         assertThat(sentType.getCriteria()).isEqualTo("결정한 기준을 확인한다.");
         assertThat(sentType.getFallback()).isEqualTo("최근에 내린 결정 하나를 설명해 주세요.");
         assertThat(sentType.getBan()).isEqualTo("연봉을 묻지 않는다");
-        assertThat(sentType.getConditionMode()).isEqualTo("OR");
-        assertThat(sentType.getConditions()).hasSize(1);
-        assertThat(sentType.getConditions().get(0).getFields()).containsExactly("start_on", "end_on");
+        // 대상 조건은 글 한 덩이로 간다(2026-12-05): 대상 · 조건 글 · 애매할 때
+        assertThat(sentType.getTarget()).isEqualTo("RULE");
+        assertThat(sentType.getRule()).isEqualTo("「경력사항.근무처」가 두 곳 이상인 지원자");
+        assertThat(sentType.getUnsure()).isEqualTo("ASK");
 
         // 우선순위를 바꾸면 보내는 순서도 바뀐다
-        List<Long> order = new ArrayList<Long>();
+        List<String> order = new ArrayList<String>();
         for (JsonNode t : apiGet(admin, url).expect(200).json.get("items")) {
-            long id = t.get("id").asLong();
-            if (id != first && id != last) {
-                order.add(Long.valueOf(id));
+            String id = t.get("id").asText();
+            if (!id.equals(first) && !id.equals(last)) {
+                order.add("\"" + id + "\"");
             }
         }
-        order.add(0, Long.valueOf(last));
-        order.add(1, Long.valueOf(first));
+        order.add(0, "\"" + last + "\"");
+        order.add(1, "\"" + first + "\"");
         api(HttpMethod.POST, admin, url + "/order", "{\"ids\":" + order + "}").expect(200);
         List<String> reordered = new ArrayList<String>();
         for (AgentDtos.QuestionTypePart t : sent(interview.getId()).getTypes()) {
             reordered.add(t.getName());
         }
         assertThat(reordered.indexOf("테스트 유형 다")).isLessThan(reordered.indexOf("테스트 유형 가"));
-        assertThat(off).isPositive();
+        assertThat(off).startsWith("QTP");
     }
 
     /** 질문만 다시 만들 때는 저장된 요약을 실어 보낸다: Agent 가 요약을 새로 만들지 않는다(2026-11-29 검토 23번). */
@@ -138,13 +137,13 @@ class BriefingQuestionSettingTest extends ApiTestSupport {
         return briefingService.buildRequest(interviewId).getQuestionSetting();
     }
 
-    private long add(String url, String name, boolean enabled) throws Exception {
-        String body = "{\"name\":\"" + name + "\",\"description\":\"테스트\",\"criteria\":\"결정한 기준을 확인한다.\",\"conditionMode\":\"OR\","
-                + "\"conditions\":[{\"source\":\"sample_career\",\"fields\":[\"start_on\",\"end_on\"],\"condition\":\"24개월 미만\"}],"
+    private String add(String url, String name, boolean enabled) throws Exception {
+        String body = "{\"name\":\"" + name + "\",\"description\":\"테스트\",\"criteria\":\"결정한 기준을 확인한다.\",\"target\":\"RULE\","
+                + "\"rule\":\"「경력사항.근무처」가 두 곳 이상인 지원자\",\"unsure\":\"ASK\","
                 + "\"examples\":\"무엇을 기준으로 결정했나요?\",\"fallback\":\"최근에 내린 결정 하나를 설명해 주세요.\",\"ban\":\"연봉을 묻지 않는다\","
                 + "\"enabled\":" + enabled + "}";
-        long id = api(HttpMethod.POST, admin, url, body).expect(200).json.get("id").asLong();
-        createdTypes.add(Long.valueOf(id));
+        String id = api(HttpMethod.POST, admin, url, body).expect(200).json.get("id").asText();
+        createdTypes.add(id);
         return id;
     }
 }

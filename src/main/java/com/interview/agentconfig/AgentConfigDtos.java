@@ -3,6 +3,7 @@ package com.interview.agentconfig;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.interview.recruitment.Track;
 
 import lombok.AllArgsConstructor;
@@ -18,7 +19,7 @@ public final class AgentConfigDtos {
     @Getter
     @AllArgsConstructor
     public static class AgentDto {
-        private final Long id;
+        private final String id;
         private final Track track;
         /** 유형 코드(OPEN, CAREER ...). */
         private final String applicantType;
@@ -44,7 +45,7 @@ public final class AgentConfigDtos {
     @Getter
     @AllArgsConstructor
     public static class QuestionTypeBrief {
-        private final Long id;
+        private final String id;
         private final String name;
         private final boolean enabled;
     }
@@ -67,7 +68,6 @@ public final class AgentConfigDtos {
 
     /** 질문 준비 탭: 공통 금지 질문, 질문 유형(우선순위 순), 질문 생성 설정과 그 범위. */
     @Getter
-    @AllArgsConstructor
     public static class PrepDto {
         private final String ban;
         private final OffsetDateTime banAt;
@@ -75,6 +75,95 @@ public final class AgentConfigDtos {
         private final List<QuestionTypeDto> items;
         private final PrepSetting setting;
         private final Limits limits;
+
+        public PrepDto(String ban, OffsetDateTime banAt, String banBy, List<QuestionTypeDto> items, PrepSetting setting, Limits limits) {
+            this.ban = ban;
+            this.banAt = banAt;
+            this.banBy = banBy;
+            this.items = items;
+            this.setting = setting;
+            this.limits = limits;
+        }
+    }
+
+    /** 다른 면접 종류에서 가져온 뒤의 질문 준비 탭과 가져온 수(POST question-types/import). */
+    @Getter
+    public static class ImportDto extends PrepDto {
+        private final int added;
+
+        public ImportDto(PrepDto prep, int added) {
+            super(prep.getBan(), prep.getBanAt(), prep.getBanBy(), prep.getItems(), prep.getSetting(), prep.getLimits());
+            this.added = added;
+        }
+    }
+
+    /** 가져올 수 있는 질문 유형의 묶음(같은 구분의 다른 면접 종류 하나). */
+    @Getter
+    @AllArgsConstructor
+    public static class ImportGroup {
+        private final String agentId;
+        /** "유형 이름 · 면접 종류 이름". */
+        private final String label;
+        private final List<ImportItem> items;
+    }
+
+    @Getter
+    @AllArgsConstructor
+    public static class ImportItem {
+        private final String id;
+        private final String name;
+        private final String description;
+        private final String target;
+        private final String rule;
+    }
+
+    /** GET question-types/importable 의 응답. */
+    @Getter
+    @AllArgsConstructor
+    public static class ImportableDto {
+        private final List<ImportGroup> groups;
+    }
+
+    /** 대상 조건에서 고를 수 있는 지원자 정보 하나와 그 항목. */
+    @Getter
+    @AllArgsConstructor
+    public static class ApplicantSourceDto {
+        private final String key;
+        private final String name;
+        /** one(지원자 한 명에 한 줄) · many(여러 줄) · calc(시스템 계산). */
+        private final String rows;
+        private final List<ApplicantFieldDto> fields;
+    }
+
+    @Getter
+    @AllArgsConstructor
+    public static class ApplicantFieldDto {
+        private final String key;
+        private final String name;
+        /** date · num · code · text · calc. */
+        private final String type;
+        private final String hint;
+    }
+
+    /** 대상 조건 테스트의 응답(POST question-types/test). */
+    @Getter
+    @AllArgsConstructor
+    public static class RuleTestDto {
+        private final List<RuleTestRow> rows;
+        /** 그 유형의 지원자 수. */
+        private final int total;
+        private final String testedRule;
+    }
+
+    @Getter
+    @AllArgsConstructor
+    public static class RuleTestRow {
+        /** 접수번호(신입) · 지원자ID(경력). */
+        private final String id;
+        private final String name;
+        /** HIT(해당) · MISS(해당 없음) · UNKNOWN(판단 불가). */
+        private final String result;
+        private final String reason;
     }
 
     @Getter
@@ -82,10 +171,6 @@ public final class AgentConfigDtos {
     public static class PrepSetting {
         private final int maxQuestions;
         private final int maxFollowUps;
-        /** 기본 페르소나. 없거나 지금 쓸 수 없으면 null. */
-        private final String personaId;
-        /** 정해 둔 페르소나가 지워졌거나 꺼져 있어 쓰이지 않는다. */
-        private final boolean personaOff;
         private final OffsetDateTime savedAt;
         private final String savedBy;
     }
@@ -107,13 +192,18 @@ public final class AgentConfigDtos {
     @Getter
     @AllArgsConstructor
     public static class QuestionTypeDto {
-        private final Long id;
+        private final String id;
         private final String name;
         private final String description;
         private final String criteria;
-        /** AND | OR */
-        private final String conditionMode;
-        private final List<ConditionDto> conditions;
+        /** RULE(조건에 해당하는 지원자) | ALL(모든 지원자) */
+        private final String target;
+        /** 「지원자 정보.항목」을 넣은 대상 조건 글. ALL 이면 "". */
+        private final String rule;
+        /** 판단이 애매하면 SKIP | ASK */
+        private final String unsure;
+        /** 마지막으로 실제 지원자로 테스트한 대상 조건 글. */
+        private final String testedRule;
         private final String examples;
         private final String fallback;
         private final String ban;
@@ -122,13 +212,6 @@ public final class AgentConfigDtos {
         private final String updatedBy;
     }
 
-    @Getter
-    @AllArgsConstructor
-    public static class ConditionDto {
-        private final String source;
-        private final List<String> fields;
-        private final String condition;
-    }
 
     /** 꼬리 질문 추천의 기본값(GET follow-up/default). */
     @Getter
@@ -179,6 +262,9 @@ public final class AgentConfigDtos {
     @Getter
     @AllArgsConstructor
     public static class ReportItemDto {
+        /** 리포트 항목 ID. 기본값(GET report/default)에는 없다. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private final String id;
         private final String name;
         private final String description;
     }

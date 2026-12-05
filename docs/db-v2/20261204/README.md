@@ -14,15 +14,18 @@
 | `codes.md` | 코드로 관리하는 항목(코드 그룹 · 코드 · 상태가 바뀌는 때) |
 | `new-grad-schedule-db.md` | 신입 면접 일정 DB 새 구상(표 3개, 올리기 · 조 · 다른 표 맞추기 규칙, 정할 것) |
 | `new-grad-schedule-db.sql` | 위 표 3개의 Oracle 생성 스크립트. `tools/db/build-newgrad-schedule-20261204.js` 가 만든다 |
-| `new-grad-generation-db.md` | 신입 사전 리포트 · 질문 묶음 · 질문 · 판단 결과 DB 새 구상(표 4개, 상태와 다시 시도, 저장하지 않고 계산하는 상태, 정할 것) |
-| `new-grad-generation-db.sql` | 위 표 4개의 Oracle 생성 스크립트. `tools/db/build-newgrad-generation-20261204.js` 가 만든다 |
+| `new-grad-generation-db.md` | 신입 사전 리포트 · 질문 묶음 · 질문 · 판단 결과 · 물었음 표시 DB 새 구상(표 4개, 상태와 다시 시도, 저장하지 않고 계산하는 상태, 정할 것) |
+| `new-grad-generation-db.sql` | 위 표 5개의 Oracle 생성 스크립트. `tools/db/build-newgrad-generation-20261204.js` 가 만든다 |
 | `sequences.md` | 공유 시퀀스 넷(신입용 · 경력용 · 질문용 · 공용)과 ID 모양, 키가 겹치지 않는 까닭 |
 | `sequences.sql` | 위 시퀀스 넷의 Oracle 생성 스크립트. 다른 생성 스크립트보다 먼저 돌린다 |
 | `persona-db.md` | 페르소나 DB 새 구상(표 1개, 지우기 · 끄기 규칙, 처음 값, 정할 것) |
 | `persona-db.sql` | 위 표의 Oracle 생성 스크립트와 처음 값 다섯. `tools/db/build-persona-20261204.js` 가 만든다 |
 | `agent-db.md` | 에이전트 관리 DB 새 구상(목업 · `../20261201/` 대조 분석, 표 6개, 추가 · 복사 · 지우기 규칙, 정할 것) |
+| `system-db.md` | 시스템 관리 DB 새 구상(사용자 · 부서는 사내 표를 읽기만, 권한 · 권한 연결 · 질문 은행 · 코드 그룹 · 코드 표 5개, AI 작업 표는 두지 않음) |
+| `system-db.sql` | 위 표 5개의 Oracle 생성 스크립트와 처음 값(권한 둘 · 처음 관리자 · 코드 그룹 27 · 코드 101). `tools/db/build-system-20261204.js` 가 만든다 |
+| `iv-retirement.md` | 개발 레포의 옛 `IV_` 표 30개를 걷어내는 순서와 대신하는 새 표(2026-12-05 결정. 옛 데이터는 옮기지 않음) |
 | `experienced-db.md` | 경력 지원자 DB 새 구상(2026-12-05 정한 것, 표 26개: 지원자 정보 · 불러오기 · 면접 일정, 면접 전 사전 리포트 · 질문, 면접 중 · 뒤 면접 방부터 메일까지. 뷰 불러오기 · 새 지원자만 받기 · 유형 판정 · 30일 뒤 숨기기, 정할 것) |
 | `experienced-db.sql` | 위 표 26개의 Oracle 생성 스크립트. `tools/db/build-experienced-20261204.js` 가 만든다 |
 | `agent-db.sql` | 위 표 6개의 Oracle 생성 스크립트와 처음 에이전트 14개(유형 7 × 인성 · 직무). `tools/db/build-agent-20261204.js` 가 만든다 |
 
-생성 스크립트를 돌리는 순서: `sequences.sql` → `new-grad-db.sql` → `persona-db.sql` → `agent-db.sql` → `experienced-db.sql` → `new-grad-schedule-db.sql` → `new-grad-generation-db.sql`(앞의 표를 외래 키로 가리키므로. 질문 묶음이 에이전트 · 페르소나 · 질문 유형을, 경력 면접 일정 · 질문 묶음이 에이전트 · 페르소나 · 질문 유형 · 리포트 항목을 가리킨다).
+생성 스크립트를 돌리는 순서: `sequences.sql` → `new-grad-db.sql` → `persona-db.sql` → `agent-db.sql` → `system-db.sql` → `experienced-db.sql` → `new-grad-schedule-db.sql` → `new-grad-generation-db.sql`(앞의 표를 외래 키로 가리키므로. 질문 묶음이 에이전트 · 페르소나 · 질문 유형을, 경력 면접 일정 · 질문 묶음이 에이전트 · 페르소나 · 질문 유형 · 리포트 항목을 가리킨다).

@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ExpMailDeliveryRepository extends JpaRepository<ExpMailDelivery, ExpMailDeliveryKey> {
 
-    List<ExpMailDelivery> findByScheduleNumberIn(Collection<String> scheduleNumbers);
+    List<ExpMailDelivery> findByInterviewIdIn(Collection<String> interviewIds);
 
     List<ExpMailDelivery> findByDeliveryStatusInAndDeletedFalse(Collection<String> statuses);
 }

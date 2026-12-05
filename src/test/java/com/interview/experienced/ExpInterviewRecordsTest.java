@@ -30,6 +30,8 @@ class ExpInterviewRecordsTest extends ApiTestSupport {
     @Autowired
     private ExpInterviewLinkRepository linkRepository;
     @Autowired
+    private ExpInterviewScheduleRepository scheduleRepository;
+    @Autowired
     private ExpInterviewSessionRepository sessionRepository;
     @Autowired
     private ExpInterviewUtteranceRepository utteranceRepository;
@@ -77,7 +79,8 @@ class ExpInterviewRecordsTest extends ApiTestSupport {
         final String otherNo = mine.get("interviewers").get(1).get("employeeNo").asText();
         final String member = login(memberNo);
         final String other = login(otherNo);
-        final String number = linkRepository.findByInterviewId(interviewId).get().getSourceInterviewId();
+        // 새 표는 우리가 만든 면접 키(EIV…)로 잇는다
+        final String number = scheduleRepository.findByScheduleNumber(linkRepository.findByInterviewId(interviewId).get().getSourceInterviewId()).get().getInterviewId();
         final String reportUrl = BASE + "/reports/" + interviewId;
 
         // 끝나기 전에는 평가를 적을 수 없다
@@ -95,11 +98,11 @@ class ExpInterviewRecordsTest extends ApiTestSupport {
 
         // 면접 방: 만들면 CREATED, 시작하면 LIVE
         long roomId = api(HttpMethod.POST, member, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json.get("id").asLong();
-        ExpInterviewSession session = sessionRepository.findFirstByScheduleNumberAndDeletedFalse(number).get();
+        ExpInterviewSession session = sessionRepository.findFirstByInterviewIdAndDeletedFalse(number).get();
         assertThat(session.getId()).matches("ERM[0-9]{16}");
         assertThat(session.getSessionStatus()).isEqualTo(ExpInterviewSession.CREATED);
         api(HttpMethod.POST, member, "/api/v1/rooms/" + roomId + "/start", null).expect(200);
-        session = sessionRepository.findFirstByScheduleNumberAndDeletedFalse(number).get();
+        session = sessionRepository.findFirstByInterviewIdAndDeletedFalse(number).get();
         assertThat(session.getSessionStatus()).isEqualTo(ExpInterviewSession.LIVE);
         assertThat(session.getStartedAt()).isNotNull();
         final String sessionId = session.getId();
@@ -143,7 +146,7 @@ class ExpInterviewRecordsTest extends ApiTestSupport {
 
         // 끝내면 방은 ENDED(끝낸 사람의 사번), AI 리포트 줄이 생긴다
         api(HttpMethod.POST, member, "/api/v1/rooms/" + roomId + "/end", null).expect(200);
-        session = sessionRepository.findFirstByScheduleNumberAndDeletedFalse(number).get();
+        session = sessionRepository.findFirstByInterviewIdAndDeletedFalse(number).get();
         assertThat(session.getSessionStatus()).isEqualTo(ExpInterviewSession.ENDED);
         assertThat(session.getEndedBy()).isEqualTo(memberNo);
         assertThat(session.getEndedAt()).isNotNull();
@@ -172,7 +175,7 @@ class ExpInterviewRecordsTest extends ApiTestSupport {
         await("다시 받아 적은 전사", new Callable<Boolean>() {
             @Override
             public Boolean call() {
-                return "whisper-large-v3".equals(sessionRepository.findFirstByScheduleNumberAndDeletedFalse(number).get().getSpeechRecognitionModelName());
+                return "whisper-large-v3".equals(sessionRepository.findFirstByInterviewIdAndDeletedFalse(number).get().getSpeechRecognitionModelName());
             }
         });
         lines = active(sessionId);
@@ -201,7 +204,7 @@ class ExpInterviewRecordsTest extends ApiTestSupport {
         assertThat(saved.get("myEvaluation").get("items").get(0).get("result").asText()).isEqualTo("근거를 들어 설명했다");
         assertThat(saved.get("myEvaluation").get("savedAt").isNull()).isFalse();
         assertThat(saved.get("myEvaluation").get("past").size()).isZero();
-        List<ExpInterviewEvaluation> rows = evaluationRepository.findByScheduleNumberAndEmployeeNumber(number, memberNo);
+        List<ExpInterviewEvaluation> rows = evaluationRepository.findByInterviewIdAndEmployeeNumber(number, memberNo);
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0).getReportItemName()).isEqualTo(items.get(0).get("name").asText());
         assertThat(rows.get(0).getReportItemSortOrder().intValue()).isEqualTo(1);
@@ -219,9 +222,9 @@ class ExpInterviewRecordsTest extends ApiTestSupport {
         // 다 지우면 지움 표시하고, 다시 적으면 되살린다
         JsonNode cleared = api(HttpMethod.PUT, member, url, "{\"items\":[{\"itemId\":\"" + itemId + "\",\"result\":\"\"}]}").expect(200).json;
         assertThat(cleared.get("myEvaluation").get("items").get(0).get("result").asText()).isEmpty();
-        assertThat(evaluationRepository.findByScheduleNumberAndEmployeeNumber(number, memberNo).get(0).isDeleted()).isTrue();
+        assertThat(evaluationRepository.findByInterviewIdAndEmployeeNumber(number, memberNo).get(0).isDeleted()).isTrue();
         api(HttpMethod.PUT, member, url, "{\"items\":[{\"itemId\":\"" + itemId + "\",\"result\":\"다시 적었다\"}]}").expect(200);
-        rows = evaluationRepository.findByScheduleNumberAndEmployeeNumber(number, memberNo);
+        rows = evaluationRepository.findByInterviewIdAndEmployeeNumber(number, memberNo);
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0).isDeleted()).isFalse();
         assertThat(rows.get(0).getEvaluationText()).isEqualTo("다시 적었다");

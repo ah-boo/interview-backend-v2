@@ -1,12 +1,12 @@
 package com.interview.code;
 
-import java.time.LocalDateTime;
-
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.Id;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
+
+import com.interview.agentconfig.AuditedRow;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,7 +21,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class CodeGroup {
+public class CodeGroup extends AuditedRow {
 
     @Id
     @Column(name = "group_code", length = 30)
@@ -36,11 +36,4 @@ public class CodeGroup {
 
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
-
-    @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt;
-
-    /** 화면에서 그룹을 더한 관리자의 사번. 서버가 처음 넣은 줄은 NULL. */
-    @Column(name = "created_by", length = 30)
-    private String createdBy;
 }

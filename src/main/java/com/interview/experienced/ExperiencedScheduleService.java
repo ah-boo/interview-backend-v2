@@ -193,27 +193,27 @@ public class ExperiencedScheduleService {
 
     /** 끝난 면접의 줄마다 리포트 · 메일 상태를 붙인다(끝난 때가 늦은 것 먼저). */
     private List<Work> works(List<ExpSchedule.Row> done) {
-        // 면접ID(가져온 일정의 번호)로 새 표의 리포트 줄 · 메일 줄을 읽는다
+        // 면접 키(EIV…)로 새 표의 리포트 줄 · 메일 줄을 읽는다
         List<String> numbers = new ArrayList<String>();
         for (ExpSchedule.Row r : done) {
-            numbers.add(r.link.getSourceInterviewId());
+            numbers.add(ExpSchedule.keyOf(r));
         }
         Map<String, ExpInterviewReport> reports = new HashMap<String, ExpInterviewReport>();
         Map<String, Map<String, ExpMailDelivery>> deliveries = new HashMap<String, Map<String, ExpMailDelivery>>();
         for (List<String> chunk : com.interview.common.Chunks.of(numbers)) {
-            for (ExpInterviewReport p : reportRepository.findByScheduleNumberIn(chunk)) {
+            for (ExpInterviewReport p : reportRepository.findByInterviewIdIn(chunk)) {
                 if (!p.isDeleted()) {
-                    reports.put(p.getScheduleNumber(), p);
+                    reports.put(p.getInterviewId(), p);
                 }
             }
-            for (ExpMailDelivery d : mailRepository.findByScheduleNumberIn(chunk)) {
+            for (ExpMailDelivery d : mailRepository.findByInterviewIdIn(chunk)) {
                 if (d.isDeleted()) {
                     continue;
                 }
-                if (!deliveries.containsKey(d.getScheduleNumber())) {
-                    deliveries.put(d.getScheduleNumber(), new HashMap<String, ExpMailDelivery>());
+                if (!deliveries.containsKey(d.getInterviewId())) {
+                    deliveries.put(d.getInterviewId(), new HashMap<String, ExpMailDelivery>());
                 }
-                deliveries.get(d.getScheduleNumber()).put(d.getEmployeeNumber(), d);
+                deliveries.get(d.getInterviewId()).put(d.getEmployeeNumber(), d);
             }
         }
         boolean mailOn = mailService.enabled();
@@ -221,10 +221,10 @@ public class ExperiencedScheduleService {
         for (ExpSchedule.Row r : done) {
             Work w = new Work();
             w.row = r;
-            w.made = reports.get(r.link.getSourceInterviewId());
+            w.made = reports.get(ExpSchedule.keyOf(r));
             w.report = reportView(r, w.made);
             String status = w.report.path("status").asText();
-            Map<String, ExpMailDelivery> sentTo = deliveries.get(r.link.getSourceInterviewId());
+            Map<String, ExpMailDelivery> sentTo = deliveries.get(ExpSchedule.keyOf(r));
             w.mails = new ArrayList<ObjectNode>();
             int sent = 0;
             int failed = 0;

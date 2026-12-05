@@ -307,6 +307,7 @@ CREATE TABLE experienced_applicant_attachment (
   extracted_text            CLOB,
   failure_reason            VARCHAR2(1000 CHAR),
   extraction_round          NUMBER(5) DEFAULT 1 NOT NULL,
+  last_attempted_at         TIMESTAMP,
   extracted_at              TIMESTAMP,
   is_deleted                VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   created_by                VARCHAR2(30 CHAR) NOT NULL,
@@ -339,6 +340,7 @@ COMMENT ON COLUMN experienced_applicant_attachment.extracted_character_count IS 
 COMMENT ON COLUMN experienced_applicant_attachment.extracted_text IS '뽑힌 글. 사람이 고치지 않는다(2026-11-27 사용자 결정)';
 COMMENT ON COLUMN experienced_applicant_attachment.failure_reason IS '받기 실패 · 추출 실패 · 글자 적음의 까닭';
 COMMENT ON COLUMN experienced_applicant_attachment.extraction_round IS '추출 회차. 처음 1, 다시 받거나 다시 추출할 때마다 1씩 늘린다';
+COMMENT ON COLUMN experienced_applicant_attachment.last_attempted_at IS '마지막으로 받기 · 추출을 시작한 때. 받기 전이면 NULL. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(2절 11번)';
 COMMENT ON COLUMN experienced_applicant_attachment.extracted_at IS '마지막 추출이 끝난 때';
 COMMENT ON COLUMN experienced_applicant_attachment.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON COLUMN experienced_applicant_attachment.created_by IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
@@ -348,6 +350,7 @@ COMMENT ON COLUMN experienced_applicant_attachment.updated_at IS '수정일. 마
 -- ID: 'EXA' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')
 CREATE UNIQUE INDEX exp_applicant_attachment_sequence_unique ON experienced_applicant_attachment (CASE WHEN is_deleted = 'N' THEN applicant_number END, CASE WHEN is_deleted = 'N' THEN sequence_number END);
 CREATE INDEX exp_applicant_attachment_applicant_number_index ON experienced_applicant_attachment (applicant_number);
+CREATE INDEX exp_applicant_attachment_extraction_status_last_attempted_at_index ON experienced_applicant_attachment (extraction_status, last_attempted_at);
 
 -- 경력 불러오기 결과(지원자별)
 CREATE TABLE experienced_applicant_import_result (
@@ -382,6 +385,7 @@ CREATE INDEX exp_applicant_import_result_applicant_number_index ON experienced_a
 
 -- 경력 면접 일정
 CREATE TABLE experienced_interview_schedule (
+  interview_id        VARCHAR2(20 CHAR) NOT NULL,
   schedule_number     VARCHAR2(30 CHAR) NOT NULL,
   applicant_number    VARCHAR2(20 CHAR) NOT NULL,
   interview_kind_code VARCHAR2(30 CHAR) NOT NULL,
@@ -395,14 +399,16 @@ CREATE TABLE experienced_interview_schedule (
   created_at          TIMESTAMP NOT NULL,
   updated_by          VARCHAR2(30 CHAR) NOT NULL,
   updated_at          TIMESTAMP NOT NULL,
-  CONSTRAINT exp_interview_schedule_primary_key PRIMARY KEY (schedule_number),
+  CONSTRAINT exp_interview_schedule_primary_key PRIMARY KEY (interview_id),
   CONSTRAINT exp_interview_schedule_check_1 CHECK (is_deleted IN ('Y', 'N')),
-  CONSTRAINT exp_interview_schedule_check_2 CHECK (match_status IN ('MATCHED', 'DUPLICATE', 'UNKNOWN_KIND', 'NO_TYPE', 'NO_APPLICANT')),
-  CONSTRAINT exp_interview_schedule_check_3 CHECK ((match_status = 'MATCHED' AND agent_id IS NOT NULL) OR (match_status <> 'MATCHED' AND agent_id IS NULL)),
-  CONSTRAINT exp_interview_schedule_check_4 CHECK (end_at IS NULL OR end_at > start_at)
+  CONSTRAINT exp_interview_schedule_check_2 CHECK (REGEXP_LIKE(interview_id, '^EIV[0-9]{16}$')),
+  CONSTRAINT exp_interview_schedule_check_3 CHECK (match_status IN ('MATCHED', 'DUPLICATE', 'UNKNOWN_KIND', 'NO_TYPE', 'NO_APPLICANT')),
+  CONSTRAINT exp_interview_schedule_check_4 CHECK ((match_status = 'MATCHED' AND agent_id IS NOT NULL) OR (match_status <> 'MATCHED' AND agent_id IS NULL)),
+  CONSTRAINT exp_interview_schedule_check_5 CHECK (end_at IS NULL OR end_at > start_at)
 );
 COMMENT ON TABLE experienced_interview_schedule IS '경력 면접 일정';
-COMMENT ON COLUMN experienced_interview_schedule.schedule_number IS '면접ID. 뷰가 준 값. 기본 키';
+COMMENT ON COLUMN experienced_interview_schedule.interview_id IS '면접 키. 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 메모 · 평가 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). EIV + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EIV2026120500000001. 시퀀스 experienced_sequence';
+COMMENT ON COLUMN experienced_interview_schedule.schedule_number IS '채용 면접 시스템의 면접ID. 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다';
 COMMENT ON COLUMN experienced_interview_schedule.applicant_number IS '지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_interview_schedule.interview_kind_code IS '면접 종류 코드. 경력 에이전트의 면접 종류 코드(agent.interview_kind_code)와 견준다';
 COMMENT ON COLUMN experienced_interview_schedule.start_at IS '시작 시각(면접일 포함)';
@@ -415,7 +421,9 @@ COMMENT ON COLUMN experienced_interview_schedule.created_by IS '등록아이디.
 COMMENT ON COLUMN experienced_interview_schedule.created_at IS '등록일. 넣은 때';
 COMMENT ON COLUMN experienced_interview_schedule.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN experienced_interview_schedule.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
+-- ID: 'EIV' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')
 ALTER TABLE experienced_interview_schedule ADD CONSTRAINT exp_interview_schedule_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
+CREATE UNIQUE INDEX exp_interview_schedule_source_unique ON experienced_interview_schedule (schedule_number);
 CREATE UNIQUE INDEX exp_interview_schedule_matched_unique ON experienced_interview_schedule (CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN agent_id END);
 CREATE INDEX exp_interview_schedule_applicant_number_index ON experienced_interview_schedule (applicant_number);
 CREATE INDEX exp_interview_schedule_start_at_index ON experienced_interview_schedule (start_at);
@@ -423,7 +431,7 @@ CREATE INDEX exp_interview_schedule_agent_id_index ON experienced_interview_sche
 
 -- 경력 면접 일정 × 면접위원
 CREATE TABLE experienced_interview_schedule_interviewer (
-  schedule_number VARCHAR2(30 CHAR) NOT NULL,
+  interview_id    VARCHAR2(20 CHAR) NOT NULL,
   employee_number VARCHAR2(30 CHAR) NOT NULL,
   knox_id         VARCHAR2(50 CHAR),
   is_deleted      VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
@@ -431,11 +439,11 @@ CREATE TABLE experienced_interview_schedule_interviewer (
   created_at      TIMESTAMP NOT NULL,
   updated_by      VARCHAR2(30 CHAR) NOT NULL,
   updated_at      TIMESTAMP NOT NULL,
-  CONSTRAINT exp_interview_schedule_interviewer_primary_key PRIMARY KEY (schedule_number, employee_number),
+  CONSTRAINT exp_interview_schedule_interviewer_primary_key PRIMARY KEY (interview_id, employee_number),
   CONSTRAINT exp_interview_schedule_interviewer_check_1 CHECK (is_deleted IN ('Y', 'N'))
 );
 COMMENT ON TABLE experienced_interview_schedule_interviewer IS '경력 면접 일정 × 면접위원';
-COMMENT ON COLUMN experienced_interview_schedule_interviewer.schedule_number IS '어느 일정인가 → experienced_interview_schedule.schedule_number';
+COMMENT ON COLUMN experienced_interview_schedule_interviewer.interview_id IS '어느 면접인가 → experienced_interview_schedule.interview_id';
 COMMENT ON COLUMN experienced_interview_schedule_interviewer.employee_number IS '면접위원 사번. 이름 · 부서는 저장하지 않고 사용자 표에서 찾는다(없으면 -)';
 COMMENT ON COLUMN experienced_interview_schedule_interviewer.knox_id IS '녹스아이디';
 COMMENT ON COLUMN experienced_interview_schedule_interviewer.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
@@ -443,7 +451,7 @@ COMMENT ON COLUMN experienced_interview_schedule_interviewer.created_by IS '등�
 COMMENT ON COLUMN experienced_interview_schedule_interviewer.created_at IS '등록일. 넣은 때';
 COMMENT ON COLUMN experienced_interview_schedule_interviewer.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN experienced_interview_schedule_interviewer.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-ALTER TABLE experienced_interview_schedule_interviewer ADD CONSTRAINT exp_interview_schedule_interviewer_schedule_number_foreign_key FOREIGN KEY (schedule_number) REFERENCES experienced_interview_schedule(schedule_number);
+ALTER TABLE experienced_interview_schedule_interviewer ADD CONSTRAINT exp_interview_schedule_interviewer_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
 CREATE INDEX exp_interview_schedule_interviewer_employee_number_index ON experienced_interview_schedule_interviewer (employee_number);
 
 -- 경력 사전 리포트
@@ -707,7 +715,7 @@ CREATE INDEX exp_question_type_judgment_question_type_id_index ON experienced_qu
 -- 경력 면접 방
 CREATE TABLE experienced_interview_session (
   interview_session_id             VARCHAR2(20 CHAR) NOT NULL,
-  schedule_number                  VARCHAR2(30 CHAR) NOT NULL,
+  interview_id                     VARCHAR2(20 CHAR) NOT NULL,
   session_status                   VARCHAR2(20 CHAR) NOT NULL,
   main_interviewer_employee_number VARCHAR2(30 CHAR),
   speech_recognition_model_name    VARCHAR2(100 CHAR),
@@ -729,7 +737,7 @@ CREATE TABLE experienced_interview_session (
 );
 COMMENT ON TABLE experienced_interview_session IS '경력 면접 방';
 COMMENT ON COLUMN experienced_interview_session.interview_session_id IS '면접 방 ID. ERM + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 ERM2026120500000001. 시퀀스 experienced_sequence';
-COMMENT ON COLUMN experienced_interview_session.schedule_number IS '어느 면접의 방인가 → experienced_interview_schedule.schedule_number(1 : 0..1)';
+COMMENT ON COLUMN experienced_interview_session.interview_id IS '어느 면접의 방인가 → experienced_interview_schedule.interview_id(1 : 0..1)';
 COMMENT ON COLUMN experienced_interview_session.session_status IS '상태 CREATED(열었지만 시작 전) · LIVE(진행 중) · ENDED(끝남)';
 COMMENT ON COLUMN experienced_interview_session.main_interviewer_employee_number IS '마이크를 맡은 면접위원(메인 면접위원)의 사번. 면접 AI를 쓰지 않거나 정하기 전이면 NULL';
 COMMENT ON COLUMN experienced_interview_session.speech_recognition_model_name IS '받아 적기에 쓴 음성 인식 모델 이름';
@@ -743,14 +751,15 @@ COMMENT ON COLUMN experienced_interview_session.created_at IS '등록일. 넣은
 COMMENT ON COLUMN experienced_interview_session.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN experienced_interview_session.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 -- ID: 'ERM' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')
-ALTER TABLE experienced_interview_session ADD CONSTRAINT exp_interview_session_schedule_number_foreign_key FOREIGN KEY (schedule_number) REFERENCES experienced_interview_schedule(schedule_number);
-CREATE UNIQUE INDEX exp_interview_session_schedule_unique ON experienced_interview_session (CASE WHEN is_deleted = 'N' THEN schedule_number END);
-CREATE INDEX exp_interview_session_schedule_number_index ON experienced_interview_session (schedule_number);
+ALTER TABLE experienced_interview_session ADD CONSTRAINT exp_interview_session_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
+CREATE UNIQUE INDEX exp_interview_session_schedule_unique ON experienced_interview_session (CASE WHEN is_deleted = 'N' THEN interview_id END);
+CREATE INDEX exp_interview_session_interview_id_index ON experienced_interview_session (interview_id);
 
 -- 경력 받아 적은 말
 CREATE TABLE experienced_interview_utterance (
   utterance_id              VARCHAR2(20 CHAR) NOT NULL,
   interview_session_id      VARCHAR2(20 CHAR) NOT NULL,
+  transcript_source         VARCHAR2(10 CHAR) DEFAULT 'LIVE' NOT NULL,
   sequence_number           NUMBER(10) NOT NULL,
   speaker                   VARCHAR2(20 CHAR) NOT NULL,
   speaker_method            VARCHAR2(20 CHAR),
@@ -767,13 +776,15 @@ CREATE TABLE experienced_interview_utterance (
   CONSTRAINT exp_interview_utterance_primary_key PRIMARY KEY (utterance_id),
   CONSTRAINT exp_interview_utterance_check_1 CHECK (is_deleted IN ('Y', 'N')),
   CONSTRAINT exp_interview_utterance_check_2 CHECK (REGEXP_LIKE(utterance_id, '^EUT[0-9]{16}$')),
-  CONSTRAINT exp_interview_utterance_check_3 CHECK (speaker IN ('INTERVIEWER', 'CANDIDATE', 'UNKNOWN')),
-  CONSTRAINT exp_interview_utterance_check_4 CHECK (speaker_method IS NULL OR speaker_method IN ('MANUAL', 'QUESTION_MATCH', 'RULE', 'LLM', 'CHANNEL'))
+  CONSTRAINT exp_interview_utterance_check_3 CHECK (transcript_source IN ('LIVE', 'POST')),
+  CONSTRAINT exp_interview_utterance_check_4 CHECK (speaker IN ('INTERVIEWER', 'CANDIDATE', 'UNKNOWN')),
+  CONSTRAINT exp_interview_utterance_check_5 CHECK (speaker_method IS NULL OR speaker_method IN ('MANUAL', 'QUESTION_MATCH', 'RULE', 'LLM', 'CHANNEL'))
 );
 COMMENT ON TABLE experienced_interview_utterance IS '경력 받아 적은 말';
 COMMENT ON COLUMN experienced_interview_utterance.utterance_id IS '받아 적은 말 ID. EUT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EUT2026120500000001. 시퀀스 experienced_sequence';
 COMMENT ON COLUMN experienced_interview_utterance.interview_session_id IS '어느 방의 말인가 → experienced_interview_session.interview_session_id';
-COMMENT ON COLUMN experienced_interview_utterance.sequence_number IS '방 안의 순번(1부터)';
+COMMENT ON COLUMN experienced_interview_utterance.transcript_source IS '어느 받아 적기의 결과인가. LIVE(면접 중 실시간) · POST(면접 뒤 전체 음성을 다시 받아 적음) (결정, 2026-12-05 사용자 "권장대로 하자")';
+COMMENT ON COLUMN experienced_interview_utterance.sequence_number IS '방 · 출처 안의 순번(1부터)';
 COMMENT ON COLUMN experienced_interview_utterance.speaker IS '말한 사람 INTERVIEWER(면접위원) · CANDIDATE(지원자) · UNKNOWN(미확인)';
 COMMENT ON COLUMN experienced_interview_utterance.speaker_method IS '말한 사람을 어떻게 알아냈나 MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL';
 COMMENT ON COLUMN experienced_interview_utterance.raw_text IS '받아 적은 그대로의 글. 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다';
@@ -789,7 +800,7 @@ COMMENT ON COLUMN experienced_interview_utterance.updated_at IS '수정일. 마�
 -- ID: 'EUT' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')
 ALTER TABLE experienced_interview_utterance ADD CONSTRAINT exp_interview_utterance_interview_session_id_foreign_key FOREIGN KEY (interview_session_id) REFERENCES experienced_interview_session(interview_session_id);
 ALTER TABLE experienced_interview_utterance ADD CONSTRAINT exp_interview_utterance_question_id_foreign_key FOREIGN KEY (question_id) REFERENCES experienced_question(question_id);
-CREATE UNIQUE INDEX exp_interview_utterance_order_unique ON experienced_interview_utterance (interview_session_id, sequence_number);
+CREATE UNIQUE INDEX exp_interview_utterance_order_unique ON experienced_interview_utterance (interview_session_id, transcript_source, sequence_number);
 CREATE INDEX exp_interview_utterance_question_id_index ON experienced_interview_utterance (question_id);
 
 -- 경력 실시간 꼬리 질문 추천
@@ -905,7 +916,7 @@ CREATE INDEX exp_question_asked_mark_employee_number_index ON experienced_questi
 
 -- 경력 면접위원 메모
 CREATE TABLE experienced_interviewer_memo (
-  schedule_number VARCHAR2(30 CHAR) NOT NULL,
+  interview_id    VARCHAR2(20 CHAR) NOT NULL,
   employee_number VARCHAR2(30 CHAR) NOT NULL,
   memo_text       CLOB,
   is_deleted      VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
@@ -913,11 +924,11 @@ CREATE TABLE experienced_interviewer_memo (
   created_at      TIMESTAMP NOT NULL,
   updated_by      VARCHAR2(30 CHAR) NOT NULL,
   updated_at      TIMESTAMP NOT NULL,
-  CONSTRAINT exp_interviewer_memo_primary_key PRIMARY KEY (schedule_number, employee_number),
+  CONSTRAINT exp_interviewer_memo_primary_key PRIMARY KEY (interview_id, employee_number),
   CONSTRAINT exp_interviewer_memo_check_1 CHECK (is_deleted IN ('Y', 'N'))
 );
 COMMENT ON TABLE experienced_interviewer_memo IS '경력 면접위원 메모';
-COMMENT ON COLUMN experienced_interviewer_memo.schedule_number IS '어느 면접의 메모인가 → experienced_interview_schedule.schedule_number';
+COMMENT ON COLUMN experienced_interviewer_memo.interview_id IS '어느 면접의 메모인가 → experienced_interview_schedule.interview_id';
 COMMENT ON COLUMN experienced_interviewer_memo.employee_number IS '쓴 면접위원의 사번. 그 면접의 면접위원만';
 COMMENT ON COLUMN experienced_interviewer_memo.memo_text IS '메모. 다 지우면 NULL';
 COMMENT ON COLUMN experienced_interviewer_memo.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
@@ -925,11 +936,11 @@ COMMENT ON COLUMN experienced_interviewer_memo.created_by IS '등록아이디. �
 COMMENT ON COLUMN experienced_interviewer_memo.created_at IS '등록일. 넣은 때';
 COMMENT ON COLUMN experienced_interviewer_memo.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN experienced_interviewer_memo.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-ALTER TABLE experienced_interviewer_memo ADD CONSTRAINT exp_interviewer_memo_schedule_number_foreign_key FOREIGN KEY (schedule_number) REFERENCES experienced_interview_schedule(schedule_number);
+ALTER TABLE experienced_interviewer_memo ADD CONSTRAINT exp_interviewer_memo_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
 
 -- 경력 면접 평가
 CREATE TABLE experienced_interview_evaluation (
-  schedule_number        VARCHAR2(30 CHAR) NOT NULL,
+  interview_id           VARCHAR2(20 CHAR) NOT NULL,
   employee_number        VARCHAR2(30 CHAR) NOT NULL,
   report_item_id         VARCHAR2(20 CHAR) NOT NULL,
   report_item_name       VARCHAR2(100 CHAR) NOT NULL,
@@ -940,11 +951,11 @@ CREATE TABLE experienced_interview_evaluation (
   created_at             TIMESTAMP NOT NULL,
   updated_by             VARCHAR2(30 CHAR) NOT NULL,
   updated_at             TIMESTAMP NOT NULL,
-  CONSTRAINT exp_interview_evaluation_primary_key PRIMARY KEY (schedule_number, employee_number, report_item_id),
+  CONSTRAINT exp_interview_evaluation_primary_key PRIMARY KEY (interview_id, employee_number, report_item_id),
   CONSTRAINT exp_interview_evaluation_check_1 CHECK (is_deleted IN ('Y', 'N'))
 );
 COMMENT ON TABLE experienced_interview_evaluation IS '경력 면접 평가';
-COMMENT ON COLUMN experienced_interview_evaluation.schedule_number IS '어느 면접의 평가인가 → experienced_interview_schedule.schedule_number';
+COMMENT ON COLUMN experienced_interview_evaluation.interview_id IS '어느 면접의 평가인가 → experienced_interview_schedule.interview_id';
 COMMENT ON COLUMN experienced_interview_evaluation.employee_number IS '적은 면접위원의 사번';
 COMMENT ON COLUMN experienced_interview_evaluation.report_item_id IS '어느 리포트 항목의 평가인가 → report_item.report_item_id. 리포트 항목은 지움 표시만 하므로 비지 않는다';
 COMMENT ON COLUMN experienced_interview_evaluation.report_item_name IS '처음 적은 때의 리포트 항목 이름(항목을 지워도 이 이름으로 보인다)';
@@ -955,18 +966,19 @@ COMMENT ON COLUMN experienced_interview_evaluation.created_by IS '등록아이�
 COMMENT ON COLUMN experienced_interview_evaluation.created_at IS '등록일. 넣은 때';
 COMMENT ON COLUMN experienced_interview_evaluation.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN experienced_interview_evaluation.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-ALTER TABLE experienced_interview_evaluation ADD CONSTRAINT exp_interview_evaluation_schedule_number_foreign_key FOREIGN KEY (schedule_number) REFERENCES experienced_interview_schedule(schedule_number);
+ALTER TABLE experienced_interview_evaluation ADD CONSTRAINT exp_interview_evaluation_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
 ALTER TABLE experienced_interview_evaluation ADD CONSTRAINT exp_interview_evaluation_report_item_id_foreign_key FOREIGN KEY (report_item_id) REFERENCES report_item(report_item_id);
 CREATE INDEX exp_interview_evaluation_report_item_id_index ON experienced_interview_evaluation (report_item_id);
 
 -- 경력 AI 리포트
 CREATE TABLE experienced_interview_report (
-  schedule_number           VARCHAR2(30 CHAR) NOT NULL,
+  interview_id              VARCHAR2(20 CHAR) NOT NULL,
   report_status             VARCHAR2(20 CHAR) NOT NULL,
   content                   CLOB,
   referenced_question_count NUMBER(5),
   ai_model_name             VARCHAR2(100 CHAR),
   attempt_count             NUMBER(3) NOT NULL,
+  last_attempted_at         TIMESTAMP,
   next_attempt_at           TIMESTAMP,
   failure_reason            VARCHAR2(1000 CHAR),
   skip_reason               VARCHAR2(30 CHAR),
@@ -976,7 +988,7 @@ CREATE TABLE experienced_interview_report (
   created_at                TIMESTAMP NOT NULL,
   updated_by                VARCHAR2(30 CHAR) NOT NULL,
   updated_at                TIMESTAMP NOT NULL,
-  CONSTRAINT exp_interview_report_primary_key PRIMARY KEY (schedule_number),
+  CONSTRAINT exp_interview_report_primary_key PRIMARY KEY (interview_id),
   CONSTRAINT exp_interview_report_check_1 CHECK (is_deleted IN ('Y', 'N')),
   CONSTRAINT exp_interview_report_check_2 CHECK (report_status IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED')),
   CONSTRAINT exp_interview_report_check_3 CHECK (attempt_count >= 0),
@@ -984,12 +996,13 @@ CREATE TABLE experienced_interview_report (
   CONSTRAINT exp_interview_report_check_5 CHECK ((report_status = 'SKIPPED' AND skip_reason IN ('NO_AGENT', 'AGENT_OFF', 'LIVE_OFF')) OR (report_status <> 'SKIPPED' AND skip_reason IS NULL))
 );
 COMMENT ON TABLE experienced_interview_report IS '경력 AI 리포트';
-COMMENT ON COLUMN experienced_interview_report.schedule_number IS '기본 키. 어느 면접의 리포트인가 → experienced_interview_schedule.schedule_number(1 : 0..1)';
+COMMENT ON COLUMN experienced_interview_report.interview_id IS '기본 키. 어느 면접의 리포트인가 → experienced_interview_schedule.interview_id(1 : 0..1)';
 COMMENT ON COLUMN experienced_interview_report.report_status IS '상태 PENDING(대기) · RUNNING(하는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(됨) · FAILED(실패) · SKIPPED(하지 않음)';
 COMMENT ON COLUMN experienced_interview_report.content IS '리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용). 만들기 전이면 NULL';
 COMMENT ON COLUMN experienced_interview_report.referenced_question_count IS '참고한 질문 수';
 COMMENT ON COLUMN experienced_interview_report.ai_model_name IS '만들 때 쓴 AI 모델 이름';
 COMMENT ON COLUMN experienced_interview_report.attempt_count IS '시도한 횟수. 처음 0';
+COMMENT ON COLUMN experienced_interview_report.last_attempted_at IS '마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번)';
 COMMENT ON COLUMN experienced_interview_report.next_attempt_at IS '다음에 다시 시도할 때. RETRY 일 때만';
 COMMENT ON COLUMN experienced_interview_report.failure_reason IS '마지막 실패 까닭';
 COMMENT ON COLUMN experienced_interview_report.skip_reason IS '만들지 않은 까닭 NO_AGENT(맞는 에이전트 없음) · AGENT_OFF(사용 여부 N) · LIVE_OFF(면접 AI 사용 여부 N). SKIPPED 일 때만';
@@ -999,36 +1012,38 @@ COMMENT ON COLUMN experienced_interview_report.created_by IS '등록아이디. �
 COMMENT ON COLUMN experienced_interview_report.created_at IS '등록일. 넣은 때';
 COMMENT ON COLUMN experienced_interview_report.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN experienced_interview_report.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-ALTER TABLE experienced_interview_report ADD CONSTRAINT exp_interview_report_schedule_number_foreign_key FOREIGN KEY (schedule_number) REFERENCES experienced_interview_schedule(schedule_number);
+ALTER TABLE experienced_interview_report ADD CONSTRAINT exp_interview_report_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
 CREATE INDEX exp_interview_report_report_status_next_attempt_at_index ON experienced_interview_report (report_status, next_attempt_at);
 
 -- 경력 메일 발송
 CREATE TABLE experienced_mail_delivery (
-  schedule_number VARCHAR2(30 CHAR) NOT NULL,
-  employee_number VARCHAR2(30 CHAR) NOT NULL,
-  delivery_status VARCHAR2(20 CHAR) NOT NULL,
-  recipient_email VARCHAR2(200 CHAR),
-  attempt_count   NUMBER(3) NOT NULL,
-  next_attempt_at TIMESTAMP,
-  failure_reason  VARCHAR2(1000 CHAR),
-  sent_at         TIMESTAMP,
-  is_deleted      VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  created_by      VARCHAR2(30 CHAR) NOT NULL,
-  created_at      TIMESTAMP NOT NULL,
-  updated_by      VARCHAR2(30 CHAR) NOT NULL,
-  updated_at      TIMESTAMP NOT NULL,
-  CONSTRAINT exp_mail_delivery_primary_key PRIMARY KEY (schedule_number, employee_number),
+  interview_id      VARCHAR2(20 CHAR) NOT NULL,
+  employee_number   VARCHAR2(30 CHAR) NOT NULL,
+  delivery_status   VARCHAR2(20 CHAR) NOT NULL,
+  recipient_email   VARCHAR2(200 CHAR),
+  attempt_count     NUMBER(3) NOT NULL,
+  last_attempted_at TIMESTAMP,
+  next_attempt_at   TIMESTAMP,
+  failure_reason    VARCHAR2(1000 CHAR),
+  sent_at           TIMESTAMP,
+  is_deleted        VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
+  created_by        VARCHAR2(30 CHAR) NOT NULL,
+  created_at        TIMESTAMP NOT NULL,
+  updated_by        VARCHAR2(30 CHAR) NOT NULL,
+  updated_at        TIMESTAMP NOT NULL,
+  CONSTRAINT exp_mail_delivery_primary_key PRIMARY KEY (interview_id, employee_number),
   CONSTRAINT exp_mail_delivery_check_1 CHECK (is_deleted IN ('Y', 'N')),
   CONSTRAINT exp_mail_delivery_check_2 CHECK (delivery_status IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED')),
   CONSTRAINT exp_mail_delivery_check_3 CHECK (attempt_count >= 0),
   CONSTRAINT exp_mail_delivery_check_4 CHECK ((delivery_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (delivery_status <> 'RETRY' AND next_attempt_at IS NULL))
 );
 COMMENT ON TABLE experienced_mail_delivery IS '경력 메일 발송';
-COMMENT ON COLUMN experienced_mail_delivery.schedule_number IS '어느 리포트의 메일인가 → experienced_interview_report.schedule_number';
+COMMENT ON COLUMN experienced_mail_delivery.interview_id IS '어느 리포트의 메일인가 → experienced_interview_report.interview_id';
 COMMENT ON COLUMN experienced_mail_delivery.employee_number IS '받는 면접위원의 사번';
 COMMENT ON COLUMN experienced_mail_delivery.delivery_status IS '상태(AI 리포트와 같은 여섯 값)';
 COMMENT ON COLUMN experienced_mail_delivery.recipient_email IS '보낸 주소. 보낼 때 사용자 표에서 읽어 남긴다';
 COMMENT ON COLUMN experienced_mail_delivery.attempt_count IS '시도한 횟수. 처음 0';
+COMMENT ON COLUMN experienced_mail_delivery.last_attempted_at IS '마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번)';
 COMMENT ON COLUMN experienced_mail_delivery.next_attempt_at IS '다음에 다시 시도할 때. RETRY 일 때만';
 COMMENT ON COLUMN experienced_mail_delivery.failure_reason IS '마지막 실패 까닭(예: 받는 사람의 메일 주소를 찾을 수 없습니다)';
 COMMENT ON COLUMN experienced_mail_delivery.sent_at IS '보낸 때';
@@ -1037,6 +1052,6 @@ COMMENT ON COLUMN experienced_mail_delivery.created_by IS '등록아이디. 불�
 COMMENT ON COLUMN experienced_mail_delivery.created_at IS '등록일. 넣은 때';
 COMMENT ON COLUMN experienced_mail_delivery.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN experienced_mail_delivery.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_schedule_number_foreign_key FOREIGN KEY (schedule_number) REFERENCES experienced_interview_report(schedule_number);
+ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_report(interview_id);
 CREATE INDEX exp_mail_delivery_delivery_status_next_attempt_at_index ON experienced_mail_delivery (delivery_status, next_attempt_at);
 CREATE INDEX exp_mail_delivery_employee_number_index ON experienced_mail_delivery (employee_number);

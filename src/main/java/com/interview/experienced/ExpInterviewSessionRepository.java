@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ExpInterviewSessionRepository extends JpaRepository<ExpInterviewSession, String> {
 
-    Optional<ExpInterviewSession> findFirstByScheduleNumberAndDeletedFalse(String scheduleNumber);
+    Optional<ExpInterviewSession> findFirstByInterviewIdAndDeletedFalse(String interviewId);
 
-    List<ExpInterviewSession> findByScheduleNumberInAndDeletedFalse(Collection<String> scheduleNumbers);
+    List<ExpInterviewSession> findByInterviewIdInAndDeletedFalse(Collection<String> interviewIds);
 }

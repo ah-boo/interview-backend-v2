@@ -1,4 +1,4 @@
--- 새 구상(docs/20261204/new-grad-generation-db.md)의 신입 사전 리포트 · 질문 묶음 · 질문 · 판단 결과 표 4개. Oracle 19c.
+-- 새 구상(docs/20261204/new-grad-generation-db.md)의 신입 사전 리포트 · 질문 묶음 · 질문 · 판단 결과 · 물었음 표시 표 5개. Oracle 19c.
 -- tools/db/build-newgrad-generation-20261204.js 가 만든다. 손으로 고치지 않는다.
 -- 시퀀스는 sequences.sql, 채용 시즌(new_grad_recruitment)은 new-grad-db.sql 이 먼저 만든다.
 
@@ -247,3 +247,26 @@ COMMENT ON COLUMN new_grad_question_type_judgment.updated_at IS '수정일. 마�
 ALTER TABLE new_grad_question_type_judgment ADD CONSTRAINT new_grad_question_type_judgment_question_set_id_foreign_key FOREIGN KEY (question_set_id) REFERENCES new_grad_question_set(question_set_id);
 ALTER TABLE new_grad_question_type_judgment ADD CONSTRAINT new_grad_question_type_judgment_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
 CREATE INDEX new_grad_question_type_judgment_question_type_id_index ON new_grad_question_type_judgment (question_type_id);
+
+-- 물었음 표시
+CREATE TABLE new_grad_question_asked_mark (
+  question_id     VARCHAR2(20 CHAR) NOT NULL,
+  employee_number VARCHAR2(30 CHAR) NOT NULL,
+  is_deleted      VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
+  created_by      VARCHAR2(30 CHAR) NOT NULL,
+  created_at      TIMESTAMP NOT NULL,
+  updated_by      VARCHAR2(30 CHAR) NOT NULL,
+  updated_at      TIMESTAMP NOT NULL,
+  CONSTRAINT new_grad_question_asked_mark_primary_key PRIMARY KEY (question_id, employee_number),
+  CONSTRAINT new_grad_question_asked_mark_check_1 CHECK (is_deleted IN ('Y', 'N'))
+);
+COMMENT ON TABLE new_grad_question_asked_mark IS '물었음 표시';
+COMMENT ON COLUMN new_grad_question_asked_mark.question_id IS '물은 질문(준비된 질문 · 예상 꼬리 질문) → new_grad_question.question_id';
+COMMENT ON COLUMN new_grad_question_asked_mark.employee_number IS '표시한 면접위원의 사번(사내 유저 표 USERS.EMP_NO, 외래 키 없음). 그 면접의 면접위원만';
+COMMENT ON COLUMN new_grad_question_asked_mark.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
+COMMENT ON COLUMN new_grad_question_asked_mark.created_by IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM';
+COMMENT ON COLUMN new_grad_question_asked_mark.created_at IS '등록일. 만들기 시작한 때';
+COMMENT ON COLUMN new_grad_question_asked_mark.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
+COMMENT ON COLUMN new_grad_question_asked_mark.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
+ALTER TABLE new_grad_question_asked_mark ADD CONSTRAINT new_grad_question_asked_mark_question_id_foreign_key FOREIGN KEY (question_id) REFERENCES new_grad_question(question_id);
+CREATE INDEX new_grad_question_asked_mark_employee_number_index ON new_grad_question_asked_mark (employee_number);

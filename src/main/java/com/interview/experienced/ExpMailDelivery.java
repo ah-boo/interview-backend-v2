@@ -33,8 +33,8 @@ import lombok.Setter;
 public class ExpMailDelivery extends AuditedRow implements Persistable<ExpMailDeliveryKey> {
 
     @Id
-    @Column(name = "schedule_number", length = 30)
-    private String scheduleNumber;
+    @Column(name = "interview_id", length = 20)
+    private String interviewId;
 
     @Id
     @Column(name = "employee_number", length = 30)
@@ -51,6 +51,10 @@ public class ExpMailDelivery extends AuditedRow implements Persistable<ExpMailDe
     @Column(name = "attempt_count", nullable = false, precision = 3)
     private Integer attemptCount = Integer.valueOf(0);
 
+    /** 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 비어 있다. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(experienced-db.md 2절 11번) */
+    @Column(name = "last_attempted_at")
+    private LocalDateTime lastAttemptedAt;
+
     @Column(name = "next_attempt_at")
     private LocalDateTime nextAttemptAt;
 
@@ -66,7 +70,7 @@ public class ExpMailDelivery extends AuditedRow implements Persistable<ExpMailDe
 
     @Override
     public ExpMailDeliveryKey getId() {
-        return new ExpMailDeliveryKey(scheduleNumber, employeeNumber);
+        return new ExpMailDeliveryKey(interviewId, employeeNumber);
     }
 
     @Override

@@ -114,8 +114,7 @@ public class CodeService {
         g.setName(name);
         g.setDescription(description);
         g.setSortOrder((int) groupRepository.count() + 1);
-        g.setCreatedAt(Times.now());
-        g.setCreatedBy(employeeNo(user));
+        g.stamp(employeeNo(user), Times.now());
         try {
             groupRepository.saveAndFlush(g);
         } catch (DataIntegrityViolationException e) {
@@ -148,10 +147,7 @@ public class CodeService {
         applyExtras(c, request.getExtras());
         c.setSortOrder(codes.size() + 1);
         c.setEnabled(true);
-        c.setCreatedAt(Times.now());
-        c.setCreatedBy(employeeNo(user));
-        c.setUpdatedAt(c.getCreatedAt());
-        c.setUpdatedBy(c.getCreatedBy());
+        c.stamp(employeeNo(user), Times.now());
         save(c);
         codes.add(c);
         return new CodeDtos.CodeGroupDto(group, codes);
@@ -183,8 +179,7 @@ public class CodeService {
         if (request.getEnabled() != null) {
             c.setEnabled(request.getEnabled());
         }
-        c.setUpdatedAt(Times.now());
-        c.setUpdatedBy(employeeNo(user));
+        c.touch(employeeNo(user), Times.now());
         save(c);
         return new CodeDtos.CodeGroupDto(group, codes);
     }

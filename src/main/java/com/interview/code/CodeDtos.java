@@ -37,8 +37,9 @@ public final class CodeDtos {
             this.tone = c.getTone();
             this.sortOrder = c.getSortOrder();
             this.enabled = c.isEnabled();
-            this.updatedAt = c.getUpdatedAt() == null ? null : Times.toOffset(c.getUpdatedAt());
-            this.updatedBy = c.getUpdatedBy();
+            // 서버가 처음 넣고 아무도 고치지 않은 줄(SYSTEM)은 앞 판처럼 비워서 준다
+            this.updatedAt = c.isUntouched() || c.getUpdatedAt() == null ? null : Times.toOffset(c.getUpdatedAt());
+            this.updatedBy = c.isUntouched() ? null : c.getUpdatedBy();
         }
     }
 

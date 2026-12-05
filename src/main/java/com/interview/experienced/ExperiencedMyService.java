@@ -289,7 +289,7 @@ public class ExperiencedMyService {
             }
             out.set("myMail", myMail != null ? myMail : ExperiencedScheduleService.jobView("SKIPPED", 0, null, "", ExperiencedScheduleService.MAIL_OFF));
             // 내 평가: 리포트 항목마다 내가 적은 글(나만 본다)
-            out.set("myEvaluation", evaluations.view(row.link.getSourceInterviewId(), row.agent == null ? null : row.agent.getId(), user.getEmployeeNo()));
+            out.set("myEvaluation", evaluations.view(ExpSchedule.keyOf(row), row.agent == null ? null : row.agent.getId(), user.getEmployeeNo()));
         } else {
             out.putNull("report");
             out.putNull("myMail");
@@ -347,7 +347,7 @@ public class ExperiencedMyService {
         if (!"DONE".equals(row.status)) {
             throw ApiException.conflict("EVAL_NOT_DONE", "면접이 끝난 뒤에 평가를 적을 수 있습니다.");
         }
-        evaluations.save(row.link.getSourceInterviewId(), row.agent == null ? null : row.agent.getId(), user.getEmployeeNo(), body);
+        evaluations.save(ExpSchedule.keyOf(row), row.agent == null ? null : row.agent.getId(), user.getEmployeeNo(), body);
         return view(data, one.ctx, row, user);
     }
 

@@ -121,7 +121,6 @@ class ExpInterviewSchedules {
             if (fresh) {
                 e = new ExpInterviewSchedule();
                 e.setScheduleNumber(id);
-                e.setFresh(true);
                 all.put(id, e);
                 added.add(e);
             }
@@ -155,10 +154,14 @@ class ExpInterviewSchedules {
         match(all, locked, who, now);
         scheduleRepository.saveAll(added);
 
-        // 4. 면접위원: 그 일정의 줄을 지우고 다시 넣는다
+        // 4. 면접위원: 그 일정의 줄을 지우고 다시 넣는다. 면접위원 줄은 면접 키(일정을 저장하면서 매겨진다)로 일정을 가리킨다
+        Set<String> replacedKeys = new HashSet<String>();
+        for (String number : replaced) {
+            replacedKeys.add(all.get(number).getInterviewId());
+        }
         List<ExpInterviewScheduleInterviewer> old = new ArrayList<ExpInterviewScheduleInterviewer>();
         for (ExpInterviewScheduleInterviewer m : interviewerRepository.findAll()) {
-            if (replaced.contains(m.getScheduleNumber())) {
+            if (replacedKeys.contains(m.getInterviewId())) {
                 old.add(m);
             }
         }
@@ -179,7 +182,7 @@ class ExpInterviewSchedules {
                     continue;
                 }
                 ExpInterviewScheduleInterviewer m = new ExpInterviewScheduleInterviewer();
-                m.setScheduleNumber(entry.getKey());
+                m.setInterviewId(all.get(entry.getKey()).getInterviewId());
                 m.setEmployeeNumber(no);
                 m.setKnoxId(s(v, "knox_id").isEmpty() ? null : ExpRows.cut(s(v, "knox_id"), 50));
                 m.setFresh(true);
@@ -267,7 +270,8 @@ class ExpInterviewSchedules {
 
     /**
      * 지우지 않은 면접 일정의 줄(면접ID 순). 칸 이름은 앞 판과 같다: interview_id, applicant_id, interview_type, interview_date, start_time,
-     * end_time(없으면 빈 글자), room_name, interviewers[]{employee_no, name, dept_name, knox_id}. 더한 칸: match_status, agent_id.
+     * end_time(없으면 빈 글자), room_name, interviewers[]{employee_no, name, dept_name, knox_id}. 더한 칸: match_status, agent_id,
+     * interview_key(우리가 만든 면접 키 EIV…. interview_id 는 채용 면접 시스템의 면접ID 다).
      * 면접위원의 이름 · 부서는 사용자 표에서 찾는다(사용자 표에 없으면 이름은 `-`, 부서는 빈 글자).
      */
     List<ObjectNode> rows() {
@@ -275,11 +279,11 @@ class ExpInterviewSchedules {
         Map<String, List<ExpInterviewScheduleInterviewer>> members = new HashMap<String, List<ExpInterviewScheduleInterviewer>>();
         Set<String> numbers = new HashSet<String>();
         if (!schedules.isEmpty()) {
-            for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByDeletedFalseOrderByScheduleNumberAscEmployeeNumberAsc()) {
-                List<ExpInterviewScheduleInterviewer> list = members.get(m.getScheduleNumber());
+            for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByDeletedFalseOrderByInterviewIdAscEmployeeNumberAsc()) {
+                List<ExpInterviewScheduleInterviewer> list = members.get(m.getInterviewId());
                 if (list == null) {
                     list = new ArrayList<ExpInterviewScheduleInterviewer>();
-                    members.put(m.getScheduleNumber(), list);
+                    members.put(m.getInterviewId(), list);
                 }
                 list.add(m);
                 numbers.add(m.getEmployeeNumber());
@@ -290,6 +294,7 @@ class ExpInterviewSchedules {
         for (ExpInterviewSchedule e : schedules) {
             ObjectNode r = Json.object();
             r.put("interview_id", e.getScheduleNumber());
+            r.put("interview_key", e.getInterviewId());
             r.put("applicant_id", e.getApplicantNumber());
             r.put("interview_type", e.getInterviewKindCode());
             r.put("interview_date", e.getStartAt().toLocalDate().toString());
@@ -299,7 +304,7 @@ class ExpInterviewSchedules {
             r.put("match_status", e.getMatchStatus());
             r.put("agent_id", e.getAgentId());
             ArrayNode array = r.putArray("interviewers");
-            List<ExpInterviewScheduleInterviewer> list = members.get(e.getScheduleNumber());
+            List<ExpInterviewScheduleInterviewer> list = members.get(e.getInterviewId());
             if (list != null) {
                 for (ExpInterviewScheduleInterviewer m : list) {
                     UserAccount u = users.get(m.getEmployeeNumber());

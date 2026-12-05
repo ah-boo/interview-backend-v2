@@ -1,7 +1,5 @@
 package com.interview.code;
 
-import java.time.LocalDateTime;
-
 import javax.persistence.Column;
 import javax.persistence.Convert;
 import javax.persistence.Entity;
@@ -10,6 +8,7 @@ import javax.persistence.IdClass;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
 
+import com.interview.agentconfig.AuditedRow;
 import com.interview.common.YnConverter;
 
 import lombok.Getter;
@@ -26,7 +25,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class CommonCode {
+public class CommonCode extends AuditedRow {
 
     @Id
     @Column(name = "group_code", length = 30)
@@ -63,18 +62,6 @@ public class CommonCode {
     @Convert(converter = YnConverter.class)
     @Column(name = "is_enabled", nullable = false, length = 1)
     private Boolean enabled;
-
-    @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt;
-
-    @Column(name = "created_by", length = 30)
-    private String createdBy;
-
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
-
-    @Column(name = "updated_by", length = 30)
-    private String updatedBy;
 
     public boolean isEnabled() {
         return Boolean.TRUE.equals(enabled);

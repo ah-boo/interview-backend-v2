@@ -32,7 +32,7 @@ COMMENT ON COLUMN new_grad_recruitment.recruitment_name IS '채용 시즌 이름
 COMMENT ON COLUMN new_grad_recruitment.recruitment_year IS '연도(2000 ~ 2100)';
 COMMENT ON COLUMN new_grad_recruitment.recruitment_half IS '반기 H1(상반기) · H2(하반기). 코드 그룹 RECRUITMENT_HALF(codes.md 2.1)';
 COMMENT ON COLUMN new_grad_recruitment.status IS '상태 READY(준비 중) · OPEN(진행 중) · CLOSED(마감). 코드 그룹 RECRUITMENT_STATUS(codes.md 2.2). 만들 때 READY, 지원자 파일을 처음 올리면 OPEN';
-COMMENT ON COLUMN new_grad_recruitment.closed_at IS '마감일. 이 시즌 면접 일정의 가장 마지막 면접일 + 3일(그날 00:00). 면접 일정을 올리거나 고칠 때마다 서버가 다시 계산해 고친다. 일정이 없으면 NULL';
+COMMENT ON COLUMN new_grad_recruitment.closed_at IS '마감일. 이 시즌 면접 일정의 가장 마지막 면접일 다음 날 00:00. 이때 자동 마감한다. 면접 일정을 올리거나 고칠 때마다 서버가 다시 계산해 고친다. 일정이 없으면 NULL';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_scheduled_at IS '예약한 "확인 필요 모두 다시 만들기"를 시작할 때. 예약이 없으면 NULL';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_requested_at IS '그 예약을 한 때';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_requested_by IS '그 예약을 한 관리자의 사번';

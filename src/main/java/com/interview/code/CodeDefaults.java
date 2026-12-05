@@ -3,6 +3,7 @@ package com.interview.code;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
 
 /**
@@ -23,7 +24,7 @@ final class CodeDefaults {
         g.setDescription("페르소나 이름 배지의 색입니다. 페르소나를 추가 · 수정할 때 고릅니다. "
                 + "추가 내용 1에는 밝은 화면의 색(RGB), 2에는 어두운 화면의 색(RGB)을 적습니다(예: 20 40 160).");
         g.setSortOrder(1);
-        g.setCreatedAt(Times.now());
+        g.stamp(AuditedRow.SYSTEM, Times.now());
         return g;
     }
 
@@ -49,7 +50,7 @@ final class CodeDefaults {
         g.setDescription("지원자 유형입니다. 에이전트 관리에서 유형마다 면접 종류를 둡니다. "
                 + "추가 내용 1에는 구분(NEW_GRAD 신입 · EXPERIENCED 경력)을 적습니다.");
         g.setSortOrder(2);
-        g.setCreatedAt(Times.now());
+        g.stamp(AuditedRow.SYSTEM, Times.now());
         return g;
     }
 
@@ -74,7 +75,7 @@ final class CodeDefaults {
         c.setExtra1(track);
         c.setSortOrder(list.size() + 1);
         c.setEnabled(true);
-        c.setCreatedAt(Times.now());
+        c.stamp(AuditedRow.SYSTEM, Times.now());
         list.add(c);
     }
 
@@ -87,7 +88,7 @@ final class CodeDefaults {
         c.setExtra2(dark);
         c.setSortOrder(list.size() + 1);
         c.setEnabled(true);
-        c.setCreatedAt(Times.now());
+        c.stamp(AuditedRow.SYSTEM, Times.now());
         list.add(c);
     }
 }

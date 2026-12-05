@@ -187,7 +187,7 @@ public class ExpInterviewRecords {
                     return;
                 }
                 MyMemo memo = memoService.find(interviewId, userId);
-                saveMemo(linked.schedule.getScheduleNumber(), employeeNo, memo == null ? null : memo.getMemo());
+                saveMemo(linked.schedule.getInterviewId(), employeeNo, memo == null ? null : memo.getMemo());
             }
         });
     }
@@ -208,17 +208,18 @@ public class ExpInterviewRecords {
         Set<String> open = new LinkedHashSet<String>();
         for (ExpInterviewReport r : reportRepository.findByReportStatusInAndDeletedFalse(OPEN)) {
             if (r.getCreatedAt().isAfter(since)) {
-                open.add(r.getScheduleNumber());
+                open.add(r.getInterviewId());
             }
         }
         for (ExpMailDelivery m : mailRepository.findByDeliveryStatusInAndDeletedFalse(OPEN)) {
             if (m.getCreatedAt().isAfter(since)) {
-                open.add(m.getScheduleNumber());
+                open.add(m.getInterviewId());
             }
         }
         int seen = rooms.size();
-        for (String scheduleNumber : open) {
-            ExpInterviewLink link = linkRepository.findBySourceInterviewId(scheduleNumber).orElse(null);
+        for (String interviewKey : open) {
+            ExpInterviewSchedule schedule = scheduleRepository.findById(interviewKey).orElse(null);
+            ExpInterviewLink link = schedule == null ? null : linkRepository.findBySourceInterviewId(schedule.getScheduleNumber()).orElse(null);
             if (link != null && !rooms.contains(link.getInterviewId())) {
                 reportChanged(link.getInterviewId());
                 seen++;
@@ -269,7 +270,7 @@ public class ExpInterviewRecords {
 
     private Linked linked(Long interviewId) {
         ExpInterviewLink link = linkRepository.findByInterviewId(interviewId).orElse(null);
-        ExpInterviewSchedule schedule = link == null ? null : scheduleRepository.findById(link.getSourceInterviewId()).orElse(null);
+        ExpInterviewSchedule schedule = link == null ? null : scheduleRepository.findByScheduleNumber(link.getSourceInterviewId()).orElse(null);
         if (schedule == null) {
             return null;
         }
@@ -302,12 +303,12 @@ public class ExpInterviewRecords {
             return null;
         }
         LocalDateTime now = Times.now();
-        String scheduleNumber = linked.schedule.getScheduleNumber();
-        ExpInterviewSession session = sessionRepository.findFirstByScheduleNumberAndDeletedFalse(scheduleNumber).orElse(null);
+        String interviewKey = linked.schedule.getInterviewId();
+        ExpInterviewSession session = sessionRepository.findFirstByInterviewIdAndDeletedFalse(interviewKey).orElse(null);
         boolean fresh = session == null;
         if (fresh) {
             session = new ExpInterviewSession();
-            session.setScheduleNumber(scheduleNumber);
+            session.setInterviewId(interviewKey);
             session.stamp(SYSTEM, now);
         }
         String status = room.getStatus().name();
@@ -477,13 +478,13 @@ public class ExpInterviewRecords {
         }
     }
 
-    private void saveMemo(String scheduleNumber, String employeeNo, String text) {
+    private void saveMemo(String interviewKey, String employeeNo, String text) {
         LocalDateTime now = Times.now();
         String memo = text == null || text.isEmpty() ? null : text;
-        ExpInterviewerMemo row = memoRepository.findById(new ExpInterviewerMemoKey(scheduleNumber, employeeNo)).orElse(null);
+        ExpInterviewerMemo row = memoRepository.findById(new ExpInterviewerMemoKey(interviewKey, employeeNo)).orElse(null);
         if (row == null) {
             row = new ExpInterviewerMemo();
-            row.setScheduleNumber(scheduleNumber);
+            row.setInterviewId(interviewKey);
             row.setEmployeeNumber(employeeNo);
             row.setMemoText(memo);
             row.stamp(employeeNo, now);
@@ -507,7 +508,7 @@ public class ExpInterviewRecords {
      */
     private void syncReport(Linked linked, LocalDateTime now) {
         Long interviewId = linked.link.getInterviewId();
-        String scheduleNumber = linked.schedule.getScheduleNumber();
+        String interviewKey = linked.schedule.getInterviewId();
         List<Long> one = Collections.singletonList(interviewId);
         List<JobDto> reports = jobService.latestPerInterview(one, JobType.REPORT);
         List<JobDto> evaluations = jobService.latestPerInterview(one, JobType.AI_EVALUATION);
@@ -550,11 +551,11 @@ public class ExpInterviewRecords {
         LocalDateTime generatedAt = hasContent && made.getGeneratedAt() != null ? Times.toLocal(made.getGeneratedAt()) : null;
         String model = hasContent ? cut(made.getModel(), 100) : null;
 
-        ExpInterviewReport row = reportRepository.findById(scheduleNumber).orElse(null);
+        ExpInterviewReport row = reportRepository.findById(interviewKey).orElse(null);
         boolean fresh = row == null;
         if (fresh) {
             row = new ExpInterviewReport();
-            row.setScheduleNumber(scheduleNumber);
+            row.setInterviewId(interviewKey);
             row.stamp(SYSTEM, now);
             row.setFresh(true);
         }
@@ -583,7 +584,7 @@ public class ExpInterviewRecords {
             }
             reportRepository.save(row);
         }
-        syncMails(interviewId, scheduleNumber, now);
+        syncMails(interviewId, interviewKey, now);
     }
 
     /** 만들지 않는 까닭. 만드는 면접이면 null. */
@@ -600,13 +601,13 @@ public class ExpInterviewRecords {
     }
 
     /** 그 면접의 발송 기록을 면접위원마다 한 줄로 맞춘다(리포트 줄이 있어야 한다). */
-    private void syncMails(Long interviewId, String scheduleNumber, LocalDateTime now) {
+    private void syncMails(Long interviewId, String interviewKey, LocalDateTime now) {
         List<MailDelivery> sent = mailService.findByInterviewIds(Collections.singletonList(interviewId));
         if (sent.isEmpty()) {
             return;
         }
         Map<String, ExpMailDelivery> existing = new HashMap<String, ExpMailDelivery>();
-        for (ExpMailDelivery m : mailRepository.findByScheduleNumberIn(Collections.singletonList(scheduleNumber))) {
+        for (ExpMailDelivery m : mailRepository.findByInterviewIdIn(Collections.singletonList(interviewKey))) {
             existing.put(m.getEmployeeNumber(), m);
         }
         for (MailDelivery d : sent) {
@@ -617,7 +618,7 @@ public class ExpInterviewRecords {
             boolean fresh = m == null;
             if (fresh) {
                 m = new ExpMailDelivery();
-                m.setScheduleNumber(scheduleNumber);
+                m.setInterviewId(interviewKey);
                 m.setEmployeeNumber(d.getEmployeeNo());
                 m.stamp(SYSTEM, now);
                 m.setFresh(true);

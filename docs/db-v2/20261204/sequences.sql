@@ -5,9 +5,9 @@
 
 -- 신입용: 채용 시즌(NGR) · 사전 리포트(NGP)
 CREATE SEQUENCE new_grad_sequence START WITH 1 MINVALUE 1 MAXVALUE 99999999 INCREMENT BY 1 CYCLE CACHE 20;
--- 경력용: 첨부파일(EXA) · 불러오기 기록(EXI) · 사전 리포트(EPR) · 면접 방(ERM) · 받아 적은 말(EUT) · 꼬리 질문 추천(EFR) · 물었음 표시(EAM)
+-- 경력용: 첨부파일(EXA) · 불러오기 기록(EXI) · 면접(EIV) · 사전 리포트(EPR) · 면접 방(ERM) · 받아 적은 말(EUT) · 꼬리 질문 추천(EFR) · 물었음 표시(EAM)
 CREATE SEQUENCE experienced_sequence START WITH 1 MINVALUE 1 MAXVALUE 99999999 INCREMENT BY 1 CYCLE CACHE 20;
 -- 질문용: 질문 묶음(NGQ) · 면접 질문(NGI) · 경력 질문 묶음(EQS) · 경력 면접 질문(EQI)
 CREATE SEQUENCE question_sequence START WITH 1 MINVALUE 1 MAXVALUE 99999999 INCREMENT BY 1 CYCLE CACHE 20;
--- 공용: 페르소나(PSN) · 에이전트(AGT) · 질문 유형(QTP) · 리포트 항목(RPI)
+-- 공용: 페르소나(PSN) · 에이전트(AGT) · 질문 유형(QTP) · 리포트 항목(RPI) · 권한 연결(PMA) · 질문 은행(QBK)
 CREATE SEQUENCE common_sequence START WITH 1 MINVALUE 1 MAXVALUE 99999999 INCREMENT BY 1 CYCLE CACHE 20;

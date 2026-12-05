@@ -90,8 +90,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(status("T3-DUP")).isEqualTo("DUPLICATE");
             assertThat(status("T3-KIND")).isEqualTo("UNKNOWN_KIND");
             assertThat(status("T3-NONE")).isEqualTo("NO_APPLICANT");
-            assertThat(scheduleRepository.findById("T3-DUP").get().getAgentId()).isNull();
-            ExpInterviewSchedule past = scheduleRepository.findById("T3-PAST").get();
+            assertThat(scheduleRepository.findByScheduleNumber("T3-DUP").get().getAgentId()).isNull();
+            ExpInterviewSchedule past = scheduleRepository.findByScheduleNumber("T3-PAST").get();
             assertThat(past.getMatchStatus()).isEqualTo("MATCHED");
             assertThat(past.getAgentId()).isNotEmpty();
             assertThat(past.getEndAt()).isNull();
@@ -124,17 +124,17 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             second.add(row("T3-PAST", NO_SCHEDULE, "JOB", far, "10:00", "11:00", "T동 7호", "E1004"));
             ExpInterviewSchedules.Result r2 = refresh(second, new HashSet<String>(Arrays.asList(startedId)));
             assertThat(r2.alerts).isZero();
-            ExpInterviewSchedule changed = scheduleRepository.findById(nextJobId).get();
+            ExpInterviewSchedule changed = scheduleRepository.findByScheduleNumber(nextJobId).get();
             assertThat(changed.getPlaceName()).isEqualTo("T동 9호");
             assertThat(changed.getStartAt().toLocalTime().toString()).isEqualTo("07:00");
             assertThat(find(nextJobId).get("interviewers").size()).isEqualTo(1);
-            assertThat(scheduleRepository.findById(startedId).get().getPlaceName()).as("방을 시작한 일정").isNotEqualTo("T동 8호");
-            ExpInterviewSchedule kept = scheduleRepository.findById("T3-PAST").get();
+            assertThat(scheduleRepository.findByScheduleNumber(startedId).get().getPlaceName()).as("방을 시작한 일정").isNotEqualTo("T동 8호");
+            ExpInterviewSchedule kept = scheduleRepository.findByScheduleNumber("T3-PAST").get();
             assertThat(kept.getPlaceName()).as("면접일이 지난 일정").isEqualTo("T동 2호");
             assertThat(kept.getStartAt().toLocalDate().toString()).isEqualTo(yesterday);
             assertThat(find("T3-PAST").get("interviewers").size()).isEqualTo(2);
             for (String id : new String[] { "T3-DUP", "T3-KIND", "T3-NONE" }) {
-                assertThat(scheduleRepository.findById(id).get().isDeleted()).as(id).isTrue();
+                assertThat(scheduleRepository.findByScheduleNumber(id).get().isDeleted()).as(id).isTrue();
                 assertThat(find(id)).as(id).isNull();
             }
 
@@ -143,22 +143,29 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             third.add(row("T3-KIND", NEXT, "NOPE", far, "13:00", "14:00", "T동 1호"));
             ExpInterviewSchedules.Result r3 = refresh(third, new HashSet<String>());
             assertThat(r3.alerts).isEqualTo(1);
-            assertThat(scheduleRepository.findById("T3-KIND").get().isDeleted()).isFalse();
-            assertThat(scheduleRepository.findById("T3-PAST").get().isDeleted()).isFalse();
-            assertThat(scheduleRepository.findById(nextJobId).get().getPlaceName()).isEqualTo(nextJob.get("room_name").asText());
+            assertThat(scheduleRepository.findByScheduleNumber("T3-KIND").get().isDeleted()).isFalse();
+            assertThat(scheduleRepository.findByScheduleNumber("T3-PAST").get().isDeleted()).isFalse();
+            assertThat(scheduleRepository.findByScheduleNumber(nextJobId).get().getPlaceName()).isEqualTo(nextJob.get("room_name").asText());
             assertThat(find(nextJobId).get("interviewers").size()).isEqualTo(3);
         } finally {
             // 이 테스트가 더한 줄을 지우고 견본의 일정으로 되돌린다
             new TransactionTemplate(transactionManager).execute(new TransactionCallback<Object>() {
                 @Override
                 public Object doInTransaction(org.springframework.transaction.TransactionStatus status) {
+                    java.util.Set<String> keys = new HashSet<String>();
+                    for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
+                        if (e.getScheduleNumber().startsWith("T3-")) {
+                            keys.add(e.getInterviewId());
+                        }
+                    }
                     for (ExpInterviewScheduleInterviewer m : interviewerRepository.findAll()) {
-                        if (m.getScheduleNumber().startsWith("T3-")) {
+                        if (keys.contains(m.getInterviewId())) {
                             interviewerRepository.delete(m);
                         }
                     }
+                    interviewerRepository.flush();
                     for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
-                        if (e.getScheduleNumber().startsWith("T3-")) {
+                        if (keys.contains(e.getInterviewId())) {
                             scheduleRepository.delete(e);
                         }
                     }
@@ -181,7 +188,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
     }
 
     private String status(String id) {
-        return scheduleRepository.findById(id).get().getMatchStatus();
+        return scheduleRepository.findByScheduleNumber(id).get().getMatchStatus();
     }
 
     private ObjectNode find(String id) {

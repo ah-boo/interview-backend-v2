@@ -26,7 +26,7 @@ import lombok.Setter;
  * 그 방의 상태가 바뀔 때마다 이 표에 옮겨 적는다({@link ExpInterviewRecords}). 면접 하나에 방 하나다(코드가 지킨다).
  */
 @Entity
-@Table(name = "experienced_interview_session", indexes = @Index(name = "exp_interview_session_schedule_index", columnList = "schedule_number"))
+@Table(name = "experienced_interview_session", indexes = @Index(name = "exp_interview_session_schedule_index", columnList = "interview_id"))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -45,9 +45,9 @@ public class ExpInterviewSession extends AuditedRow {
     @Column(name = "interview_session_id", length = 20)
     private String id;
 
-    /** 어느 면접의 방인가 → experienced_interview_schedule.schedule_number */
-    @Column(name = "schedule_number", nullable = false, length = 30)
-    private String scheduleNumber;
+    /** 어느 면접의 방인가 → experienced_interview_schedule.interview_id */
+    @Column(name = "interview_id", nullable = false, length = 20)
+    private String interviewId;
 
     /** CREATED(열었지만 시작 전) · LIVE(진행 중) · ENDED(끝남) */
     @Column(name = "session_status", nullable = false, length = 20)

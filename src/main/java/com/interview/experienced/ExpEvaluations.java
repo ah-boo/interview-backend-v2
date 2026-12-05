@@ -58,11 +58,11 @@ class ExpEvaluations {
 
     /** 내 평가: { items[{ itemId, name, description, result }], past[{ name, result }], savedAt } */
     @Transactional(readOnly = true)
-    public ObjectNode view(String scheduleNumber, String agentId, String employeeNo) {
+    public ObjectNode view(String interviewKey, String agentId, String employeeNo) {
         Map<String, ExpInterviewEvaluation> saved = new HashMap<String, ExpInterviewEvaluation>();
         LocalDateTime savedAt = null;
         if (employeeNo != null) {
-            for (ExpInterviewEvaluation e : repository.findByScheduleNumberAndEmployeeNumber(scheduleNumber, employeeNo)) {
+            for (ExpInterviewEvaluation e : repository.findByInterviewIdAndEmployeeNumber(interviewKey, employeeNo)) {
                 if (savedAt == null || e.getUpdatedAt().isAfter(savedAt)) {
                     savedAt = e.getUpdatedAt();
                 }
@@ -105,7 +105,7 @@ class ExpEvaluations {
      * 글이 있으면 넣거나 고치고(지움 표시였으면 되살린다), 다 지웠으면 지움 표시한다. 1,000자를 넘으면 400 EVAL_TOO_LONG(아무것도 저장하지 않는다).
      */
     @Transactional
-    public void save(String scheduleNumber, String agentId, String employeeNo, JsonNode body) {
+    public void save(String interviewKey, String agentId, String employeeNo, JsonNode body) {
         Map<String, AgentConfigDtos.ReportItemDto> now = new HashMap<String, AgentConfigDtos.ReportItemDto>();
         Map<String, Integer> order = new HashMap<String, Integer>();
         for (AgentConfigDtos.ReportItemDto it : itemsOf(agentId)) {
@@ -130,7 +130,7 @@ class ExpEvaluations {
             }
         }
         Map<String, ExpInterviewEvaluation> saved = new HashMap<String, ExpInterviewEvaluation>();
-        for (ExpInterviewEvaluation e : repository.findByScheduleNumberAndEmployeeNumber(scheduleNumber, employeeNo)) {
+        for (ExpInterviewEvaluation e : repository.findByInterviewIdAndEmployeeNumber(interviewKey, employeeNo)) {
             saved.put(e.getReportItemId(), e);
         }
         LocalDateTime at = Times.now();
@@ -145,7 +145,7 @@ class ExpEvaluations {
             }
             if (e == null) {
                 e = new ExpInterviewEvaluation();
-                e.setScheduleNumber(scheduleNumber);
+                e.setInterviewId(interviewKey);
                 e.setEmployeeNumber(employeeNo);
                 e.setReportItemId(t.getKey());
                 e.setReportItemName(now.get(t.getKey()).getName());

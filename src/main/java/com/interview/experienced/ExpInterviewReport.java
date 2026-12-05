@@ -42,10 +42,10 @@ public class ExpInterviewReport extends AuditedRow implements Persistable<String
     public static final String FAILED = "FAILED";
     public static final String SKIPPED = "SKIPPED";
 
-    /** 어느 면접의 리포트인가 → experienced_interview_schedule.schedule_number */
+    /** 어느 면접의 리포트인가 → experienced_interview_schedule.interview_id */
     @Id
-    @Column(name = "schedule_number", length = 30)
-    private String scheduleNumber;
+    @Column(name = "interview_id", length = 20)
+    private String interviewId;
 
     @Column(name = "report_status", nullable = false, length = 20)
     private String reportStatus;
@@ -66,6 +66,10 @@ public class ExpInterviewReport extends AuditedRow implements Persistable<String
     @Column(name = "attempt_count", nullable = false, precision = 3)
     private Integer attemptCount = Integer.valueOf(0);
 
+    /** 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 비어 있다. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(experienced-db.md 2절 11번) */
+    @Column(name = "last_attempted_at")
+    private LocalDateTime lastAttemptedAt;
+
     /** 다음에 다시 시도할 때. RETRY 일 때만 */
     @Column(name = "next_attempt_at")
     private LocalDateTime nextAttemptAt;
@@ -85,7 +89,7 @@ public class ExpInterviewReport extends AuditedRow implements Persistable<String
 
     @Override
     public String getId() {
-        return scheduleNumber;
+        return interviewId;
     }
 
     @Override

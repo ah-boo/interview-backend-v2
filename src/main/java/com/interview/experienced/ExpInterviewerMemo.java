@@ -30,8 +30,8 @@ import lombok.Setter;
 public class ExpInterviewerMemo extends AuditedRow implements Persistable<ExpInterviewerMemoKey> {
 
     @Id
-    @Column(name = "schedule_number", length = 30)
-    private String scheduleNumber;
+    @Column(name = "interview_id", length = 20)
+    private String interviewId;
 
     @Id
     @Column(name = "employee_number", length = 30)
@@ -48,7 +48,7 @@ public class ExpInterviewerMemo extends AuditedRow implements Persistable<ExpInt
 
     @Override
     public ExpInterviewerMemoKey getId() {
-        return new ExpInterviewerMemoKey(scheduleNumber, employeeNumber);
+        return new ExpInterviewerMemoKey(interviewId, employeeNumber);
     }
 
     @Override

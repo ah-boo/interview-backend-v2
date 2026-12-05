@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ExpInterviewReportRepository extends JpaRepository<ExpInterviewReport, String> {
 
-    List<ExpInterviewReport> findByScheduleNumberIn(Collection<String> scheduleNumbers);
+    List<ExpInterviewReport> findByInterviewIdIn(Collection<String> interviewIds);
 
     List<ExpInterviewReport> findByReportStatusInAndDeletedFalse(Collection<String> statuses);
 }

@@ -26,7 +26,7 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "experienced_interview_utterance", uniqueConstraints = @UniqueConstraint(name = "exp_interview_utterance_order_unique", columnNames = {
-        "interview_session_id", "sequence_number" }), indexes = @Index(name = "exp_interview_utterance_question_id_index", columnList = "question_id"))
+        "interview_session_id", "transcript_source", "sequence_number" }), indexes = @Index(name = "exp_interview_utterance_question_id_index", columnList = "question_id"))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -44,7 +44,16 @@ public class ExpInterviewUtterance extends AuditedRow {
     @Column(name = "interview_session_id", nullable = false, length = 20)
     private String interviewSessionId;
 
-    /** 방 안의 순번(1부터) */
+    /** 면접 중에 실시간으로 받아 적은 것 */
+    public static final String LIVE = "LIVE";
+    /** 면접 뒤 전체 음성을 다시 받아 적은 것 */
+    public static final String POST = "POST";
+
+    /** 어느 받아 적기의 결과인가 LIVE · POST(2026-12-05 결정. 둘 다 남긴다. 지금은 LIVE 만 넣는다) */
+    @Column(name = "transcript_source", nullable = false, length = 10)
+    private String transcriptSource = LIVE;
+
+    /** 방 · 출처 안의 순번(1부터) */
     @Column(name = "sequence_number", nullable = false, precision = 10)
     private Integer sequenceNumber;
 

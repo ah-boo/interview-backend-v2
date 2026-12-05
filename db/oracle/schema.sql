@@ -59,7 +59,10 @@ create sequence question_sequence start with 1 increment by  1;
        code varchar2(30 char) not null,
         group_code varchar2(30 char) not null,
         created_at timestamp not null,
-        created_by varchar2(30 char),
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
         description varchar2(1000 char),
         is_enabled varchar2(1 char) not null,
         extra_value_1 varchar2(1000 char),
@@ -68,15 +71,16 @@ create sequence question_sequence start with 1 increment by  1;
         code_name varchar2(100 char) not null,
         sort_order number(10,0) not null,
         badge_tone varchar2(20 char),
-        updated_at timestamp,
-        updated_by varchar2(30 char),
         primary key (code, group_code)
     );
 
     create table common_code_group (
        group_code varchar2(30 char) not null,
         created_at timestamp not null,
-        created_by varchar2(30 char),
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
         description varchar2(1000 char),
         group_name varchar2(100 char) not null,
         sort_order number(10,0) not null,
@@ -133,6 +137,7 @@ create sequence question_sequence start with 1 increment by  1;
         file_kind varchar2(20 char) not null,
         file_name varchar2(255 char) not null,
         file_size number(19,0),
+        last_attempted_at timestamp,
         extraction_method varchar2(10 char),
         extraction_round number(10,0) not null,
         sequence_number number(10,0) not null,
@@ -296,8 +301,8 @@ create sequence question_sequence start with 1 increment by  1;
 
     create table experienced_interview_evaluation (
        employee_number varchar2(30 char) not null,
+        interview_id varchar2(20 char) not null,
         report_item_id varchar2(20 char) not null,
-        schedule_number varchar2(30 char) not null,
         created_at timestamp not null,
         created_by varchar2(30 char) not null,
         is_deleted varchar2(1 char) not null,
@@ -306,11 +311,11 @@ create sequence question_sequence start with 1 increment by  1;
         evaluation_text varchar2(1000 char) not null,
         report_item_name varchar2(100 char) not null,
         report_item_sort_order number(10,0) not null,
-        primary key (employee_number, report_item_id, schedule_number)
+        primary key (employee_number, interview_id, report_item_id)
     );
 
     create table experienced_interview_report (
-       schedule_number varchar2(30 char) not null,
+       interview_id varchar2(20 char) not null,
         created_at timestamp not null,
         created_by varchar2(30 char) not null,
         is_deleted varchar2(1 char) not null,
@@ -321,15 +326,16 @@ create sequence question_sequence start with 1 increment by  1;
         content clob,
         failure_reason varchar2(1000 char),
         generated_at timestamp,
+        last_attempted_at timestamp,
         next_attempt_at timestamp,
         referenced_question_count number(10,0),
         report_status varchar2(20 char) not null,
         skip_reason varchar2(30 char),
-        primary key (schedule_number)
+        primary key (interview_id)
     );
 
     create table experienced_interview_schedule (
-       schedule_number varchar2(30 char) not null,
+       interview_id varchar2(20 char) not null,
         created_at timestamp not null,
         created_by varchar2(30 char) not null,
         is_deleted varchar2(1 char) not null,
@@ -341,20 +347,21 @@ create sequence question_sequence start with 1 increment by  1;
         interview_kind_code varchar2(30 char) not null,
         match_status varchar2(20 char) not null,
         place_name varchar2(100 char),
+        schedule_number varchar2(30 char) not null,
         start_at timestamp not null,
-        primary key (schedule_number)
+        primary key (interview_id)
     );
 
     create table experienced_interview_schedule_interviewer (
        employee_number varchar2(30 char) not null,
-        schedule_number varchar2(30 char) not null,
+        interview_id varchar2(20 char) not null,
         created_at timestamp not null,
         created_by varchar2(30 char) not null,
         is_deleted varchar2(1 char) not null,
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         knox_id varchar2(50 char),
-        primary key (employee_number, schedule_number)
+        primary key (employee_number, interview_id)
     );
 
     create table experienced_interview_session (
@@ -366,8 +373,8 @@ create sequence question_sequence start with 1 increment by  1;
         updated_by varchar2(30 char) not null,
         ended_at timestamp,
         ended_by varchar2(30 char),
+        interview_id varchar2(20 char) not null,
         main_interviewer_employee_number varchar2(30 char),
-        schedule_number varchar2(30 char) not null,
         session_status varchar2(20 char) not null,
         speech_recognition_model_name varchar2(100 char),
         started_at timestamp,
@@ -391,24 +398,25 @@ create sequence question_sequence start with 1 increment by  1;
         speaker varchar2(20 char) not null,
         speaker_method varchar2(20 char),
         start_offset_milliseconds number(19,0),
+        transcript_source varchar2(10 char) not null,
         primary key (utterance_id)
     );
 
     create table experienced_interviewer_memo (
        employee_number varchar2(30 char) not null,
-        schedule_number varchar2(30 char) not null,
+        interview_id varchar2(20 char) not null,
         created_at timestamp not null,
         created_by varchar2(30 char) not null,
         is_deleted varchar2(1 char) not null,
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         memo_text clob,
-        primary key (employee_number, schedule_number)
+        primary key (employee_number, interview_id)
     );
 
     create table experienced_mail_delivery (
        employee_number varchar2(30 char) not null,
-        schedule_number varchar2(30 char) not null,
+        interview_id varchar2(20 char) not null,
         created_at timestamp not null,
         created_by varchar2(30 char) not null,
         is_deleted varchar2(1 char) not null,
@@ -417,10 +425,11 @@ create sequence question_sequence start with 1 increment by  1;
         attempt_count number(10,0) not null,
         delivery_status varchar2(20 char) not null,
         failure_reason varchar2(1000 char),
+        last_attempted_at timestamp,
         next_attempt_at timestamp,
         recipient_email varchar2(200 char),
         sent_at timestamp,
-        primary key (employee_number, schedule_number)
+        primary key (employee_number, interview_id)
     );
 
     create table experienced_pre_interview_report (
@@ -1250,6 +1259,17 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (question_id)
     );
 
+    create table new_grad_question_asked_mark (
+       employee_number varchar2(30 char) not null,
+        question_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        primary key (employee_number, question_id)
+    );
+
     create table new_grad_question_set (
        question_set_id varchar2(20 char) not null,
         created_at timestamp not null,
@@ -1317,6 +1337,36 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (recruitment_id)
     );
 
+    create table permission (
+       permission_code varchar2(30 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        description varchar2(1000 char),
+        is_enabled varchar2(1 char) not null,
+        permission_name varchar2(100 char) not null,
+        sort_order number(10,0) not null,
+        primary key (permission_code)
+    );
+
+    create table permission_assignment (
+       permission_assignment_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        department_code varchar2(30 char),
+        employee_number varchar2(30 char),
+        end_at timestamp,
+        grant_source varchar2(30 char) not null,
+        permission_code varchar2(30 char) not null,
+        start_at timestamp not null,
+        primary key (permission_assignment_id)
+    );
+
     create table persona (
        persona_id varchar2(20 char) not null,
         created_at timestamp not null,
@@ -1333,6 +1383,20 @@ create sequence question_sequence start with 1 increment by  1;
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         primary key (persona_id)
+    );
+
+    create table question_bank (
+       question_bank_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        agent_id varchar2(20 char) not null,
+        category varchar2(50 char),
+        job_field varchar2(30 char) not null,
+        question_text varchar2(1000 char) not null,
+        primary key (question_bank_id)
     );
 
     create table question_generation_setting (
@@ -1424,12 +1488,15 @@ create index exp_interview_report_status_index on experienced_interview_report (
 create index exp_interview_schedule_applicant_number_index on experienced_interview_schedule (applicant_number);
 create index exp_interview_schedule_start_at_index on experienced_interview_schedule (start_at);
 create index exp_interview_schedule_agent_id_index on experienced_interview_schedule (agent_id);
+
+    alter table experienced_interview_schedule 
+       add constraint exp_interview_schedule_source_unique unique (schedule_number);
 create index exp_interview_schedule_interviewer_employee_number_index on experienced_interview_schedule_interviewer (employee_number);
-create index exp_interview_session_schedule_index on experienced_interview_session (schedule_number);
+create index exp_interview_session_schedule_index on experienced_interview_session (interview_id);
 create index exp_interview_utterance_question_id_index on experienced_interview_utterance (question_id);
 
     alter table experienced_interview_utterance 
-       add constraint exp_interview_utterance_order_unique unique (interview_session_id, sequence_number);
+       add constraint exp_interview_utterance_order_unique unique (interview_session_id, transcript_source, sequence_number);
 create index exp_mail_delivery_status_index on experienced_mail_delivery (delivery_status, next_attempt_at);
 create index exp_pre_interview_report_applicant_number_index on experienced_pre_interview_report (applicant_number);
 create index exp_pre_interview_report_generation_status_next_attempt_at_index on experienced_pre_interview_report (generation_status, next_attempt_at);
@@ -1548,6 +1615,7 @@ create index new_grad_question_set_index on new_grad_question (question_set_id, 
 create index new_grad_question_parent_index on new_grad_question (parent_question_id);
 create index new_grad_question_copied_from_index on new_grad_question (copied_from_question_id);
 create index new_grad_question_question_type_id_index on new_grad_question (question_type_id);
+create index new_grad_question_asked_mark_employee_number_index on new_grad_question_asked_mark (employee_number);
 create index new_grad_question_set_applicant_index on new_grad_question_set (recruitment_id, agent_id, applicant_number);
 create index new_grad_question_set_agent_id_index on new_grad_question_set (agent_id);
 create index new_grad_question_set_retry_index on new_grad_question_set (generation_result, next_attempt_at);
@@ -1556,5 +1624,9 @@ create index new_grad_question_set_base_index on new_grad_question_set (base_que
 create index new_grad_question_set_persona_id_index on new_grad_question_set (persona_id);
 create index new_grad_question_type_judgment_question_type_id_index on new_grad_question_type_judgment (question_type_id);
 create index new_grad_recruitment_status_closed_at_index on new_grad_recruitment (status, closed_at);
+create index permission_assignment_permission_code_index on permission_assignment (permission_code);
+create index permission_assignment_employee_number_index on permission_assignment (employee_number);
+create index permission_assignment_department_code_index on permission_assignment (department_code);
+create index question_bank_agent_id_index on question_bank (agent_id);
 create index question_type_agent_id_priority_order_index on question_type (agent_id, priority_order);
 create index report_item_agent_id_sort_order_index on report_item (agent_id, sort_order);

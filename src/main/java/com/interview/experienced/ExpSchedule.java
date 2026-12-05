@@ -47,6 +47,11 @@ class ExpSchedule {
         ObjectNode view;
     }
 
+    /** 그 줄의 면접 키(EIV…. 새 표의 메모 · 평가 · 리포트 · 메일이 이 키로 잇는다). 일정 줄이 없으면 빈 글자. */
+    static String keyOf(Row row) {
+        return row.source == null ? "" : row.source.path("interview_key").asText("");
+    }
+
     /** 면접 하나의 일정을 찾은 것: 우리 면접과 잇는 줄(link)과 가져온 일정의 줄(보통 하나). */
     static final class Found {
         ExpInterviewLink link;

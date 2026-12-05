@@ -112,6 +112,10 @@ public class ExpAttachment extends AuditedRow {
     @Column(name = "extraction_round", nullable = false, precision = 5)
     private Integer round = Integer.valueOf(1);
 
+    /** 마지막으로 받기 · 추출을 시작한 때. 받기 전이면 비어 있다. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(experienced-db.md 2절 11번) */
+    @Column(name = "last_attempted_at")
+    private LocalDateTime lastAttemptedAt;
+
     /** 마지막 추출이 끝난 때 */
     @Column(name = "extracted_at")
     private LocalDateTime extractedAt;

@@ -27,7 +27,8 @@
 | 11 | 사전 리포트 · 질문 표 | 신입과 같은 모양의 **경력 전용 표**로 따로 둔다 **(결정)** |
 | 12 | 질문을 만드는 면접 종류 | 사전 리포트는 새 지원자의 첨부파일 처리가 끝나면 만들고, 질문 묶음은 **면접 일정이 맞춰진 면접 종류만** 만든다 **(결정)** |
 | 13 | 다시 추출한 뒤 | 사전 리포트 · 기본 질문 묶음을 **자동으로 다시 만들어 덮어쓴다** **(결정)** |
-| 14 | 면접 한 건 | 면접 일정의 **면접ID**(`schedule_number`). 한 사람이 인성 · 직무를 보면 면접ID가 둘이다 **(결정)** |
+| 14 | 면접 한 건 | 면접 일정 한 줄. 한 사람이 인성 · 직무를 보면 면접이 둘이다 **(결정)** |
+| 14a | 면접 키 | 면접 키는 **우리가 만든다**(`interview_id`, `EIV` + 날짜 + 순번). 채용 면접 시스템의 면접ID(`schedule_number`)는 기록용으로 저장한다. 화면 · Agent도 이 키를 쓴다 **(결정)** |
 | 15 | 면접 평가 | 적은 면접위원 본인만 본다. **관리자도 볼 수 없다** **(결정, "일단")** |
 | 16 | 받아 적은 말 | **보관 기간을 두지 않고 남긴다**. 필요하면 나중에 지운다 **(결정)** |
 
@@ -47,8 +48,8 @@
 | 8 | `experienced_applicant_attachment` | 관련문서 | 첨부파일 하나 | `attachment_id`(`EXA` + 날짜 + 순번) |
 | 9 | `experienced_applicant_import` | - | 불러오기 한 번 | `import_id`(`EXI` + 날짜 + 순번) |
 | 10 | `experienced_applicant_import_result` | - | 불러오기 × 지원자(새로 받음 · 건너뜀) | (불러오기 ID, 지원자ID) |
-| 11 | `experienced_interview_schedule` | 면접 일정 뷰 | 면접 한 건 | `schedule_number`(면접ID) |
-| 12 | `experienced_interview_schedule_interviewer` | 면접 일정 뷰 | 면접 × 면접위원 | (면접ID, 사번) |
+| 11 | `experienced_interview_schedule` | 면접 일정 뷰 | 면접 한 건 | `interview_id`(`EIV` + 날짜 + 순번). 면접ID는 기록용 |
+| 12 | `experienced_interview_schedule_interviewer` | 면접 일정 뷰 | 면접 × 면접위원 | (면접 키, 사번) |
 
 ```mermaid
 erDiagram
@@ -60,7 +61,7 @@ erDiagram
     experienced_applicant ||..o{ experienced_applicant_motivation : "지원자ID"
     experienced_applicant ||..o{ experienced_applicant_attachment : "지원자ID"
     experienced_applicant ||..o{ experienced_interview_schedule : "지원자ID"
-    experienced_interview_schedule ||--o{ experienced_interview_schedule_interviewer : "schedule_number"
+    experienced_interview_schedule ||--o{ experienced_interview_schedule_interviewer : "interview_id"
     experienced_applicant_import ||--o{ experienced_applicant : "import_id"
     experienced_applicant_import ||--o{ experienced_applicant_import_result : "import_id"
     agent |o--o{ experienced_interview_schedule : "agent_id"
@@ -83,7 +84,8 @@ erDiagram
         CLOB extracted_text
     }
     experienced_interview_schedule {
-        VARCHAR2 schedule_number PK "면접ID"
+        VARCHAR2 interview_id PK "EIV + 날짜 + 순번"
+        VARCHAR2 schedule_number "면접ID 기록용"
         VARCHAR2 applicant_number
         VARCHAR2 interview_kind_code
         TIMESTAMP start_at
@@ -106,10 +108,10 @@ erDiagram
 | 20 | `experienced_follow_up_recommendation` | AI가 추천한 꼬리 질문 하나 | `EFR` + 날짜 + 순번 |
 | 21 | `experienced_follow_up_adoption` | 면접위원이 추천을 채택한 것 | (추천, 사번) |
 | 22 | `experienced_question_asked_mark` | 면접위원의 물었음 표시 | `EAM` + 날짜 + 순번 |
-| 23 | `experienced_interviewer_memo` | 면접위원의 메모 | (면접ID, 사번) |
-| 24 | `experienced_interview_evaluation` | 면접위원이 리포트 항목마다 적은 평가 | (면접ID, 사번, 리포트 항목) |
-| 25 | `experienced_interview_report` | 면접 한 건의 AI 리포트 | 면접ID |
-| 26 | `experienced_mail_delivery` | AI 리포트를 면접위원에게 보내는 메일 | (면접ID, 사번) |
+| 23 | `experienced_interviewer_memo` | 면접위원의 메모 | (면접 키, 사번) |
+| 24 | `experienced_interview_evaluation` | 면접위원이 리포트 항목마다 적은 평가 | (면접 키, 사번, 리포트 항목) |
+| 25 | `experienced_interview_report` | 면접 한 건의 AI 리포트 | 면접 키 |
+| 26 | `experienced_mail_delivery` | AI 리포트를 면접위원에게 보내는 메일 | (면접 키, 사번) |
 
 ```mermaid
 erDiagram
@@ -121,22 +123,22 @@ erDiagram
     experienced_pre_interview_report |o--o{ experienced_question_set : "pre_interview_report_id"
     experienced_question_set ||--o{ experienced_question : "question_set_id"
     experienced_question_set ||--o{ experienced_question_type_judgment : "question_set_id"
-    experienced_interview_schedule ||--o| experienced_interview_session : "schedule_number"
+    experienced_interview_schedule ||--o| experienced_interview_session : "interview_id"
     experienced_interview_session ||--o{ experienced_interview_utterance : "interview_session_id"
     experienced_interview_session ||--o{ experienced_follow_up_recommendation : "interview_session_id"
     experienced_follow_up_recommendation ||--o{ experienced_follow_up_adoption : "recommendation_id"
     experienced_question |o--o{ experienced_question_asked_mark : "question_id"
     experienced_follow_up_recommendation |o--o{ experienced_question_asked_mark : "recommendation_id"
-    experienced_interview_schedule ||--o{ experienced_interviewer_memo : "schedule_number"
-    experienced_interview_schedule ||--o{ experienced_interview_evaluation : "schedule_number"
+    experienced_interview_schedule ||--o{ experienced_interviewer_memo : "interview_id"
+    experienced_interview_schedule ||--o{ experienced_interview_evaluation : "interview_id"
     report_item ||--o{ experienced_interview_evaluation : "report_item_id"
-    experienced_interview_schedule ||--o| experienced_interview_report : "schedule_number"
-    experienced_interview_report ||--o{ experienced_mail_delivery : "schedule_number"
+    experienced_interview_schedule ||--o| experienced_interview_report : "interview_id"
+    experienced_interview_report ||--o{ experienced_mail_delivery : "interview_id"
 ```
 
 
 - 점선: 외래 키 없이 지원자ID 글자로 잇는다(신입과 같다. `../20261201/` 3.36의 7번). 지원동기 · 면접 일정이 기본사항에 없는 지원자ID로 와도 받아 두고 알리기 위해서다.
-- ID는 경력용 시퀀스 `experienced_sequence` 를 쓴다. 질문 묶음 · 질문(`EQS` · `EQI`)만 질문용 시퀀스 `question_sequence` 를 쓴다(`sequences.md`). 머리글자 `EXA` · `EXI` · `EPR` · `EQS` · `EQI` · `ERM` · `EUT` · `EFR` · `EAM` 은 **(임시)**. 지원자 · 면접 일정은 뷰의 ID를 그대로 키로 쓰므로 우리 ID를 만들지 않는다.
+- ID는 경력용 시퀀스 `experienced_sequence` 를 쓴다. 질문 묶음 · 질문(`EQS` · `EQI`)만 질문용 시퀀스 `question_sequence` 를 쓴다(`sequences.md`). 머리글자 `EXA` · `EXI` · `EIV` · `EPR` · `EQS` · `EQI` · `ERM` · `EUT` · `EFR` · `EAM` 은 **(임시)**. 지원자는 뷰의 지원자ID를 그대로 키로 쓴다. 면접 일정은 우리가 면접 키(`EIV`)를 만들고 뷰의 면접ID는 기록용으로 둔다(2026-12-05 사용자).
 - 모든 표 끝에 다섯 칸(삭제 유무 · 등록 · 수정)을 붙이고 비우지 않는다(`new-grad-db.md` 2절 8번). 작업이 불러왔으면 등록 · 수정아이디는 `SYSTEM`.
 
 ## 2. 규칙
@@ -176,11 +178,12 @@ erDiagram
 5. **첨부파일(결정, 2026-12-05)**:
    - 목록은 뷰로 받고(새 지원자만), 원본 파일은 원본 파일 키(`source_file_key`)로 API를 불러 하나씩 받는다.
    - **상태**: 줄은 `WAITING`(받기 전)으로 넣고, 불러오기 트랜잭션이 끝난 뒤 따로 받는다. 받으면 `RUNNING` → 추출 결과(`OK` · `LOW` · `FAILED`), 받지 못하면 `DOWNLOAD_FAILED`.
-   - **다시 추출**(목업 `…/attachments/re-extract`): 받기 실패한 파일이면 파일부터 다시 받는다. 회차 + 1, 다시 누른 사람은 수정아이디에 남는다. 사전 리포트 · 질문은 다시 만들지 않는다(`../20261201/db-rules.md` 9절 4번 그대로).
+   - **다시 추출**(목업 `…/attachments/re-extract`): 받기 실패한 파일이면 파일부터 다시 받는다. 회차 + 1, 다시 누른 사람은 수정아이디에 남는다. 끝나면 사전 리포트 · 기본 질문 묶음을 자동으로 다시 만든다(9번의 3, 2026-12-05 사용자 결정. `../20261201/db-rules.md` 9절 4번의 "다시 만들지 않는다"는 바뀌었다).
+   - **면접일이 지난 지원자의 잠금(결정, 2026-11-27 목업 결정을 2026-12-05 설계에 넣음, 사용자 "권장대로")**: 그 지원자의 맞춘 면접 일정 가운데 가장 늦은 면접일의 다음 날 0시부터 첨부파일 다시 추출을 막는다(409 `APPLICANT_CLOSED` "면접일이 지난 지원자는 고칠 수 없습니다." **(임시: 글)**). 면접 일정이 없는 지원자는 잠기지 않는다. 저장하지 않고 읽을 때 계산한다. 질문 다시 만들기는 따로 면접 당일부터 막는다(9번).
    - 받은 파일의 내용 지문(`file_fingerprint`)은 기록으로만 남긴다.
    - 뷰에 `파일내용_원문`(이미 뽑은 글)이 있어도 저장하지 않는다. 같은 파일의 글이 둘이 되지 않게 우리가 뽑은 글만 쓴다.
 6. **면접 일정(결정, 표는 임시)**:
-   - 같은 불러오기에서 뷰로 받는다. 지원자 정보와 달리 **불러올 때마다 갱신한다**(일정은 자주 바뀐다) **(권장)**. 면접ID로 견주어 바뀐 줄은 고치고, 새 줄은 넣고, 오지 않은 줄은 지움 표시한다. 면접일이 지났거나 면접 방을 시작한 일정은 바꾸지 않는다.
+   - 같은 불러오기에서 뷰로 받는다. 지원자 정보와 달리 **불러올 때마다 갱신한다**(일정은 자주 바뀐다) **(권장)**. 채용 면접 시스템의 면접ID로 견주어 바뀐 줄은 고치고, 새 줄은 넣고, 오지 않은 줄은 지움 표시한다. 면접일이 지났거나 면접 방을 시작한 일정은 바꾸지 않는다.
    - **맞추기**: 지원자의 유형 + 면접 종류 코드로 경력 에이전트(`agent`, 지우지 않은 줄)를 찾아 `agent_id` 를 넣는다. `../20261201/` 에서는 공통 면접 줄(`interview.id`)을 가리켰지만, 새 구상에는 그 표가 없어 에이전트를 가리킨다 **(권장)**.
    - 면접위원은 그 일정의 줄을 실제로 지우고 새로 넣는다.
 7. **등록 · 수정한 사람의 이름**: 사번만 저장하고 이름은 사용자 표에서 찾는다. 없으면 `-`(`new-grad-db.md` 2절 8번). 채용담당자 · 면접위원도 같다.
@@ -191,14 +194,24 @@ erDiagram
    3. **다시 추출한 뒤(결정, 사용자 "다시 추출했으면 그냥 덮어 쓰는 게 맞을 것 같아")**: 다시 추출이 끝나면 그 지원자의 사전 리포트와 기본 질문 묶음을 자동으로 다시 만든다(까닭 `ATTACHMENT_CHANGED`). 새로 만든 것이 지금 쓰는 줄이 되고 앞의 것은 지난 줄로 남는다. 면접일이 지났거나 면접 방을 시작한 면접 종류는 다시 만들지 않는다. 그래서 "다시 만들 것" 칸(신입의 `needs_regeneration`)을 두지 않는다.
    4. **면접위원 묶음**은 다시 만들지 않는다. 그 면접의 지금 쓰는 기본 묶음이 면접위원 묶음보다 늦게 만들어졌으면 "기본 질문이 새로 만들어졌다"를 보인다(저장하지 않고 계산).
    5. 만든 까닭은 `FIRST` · `ATTACHMENT_CHANGED` · `MANUAL` 셋이다(신입의 지원자 정보가 바뀜은 없다. 경력 지원자 정보는 다시 받지 않는다).
+   6a. **처음 질문으로 · 물었음 표시**: 신입과 같다(`new-grad-generation-db.md` 2.2의 6 · 7번). 경력의 물었음 표시는 꼬리 질문 추천도 가리키는데, 추천의 표시는 묶음이 바뀌어도 옮기거나 지우지 않는다(추천은 면접 방에 붙는다).
    6. 질문 묶음과 면접은 따로 잇지 않는다. 지원자 한 명의 한 면접 종류에는 맞춘 일정이 하나뿐이라 (지원자ID, 에이전트)로 찾는다.
-10. **면접 중 · 뒤(결정, 2026-12-05)**: 경력만 쓴다. "면접 한 건"은 면접 일정의 면접ID다. 한 사람이 인성 · 직무를 보면 면접ID가 둘이고, 방 · 말 · 메모 · 평가 · AI 리포트 · 메일이 면접마다 따로 생긴다.
-    1. 면접 방 · 메모 · 평가 · AI 리포트는 면접ID를 가리키고, 받아 적은 말 · 꼬리 질문 추천은 면접 방을, 채택은 추천을, 메일은 AI 리포트를 가리킨다. 면접의 질문은 (지원자ID, 에이전트)의 지금 쓰는 질문 묶음이다.
+10. **면접 중 · 뒤(결정, 2026-12-05)**: 경력만 쓴다. "면접 한 건"은 면접 일정 한 줄이고 우리가 만든 면접 키(`interview_id`)로 가리킨다. 채용 면접 시스템의 면접ID는 기록용이다(2026-12-05 사용자). 화면 주소(`/interviews/면접 키`)와 Agent 연결도 이 키를 쓴다. 한 사람이 인성 · 직무를 보면 면접이 둘이고, 방 · 말 · 메모 · 평가 · AI 리포트 · 메일이 면접마다 따로 생긴다.
+    1. 면접 방 · 메모 · 평가 · AI 리포트는 면접 키를 가리키고, 받아 적은 말 · 꼬리 질문 추천은 면접 방을, 채택은 추천을, 메일은 AI 리포트를 가리킨다. 면접의 질문은 (지원자ID, 에이전트)의 지금 쓰는 질문 묶음이다.
     2. 면접 방을 시작하면 그 면접의 일정 · 면접위원 · 질문 묶음을 바꾸지 않는다(다시 불러와도, 다시 추출해도).
     3. AI 리포트 · 메일의 상태와 다시 시도는 `../20261201/` 3.49의 4번 그대로다(`PENDING` · `RUNNING` · `RETRY` · `SUCCEEDED` · `FAILED` · `SKIPPED`).
     4. 받아 적은 말은 보관 기간 없이 남긴다. 기간이 정해지면 면접 방 단위로 지우는 작업을 더한다.
     5. 물었음 표시는 지우면 줄을 실제로 지운다(지움 표시를 쓰지 않는 예외). 나머지는 지움 표시다.
     6. 면접 평가 · 메모 · 채택 · 물었음 표시는 그 면접의 면접위원(면접 일정 × 면접위원)만 적는다.
+    6a. 한 면접의 면접위원은 사번 순으로 보인다. 받은 순서는 저장하지 않는다(결정, 2026-12-05 사용자 "경력 면접위원 순서는 그냥 사번 순으로").
+    7. **이 표들이 원본이다(2026-12-05 사용자 "보완해줘", 개발 세션 요청)**: 면접 방 · 받아 적은 말 · 꼬리 질문 추천 · 채택 · 물었음 표시 · 메모 · AI 리포트 · 메일은 면접 중에 바로 이 표에 쓴다. 옛 `IV_ROOM` · `IV_UTTERANCE` · `IV_FOLLOW_UP` · `IV_MY_MEMO` · `IV_REPORT` · `IV_MAIL_DELIVERY` · `IV_AI_JOB` 에 쓰고 옮겨 적는 방식은 없앤다. 방 · 질문은 글자 ID(`ERM` · `EQI`)로 화면 · Agent에 준다.
+11. **작업을 가져가는 규칙(겹침 방지, 2026-12-05 사용자 "보완해줘")**: 서버가 여러 대 돌아도 한 작업을 한 서버만 하게 한다. 칸을 더하지 않고 조건을 단 고치기로 막는다.
+    1. 가져가기: `UPDATE … SET 상태 = 'RUNNING', last_attempted_at = SYSTIMESTAMP, attempt_count = attempt_count + 1 WHERE 키 = :키 AND 상태 IN (가져갈 수 있는 상태)`. 바뀐 줄이 1개면 그 서버가 하고, 0개면 다른 서버가 가져간 것이라 건너뛴다.
+    2. 가져갈 수 있는 상태: AI 리포트 · 메일은 `PENDING` · 기다림이 지난 `RETRY`, 사전 리포트 · 질문 묶음은 기다림이 지난 `RETRY`, 첨부파일은 `WAITING`.
+    3. 멈춘 작업: 하는 중(`RUNNING`)인데 `last_attempted_at` 이 30분 **(임시)** 넘게 지난 줄은 서버가 멈춘 것으로 보고 오류로 친다(다시 시도 기다림 또는 실패). 그래서 AI 리포트 · 메일 · 첨부파일에 `last_attempted_at` 을 더했다(사전 리포트 · 질문 묶음에는 이미 있다).
+    4. 여러 줄을 한꺼번에 찾을 때는 `SELECT … FOR UPDATE SKIP LOCKED` 로 다른 서버가 잡은 줄을 건너뛴다.
+    5. 불러오기는 "불러오는 중은 하나뿐" 유니크 인덱스(3.9)로 이미 막혀 있다.
+11a. **시스템 계산 값의 기준일 (결정, 2026-12-05 사용자 "권장대로 하자")**: 대상 조건에 쓰는 "졸업 후 경과(개월)"는 최종 졸업일부터 기준일까지의 개월 수다. 기준일은 뷰에 지원일(지원 접수일)이 있으면 그 날, 없으면 우리가 그 지원자를 불러온 날(기본사항 줄의 등록일)이다. 지원일 칸은 뷰 정의를 받아 본 뒤 기본사항 표에 더한다(4절 1번). 신입도 같다(`new-grad-db.md` 2절 9번).
 
 ## 3. 표별 칸
 
@@ -412,6 +425,7 @@ erDiagram
 | `extracted_text` | CLOB | Y |  | 뽑힌 글. 사람이 고치지 않는다(2026-11-27 사용자 결정) | - |
 | `failure_reason` | VARCHAR2(1000 CHAR) | Y |  | 받기 실패 · 추출 실패 · 글자 적음의 까닭 | - |
 | `extraction_round` | NUMBER(5) | N | `1` | 추출 회차. 처음 1, 다시 받거나 다시 추출할 때마다 1씩 늘린다 | - |
+| `last_attempted_at` | TIMESTAMP | Y |  | 마지막으로 받기 · 추출을 시작한 때. 받기 전이면 NULL. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(2절 11번) | - |
 | `extracted_at` | TIMESTAMP | Y |  | 마지막 추출이 끝난 때 | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
 | `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
@@ -430,6 +444,7 @@ erDiagram
   - `CHECK (extraction_status IN ('WAITING', 'DOWNLOAD_FAILED') OR storage_path IS NOT NULL)`
 - ID 매기기: `'EXA' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')`.
 - 외래 키: 없음(기본사항과는 지원자ID 글자로 잇는다).
+- 찾기용 인덱스 (`extraction_status`, `last_attempted_at`): 받을 파일 · 멈춘 줄 찾기.
 - 함수 유니크 인덱스 `sequence`: 지우지 않은 줄끼리 (지원자ID, 순번)이 겹치지 않는다.
 - 뺀 원본 항목: 파일내용_원문(뷰에 있어도 저장하지 않고 우리가 뽑은 글만 쓴다. 2026-12-05 사용자).
 - **원본 파일은 DB에 넣지 않는다.** 저장소의 종류는 개발 환경에서 정한다.
@@ -505,7 +520,8 @@ erDiagram
 
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
-| `schedule_number` | VARCHAR2(30 CHAR) | N |  | 면접ID. 뷰가 준 값. 기본 키 | 면접ID |
+| `interview_id` | VARCHAR2(20 CHAR) | N |  | 면접 키. 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 메모 · 평가 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). `EIV` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `EIV2026120500000001`. 시퀀스 `experienced_sequence` | - |
+| `schedule_number` | VARCHAR2(30 CHAR) | N |  | 채용 면접 시스템의 면접ID. 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다 | 면접ID |
 | `applicant_number` | VARCHAR2(20 CHAR) | N |  | 지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) | 지원자ID |
 | `interview_kind_code` | VARCHAR2(30 CHAR) | N |  | 면접 종류 코드. 경력 에이전트의 면접 종류 코드(`agent.interview_kind_code`)와 견준다 | 면접 종류 |
 | `start_at` | TIMESTAMP | N |  | 시작 시각(면접일 포함) | 시작 시각 |
@@ -520,12 +536,15 @@ erDiagram
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
-  - 기본 키 (`schedule_number`)
+  - 기본 키 (`interview_id`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
+  - `CHECK (REGEXP_LIKE(interview_id, '^EIV[0-9]{16}$'))`
   - `CHECK (match_status IN ('MATCHED', 'DUPLICATE', 'UNKNOWN_KIND', 'NO_TYPE', 'NO_APPLICANT'))`
   - `CHECK ((match_status = 'MATCHED' AND agent_id IS NOT NULL) OR (match_status <> 'MATCHED' AND agent_id IS NULL))`
   - `CHECK (end_at IS NULL OR end_at > start_at)`
+- ID 매기기: `'EIV' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')`.
 - 외래 키: `agent_id` → `agent.agent_id`.
+- 유니크 인덱스 `source`: 채용 면접 시스템의 면접ID는 겹치지 않는다(지운 줄 포함. 다시 오면 그 줄을 되살린다).
 - 함수 유니크 인덱스 `matched`: 지원자 한 명의 한 면접 종류에는 맞춘 일정이 하나뿐이다(둘째부터는 `DUPLICATE`).
 - 찾기용 인덱스: `applicant_number`(지원자 팝업), `start_at`(날짜별 일정), `agent_id`(외래 키 칸. 에이전트를 지울 때 "쓰인 곳"을 센다).
 - "면접 종류 확인 필요" 알림: `UNKNOWN_KIND` 와 함께, 맞췄지만 그 에이전트가 사용 여부 `N` 이고 켠 적이 없는 일정도 알린다. 저장하지 않고 읽을 때 정한다(2026-12-03 목업과 같다).
@@ -537,7 +556,7 @@ erDiagram
 
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
-| `schedule_number` | VARCHAR2(30 CHAR) | N |  | 어느 일정인가 → `experienced_interview_schedule.schedule_number` | 면접ID |
+| `interview_id` | VARCHAR2(20 CHAR) | N |  | 어느 면접인가 → `experienced_interview_schedule.interview_id` | 면접ID |
 | `employee_number` | VARCHAR2(30 CHAR) | N |  | 면접위원 사번. 이름 · 부서는 저장하지 않고 사용자 표에서 찾는다(없으면 `-`) | 사번 |
 | `knox_id` | VARCHAR2(50 CHAR) | Y |  | 녹스아이디 | 녹스아이디 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
@@ -547,9 +566,9 @@ erDiagram
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
-  - 기본 키 (`schedule_number`, `employee_number`)
+  - 기본 키 (`interview_id`, `employee_number`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
-- 외래 키: `schedule_number` → `experienced_interview_schedule.schedule_number`.
+- 외래 키: `interview_id` → `experienced_interview_schedule.interview_id`.
 - 찾기용 인덱스 `employee_number`: 면접위원의 "내 경력 면접" 목록.
 - 불러올 때 그 일정의 줄을 실제로 지우고 새로 넣는다.
 
@@ -744,7 +763,7 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `interview_session_id` | VARCHAR2(20 CHAR) | N |  | 면접 방 ID. `ERM` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `ERM2026120500000001`. 시퀀스 `experienced_sequence` | - |
-| `schedule_number` | VARCHAR2(30 CHAR) | N |  | 어느 면접의 방인가 → `experienced_interview_schedule.schedule_number`(1 : 0..1) | - |
+| `interview_id` | VARCHAR2(20 CHAR) | N |  | 어느 면접의 방인가 → `experienced_interview_schedule.interview_id`(1 : 0..1) | - |
 | `session_status` | VARCHAR2(20 CHAR) | N |  | 상태 `CREATED`(열었지만 시작 전) · `LIVE`(진행 중) · `ENDED`(끝남) | - |
 | `main_interviewer_employee_number` | VARCHAR2(30 CHAR) | Y |  | 마이크를 맡은 면접위원(메인 면접위원)의 사번. 면접 AI를 쓰지 않거나 정하기 전이면 NULL | - |
 | `speech_recognition_model_name` | VARCHAR2(100 CHAR) | Y |  | 받아 적기에 쓴 음성 인식 모델 이름 | - |
@@ -766,7 +785,7 @@ erDiagram
   - `CHECK (started_at IS NOT NULL OR session_status = 'CREATED')`
   - `CHECK (ended_at IS NOT NULL OR session_status <> 'ENDED')`
 - ID 매기기: `'ERM' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')`.
-- 외래 키: `schedule_number` → `experienced_interview_schedule.schedule_number`.
+- 외래 키: `interview_id` → `experienced_interview_schedule.interview_id`.
 - 함수 유니크 인덱스 `schedule`: 면접 하나에 방 하나.
 - 시작은 면접일에만(409 `INTERVIEW_NOT_TODAY`). 시작하면 그 면접의 일정 · 면접위원 · 질문 묶음을 바꾸지 않는다(다시 불러와도, 다시 추출해도).
 - 끝내면 AI 리포트 줄을 `PENDING`(또는 `SKIPPED`)으로 넣는다.
@@ -779,7 +798,8 @@ erDiagram
 |---|---|---|---|---|---|
 | `utterance_id` | VARCHAR2(20 CHAR) | N |  | 받아 적은 말 ID. `EUT` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `EUT2026120500000001`. 시퀀스 `experienced_sequence` | - |
 | `interview_session_id` | VARCHAR2(20 CHAR) | N |  | 어느 방의 말인가 → `experienced_interview_session.interview_session_id` | - |
-| `sequence_number` | NUMBER(10) | N |  | 방 안의 순번(1부터) | - |
+| `transcript_source` | VARCHAR2(10 CHAR) | N | `'LIVE'` | 어느 받아 적기의 결과인가. `LIVE`(면접 중 실시간) · `POST`(면접 뒤 전체 음성을 다시 받아 적음) (결정, 2026-12-05 사용자 "권장대로 하자") | - |
+| `sequence_number` | NUMBER(10) | N |  | 방 · 출처 안의 순번(1부터) | - |
 | `speaker` | VARCHAR2(20 CHAR) | N |  | 말한 사람 `INTERVIEWER`(면접위원) · `CANDIDATE`(지원자) · `UNKNOWN`(미확인) | - |
 | `speaker_method` | VARCHAR2(20 CHAR) | Y |  | 말한 사람을 어떻게 알아냈나 `MANUAL` · `QUESTION_MATCH` · `RULE` · `LLM` · `CHANNEL` | - |
 | `raw_text` | VARCHAR2(1000 CHAR) | N |  | 받아 적은 그대로의 글. 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다 | - |
@@ -797,11 +817,14 @@ erDiagram
   - 기본 키 (`utterance_id`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
   - `CHECK (REGEXP_LIKE(utterance_id, '^EUT[0-9]{16}$'))`
+  - `CHECK (transcript_source IN ('LIVE', 'POST'))`
   - `CHECK (speaker IN ('INTERVIEWER', 'CANDIDATE', 'UNKNOWN'))`
   - `CHECK (speaker_method IS NULL OR speaker_method IN ('MANUAL', 'QUESTION_MATCH', 'RULE', 'LLM', 'CHANNEL'))`
 - ID 매기기: `'EUT' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')`.
 - 외래 키: `interview_session_id` → `experienced_interview_session.interview_session_id`, `question_id` → `experienced_question.question_id`.
-- 유니크 인덱스 `order`: 방 안에서 순번이 겹치지 않는다. 방으로 찾을 때도 쓰인다.
+- 유니크 인덱스 `order`: 방 · 출처 안에서 순번이 겹치지 않는다. 방으로 찾을 때도 쓰인다.
+- **두 받아 적기를 모두 남긴다**: 면접 중 화면은 `LIVE` 를 쓴다. 면접 뒤 다시 받아 적기가 끝나면 AI 리포트 · 기록 보기는 `POST` 를 쓰고, `POST` 가 없거나 실패했으면 `LIVE` 를 쓴다. 꼬리 질문 추천은 `LIVE` 토막을 가리킨다.
+- 다시 받아 적으려면 면접이 끝날 때까지 음성을 남겨 둔다(Agent 쪽). 다시 받아 적기가 끝나면 음성은 지운다 **(권장)**. 출처는 화면에 이름으로 나오지 않는 내부 값이라 코드 그룹 없이 `CHECK` 만 둔다.
 - 찾기용 인덱스 `question_id`: 질문마다 말 읽기 · 외래 키 칸.
 - 면접위원이 말한 사람을 고치면 `speaker` · `speaker_method`(`MANUAL`)를 바꾸고 수정아이디 · 수정일에 남는다.
 
@@ -892,7 +915,7 @@ erDiagram
 
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
-| `schedule_number` | VARCHAR2(30 CHAR) | N |  | 어느 면접의 메모인가 → `experienced_interview_schedule.schedule_number` | - |
+| `interview_id` | VARCHAR2(20 CHAR) | N |  | 어느 면접의 메모인가 → `experienced_interview_schedule.interview_id` | - |
 | `employee_number` | VARCHAR2(30 CHAR) | N |  | 쓴 면접위원의 사번. 그 면접의 면접위원만 | - |
 | `memo_text` | CLOB | Y |  | 메모. 다 지우면 NULL | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
@@ -902,9 +925,9 @@ erDiagram
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
-  - 기본 키 (`schedule_number`, `employee_number`)
+  - 기본 키 (`interview_id`, `employee_number`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
-- 외래 키: `schedule_number` → `experienced_interview_schedule.schedule_number`.
+- 외래 키: `interview_id` → `experienced_interview_schedule.interview_id`.
 - AI 리포트에는 넣지 않는다.
 
 ### 3.24 `experienced_interview_evaluation` — 경력 면접 평가
@@ -913,7 +936,7 @@ erDiagram
 
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
-| `schedule_number` | VARCHAR2(30 CHAR) | N |  | 어느 면접의 평가인가 → `experienced_interview_schedule.schedule_number` | - |
+| `interview_id` | VARCHAR2(20 CHAR) | N |  | 어느 면접의 평가인가 → `experienced_interview_schedule.interview_id` | - |
 | `employee_number` | VARCHAR2(30 CHAR) | N |  | 적은 면접위원의 사번 | - |
 | `report_item_id` | VARCHAR2(20 CHAR) | N |  | 어느 리포트 항목의 평가인가 → `report_item.report_item_id`. 리포트 항목은 지움 표시만 하므로 비지 않는다 | - |
 | `report_item_name` | VARCHAR2(100 CHAR) | N |  | 처음 적은 때의 리포트 항목 이름(항목을 지워도 이 이름으로 보인다) | - |
@@ -926,9 +949,9 @@ erDiagram
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
-  - 기본 키 (`schedule_number`, `employee_number`, `report_item_id`)
+  - 기본 키 (`interview_id`, `employee_number`, `report_item_id`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
-- 외래 키: `schedule_number` → `experienced_interview_schedule.schedule_number`, `report_item_id` → `report_item.report_item_id`.
+- 외래 키: `interview_id` → `experienced_interview_schedule.interview_id`, `report_item_id` → `report_item.report_item_id`.
 - 화면은 그 면접의 항목 평가를 한꺼번에 보낸다. 글이 있는 항목은 줄을 넣거나 고치고(지움 표시였으면 되살린다), 글을 다 지운 항목은 지움 표시한다.
 - `../20261201/` 3.55a는 리포트 항목을 실제로 지워 NULL이 될 수 있어 번호 키를 두었다. 새 구상은 지움 표시만 하므로 (면접, 면접위원, 항목)을 기본 키로 쓴다.
 - AI 리포트에는 넣지 않는다.
@@ -939,12 +962,13 @@ erDiagram
 
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
-| `schedule_number` | VARCHAR2(30 CHAR) | N |  | 기본 키. 어느 면접의 리포트인가 → `experienced_interview_schedule.schedule_number`(1 : 0..1) | - |
+| `interview_id` | VARCHAR2(20 CHAR) | N |  | 기본 키. 어느 면접의 리포트인가 → `experienced_interview_schedule.interview_id`(1 : 0..1) | - |
 | `report_status` | VARCHAR2(20 CHAR) | N |  | 상태 `PENDING`(대기) · `RUNNING`(하는 중) · `RETRY`(다시 시도 기다림) · `SUCCEEDED`(됨) · `FAILED`(실패) · `SKIPPED`(하지 않음) | - |
 | `content` | CLOB | Y |  | 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용). 만들기 전이면 NULL | - |
 | `referenced_question_count` | NUMBER(5) | Y |  | 참고한 질문 수 | - |
 | `ai_model_name` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 | - |
 | `attempt_count` | NUMBER(3) | N |  | 시도한 횟수. 처음 0 | - |
+| `last_attempted_at` | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(`PENDING`)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번) | - |
 | `next_attempt_at` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |
 | `failure_reason` | VARCHAR2(1000 CHAR) | Y |  | 마지막 실패 까닭 | - |
 | `skip_reason` | VARCHAR2(30 CHAR) | Y |  | 만들지 않은 까닭 `NO_AGENT`(맞는 에이전트 없음) · `AGENT_OFF`(사용 여부 N) · `LIVE_OFF`(면접 AI 사용 여부 N). `SKIPPED` 일 때만 | - |
@@ -956,14 +980,15 @@ erDiagram
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
-  - 기본 키 (`schedule_number`)
+  - 기본 키 (`interview_id`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
   - `CHECK (report_status IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED'))`
   - `CHECK (attempt_count >= 0)`
   - `CHECK ((report_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (report_status <> 'RETRY' AND next_attempt_at IS NULL))`
   - `CHECK ((report_status = 'SKIPPED' AND skip_reason IN ('NO_AGENT', 'AGENT_OFF', 'LIVE_OFF')) OR (report_status <> 'SKIPPED' AND skip_reason IS NULL))`
-- 외래 키: `schedule_number` → `experienced_interview_schedule.schedule_number`.
+- 외래 키: `interview_id` → `experienced_interview_schedule.interview_id`.
 - 찾기용 인덱스 (`report_status`, `next_attempt_at`): 다시 시도할 리포트 찾기.
+- 이 표가 원본이다(옛 `IV_REPORT` · `IV_AI_JOB` 대신). 가져가는 규칙은 2절 11번.
 
 ### 3.26 `experienced_mail_delivery` — 경력 메일 발송
 
@@ -971,11 +996,12 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
-| `schedule_number` | VARCHAR2(30 CHAR) | N |  | 어느 리포트의 메일인가 → `experienced_interview_report.schedule_number` | - |
+| `interview_id` | VARCHAR2(20 CHAR) | N |  | 어느 리포트의 메일인가 → `experienced_interview_report.interview_id` | - |
 | `employee_number` | VARCHAR2(30 CHAR) | N |  | 받는 면접위원의 사번 | - |
 | `delivery_status` | VARCHAR2(20 CHAR) | N |  | 상태(AI 리포트와 같은 여섯 값) | - |
 | `recipient_email` | VARCHAR2(200 CHAR) | Y |  | 보낸 주소. 보낼 때 사용자 표에서 읽어 남긴다 | - |
 | `attempt_count` | NUMBER(3) | N |  | 시도한 횟수. 처음 0 | - |
+| `last_attempted_at` | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(`PENDING`)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번) | - |
 | `next_attempt_at` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |
 | `failure_reason` | VARCHAR2(1000 CHAR) | Y |  | 마지막 실패 까닭(예: 받는 사람의 메일 주소를 찾을 수 없습니다) | - |
 | `sent_at` | TIMESTAMP | Y |  | 보낸 때 | - |
@@ -986,12 +1012,12 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
-  - 기본 키 (`schedule_number`, `employee_number`)
+  - 기본 키 (`interview_id`, `employee_number`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
   - `CHECK (delivery_status IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED'))`
   - `CHECK (attempt_count >= 0)`
   - `CHECK ((delivery_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (delivery_status <> 'RETRY' AND next_attempt_at IS NULL))`
-- 외래 키: `schedule_number` → `experienced_interview_report.schedule_number`.
+- 외래 키: `interview_id` → `experienced_interview_report.interview_id`.
 - 메일 제목 · 본문은 저장하지 않는다. 리포트 내용에서 그때 만든다.
 - 화면의 메일 칸은 리포트를 만들기 전에도 면접위원마다 "대기"를 보인다(줄이 없을 때 읽으면서 만드는 값).
 
@@ -999,14 +1025,14 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 
 ## 4. 정할 것
 
-1. 뷰 정의를 받으면 맞출 것: 칸 이름 · 길이, 원본 파일 키와 파일 변경일, 학력 "구분" · "졸업여부"의 실제 글자, 면접 일정 뷰의 칸 **(임시)**.
+1. 뷰 정의를 받으면 맞출 것: 칸 이름 · 길이, 원본 파일 키와 파일 변경일, 학력 "구분" · "졸업여부"의 실제 글자, 면접 일정 뷰의 칸, 지원일(있으면 기본사항 표에 칸을 더한다, 2절 11a) **(임시)**.
 2. 기본사항의 경력유형(원본 항목)을 받지 않는다. 유형은 서버가 정하므로 **(권장)**. 원본 값과 견주어 보고 싶다면 칸을 더한다.
 3. 이번에 뷰에 오지 않은 지원자를 그대로 두는 것, 면접 일정은 불러올 때마다 갱신하는 것(2절 2 · 6번) **(권장)**. 30일의 날짜 세는 법 · 설정 위치(2절 4번) **(임시)**.
 4. 이미 있는 지원자를 다시 받지 않는 것은 "우선"이다. 뷰를 더 본 뒤 고친 지원자를 다시 받는 방법(고친 날짜 칸, 관리자의 "다시 받기" 등)을 정할 수 있다.
 5. 면접 일정이 공통 면접 줄 대신 에이전트를 가리키는 것(2절 6번) **(권장)**. 면접 일정 두 표는 내부에서 보고 다시 고칠 수 있다(사용자).
 6. 머리글자 `EXA` · `EXI` **(임시)**.
-7. 머리글자 `EPR` · `EQS` · `EQI` · `ERM` · `EUT` · `EFR` · `EAM` **(임시)**. 숫자 설정(다시 시도 3번 · 5분 · 30분)은 신입과 같다 **(임시)**.
-8. 면접 평가를 관리자가 볼 수 없게 한 것은 "일단"이다(2026-12-05). 받아 적은 말의 보관 기간은 정해지지 않았다.
+7. 머리글자 `EIV` · `EPR` · `EQS` · `EQI` · `ERM` · `EUT` · `EFR` · `EAM` **(임시)**. 숫자 설정(다시 시도 3번 · 5분 · 30분)은 신입과 같다 **(임시)**.
+8. 면접 평가를 관리자가 볼 수 없게 한 것은 "일단"이다(2026-12-05). 받아 적은 말은 보관 기간 없이 남긴다(0절 16번, 결정). 지울 때가 필요해지면 그때 정한다.
 
 ## 5. `../20261201/` 설계와 다른 점
 
@@ -1017,7 +1043,8 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 - **유형**: 경력유형 원본 값(유형 표를 가리킴) 대신 서버가 학력 · 근무경력으로 정한 유형 코드(`applicant_type`)를 둔다.
 - **어학자격**: 순번을 우리가 매기던 것을 뷰의 순번으로 바꿨다.
 - **첨부파일**: 숫자 ID를 글자 ID(`EXA`)로, 원본 파일 키 칸을 더하고, 상태에 `WAITING` · `DOWNLOAD_FAILED` 를 더했다(넷 → 여섯). 새 지원자의 파일만 받으므로 바뀐 파일을 찾지 않는다(파일 지문은 기록으로만). 다시 추출한 사람(`extracted_by`)은 수정아이디로 옮겼다. 원본 파일을 받기 전에는 위치 · 지문이 비어 있을 수 있다.
-- **면접 일정**: 숫자 ID를 없애고 면접ID를 기본 키로 했다(면접위원 표도 면접ID로 잇는다). 공통 면접 줄 대신 에이전트에 맞추고, 맞춘 결과에 `NO_TYPE` 을 더했다.
+- **면접 일정**: 숫자 ID를 우리가 만든 글자 면접 키(`EIV`)로 바꾸고, 채용 면접 시스템의 면접ID는 기록용 칸(유니크)으로 둔다. 면접위원 표도 면접 키로 잇는다. 공통 면접 줄 대신 에이전트에 맞추고, 맞춘 결과에 `NO_TYPE` 을 더했다.
 - **사전 리포트 · 질문**: 신입 · 경력이 함께 쓰던 네 표와 사전 리포트 × 첨부파일을 경력 전용 다섯 표로 나눴다. 지원자 · 면접 번호 대신 지원자ID · 에이전트로 잇는다. 다시 추출하면 자동으로 다시 만들고("다시 만들 것" 칸 없음), 까닭에 `ATTACHMENT_CHANGED` 를 둔다. 사전 리포트 × 첨부파일은 번호 키 대신 (리포트, 첨부파일) 키, 쓴 상태에 `DOWNLOAD_FAILED` 를 더했다.
-- **면접 중 · 뒤**: 아홉 표를 경력 전용(`experienced_`)으로 이름을 바꾸고, 면접 번호(`interview_id`) 대신 면접 일정의 면접ID로 잇는다. 번호 ID를 글자 ID(`ERM` · `EUT` · `EFR` · `EAM`)로 바꿨다. 면접 평가는 리포트 항목을 지움 표시만 하므로 번호 키 대신 (면접ID, 사번, 리포트 항목) 키를 쓴다.
+- **면접 중 · 뒤**: 아홉 표를 경력 전용(`experienced_`)으로 이름을 바꾸고, 면접 번호(`interview_id`) 대신 면접 일정의 면접 키로 잇는다. 번호 ID를 글자 ID(`ERM` · `EUT` · `EFR` · `EAM`)로 바꿨다. 면접 평가는 리포트 항목을 지움 표시만 하므로 번호 키 대신 (면접ID, 사번, 리포트 항목) 키를 쓴다.
+- **면접 방 쪽 표를 원본으로 쓴다**: AI 리포트 · 메일 · 첨부파일에 마지막으로 시도를 시작한 때를 더하고, 여러 서버의 겹침을 조건을 단 고치기로 막는다(2절 10번 7, 11번).
 - **모든 표**: 끝 다섯 칸을 붙이고 비우지 않는다. 작업이면 `SYSTEM`.

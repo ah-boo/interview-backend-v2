@@ -28,10 +28,10 @@ import lombok.Setter;
 @NoArgsConstructor
 public class ExpInterviewScheduleInterviewer extends AuditedRow implements Persistable<ExpInterviewScheduleInterviewerKey> {
 
-    /** 어느 일정인가 → experienced_interview_schedule.schedule_number */
+    /** 어느 일정인가 → experienced_interview_schedule.interview_id */
     @Id
-    @Column(name = "schedule_number", length = 30)
-    private String scheduleNumber;
+    @Column(name = "interview_id", length = 20)
+    private String interviewId;
 
     /** 면접위원 사번 */
     @Id
@@ -47,7 +47,7 @@ public class ExpInterviewScheduleInterviewer extends AuditedRow implements Persi
 
     @Override
     public ExpInterviewScheduleInterviewerKey getId() {
-        return new ExpInterviewScheduleInterviewerKey(scheduleNumber, employeeNumber);
+        return new ExpInterviewScheduleInterviewerKey(interviewId, employeeNumber);
     }
 
     @Override

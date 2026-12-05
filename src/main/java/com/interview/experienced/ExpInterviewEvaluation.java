@@ -31,8 +31,8 @@ import lombok.Setter;
 public class ExpInterviewEvaluation extends AuditedRow implements Persistable<ExpInterviewEvaluationKey> {
 
     @Id
-    @Column(name = "schedule_number", length = 30)
-    private String scheduleNumber;
+    @Column(name = "interview_id", length = 20)
+    private String interviewId;
 
     @Id
     @Column(name = "employee_number", length = 30)
@@ -61,7 +61,7 @@ public class ExpInterviewEvaluation extends AuditedRow implements Persistable<Ex
 
     @Override
     public ExpInterviewEvaluationKey getId() {
-        return new ExpInterviewEvaluationKey(scheduleNumber, employeeNumber, reportItemId);
+        return new ExpInterviewEvaluationKey(interviewId, employeeNumber, reportItemId);
     }
 
     @Override

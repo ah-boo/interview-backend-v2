@@ -321,8 +321,10 @@ class UserAdminApiTest extends ApiTestSupport {
             assertThat(api(HttpMethod.POST, null, "/api/v1/auth/refresh", "{\"refreshToken\":\"" + refreshToken + "\"}").expect(403).json
                     .get("code").asText()).isEqualTo("GRANT_NONE");
             assertThat(grantOf(employeeNo).toString()).isEqualTo("{\"sources\":[],\"state\":\"NONE\"}");
-            // 끝난 줄 지우기: 줄이 없어진다. 같은 지난 일정으로 다시 맞춰도 줄을 다시 만들지 않는다
-            assertThat(permissionService.deleteExpired()).isGreaterThanOrEqualTo(1);
+            // 면접일이 앞당겨져 끝이 줄을 만든 때보다 늦지 않게 된 줄은 맞출 때 바로 지운다(끝 > 시작 이라는 설계의 CHECK 를 어기는 줄을 남기지 않는다)
+            assertThat(permissionRepository.findByEmployeeNumber(employeeNo)).isEmpty();
+            // 끝난 줄 지우기를 돌려도 그대로다. 같은 지난 일정으로 다시 맞춰도 줄을 다시 만들지 않는다
+            permissionService.deleteExpired();
             assertThat(permissionRepository.findByEmployeeNumber(employeeNo)).isEmpty();
             assertThat(grantOf(employeeNo).get("state").asText()).isEqualTo("NONE");
             assertThat(permissionRepository.findByEmployeeNumber(employeeNo)).isEmpty();

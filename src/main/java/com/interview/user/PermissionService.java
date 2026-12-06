@@ -170,7 +170,12 @@ public class PermissionService {
         LocalDateTime endAt = endAtFor(last);
         for (PermissionAssignment a : rows) {
             if (Permission.INTERVIEWER.equals(a.getPermissionCode()) && source.equals(a.getGrantSource())) {
-                if (!endAt.equals(a.getEndAt())) {
+                if (!endAt.isAfter(a.getStartAt())) {
+                    // 면접일이 앞당겨져 끝이 시작보다 늦지 않게 됐다: 이미 끝난 줄이다. 끝을 고치면 설계의 CHECK(end_at > start_at)에 걸려
+                    // 로그인이 409 가 되므로(2026-12-06 설계 제약을 테스트 DB 에 걸어 보고 찾았다) 끝난 줄을 지우는 규칙대로 지운다
+                    log.info("끝난 면접위원 권한 줄을 지웁니다(면접일이 앞당겨짐) id={} 사번={} 받은 곳={}", a.getId(), no, source);
+                    repository.delete(a);
+                } else if (!endAt.equals(a.getEndAt())) {
                     a.setEndAt(endAt);
                     a.touch(AuditedRow.SYSTEM, now);
                 }

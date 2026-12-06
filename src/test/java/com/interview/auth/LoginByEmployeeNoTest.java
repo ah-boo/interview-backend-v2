@@ -26,6 +26,8 @@ class LoginByEmployeeNoTest extends ApiTestSupport {
         assertThat(devLogin("E9999").expect(401).json.get("code").asText()).isEqualTo("UNAUTHORIZED");
         // 사람 정보에는 있지만 권한 줄이 없다: 403 GRANT_NONE
         assertThat(devLogin("T9102").expect(403).json.get("code").asText()).isEqualTo("GRANT_NONE");
+        // 로그인 화면의 견본 버튼 E1009(맡은 면접이 없는 견본)도 백엔드에서 같은 403 이다(모의 서버와 같다. 2026-12-06 점검 M4)
+        assertThat(devLogin("E1009").expect(403).json.get("code").asText()).isEqualTo("GRANT_NONE");
 
         String admin = login("E1001");
         api(HttpMethod.POST, admin, "/api/v1/admin/users", "{\"departmentCode\":\"D9001\",\"role\":\"ADMIN\"}").expect(200);

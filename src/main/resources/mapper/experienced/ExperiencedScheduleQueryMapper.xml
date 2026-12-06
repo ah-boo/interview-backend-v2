@@ -3,16 +3,18 @@
 <mapper namespace="com.interview.experienced.ExperiencedScheduleQueryMapper">
 
   <!-- 숨기는 지원자의 면접이 아니다(일정 s, 그 지원자 a 를 조인한 자리에서 쓴다).
-       숨기는 지원자 = 유형이 있고(지우지 않은 지원자 줄의 유형이 비지 않음), 그 지원자의 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다
-       (ExpStore.Snapshot.hidden, ExperiencedMyQueryMapper.xml 과 같은 규칙. 규칙을 바꾸면 함께 고친다).
+       숨기는 지원자 = 유형이 있고(지우지 않은 지원자 줄의 유형이 비지 않음), 그 지원자의 맞춰진(MATCHED) · 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다
+       (설계 experienced-db.md 2절 4번. ExpStore.Snapshot.hidden, ExperiencedMyQueryMapper.xml 과 같은 규칙. 규칙을 바꾸면 함께 고친다).
        유형이 빈 것은 LENGTH 로 본다(Oracle 은 빈 글이 NULL 이라 = '' 로 견줄 수 없다).
-       여기서는 일정 s 가 있으므로 가장 늦은 시작이 NULL 일 수 없다(NULL 이 될 수 있는 자리는 countApplicants 처럼 풀어 쓴다) -->
+       맞춰진 일정이 없으면(겹친 일정 · 없는 면접 종류의 일정뿐) 가장 늦은 시작이 NULL 이고 숨기지 않는다.
+       "NOT (유형 있음 AND 가장 늦은 시작 < hideBefore)" 로 쓰면 그때 조건이 NULL 이 되어 줄이 빠진다. 그래서 NULL 을 hideBefore 로 바꿔 견준다 -->
   <sql id="scheduleNotHidden">
-    NOT (COALESCE(LENGTH(a.applicant_type), 0) &gt; 0
-         AND (SELECT MAX(s2.start_at)
-                FROM experienced_interview_schedule s2
-               WHERE s2.applicant_number = s.applicant_number
-                 AND s2.is_deleted = 'N') &lt; #{hideBefore})
+    (COALESCE(LENGTH(a.applicant_type), 0) = 0
+     OR COALESCE((SELECT MAX(s2.start_at)
+                    FROM experienced_interview_schedule s2
+                   WHERE s2.applicant_number = s.applicant_number
+                     AND s2.is_deleted = 'N'
+                     AND s2.match_status = 'MATCHED'), #{hideBefore}) &gt;= #{hideBefore})
   </sql>
 
   <!-- 지우지 않은 일정 s 와 그 지원자 a(지우지 않은 줄. 없을 수 있다) -->
@@ -33,6 +35,7 @@
            s.schedule_number,
            s.applicant_number,
            s.interview_kind_code,
+           s.agent_id,
            s.match_status,
            s.start_at,
            s.end_at,
@@ -127,8 +130,8 @@
   </select>
 
   <!-- 지원자 수(숨기는 지원자는 뺀다)와 그 가운데 면접일이 지난 지원자 수(마지막 면접의 시작이 오늘 0시보다 앞. ExpStore.Snapshot.closed 와 같다).
-       last_at: 그 지원자의 지우지 않은 일정 가운데 가장 늦은 시작(일정이 없으면 NULL).
-       숨기지 않는 지원자 = 유형이 없거나, 일정이 없거나, 마지막 면접이 hideBefore 보다 앞이 아니다.
+       last_at: 그 지원자의 맞춰진(MATCHED) · 지우지 않은 일정 가운데 가장 늦은 시작(맞춰진 일정이 없으면 NULL).
+       숨기지 않는 지원자 = 유형이 없거나, 맞춰진 일정이 없거나, 마지막 면접이 hideBefore 보다 앞이 아니다.
        "NOT (유형 있음 AND last_at < hideBefore)" 로 쓰면 일정이 없는 지원자(last_at 이 NULL)가 조건이 NULL 이 되어 빠진다(견주기 테스트가 잡았다) -->
   <select id="countApplicants" resultType="com.interview.experienced.ExpScheduleCountRow">
     SELECT COUNT(*)                                                  AS applicant_count,
@@ -138,7 +141,8 @@
                    (SELECT MAX(s2.start_at)
                       FROM experienced_interview_schedule s2
                      WHERE s2.applicant_number = a.applicant_number
-                       AND s2.is_deleted = 'N') AS last_at
+                       AND s2.is_deleted = 'N'
+                       AND s2.match_status = 'MATCHED') AS last_at
               FROM experienced_applicant a
              WHERE a.is_deleted = 'N') t
      WHERE (COALESCE(LENGTH(t.applicant_type), 0) = 0
@@ -146,7 +150,7 @@
             OR t.last_at &gt;= #{hideBefore})
   </select>
 
-  <!-- 면접 일정이 없는 지원자. 숨기는 지원자는 일정이 있는 지원자뿐이라 여기에는 들지 않는다 -->
+  <!-- 면접 일정이 없는 지원자. 숨기는 지원자는 맞춰진 일정이 있는 지원자뿐이라 여기에는 들지 않는다 -->
   <select id="findUnscheduled" resultType="com.interview.experienced.ExpApplicantRefRow">
     SELECT a.applicant_number,
            a.name,

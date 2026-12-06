@@ -100,7 +100,9 @@ class ExperiencedMyApiTest extends ApiTestSupport {
                 .expect(400).json.get("code").asText()).isEqualTo("PERSONA_NOT_AVAILABLE");
         JsonNode made = api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate",
                 "{\"personaId\":" + persona.get("id") + ",\"reasons\":[\"GO_DEEPER\",\"NOPE\"],\"note\":\"프로젝트를 더 깊게\"}").expect(200).json;
-        assertThat(made.get("regen").get("round").asInt()).isEqualTo(1);
+        // 다시 만든 횟수는 처음 질문으로 돌아가도 이어진다(지난 묶음이 남는다). 그래서 앞 값에 견준다
+        int round = made.get("regen").get("round").asInt();
+        assertThat(round).isGreaterThanOrEqualTo(1);
         assertThat(made.get("regen").get("personaName").asText()).isEqualTo(persona.get("name").asText());
         // 이유 · 메모는 받기만 하고 두지 않는다(새 표에 칸이 없다. 신입과 같다)
         assertThat(made.get("regen").get("reasons").size()).isZero();
@@ -124,13 +126,18 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         assertThat(apiGet(second, "/api/v1/interviews/" + interviewId + "/questions").expect(200).text)
                 .doesNotContain("[" + persona.get("name").asText() + "]");
         JsonNode again = api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate", "{}").expect(200).json;
-        assertThat(again.get("regen").get("round").asInt()).isEqualTo(2);
+        assertThat(again.get("regen").get("round").asInt()).isEqualTo(round + 1);
         assertThat(again.get("regen").get("personaId").isNull()).isTrue();
 
         // 처음 질문으로
         JsonNode back = api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/reset", null).expect(200).json;
         assertThat(back.get("regen").isNull()).isTrue();
         assertThat(back.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
+        // 다시 만든 묶음은 지우지 않고 지난 줄로 남는다(2026-12-07): 다음에 다시 만들면 횟수가 이어진다
+        JsonNode third = api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate", "{}").expect(200).json;
+        assertThat(third.get("regen").get("round").asInt()).isEqualTo(round + 2);
+        assertThat(api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/reset", null).expect(200).json.get("regen").isNull())
+                .isTrue();
         api(HttpMethod.POST, second, BASE + "/interviews/0/questions/reset", null).expect(404);
     }
 
@@ -158,8 +165,9 @@ class ExperiencedMyApiTest extends ApiTestSupport {
                 .isEqualTo("QUESTION_CHANGED");
         JsonNode mine = api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"" + base.get(1).get("id").asText() + "\"]}")
                 .expect(200).json;
-        assertThat(mine.get("regen").get("round").asInt()).isEqualTo(1);
-        assertThat(mine.get("regen").get("personaId").isNull()).as("다시 만든 적이 없으면 페르소나 없이").isTrue();
+        int round = mine.get("regen").get("round").asInt();
+        assertThat(round).isGreaterThanOrEqualTo(1);
+        assertThat(mine.get("regen").get("personaId").isNull()).as("지금 쓰는 내 묶음이 없으면 페르소나 없이").isTrue();
         JsonNode qs = mine.get("questions");
         assertThat(qs.size()).isEqualTo(base.size());
         assertThat(qs.get(0).get("text").asText()).isEqualTo(base.get(0).get("text").asText());
@@ -169,7 +177,7 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         // 내 묶음에서 다시 고른다: 앞에 새로 만든 질문은 이제 옮겨 적은 줄이다
         JsonNode again = api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"" + qs.get(2).get("id").asText() + "\"]}")
                 .expect(200).json;
-        assertThat(again.get("regen").get("round").asInt()).isEqualTo(2);
+        assertThat(again.get("regen").get("round").asInt()).isEqualTo(round + 1);
         assertThat(again.get("questions").get(1).get("text").asText()).isEqualTo(qs.get(1).get("text").asText());
         assertThat(again.get("questions").get(1).get("regenerated").asBoolean()).isFalse();
         assertThat(again.get("questions").get(2).get("regenerated").asBoolean()).isTrue();

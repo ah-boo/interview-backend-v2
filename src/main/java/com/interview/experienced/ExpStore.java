@@ -314,6 +314,7 @@ class ExpStore {
 
         /**
          * 숨기는 지원자: 유형이 있고 마지막 면접일 + {@code app.experienced.hide-days}(기본 30)일이 오늘보다 앞이다(2026-12-06. API 명세 11.2).
+         * 마지막 면접일은 맞춰진(MATCHED) 일정만으로 본다(설계 experienced-db.md 2절 4번. 2026-12-07): 겹친 일정 · 없는 면접 종류의 일정은 세지 않는다.
          * 저장하지 않고 읽을 때 센다. 유형이 없는 지원자는 숨기지 않는다.
          */
         Set<String> hidden() {
@@ -328,7 +329,8 @@ class ExpStore {
                 for (ObjectNode r : rawRows(ExpKinds.INTERVIEW)) {
                     String id = s(r, "applicant_id");
                     String date = s(r, "interview_date");
-                    if (typed.contains(id) && !date.isEmpty() && (last.get(id) == null || last.get(id).compareTo(date) < 0)) {
+                    if (typed.contains(id) && ExpInterviewSchedule.MATCHED.equals(s(r, "match_status")) && !date.isEmpty()
+                            && (last.get(id) == null || last.get(id).compareTo(date) < 0)) {
                         last.put(id, date);
                     }
                 }
@@ -500,14 +502,15 @@ class ExpStore {
             return list.isEmpty() ? null : list.get(0);
         }
 
-        /** 그 지원자의 마지막 면접일(면접이 여럿이면 가장 늦은 날). 일정이 없으면 null. */
+        /** 그 지원자의 마지막 면접일(맞춰진 일정 가운데 가장 늦은 날. 첨부 · 질문의 잠금이 이 날로 정해진다). 맞춰진 일정이 없으면 null. */
         String lastInterviewDate(String applicantId) {
             if (lastDates == null) {
                 lastDates = new HashMap<String, String>();
                 for (ObjectNode r : rows(ExpKinds.INTERVIEW)) {
                     String date = s(r, "interview_date");
                     String id = s(r, "applicant_id");
-                    if (!date.isEmpty() && (lastDates.get(id) == null || lastDates.get(id).compareTo(date) < 0)) {
+                    if (ExpInterviewSchedule.MATCHED.equals(s(r, "match_status")) && !date.isEmpty()
+                            && (lastDates.get(id) == null || lastDates.get(id).compareTo(date) < 0)) {
                         lastDates.put(id, date);
                     }
                 }
@@ -515,7 +518,7 @@ class ExpStore {
             return lastDates.get(applicantId);
         }
 
-        /** 면접일이 지났는가(마지막 면접일 다음 날부터). 일정이 없으면 지나지 않은 것이다. */
+        /** 면접일이 지났는가(마지막 면접일 다음 날부터). 맞춰진 일정이 없으면 지나지 않은 것이다. */
         boolean closed(String applicantId) {
             String date = lastInterviewDate(applicantId);
             return date != null && date.compareTo(today) < 0;

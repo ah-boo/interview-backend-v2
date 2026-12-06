@@ -349,7 +349,7 @@ public class NewGradMyService {
                 applicantNo, user);
     }
 
-    /** 다시 만든 것을 버리고 처음 질문으로 돌아간다. body: { interviewType } */
+    /** 다시 만든 것을 내려놓고 처음 질문으로 돌아간다(다시 만든 묶음은 지난 줄로 남는다). body: { interviewType } */
     public ObjectNode reset(String seasonId, String type, String code, String applicantNo, JsonNode body, CurrentUser user) {
         NewGradStore.Snapshot data = store.snapshot(season(seasonId));
         NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
@@ -364,7 +364,7 @@ public class NewGradMyService {
             for (NewGradQuestionSet s : mySets(data.recruitmentId(), applicantNo, set.agent.getId(), user.getEmployeeNo())) {
                 dropAsked(s.getId(), user);
             }
-            generation.removeInterviewerSets(data.recruitmentId(), applicantNo, set.agent.getId(), user.getEmployeeNo());
+            generation.retireInterviewerSets(data.recruitmentId(), applicantNo, set.agent.getId(), user.getEmployeeNo());
         }
         return view(data, ctx, g, type != null, applicantNo, user);
     }

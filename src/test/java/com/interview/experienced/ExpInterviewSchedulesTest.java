@@ -150,33 +150,133 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(scheduleRepository.findByScheduleNumber(nextJobId).get().getPlaceName()).isEqualTo(nextJob.get("room_name").asText());
             assertThat(find(nextJobId).get("interviewers").size()).isEqualTo(3);
         } finally {
-            // 이 테스트가 더한 줄을 지우고 견본의 일정으로 되돌린다
-            new TransactionTemplate(transactionManager).execute(new TransactionCallback<Object>() {
-                @Override
-                public Object doInTransaction(org.springframework.transaction.TransactionStatus status) {
-                    java.util.Set<String> keys = new HashSet<String>();
-                    for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
-                        if (e.getScheduleNumber().startsWith("T3-")) {
-                            keys.add(e.getInterviewId());
-                        }
-                    }
-                    for (ExpInterviewScheduleInterviewer m : interviewerRepository.findAll()) {
-                        if (keys.contains(m.getInterviewId())) {
-                            interviewerRepository.delete(m);
-                        }
-                    }
-                    interviewerRepository.flush();
-                    for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
-                        if (keys.contains(e.getInterviewId())) {
-                            scheduleRepository.delete(e);
-                        }
-                    }
-                    return null;
-                }
-            });
-            refresh(base, new HashSet<String>());
+            removeAddedRows(base);
         }
         assertThat(schedules.rows()).hasSize(46);
+    }
+
+    /**
+     * 숨기기 · 잠금은 맞춰진(MATCHED) 일정만으로 정한다(설계 experienced-db.md 2절 4번. 2026-12-07).
+     * 없는 면접 종류의 오래된 일정만 있는 지원자는 숨기지 않고, 맞춰진 오래된 일정이 생기면 숨긴다.
+     */
+    @Test
+    void onlyMatchedSchedulesHideAnApplicant() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String old = Times.today().minusDays(40).toString();
+        try {
+            // 1. 40일 전의 일정이지만 그 유형에 없는 면접 종류다: 마지막 면접일로 세지 않는다
+            List<ObjectNode> first = new ArrayList<ObjectNode>(base);
+            first.add(row("T3-OLDKIND", NO_SCHEDULE, "NOPE", old, "10:00", "11:00", "T동 3호", "E1004"));
+            refresh(first, new HashSet<String>());
+            assertThat(status("T3-OLDKIND")).isEqualTo("UNKNOWN_KIND");
+            assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("hiddenCount").asInt()).isZero();
+            JsonNode detail = apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json;
+            for (JsonNode f : detail.get("attachments")) {
+                assertThat(f.get("locked").asBoolean()).as("맞춰진 일정이 없으면 면접일이 지나지 않은 것이다").isFalse();
+            }
+            assertThat(apiGet(admin, BASE + "/applicants?q=" + NO_SCHEDULE).expect(200).json.get("total").asInt()).isEqualTo(1);
+            // 일정 화면에는 그 줄이 알림과 함께 그대로 나온다(조건이 NULL 이 되어 줄이 빠지지 않는다)
+            JsonNode shown = apiGet(admin, BASE + "/schedule?q=" + NO_SCHEDULE).expect(200).json.get("items");
+            assertThat(shown.size()).isEqualTo(1);
+            assertThat(shown.get(0).get("matchStatus").asText()).isEqualTo("UNKNOWN_KIND");
+
+            // 2. 맞춰진 40일 전 일정이 생기면 숨긴다
+            List<ObjectNode> second = new ArrayList<ObjectNode>(first);
+            second.add(row("T3-OLDJOB", NO_SCHEDULE, "JOB", old, "13:00", "14:00", "T동 3호", "E1004"));
+            refresh(second, new HashSet<String>());
+            assertThat(status("T3-OLDJOB")).isEqualTo("MATCHED");
+            assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("hiddenCount").asInt()).isEqualTo(1);
+            apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(404);
+            assertThat(apiGet(admin, BASE + "/applicants?q=" + NO_SCHEDULE).expect(200).json.get("total").asInt()).isZero();
+            assertThat(apiGet(admin, BASE + "/schedule?q=" + NO_SCHEDULE).expect(200).json.get("items").size()).isZero();
+        } finally {
+            removeAddedRows(base);
+        }
+        assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("hiddenCount").asInt()).isZero();
+    }
+
+    /**
+     * 일정 화면의 면접 종류는 일정에 맞춰 저장한 것(agent_id)이다(2026-12-07): 면접 방 · 질문이 쓰는 것과 같아야 한다.
+     * 맞춘 뒤에 지원자의 유형이나 면접 종류의 코드가 바뀌어도 저장한 것을 보인다.
+     */
+    @Test
+    void scheduleShowsTheKindSavedOnTheSchedule() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        JsonNode job = null;
+        JsonNode other = null;
+        for (JsonNode item : apiGet(admin, BASE + "/schedule?q=" + NEXT).expect(200).json.get("items")) {
+            if ("JOB".equals(item.get("interviewType").asText())) {
+                job = item;
+            } else {
+                other = item;
+            }
+        }
+        assertThat(job).isNotNull();
+        assertThat(other).as("견본의 그 지원자는 면접 종류가 다른 일정이 둘 이상이다").isNotNull();
+        final String jobKey = job.get("interviewId").asText();
+        final String saved = scheduleRepository.findById(jobKey).get().getAgentId();
+        String otherAgent = scheduleRepository.findById(other.get("interviewId").asText()).get().getAgentId();
+        assertThat(otherAgent).isNotEqualTo(saved);
+        try {
+            setAgent(jobKey, otherAgent);
+            JsonNode shown = null;
+            for (JsonNode item : apiGet(admin, BASE + "/schedule?q=" + NEXT).expect(200).json.get("items")) {
+                if (jobKey.equals(item.get("interviewId").asText())) {
+                    shown = item;
+                }
+            }
+            assertThat(shown.get("interviewType").asText()).as("받은 면접 종류 코드는 그대로").isEqualTo("JOB");
+            assertThat(shown.get("interviewTypeName").asText()).as("저장한 면접 종류의 이름").isEqualTo(other.get("interviewTypeName").asText());
+        } finally {
+            setAgent(jobKey, saved);
+        }
+        for (JsonNode item : apiGet(admin, BASE + "/schedule?q=" + NEXT).expect(200).json.get("items")) {
+            if (jobKey.equals(item.get("interviewId").asText())) {
+                assertThat(item.get("interviewTypeName").asText()).isEqualTo(job.get("interviewTypeName").asText());
+            }
+        }
+    }
+
+    private void setAgent(final String interviewKey, final String agentId) {
+        new TransactionTemplate(transactionManager).execute(new TransactionCallback<Object>() {
+            @Override
+            public Object doInTransaction(org.springframework.transaction.TransactionStatus status) {
+                ExpInterviewSchedule e = scheduleRepository.findById(interviewKey).get();
+                e.setAgentId(agentId);
+                return scheduleRepository.save(e);
+            }
+        });
+    }
+
+    /** 이 테스트가 더한 줄(T3-…)을 지우고 견본의 일정으로 되돌린다. */
+    private void removeAddedRows(List<ObjectNode> base) {
+        new TransactionTemplate(transactionManager).execute(new TransactionCallback<Object>() {
+            @Override
+            public Object doInTransaction(org.springframework.transaction.TransactionStatus status) {
+                java.util.Set<String> keys = new HashSet<String>();
+                for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
+                    if (e.getScheduleNumber().startsWith("T3-")) {
+                        keys.add(e.getInterviewId());
+                    }
+                }
+                for (ExpInterviewScheduleInterviewer m : interviewerRepository.findAll()) {
+                    if (keys.contains(m.getInterviewId())) {
+                        interviewerRepository.delete(m);
+                    }
+                }
+                interviewerRepository.flush();
+                for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
+                    if (keys.contains(e.getInterviewId())) {
+                        scheduleRepository.delete(e);
+                    }
+                }
+                return null;
+            }
+        });
+        refresh(base, new HashSet<String>());
     }
 
     private ExpInterviewSchedules.Result refresh(final List<ObjectNode> rows, final Set<String> started) {

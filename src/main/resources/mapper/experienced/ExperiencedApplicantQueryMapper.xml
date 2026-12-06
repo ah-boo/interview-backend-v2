@@ -3,21 +3,18 @@
 <mapper namespace="com.interview.experienced.ExperiencedApplicantQueryMapper">
 
   <!-- 숨기지 않는 지원자 a(지우지 않은 줄).
-       숨기는 지원자 = 유형이 있고, 그 지원자의 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다
+       숨기는 지원자 = 유형이 있고, 그 지원자의 맞춰진(MATCHED) · 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다(설계 experienced-db.md 2절 4번)
        (ExpStore.Snapshot.hidden, ExperiencedScheduleQueryMapper.xml 과 같은 규칙. 규칙을 바꾸면 함께 고친다).
-       일정이 없으면 가장 늦은 시작이 NULL 이라 NOT (… AND NULL) 로 쓰면 줄이 빠진다. 그래서 풀어 쓴다.
+       맞춰진 일정이 없으면 가장 늦은 시작이 NULL 이라 NOT (… AND NULL) 로 쓰면 줄이 빠진다. 그래서 NULL 을 hideBefore 로 바꿔 견준다.
        유형이 빈 것은 LENGTH 로 본다(Oracle 은 빈 글이 NULL 이다. 빈칸뿐인 유형도 없는 것으로 본다) -->
   <sql id="visibleApplicant">
         a.is_deleted = 'N'
     AND (COALESCE(LENGTH(TRIM(a.applicant_type)), 0) = 0
-         OR (SELECT MAX(s2.start_at)
-               FROM experienced_interview_schedule s2
-              WHERE s2.applicant_number = a.applicant_number
-                AND s2.is_deleted = 'N') IS NULL
-         OR (SELECT MAX(s2.start_at)
-               FROM experienced_interview_schedule s2
-              WHERE s2.applicant_number = a.applicant_number
-                AND s2.is_deleted = 'N') &gt;= #{hideBefore})
+         OR COALESCE((SELECT MAX(s2.start_at)
+                        FROM experienced_interview_schedule s2
+                       WHERE s2.applicant_number = a.applicant_number
+                         AND s2.is_deleted = 'N'
+                         AND s2.match_status = 'MATCHED'), #{hideBefore}) &gt;= #{hideBefore})
   </sql>
 
   <select id="findApplicants" resultType="com.interview.experienced.ExpApplicantStateRow">

@@ -381,7 +381,7 @@ public class ExperiencedMyService {
         return view(data, one.ctx, row, user);
     }
 
-    /** 다시 만든 것을 버리고 처음 질문으로 돌아간다. */
+    /** 다시 만든 것을 내려놓고 처음 질문으로 돌아간다(다시 만든 묶음은 지난 줄로 남는다). */
     public ObjectNode reset(String id, CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
         ExperiencedScheduleService.One one = myOne(data, id);
@@ -391,7 +391,7 @@ public class ExperiencedMyService {
             throw ApiException.conflict("REGEN_LOCKED", "면접이 시작된 뒤에는 질문을 바꿀 수 없습니다.");
         }
         if (row.agent != null && user.getEmployeeNo() != null) {
-            generation.removeInterviewerSets(s(row.source, "applicant_id"), row.agent.getId(), user.getEmployeeNo());
+            generation.retireInterviewerSets(s(row.source, "applicant_id"), row.agent.getId(), user.getEmployeeNo());
         }
         return view(data, ctx, row, user);
     }

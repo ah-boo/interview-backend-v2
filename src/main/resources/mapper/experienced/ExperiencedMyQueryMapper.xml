@@ -4,14 +4,15 @@
 
   <!-- 내가 면접위원인 경력 면접(일정 번호 순). 전에는 일정 · 지원자 · 방 · 질문 묶음을 통째로 읽은 뒤 내 것을 골랐다.
        빼는 것: 지운 일정, 지운 면접위원 줄, 숨기는 지원자의 면접.
-       숨기는 지원자 = 유형이 있고(지우지 않은 지원자 줄의 유형이 비지 않음), 그 지원자의 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다
-       (ExpStore.Snapshot.hidden 과 같은 규칙. 규칙을 바꾸면 둘을 함께 고친다).
+       숨기는 지원자 = 유형이 있고(지우지 않은 지원자 줄의 유형이 비지 않음), 그 지원자의 맞춰진(MATCHED) · 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다
+       (ExpStore.Snapshot.hidden 과 같은 규칙. 규칙을 바꾸면 둘을 함께 고친다). 맞춰진 일정이 없으면 숨기지 않는다(NULL 을 hideBefore 로 바꿔 견준다).
        유형이 빈 것은 LENGTH 로 본다(Oracle 은 빈 글이 NULL 이라 = '' 로 견줄 수 없다) -->
   <select id="findMyInterviews" resultType="com.interview.experienced.ExpMyInterviewRow">
     SELECT s.interview_id,
            s.schedule_number,
            s.applicant_number,
            s.interview_kind_code,
+           s.agent_id,
            s.match_status,
            s.start_at,
            s.end_at,
@@ -41,11 +42,12 @@
       LEFT JOIN experienced_interview_report p ON p.interview_id = s.interview_id
                                               AND p.is_deleted = 'N'
      WHERE s.is_deleted = 'N'
-       AND NOT (COALESCE(LENGTH(a.applicant_type), 0) &gt; 0
-                AND (SELECT MAX(s2.start_at)
-                       FROM experienced_interview_schedule s2
-                      WHERE s2.applicant_number = s.applicant_number
-                        AND s2.is_deleted = 'N') &lt; #{hideBefore})
+       AND (COALESCE(LENGTH(a.applicant_type), 0) = 0
+            OR COALESCE((SELECT MAX(s2.start_at)
+                           FROM experienced_interview_schedule s2
+                          WHERE s2.applicant_number = s.applicant_number
+                            AND s2.is_deleted = 'N'
+                            AND s2.match_status = 'MATCHED'), #{hideBefore}) &gt;= #{hideBefore})
      ORDER BY s.schedule_number
   </select>
 </mapper>

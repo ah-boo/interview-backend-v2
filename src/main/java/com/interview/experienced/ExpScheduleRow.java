@@ -17,6 +17,8 @@ public class ExpScheduleRow {
     private String scheduleNumber;
     private String applicantNumber;
     private String interviewKindCode;
+    /** 일정을 맞출 때 저장한 면접 종류(에이전트). 맞추지 못한 일정은 null. */
+    private String agentId;
     private String matchStatus;
     private LocalDateTime startAt;
     private LocalDateTime endAt;

@@ -905,23 +905,20 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         return last;
     }
 
-    /** 면접위원이 다시 만든 묶음을 버린다(처음 질문으로). 묶음과 질문에 지움 표시를 한다. */
-    void removeInterviewerSets(final String recruitmentId, final String applicantNo, final String agentId, final String employeeNo) {
+    /**
+     * 면접위원이 다시 만든 묶음을 내려놓는다(처음 질문으로). 지우지 않고 지난 줄(is_current = N)로 남긴다
+     * (설계 new-grad-generation-db.md 2절 6번. 2026-12-07): 누가 언제 무엇으로 다시 만들었는지가 남는다.
+     * 지금 쓰는 내 줄이 없어지므로 화면은 기본 질문을 보인다. 질문 줄은 그대로 두고, 그 질문의 물었음 표시는 부르는 쪽이 먼저 지운다.
+     */
+    void retireInterviewerSets(final String recruitmentId, final String applicantNo, final String agentId, final String employeeNo) {
         tx.execute(status -> {
             LocalDateTime now = Times.now();
-            List<String> ids = new ArrayList<String>();
             for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId,
                     Collections.singletonList(applicantNo))) {
-                if (!s.isDefaultSet() && s.getAgentId().equals(agentId) && employeeNo.equals(s.getInterviewerEmployeeNumber())) {
-                    s.remove(employeeNo, now);
+                if (!s.isDefaultSet() && s.isCurrent() && s.getAgentId().equals(agentId) && employeeNo.equals(s.getInterviewerEmployeeNumber())) {
+                    s.setCurrent(Boolean.FALSE);
+                    s.touch(employeeNo, now);
                     setRepository.save(s);
-                    ids.add(s.getId());
-                }
-            }
-            for (List<String> chunk : com.interview.common.Chunks.of(ids)) {
-                for (NewGradQuestion q : questionRepository.findByQuestionSetIdInAndDeletedFalse(chunk)) {
-                    q.remove(employeeNo, now);
-                    questionRepository.save(q);
                 }
             }
             return null;

@@ -95,7 +95,8 @@ class ExpSchedule {
         row.source = src;
         row.room = ctx.roomOf(s(src, "interview_key"));
         ObjectNode applicant = data.applicant(s(src, "applicant_id"));
-        row.agent = ctx.agentOf(s(applicant, "applicant_type"), s(src, "interview_type"));
+        // 일정에 저장된 면접 종류를 먼저 쓴다(ExpScheduleItems.agentOf 와 같은 규칙)
+        row.agent = ExpScheduleItems.agentOf(ctx.experienced(), s(src, "agent_id"), s(applicant, "applicant_type"), s(src, "interview_type"));
         row.start = ExpViews.at(s(src, "interview_date"), s(src, "start_time"));
         row.end = ExpViews.at(s(src, "interview_date"), s(src, "end_time"));
         row.status = statusOf(row.room);

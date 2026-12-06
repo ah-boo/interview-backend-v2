@@ -71,7 +71,7 @@ public class ExpScheduleItems {
             item.row = r;
             String kind = t(r.getInterviewKindCode());
             String type = typeOf(r);
-            item.agent = agentOf(agents, type, kind);
+            item.agent = agentOf(agents, t(r.getAgentId()), type, kind);
             String date = r.getStartAt().toLocalDate().toString();
             String startTime = r.getStartAt().format(HM);
             String endTime = r.getEndAt() == null ? "" : r.getEndAt().format(HM);
@@ -124,6 +124,22 @@ public class ExpScheduleItems {
             }
         }
         return out;
+    }
+
+    /**
+     * 그 일정의 면접 종류: 일정에 저장된 것(agent_id)을 먼저 쓴다. 방 · 질문이 그 저장된 것을 쓰므로 화면도 같은 것을 보여야 한다
+     * (지원자의 유형이나 면접 종류의 코드가 일정을 맞춘 뒤에 바뀌어도 어긋나지 않는다. 2026-12-07).
+     * 저장된 것이 없으면(맞추지 못한 일정) 유형 · 면접 종류 코드로 찾는다.
+     */
+    static AgentConfigDtos.AgentDto agentOf(List<AgentConfigDtos.AgentDto> agents, String agentId, String typeCode, String interviewType) {
+        if (agentId != null && !agentId.isEmpty()) {
+            for (AgentConfigDtos.AgentDto a : agents) {
+                if (agentId.equals(a.getId())) {
+                    return a;
+                }
+            }
+        }
+        return agentOf(agents, typeCode, interviewType);
     }
 
     /** 그 유형 · 그 면접 종류 코드의 면접 종류(ExpQuestions.Ctx.agentOf 와 같다). 없으면 null. */

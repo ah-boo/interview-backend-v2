@@ -188,7 +188,9 @@ class NewGradMyApiTest extends ApiTestSupport {
         api(HttpMethod.PUT, first, url + "/asked", "{\"questionId\":\"" + mine0 + "\",\"asked\":true}").expect(200);
         assertThat(api(HttpMethod.PUT, first, url + "/asked", "{\"questionId\":\"" + q0 + "\",\"asked\":true}").expect(409).json.get("code").asText())
                 .isEqualTo("QUESTION_CHANGED");
-        assertThat(mine.get("regen").get("round").asInt()).isEqualTo(1);
+        // 다시 만든 횟수는 처음 질문으로 돌아가도 이어진다(지난 묶음이 남는다). 그래서 앞 값에 견준다
+        int round = mine.get("regen").get("round").asInt();
+        assertThat(round).isGreaterThanOrEqualTo(1);
         assertThat(mine.get("regen").get("personaId").asText()).isEqualTo(persona.get("id").asText());
         // 이유 · 메모는 새 표에 두지 않는다(받기만 한다)
         assertThat(mine.get("regen").get("reasons").isArray()).isTrue();
@@ -207,7 +209,7 @@ class NewGradMyApiTest extends ApiTestSupport {
                 .get(0).get("text").asText()).isEqualTo(baseText);
         JsonNode again = find(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"interviewType\":\"PERSONALITY\"}").expect(200).json
                 .get("interviews"), "interviewType", "PERSONALITY");
-        assertThat(again.get("regen").get("round").asInt()).isEqualTo(2);
+        assertThat(again.get("regen").get("round").asInt()).isEqualTo(round + 1);
         assertThat(again.get("regen").get("personaId").isNull()).isTrue();
 
         // 고른 질문만 다시 만들기: 고른 질문만 바뀌고 나머지는 그대로다. 그대로 둔 질문의 물었음 표시는 남는다
@@ -222,7 +224,7 @@ class NewGradMyApiTest extends ApiTestSupport {
                 .asText()).as("예상 꼬리 질문만 고르는 것은 아직 받지 않는다").isEqualTo("QUESTION_CHANGED");
         JsonNode part = find(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"interviewType\":\"PERSONALITY\",\"questionIds\":[\"" + change
                 + "\"]}").expect(200).json.get("interviews"), "interviewType", "PERSONALITY");
-        assertThat(part.get("regen").get("round").asInt()).isEqualTo(3);
+        assertThat(part.get("regen").get("round").asInt()).isEqualTo(round + 2);
         assertThat(part.get("questions").size()).isEqualTo(again.get("questions").size());
         assertThat(part.get("questions").get(0).get("regenerated").asBoolean()).isTrue();
         assertThat(part.get("questions").get(0).get("id").asText()).isNotEqualTo(change);
@@ -241,6 +243,12 @@ class NewGradMyApiTest extends ApiTestSupport {
         assertThat(back.get("regen").isNull()).isTrue();
         assertThat(back.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
         assertThat(apiGet(first, askedUrl).expect(200).json.get("items").size()).as("처음 질문으로 돌아가면 표시가 없다").isZero();
+        // 다시 만든 묶음은 지우지 않고 지난 줄로 남는다(2026-12-07): 다음에 다시 만들면 횟수가 이어진다
+        JsonNode afterReset = find(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"interviewType\":\"PERSONALITY\"}").expect(200).json
+                .get("interviews"), "interviewType", "PERSONALITY");
+        assertThat(afterReset.get("regen").get("round").asInt()).isEqualTo(round + 3);
+        assertThat(find(api(HttpMethod.POST, first, url + "/questions/reset", "{\"interviewType\":\"PERSONALITY\"}").expect(200).json.get("interviews"),
+                "interviewType", "PERSONALITY").get("regen").isNull()).isTrue();
 
         // 관리자 화면에서 만들지 않은 지원자도 나만의 질문은 만들 수 있다(처음 질문은 여전히 만들기 전)
         JsonNode fresh = find(api(HttpMethod.POST, second, G + "/MC1/applicants/MG-0002/questions/regenerate",

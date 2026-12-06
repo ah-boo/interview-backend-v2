@@ -2,49 +2,43 @@ package com.interview.questionbank;
 
 import javax.validation.constraints.Size;
 
-import com.interview.agentconfig.InterviewType;
-
 import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 질문 은행 응답 겸 등록 요청({ jobCode, interviewType, category, text, sampleAnswer?, agentId? }).
- * text 가 비었는지는 service 가 검사한다(agentId 를 보냈을 때와 아닐 때의 오류 코드가 다르다).
+ * 질문 은행 응답 겸 등록 요청({ agentId, jobCode, category?, text }). API 명세 9.5.
+ * 빈 값 · 분야 · 분류 길이는 service 가 명세의 순서대로 검사한다.
  */
 @Getter
 @Setter
 public class QuestionBankDto {
 
-    private Long id;
+    /** 질문 은행 ID(`QBK…`). 응답에만. */
+    private String id;
 
+    /** 이 질문을 쓰는 에이전트(면접 종류)의 id. */
+    private String agentId;
+
+    /** 분야 코드(코드 그룹 QUESTION_BANK_FIELD). */
     @Size(max = 30)
     private String jobCode;
 
-    private InterviewType interviewType;
-
-    /** 이 질문을 쓰는 에이전트(면접 종류)의 id. 없으면 null. */
-    private String agentId;
-
-    @Size(max = 100)
+    /** 분류(자유 글, 50자까지. 길이는 service 가 BANK_CATEGORY 로 답한다). */
     private String category;
 
     @Size(max = 1000)
     private String text;
 
-    private String sampleAnswer;
-
-    /** 분야 이름(응답에만. 코드 그룹 QUESTION_BANK_FIELD 에서 jobCode 의 이름, 없으면 jobCode). 2026-12-06 */
+    /** 분야 이름(응답에만. QUESTION_BANK_FIELD 에서 jobCode 의 이름, 없으면 jobCode). */
     private String jobName;
 
-    public static QuestionBankDto from(QuestionBankItem item) {
+    public static QuestionBankDto from(QuestionBankEntry entry) {
         QuestionBankDto dto = new QuestionBankDto();
-        dto.id = item.getId();
-        dto.jobCode = item.getJobCode();
-        dto.interviewType = item.getInterviewType();
-        dto.agentId = item.getAgentId();
-        dto.category = item.getCategory();
-        dto.text = item.getText();
-        dto.sampleAnswer = item.getSampleAnswer();
+        dto.id = entry.getId();
+        dto.agentId = entry.getAgentId();
+        dto.jobCode = entry.getJobField();
+        dto.category = entry.getCategory();
+        dto.text = entry.getQuestionText();
         return dto;
     }
 }

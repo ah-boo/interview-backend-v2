@@ -4,7 +4,6 @@
 
 create sequence common_sequence start with 1 increment by  1;
 create sequence experienced_sequence start with 1 increment by  1;
-create sequence iv_question_bank_seq start with 1 increment by  1;
 create sequence iv_user_account_seq start with 1 increment by  1;
 create sequence new_grad_sequence start with 1 increment by  1;
 create sequence question_sequence start with 1 increment by  1;
@@ -531,18 +530,6 @@ create sequence question_sequence start with 1 increment by  1;
         generation_guide clob not null,
         use_persona_tone varchar2(1 char) not null,
         primary key (agent_id)
-    );
-
-    create table iv_question_bank (
-       id number(19,0) not null,
-        interview_kind_id varchar2(20 char),
-        category varchar2(100 char),
-        created_at timestamp not null,
-        interview_type varchar2(20 char),
-        job_code varchar2(30 char),
-        sample_answer clob,
-        question_text varchar2(1000 char) not null,
-        primary key (id)
     );
 
     create table iv_user_account (
@@ -1141,8 +1128,6 @@ create index exp_question_set_pre_interview_report_id_index on experienced_quest
 create index exp_question_set_base_question_set_id_index on experienced_question_set (base_question_set_id);
 create index exp_question_set_persona_id_index on experienced_question_set (persona_id);
 create index exp_question_type_judgment_question_type_id_index on experienced_question_type_judgment (question_type_id);
-create index IX_IV_QBANK_JOB on iv_question_bank (job_code);
-create index IX_IV_QBANK_KIND on iv_question_bank (interview_kind_id);
 
     alter table iv_user_account 
        add constraint UK_IV_USER_EMP_NO unique (employee_no);

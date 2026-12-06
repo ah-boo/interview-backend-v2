@@ -25,7 +25,7 @@ import com.interview.common.web.ListResponse;
 
 import lombok.RequiredArgsConstructor;
 
-/** API 명세 2.9 질문 은행. */
+/** API 명세 2.9 · 9.5 질문 은행. */
 @RestController
 @RequestMapping("/api/v1/question-bank")
 @RequiredArgsConstructor
@@ -39,8 +39,8 @@ public class QuestionBankController {
             @RequestParam(required = false) String agentId) {
         List<QuestionBankDto> items = new ArrayList<QuestionBankDto>();
         Map<String, String> names = service.fieldNames();
-        for (QuestionBankItem item : service.search(jobCode, category, q, agentId)) {
-            items.add(named(QuestionBankDto.from(item), names));
+        for (QuestionBankEntry entry : service.search(jobCode, category, q, agentId)) {
+            items.add(named(QuestionBankDto.from(entry), names));
         }
         return ListResponse.of(items);
     }
@@ -66,14 +66,14 @@ public class QuestionBankController {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public QuestionBankDto add(@Valid @RequestBody QuestionBankDto request) {
-        return named(QuestionBankDto.from(service.add(request)), service.fieldNames());
+    public QuestionBankDto add(@Valid @RequestBody QuestionBankDto request, @AuthenticationPrincipal CurrentUser user) {
+        return named(QuestionBankDto.from(service.add(request, user.getEmployeeNo())), service.fieldNames());
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        service.delete(id);
+    public ResponseEntity<Void> delete(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        service.delete(id, user.getEmployeeNo());
         return ResponseEntity.noContent().build();
     }
 }

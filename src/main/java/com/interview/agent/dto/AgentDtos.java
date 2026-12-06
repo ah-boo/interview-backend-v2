@@ -29,7 +29,8 @@ public final class AgentDtos {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class BankItem {
-        private Long id;
+        /** 질문 은행 ID(`QBK…`). */
+        private String id;
         private String category;
         private String text;
     }

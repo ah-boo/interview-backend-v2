@@ -14,6 +14,8 @@ import com.interview.agent.FakeAgentClient;
 import com.interview.mail.MailMessage;
 import com.interview.mail.MailProperties;
 import com.interview.mail.MailSender;
+import com.interview.questionbank.QuestionBankEntry;
+import com.interview.questionbank.QuestionBankService;
 import com.interview.user.UserService;
 import com.interview.support.ApiTestSupport;
 
@@ -41,6 +43,8 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
     private ExpApplicantRepository applicantRepository;
     @Autowired
     private UserService userService;
+    @Autowired
+    private QuestionBankService questionBankService;
     @Autowired
     private org.springframework.transaction.PlatformTransactionManager transactionManager;
 
@@ -104,6 +108,19 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(context.get("interviewId").asText()).isEqualTo(key);
         assertThat(context.get("track").asText()).isEqualTo("EXPERIENCED");
         assertThat(context.toString()).doesNotContain(row.get("applicant").get("name").asText());
+        // 질문 은행: 그 면접의 에이전트에 달린 지우지 않은 질문만(QBK…), 먼저 넣은 순서
+        String agentId = scheduleRepository.findById(key).get().getAgentId();
+        java.util.List<String> bankIds = new java.util.ArrayList<String>();
+        for (QuestionBankEntry e : questionBankService.usableFor(agentId, 30)) {
+            bankIds.add(e.getId());
+        }
+        java.util.List<String> sentBank = new java.util.ArrayList<String>();
+        for (JsonNode b : context.get("questionBank")) {
+            assertThat(b.get("id").asText()).matches("^QBK[0-9]{16}$");
+            assertThat(b.get("text").asText()).isNotEmpty();
+            sentBank.add(b.get("id").asText());
+        }
+        assertThat(sentBank).isEqualTo(bankIds);
         String matched = context.get("questions").size() > 0 ? context.get("questions").get(0).get("id").asText() : null;
 
         // 받아 적은 말: 맞춘 질문은 메인 면접위원의 물었음으로 남는다

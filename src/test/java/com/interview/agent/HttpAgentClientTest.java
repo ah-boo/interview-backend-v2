@@ -88,7 +88,7 @@ class HttpAgentClientTest {
         request.setJobTitle("SW개발");
         request.setJdText("JD");
         request.setCandidate(new AgentDtos.CandidatePart(new CandidateProfile()));
-        request.getQuestionBank().add(new AgentDtos.BankItem(31L, "CS기초", "질문"));
+        request.getQuestionBank().add(new AgentDtos.BankItem("QBK2026120600000031", "CS기초", "질문"));
         request.setQuestionCount(new AgentDtos.QuestionCount(4, 6));
         AgentDtos.BriefingResponse response = client.createBriefing(request);
 
@@ -108,7 +108,7 @@ class HttpAgentClientTest {
         assertThat(client.health().isUp()).isTrue();
         assertThat(client.health().getLlmStatus()).isNull();
         assertThat(sent.get("candidate").get("profile").has("essays")).isTrue();
-        assertThat(sent.get("questionBank").get(0).get("id").asLong()).isEqualTo(31L);
+        assertThat(sent.get("questionBank").get(0).get("id").asText()).isEqualTo("QBK2026120600000031");
         assertThat(sent.get("questionCount").get("resume").asInt()).isEqualTo(6);
 
         AgentDtos.FinalizeResponse finalized = client.finalizeRoom("ERM2026120600000001", true);

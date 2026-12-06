@@ -131,8 +131,10 @@ class AgentConfigApiTest extends ApiTestSupport {
             assertThat(a.get("reportItemCount").asInt()).isEqualTo(experienced && job ? 2 : 3);
             assertThat(a.get("use").get("applicants").asInt()).isZero();
             assertThat(a.get("use").get("interviews").asInt()).isZero();
-            assertThat(a.get("use").get("bank").asInt()).isZero();
-            assertThat(a.get("use").get("any").asBoolean()).isFalse();
+            // local 견본(LocalSeedRunner)이 기업경력의 직무 면접에 13개, 인성 면접에 5개를 넣는다. 나머지는 0
+            int bank = "CAREER".equals(types[n / 2]) ? (job ? 13 : 5) : 0;
+            assertThat(a.get("use").get("bank").asInt()).isEqualTo(bank);
+            assertThat(a.get("use").get("any").asBoolean()).isEqualTo(bank > 0);
             assertThat(a.get("last").asBoolean()).isFalse();
         }
 

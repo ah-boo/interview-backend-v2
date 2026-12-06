@@ -19,8 +19,8 @@ import lombok.Setter;
 
 /**
  * 질문 은행의 질문 하나. 새 DB 구상의 표 `question_bank`(`docs/db-v2/20261204/system-db.md` 3.3절. 2026-12-05).
- * 에이전트마다 따로 둔다. 지우지 않은 줄끼리 (에이전트, 질문 글)이 겹치지 않는다(서버가 지킨다).
- * 지금은 표만 있다. 질문 은행 화면은 아직 앞 판의 표(`IV_QUESTION_BANK`, {@link QuestionBankItem})를 쓴다(`docs/db-v2/20261204/iv-retirement.md` 2절 4번에서 바꾼다).
+ * 에이전트마다 따로 둔다. 지우지 않은 줄끼리 (에이전트, 질문 글)이 겹치지 않는다(서버가 지킨다. 409 BANK_QUESTION_EXISTS).
+ * 질문 은행 화면 · API(명세 9.5)와 경력 면접 방 context 가 이 표를 쓴다. 앞 판의 `IV_QUESTION_BANK` 는 2026-12-06 에 걷어 냈다(`iv-retirement.md` 2절 4번).
  */
 @Entity
 @Table(name = "question_bank", indexes = @Index(name = "question_bank_agent_id_index", columnList = "agent_id"))

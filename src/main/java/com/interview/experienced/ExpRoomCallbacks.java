@@ -34,7 +34,7 @@ import com.interview.common.json.Json;
 import com.interview.persona.Persona;
 import com.interview.persona.PersonaParts;
 import com.interview.persona.PersonaService;
-import com.interview.questionbank.QuestionBankItem;
+import com.interview.questionbank.QuestionBankEntry;
 import com.interview.questionbank.QuestionBankService;
 
 import lombok.Getter;
@@ -119,11 +119,13 @@ public class ExpRoomCallbacks {
             }
         }
         ArrayNode bank = o.putArray("questionBank");
-        for (QuestionBankItem item : questionBankService.usableFor(null, ExpQuestions.interviewType(type), briefingProps.getQuestionBankLimit())) {
+        // 그 면접의 에이전트에 달린 질문만(명세 5장 context. 에이전트가 없으면 [])
+        for (QuestionBankEntry entry : questionBankService.usableFor(iv.agent == null ? null : iv.agent.getId(),
+                briefingProps.getQuestionBankLimit())) {
             ObjectNode b = bank.addObject();
-            b.put("id", item.getId());
-            b.put("category", item.getCategory());
-            b.put("text", item.getText());
+            b.put("id", entry.getId());
+            b.put("category", entry.getCategory());
+            b.put("text", entry.getQuestionText());
         }
         ExpQuestionSet set = roomQuestions.setOf(iv, main);
         Persona persona = null;

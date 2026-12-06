@@ -19,19 +19,15 @@
 - API 문서 화면(Swagger UI): `http://localhost:8080/swagger-ui.html`. 코드에서 뽑은 API 목록이고 그 자리에서 불러 볼 수 있다. 위쪽에서 묶음을 고른다: 화면이 부르는 API(`/api/v1`), Agent 가 부르는 API(`/internal/v1`). 불러 보려면 auth 묶음의 `dev-login` 으로 받은 `accessToken` 을 Authorize 에 넣는다. local 에서만 켜져 있다. dev · prod 에서 잠깐 보려면 `API_DOCS_ENABLED=true` 로 띄우고, 본 뒤에는 끈다(로그인 없이 API 목록이 보인다). API 명세의 원본은 여전히 `docs/contract/api-contract.md` 다: 응답을 JSON 그대로 돌려주는 곳은 이 화면에 칸의 이름이 나오지 않는다.
 - DB: `./data/interview.mv.db` (H2 파일, Oracle 호환 모드). 스키마는 자동 생성(`ddl-auto=update`).
 - 빈 DB 면 시드 데이터가 들어간다. 다시 넣으려면 서버를 끄고 `data/` 폴더를 지운다.
-- 시드는 사용자 6명과 질문 은행(`LocalSeedRunner`)이다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`. `app.new-grad.seed.*`, `app.experienced.seed.*`)이 넣는다.
+- 시드는 질문 은행(`LocalSeedRunner`)이다. 사람은 견본 사람 정보(`resources/people/sample-people.tsv`)에서 읽는다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`. `app.new-grad.seed.*`, `app.experienced.seed.*`)이 넣는다.
 - Agent 없이 AI 호출(사전 리포트 · 질문 · 면접 뒤 리포트)까지 보려면: `AGENT_MODE=fake ./gradlew bootRun` (PowerShell: `$env:AGENT_MODE='fake'; .\gradlew.bat bootRun`)
 
-로그인(dev-login)에 쓰는 시드 사번:
+로그인(dev-login)에 쓰는 견본 사번(사내 사람 정보 견본에 있고 권한 줄이 있어야 들어온다):
 
-| 사번 | 이름 | 역할 | 담당 직무 |
-| --- | --- | --- | --- |
-| E1001 | 김서연 | ADMIN | SW |
-| E1002 | 박준호 | INTERVIEWER | SW, AI |
-| E1003 | 이하린 | INTERVIEWER | HW |
-| E1004 | 최민재 | INTERVIEWER | AI, SW |
-| E1005 | 정유진 | INTERVIEWER | MGMT |
-| E1006 | 한지후 | INTERVIEWER | SW, HW, MGMT |
+| 사번 | 이름 | 권한 |
+| --- | --- | --- |
+| E1001 | 김서연 | 관리자(처음 관리자 설정 `app.permission.initial-admins`) |
+| E1002 ~ E1006 | 박준호 · 이하린 · 최민재 · 정유진 · 한지후 | 면접위원(견본 일정으로 받는다) |
 
 확인:
 

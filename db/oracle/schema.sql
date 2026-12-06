@@ -4,7 +4,6 @@
 
 create sequence common_sequence start with 1 increment by  1;
 create sequence experienced_sequence start with 1 increment by  1;
-create sequence iv_user_account_seq start with 1 increment by  1;
 create sequence new_grad_sequence start with 1 increment by  1;
 create sequence question_sequence start with 1 increment by  1;
 
@@ -530,22 +529,6 @@ create sequence question_sequence start with 1 increment by  1;
         generation_guide clob not null,
         use_persona_tone varchar2(1 char) not null,
         primary key (agent_id)
-    );
-
-    create table iv_user_account (
-       id number(19,0) not null,
-        is_active number(1,0) not null,
-        department varchar2(100 char),
-        employee_no varchar2(30 char) not null,
-        grant_experienced_last date,
-        grant_expires_on date,
-        grant_new_grad_last date,
-        job_codes varchar2(500 char),
-        name varchar2(100 char) not null,
-        role_code varchar2(20 char) not null,
-        role_at timestamp,
-        role_by varchar2(100 char),
-        primary key (id)
     );
 
     create table new_grad_applicant (
@@ -1128,9 +1111,6 @@ create index exp_question_set_pre_interview_report_id_index on experienced_quest
 create index exp_question_set_base_question_set_id_index on experienced_question_set (base_question_set_id);
 create index exp_question_set_persona_id_index on experienced_question_set (persona_id);
 create index exp_question_type_judgment_question_type_id_index on experienced_question_type_judgment (question_type_id);
-
-    alter table iv_user_account 
-       add constraint UK_IV_USER_EMP_NO unique (employee_no);
 create index new_grad_applicant_created_at_index on new_grad_applicant (recruitment_id, created_at);
 create index new_grad_applicant_activity_created_at_index on new_grad_applicant_activity (recruitment_id, created_at);
 create index new_grad_applicant_award_created_at_index on new_grad_applicant_award (recruitment_id, created_at);

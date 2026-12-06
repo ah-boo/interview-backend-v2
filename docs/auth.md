@@ -68,7 +68,7 @@
 - **경력 면접 방**(API 명세 17장): 그 면접(경력 면접 일정 한 줄, 면접 키 `EIV…`)의 면접위원(일정의 면접위원 사번)만. 관리자도 면접위원이 아니면 `403 FORBIDDEN`. `experienced.ExpRoomAccess.require(interviewKey, user)`.
   방 생성 · 조회 · 시작 · 종료 · 입장권, 전사 · 꼬리질문 추천 조회, 채택, 질문 목록, 물었음 표시, 내 메모. 방은 그것이 속한 면접으로 본다(`ExpRoomAccess.interviewOfRoom`).
 - **내 면접**(`/me/new-grad/**`, `/me/experienced/**`): 그 조 · 면접의 면접위원만. 서비스(`NewGradMyService`, `ExperiencedMyService`)가 저마다 "내 것인가"를 본다. 서버 안에서 읽는 것(AI 리포트, 메일)은 이 검사를 거치지 않는다.
-- **그 밖의 조회**: 로그인한 사용자 모두. 면접관 목록(`GET /interviewers`), 질문 은행 검색(`GET /question-bank`),
+- **그 밖의 조회**: 로그인한 사용자 모두. 질문 은행 검색(`GET /question-bank`),
   시스템 상태(`GET /system/status`), 페르소나 목록(`GET /personas`).
 - 컨트롤러에서 로그인 사용자는 `@AuthenticationPrincipal CurrentUser user` 로 받는다.
 

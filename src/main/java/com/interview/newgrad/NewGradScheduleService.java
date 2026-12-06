@@ -29,10 +29,9 @@ import com.interview.auth.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
+import com.interview.user.Permission;
+import com.interview.user.PermissionService;
 import com.interview.user.PersonDirectory;
-import com.interview.user.UserAccount;
-import com.interview.user.UserRole;
-import com.interview.user.UserService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -46,15 +45,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class NewGradScheduleService {
 
-    /** 일정으로 들어온 면접위원을 사용자로 더할 때 "역할을 준 사람" 칸에 적는 글. */
-    static final String ROLE_BY = "면접 일정";
     /** 조회에서 두 면접 종류를 함께 볼 때의 interviewType. */
     static final String ALL = "ALL";
 
     private final NewGradStore store;
     private final NewGradFileReader reader;
     private final NewGradProperties props;
-    private final UserService userService;
+    private final PermissionService permissions;
     private final PersonDirectory people;
     private final NewGradSeasons seasons;
     private final NewGradNames names;
@@ -147,9 +144,6 @@ public class NewGradScheduleService {
         Applied applied = applicantFile ? applySeats(data, state, read, chosen) : applyMembers(data, state, read, chosen);
         LocalDateTime now = Times.now();
         store.schedule().save(recruitmentId, kind, state, NewGradNames.who(user), now);
-        if (!applicantFile) {
-            ensureUsers(read.getRows());
-        }
         ObjectNode out = Json.object();
         out.put("interviewType", kind);
         out.put("interviewTypeName", NewGradKinds.kindName(kind));
@@ -487,18 +481,6 @@ public class NewGradScheduleService {
         return out;
     }
 
-    /** 일정에 든 면접위원이 사용자로 없으면 더한다(로그인과 권한 계산은 사용자를 기준으로 한다. 이름 · 부서도 사용자 표에서 읽는다). */
-    void ensureUsers(List<ObjectNode> memberRows) {
-        Set<String> done = new HashSet<String>();
-        for (ObjectNode r : memberRows) {
-            String employeeNo = s(r, "employee_no");
-            if (employeeNo.isEmpty() || !done.add(employeeNo)) {
-                continue;
-            }
-            userService.ensureInterviewer(employeeNo, s(r, "name"), s(r, "department"), ROLE_BY);
-        }
-    }
-
     /**
      * 올린 파일의 줄 모양으로 받은 일정을 그 시즌 · 그 면접 종류의 일정으로 통째로 넣는다(견본 넣기, 앞 판의 줄 옮기기, 테스트).
      * 검사 없이 받을 수 있는 것만 받는다: 조의 면접일은 그 조 첫 줄의 면접일자(읽을 수 없으면 비움), 오전 · 오후가 아닌 시간은 비운다.
@@ -677,7 +659,7 @@ public class NewGradScheduleService {
     }
 
     /**
-     * 면접위원으로 넣을 수 있는 사람: 그 시즌 일정의 면접위원(사번마다 한 번) + 면접위원인 사용자.
+     * 면접위원으로 넣을 수 있는 사람: 그 시즌 일정의 면접위원(사번마다 한 번) + 지금 면접위원 권한 줄이 있는 사람(이름 · 부서는 사내 사람 정보).
      * 사내 사람 정보({@link PersonDirectory})는 사번으로만 찾을 수 있어 여기에 미리 넣지 못한다. 찾기와 저장에서 사번이 정확히 맞을 때 더한다.
      */
     private Map<String, Member> memberPool(NewGradStore.Snapshot data) {
@@ -688,9 +670,10 @@ public class NewGradScheduleService {
                 pool.put(no, new Member(no, s(r, "name"), s(r, "department"), s(r, "company"), s(r, "knox_id")));
             }
         }
-        for (UserAccount u : userService.listActive()) {
-            if (u.getRole() == UserRole.INTERVIEWER && !pool.containsKey(u.getEmployeeNo())) {
-                pool.put(u.getEmployeeNo(), new Member(u.getEmployeeNo(), u.getName(), u.getDepartment(), props.getDefaultCompany(), ""));
+        for (String no : new java.util.TreeSet<String>(permissions.holdersOf(Permission.INTERVIEWER))) {
+            PersonDirectory.Person p = pool.containsKey(no) ? null : people.find(no).orElse(null);
+            if (p != null) {
+                pool.put(no, new Member(no, p.getName(), p.getDepartmentName(), props.getDefaultCompany(), p.getKnoxId()));
             }
         }
         return pool;
@@ -959,10 +942,6 @@ public class NewGradScheduleService {
             state.seats.add(new NewGradScheduleStore.Seat(no, code, i + 1, old == null ? null : old.timeSlot, old == null ? null : old.fileName));
         }
         store.schedule().save(recruitmentId, kind, state, NewGradNames.who(user), Times.now());
-        for (Member p : members) {
-            userService.ensureInterviewer(p.employeeNo, p.name, p.department, ROLE_BY);
-        }
-
         // 고친 조를 새로 읽어 돌려준다
         NewGradStore.Snapshot after = store.snapshot(seasons.require(recruitmentId));
         Set<String> known = NewGradGroups.knownApplicants(after);

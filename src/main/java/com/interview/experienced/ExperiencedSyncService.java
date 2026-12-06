@@ -25,9 +25,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ExperiencedSyncService {
 
-    /** 면접위원 계정을 일정으로 만들 때 "누가 역할을 줬는가"에 남기는 값. */
-    static final String ROLE_BY = "면접 일정";
-
     /** 이 서버 안에서 불러오기 시작(불러오는 중인지 보고 기록을 남기기)이 겹치지 않게 한다. */
     private static final Object BEGIN_LOCK = new Object();
 

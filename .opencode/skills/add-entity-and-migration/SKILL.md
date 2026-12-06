@@ -9,7 +9,7 @@ local 은 H2(Oracle 호환 모드)라 Oracle 에서만 나는 문제가 로컬�
 
 ## 1. 엔티티 틀
 
-기존 엔티티(`user/UserAccount.java`)를 본뜬다. 새 구상을 따르는 표(글자 ID, `is_deleted`)는 `agentconfig/Agent.java` 를 본뜬다.
+새 구상을 따르는 표(글자 ID, `is_deleted`)는 `agentconfig/Agent.java` 를 본뜬다. 아래 틀은 숫자 PK 를 쓰는 옛 `IV_` 표의 모양이다(2026-12-06 에 마지막 `IV_` 표를 걷어내 본뜰 엔티티가 남아 있지 않다).
 
 ```java
 @Entity

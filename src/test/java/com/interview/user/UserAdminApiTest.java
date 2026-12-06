@@ -44,8 +44,6 @@ class UserAdminApiTest extends ApiTestSupport {
     private static final String HR_ONLY_2 = "E1011";
 
     @Autowired
-    private UserAccountRepository userRepository;
-    @Autowired
     private PermissionService permissionService;
     @Autowired
     private PermissionAssignmentRepository permissionRepository;
@@ -71,20 +69,13 @@ class UserAdminApiTest extends ApiTestSupport {
     @AfterEach
     void cleanUp() {
         for (String employeeNo : new String[] { HR_ONLY_1, HR_ONLY_2 }) {
-            userRepository.findByEmployeeNo(employeeNo).ifPresent(u -> userRepository.delete(u));
             permissionService.revokeAdmin(employeeNo);
         }
         for (String employeeNo : createdInterviewers) {
-            userRepository.findByEmployeeNo(employeeNo).ifPresent(u -> userRepository.delete(u));
             permissionRepository.deleteAll(permissionRepository.findByEmployeeNumber(employeeNo));
         }
         // 시드의 관리자(E1001)는 처음 관리자 설정으로 개인 관리자 줄을 받는다. 테스트가 뺐으면 되돌린다
         permissionService.grantAdmin("E1001", "SYSTEM");
-        UserAccount seedAdmin = userRepository.findByEmployeeNo("E1001").get();
-        if (seedAdmin.getRole() != UserRole.ADMIN) {
-            seedAdmin.setRole(UserRole.ADMIN);
-            userRepository.save(seedAdmin);
-        }
     }
 
     @Test
@@ -261,7 +252,7 @@ class UserAdminApiTest extends ApiTestSupport {
 
     @Test
     void grantFollowsLastInterviewDateAndBlocksLogin() throws Exception {
-        String employeeNo = newInterviewer("권한면접위원");
+        String employeeNo = newInterviewer();
         LocalDate today = Times.today();
 
         // 맡은 면접이 없다: NONE, 로그인 403 GRANT_NONE
@@ -376,17 +367,11 @@ class UserAdminApiTest extends ApiTestSupport {
     // ---- 도우미 ----
 
     /**
-     * 새 면접위원(맡은 면접 없음)을 만들고 사번을 돌려준다. 로그인은 사내 사람 정보에 있는 사번만 받으므로
-     * 테스트 전용 견본 사람 T9101 을 쓴다(끝나면 cleanUp 이 사용자 줄과 권한 줄을 지운다).
+     * 맡은 면접이 없는 사람의 사번: 테스트 전용 견본 사람 T9101(사내 사람 정보에 있고 어느 일정에도 없다).
+     * 끝나면 cleanUp 이 그 사람의 권한 줄을 지운다.
      */
-    private String newInterviewer(String name) {
+    private String newInterviewer() {
         String employeeNo = "T9101";
-        UserAccount u = new UserAccount();
-        u.setEmployeeNo(employeeNo);
-        u.setName(name);
-        u.setDepartment("가상부서");
-        u.setRole(UserRole.INTERVIEWER);
-        userRepository.save(u);
         createdInterviewers.add(employeeNo);
         return employeeNo;
     }

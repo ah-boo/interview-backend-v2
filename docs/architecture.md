@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | `common` | `ApiException`, `GlobalExceptionHandler`, `PageResponse`, `ListResponse`, `Times`, `Chunks`, `JsonNodeConverter`, `YnConverter`, `DatedIdGenerator`, `H2OracleModeDialect`, `HealthController`, `JobConfig`(AI 호출 스레드풀 `aiJobExecutor`, `app.jobs.*`) | 1, 2.9 |
 | `auth` | `SecurityConfig`, `JwtTokenService`, `AuthService`, `TokenStore`, `AuthProvider`, `SecretsGuard` | 2.1 |
-| `user` | `UserAccount`, `InterviewerController`, `GrantService`, `GrantSource`, `AdminUserController`, `AdminDepartmentController` | 2.4, 8 |
+| `user` | `PersonDirectory`, `PermissionService`, `GrantService`, `GrantSource`, `AdminUserController`, `AdminDepartmentController` | 2.4, 8 |
 | `persona` | `Persona`, `PersonaService`, `PersonaController`, `PersonaInitializer`, `PersonaDefaults` | 2.12 |
 | `code` | `CodeGroup`, `CommonCode`, `CodeService`, `CodeController`, `CodeInitializer`, `CodeDefaults` | 16 |
 | `agentconfig` | `Agent`, `AgentConfigService`, `AgentConfigController`, `RuleTestService`, `Track`, `InterviewType`, `ApplicantType` | 7 |

@@ -21,7 +21,6 @@ import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.user.UserService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -48,7 +47,6 @@ class ExpImporter {
     private final ExpAttachments attachments;
     private final ExpInterviewSchedules schedules;
     private final ExpInterviewSessionRepository sessionRepository;
-    private final UserService userService;
     private final ExperiencedProperties props;
     private final ExpAutoGeneration autoGeneration;
 
@@ -176,7 +174,6 @@ class ExpImporter {
         List<ObjectNode> received = clean(fetched.get(ExpKinds.INTERVIEW), blinded);
         ExpInterviewSchedules.Result scheduled = schedules.refresh(received, startedSchedules(), who, now);
 
-        ensureInterviewers(members(received));
         ExpStore.Snapshot after = store.snapshot();
         ExpQuestions.Ctx ctx = questions.context(after);
 
@@ -253,16 +250,5 @@ class ExpImporter {
             out.add(copy);
         }
         return out;
-    }
-
-    /**
-     * 면접 일정의 면접위원이 사용자로 없으면 면접위원으로 더한다(이름 · 부서는 받은 줄의 것. 일정 표에는 저장하지 않는다). 이미 있으면 고치지 않는다.
-     * 로그인 권한은 일정에서 온다({@link ExperiencedGrantSource}).
-     */
-    private void ensureInterviewers(Map<String, JsonNode> received) {
-        for (Map.Entry<String, JsonNode> e : received.entrySet()) {
-            JsonNode got = e.getValue();
-            userService.ensureInterviewer(e.getKey(), s(got, "name"), s(got, "dept_name"), ExperiencedSyncService.ROLE_BY);
-        }
     }
 }

@@ -17,7 +17,7 @@
 - 에이전트 관리(2절): `agent` 와 설정 다섯 표. 신입 · 경력의 질문 묶음이 에이전트(면접 종류)를 가리킨다.
 - 관리자 신입(3절): 채용 시즌 → 지원자 · 면접 일정 · 사전 리포트 · 질문. 신입은 면접 방이 없다.
 - 관리자 경력(4절): 지원자 · 첨부파일 · 불러오기 → 면접 일정(면접 키 `EIV…`) → 사전 리포트 · 질문 → 면접 방(`experienced_interview_session`) · 받아 적은 말 · 꼬리 질문 추천 · 채택 · 물었음 · 메모 · 평가 · AI 리포트 · 메일.
-- 사용자 · 권한: `IV_USER_ACCOUNT`, `permission`, `permission_assignment`. 면접위원은 사번 글자로 이어진다(5절).
+- 사용자 · 권한: `permission`, `permission_assignment`. 사람은 사내 `USERS`(읽기만)의 사번 글자로 이어진다(5절). 사용자 표 `IV_USER_ACCOUNT` 는 2026-12-06 에 없앴다.
 
 ## 2. 에이전트 관리
 
@@ -668,10 +668,10 @@ erDiagram
 
 | 어디 | 무엇으로 이어지나 |
 | --- | --- |
-| `new_grad_applicant_schedule.applicant_number`, `new_grad_interviewer_schedule.employee_number` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사용자(`IV_USER_ACCOUNT.EMPLOYEE_NO`)와 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
+| `new_grad_applicant_schedule.applicant_number`, `new_grad_interviewer_schedule.employee_number` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사내 `USERS` 의 사번과 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
 | `new_grad_applicant_*.applicant_number` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 채용 시즌으로만 외래 키를 걸고 지원자 표끼리는 걸지 않는다 |
 | `new_grad_applicant_schedule.group_code`, `new_grad_interviewer_schedule.group_code` | 같은 시즌 · 같은 면접 종류의 평가위원조(`new_grad_interviewer_group`) |
-| `experienced_interview_schedule_interviewer.employee_number`, `experienced_follow_up_adoption.employee_number`, `experienced_question_asked_mark.employee_number`, `experienced_interviewer_memo.employee_number`, `experienced_interview_evaluation.employee_number`, `experienced_mail_delivery.employee_number` | 사용자(`IV_USER_ACCOUNT.EMPLOYEE_NO`)와 사번 글자로 이어진다 |
+| `experienced_interview_schedule_interviewer.employee_number`, `experienced_follow_up_adoption.employee_number`, `experienced_question_asked_mark.employee_number`, `experienced_interviewer_memo.employee_number`, `experienced_interview_evaluation.employee_number`, `experienced_mail_delivery.employee_number` | 사내 `USERS` 의 사번과 글자로 이어진다 |
 | `agent.applicant_type`, `agent.interview_kind_code` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
 | `…_BY` 칸(`UPLOADED_BY`, `REQUESTED_BY`, `UPDATED_BY` 등) | 사람의 이름을 글자로 적어 둔 것이다(번호가 아니다) |
 
@@ -730,4 +730,3 @@ erDiagram
 | `new_grad_question` | 16 | `new_grad_question_set`, `new_grad_question`, `question_type` |
 | `new_grad_question_type_judgment` | 14 | `new_grad_question_set`, `question_type` |
 | `question_bank` | 10 | `agent` |
-| `IV_USER_ACCOUNT` | 12 | - |

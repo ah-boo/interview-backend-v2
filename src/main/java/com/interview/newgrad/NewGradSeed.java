@@ -275,7 +275,6 @@ public class NewGradSeed implements ApplicationRunner {
         store.replaceRows(recruitmentId, NewGradKinds.ESSAY, null, essay, null, AuditedRow.SYSTEM, now);
         seasons.uploaded(recruitmentId, true, AuditedRow.SYSTEM, now);
         // 일정은 인성 면접의 것으로 넣는다(직무 면접의 일정은 비워 둔다: 면접위원 화면 · 질문 만들기는 아직 면접 종류를 가리지 않는다)
-        scheduleService.ensureUsers(scheduleMember);
         scheduleService.replaceKind(recruitmentId, NewGradKinds.DEFAULT_INTERVIEW_KIND, scheduleApplicant, scheduleMember, null, AuditedRow.SYSTEM, now);
 
         NewGradStore.Snapshot data = store.snapshot();

@@ -33,7 +33,7 @@ curl -X POST http://localhost:8080/api/v1/auth/dev-login \
 curl -H "Authorization: Bearer <토큰>" http://localhost:8080/api/v1/experienced/applicants
 ```
 
-- 처음 뜰 때 가짜 시드 데이터가 들어간다: 사용자 6명(`E1001` 김서연 ADMIN, `E1002`~`E1006` 면접관)과 질문 은행(`LocalSeedRunner`). 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`)이 넣는다.
+- 처음 뜰 때 가짜 시드 데이터가 들어간다: 질문 은행(`LocalSeedRunner`). 사람은 견본 사람 정보(`resources/people/`)이고, `E1001` 김서연이 처음 관리자(`app.permission.initial-admins`), `E1002`~`E1006` 은 견본 일정으로 면접위원 권한을 받는다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`)이 넣는다.
 - DB 파일은 `./data/` 에 생긴다. 지우면 시드부터 다시 시작한다. 예전에 만든 `data/` 폴더가 있으면 스키마나 값이 지금과 달라 읽을 때 오류가 날 수 있다. 서버를 끄고 `data/` 를 지운 뒤 다시 띄운다([docs/setup.md](docs/setup.md) 2장).
 - Agent 없이 AI 호출(사전 리포트·질문·면접 뒤 리포트)까지 보려면 가짜 Agent 로 띄운다: `AGENT_MODE=fake ./gradlew bootRun`. 가짜 Agent 는 페르소나가 전달되는 것이 보이도록 준비된 질문 앞에 `[페르소나 이름]`을 붙인다(실제 Agent 는 아직 페르소나를 무시한다. API 명세로는 질문의 표현을 바꾸게 되어 있다)
 

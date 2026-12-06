@@ -100,7 +100,7 @@ mybatis:
 | `briefing` `questionbank` | 신입 질문 · 사전 리포트의 저녁 자동 생성(`BriefingNightBatch`) / 질문 은행 |
 | `internal` | Agent 콜백의 인증(`InternalKeyFilter`, X-Internal-Key). 콜백 컨트롤러는 `experienced.ExpInternalRoomController` |
 | `agent` | Agent 클라이언트(`AgentClient`: HTTP, Fake) |
-| `seed` | local 시드(사용자 6명과 질문 은행) |
+| `seed` | local 시드(질문 은행. 사용자 표는 2026-12-06 에 없앴다: 사람은 `user.PersonDirectory`, 처음 관리자는 `app.permission.initial-admins`) |
 | `mail` | 메일을 보내는 곳(`MailSender`, `MailMessage`, `MailProperties`). 발송 기록 · 다시 시도와 무엇을 누구에게 보낼지는 부르는 기능이 정한다(지금은 `experienced.ExpMailWork`: 경력 면접의 리포트, 표 `experienced_mail_delivery`) |
 | `systemstatus` | 시스템 상태(서비스 연결, AI 리포트 작업 대기, 일별 면접 방 수)와 AI 모델 보기(`/admin/models`, Agent `/health` 의 `models` 를 옮긴다). 읽기 전용. `experienced.ExperiencedStatusService` 의 집계와 `AgentClient.health()` 를 읽어 조립한다 |
 | `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |

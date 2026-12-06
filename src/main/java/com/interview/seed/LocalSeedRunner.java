@@ -1,7 +1,5 @@
 package com.interview.seed;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,17 +18,15 @@ import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
 import com.interview.questionbank.QuestionBankEntry;
 import com.interview.questionbank.QuestionBankEntryRepository;
-import com.interview.user.UserAccount;
-import com.interview.user.UserAccountRepository;
-import com.interview.user.UserRole;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * local 프로파일의 시드 데이터. 모두 가짜 데이터다(실제 사람·회사 정보가 아니다).
- * 사용자는 사용자가 한 명도 없을 때, 질문 은행은 질문 은행이 비어 있을 때 한 번만 넣는다. 다시 넣으려면 ./data/ 폴더를 지운다.
+ * 질문 은행은 비어 있을 때 한 번만 넣는다. 다시 넣으려면 ./data/ 폴더를 지운다.
  *
- * 들어가는 것: 사용자 6명과 질문 은행. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(NewGradSeed, ExperiencedSeed)이 넣는다.
+ * 들어가는 것: 질문 은행. 사용자 표는 없앴다(2026-12-06): 사람은 사내 사람 정보(견본 user.FakePersonDirectory),
+ * 처음 관리자는 설정 app.permission.initial-admins(local 은 E1001), 면접위원 권한은 견본 일정이 준다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(NewGradSeed, ExperiencedSeed)이 넣는다.
  * 질문 은행은 기업경력(CAREER) 유형의 직무 · 인성 면접 에이전트에 단다(면접 AI 를 쓰는 경력 에이전트. 에이전트는 AgentConfigInitializer 가 먼저 넣는다).
  */
 @Component
@@ -43,41 +39,17 @@ public class LocalSeedRunner implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(LocalSeedRunner.class);
 
     private final PlatformTransactionManager transactionManager;
-    private final UserAccountRepository userRepository;
     private final QuestionBankEntryRepository questionBankRepository;
     private final AgentRepository agentRepository;
 
     @Override
     public void run(ApplicationArguments args) {
         new TransactionTemplate(transactionManager).execute(status -> {
-            if (userRepository.count() == 0) {
-                seed();
-                log.info("시드 데이터를 넣었습니다. dev-login 사번: E1001(ADMIN), E1002~E1006(INTERVIEWER)");
-            }
             if (questionBankRepository.count() == 0 && seedQuestionBank()) {
                 log.info("질문 은행 견본을 넣었습니다(기업경력 직무 · 인성 면접 에이전트).");
             }
             return null;
         });
-    }
-
-    private void seed() {
-        user("E1001", "김서연", "People팀", UserRole.ADMIN, "SW");
-        user("E1002", "박준호", "SW개발1팀", UserRole.INTERVIEWER, "SW", "AI");
-        user("E1003", "이하린", "HW설계팀", UserRole.INTERVIEWER, "HW");
-        user("E1004", "최민재", "AI연구소", UserRole.INTERVIEWER, "AI", "SW");
-        user("E1005", "정유진", "경영지원팀", UserRole.INTERVIEWER, "MGMT");
-        user("E1006", "한지후", "플랫폼개발팀", UserRole.INTERVIEWER, "SW", "HW", "MGMT");
-    }
-
-    private UserAccount user(String employeeNo, String name, String department, UserRole role, String... jobCodes) {
-        UserAccount u = new UserAccount();
-        u.setEmployeeNo(employeeNo);
-        u.setName(name);
-        u.setDepartment(department);
-        u.setRole(role);
-        u.setJobCodes(new ArrayList<String>(Arrays.asList(jobCodes)));
-        return userRepository.save(u);
     }
 
     /** 질문 은행 견본. 분야는 코드 그룹 QUESTION_BANK_FIELD 의 처음 값(SW · AI · HW). 넣을 에이전트가 없으면 넣지 않는다. */

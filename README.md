@@ -45,6 +45,7 @@ curl -H "Authorization: Bearer <토큰>" http://localhost:8080/api/v1/experience
 | `./gradlew test` | 테스트만 (메모리 H2 + Fake Agent) |
 | `./gradlew bootRun` | local 로 실행 |
 | `./gradlew generateOracleSchema` | 엔티티로부터 `db/oracle/schema.sql` 을 다시 만든다 |
+| `./gradlew generateDesignConstraints` | 설계 SQL 에만 있는 CHECK · 외래 키 · 인덱스를 `db/oracle/design-constraints.sql` 로 다시 만든다 |
 
 ## 프로파일
 

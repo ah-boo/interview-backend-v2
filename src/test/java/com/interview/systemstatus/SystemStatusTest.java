@@ -69,7 +69,9 @@ class SystemStatusTest extends ApiTestSupport {
         room.setStartedAt(Times.now());
         room.setStartedBy("E1002");
         room.stamp(AuditedRow.SYSTEM, Times.now());
-        room = sessionRepository.save(room);
+        // 면접 일정 없이 방 줄만 넣는다(집계만 본다)
+        final ExpInterviewSession bare = room;
+        room = withoutForeignKeys(() -> sessionRepository.save(bare));
 
         JsonNode body;
         try {
@@ -144,7 +146,7 @@ class SystemStatusTest extends ApiTestSupport {
     }
 
     /** 경력 AI 리포트 줄 하나. 면접 키는 지어낸 값이다(집계는 면접을 따지지 않는다). */
-    private void report(String status, int tookSeconds) {
+    private void report(String status, int tookSeconds) throws Exception {
         LocalDateTime now = Times.now();
         ExpInterviewReport r = new ExpInterviewReport();
         r.setInterviewId("SST" + (System.nanoTime() % 100000000000L));
@@ -164,7 +166,9 @@ class SystemStatusTest extends ApiTestSupport {
             // 가장 최근에 다 만든 리포트로 잡히게 조금 뒤의 시각을 넣는다.
             r.setGeneratedAt(now.plusSeconds(5));
         }
-        createdReports.add(reportRepository.save(r).getInterviewId());
+        // 면접 일정 없이 리포트 줄만 넣는다(집계만 본다)
+        final ExpInterviewReport row = r;
+        createdReports.add(withoutForeignKeys(() -> reportRepository.save(row)).getInterviewId());
     }
 
     private static Map<String, JsonNode> byKey(JsonNode items) {

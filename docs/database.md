@@ -82,7 +82,7 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 
 ## 3. Oracle 로 전환 (dev / prod)
 
-1. **스키마 만들기**: `db/oracle/schema.sql` 을 대상 스키마에서 실행한다(시퀀스 → 테이블 → 인덱스·유니크). 새 DB 설계의 표에 있는 함수 유니크 인덱스(지우지 않은 줄끼리만 겹치지 않음 등)와 외래 키는 엔티티로 적을 수 없어 `schema.sql` 에 없다. 표를 처음 만들 때는 설계 SQL(`docs/db-v2/20261204/*.sql`)로 만들거나, 그 인덱스 · 외래 키를 따로 만든다.
+1. **스키마 만들기**: `db/oracle/schema.sql` 을 대상 스키마에서 실행한다(시퀀스 → 테이블 → 인덱스·유니크). 이어서 `db/oracle/design-constraints.sql` 을 실행한다(2026-12-06): 새 DB 설계(`docs/db-v2/20261204/*.sql`)에는 있고 엔티티로는 적을 수 없어 `schema.sql` 에 없는 CHECK 213개 · 외래 키 64개 · 유니크 인덱스 22개(함수 인덱스) · 인덱스 16개다. 표가 비어 있을 때 돌린다. 옛 판(표 이름이 `IV_` 로 시작)이 돌던 스키마라면 먼저 `db/oracle/changes/20261206_drop_iv_tables.sql` 로 옛 표 42개와 시퀀스 42개를 지운다(옛 데이터는 옮기지 않는다).
 2. **환경변수**: `SPRING_PROFILES_ACTIVE=dev`(또는 `prod`), `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`.
 3. 앱은 `ddl-auto=validate` 로 뜬다. 테이블·컬럼이 엔티티와 다르면 시작하지 못한다(오류 메시지에 어긋난 컬럼이 나온다).
 4. 드라이버는 `ojdbc8`(Spring Boot 가 버전을 관리), 방언은 `Oracle12cDialect`(12c 이상의 `fetch first` 페이지 문법을 쓴다. 11g 면 `application-dev.yml` 의 `database-platform` 을 `Oracle10gDialect` 로 바꾼다).
@@ -98,13 +98,25 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 - `src/test/java/com/interview/tools/OracleSchemaGenerator` 가 엔티티를 스캔해 Hibernate 의 스키마 생성 결과를 Oracle 방언으로 출력한다. DB 연결이 필요 없다.
 - 엔티티를 바꾸고 다시 만들지 않으면 `OracleSchemaTest.schemaFileIsUpToDate` 가 실패한다.
 
+### 설계의 제약 · 인덱스 (design-constraints.sql)
+
+```bash
+./gradlew generateDesignConstraints
+```
+
+- `src/test/java/com/interview/tools/DesignConstraintsGenerator` 가 설계 SQL 과 `schema.sql` 을 견주어, 설계에만 있는 CHECK · 외래 키 · 인덱스를 `db/oracle/design-constraints.sql` 로 만든다. 엔티티나 설계 SQL 을 바꾸고 다시 만들지 않으면 `DesignConstraintsTest.fileIsUpToDate` 가 실패한다.
+- **테스트 전체가 이 제약이 걸린 DB 에서 돈다**(`src/test/java/com/interview/support/DesignConstraintsOnH2`. 테스트 프로파일에서 서버가 뜰 때 H2 에 건다). 서버가 설계를 어기는 줄을 쓰면 그 기능의 테스트가 실패한다. 2026-12-06 에 처음 걸었을 때 실제 문제 둘을 찾아 고쳤다: 면접일이 앞당겨진 권한 줄의 끝이 시작보다 앞서는 것(`PermissionService.sync`), AI 리포트 · 메일을 다시 시도하려고 가져갈 때 다음 시도 때를 비우지 않는 것(`ExpInterviewReportRepository.claim`, `ExpMailDeliveryRepository.claim`).
+- H2 가 받지 못하는 것은 함수 유니크 인덱스 22개뿐이다(`CASE WHEN` · `NVL`). 이것은 Oracle 에서만 걸리고, 그 규칙(지우지 않은 줄끼리 이름이 겹치지 않음 등)은 서버 검사와 잠금으로 지킨다.
+- 부모 줄 없이 견본 줄만 넣는 테스트는 `ApiTestSupport.withoutForeignKeys` 로 그 넣기 동안만 외래 키 검사를 끈다. 서버 코드가 쓰는 줄에는 쓰지 않는다.
+- 실제 Oracle 에서는 돌려 보지 못했다(정규식 CHECK 등 Oracle 문법은 설계 SQL 그대로다).
+
 ### 이미 운영 중인 DB 를 바꿀 때
 
 `schema.sql` 은 "처음부터 만드는" 스크립트다. 운영 DB 에는 통째로 실행하지 않는다.
 
 1. 엔티티를 고치고 `./gradlew generateOracleSchema`.
 2. `git diff db/oracle/schema.sql` 로 바뀐 부분을 본다.
-3. 그 차이를 `ALTER TABLE ...` 문으로 옮겨 `db/oracle/changes/날짜_설명.sql` 로 저장한다(예: `20261120_add_interview_location.sql`). `db/oracle/changes/` 폴더는 아직 없다. 처음 쓰는 사람이 만든다.
+3. 그 차이를 `ALTER TABLE ...` 문으로 옮겨 `db/oracle/changes/날짜_설명.sql` 로 저장한다(예: `20261120_add_interview_location.sql`). 지금 있는 것: `20261206_drop_iv_tables.sql`(옛 `IV_` 표 · 시퀀스 지우기).
 4. 배포 순서: ALTER 실행 → 앱 배포. 컬럼 삭제·이름 변경은 두 번에 나눈다(새 컬럼 추가 → 앱 배포 → 옛 컬럼 삭제).
 
 Flyway 같은 마이그레이션 도구는 아직 넣지 않았다([open-questions.md](open-questions.md)).

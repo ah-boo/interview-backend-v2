@@ -49,6 +49,22 @@ public abstract class ApiTestSupport {
     @Autowired
     private PermissionAssignmentRepository seedPermissionRepository;
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate fixtureJdbc;
+
+    /**
+     * 부모 줄 없이 견본 줄 하나만 넣는 테스트용: 그 동안만 외래 키 검사를 끈다(테스트 DB 에는 설계의 외래 키가 걸려 있다. DesignConstraintsOnH2).
+     * 서버 코드가 쓰는 줄에는 쓰지 않는다(그 줄이 외래 키를 지키는지 보려는 것이다). CHECK 제약은 그대로 걸린다.
+     */
+    protected <T> T withoutForeignKeys(Callable<T> insert) throws Exception {
+        fixtureJdbc.execute("SET REFERENTIAL_INTEGRITY FALSE");
+        try {
+            return insert.call();
+        } finally {
+            fixtureJdbc.execute("SET REFERENTIAL_INTEGRITY TRUE");
+        }
+    }
+
     /** 시드의 면접위원(dev-login 사번). */
     private static final String[] SEED_INTERVIEWERS = { "E1002", "E1003", "E1004", "E1005", "E1006" };
 

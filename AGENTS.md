@@ -135,7 +135,7 @@ mybatis:
 
 1. API 명세를 확인한다. API 명세에 없는 API 면 먼저 6장 절차.
 2. 주인 패키지를 정한다(없으면 새 패키지). 엔티티 → repository → service → dto → controller 순으로 만든다. 여러 표를 묶는 조회면 repository 대신(또는 함께) 조회 매퍼를 만든다(2.1절).
-3. 엔티티를 만들거나 바꿨으면 `./gradlew generateOracleSchema` 로 `db/oracle/schema.sql` 을 다시 만든다.
+3. 엔티티를 만들거나 바꿨으면 `./gradlew generateOracleSchema` 로 `db/oracle/schema.sql` 을 다시 만든다. 설계의 제약 · 인덱스가 달라졌으면 `./gradlew generateDesignConstraints` 도 돌린다(`DesignConstraintsTest` 가 알려 준다. 테스트 DB 에는 설계의 CHECK · 외래 키가 걸려 있다: `docs/database.md` 3장).
 4. 권한을 건다: ADMIN 전용은 컨트롤러에 `@PreAuthorize("hasRole('ADMIN')")`, 면접 단위 쓰기는 서비스 첫 줄에 그 기능의 권한 확인(예: `ExpRoomAccess.require(interviewKey, user)`).
 5. 오래 걸리는 Agent 호출은 요청 스레드에서 하지 않는다. 그 기능의 표에 상태를 두고 `common.JobConfig` 의 스레드풀에서 트랜잭션 밖으로 부른다(예: `experienced.ExpReportWork`, `newgrad.NewGradGeneration`). Agent 호출은 트랜잭션 밖, 저장만 `@Transactional`. (신입 · 경력의 사전 리포트 · 질문 만들기는 자기 표에 상태 · 다시 시도를 두므로 `newgrad.NewGradGeneration` · `experienced.ExpGeneration` 이 같은 스레드풀에서 스스로 돌린다.)
 6. 테스트를 쓴다(`ApiTestSupport` 를 상속하면 로그인·호출·대기 도우미가 있다). local 에서 화면이 보이게 하려면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 사용자 · 질문 은행은 `seed/LocalSeedRunner`)에 가짜 데이터를 더한다.
@@ -159,6 +159,7 @@ mybatis:
 ./gradlew test --tests '*ExperiencedRoomFlow*'
 ./gradlew bootRun                  # local, 8080. Agent 없이 AI 작업까지: AGENT_MODE=fake ./gradlew bootRun
 ./gradlew generateOracleSchema     # db/oracle/schema.sql 다시 만들기
+./gradlew generateDesignConstraints # db/oracle/design-constraints.sql(설계에만 있는 CHECK · 외래 키 · 인덱스) 다시 만들기
 ```
 
 - Windows 는 `gradlew.bat`. JDK 는 8 이어야 한다(`java -version`).

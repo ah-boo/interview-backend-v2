@@ -59,7 +59,7 @@ class PersonaDeleteGuardTest extends ApiTestSupport {
     @Test
     void personaUsedForNewGradInterviewerQuestionsCannotBeDeleted() throws Exception {
         String used = newPersona("지우기검증 신입 다시 만든 질문");
-        NewGradQuestionSet set = newGradSetRepository.save(newGradSet(used, NewGradQuestionSet.CREATOR_INTERVIEWER));
+        NewGradQuestionSet set = withoutForeignKeys(() -> newGradSetRepository.save(newGradSet(used, NewGradQuestionSet.CREATOR_INTERVIEWER)));
         try {
             assertThat(personaRepository.countNewGradInterviewerSetsOf(used)).isEqualTo(1L);
             assertBlocked(used);
@@ -72,14 +72,16 @@ class PersonaDeleteGuardTest extends ApiTestSupport {
     @Test
     void personaUsedForExperiencedInterviewerQuestionsCannotBeDeleted() throws Exception {
         String used = newPersona("지우기검증 경력 다시 만든 질문");
-        ExpQuestionSet set = expSetRepository.save(expSet(used, ExpQuestionSet.CREATOR_INTERVIEWER));
+        // 채용 시즌 · 에이전트 없이 질문 묶음 줄만 넣는다(페르소나를 쓰는 묶음이 있는가만 본다)
+        ExpQuestionSet set = withoutForeignKeys(() -> expSetRepository.save(expSet(used, ExpQuestionSet.CREATOR_INTERVIEWER)));
         try {
             assertThat(personaRepository.countExperiencedInterviewerSetsOf(used)).isEqualTo(1L);
             assertBlocked(used);
 
             // 그 묶음을 지우면(지움 표시) 더 막지 않는다
             set.remove(AuditedRow.SYSTEM, Times.now());
-            set = expSetRepository.save(set);
+            final ExpQuestionSet removed = set;
+            set = withoutForeignKeys(() -> expSetRepository.save(removed));
             assertThat(personaRepository.countExperiencedInterviewerSetsOf(used)).isEqualTo(0L);
             api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + used, null).expect(204);
         } finally {
@@ -91,8 +93,8 @@ class PersonaDeleteGuardTest extends ApiTestSupport {
     @Test
     void defaultQuestionSetsDoNotBlockDelete() throws Exception {
         String persona = newPersona("지우기검증 기본 질문");
-        NewGradQuestionSet ng = newGradSetRepository.save(newGradSet(persona, NewGradQuestionSet.CREATOR_DEFAULT));
-        ExpQuestionSet exp = expSetRepository.save(expSet(persona, ExpQuestionSet.CREATOR_DEFAULT));
+        NewGradQuestionSet ng = withoutForeignKeys(() -> newGradSetRepository.save(newGradSet(persona, NewGradQuestionSet.CREATOR_DEFAULT)));
+        ExpQuestionSet exp = withoutForeignKeys(() -> expSetRepository.save(expSet(persona, ExpQuestionSet.CREATOR_DEFAULT)));
         try {
             api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + persona, null).expect(204);
         } finally {

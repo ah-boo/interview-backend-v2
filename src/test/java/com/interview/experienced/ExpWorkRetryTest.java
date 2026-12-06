@@ -173,7 +173,7 @@ class ExpWorkRetryTest extends ApiTestSupport {
         assertThat(mail("T9002").getRecipientEmail()).isEqualTo("t9002@example.com");
     }
 
-    private void report(String key, String status, int attempts, LocalDateTime lastAttemptedAt) {
+    private void report(String key, String status, int attempts, LocalDateTime lastAttemptedAt) throws Exception {
         ExpInterviewReport r = reportRepository.findById(key).orElse(null);
         if (r == null) {
             r = new ExpInterviewReport();
@@ -183,12 +183,15 @@ class ExpWorkRetryTest extends ApiTestSupport {
         r.setReportStatus(status);
         r.setAttemptCount(Integer.valueOf(attempts));
         r.setLastAttemptedAt(lastAttemptedAt);
-        r.setNextAttemptAt(null);
+        // 다시 시도를 기다리는 줄은 다음 시도 때가 있어야 한다(설계의 CHECK). 이미 지난 때로 넣어 바로 가져가게 한다
+        r.setNextAttemptAt(ExpInterviewReport.RETRY.equals(status) ? Times.now().minusMinutes(1) : null);
         r.stamp(AuditedRow.SYSTEM, Times.now());
-        reportRepository.save(r);
+        final ExpInterviewReport row = r;
+        // 면접 일정이 없는 면접 키로도 넣는다(면접을 찾지 못하는 경우를 본다)
+        withoutForeignKeys(() -> reportRepository.save(row));
     }
 
-    private void delivery(String employeeNo, String status, int attempts, LocalDateTime lastAttemptedAt) {
+    private void delivery(String employeeNo, String status, int attempts, LocalDateTime lastAttemptedAt) throws Exception {
         ExpMailDelivery d = new ExpMailDelivery();
         d.setInterviewId(MAIL);
         d.setEmployeeNumber(employeeNo);
@@ -197,7 +200,8 @@ class ExpWorkRetryTest extends ApiTestSupport {
         d.setAttemptCount(Integer.valueOf(attempts));
         d.setLastAttemptedAt(lastAttemptedAt);
         d.stamp(AuditedRow.SYSTEM, Times.now());
-        mailRepository.save(d);
+        // AI 리포트 줄 없이 메일 줄만 넣는다
+        withoutForeignKeys(() -> mailRepository.save(d));
     }
 
     private ExpMailDelivery mail(String employeeNo) {

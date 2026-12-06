@@ -11,6 +11,10 @@ import org.springframework.http.HttpMethod;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.AgentClient;
 import com.interview.agent.FakeAgentClient;
+import com.interview.mail.MailMessage;
+import com.interview.mail.MailProperties;
+import com.interview.mail.MailSender;
+import com.interview.user.UserService;
 import com.interview.support.ApiTestSupport;
 
 /**
@@ -23,6 +27,22 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
 
     @Autowired
     private AgentClient agentClient;
+    @Autowired
+    private ExpMailDeliveryRepository mailRepository;
+    @Autowired
+    private ExpQuestionAskedMarkRepository markRepository;
+    @Autowired
+    private ExpInterviewReportRepository reportRepository;
+    @Autowired
+    private ExpInterviewScheduleInterviewerRepository interviewerRepository;
+    @Autowired
+    private ExpInterviewScheduleRepository scheduleRepository;
+    @Autowired
+    private ExpApplicantRepository applicantRepository;
+    @Autowired
+    private UserService userService;
+    @Autowired
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     @Test
     void roomFlowOnNewTables() throws Exception {
@@ -99,6 +119,16 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
             assertThat(question(second, key, matched).get("asked").asBoolean()).isFalse();
             assertThat(matched).startsWith("EQI");
         }
+
+        // 모르는 질문 ID 와 맞았다는 말: 말에는 남기지 않고, 메인 면접위원의 물었음도 만들지 않는다(설계의 외래 키)
+        final String unknown = "EQI2099010199999999";
+        internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/utterances", "{\"items\":[{\"seq\":3,\"speaker\":\"INTERVIEWER\",\"speakerMethod\":\"RULE\","
+                + "\"rawText\":\"질문\",\"refinedText\":\"질문.\",\"startMs\":8000,\"endMs\":9000,\"matchedQuestionId\":\"" + unknown + "\"}]}").expect(200);
+        String firstEmp = row.get("interviewers").get(0).get("employeeNo").asText();
+        assertThat(markRepository.findByEmployeeNumberAndQuestionIdIn(firstEmp, java.util.Collections.singletonList(unknown))).isEmpty();
+        internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/events",
+                "{\"type\":\"QUESTION_ASKED\",\"message\":\"m\",\"data\":{\"questionId\":\"" + unknown + "\",\"seq\":3}}").expect(200);
+        assertThat(markRepository.findByEmployeeNumberAndQuestionIdIn(firstEmp, java.util.Collections.singletonList(unknown))).isEmpty();
 
         // 꼬리 질문 추천 → 둘째 면접위원만 채택한다
         internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups",
@@ -187,6 +217,43 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(mine.get("status").asText()).isEqualTo("DONE");
         assertThat(mine.get("myMail").get("status").asText()).isEqualTo("SKIPPED");
         assertThat(mine.get("myMail").get("skipReason").asText()).isEqualTo("MAIL_OFF");
+
+        // 메일을 켜면: 보낼 때 사내 사용자 표(MailAddressDirectory)에서 주소를 읽어 그 주소로 보내고 발송 줄에 남긴다(새 DB 구상 3.26).
+        // 주소가 없는 사람은 그 까닭으로 실패로 남는다. 메일 설정은 이 테스트 안에서만 켠다(공용 설정을 바꾸지 않는다)
+        final String firstNo = row.get("interviewers").get(0).get("employeeNo").asText();
+        final String noAddress = row.get("interviewers").get(1).get("employeeNo").asText();
+        MailProperties on = new MailProperties();
+        on.setMode("log");
+        on.setMaxAttempts(1);
+        final java.util.List<MailMessage> sent = new java.util.concurrent.CopyOnWriteArrayList<MailMessage>();
+        MailSender capture = new MailSender() {
+            @Override
+            public String mode() {
+                return "log";
+            }
+
+            @Override
+            public void send(MailMessage message) {
+                sent.add(message);
+            }
+        };
+        final ExpMailWork work = new ExpMailWork(mailRepository, reportRepository, interviewerRepository, scheduleRepository, applicantRepository,
+                userService, no -> noAddress.equals(no) ? java.util.Optional.<String>empty() : java.util.Optional.of(no.toLowerCase() + "@mail.example.com"),
+                on, java.util.Collections.<MailSender>singletonList(capture), transactionManager);
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).execute(status -> Integer.valueOf(work.request(key)));
+        assertThat(mailRepository.findById(new ExpMailDeliveryKey(key, firstNo)).get().getRecipientEmail()).as("넣을 때는 주소를 남기지 않는다").isNull();
+        work.runOnce();
+        ExpMailDelivery done = mailRepository.findById(new ExpMailDeliveryKey(key, firstNo)).get();
+        assertThat(done.getDeliveryStatus()).isEqualTo(ExpInterviewReport.SUCCEEDED);
+        assertThat(done.getRecipientEmail()).isEqualTo(firstNo.toLowerCase() + "@mail.example.com");
+        MailMessage toFirst = sent.stream().filter(m -> firstNo.equals(m.getEmployeeNo())).findFirst().get();
+        assertThat(toFirst.getRecipientEmail()).isEqualTo(done.getRecipientEmail());
+        assertThat(toFirst.getRecipientId()).isNotEmpty();
+        ExpMailDelivery missing = mailRepository.findById(new ExpMailDeliveryKey(key, noAddress)).get();
+        assertThat(missing.getDeliveryStatus()).isEqualTo(ExpInterviewReport.FAILED);
+        assertThat(missing.getFailureReason()).contains("메일 주소가 없습니다");
+        assertThat(missing.getRecipientEmail()).isNull();
+        assertThat(sent.stream().noneMatch(m -> noAddress.equals(m.getEmployeeNo()))).isTrue();
     }
 
     /** 그 면접위원의 질문 목록에서 그 id 의 질문. 없으면 null. */

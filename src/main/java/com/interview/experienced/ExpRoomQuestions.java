@@ -86,6 +86,11 @@ public class ExpRoomQuestions {
         return room == null ? new ArrayList<ExpFollowUpRecommendation>() : recommendationRepository.findByInterviewSessionIdOrderByIdAsc(room.getId());
     }
 
+    /** 준비된 질문(EQI)인가. 받아 적은 말의 question_id 칸은 이 표를 가리킨다(설계의 외래 키). */
+    public boolean isQuestion(String questionId) {
+        return questionId != null && questionRepository.existsById(questionId);
+    }
+
     /** 그 면접위원이 채택한 추천 ID. */
     public Set<String> adoptedBy(List<ExpFollowUpRecommendation> recs, String employeeNo) {
         Set<String> out = new HashSet<String>();

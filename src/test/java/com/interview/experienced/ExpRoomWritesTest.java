@@ -1,0 +1,141 @@
+package com.interview.experienced;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.support.ApiTestSupport;
+
+/**
+ * 경력 면접 방의 겹치는 쓰기(2차 테스트 N3 · N19). 설계의 함수 유니크 인덱스는 schema.sql 에 없으므로 서버가 막는다(ExpRoomAccess.lock):
+ * 함께 열어도 방은 하나, 같은 표시 · 채택이 겹쳐도 한 줄(500 이 나지 않는다), Agent 가 같은 추천(clientId)을 다시 보내도 한 줄,
+ * 받아 적은 말의 question_id 칸에는 준비된 질문(EQI)만 넣는다.
+ * 다른 테스트가 쓰지 않게 앞으로 있을 면접 가운데 가장 늦은 것을 쓴다(방을 시작하지 않아도 되는 일만 한다).
+ */
+class ExpRoomWritesTest extends ApiTestSupport {
+
+    @Autowired
+    private ExpQuestionAskedMarkRepository markRepository;
+    @Autowired
+    private ExpFollowUpRecommendationRepository recommendationRepository;
+    @Autowired
+    private ExpInterviewUtteranceRepository utteranceRepository;
+    @Autowired
+    private ExpInterviewSessionRepository sessionRepository;
+
+    @Test
+    void overlappingWritesLeaveOneRow() throws Exception {
+        final String admin = login("E1001");
+        api(HttpMethod.POST, admin, "/api/v1/experienced/applicant-sync", null).expect(200);
+        String today = com.interview.common.Times.today().toString();
+        JsonNode row = null;
+        for (JsonNode x : apiGet(admin, "/api/v1/experienced/schedule").expect(200).json.get("items")) {
+            if (x.get("date").asText().compareTo(today) > 0 && "SCHEDULED".equals(x.get("status").asText()) && !x.get("kindMissing").asBoolean()
+                    && x.get("interviewers").size() >= 2 && (row == null || x.get("date").asText().compareTo(row.get("date").asText()) >= 0)) {
+                row = x;
+            }
+        }
+        assertThat(row).isNotNull();
+        final String key = row.get("interviewId").asText();
+        final String firstNo = row.get("interviewers").get(0).get("employeeNo").asText();
+        final String first = login(firstNo);
+        final String second = login(row.get("interviewers").get(1).get("employeeNo").asText());
+
+        // 두 사람이 함께 여러 번 열어도 방은 하나
+        List<Result> opened = together(8, new Call() {
+            @Override
+            public Result call(int i) throws Exception {
+                return api(HttpMethod.POST, i % 2 == 0 ? first : second, "/api/v1/interviews/" + key + "/room", null);
+            }
+        });
+        final String roomId = opened.get(0).json.get("id").asText();
+        for (Result r : opened) {
+            assertThat(r.json.get("id").asText()).isEqualTo(roomId);
+        }
+        assertThat(sessionRepository.findAll().stream().filter(s -> key.equals(s.getInterviewId()) && !s.isDeleted()).count()).isEqualTo(1);
+
+        // Agent 가 같은 추천(clientId)을 다시 보내면 새로 저장하지 않는다(같은 묶음 안에서도)
+        String once = "{\"basedOnSeq\":0,\"items\":[{\"clientId\":\"w-1\",\"text\":\"맡은 역할은 무엇이었나요?\",\"origin\":\"ANSWER\"},"
+                + "{\"clientId\":\"w-1\",\"text\":\"맡은 역할은 무엇이었나요?\",\"origin\":\"ANSWER\"}]}";
+        assertThat(internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups", once).expect(200).json.get("saved").asInt()).isEqualTo(1);
+        assertThat(internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups", once).expect(200).json.get("saved").asInt()).isZero();
+        assertThat(recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId)).hasSize(1);
+        final String recId = recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId).get(0).getId();
+
+        // 같은 채택이 겹쳐 들어와도 500 이 나지 않는다
+        for (Result r : together(6, new Call() {
+            @Override
+            public Result call(int i) throws Exception {
+                return api(HttpMethod.POST, second, "/api/v1/follow-ups/" + recId + "/use", "{\"method\":\"CLICK\"}");
+            }
+        })) {
+            r.expect(200);
+        }
+
+        // 같은 물었음 표시가 겹쳐 들어와도 한 줄
+        final String qid = apiGet(first, "/api/v1/interviews/" + key + "/questions").expect(200).json.get("items").get(0).get("id").asText();
+        final String body = "{\"interviewId\":\"" + key + "\",\"asked\":true}";
+        for (Result r : together(8, new Call() {
+            @Override
+            public Result call(int i) throws Exception {
+                return api(HttpMethod.PATCH, first, "/api/v1/questions/" + qid, body);
+            }
+        })) {
+            r.expect(200);
+        }
+        assertThat(markRepository.findByEmployeeNumberAndQuestionIdIn(firstNo, java.util.Collections.singletonList(qid))).hasSize(1);
+
+        // 받아 적은 말의 question_id: 준비된 질문은 남기고, 채택한 추천(EFR) · 모르는 ID 는 비운다
+        String utterances = "{\"items\":[" + utterance(1, qid) + "," + utterance(2, recId) + "," + utterance(3, "EQI2099010199999999") + "]}";
+        internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/utterances", utterances).expect(200);
+        List<String> stored = new ArrayList<String>();
+        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId,
+                ExpInterviewUtterance.LIVE)) {
+            stored.add(u.getQuestionId());
+        }
+        assertThat(stored).containsExactly(qid, null, null);
+    }
+
+    private static String utterance(int seq, String matched) {
+        return "{\"seq\":" + seq + ",\"speaker\":\"INTERVIEWER\",\"speakerMethod\":\"RULE\",\"rawText\":\"질문\",\"refinedText\":\"질문.\","
+                + "\"startMs\":" + (seq * 1000) + ",\"endMs\":" + (seq * 1000 + 500) + ",\"matchedQuestionId\":\"" + matched + "\"}";
+    }
+
+    private interface Call {
+        Result call(int i) throws Exception;
+    }
+
+    /** 같은 요청을 n 번 한꺼번에 보낸다. */
+    private static List<Result> together(int n, final Call call) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        try {
+            List<Future<Result>> futures = new ArrayList<Future<Result>>();
+            for (int i = 0; i < n; i++) {
+                final int k = i;
+                futures.add(pool.submit(new Callable<Result>() {
+                    @Override
+                    public Result call() throws Exception {
+                        return call.call(k);
+                    }
+                }));
+            }
+            List<Result> out = new ArrayList<Result>();
+            for (Future<Result> f : futures) {
+                out.add(f.get());
+            }
+            return out;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+}

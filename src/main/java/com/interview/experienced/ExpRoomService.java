@@ -79,6 +79,7 @@ public class ExpRoomService {
     @Transactional
     public ObjectNode open(String interviewKey, CurrentUser user) {
         ExpRoomAccess.Interview iv = access.require(interviewKey, user);
+        access.lock(iv.key()); // 둘이 함께 열어도 방은 하나
         ExpInterviewSession room = sessionRepository.findFirstByInterviewIdAndDeletedFalse(iv.key()).orElse(null);
         if (room == null) {
             room = new ExpInterviewSession();
@@ -251,6 +252,7 @@ public class ExpRoomService {
         }
         ExpInterviewSession room = access.requireRoom(r.getInterviewSessionId());
         ExpRoomAccess.Interview iv = access.interviewOfRoom(room, user);
+        access.lock(iv.key()); // 같은 채택이 겹쳐 들어와도 한 줄(기본 키 충돌로 500 이 나지 않게)
         LocalDateTime now = Times.now();
         ExpFollowUpAdoption a = adoptionRepository.findById(new ExpFollowUpAdoptionKey(r.getId(), user.getEmployeeNo())).orElse(null);
         if (a == null) {
@@ -295,6 +297,7 @@ public class ExpRoomService {
         Target t = target(key.asText().trim(), questionId, user);
         JsonNode asked = body.get("asked");
         if (asked != null && asked.isBoolean()) {
+            access.lock(t.iv.key()); // 같은 표시가 겹쳐 들어와도 한 줄
             Integer at = body.hasNonNull("askedAtSeq") ? Integer.valueOf(body.get("askedAtSeq").asInt()) : null;
             mark(t.question == null ? null : t.question.getId(), t.recommendation == null ? null : t.recommendation.getId(),
                     user.getEmployeeNo(), asked.asBoolean(), at, t.room);

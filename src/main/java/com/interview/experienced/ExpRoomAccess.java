@@ -110,6 +110,17 @@ public class ExpRoomAccess {
         return s;
     }
 
+    /**
+     * 같은 면접의 면접 중 쓰기(방 열기 · 물었음 · 꼬리 질문 채택 · 추천 저장)를 한 줄로 세운다: 그 면접 일정 줄을 잠근다(트랜잭션이 끝나면 풀린다).
+     * 설계의 함수 유니크 인덱스(방 하나 · 면접위원마다 한 질문에 물었음 하나 · 방 안의 Agent 추천 키 하나)는 JPA 로 적을 수 없어 schema.sql 에 없다.
+     * 그래서 "읽고 없으면 넣는다"가 겹쳐 두 줄이 되지 않게 서버가 막는다(Oracle 에 설계의 인덱스를 만들어도 유니크 위반이 나지 않는다).
+     */
+    public void lock(String interviewKey) {
+        if (interviewKey != null) {
+            scheduleRepository.lockById(interviewKey);
+        }
+    }
+
     /** 방과 그 면접(권한을 본다). */
     public Interview interviewOfRoom(ExpInterviewSession room, CurrentUser user) {
         return require(room.getInterviewId(), user);

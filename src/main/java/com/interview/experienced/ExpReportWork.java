@@ -204,8 +204,9 @@ public class ExpReportWork {
                 throw new IllegalStateException("면접 또는 면접 방을 찾을 수 없습니다.");
             }
             boolean refined = room.getSpeechRecognitionModelName() != null;
-            if (!refined && row.getAttemptCount() != null && row.getAttemptCount().intValue() == 1) {
-                // 남은 음성을 처리하고 다시 받아 적기를 예약한다. 실패해도 지금까지 받아 적은 말로 리포트를 만든다
+            if (!refined) {
+                // 남은 음성을 처리하고 다시 받아 적기를 예약한다. 실패해도 지금까지 받아 적은 말로 리포트를 만든다.
+                // 다시 받아 적은 말이 오기 전에는 시도할 때마다 부른다: 앞 시도가 부르기 전에 실패했어도 빠지지 않게(Agent 는 이미 마무리한 방이면 아무것도 하지 않는다)
                 try {
                     agentClient.finalizeRoom(room.getId(), true);
                 } catch (RuntimeException e) {

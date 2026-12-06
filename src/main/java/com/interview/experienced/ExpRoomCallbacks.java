@@ -197,6 +197,7 @@ public class ExpRoomCallbacks {
                 u.setDeleted(Boolean.FALSE);
             }
             apply(u, in);
+            keepKnownQuestion(u);
             utteranceRepository.save(u);
             autoMark(room, in.getMatchedQuestionId(), in.getSeq());
         }
@@ -220,6 +221,7 @@ public class ExpRoomCallbacks {
             u.setSequenceNumber(in.getSeq());
             u.stamp(SYSTEM, now);
             apply(u, in);
+            keepKnownQuestion(u);
             utteranceRepository.save(u);
         }
         if (ExpInterviewSession.ENDED.equals(room.getSessionStatus())) {
@@ -233,6 +235,7 @@ public class ExpRoomCallbacks {
     public int saveFollowUps(String roomId, Integer basedOnSeq, List<FollowUpInput> items) {
         ExpInterviewSession room = access.requireRoom(roomId);
         ExpRoomAccess.Interview iv = interviewOf(room);
+        access.lock(iv.key()); // 같은 추천을 겹쳐 받아도 한 줄
         List<ExpQuestion> mainList = roomQuestions.questionsOf(roomQuestions.setOf(iv, room.getMainInterviewerEmployeeNumber()));
         Set<String> knownQuestions = new HashSet<String>();
         for (ExpQuestion q : mainList) {
@@ -254,7 +257,12 @@ public class ExpRoomCallbacks {
             }
         }
         LocalDateTime now = Times.now();
+        int saved = 0;
         for (FollowUpInput in : items) {
+            String clientKey = in.getClientId() == null ? null : cut(in.getClientId(), 50);
+            if (clientKey != null && recommendationRepository.existsByInterviewSessionIdAndAgentRecommendationKey(room.getId(), clientKey)) {
+                continue; // Agent 가 같은 추천을 다시 보냈다(이미 저장했다)
+            }
             ExpFollowUpRecommendation r = new ExpFollowUpRecommendation();
             r.setInterviewSessionId(room.getId());
             r.setUtteranceId(utteranceId);
@@ -271,11 +279,12 @@ public class ExpRoomCallbacks {
             r.setPreparedQuestionId(prepared);
             r.setRecommendationText(cut(in.getText(), 1000));
             r.setRationale(in.getRationale() == null ? null : cut(in.getRationale(), 500));
-            r.setAgentRecommendationKey(in.getClientId() == null ? null : cut(in.getClientId(), 50));
+            r.setAgentRecommendationKey(clientKey);
             r.stamp(SYSTEM, now);
-            recommendationRepository.save(r);
+            recommendationRepository.saveAndFlush(r); // 같은 묶음 안의 같은 키도 위의 확인에 걸리게
+            saved++;
         }
-        return items.size();
+        return saved;
     }
 
     /** 방에서 일어난 일. QUESTION_ASKED 는 메인 면접위원의 물었음으로 남긴다. 그 밖은 로그만 남긴다. */
@@ -289,14 +298,30 @@ public class ExpRoomCallbacks {
         log.info("면접 방의 일 roomId={} type={} message={}", roomId, type, message == null ? "" : cut(message, 200));
     }
 
-    /** 받아 적은 말이 질문과 맞으면 메인 면접위원의 물었음으로 표시한다(메인이 없으면 하지 않는다). */
+    /**
+     * 받아 적은 말이 질문과 맞으면 메인 면접위원의 물었음으로 표시한다(메인이 없으면 하지 않는다).
+     * 표시는 준비된 질문(EQI)이나 이 방의 꼬리 질문 추천(EFR)만 가리킨다(설계의 외래 키). 모르는 ID 는 버린다.
+     */
     private void autoMark(ExpInterviewSession room, String questionId, Integer seq) {
         String main = room.getMainInterviewerEmployeeNumber();
         if (questionId == null || questionId.isEmpty() || main == null) {
             return;
         }
-        boolean recommendation = recommendationRepository.existsById(questionId);
+        ExpFollowUpRecommendation rec = recommendationRepository.findById(questionId).orElse(null);
+        boolean recommendation = rec != null && room.getId().equals(rec.getInterviewSessionId());
+        if (!recommendation && !roomQuestions.isQuestion(questionId)) {
+            log.info("모르는 질문 ID 라 물었음으로 표시하지 않습니다 roomId={} questionId={}", room.getId(), cut(questionId, 30));
+            return;
+        }
+        access.lock(room.getInterviewId()); // 사람이 누른 표시와 겹쳐도 한 줄
         roomService.mark(recommendation ? null : questionId, recommendation ? questionId : null, main, true, seq, room);
+    }
+
+    /** 받아 적은 말의 question_id 칸은 준비된 질문(EQI)만 가리킨다(설계의 외래 키). 채택한 추천(EFR) · 모르는 ID 면 비운다(물었음 표시는 따로 남는다). */
+    private void keepKnownQuestion(ExpInterviewUtterance u) {
+        if (u.getQuestionId() != null && !roomQuestions.isQuestion(u.getQuestionId())) {
+            u.setQuestionId(null);
+        }
     }
 
     private static void apply(ExpInterviewUtterance u, UtteranceInput in) {

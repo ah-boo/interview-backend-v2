@@ -63,7 +63,7 @@ public class ExpInterviewSession extends AuditedRow {
     @Column(name = "started_at")
     private LocalDateTime startedAt;
 
-    /** 시작을 누른 면접위원의 사번. 공통 면접 방이 남기지 않아 비어 있다 */
+    /** 시작을 누른 면접위원의 사번(`ExpRoomService.start`) */
     @Column(name = "started_by", length = 30)
     private String startedBy;
 

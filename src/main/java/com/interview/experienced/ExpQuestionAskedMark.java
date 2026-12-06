@@ -21,8 +21,8 @@ import lombok.Setter;
 /**
  * 면접위원 한 명이 질문 하나에 "물었음"을 표시한 것. 새 DB 구상의 표 `experienced_question_asked_mark`(`docs/db-v2/20261204/experienced-db.md` 3.22절. 2026-12-05).
  * 한 줄은 면접 질문 또는 꼬리 질문 추천 가운데 하나만 가리킨다. 표시를 지우면 줄을 실제로 지운다.
- * 지금 공통 면접 방의 "물었음"은 면접위원마다 따로가 아니라(받아 적은 말로 저절로 표시한다) 이 표에 아직 넣지 않는다.
- * 면접위원마다 표시하는 기능이 생기면 여기에 쓴다.
+ * 물었음은 면접위원마다 따로 남긴다(`ExpRoomQuestions`). 면접위원이 손으로 누르면 그 사람의 줄, 받아 적은 말로 맞춘 질문은
+ * 마이크를 가진 메인 면접위원의 줄로 저절로 넣는다(`ExpRoomCallbacks`).
  */
 @Entity
 @Table(name = "experienced_question_asked_mark", indexes = {

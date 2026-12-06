@@ -30,7 +30,7 @@ import lombok.RequiredArgsConstructor;
  * local 에서 관리자 > 신입 화면이 바로 보이도록 지어낸 견본을 넣는다(app.new-grad.seed.enabled=true 일 때, 올린 파일이 하나도 없을 때만).
  * 지원자 정보 8종과 면접 일정 2종을 파일을 올린 것과 같은 모양으로 넣는다. 이름 · 학교 · 회사는 모두 지어낸 것이다.
  * 면접일은 지난 평일 · 오늘 · 다음 평일들이라, 지난 조(고칠 수 없음)와 오늘의 조(질문 잠김)를 함께 볼 수 있다.
- * 사용자 시드(seed.LocalSeedRunner, 순서 10)와 끝나지 않은 작업 정리(job.AiJobRecovery, 순서 100) 뒤에 돈다.
+ * 사용자 시드(seed.LocalSeedRunner, 순서 10)와 멈춘 추출 정리(experienced.ExpExtractRecovery, 순서 105) 뒤에 돈다.
  * 정리보다 먼저 돌면 방금 접수한 질문 만들기가 "서버가 다시 시작되어 중단된 작업"으로 실패 처리된다.
  */
 @Component

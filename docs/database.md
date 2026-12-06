@@ -11,10 +11,10 @@
 | `IV_USER_ACCOUNT` | `user.UserAccount` | 사용자(면접관·관리자), 담당 직무 코드 | `EMPLOYEE_NO` |
 | `IV_QUESTION_BANK` | `questionbank.QuestionBankItem` | 질문 은행 | |
 | `persona` | `persona.Persona` | 면접 페르소나. **새 구상을 따르는 첫 표**(`docs/db-v2/20261204/persona-db.md`. 2026-12-05). 기본 키는 글자 ID `persona_id`(`PSN` + 만든 날짜 8자리 + 공용 시퀀스 `common_sequence` 번호 8자리). 지우면 줄을 지우지 않고 `is_deleted` 를 `Y` 로 바꾼다. 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 견본은 `SYSTEM`). 만든 순서는 등록일, 같으면 ID 순서. `badge_tone` 은 배지 색 코드(코드 그룹 `BADGE_COLOR`, 30자) | 없음(설계는 지우지 않은 것끼리의 이름을 함수 유니크 인덱스로 막는다. JPA · H2 로는 적을 수 없어 서버 검사만 있다) |
-| `common_code_group` | `code.CodeGroup` | 코드 그룹(새 DB 설계 3.59). 기본 키는 그룹 코드 `group_code`(번호 칸 없음) | `group_name` |
+| `common_code_group` | `code.CodeGroup` | 코드 그룹(새 DB 구상 `system-db.md` 3.4). 기본 키는 그룹 코드 `group_code`(번호 칸 없음). 그룹 이름은 지우지 않은 그룹끼리 겹치지 않는다(설계의 함수 유니크 인덱스는 엔티티로 적을 수 없어 `schema.sql` 에 없다. 서버 검사 `CodeService`. Oracle 에는 `docs/db-v2/20261204/system-db.sql` 의 `common_code_group_name_unique` 를 따로 만든다) | 기본 키 |
 | `permission` · `permission_assignment` | `user.Permission` · `user.PermissionAssignment` | 권한(ADMIN · INTERVIEWER)과 권한 연결(`PMA`. 사람 또는 부서 × 권한 × 받은 곳). 새 구상 `system-db.md` 3.1 · 3.2(2026-12-05). **표만 있다**(로그인 · 권한은 아직 `IV_USER_ACCOUNT`) | - |
 | `question_bank` | `questionbank.QuestionBankEntry` | 질문 은행(`QBK`. 에이전트 · 분야 · 분류 · 질문 글). 새 구상 `system-db.md` 3.3(2026-12-05). **표만 있다**(화면은 아직 `IV_QUESTION_BANK`) | - |
-| `common_code` | `code.CommonCode` | 코드(새 DB 설계 3.60). 기본 키는 `group_code` + `code`. 추가 내용 `extra_value_1~3`, 사용 여부 `is_enabled`(Y · N) | `group_code, code_name` |
+| `common_code` | `code.CommonCode` | 코드(새 DB 구상 `system-db.md` 3.5). 기본 키는 `group_code` + `code`. 추가 내용 `extra_value_1~3`, 사용 여부 `is_enabled`(Y · N). 코드 이름은 그룹 안에서 지우지 않은 코드끼리 겹치지 않는다(`schema.sql` 에 없다. 서버 검사 `CodeService`. Oracle 에는 `system-db.sql` 의 `common_code_name_unique` 를 따로 만든다) | 기본 키 |
 | `agent` | `agentconfig.Agent` | 에이전트(구분 × 지원자 유형 × 면접 종류 하나). **새 구상의 표**(`docs/db-v2/20261204/agent-db.md`. 2026-12-05). 기본 키는 글자 ID `agent_id`(`AGT` + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리). 면접 종류 코드 `interview_kind_code`(신입은 서버가 `KIND_` + ID 의 날짜 · 번호 16자리로 붙인다). 유형 `applicant_type` 은 `CHECK` 없이 코드 그룹 `APPLICANT_TYPE` 으로만 관리한다(서버가 그 그룹에 있는지, 구분이 추가 내용 1 과 같은지 확인), 면접 AI 사용 `is_ai_enabled`, 사용 `is_enabled`, 사용한 적 `has_been_enabled`(Y · N). 지우면 `is_deleted` 를 `Y` 로(설정 다섯 표도 함께). 처음 열넷(코드 그룹의 유형마다 인성 · 직무)은 서버가 뜰 때 넣는다(`SYSTEM`) | 지우지 않은 줄에서 `applicant_type` + 이름, `applicant_type` + 코드(코드가 검사한다) |
 | `question_generation_setting` | `agentconfig.QuestionGenerationSetting` | 질문 생성 설정과 공통 금지 질문. 에이전트마다 한 줄(기본 키 `agent_id`). 저장한 사람 · 때를 설정과 금지 질문에 따로 둔다(비우지 않는다. 사번 자리가 `SYSTEM` 이면 저장한 적 없음) | |
 | `question_type` | `agentconfig.QuestionType` | 질문 유형. 글자 ID `question_type_id`(`QTP…`). 대상 조건은 글 한 덩이: `target_kind`(RULE · ALL), `target_rule`, `unsure_action`(SKIP · ASK), 마지막으로 테스트한 글 `tested_target_rule` | 지우지 않은 줄에서 `agent_id` + 이름(코드가 검사한다) |
@@ -68,7 +68,7 @@
 - boolean 은 NUMBER(1,0).
 - 코드 그룹 31개와 그 코드 120개(새 구상 `system-db.sql` 의 시드. 2026-12-06 부터. 상태 배지 색 `STATUS_COLOR` · 추천 출처 · 말한 사람을 알아낸 방법 포함)는 그 그룹이 없으면 서버가 뜰 때 넣는다(모든 프로파일. `code.CodeInitializer`). 값은 리소스 `src/main/resources/code/code-defaults.tsv` 에 있고, 설계의 시드를 고치면 함께 고친다. 이미 있는 그룹은 건드리지 않는다. 에이전트의 처음 값보다 먼저 넣는다. 배지 색(`badge_tone`)은 `STATUS_COLOR` 의 코드를 가리키고, 앞 판의 시드로 들어가 아무도 고치지 않은 코드의 빈 배지 색은 서버가 뜰 때 시드 값으로 채운다. 화면은 `GET /api/v1/codes` 로 코드 전체를 읽어 이름 · 순서 · 배지 색을 쓴다(API 명세 16장).
 - 견본 페르소나 다섯 가지는 `persona` 가 비어 있으면(지움 표시한 줄도 없으면) 서버가 뜰 때 넣는다(모든 프로파일). 2026-12-05에 페르소나 ID 가 숫자에서 글자로 바뀌어, 그 전에 만든 local 의 파일 H2(`data/`)는 표 모양이 맞지 않는다. `data/` 를 지우고(또는 옮겨 두고) 새로 띄운다. local 의 파일 H2(`data/`)에 옛 `IV_PERSONA` 가 남아 있어도 쓰지 않는다.
-- 조회 방식(2026-12-04 결정): 저장 · 한 표 조회는 JPA, 두 표 이상을 묶는 목록 · 검색 · 페이지 · 집계는 MyBatis XML 매퍼(`src/main/resources/mapper`)다. 매퍼의 SQL 은 Oracle 19c 와 H2 Oracle 호환 모드 양쪽에서 돌아야 한다. 규칙은 `AGENTS.md` 2.1절, 절차는 skill `add-query-mapper`. 매퍼 XML 의 표 · 칸 이름은 `OracleSchemaTest` · `validate` 가 검사하지 않으므로, Oracle 에서 확인할 때 매퍼를 쓰는 화면을 한 번씩 연다.
+- 조회 방식(2026-12-04 결정): 저장 · 한 표 조회는 JPA, 두 표 이상을 묶는 목록 · 검색 · 페이지 · 집계는 MyBatis XML 매퍼(`src/main/resources/mapper`)다. 아직 매퍼는 하나도 없다(2026-12-06. 지금의 여러 표 조회는 JPA 로 읽어 서비스에서 묶는다). 첫 매퍼를 만드는 PR 에서 의존성 · 설정 · 폴더를 더한다. 매퍼의 SQL 은 Oracle 19c 와 H2 Oracle 호환 모드 양쪽에서 돌아야 한다. 규칙은 `AGENTS.md` 2.1절, 절차는 skill `add-query-mapper`. 매퍼 XML 의 표 · 칸 이름은 `OracleSchemaTest` · `validate` 가 검사하지 않으므로, Oracle 에서 확인할 때 매퍼를 쓰는 화면을 한 번씩 연다.
 - 그 밖의 기준 데이터(`IV_USER_ACCOUNT`, `IV_QUESTION_BANK`)는 local 에서만 시드로 들어간다(`LocalSeedRunner`).
 - 2026-12-06 전에 만든 local 의 파일 H2(`data/`)에는 걷어낸 `IV_` 표가 남아 있다. 쓰지 않지만 Oracle 과 맞추려면 `data/` 를 지우고 새로 띄운다. dev/prod 에는 **사용자를 넣는 수단이 아직 없다**([open-questions.md](open-questions.md)).
 
@@ -84,7 +84,7 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 
 ## 3. Oracle 로 전환 (dev / prod)
 
-1. **스키마 만들기**: `db/oracle/schema.sql` 을 대상 스키마에서 실행한다(시퀀스 → 테이블 → 인덱스·유니크).
+1. **스키마 만들기**: `db/oracle/schema.sql` 을 대상 스키마에서 실행한다(시퀀스 → 테이블 → 인덱스·유니크). 새 DB 설계의 표에 있는 함수 유니크 인덱스(지우지 않은 줄끼리만 겹치지 않음 등)와 외래 키는 엔티티로 적을 수 없어 `schema.sql` 에 없다. 표를 처음 만들 때는 설계 SQL(`docs/db-v2/20261204/*.sql`)로 만들거나, 그 인덱스 · 외래 키를 따로 만든다.
 2. **환경변수**: `SPRING_PROFILES_ACTIVE=dev`(또는 `prod`), `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`.
 3. 앱은 `ddl-auto=validate` 로 뜬다. 테이블·컬럼이 엔티티와 다르면 시작하지 못한다(오류 메시지에 어긋난 컬럼이 나온다).
 4. 드라이버는 `ojdbc8`(Spring Boot 가 버전을 관리), 방언은 `Oracle12cDialect`(12c 이상의 `fetch first` 페이지 문법을 쓴다. 11g 면 `application-dev.yml` 의 `database-platform` 을 `Oracle10gDialect` 로 바꾼다).
@@ -110,6 +110,13 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 4. 배포 순서: ALTER 실행 → 앱 배포. 컬럼 삭제·이름 변경은 두 번에 나눈다(새 컬럼 추가 → 앱 배포 → 옛 컬럼 삭제).
 
 Flyway 같은 마이그레이션 도구는 아직 넣지 않았다([open-questions.md](open-questions.md)).
+
+### 운영과 개발이 DB 를 같이 쓴다
+
+- 운영과 개발이 같은 Oracle 계정을 쓴다(2026-12-06 확인. 계정을 더 만들 수 없다). 표는 아직 만들기 전이다.
+- 같은 표를 두 서버가 함께 쓰면 안 된다. 주기적으로 도는 일(리포트 · 메일 · 질문 만들기 등)과 서버가 뜰 때 넣는 처음 값이 두 서버에서 같은 줄을 건드린다. 개발 서버의 가짜 연동(`app.experienced.source=fake` 등)과 메일 `log` 모드가 운영 데이터를 바꿀 수 있다.
+- 표 이름으로 나누는 방법(개발 서버의 표 이름 앞에 `dev_`)을 따로 정한다. 정하기 전에는 개발 서버를 이 DB 에 붙이지 않는다.
+- 구조를 바꿀 때는 옛 판 앱과 새 판 앱이 둘 다 도는 변경(늘리기 · 더하기 · 느슨하게 하기)만 한다.
 
 ## 4. Redis Sentinel
 

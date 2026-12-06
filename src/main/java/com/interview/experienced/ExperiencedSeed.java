@@ -17,7 +17,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * local 에서 관리자 > 경력 화면이 바로 보이도록, 띄울 때 한 번 가져온 상태로 만든다
  * (app.experienced.seed.enabled=true 이고 가져온 적이 없을 때만). 가져오는 곳이 견본(fake)이라 지어낸 사람들이 들어간다.
- * 사용자 시드(seed.LocalSeedRunner, 순서 10)와 끝나지 않은 작업 정리(job.AiJobRecovery, 순서 100), 신입 견본(110) 뒤에 돈다.
+ * 사용자 시드(seed.LocalSeedRunner, 순서 10)와 멈춘 추출 정리(ExpExtractRecovery, 순서 105), 신입 견본(110) 뒤에 돈다.
  * 정리보다 먼저 돌면 방금 접수한 질문 만들기가 "서버가 다시 시작되어 중단된 작업"으로 실패 처리된다.
  */
 @Component

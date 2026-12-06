@@ -21,7 +21,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
   - `VARCHAR` 길이는 1000 이하(한글 3바이트 × 1000 < Oracle 한도 4000바이트). 더 길면 `@Lob`.
   - 빈 문자열은 Oracle 에서 NULL 이다. 자유 입력 문자열 컬럼에 `nullable = false` 를 걸지 않는다. `'' = ''` 같은 비교에 기대지 않는다.
   - `IN (...)` 에 1000개 넘게 넣지 않는다 → `Chunks.of(ids)` 로 나눈다.
-  - **새 DB 설계(`docs/db-v2/`)로 옮긴 표는 그 설계를 따른다**(IV_ 없음, 이름 128자까지, 예 · 아니오는 `YnConverter`). 옮긴 표는 `OracleSchemaTest` 의 `NEW_DESIGN_TABLES` 에 더한다. 지금은 `persona`, `common_code_group`, `common_code` 와 에이전트 관리의 여섯 표(`agent`, `question_generation_setting`, `question_type`, `follow_up_setting`, `report_setting`, `report_item`), 신입의 채용 시즌 `new_grad_recruitment` 와 지원자 표 아홉(`new_grad_applicant`, `new_grad_applicant_basic` · `_education` · `_course` · `_certificate` · `_award` · `_activity` · `_career` · `_essay`), 신입 면접 일정의 표 셋(`new_grad_interviewer_group`, `new_grad_applicant_schedule`, `new_grad_interviewer_schedule`), 신입 질문 만들기의 표 넷(`new_grad_pre_interview_report`, `new_grad_question_set`, `new_grad_question`, `new_grad_question_type_judgment`), 경력의 지원자 표 일곱(`experienced_applicant`, `experienced_applicant_education` · `_work_career` · `_research_career` · `_language_certificate` · `_activity` · `_motivation`)과 불러오기 표 둘(`experienced_applicant_import`, `experienced_applicant_import_result`), 첨부파일 표(`experienced_applicant_attachment`), 면접 일정 표 둘(`experienced_interview_schedule`, `experienced_interview_schedule_interviewer`), 경력 질문 만들기의 표 다섯(`experienced_pre_interview_report`, `experienced_pre_interview_report_attachment`, `experienced_question_set`, `experienced_question`, `experienced_question_type_judgment`), 경력 면접 중 · 뒤의 표 아홉(`experienced_interview_session`, `experienced_interview_utterance`, `experienced_follow_up_recommendation`, `experienced_follow_up_adoption`, `experienced_question_asked_mark`, `experienced_interviewer_memo`, `experienced_interview_evaluation`, `experienced_interview_report`, `experienced_mail_delivery`, 2026-12-05 21:32 판에서 더한 표 넷(`new_grad_question_asked_mark`, `permission`, `permission_assignment`, `question_bank`. 뒤의 셋은 표만 있다)이다.
+  - **새 DB 설계(`docs/db-v2/`)로 옮긴 표는 그 설계를 따른다**(IV_ 없음, 이름 128자까지, 예 · 아니오는 `YnConverter`). 옮긴 표는 `OracleSchemaTest` 의 `NEW_DESIGN_TABLES` 에 더한다. 지금은 `persona`, `common_code_group`, `common_code` 와 에이전트 관리의 여섯 표(`agent`, `question_generation_setting`, `question_type`, `follow_up_setting`, `report_setting`, `report_item`), 신입의 채용 시즌 `new_grad_recruitment` 와 지원자 표 아홉(`new_grad_applicant`, `new_grad_applicant_basic` · `_education` · `_course` · `_certificate` · `_award` · `_activity` · `_career` · `_essay`), 신입 면접 일정의 표 셋(`new_grad_interviewer_group`, `new_grad_applicant_schedule`, `new_grad_interviewer_schedule`), 신입 질문 만들기의 표 넷(`new_grad_pre_interview_report`, `new_grad_question_set`, `new_grad_question`, `new_grad_question_type_judgment`), 경력의 지원자 표 일곱(`experienced_applicant`, `experienced_applicant_education` · `_work_career` · `_research_career` · `_language_certificate` · `_activity` · `_motivation`)과 불러오기 표 둘(`experienced_applicant_import`, `experienced_applicant_import_result`), 첨부파일 표(`experienced_applicant_attachment`), 면접 일정 표 둘(`experienced_interview_schedule`, `experienced_interview_schedule_interviewer`), 경력 질문 만들기의 표 다섯(`experienced_pre_interview_report`, `experienced_pre_interview_report_attachment`, `experienced_question_set`, `experienced_question`, `experienced_question_type_judgment`), 경력 면접 중 · 뒤의 표 아홉(`experienced_interview_session`, `experienced_interview_utterance`, `experienced_follow_up_recommendation`, `experienced_follow_up_adoption`, `experienced_question_asked_mark`, `experienced_interviewer_memo`, `experienced_interview_evaluation`, `experienced_interview_report`, `experienced_mail_delivery`), 2026-12-05 21:32 판에서 더한 표 넷(`new_grad_question_asked_mark`, `permission`, `permission_assignment`, `question_bank`. 뒤의 셋은 표만 있다)이다.
   - **새 구상(`docs/db-v2/20261204/`)이 있는 표는 그 구상을 따른다**(2026-12-05. 예전 설계 `docs/db-v2/db-design.md` 와 다르면 새 구상이 기준이다). 지금은 `persona`, 에이전트 관리의 여섯 표(`docs/db-v2/20261204/agent-db.md`), 신입의 채용 시즌과 지원자 표 아홉(`docs/db-v2/20261204/new-grad-db.md`), 신입 면접 일정의 표 셋(`docs/db-v2/20261204/new-grad-schedule-db.md`), 신입 질문 만들기의 표 넷(`docs/db-v2/20261204/new-grad-generation-db.md`), 경력의 지원자 표 일곱과 불러오기 표 둘· 첨부파일 표 · 면접 일정 표 둘 · 질문 만들기의 표 다섯 · 면접 중 · 뒤의 표 아홉(`docs/db-v2/20261204/experienced-db.md` 의 1 ~ 26번 표 모두. 면접 방 · 받아 적기 · 리포트 작업 · 메일 발송도 `experienced` 패키지가 이 표로 스스로 돌린다. 아래 `experienced` 줄)이다. 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스 넷), 지우기는 줄을 지우지 않고 `is_deleted` 를 `Y` 로, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`).
 - **엔티티 사이에 `@ManyToOne` 등 연관을 걸지 않는다.** 다른 엔티티는 `Long xxxId`(글자 ID 인 표는 `String xxxId`)로만 가리킨다(기능 패키지 간 결합과 지연 로딩 문제를 피한다).
 - JSON 모양 데이터(profile, summary, content, scores)는 `@Lob @Convert(converter = JsonNodeConverter.class)` 로 CLOB 에 저장한다.
@@ -96,7 +96,7 @@ mybatis:
 | `common` | ApiException, 오류·목록 응답, `Times`(시각), `Chunks`, JSON 변환기. **여기에 기능 코드를 넣지 않는다** |
 | `auth` `user` | JWT·보안 설정·TokenStore·AuthProvider / 사용자 |
 | `persona` | 면접 페르소나(목록·관리, 기본 다섯 가지 넣기, 면접에 적용되는 페르소나 고르는 규칙) |
-| `code` | 코드 관리(코드 그룹과 코드. 그룹 · 코드 더하기, 이름 · 추가 내용 · 순서 · 사용 고치기). 다른 기능은 `CodeService` 로 코드를 읽는다(지금은 페르소나의 배지 색, 에이전트 관리의 유형 `APPLICANT_TYPE`) |
+| `code` | 코드 관리(코드 그룹과 코드. 그룹 · 코드 더하기, 이름 · 추가 내용 · 순서 · 사용 고치기). 다른 기능은 `CodeService` 로 코드를 읽는다(지금은 페르소나의 배지 색 `BADGE_COLOR`, 에이전트 관리 · 신입 지원자의 유형 `APPLICANT_TYPE`, 질문 은행의 분야 `QUESTION_BANK_FIELD`) |
 | `briefing` `questionbank` | 신입 질문 · 사전 리포트의 저녁 자동 생성(`BriefingNightBatch`) / 질문 은행 |
 | `internal` | Agent 콜백의 인증(`InternalKeyFilter`, X-Internal-Key). 콜백 컨트롤러는 `experienced.ExpInternalRoomController` |
 | `agent` | Agent 클라이언트(`AgentClient`: HTTP, Fake) |
@@ -158,7 +158,7 @@ mybatis:
 ```bash
 ./gradlew build                    # 컴파일 + 테스트 (끝내기 전에 반드시)
 ./gradlew test                     # 테스트만
-./gradlew test --tests '*CoreFlow*'
+./gradlew test --tests '*ExperiencedRoomFlow*'
 ./gradlew bootRun                  # local, 8080. Agent 없이 AI 작업까지: AGENT_MODE=fake ./gradlew bootRun
 ./gradlew generateOracleSchema     # db/oracle/schema.sql 다시 만들기
 ```
@@ -178,7 +178,7 @@ mybatis:
 - 커밋 메시지(= PR 제목)는 `<영역>: <무엇을 왜>` 한 줄, 한국어. 예: `speaker: 되묻기 구간 규칙 추가`. 영역은 기능 폴더나 패키지 이름이다. API 명세를 바꾸면 앞에 `[API 변경]`을 붙인다. `dev`에는 스쿼시로 합치므로 PR 제목이 그대로 커밋 한 줄이 된다.
 - 리뷰는 1명, 영역이 다른 사람이 본다. API 명세를 바꾸는 PR은 세 명 모두 확인한다.
 - 덜 끝난 기능은 **기능 플래그** 뒤에 두고 합친다: `application.yml` 의 `app.features.<이름>: false` → 코드에서 `@Value("${app.features.<이름>:false}")` 또는 `@ConditionalOnProperty`. 끝나면 플래그를 지운다.
-- **공용 파일 수정을 최소화한다.** 충돌이 잦은 파일: `application.yml`, `build.gradle`, `SecurityConfig`, `LocalSeedRunner`, `excel-mapping.yml`, `db/oracle/schema.sql`, `AGENTS.md`.
+- **공용 파일 수정을 최소화한다.** 충돌이 잦은 파일: `application.yml`, `build.gradle`, `SecurityConfig`, `LocalSeedRunner`, `db/oracle/schema.sql`, `AGENTS.md`.
   - 이 파일들은 다른 변경과 섞지 말고 **작은 PR 로 먼저** 합친다.
   - `application.yml` 은 자기 기능의 `app.<feature>:` 블록만 건드린다.
   - `schema.sql` 은 손으로 고치지 않는다. 충돌이 나면 양쪽 엔티티를 합친 뒤 `./gradlew generateOracleSchema` 로 다시 만든다.

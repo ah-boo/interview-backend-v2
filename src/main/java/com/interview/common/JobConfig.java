@@ -8,7 +8,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-/** AI 작업 전용 스레드풀. 오래 남은 작업을 주기적으로 정리하는 일(AiJobRecovery)을 위해 스케줄링도 켠다. */
+/** AI 작업 전용 스레드풀. 주기적으로 도는 일(리포트 · 메일 · 질문 만들기 · 멈춘 추출 정리 · 시즌 자동 마감 등의 @Scheduled)을 위해 스케줄링도 켠다. */
 @Configuration
 @EnableAsync
 @EnableScheduling

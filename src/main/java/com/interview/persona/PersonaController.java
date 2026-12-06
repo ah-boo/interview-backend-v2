@@ -21,7 +21,7 @@ import com.interview.common.web.ListResponse;
 
 import lombok.RequiredArgsConstructor;
 
-/** API 명세 2.12 면접 페르소나. 면접에 고르기(PUT /interviews/{id}/persona)는 interview.InterviewController 에 있다. */
+/** API 명세 2.12 면접 페르소나. 면접마다 고르는 경로는 없앴다(2026-12-06. 면접위원이 질문을 다시 만들 때 고른다). */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor

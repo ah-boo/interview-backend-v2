@@ -161,6 +161,15 @@ class ExpAttachments {
         return map(repository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(applicantId));
     }
 
+    /** 그 지원자들의 첨부파일만: "지원자 ID:순번" → 줄. 목록의 한 쪽을 만들 때 쓴다. */
+    Map<String, ExpAttachment> of(java.util.Collection<String> applicantIds) {
+        List<ExpAttachment> list = new ArrayList<ExpAttachment>();
+        for (List<String> chunk : com.interview.common.Chunks.of(applicantIds)) {
+            list.addAll(repository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(chunk));
+        }
+        return map(list);
+    }
+
     private static Map<String, ExpAttachment> map(List<ExpAttachment> list) {
         Map<String, ExpAttachment> map = new HashMap<String, ExpAttachment>();
         for (ExpAttachment a : list) {
@@ -420,11 +429,10 @@ class ExpAttachments {
                 continue;
             }
             String raw = a.getStatus();
-            String status = ExpAttachment.WAITING.equals(raw) ? ExpAttachment.RUNNING
-                    : ExpAttachment.DOWNLOAD_FAILED.equals(raw) ? ExpAttachment.FAILED : raw;
+            String status = shownStatus(raw);
             boolean done = ExpAttachment.OK.equals(status) || ExpAttachment.LOW.equals(status);
             String text = done && a.getText() != null ? a.getText() : "";
-            boolean issue = ExpAttachment.LOW.equals(status) || ExpAttachment.FAILED.equals(status);
+            boolean issue = issueOf(status);
             int again = a.getRound().intValue() - 1;
             ObjectNode f = out.addObject();
             f.put("attachmentId", a.getId());
@@ -433,7 +441,7 @@ class ExpAttachments {
             f.put("fileName", a.getFileName());
             f.put("fileSize", a.getFileSize() == null ? 0L : a.getFileSize().longValue());
             f.put("kind", a.getFileKind());
-            f.put("method", a.getMethod() != null ? a.getMethod() : "IMAGE".equals(a.getFileKind()) ? "OCR" : "TEXT");
+            f.put("method", methodOf(a.getMethod(), a.getFileKind()));
             f.put("status", status);
             f.put("extractionStatus", raw);
             f.put("reason", issue && a.getFailureReason() != null ? a.getFailureReason() : "");
@@ -443,6 +451,45 @@ class ExpAttachments {
             f.put("round", again);
             f.put("reextractedBy", again > 0 ? store.nameOf(a.getUpdatedBy()) : "");
             f.put("extractedAt", ExpViews.iso(a.isBusy() ? null : a.getExtractedAt()));
+            f.put("locked", locked);
+            f.put("issue", issue);
+        }
+        return out;
+    }
+
+    /** 화면이 쓰는 네 가지 상태: 받기 전은 RUNNING, 받기 실패는 FAILED 로 보인다. */
+    static String shownStatus(String raw) {
+        return ExpAttachment.WAITING.equals(raw) ? ExpAttachment.RUNNING : ExpAttachment.DOWNLOAD_FAILED.equals(raw) ? ExpAttachment.FAILED : raw;
+    }
+
+    /** 글자 적음 · 실패인가(화면의 상태로). */
+    static boolean issueOf(String status) {
+        return ExpAttachment.LOW.equals(status) || ExpAttachment.FAILED.equals(status);
+    }
+
+    /** 추출 방법(아직 추출하지 않았으면 파일 종류로 짐작한다). */
+    static String methodOf(String method, String fileKind) {
+        return method != null ? method : "IMAGE".equals(fileKind) ? "OCR" : "TEXT";
+    }
+
+    /**
+     * 지원자 한 명의 첨부파일의 상태만 든 줄들(순번 순으로 받는다. 2026-12-06): {@link #filesOf} 의 줄에서 요약({@link #brief})과 목록의 건수가 읽는 칸
+     * (method · status · reason · check · locked · issue)만 있다. 뽑은 글을 읽지 않고 전체 지원자의 건수를 셀 때 쓴다.
+     * locked: 그 지원자의 면접일이 지났는가.
+     */
+    static ArrayNode stateFiles(boolean locked, List<ExpApplicantStateRow> rows) {
+        ArrayNode out = Json.array();
+        if (rows == null) {
+            return out;
+        }
+        for (ExpApplicantStateRow a : rows) {
+            String status = shownStatus(a.getExtractionStatus());
+            boolean issue = issueOf(status);
+            ObjectNode f = out.addObject();
+            f.put("method", methodOf(a.getExtractionMethod(), a.getFileKind()));
+            f.put("status", status);
+            f.put("reason", issue && a.getFailureReason() != null ? a.getFailureReason() : "");
+            f.put("check", issue && !locked);
             f.put("locked", locked);
             f.put("issue", issue);
         }

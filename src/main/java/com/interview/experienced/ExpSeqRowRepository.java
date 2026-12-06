@@ -11,4 +11,7 @@ public interface ExpSeqRowRepository<T extends ExpApplicantSeqRow> extends JpaRe
 
     /** 지우지 않은 줄, 지원자ID · 순번 순. */
     List<T> findByDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc();
+
+    /** 그 지원자들의 줄만(지우지 않은 것), 지원자ID · 순번 순. 한 번에 넘기는 수는 Chunks.of 로 나눈다. */
+    List<T> findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(java.util.Collection<String> applicantNumbers);
 }

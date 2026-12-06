@@ -39,6 +39,7 @@ public class ExperiencedApplicantService {
     private final ExpQuestions questions;
     private final ExperiencedProperties props;
     private final ExpAttachments attachments;
+    private final ExpApplicantList applicantList;
 
     /**
      * 지원자 목록. q(이름 · 지원자 ID), applicantType(경력유형 코드), questionState=CHECK(질문에 확인이 필요한 지원자만),
@@ -48,6 +49,15 @@ public class ExperiencedApplicantService {
      */
     @Transactional(readOnly = true)
     public ObjectNode list(String q, String applicantType, String questionState, String needsCheck, Integer page, Integer size) {
+        return applicantList.list(q, applicantType, questionState, needsCheck, page, size);
+    }
+
+    /**
+     * 옛 구현: 채용 전체(지원자 정보 · 첨부파일의 뽑은 글 · 사전 리포트까지)를 통째로 읽어 만든다. 새 구현({@link ExpApplicantList})과
+     * 응답을 견주려고 남겨 둔다(ExpApplicantListParityTest. 견주기가 끝나면 지운다 — 계획 9단계).
+     */
+    @Transactional(readOnly = true)
+    public ObjectNode listBySnapshot(String q, String applicantType, String questionState, String needsCheck, Integer page, Integer size) {
         ExpStore.Snapshot data = store.snapshot();
         ExpQuestions.Ctx ctx = questions.context(data);
         Map<String, ExpAttachment> records = attachments.all();

@@ -275,10 +275,46 @@ class ExpInterviewSchedules {
      */
     List<ObjectNode> rows() {
         List<ExpInterviewSchedule> schedules = scheduleRepository.findByDeletedFalseOrderByScheduleNumberAsc();
+        return rows(schedules, schedules.isEmpty() ? new ArrayList<ExpInterviewScheduleInterviewer>()
+                : interviewerRepository.findByDeletedFalseOrderByInterviewIdAscEmployeeNumberAsc());
+    }
+
+    /** 그 지원자들의 면접 일정의 줄만({@link #rows()} 와 같은 모양 · 같은 순서). 목록의 한 쪽처럼 몇 명만 볼 때 쓴다. */
+    List<ObjectNode> rows(java.util.Collection<String> applicantIds) {
+        List<ExpInterviewSchedule> schedules = new ArrayList<ExpInterviewSchedule>();
+        for (List<String> chunk : com.interview.common.Chunks.of(applicantIds)) {
+            schedules.addAll(scheduleRepository.findByApplicantNumberInAndDeletedFalse(chunk));
+        }
+        Collections.sort(schedules, new Comparator<ExpInterviewSchedule>() {
+            @Override
+            public int compare(ExpInterviewSchedule x, ExpInterviewSchedule y) {
+                return x.getScheduleNumber().compareTo(y.getScheduleNumber());
+            }
+        });
+        List<String> keys = new ArrayList<String>();
+        for (ExpInterviewSchedule e : schedules) {
+            keys.add(e.getInterviewId());
+        }
+        List<ExpInterviewScheduleInterviewer> members = new ArrayList<ExpInterviewScheduleInterviewer>();
+        for (List<String> chunk : com.interview.common.Chunks.of(keys)) {
+            members.addAll(interviewerRepository.findByInterviewIdInAndDeletedFalse(chunk));
+        }
+        Collections.sort(members, new Comparator<ExpInterviewScheduleInterviewer>() {
+            @Override
+            public int compare(ExpInterviewScheduleInterviewer x, ExpInterviewScheduleInterviewer y) {
+                int c = x.getInterviewId().compareTo(y.getInterviewId());
+                return c != 0 ? c : x.getEmployeeNumber().compareTo(y.getEmployeeNumber());
+            }
+        });
+        return rows(schedules, members);
+    }
+
+    /** schedules: 일정 번호 순. interviewers: 면접 키 · 사번 순. */
+    private List<ObjectNode> rows(List<ExpInterviewSchedule> schedules, List<ExpInterviewScheduleInterviewer> interviewers) {
         Map<String, List<ExpInterviewScheduleInterviewer>> members = new HashMap<String, List<ExpInterviewScheduleInterviewer>>();
         Set<String> numbers = new HashSet<String>();
         if (!schedules.isEmpty()) {
-            for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByDeletedFalseOrderByInterviewIdAscEmployeeNumberAsc()) {
+            for (ExpInterviewScheduleInterviewer m : interviewers) {
                 List<ExpInterviewScheduleInterviewer> list = members.get(m.getInterviewId());
                 if (list == null) {
                     list = new ArrayList<ExpInterviewScheduleInterviewer>();

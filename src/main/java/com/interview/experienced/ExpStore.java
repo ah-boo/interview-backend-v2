@@ -2,12 +2,14 @@ package com.interview.experienced;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.springframework.stereotype.Component;
 
@@ -15,6 +17,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AuditedRow;
+import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.user.PersonDirectory;
@@ -45,9 +48,28 @@ class ExpStore {
     private final ExpInterviewSchedules schedules;
     private final ExperiencedProperties props;
     private final PersonDirectory people;
+    private final ExperiencedApplicantQueryMapper applicantQueryMapper;
 
+    /** 채용 전체를 읽는다. */
     Snapshot snapshot() {
-        return new Snapshot();
+        return new Snapshot(null, false);
+    }
+
+    /**
+     * 그 지원자들의 줄만 읽는다(목록의 한 쪽처럼 몇 명만 볼 때. 2026-12-06). 다른 지원자의 줄은 없는 것으로 보인다.
+     * 줄의 모양과 순서, 숨기기 · 마감 규칙은 전체를 읽을 때와 같다.
+     */
+    Snapshot snapshot(Collection<String> applicantIds) {
+        return new Snapshot(new ArrayList<String>(new TreeSet<String>(applicantIds)), false);
+    }
+
+    /**
+     * 전체 지원자의 상태를 가르는 데 필요한 좁은 줄만 읽는다(2026-12-06. 조회 매퍼 ExperiencedApplicantQueryMapper).
+     * 지원자 줄에는 applicant_id · name · applicant_type 만, 면접 일정 줄에는 interview_id · interview_key · applicant_id · interview_type ·
+     * interview_date · match_status · agent_id 만 있다. 다른 종류의 줄은 읽을 수 없다(읽으면 오류). 숨기는 지원자의 줄은 SQL 에서 이미 빠진다.
+     */
+    Snapshot stateSnapshot() {
+        return new Snapshot(null, true);
     }
 
     /** 불러온 적이 있는가(성공한 불러오기가 있거나 지원자가 있다). */
@@ -250,6 +272,15 @@ class ExpStore {
         private final Map<String, Map<String, List<ObjectNode>>> byApplicant = new HashMap<String, Map<String, List<ObjectNode>>>();
         private Map<String, String> lastDates;
         final String today = Times.today().toString();
+        /** 읽을 지원자(지원자 ID 순). null 이면 전부. */
+        private final List<String> scope;
+        /** 상태를 가르는 좁은 줄만 읽는가. */
+        private final boolean statesOnly;
+
+        Snapshot(List<String> scope, boolean statesOnly) {
+            this.scope = scope;
+            this.statesOnly = statesOnly;
+        }
 
         /** 받지만 저장하지 않는 블라인드 항목의 이름. */
         List<String> blinded() {
@@ -318,6 +349,12 @@ class ExpStore {
 
         /** 새 표에서 읽은 줄: 지우지 않은 것, 지원자ID · 순번 순. */
         private List<ObjectNode> stored(String kind) {
+            if (statesOnly) {
+                return states(kind);
+            }
+            if (scope != null) {
+                return scoped(kind);
+            }
             List<ObjectNode> list = new ArrayList<ObjectNode>();
             if (ExpKinds.APPLICANT.equals(kind)) {
                 for (ExpApplicant a : applicantRepository.findByDeletedFalseOrderByApplicantNumberAsc()) {
@@ -346,13 +383,7 @@ class ExpStore {
             } else if (ExpKinds.ATTACHMENT.equals(kind)) {
                 // 첨부파일 목록의 줄(원본 정보). 받기 · 추출의 상태와 뽑은 글은 ExpAttachments 가 준다
                 for (ExpAttachment e : attachmentRepository.findByDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc()) {
-                    ObjectNode r = Json.object();
-                    r.put("applicant_id", e.getApplicantNumber());
-                    r.put("seq", e.getSequenceNumber().intValue());
-                    r.put("doc_type", e.getDocumentType());
-                    r.put("file_name", e.getFileName());
-                    r.put("file_size", e.getFileSize());
-                    list.add(r);
+                    list.add(attachmentRow(e));
                 }
             } else if (ExpKinds.INTERVIEW.equals(kind)) {
                 list.addAll(schedules.rows());
@@ -360,6 +391,91 @@ class ExpStore {
                 for (ExpApplicantMotivation e : motivationRepository.findByDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc()) {
                     list.add(ExpRows.row(e));
                 }
+            }
+            return list;
+        }
+
+        private ObjectNode attachmentRow(ExpAttachment e) {
+            ObjectNode r = Json.object();
+            r.put("applicant_id", e.getApplicantNumber());
+            r.put("seq", e.getSequenceNumber().intValue());
+            r.put("doc_type", e.getDocumentType());
+            r.put("file_name", e.getFileName());
+            r.put("file_size", e.getFileSize());
+            return r;
+        }
+
+        /** 그 지원자들의 줄만: {@link #stored} 와 같은 모양 · 같은 순서(지원자ID · 순번 순. scope 가 지원자ID 순이라 나눠 읽어도 순서가 같다). */
+        private List<ObjectNode> scoped(String kind) {
+            List<ObjectNode> list = new ArrayList<ObjectNode>();
+            if (ExpKinds.INTERVIEW.equals(kind)) {
+                list.addAll(schedules.rows(scope));
+                return list;
+            }
+            for (List<String> ids : Chunks.of(scope)) {
+                if (ExpKinds.APPLICANT.equals(kind)) {
+                    for (ExpApplicant a : applicantRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAsc(ids)) {
+                        list.add(ExpRows.row(a));
+                    }
+                } else if (ExpKinds.EDUCATION.equals(kind)) {
+                    for (ExpApplicantEducation e : educationRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(ids)) {
+                        list.add(ExpRows.row(e));
+                    }
+                } else if (ExpKinds.WORK.equals(kind)) {
+                    for (ExpApplicantWorkCareer e : workRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(ids)) {
+                        list.add(ExpRows.row(e));
+                    }
+                } else if (ExpKinds.RESEARCH.equals(kind)) {
+                    for (ExpApplicantResearchCareer e : researchRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(ids)) {
+                        list.add(ExpRows.row(e));
+                    }
+                } else if (ExpKinds.CERT.equals(kind)) {
+                    for (ExpApplicantCertificate e : certificateRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(ids)) {
+                        list.add(ExpRows.row(e));
+                    }
+                } else if (ExpKinds.ACTIVITY.equals(kind)) {
+                    for (ExpApplicantActivity e : activityRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(ids)) {
+                        list.add(ExpRows.row(e));
+                    }
+                } else if (ExpKinds.ATTACHMENT.equals(kind)) {
+                    for (ExpAttachment e : attachmentRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(ids)) {
+                        list.add(attachmentRow(e));
+                    }
+                } else if (ExpKinds.MOTIVATION.equals(kind)) {
+                    for (ExpApplicantMotivation e : motivationRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(ids)) {
+                        list.add(ExpRows.row(e));
+                    }
+                }
+            }
+            return list;
+        }
+
+        /** 상태를 가르는 좁은 줄(조회 매퍼). 지원자와 면접 일정만 있다. */
+        private List<ObjectNode> states(String kind) {
+            LocalDateTime hideBefore = Times.today().minusDays(props.getHideDays()).atStartOfDay();
+            List<ObjectNode> list = new ArrayList<ObjectNode>();
+            if (ExpKinds.APPLICANT.equals(kind)) {
+                for (ExpApplicantStateRow a : applicantQueryMapper.findApplicants(hideBefore)) {
+                    ObjectNode r = Json.object();
+                    r.put("applicant_id", a.getApplicantNumber());
+                    r.put("name", a.getName());
+                    r.put("applicant_type", a.getApplicantType());
+                    list.add(r);
+                }
+            } else if (ExpKinds.INTERVIEW.equals(kind)) {
+                for (ExpApplicantStateRow e : applicantQueryMapper.findSchedules(hideBefore)) {
+                    ObjectNode r = Json.object();
+                    r.put("interview_id", e.getScheduleNumber());
+                    r.put("interview_key", e.getInterviewId());
+                    r.put("applicant_id", e.getApplicantNumber());
+                    r.put("interview_type", e.getInterviewKindCode());
+                    r.put("interview_date", e.getStartAt().toLocalDate().toString());
+                    r.put("match_status", e.getMatchStatus());
+                    r.put("agent_id", e.getAgentId());
+                    list.add(r);
+                }
+            } else {
+                throw new IllegalStateException("좁은 줄로는 지원자와 면접 일정만 읽을 수 있습니다: " + kind);
             }
             return list;
         }

@@ -90,6 +90,11 @@ class ExpQuestions {
         final String today = Times.today().toString();
         /** 읽어 둔 지원자(지원자 ID). null 이면 전부. */
         private final Set<String> scope;
+        /**
+         * 상태만 가르는가(목록이 전체 지원자의 건수를 셀 때). 그러면 사전 리포트와 첨부파일은 읽지 않는다:
+         * 묶음의 status · locked · count · needsCheck 는 맞지만 missing · changed(리포트가 못 쓴 · 바뀐 첨부파일)는 비어 있으니 brief 를 만들지 않는다.
+         */
+        private final boolean statesOnly;
 
         /**
          * applicantIds: 읽을 지원자. null 이면 채용 전체(목록 · 일정 · 가져오기 · 한꺼번에 만들기),
@@ -97,6 +102,11 @@ class ExpQuestions {
          * interviewKeys: 그 지원자의 면접이 아니어도 함께 읽을 면접의 키(면접 하나를 볼 때 그 면접).
          */
         Ctx(ExpStore.Snapshot data, Collection<String> applicantIds, Collection<String> interviewKeys) {
+            this(data, applicantIds, interviewKeys, false);
+        }
+
+        Ctx(ExpStore.Snapshot data, Collection<String> applicantIds, Collection<String> interviewKeys, boolean statesOnly) {
+            this.statesOnly = statesOnly;
             this.data = data;
             this.scope = applicantIds == null ? null : new HashSet<String>(applicantIds);
             Set<String> keys = new HashSet<String>(interviewKeys);
@@ -132,10 +142,14 @@ class ExpQuestions {
                             allSets.add(set);
                         }
                     }
-                    allReports.addAll(reportRepository.findByApplicantNumberInAndDeletedFalse(chunk));
+                    if (!statesOnly) {
+                        allReports.addAll(reportRepository.findByApplicantNumberInAndDeletedFalse(chunk));
+                    }
                 }
-                for (String id : scope) {
-                    allFiles.addAll(attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(id));
+                if (!statesOnly) {
+                    for (String id : scope) {
+                        allFiles.addAll(attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(id));
+                    }
                 }
             }
             List<String> currentIds = new ArrayList<String>();
@@ -560,6 +574,14 @@ class ExpQuestions {
     /** 그 지원자들의 것만 읽는다(지원자 한 명의 팝업 · 다시 만들기). 다른 지원자의 setsOf 는 부를 수 없다. */
     Ctx context(ExpStore.Snapshot data, Collection<String> applicantIds) {
         return new Ctx(data, applicantIds, Collections.<String>emptyList());
+    }
+
+    /**
+     * 그 지원자들의 상태만 가른다(목록이 전체 지원자의 건수를 셀 때. 2026-12-06). 사전 리포트와 첨부파일을 읽지 않아 가볍다.
+     * setsOf 로 얻은 묶음에서 status · locked · needsCheck · inFlight 만 쓴다(brief 는 만들지 않는다).
+     */
+    Ctx stateContext(ExpStore.Snapshot data, Collection<String> applicantIds) {
+        return new Ctx(data, applicantIds, Collections.<String>emptyList(), true);
     }
 
     /** 그 지원자들의 것과 그 면접들만 읽는다(면접 하나를 볼 때. 면접 키). */

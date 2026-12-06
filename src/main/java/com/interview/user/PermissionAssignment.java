@@ -8,6 +8,7 @@ import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
 import javax.persistence.Index;
 import javax.persistence.Table;
+import javax.persistence.UniqueConstraint;
 
 import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.Parameter;
@@ -22,11 +23,14 @@ import lombok.Setter;
 /**
  * 권한 연결: 사람 한 명 또는 부서 하나에 권한 하나를 준 것. 새 DB 구상의 표 `permission_assignment`(`docs/db-v2/20261204/system-db.md` 3.2절. 2026-12-05).
  * 사번과 부서 코드 가운데 하나만 채운다. 부서로는 관리자가 준 것(MANUAL)만 있다. 면접위원 권한은 일정으로만 생긴다(NEW_GRAD_SCHEDULE · EXPERIENCED_SCHEDULE).
- * 만료 · 거두기는 줄을 실제로 지운다(2절 4번). 같은 (권한, 사람 또는 부서, 받은 곳)은 하나뿐이다(서버가 지킨다).
- * 지금은 부서에 준 관리자 권한만 이 표에 둔다(2026-12-06. {@link DepartmentAdmins}). 개인의 권한 주기 · 확인은 아직 앞 판의 사용자 표로 한다.
+ * 만료 · 거두기는 줄을 실제로 지운다(2절 4번). 2026-12-06 부터 개인 · 부서의 역할과 면접위원 권한의 원본이다({@link PermissionService}).
+ * 같은 (권한, 사람 또는 부서, 받은 곳)은 하나뿐이다: 유니크 제약 permission_assignment_target_unique(설계 system-db.sql 의 같은 이름 인덱스.
+ * 설계는 NVL 함수 인덱스지만, 사번과 부서 코드 가운데 하나는 늘 비어 있어 Oracle 의 여러 칸 유니크 제약(빈 칸이 섞여도 채운 칸이 같으면 겹침)과 같다).
+ * 동시에 같은 줄을 넣으면 한쪽이 제약에 걸린다: 면접위원 줄은 {@link GrantService#sync()} 가 다시 맞추고, 관리자가 주는 줄은 409 CONFLICT 다.
  */
 @Entity
-@Table(name = "permission_assignment", indexes = {
+@Table(name = "permission_assignment", uniqueConstraints = @UniqueConstraint(name = "permission_assignment_target_unique", columnNames = {
+        "permission_code", "employee_number", "department_code", "grant_source" }), indexes = {
         @Index(name = "permission_assignment_permission_code_index", columnList = "permission_code"),
         @Index(name = "permission_assignment_employee_number_index", columnList = "employee_number"),
         @Index(name = "permission_assignment_department_code_index", columnList = "department_code") })

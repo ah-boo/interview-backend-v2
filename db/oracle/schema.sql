@@ -1142,6 +1142,9 @@ create index new_grad_recruitment_status_closed_at_index on new_grad_recruitment
 create index permission_assignment_permission_code_index on permission_assignment (permission_code);
 create index permission_assignment_employee_number_index on permission_assignment (employee_number);
 create index permission_assignment_department_code_index on permission_assignment (department_code);
+
+    alter table permission_assignment 
+       add constraint permission_assignment_target_unique unique (permission_code, employee_number, department_code, grant_source);
 create index question_bank_agent_id_index on question_bank (agent_id);
 create index question_type_agent_id_priority_order_index on question_type (agent_id, priority_order);
 create index report_item_agent_id_sort_order_index on report_item (agent_id, sort_order);

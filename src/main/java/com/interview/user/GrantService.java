@@ -5,9 +5,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.interview.agentconfig.AuditedRow;
 import com.interview.agentconfig.Track;
@@ -31,6 +33,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class GrantService {
 
+    private static final Logger log = LoggerFactory.getLogger(GrantService.class);
+
+    /** 동시에 같은 줄을 넣어 유니크 제약에 걸렸을 때 다시 맞추는 횟수(처음 한 번을 뺀 수) */
+    private static final int SYNC_RETRIES = 2;
+
     private final List<GrantSource> sources;
     private final GrantProperties props;
     private final DepartmentAdmins departmentAdmins;
@@ -53,8 +60,10 @@ public class GrantService {
     /**
      * 지금 면접을 맡고 있는 사람의 면접위원 줄을 다시 맞춘다(구분별 마지막 면접일 → 끝).
      * 근거에 없는 사람(면접에서 모두 빠진 사람)의 줄은 그대로 둔다.
+     * 같은 사람이 동시에 로그인하면 둘 다 "줄이 없다"고 보고 넣으려 한다. 늦은 쪽은 유니크 제약
+     * permission_assignment_target_unique 에 걸려 되돌려지고, 여기서 다시 맞춘다(그때는 줄이 있어 끝만 고친다).
+     * 그래서 이 메서드는 트랜잭션을 열지 않는다: 줄 맞추기({@link PermissionService#syncInterviewers})가 한 번마다 자기 트랜잭션이다.
      */
-    @Transactional
     public void sync() {
         Map<String, LocalDate[]> found = new HashMap<String, LocalDate[]>(); // 사번 → [신입 마지막 날, 경력 마지막 날]
         for (GrantSource source : sources) {
@@ -71,7 +80,17 @@ public class GrantService {
                 dates[at] = GrantDto.later(dates[at], row.getLastDate());
             }
         }
-        permissions.syncInterviewers(found);
+        for (int attempt = 0;; attempt++) {
+            try {
+                permissions.syncInterviewers(found);
+                return;
+            } catch (DataIntegrityViolationException e) {
+                if (attempt >= SYNC_RETRIES) {
+                    throw e;
+                }
+                log.info("면접위원 권한 줄을 다른 요청이 먼저 넣었습니다. 다시 맞춥니다({}번째).", Integer.valueOf(attempt + 1));
+            }
+        }
     }
 
     /** 지금 쓸 수 있는 면접위원 줄로 본 권한(역할과 상관없이). 줄이 없으면 NONE. */

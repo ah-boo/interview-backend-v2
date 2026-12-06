@@ -266,7 +266,8 @@ public class CodeService {
 
     /**
      * 기본 코드 그룹(새 DB 구상의 시드. {@link CodeDefaults}) 가운데 없는 것을 그 코드와 함께 넣는다. 하나라도 넣었거나 채웠으면 true.
-     * 이미 있는 그룹은 건드리지 않는다. 다만 배지 색은 2026-12-06 에 시드에 생겼으므로, 앞 판의 시드로 들어가 아무도 고치지 않은 코드
+     * 이미 있는 그룹에는 시드에 새로 생긴 코드(그 그룹에 줄이 없는 코드)만 끝에 더한다(2026-12-07). 있는 코드는 건드리지 않고,
+     * 지움 표시한 그룹 · 지움 표시한 코드(줄이 남아 있다)는 되살리지 않는다. 이름이 같은 코드가 이미 있으면 더하지 않는다. 배지 색은 2026-12-06 에 시드에 생겼으므로, 앞 판의 시드로 들어가 아무도 고치지 않은 코드
      * (수정아이디 SYSTEM)의 빈 배지 색은 시드의 값으로 채운다. 사람이 고친 코드는 그대로 둔다(일부러 점을 없앤 것일 수 있다).
      */
     @Transactional
@@ -277,6 +278,9 @@ public class CodeService {
                 insert(seed.group, seed.codes);
                 changed = true;
                 continue;
+            }
+            if (liveGroup(seed.group.getGroupCode()) && addMissingCodes(seed)) {
+                changed = true;
             }
             Map<String, String> tones = new HashMap<String, String>();
             for (CommonCode c : seed.codes) {
@@ -296,6 +300,31 @@ public class CodeService {
             }
         }
         return changed;
+    }
+
+    /** 시드의 코드 가운데 그 그룹에 줄이 없는 것을 끝 순서로 넣는다. 하나라도 넣었으면 true. */
+    private boolean addMissingCodes(CodeDefaults.Seed seed) {
+        java.util.Set<String> codes = new java.util.HashSet<String>();
+        java.util.Set<String> names = new java.util.HashSet<String>();
+        int last = 0;
+        for (CommonCode c : codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(seed.group.getGroupCode())) {
+            codes.add(c.getCode());
+            if (!c.isDeleted()) {
+                names.add(c.getName());
+            }
+            last = Math.max(last, c.getSortOrder());
+        }
+        boolean added = false;
+        for (CommonCode c : seed.codes) {
+            if (codes.contains(c.getCode()) || names.contains(c.getName())) {
+                continue;
+            }
+            c.setSortOrder(++last);
+            codeRepository.save(c);
+            names.add(c.getName());
+            added = true;
+        }
+        return added;
     }
 
     /**

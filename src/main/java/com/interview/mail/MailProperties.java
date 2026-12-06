@@ -32,7 +32,7 @@ public class MailProperties {
     private boolean pollEnabled = true;
 
     /** "보내는 중"으로 이 시간(초)보다 오래 남은 메일은 서버가 중간에 멈춘 것으로 보고 다시 보낸다. */
-    private int stuckSeconds = 600;
+    private int stuckSeconds = 1800;
 
     public boolean isEnabled() {
         return mode != null && !mode.trim().isEmpty() && !OFF.equalsIgnoreCase(mode.trim());

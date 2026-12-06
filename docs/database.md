@@ -70,6 +70,10 @@
 - 경력의 숨기기 · 잠금이 보는 "마지막 면접일"은 맞춰진 일정(`match_status` = `MATCHED`)만으로 센다(2026-12-07. 새 구상 `experienced-db.md` 2절 4번). 겹친 일정 · 없는 면접 종류의 일정만 있는 지원자는 숨기지 않는다. 같은 규칙이 매퍼 셋(`ExperiencedScheduleQueryMapper` · `ExperiencedApplicantQueryMapper` · `ExperiencedMyQueryMapper`)과 `ExpStore.Snapshot` 에 있어 함께 고친다.
 - 경력 일정 화면의 면접 종류는 일정 줄의 `agent_id`(불러올 때 맞춰 저장한 것)로 찾는다(2026-12-07). 면접 방 · 질문이 그 값을 쓰므로 화면도 같은 것을 보인다. `agent_id` 가 빈 줄(맞추지 못한 일정)만 유형 + 면접 종류 코드로 찾는다.
 - 면접위원의 "처음 질문으로"는 다시 만든 질문 묶음을 지우지 않고 지난 줄(`is_current` = N)로 둔다(2026-12-07. 신입 · 경력. 새 구상 `new-grad-generation-db.md` 2절 6번). 질문 줄도 그대로다. 신입은 그 묶음의 질문에 한 물었음 표시만 지운다. 그래서 다시 만든 횟수는 이어서 세고, 지난 묶음이 쓴 에이전트 · 페르소나는 쓰인 것으로 남는다.
+- 시퀀스 넷의 설정(1 ~ 99,999,999, 순환, 캐시 20. 새 구상 `sequences.md`)은 `schema.sql` 이 아니라 `design-constraints.sql` 의 첫 묶음(`ALTER SEQUENCE` 네 줄)이 넣는다(2026-12-07). `schema.sql` 은 Hibernate 가 `start with 1 increment by 1` 로만 만들기 때문이다. 서버도 번호를 8자리로 맞추므로(`DatedIdGenerator`) 이 문장을 돌리기 전에도 ID 는 깨지지 않는다.
+- `permission_assignment` 의 `permission_code` 인덱스는 뺐다(2026-12-07. 설계에 없다. 유니크 제약이 같은 칸으로 시작한다). 앞 판의 `schema.sql` 로 만든 스키마에서는 `db/oracle/changes/20261207_drop_permission_code_index.sql` 을 한 번 돌린다.
+- 처음 코드(`CodeDefaults`)에 새 코드가 생기면, 이미 있는 그룹에도 서버가 뜰 때 그 코드만 끝 순서로 더한다(2026-12-07). 있는 코드는 건드리지 않고, 지움 표시한 그룹 · 코드는 되살리지 않는다.
+- 마감한 신입 채용 시즌을 목록에서 숨기는 30일은 마감일(`closed_at`)이 아니라 마감한 때(마감으로 바꾼 줄의 `updated_at`)부터 센다(2026-12-07. 새 구상 `new-grad-db.md` 3.1).
 - 그 밖의 기준 데이터(`question_bank`)는 local 에서만 시드로 들어간다(`LocalSeedRunner`. 질문 은행은 비어 있을 때 기업경력의 직무 · 인성 면접 에이전트에 견본을 단다).
 - 2026-12-06 전에 만든 local 의 파일 H2(`data/`)에는 걷어낸 `IV_` 표가 남아 있다. 쓰지 않지만 Oracle 과 맞추려면 `data/` 를 지우고 새로 띄운다. dev/prod 에는 **사용자를 넣는 수단이 아직 없다**([open-questions.md](open-questions.md)).
 

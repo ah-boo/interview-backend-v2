@@ -31,7 +31,6 @@ import lombok.Setter;
 @Entity
 @Table(name = "permission_assignment", uniqueConstraints = @UniqueConstraint(name = "permission_assignment_target_unique", columnNames = {
         "permission_code", "employee_number", "department_code", "grant_source" }), indexes = {
-        @Index(name = "permission_assignment_permission_code_index", columnList = "permission_code"),
         @Index(name = "permission_assignment_employee_number_index", columnList = "employee_number"),
         @Index(name = "permission_assignment_department_code_index", columnList = "department_code") })
 @Getter

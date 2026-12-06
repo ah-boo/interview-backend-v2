@@ -102,7 +102,8 @@ class NewGradSeasonTest extends ApiTestSupport {
         JsonNode closed = api(HttpMethod.POST, admin, SEASONS + "/" + id + "/close", null).expect(200).json;
         assertThat(closed.get("status").asText()).isEqualTo("CLOSED");
         assertThat(closed.get("autoClosed").asBoolean()).isFalse();
-        assertThat(closed.get("listUntil").asText()).as("마감한 때 + 30일").isNotEmpty();
+        assertThat(closed.get("listUntil").asText()).as("마감한 때 + 30일(마감일 closedAt 이 아니다)")
+                .isEqualTo(com.interview.common.Times.today().plusDays(30).toString());
         assertThat(api(HttpMethod.POST, admin, SEASONS + "/" + id + "/close", null).expect(409).json.get("code").asText())
                 .isEqualTo("SEASON_ALREADY_CLOSED");
         assertThat(uploadBasic(admin, id, new String[][] { { "SE-0002", "시즌둘", "공채", "", "", "", "", "", "", "", "" } }).expect(409).json

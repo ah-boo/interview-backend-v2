@@ -1139,7 +1139,6 @@ create index new_grad_question_set_base_question_set_id_index on new_grad_questi
 create index new_grad_question_set_persona_id_index on new_grad_question_set (persona_id);
 create index new_grad_question_type_judgment_question_type_id_index on new_grad_question_type_judgment (question_type_id);
 create index new_grad_recruitment_status_closed_at_index on new_grad_recruitment (status, closed_at);
-create index permission_assignment_permission_code_index on permission_assignment (permission_code);
 create index permission_assignment_employee_number_index on permission_assignment (employee_number);
 create index permission_assignment_department_code_index on permission_assignment (department_code);
 

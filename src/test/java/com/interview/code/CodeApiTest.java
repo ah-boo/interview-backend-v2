@@ -329,6 +329,31 @@ class CodeApiTest extends ApiTestSupport {
         }
     }
 
+    /** 이미 있는 그룹에 시드의 코드가 빠져 있으면(시드에 새로 생긴 코드) 서버가 뜰 때 끝 순서로 더한다. 있는 코드는 그대로다(2026-12-07). */
+    @Test
+    void seedCodesMissingFromAnExistingGroupAreAdded() {
+        CommonCodeId id = new CommonCodeId("QUESTION_RESULT", "FALLBACK");
+        CommonCode original = codeRepository.findById(id).get();
+        int count = codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc("QUESTION_RESULT").size();
+        CommonCodeId otherId = new CommonCodeId("QUESTION_RESULT", "FAILED");
+        int otherOrder = codeRepository.findById(otherId).get().getSortOrder();
+        try {
+            codeRepository.deleteById(id);
+            codeRepository.flush();
+            assertThat(codeService.insertDefaultsIfMissing()).isTrue();
+            CommonCode added = codeRepository.findById(id).get();
+            assertThat(added.getName()).isEqualTo(original.getName());
+            assertThat(added.getTone()).isEqualTo(original.getTone());
+            java.util.List<CommonCode> all = codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc("QUESTION_RESULT");
+            assertThat(all).hasSize(count);
+            assertThat(all.get(all.size() - 1).getCode()).as("끝 순서로 들어간다").isEqualTo("FALLBACK");
+            assertThat(codeRepository.findById(otherId).get().getSortOrder()).as("있는 코드는 그대로").isEqualTo(otherOrder);
+            assertThat(codeService.insertDefaultsIfMissing()).as("다 있으면 아무것도 하지 않는다").isFalse();
+        } finally {
+            codeRepository.save(original);
+        }
+    }
+
     private void restore(CommonCodeId id, String tone, String by) {
         CommonCode back = codeRepository.findById(id).get();
         back.setTone(tone);

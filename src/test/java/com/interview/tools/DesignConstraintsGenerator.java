@@ -36,6 +36,10 @@ public final class DesignConstraintsGenerator {
     private static final Pattern CHECK = Pattern.compile("^\\s+CONSTRAINT (\\w+) CHECK (\\(.*\\)),?$");
     private static final Pattern FOREIGN_KEY = Pattern.compile("^ALTER TABLE (\\w+) ADD CONSTRAINT (\\w+) FOREIGN KEY .*;$");
     private static final Pattern INDEX = Pattern.compile("^CREATE (UNIQUE )?INDEX (\\w+) ON (\\w+) (\\(.*\\));$");
+    /** 설계의 시퀀스 설정(sequences.sql). schema.sql 의 시퀀스는 Hibernate 가 "start with 1 increment by 1" 로만 만든다. */
+    static final String SEQUENCES = "sequences.sql";
+    private static final Pattern SEQUENCE = Pattern
+            .compile("^CREATE SEQUENCE (\\w+) START WITH 1 (MINVALUE \\d+ MAXVALUE \\d+) INCREMENT BY 1 (CYCLE CACHE \\d+);$");
     /** schema.sql 의 인덱스 · 유니크 제약 · 기본 키(Oracle 은 이 셋 모두에 인덱스를 만든다). */
     private static final Pattern SCHEMA_INDEX = Pattern.compile("create (?:unique )?index \\w+ on (\\w+) (\\([^;]*\\));");
     private static final Pattern SCHEMA_UNIQUE = Pattern.compile("alter table (\\w+)\\s+add constraint \\w+ unique (\\([^;]*\\));");
@@ -58,6 +62,8 @@ public final class DesignConstraintsGenerator {
         public final List<String> foreignKeys = new ArrayList<String>();
         public final List<String> uniqueIndexes = new ArrayList<String>();
         public final List<String> indexes = new ArrayList<String>();
+        /** schema.sql 이 만든 시퀀스를 설계의 설정(최댓값 · 순환 · 캐시)으로 바꾸는 문장. */
+        public final List<String> sequences = new ArrayList<String>();
         /** 설계의 인덱스 가운데 schema.sql 에 같은 표 · 같은 칸으로 이미 있어(이름만 다르다) 뺀 것. 비어 있어야 한다: 엔티티의 인덱스 이름을 설계 이름으로 맞춘다. */
         public final List<String> sameColumnsUnderAnotherName = new ArrayList<String>();
 
@@ -65,9 +71,10 @@ public final class DesignConstraintsGenerator {
             this.sql = sql;
         }
 
-        /** 모든 문장, 파일에 적힌 순서(CHECK → 유니크 인덱스 → 인덱스 → 외래 키). */
+        /** 모든 문장, 파일에 적힌 순서(시퀀스 → CHECK → 유니크 인덱스 → 인덱스 → 외래 키). */
         public List<String> statements() {
-            List<String> all = new ArrayList<String>(checks);
+            List<String> all = new ArrayList<String>(sequences);
+            all.addAll(checks);
             all.addAll(uniqueIndexes);
             all.addAll(indexes);
             all.addAll(foreignKeys);
@@ -120,6 +127,14 @@ public final class DesignConstraintsGenerator {
                 }
             }
         }
+        // 시퀀스: schema.sql 에 있는 것만, 설계의 설정으로 바꾼다(99,999,999 다음은 1. ID 의 번호가 8자리를 넘지 않게)
+        List<String> sequences = new ArrayList<String>();
+        for (String line : read(new File(projectDir, DESIGN_DIR + "/" + SEQUENCES)).split("\n")) {
+            Matcher sequence = SEQUENCE.matcher(line.trim());
+            if (sequence.matches() && schema.contains("create sequence " + sequence.group(1).toLowerCase(Locale.ROOT) + " ")) {
+                sequences.add("ALTER SEQUENCE " + sequence.group(1) + " " + sequence.group(2) + " " + sequence.group(3) + ";");
+            }
+        }
         StringBuilder sql = new StringBuilder();
         sql.append("-- 새 DB 설계(").append(DESIGN_DIR).append("/*.sql)에는 있고 schema.sql 에는 없는 제약 · 인덱스.\n");
         sql.append("-- 이 파일은 자동 생성된다. 직접 고치지 말고 ./gradlew generateDesignConstraints 를 실행한다.\n");
@@ -127,11 +142,13 @@ public final class DesignConstraintsGenerator {
         sql.append("-- 왜: schema.sql 은 JPA 엔티티에서 나와 CHECK · 외래 키 · 함수 유니크 인덱스(지우지 않은 줄끼리만 겹치지 않음 등)가 없다.\n");
         sql.append("--     이것들이 없으면 같은 줄이 동시에 두 번 들어가는 것 같은 일을 서버 검사만으로 막아야 한다.\n");
         sql.append("-- 확인: 실제 Oracle 에서는 돌려 보지 못했다. H2 로 옮길 수 있는 것은 DesignConstraintsOnH2Test 가 테스트 전체에 걸어 본다.\n\n");
+        section(sql, "시퀀스 설정(최댓값 · 순환 · 캐시)", sequences);
         section(sql, "CHECK 제약", checks);
         section(sql, "유니크 인덱스(함수 인덱스 포함)", uniqueIndexes);
         section(sql, "인덱스", indexes);
         section(sql, "외래 키", foreignKeys);
         Result result = new Result(sql.toString());
+        result.sequences.addAll(sequences);
         result.checks.addAll(checks);
         result.foreignKeys.addAll(foreignKeys);
         result.uniqueIndexes.addAll(uniqueIndexes);

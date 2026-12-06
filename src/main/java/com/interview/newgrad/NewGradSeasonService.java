@@ -157,13 +157,16 @@ public class NewGradSeasonService {
         return out;
     }
 
-    /** 마감한 시즌이 목록에 보이는 마지막 날. 마감하지 않았으면 null. */
+    /**
+     * 마감한 시즌이 목록에 보이는 마지막 날. 마감하지 않았으면 null.
+     * 마감일(closed_at)이 아니라 마감한 때부터 센다(설계 new-grad-db.md 3.1. 2026-12-07): 관리자가 일찍 마감하면 그날부터 30일이다.
+     * 마감한 때는 마감으로 바꾼 줄의 수정일이다(마감한 시즌은 올리기 · 고치기가 막혀 그 뒤로 수정일이 바뀌지 않는다).
+     */
     private static LocalDate listUntil(NewGradRecruitment season) {
         if (!season.isClosed()) {
             return null;
         }
-        LocalDateTime base = season.getClosedAt() != null ? season.getClosedAt() : season.getUpdatedAt();
-        return base.toLocalDate().plusDays(LIST_DAYS_AFTER_CLOSE);
+        return season.getUpdatedAt().toLocalDate().plusDays(LIST_DAYS_AFTER_CLOSE);
     }
 
     static String halfName(String half) {

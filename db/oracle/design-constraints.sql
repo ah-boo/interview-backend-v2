@@ -5,6 +5,12 @@
 --     이것들이 없으면 같은 줄이 동시에 두 번 들어가는 것 같은 일을 서버 검사만으로 막아야 한다.
 -- 확인: 실제 Oracle 에서는 돌려 보지 못했다. H2 로 옮길 수 있는 것은 DesignConstraintsOnH2Test 가 테스트 전체에 걸어 본다.
 
+-- 시퀀스 설정(최댓값 · 순환 · 캐시) 4개
+ALTER SEQUENCE new_grad_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
+ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
+ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
+ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
+
 -- CHECK 제약 213개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));

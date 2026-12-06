@@ -29,8 +29,10 @@ final class NewGradGroups {
         /** 면접 종류 코드(PERSONALITY · JOB). */
         final String kind;
         final String code;
-        /** 조의 내용을 마지막으로 고친 때. */
+        /** 조의 내용을 마지막으로 고친 때. 조 고치기가 동시에 고친 것을 알아차리는 데 쓴다(API 명세 10장. 2026-12-06) */
         final LocalDateTime updatedAt;
+        /** 조를 마지막으로 고친 사람의 사번(서버가 넣었으면 SYSTEM). */
+        final String updatedBy;
         /** YYYY-MM-DD. 없으면 null. */
         final String date;
         final boolean locked;
@@ -39,11 +41,12 @@ final class NewGradGroups {
         /** 면접위원 파일의 줄, 평가위원번호대로. */
         final List<ObjectNode> members;
 
-        Group(String kind, String code, LocalDateTime updatedAt, String date, boolean locked, List<ObjectNode> applicants,
+        Group(String kind, String code, LocalDateTime updatedAt, String updatedBy, String date, boolean locked, List<ObjectNode> applicants,
                 List<ObjectNode> members) {
             this.kind = kind;
             this.code = code;
             this.updatedAt = updatedAt;
+            this.updatedBy = updatedBy;
             this.date = date;
             this.locked = locked;
             this.applicants = applicants;
@@ -59,15 +62,16 @@ final class NewGradGroups {
             return false;
         }
 
-        /** 관리자 화면의 조 한 줄. known: 그 지원자가 지원자 목록(기본사항)에 있는가. */
-        ObjectNode view(Set<String> knownApplicants) {
+        /** 관리자 화면의 조 한 줄. known: 그 지원자가 지원자 목록(기본사항)에 있는가. names: 고친 사람의 이름 찾기. */
+        ObjectNode view(Set<String> knownApplicants, NewGradNames.Lookup names) {
             ObjectNode o = Json.object();
             o.put("interviewType", kind);
             o.put("interviewTypeName", NewGradKinds.kindName(kind));
             o.put("groupCode", code);
             o.put("date", date);
             o.put("locked", locked);
-            o.put("updatedAt", NewGradViews.iso(updatedAt));
+            o.put("updatedAt", NewGradViews.isoExact(updatedAt)); // 조 고치기에 그대로 돌려보내 견주므로 밀리초까지
+            o.put("updatedBy", names.of(updatedBy));
             ArrayNode as = o.putArray("applicants");
             for (ObjectNode r : applicants) {
                 ObjectNode a = as.addObject();
@@ -129,7 +133,7 @@ final class NewGradGroups {
                 }
             }
             String date = row.getInterviewAt() == null ? null : row.getInterviewAt().toLocalDate().toString();
-            groups.add(new Group(kind, code, row.getUpdatedAt(), date, date != null && date.compareTo(today) < 0, a, m));
+            groups.add(new Group(kind, code, row.getUpdatedAt(), row.getUpdatedBy(), date, date != null && date.compareTo(today) < 0, a, m));
         }
         Collections.sort(groups, new Comparator<Group>() {
             @Override

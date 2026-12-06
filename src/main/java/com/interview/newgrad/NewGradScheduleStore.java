@@ -34,7 +34,6 @@ class NewGradScheduleStore {
     private final NewGradRecruitmentRepository seasonRepository;
     private final NewGradProperties props;
 
-    private static final java.time.format.DateTimeFormatter VERSION_TIME = java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS");
 
     /** 읽은 줄(지우지 않은 것). 시즌 하나나 여럿의 것. */
     static final class Data {
@@ -162,21 +161,6 @@ class NewGradScheduleStore {
      */
     void lock(String recruitmentId) {
         seasonRepository.lockById(recruitmentId);
-    }
-
-    /**
-     * 일정의 버전: 일정이 바뀔 때마다 달라지는 글자(그 시즌의 두 면접 종류를 합쳐서). 화면이 읽은 값을 조 고치기에 실어 보내면
-     * 그 사이에 다른 사람이 일정을 고쳤는지 알 수 있다. 조의 수정일 가운데 가장 늦은 것과 줄 수로 만든다. 값의 모양에는 뜻이 없다.
-     */
-    static String version(Data data) {
-        LocalDateTime last = null;
-        for (NewGradInterviewerGroup g : data.groups) {
-            if (last == null || g.getUpdatedAt().isAfter(last)) {
-                last = g.getUpdatedAt();
-            }
-        }
-        String at = last == null ? "0" : last.format(VERSION_TIME);
-        return at + "." + data.groups.size() + "." + data.applicants.size() + "." + data.members.size();
     }
 
     /**

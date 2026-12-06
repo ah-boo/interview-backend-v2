@@ -599,11 +599,12 @@ public class NewGradScheduleService {
         Set<String> unknown = new HashSet<String>();
         int groups = 0;
         int lockedGroups = 0;
+        NewGradNames.Lookup who = names.lookup();
         for (NewGradGroups.Group g : all) {
             if (kind != null && !kind.equals(g.kind)) {
                 continue;
             }
-            items.add(g.view(known));
+            items.add(g.view(known, who));
             groups++;
             if (g.date != null) {
                 days.add(g.date);
@@ -655,7 +656,6 @@ public class NewGradScheduleService {
         summary.put("unassignedApplicants", unassigned.size());
         summary.put("lockedGroups", lockedGroups);
         // 조 고치기에 실어 보내는 값: 그 사이에 다른 사람이 일정을 고쳤으면 저장을 받지 않는다
-        out.put("version", NewGradScheduleStore.version(data.schedule()));
         return out;
     }
 
@@ -821,10 +821,12 @@ public class NewGradScheduleService {
     }
 
     /**
-     * 조 하나(면접 종류 + 조 코드)의 면접위원과 지원자를 통째로 바꾼다. body: { version, interviewers: [{ employeeNo }], applicants: [접수번호](순번대로) }
+     * 조 하나(면접 종류 + 조 코드)의 면접위원과 지원자를 통째로 바꾼다.
+     * body: { updatedAt, sourceUpdatedAt: { 조 코드: 수정일 }, interviewers: [{ employeeNo }], applicants: [접수번호](순번대로) }
      * - 면접일이 지난 조는 고칠 수 없다(오늘의 조는 된다). 지난 조에 있는 지원자를 데려올 수도 없다.
      * - 같은 면접 종류의 다른 조에 있던 지원자를 넣으면 그 조에서 빠지고, 그 조의 순번을 다시 매긴다.
-     * - version(선택): 화면이 일정을 읽을 때 받은 값. 지금의 값과 다르면(그 사이에 다른 사람이 조를 고쳤거나 일정 파일을 올렸다) 409 SCHEDULE_CHANGED.
+     * - updatedAt(선택): 화면이 읽은 그 조의 수정일. 주면 지금 그 조의 수정일과 견주고, 지원자를 데려오는 다른 조마다 sourceUpdatedAt 의 값과도 견준다.
+     *   하나라도 다르면(그 사이에 다른 사람이 고쳤거나 일정 파일을 올렸다) 409 SCHEDULE_CHANGED. 저장하면 이 조와 데려온 조의 수정일이 바뀐다.
      *   시즌을 잠근 뒤에 견주므로, 두 사람이 동시에 저장해도 뒤 사람은 앞 사람이 저장한 뒤의 값과 견주어져 거절된다.
      * - 지원자의 시간(오전 · 오후)은 그 지원자의 값을 그대로 둔다.
      */
@@ -834,10 +836,6 @@ public class NewGradScheduleService {
         String recruitmentId = seasons.writable(seasonId).getId();
         store.schedule().lock(recruitmentId);
         NewGradStore.Snapshot data = store.snapshot(seasons.require(recruitmentId));
-        String seen = body == null ? "" : body.path("version").asText("").trim();
-        if (!seen.isEmpty() && !seen.equals(NewGradScheduleStore.version(data.schedule()))) {
-            throw ApiException.conflict("SCHEDULE_CHANGED", "다른 사람이 먼저 면접 일정을 고쳤습니다. 화면을 새로 읽었으니 내용을 확인한 뒤 다시 고쳐 주세요.");
-        }
         List<NewGradGroups.Group> groups = NewGradGroups.of(data, kind);
         NewGradGroups.Group g = null;
         for (NewGradGroups.Group x : groups) {
@@ -850,6 +848,10 @@ public class NewGradScheduleService {
         }
         if (g.locked) {
             throw ApiException.conflict("SCHEDULE_LOCKED", "면접일이 지난 조는 고칠 수 없습니다.");
+        }
+        boolean checkChanged = body != null && body.has("updatedAt");
+        if (checkChanged && !sameTime(body.get("updatedAt"), g.updatedAt)) {
+            throw scheduleChanged();
         }
         List<String> memberNos = new ArrayList<String>();
         JsonNode ms = body == null ? null : body.get("interviewers");
@@ -896,6 +898,10 @@ public class NewGradScheduleService {
             NewGradGroups.Group from = where.get(no);
             if (from != null && !from.code.equals(code) && from.locked) {
                 throw ApiException.conflict("SCHEDULE_LOCKED", "면접일이 지난 조의 지원자는 옮길 수 없습니다.");
+            }
+            // 지원자를 데려오는 조: 화면이 보낸 그 조의 수정일(sourceUpdatedAt)과 지금이 다르면 받지 않는다
+            if (checkChanged && from != null && !from.code.equals(code) && !sameTime(body.path("sourceUpdatedAt").get(from.code), from.updatedAt)) {
+                throw scheduleChanged();
             }
         }
 
@@ -962,10 +968,21 @@ public class NewGradScheduleService {
         Set<String> known = NewGradGroups.knownApplicants(after);
         for (NewGradGroups.Group x : NewGradGroups.of(after, kind)) {
             if (x.code.equals(code)) {
-                return x.view(known);
+                return x.view(known, names.lookup());
             }
         }
         throw ApiException.notFound("GROUP_NOT_FOUND", "조를 찾을 수 없습니다.");
+    }
+
+    /** 화면이 보낸 수정일(조 응답의 updatedAt 그대로)이 지금의 수정일과 같은가. 보내지 않았거나 null 이면 지금도 없어야 같다. */
+    private static boolean sameTime(JsonNode sent, LocalDateTime now) {
+        String text = sent == null || sent.isNull() ? null : sent.asText("");
+        String current = NewGradViews.isoExact(now);
+        return text == null || text.isEmpty() ? current == null : text.equals(current);
+    }
+
+    private static ApiException scheduleChanged() {
+        return ApiException.conflict("SCHEDULE_CHANGED", "다른 사람이 먼저 고쳤습니다. 다시 읽어 주세요.");
     }
 
     /** YYYY-MM-DD 가 아니면 null. */

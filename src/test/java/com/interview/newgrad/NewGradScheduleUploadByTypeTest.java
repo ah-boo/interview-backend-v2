@@ -119,42 +119,64 @@ class NewGradScheduleUploadByTypeTest extends ApiTestSupport {
         assertThat(applicantsOf(admin, "SB2")).containsExactly("SY-2001");
     }
 
-    /** 조 고치기: 화면이 읽은 버전이 지금과 다르면(그 사이에 다른 사람이 고쳤다) 받지 않는다. 먼저 저장한 사람의 것이 남는다. */
+    /**
+     * 조 고치기: 조마다의 수정일(updatedAt)로 그 사이에 다른 사람이 고쳤는지 본다(API 명세 10장. 2026-12-06 version 을 없앰).
+     * 지원자를 데려오는 조는 sourceUpdatedAt 으로 그 조의 수정일도 본다. 먼저 저장한 사람의 것이 남는다.
+     */
     @Test
-    void savingAGroupWithAnOldVersionIsRejected() throws Exception {
+    void savingAGroupWithAnOldUpdatedAtIsRejected() throws Exception {
         String admin = login("E1001");
         seed(admin);
-        String seen = apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText();
-        assertThat(seen).isNotEmpty();
+        JsonNode read = apiGet(admin, BASE + "/schedule").expect(200).json;
+        assertThat(read.has("version")).as("version 은 없앴다").isFalse();
+        String a1 = group(admin, "SA1").get("updatedAt").asText();
+        String b1 = group(admin, "SB1").get("updatedAt").asText();
+        assertThat(a1).isNotEmpty();
 
-        // 두 사람이 같은 화면(같은 버전)을 보고 있다. 첫 사람이 SA1 의 순번을 바꾼다
-        api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SA1",
-                "{\"version\":\"" + seen + "\",\"interviewers\":[{\"employeeNo\":\"E1002\"}],\"applicants\":[\"SY-1002\",\"SY-1001\"]}").expect(200);
-        String after = apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText();
-        assertThat(after).isNotEqualTo(seen);
+        // 두 사람이 같은 화면을 보고 있다. 첫 사람이 SA1 의 순번을 바꾼다: SA1 의 수정일 · 고친 사람이 바뀐다
+        JsonNode saved = api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SA1",
+                "{\"updatedAt\":\"" + a1 + "\",\"interviewers\":[{\"employeeNo\":\"E1002\"}],\"applicants\":[\"SY-1002\",\"SY-1001\"]}").expect(200).json;
+        String a2 = saved.get("updatedAt").asText();
+        assertThat(a2).isNotEqualTo(a1);
+        assertThat(saved.get("updatedBy").asText()).isEqualTo("김서연");
+        assertThat(group(admin, "SB1").get("updatedAt").asText()).as("다른 조의 수정일은 그대로").isEqualTo(b1);
 
-        // 둘째 사람이 옛 버전으로 SB1 을 고치려 한다: 거절되고 아무것도 바뀌지 않는다
-        JsonNode stale = api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SB1",
-                "{\"version\":\"" + seen + "\",\"interviewers\":[],\"applicants\":[]}").expect(409).json;
+        // 둘째 사람이 옛 수정일로 SA1 을 고치려 한다: 거절되고 아무것도 바뀌지 않는다
+        JsonNode stale = api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SA1",
+                "{\"updatedAt\":\"" + a1 + "\",\"interviewers\":[],\"applicants\":[]}").expect(409).json;
         assertThat(stale.get("code").asText()).isEqualTo("SCHEDULE_CHANGED");
-        assertThat(applicantsOf(admin, "SB1")).containsExactly("SY-2001");
-        assertThat(membersOf(admin, "SB1")).containsExactly("E1003");
+        assertThat(stale.get("message").asText()).isEqualTo("다른 사람이 먼저 고쳤습니다. 다시 읽어 주세요.");
         assertThat(applicantsOf(admin, "SA1")).containsExactly("SY-1002", "SY-1001");
-        assertThat(apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText()).isEqualTo(after);
+        assertThat(membersOf(admin, "SA1")).containsExactly("E1002");
 
-        // 새로 읽은 버전으로는 된다
-        api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SB1",
-                "{\"version\":\"" + after + "\",\"interviewers\":[{\"employeeNo\":\"E1003\"}],\"applicants\":[]}").expect(200);
-        assertThat(applicantsOf(admin, "SB1")).isEmpty();
+        // SB1 은 아무도 고치지 않았으니 둘째 사람이 읽은 수정일로 고칠 수 있다(조마다 따로 본다)
+        String b2 = api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SB1",
+                "{\"updatedAt\":\"" + b1 + "\",\"interviewers\":[{\"employeeNo\":\"E1003\"}],\"applicants\":[\"SY-2001\"]}").expect(200).json.get("updatedAt")
+                .asText();
 
-        // 일정 파일을 올려도 버전이 바뀐다
-        String before = apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText();
+        // SA1 의 지원자를 SB1 로 데려온다: 데려오는 조(SA1)의 수정일이 옛것이면 거절
+        String move = "\"interviewers\":[{\"employeeNo\":\"E1003\"}],\"applicants\":[\"SY-2001\",\"SY-1001\"]";
+        assertThat(api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SB1",
+                "{\"updatedAt\":\"" + b2 + "\",\"sourceUpdatedAt\":{\"SA1\":\"" + a1 + "\"}," + move + "}").expect(409).json.get("code").asText())
+                .isEqualTo("SCHEDULE_CHANGED");
+        assertThat(api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SB1", "{\"updatedAt\":\"" + b2 + "\"," + move + "}").expect(409).json.get("code")
+                .asText()).as("데려오는 조의 수정일을 보내지 않음").isEqualTo("SCHEDULE_CHANGED");
+        assertThat(applicantsOf(admin, "SB1")).containsExactly("SY-2001");
+        // 지금의 수정일이면 된다. 데려온 조의 수정일도 바뀐다
+        api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SB1", "{\"updatedAt\":\"" + b2 + "\",\"sourceUpdatedAt\":{\"SA1\":\"" + a2 + "\"}," + move + "}")
+                .expect(200);
+        assertThat(applicantsOf(admin, "SB1")).containsExactly("SY-2001", "SY-1001");
+        assertThat(applicantsOf(admin, "SA1")).containsExactly("SY-1002");
+        String a3 = group(admin, "SA1").get("updatedAt").asText();
+        assertThat(a3).isNotEqualTo(a2);
+
+        // updatedAt 을 보내지 않으면 견주지 않는다(앞 판의 화면)
+        api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SA1", "{\"interviewers\":[{\"employeeNo\":\"E1002\"}],\"applicants\":[\"SY-1002\"]}").expect(200);
+
+        // 일정 파일을 올려 그 조의 줄이 바뀌면 그 조의 수정일도 바뀐다
+        String before = group(admin, "SA1").get("updatedAt").asText();
         upload(admin, "INTERVIEWER", null, MEMBERS, new String[][] { { "SA1", "1", "E1003", "이하린" } }).expect(200);
-        String changed = apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText();
-        assertThat(changed).isNotEqualTo(before);
-        // 내용이 같은 파일을 다시 올리면 줄이 그대로라 버전도 그대로다
-        upload(admin, "INTERVIEWER", null, MEMBERS, new String[][] { { "SA1", "1", "E1003", "이하린" } }).expect(200);
-        assertThat(apiGet(admin, BASE + "/schedule").expect(200).json.get("version").asText()).isEqualTo(changed);
+        assertThat(group(admin, "SA1").get("updatedAt").asText()).isNotEqualTo(before);
     }
 
     // ---- 도우미 ----
@@ -173,6 +195,16 @@ class NewGradScheduleUploadByTypeTest extends ApiTestSupport {
     private Result upload(String token, String kind, String applicantType, String[] headers, String[][] rows) throws Exception {
         return uploadTo(token, BASE + "/schedule-files" + (applicantType == null ? "" : "?applicantType=" + applicantType), "일정.xlsx",
                 sheet(headers, rows), "kind", kind);
+    }
+
+    /** 일정 응답에서 그 조. 없으면 null. */
+    private JsonNode group(String token, String groupCode) throws Exception {
+        for (JsonNode g : apiGet(token, BASE + "/schedule").expect(200).json.get("items")) {
+            if (groupCode.equals(g.get("groupCode").asText())) {
+                return g;
+            }
+        }
+        return null;
     }
 
     private List<String> applicantsOf(String token, String groupCode) throws Exception {

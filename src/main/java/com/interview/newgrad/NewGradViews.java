@@ -48,4 +48,11 @@ final class NewGradViews {
     static String iso(LocalDateTime at) {
         return at == null ? null : Times.toOffset(at).toString();
     }
+
+    /**
+     * 밀리초까지 남긴 ISO 시각. 조의 수정일처럼 화면이 그대로 돌려보내 견주는 값에 쓴다(iso 는 초에서 잘라 같은 초에 두 번 고친 것을 가리지 못한다).
+     */
+    static String isoExact(LocalDateTime at) {
+        return at == null ? null : at.truncatedTo(java.time.temporal.ChronoUnit.MILLIS).atZone(Times.zone()).toOffsetDateTime().toString();
+    }
 }

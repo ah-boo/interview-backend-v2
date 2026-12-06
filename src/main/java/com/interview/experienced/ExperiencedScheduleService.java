@@ -1,18 +1,12 @@
 package com.interview.experienced;
 
-import static com.interview.experienced.ExpStore.s;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,98 +53,6 @@ public class ExperiencedScheduleService {
     @Transactional(readOnly = true)
     public ObjectNode schedule(String q, String date) {
         return scheduleList.schedule(q, date);
-    }
-
-    /**
-     * 옛 구현: 스냅숏(일정 · 지원자 · 방 · 질문 묶음 전체)으로 만든다. 새 구현과 응답이 같은지 견주는 테스트만 부른다
-     * (ExpScheduleListParityTest). 견주기가 자리 잡으면 지운다.
-     */
-    @Transactional(readOnly = true)
-    ObjectNode scheduleBySnapshot(String q, String date) {
-        ExpStore.Snapshot data = store.snapshot();
-        List<ExpSchedule.Row> all = schedule.rows(data, questions.context(data));
-        String k = q == null ? "" : q.trim().toLowerCase();
-        List<ObjectNode> rows = new ArrayList<ObjectNode>();
-        Map<String, Integer> days = new TreeMap<String, Integer>();
-        for (ExpSchedule.Row r : all) {
-            JsonNode a = r.view.path("applicant");
-            if (!k.isEmpty() && !a.path("name").asText("").toLowerCase().contains(k)
-                    && !a.path("applicantId").asText("").toLowerCase().contains(k)) {
-                continue;
-            }
-            String day = r.view.path("date").asText("");
-            days.put(day, Integer.valueOf(days.containsKey(day) ? days.get(day).intValue() + 1 : 1));
-            if (date != null && !date.trim().isEmpty() && !date.trim().equals(day)) {
-                continue;
-            }
-            rows.add(r.view);
-        }
-        Collections.sort(rows, new Comparator<ObjectNode>() {
-            @Override
-            public int compare(ObjectNode x, ObjectNode y) {
-                int c = x.path("scheduledAt").asText("").compareTo(y.path("scheduledAt").asText(""));
-                return c != 0 ? c : x.path("room").asText("").compareTo(y.path("room").asText(""));
-            }
-        });
-        ObjectNode out = Json.object();
-        ArrayNode items = out.putArray("items");
-        for (ObjectNode r : rows) {
-            items.add(r);
-        }
-        ArrayNode dayList = out.putArray("days");
-        for (Map.Entry<String, Integer> e : days.entrySet()) {
-            ObjectNode d = dayList.addObject();
-            d.put("date", e.getKey());
-            d.put("count", e.getValue().intValue());
-        }
-        out.put("total", all.size());
-        Set<String> allDays = new HashSet<String>();
-        Set<String> scheduled = new HashSet<String>();
-        Set<String> members = new HashSet<String>();
-        int kindMissing = 0;
-        // 면접 종류마다 건수(일정에 들어 있는 면접 종류 코드마다. 유형마다 이름이 다르면 " / "로 잇는다)
-        Map<String, List<String>> typeNames = new LinkedHashMap<String, List<String>>();
-        Map<String, Integer> typeCounts = new HashMap<String, Integer>();
-        for (ExpSchedule.Row r : all) {
-            allDays.add(r.view.path("date").asText(""));
-            scheduled.add(r.view.path("applicant").path("applicantId").asText(""));
-            for (JsonNode v : r.view.path("interviewers")) {
-                members.add(v.path("employeeNo").asText(""));
-            }
-            if (r.view.path("kindMissing").asBoolean()) {
-                kindMissing++;
-            }
-            String code = r.view.path("interviewType").asText("");
-            String name = r.view.path("interviewTypeName").asText("");
-            if (!typeNames.containsKey(code)) {
-                typeNames.put(code, new ArrayList<String>());
-                typeCounts.put(code, Integer.valueOf(0));
-            }
-            if (!typeNames.get(code).contains(name)) {
-                typeNames.get(code).add(name);
-            }
-            typeCounts.put(code, Integer.valueOf(typeCounts.get(code).intValue() + 1));
-        }
-        out.put("dayCount", allDays.size());
-        ArrayNode byType = out.putArray("byType");
-        for (Map.Entry<String, List<String>> e : typeNames.entrySet()) {
-            ObjectNode t = byType.addObject();
-            t.put("interviewType", e.getKey());
-            t.put("interviewTypeName", ExpStore.join(" / ", e.getValue().toArray(new String[0])));
-            t.put("count", typeCounts.get(e.getKey()).intValue());
-        }
-        out.put("kindMissing", kindMissing);
-        ArrayNode unscheduled = out.putArray("unscheduled");
-        for (ObjectNode a : data.rows(ExpKinds.APPLICANT)) {
-            if (!scheduled.contains(s(a, "applicant_id"))) {
-                unscheduled.add(ExpViews.applicantRef(data, s(a, "applicant_id")));
-            }
-        }
-        out.put("applicantCount", data.rows(ExpKinds.APPLICANT).size());
-        out.set("lastSync", store.syncView(data));
-        // 일정에 들어 있는 면접위원 수(면접위원 권한의 근거가 된다)
-        out.put("interviewerCount", members.size());
-        return out;
     }
 
     // ---- 면접 평가(AI 리포트) ----
@@ -341,16 +243,6 @@ public class ExperiencedScheduleService {
     @Transactional(readOnly = true)
     public ObjectNode reports(String q, String state, Integer page, Integer size) {
         return reportsFrom(works(scheduleList.endedRows()), scheduleList.applicantCount(), q, state, page, size);
-    }
-
-    /**
-     * 옛 구현: 스냅숏(일정 · 지원자 · 방 · 질문 묶음 전체)으로 만든다. 새 구현과 응답이 같은지 견주는 테스트만 부른다
-     * (ExpReportListParityTest). 견주기가 자리 잡으면 지운다.
-     */
-    @Transactional(readOnly = true)
-    ObjectNode reportsBySnapshot(String q, String state, Integer page, Integer size) {
-        ExpStore.Snapshot data = store.snapshot();
-        return reportsFrom(ended(data), data.rows(ExpKinds.APPLICANT).size(), q, state, page, size);
     }
 
     /** 끝난 면접들(리포트 · 메일 상태를 붙인 것)로 목록의 응답을 만든다. all 은 거르기 전 전체, applicantCount 는 지원자 수. */

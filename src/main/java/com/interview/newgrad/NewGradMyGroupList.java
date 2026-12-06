@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 면접위원 > 내 신입 조 목록을 조회 매퍼로 읽어 만든다(GET /me/new-grad/groups. 2026-12-06).
- * 전에는 진행 중인 시즌마다 일정 표 셋과 지원자 표(기본사항 포함)를 통째로 읽어 내 조를 골랐다(NewGradMyService.groupsBySnapshot).
+ * 전에는 진행 중인 시즌마다 일정 표 셋과 지원자 표(기본사항 포함)를 통째로 읽어 내 조를 골랐다.
  * 이제 내 조와 그 조의 지원자 · 면접위원만 읽는다. 한 조의 모양은 전과 같은 곳(NewGradMyService.groupView)에서 만든다: 옛 구현과 같은 응답이 나온다.
  */
 @Component

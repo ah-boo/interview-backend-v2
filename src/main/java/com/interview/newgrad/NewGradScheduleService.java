@@ -540,15 +540,6 @@ public class NewGradScheduleService {
         return schedule(interviewType, store.scheduleSnapshot(seasons.resolve(seasonId)));
     }
 
-    /**
-     * 옛 구현: 지원자 정보(기본사항의 모든 칸)를 통째로 읽어 만든다. 새 구현과 응답을 견주려고 남겨 둔다
-     * (NewGradScheduleParityTest. 견주기가 끝나면 지운다 — 계획 9단계).
-     */
-    @Transactional(readOnly = true)
-    public ObjectNode scheduleBySnapshot(String seasonId, String interviewType) {
-        return schedule(interviewType, store.snapshot(seasons.resolve(seasonId)));
-    }
-
     private ObjectNode schedule(String interviewType, NewGradStore.Snapshot data) {
         String kind = kindOrAll(interviewType);
         List<NewGradGroups.Group> all = NewGradGroups.of(data);

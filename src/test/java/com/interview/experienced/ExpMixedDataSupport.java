@@ -13,12 +13,12 @@ import com.interview.support.ApiTestSupport;
 import com.interview.support.DataMultiplier;
 
 /**
- * 경력 목록 견주기 테스트의 공통 바탕: 견본을 가져와 불리고 여러 경우를 섞는다(계획 3절).
+ * 경력 목록을 섞은 데이터에서 돌려 보는 테스트의 공통 바탕: 견본을 가져와 불리고 여러 경우를 섞는다(계획 3절).
  * 섞는 것: 지난 면접 · 오늘 뒤의 면접 · 숨기는 지원자 · 지운 일정 · 지운 지원자 · 지운 면접위원 줄 · 유형이 없는 지원자 · 끝 시각이 없는 일정 ·
  * 끝난 면접과 진행 중인 면접 · AI 리포트 작업의 여러 상태. 모두 사본에만 만든다(원본은 다른 테스트가 쓴다). 끝나면 사본을 지운다.
  * 면접일은 사본마다 흩어져(DataMultiplier.spreadExperiencedDates) 사본 1 · 2 · 11 · 12 는 30일이 지나 숨기는 지원자가 되고 3 ~ 10 은 보인다.
  */
-abstract class ExpParitySupport extends ApiTestSupport {
+abstract class ExpMixedDataSupport extends ApiTestSupport {
 
     protected static final String ADMIN_BASE = "/api/v1/experienced";
     /** 다른 테스트가 만든 방이 복제되어 이미 있는 면접은 건너뛴다. */
@@ -103,7 +103,7 @@ abstract class ExpParitySupport extends ApiTestSupport {
         jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET REPORT_STATUS = 'SKIPPED', SKIP_REASON = 'LIVE_OFF' WHERE INTERVIEW_ID LIKE '___90000009%'");
         // 방이 지워진 면접은 시작 전으로 보인다
         jdbc.update("UPDATE EXPERIENCED_INTERVIEW_SESSION SET IS_DELETED = 'Y' WHERE INTERVIEW_ID LIKE '___90000007%'");
-        // 섞인 것이 실제로 있는지(견주기가 빈 것끼리 같다고 통과하지 않게)
+        // 섞인 것이 실제로 있는지(빈 목록만 보고 통과하지 않게)
         assertThat(count("EXPERIENCED_INTERVIEW_SESSION WHERE SESSION_STATUS = 'ENDED'")).isGreaterThan(12);
         assertThat(count("EXPERIENCED_INTERVIEW_SCHEDULE WHERE START_AT < DATEADD(DAY, -31, CURRENT_TIMESTAMP)")).isGreaterThan(0);
         assertThat(count("EXPERIENCED_INTERVIEW_SCHEDULE WHERE IS_DELETED = 'Y'")).isGreaterThan(0);

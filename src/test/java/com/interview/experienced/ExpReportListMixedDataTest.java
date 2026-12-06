@@ -12,17 +12,17 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.support.ListParity;
 
 /**
- * 견주기(계획 4단계): 관리자 > 경력 > AI 리포트 목록을 "끝난 면접만 조회 매퍼로 읽은 것"으로 만든 응답이
- * 스냅숏으로 만든 옛 응답(ExperiencedScheduleService.reportsBySnapshot)과 한 글자도 다르지 않다.
- * 리포트 작업과 메일의 여러 상태(기다림 · 다시 시도 · 실패 · 완료 · 건너뜀 · 줄 없음 · 지운 줄)를 섞고, 상태 · 검색어 · 페이지를 바꿔 본다.
+ * 관리자 > 경력 > AI 리포트 목록(끝난 면접만 조회 매퍼로 읽는다)을 섞은 데이터에서 돌려 본다: 매퍼의 SQL 이 조건마다 실제로 돈다.
+ * 리포트 작업과 메일의 여러 상태(기다림 · 다시 시도 · 실패 · 완료 · 건너뜀 · 줄 없음 · 지운 줄)를 섞고, 상태 · 검색어 · 페이지를 바꾼다.
+ * 옮길 때(2026-12-06)는 스냅숏으로 만든 옛 응답과 한 글자도 다르지 않음을 여기서 견주었다. 옛 구현은 지웠다.
  */
-class ExpReportListParityTest extends ExpParitySupport {
+class ExpReportListMixedDataTest extends ExpMixedDataSupport {
 
     @Autowired
     private ExperiencedScheduleService scheduleService;
 
     @Test
-    void mapperReportListEqualsSnapshotReportListForEveryFilterAndPage() throws Exception {
+    void listsReportsForEveryFilterAndPageOnMixedData() throws Exception {
         prepareMixedData();
         // 메일 줄을 섞는다(사본의 끝난 면접에만): 모두 보냄(사본 3) · 한 명 실패(사본 10) · 다시 시도 기다림(사본 8) · 지운 줄(사본 4)
         String audit = "'N', 'SYSTEM', CURRENT_TIMESTAMP, 'SYSTEM', CURRENT_TIMESTAMP";
@@ -42,9 +42,9 @@ class ExpReportListParityTest extends ExpParitySupport {
         jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET REPORT_STATUS = 'SUCCEEDED', GENERATED_AT = CREATED_AT, ATTEMPT_COUNT = 1"
                 + " WHERE INTERVIEW_ID LIKE '___90000010%'");
 
-        JsonNode whole = scheduleService.reportsBySnapshot(null, null, null, null);
+        JsonNode whole = scheduleService.reports(null, null, null, null);
         assertThat(whole.get("total").asInt()).isGreaterThan(40);
-        // 네 상태가 모두 들어 있다(빈 것끼리 같다고 통과하지 않게)
+        // 네 상태가 모두 들어 있다
         JsonNode counts = whole.get("counts");
         assertThat(counts.get("ended").asInt()).isEqualTo(whole.get("total").asInt());
         assertThat(counts.get("running").asInt()).isGreaterThan(0);
@@ -81,17 +81,20 @@ class ExpReportListParityTest extends ExpParitySupport {
 
         int withRows = 0;
         for (Object[] c : cases) {
-            final Object[] f = c;
-            JsonNode old = ListParity.assertSameStable("경력 AI 리포트 목록 q=[" + c[0] + "] state=[" + c[1] + "] page=" + c[2] + " size=" + c[3],
-                    () -> scheduleService.reportsBySnapshot((String) f[0], (String) f[1], (Integer) f[2], (Integer) f[3]),
-                    () -> scheduleService.reports((String) f[0], (String) f[1], (Integer) f[2], (Integer) f[3]));
-            withRows += old.get("items").size() > 0 ? 1 : 0;
+            String what = "경력 AI 리포트 목록 q=[" + c[0] + "] state=[" + c[1] + "] page=" + c[2] + " size=" + c[3];
+            JsonNode now = scheduleService.reports((String) c[0], (String) c[1], (Integer) c[2], (Integer) c[3]);
+            withRows += now.get("items").size() > 0 ? 1 : 0;
+            // 거른 건수는 전체를 넘지 않고, 한 쪽의 줄 수는 건수와 쪽 크기를 넘지 않는다
+            assertThat(now.get("total").asInt()).as(what).isLessThanOrEqualTo(whole.get("total").asInt());
+            assertThat(now.get("items").size()).as(what).isLessThanOrEqualTo(Math.min(now.get("total").asInt(), now.get("size").asInt()));
+            // 건수(counts)는 거르기 전 전체의 것이다(뒤에서 도는 작업기가 상태를 바꿀 수 있어 끝난 면접 수만 본다)
+            assertThat(now.get("counts").get("ended")).as(what).isEqualTo(whole.get("counts").get("ended"));
         }
         assertThat(withRows).isGreaterThan(15).isLessThan(cases.size());
 
         // 화면 경로도 같은 것을 준다
         String admin = login("E1001");
-        ListParity.assertSameStable("화면 경로", () -> scheduleService.reportsBySnapshot(null, "CHECK", Integer.valueOf(1), Integer.valueOf(10)),
+        ListParity.assertSameStable("화면 경로", () -> scheduleService.reports(null, "CHECK", Integer.valueOf(1), Integer.valueOf(10)),
                 () -> apiGet(admin, ADMIN_BASE + "/reports?state=CHECK&page=1&size=10").expect(200).json);
     }
 }

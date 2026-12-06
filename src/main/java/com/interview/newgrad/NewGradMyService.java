@@ -62,35 +62,6 @@ public class NewGradMyService {
         return myGroupList.groups(user);
     }
 
-    /**
-     * 옛 구현: 진행 중인 시즌마다 일정과 지원자를 통째로 읽어 내 조를 고른다. 새 구현({@link NewGradMyGroupList})과 응답을 견주려고 남겨 둔다
-     * (NewGradMyGroupListParityTest. 견주기가 끝나면 지운다 — 계획 9단계).
-     */
-    public ObjectNode groupsBySnapshot(CurrentUser user) {
-        List<ObjectNode> found = new ArrayList<ObjectNode>();
-        for (NewGradRecruitment season : seasons.inProgress()) {
-            for (NewGradGroups.Group g : NewGradGroups.of(store.snapshot(season))) {
-                if (g.hasMember(user.getEmployeeNo())) {
-                    found.add(groupView(season, g, false));
-                }
-            }
-        }
-        // 시즌 안에서는 이미 날짜 → 면접 종류 → 조 코드 순이다. 날짜로만 다시 견준다(같은 날은 넣은 순서 그대로)
-        Collections.sort(found, new Comparator<ObjectNode>() {
-            @Override
-            public int compare(ObjectNode a, ObjectNode b) {
-                return dateKey(a).compareTo(dateKey(b));
-            }
-        });
-        ObjectNode out = Json.object();
-        out.putArray("items").addAll(found);
-        return out;
-    }
-
-    private static String dateKey(ObjectNode group) {
-        return group.path("date").isNull() || group.path("date").asText("").isEmpty() ? "9" : group.path("date").asText();
-    }
-
     /** 조 하나(내가 들어가는 조만). */
     public ObjectNode group(String seasonId, String type, String code, CurrentUser user) {
         NewGradRecruitment season = season(seasonId);

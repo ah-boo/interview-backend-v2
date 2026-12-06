@@ -24,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * 관리자 > 경력 > 지원자 · 질문 목록을 두 번에 나눠 읽어 만든다(GET /experienced/applicants. API 명세 11.2. 2026-12-06).
  * 전에는 채용 전체(지원자 정보 일곱 가지 · 첨부파일의 뽑은 글 · 사전 리포트의 내용까지)를 통째로 읽어 메모리에서 세고 걸렀다
- * (ExperiencedApplicantService.listBySnapshot).
+ * (그 구현은 2026-12-06 에 지웠다).
  *
  * 1. 전체 지원자의 상태: 응답의 건수(questionSummary · attachmentSummary · checkCount)는 거르기 전 전체의 것이고
  *    거르기(questionState · needsCheck)도 상태로 하므로 모든 지원자를 훑어야 한다. 그래서 상태를 가르는 좁은 칸만 조회 매퍼로 읽는다

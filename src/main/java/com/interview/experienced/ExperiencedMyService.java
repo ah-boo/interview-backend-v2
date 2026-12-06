@@ -5,7 +5,6 @@ import static com.interview.experienced.ExpStore.s;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -48,7 +47,6 @@ public class ExperiencedMyService {
 
     private final ExpStore store;
     private final ExpQuestions questions;
-    private final ExpSchedule schedule;
     private final ExpAttachments attachments;
     private final ExperiencedScheduleService scheduleService;
     private final ExperiencedProperties props;
@@ -74,41 +72,6 @@ public class ExperiencedMyService {
      */
     public ObjectNode interviews(CurrentUser user) {
         return myInterviewList.list(user);
-    }
-
-    /**
-     * 옛 구현: 스냅숏(일정 · 지원자 · 방 · 질문 묶음 전체)으로 만든다. 새 구현과 응답이 같은지 견주는 테스트만 부른다
-     * (ExpMyInterviewListParityTest). 견주기가 자리 잡으면 지운다.
-     */
-    ObjectNode interviewsBySnapshot(CurrentUser user) {
-        ExpStore.Snapshot data = store.snapshot();
-        List<ObjectNode> items = new ArrayList<ObjectNode>();
-        List<ExperiencedScheduleService.Work> ended = null;
-        for (ExpSchedule.Row row : schedule.rows(data, questions.context(data))) {
-            if (ExpSchedule.keyOf(row).isEmpty() || !mine(row, user)) {
-                continue;
-            }
-            ObjectNode item = row.view.deepCopy();
-            if ("DONE".equals(row.status)) {
-                if (ended == null) {
-                    ended = scheduleService.ended(data);
-                }
-                ExperiencedScheduleService.Work w = workOf(ended, ExpSchedule.keyOf(row));
-                item.set("report", w == null ? null : w.report);
-            } else {
-                item.putNull("report");
-            }
-            items.add(item);
-        }
-        Collections.sort(items, new Comparator<ObjectNode>() {
-            @Override
-            public int compare(ObjectNode x, ObjectNode y) {
-                return x.path("scheduledAt").asText("").compareTo(y.path("scheduledAt").asText(""));
-            }
-        });
-        ObjectNode out = Json.object();
-        out.putArray("items").addAll(items);
-        return out;
     }
 
     private static ExperiencedScheduleService.Work workOf(List<ExperiencedScheduleService.Work> ended, String interviewKey) {

@@ -32,7 +32,6 @@ import com.interview.agentconfig.ApplicantType;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.common.web.PageResponse;
 
 import lombok.RequiredArgsConstructor;
 
@@ -362,104 +361,6 @@ public class NewGradApplicantService {
     public ObjectNode list(String seasonId, String q, String applicantType, String applyDivision, String questionState, Integer page,
             Integer size) {
         return applicantList.list(seasons.resolve(seasonId), q, applicantType, applyDivision, questionState, page, size);
-    }
-
-    /**
-     * 옛 구현: 시즌의 지원자 정보 8종과 사전 리포트를 통째로 읽어 만든다. 새 구현({@link NewGradApplicantList})과 응답을 견주려고 남겨 둔다
-     * (NewGradApplicantListParityTest. 견주기가 끝나면 지운다 — 계획 9단계).
-     */
-    @Transactional(readOnly = true)
-    public ObjectNode listBySnapshot(String seasonId, String q, String applicantType, String applyDivision, String questionState, Integer page,
-            Integer size) {
-        NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId));
-        NewGradQuestions.Ctx ctx = questions.context(data);
-        String k = q == null ? "" : q.trim().toLowerCase();
-        String type = applicantType == null ? "" : applicantType.trim();
-        String division = applyDivision == null ? "" : applyDivision.trim();
-        java.util.TreeSet<String> divisions = new java.util.TreeSet<String>();
-
-        ObjectNode summary = Json.object();
-        int ok = 0;
-        int check = 0;
-        int running = 0;
-        int locked = 0;
-        Map<String, Integer> byStatus = new LinkedHashMap<String, Integer>();
-        for (String st : new String[] { "OK", "SHORT", "FALLBACK", "FAILED", "NONE", "RUNNING", "RETRY", "SKIPPED" }) {
-            byStatus.put(st, Integer.valueOf(0));
-        }
-        List<ObjectNode> picked = new ArrayList<ObjectNode>();
-        Map<ObjectNode, List<NewGradQuestions.QSet>> setsOf = new java.util.IdentityHashMap<ObjectNode, List<NewGradQuestions.QSet>>();
-        List<ObjectNode> all = data.rows(NewGradKinds.APPLICANT);
-        for (ObjectNode r : all) {
-            List<NewGradQuestions.QSet> sets = ctx.setsOf(r);
-            boolean anyLocked = false;
-            for (NewGradQuestions.QSet set : sets) {
-                byStatus.put(set.status, Integer.valueOf(byStatus.get(set.status).intValue() + 1));
-                anyLocked = anyLocked || set.locked;
-            }
-            if (anyLocked) {
-                locked++;
-            }
-            String state = NewGradQuestions.stateOf(sets);
-            if ("OK".equals(state)) {
-                ok++;
-            } else if ("CHECK".equals(state)) {
-                check++;
-            } else {
-                running++;
-            }
-            if (!s(r, "apply_division").isEmpty()) {
-                divisions.add(s(r, "apply_division"));
-            }
-            if (!type.isEmpty() && !type.equals(s(r, "applicant_type"))) {
-                continue;
-            }
-            if (!division.isEmpty() && !division.equals(s(r, "apply_division"))) {
-                continue;
-            }
-            if (!k.isEmpty() && !s(r, "name").toLowerCase().contains(k) && !s(r, "applicant_no").toLowerCase().contains(k)) {
-                continue;
-            }
-            if ("CHECK".equals(questionState) && !"CHECK".equals(state)) {
-                continue;
-            }
-            picked.add(r);
-            setsOf.put(r, sets);
-        }
-        PageResponse<ObjectNode> sliced = PageResponse.slice(picked, page, size);
-        ObjectNode out = Json.object();
-        ArrayNode items = out.putArray("items");
-        for (ObjectNode r : sliced.getItems()) {
-            ObjectNode item = applicantRow(data, r);
-            ArrayNode qs = item.putArray("questions");
-            List<NewGradQuestions.QSet> sets = setsOf.get(r);
-            for (NewGradQuestions.QSet set : sets) {
-                qs.add(set.brief());
-            }
-            item.put("questionState", NewGradQuestions.stateOf(sets));
-            items.add(item);
-        }
-        out.put("page", sliced.getPage());
-        out.put("size", sliced.getSize());
-        out.put("total", sliced.getTotal());
-        summary.put("total", all.size());
-        summary.put("ok", ok);
-        summary.put("check", check);
-        summary.put("running", running);
-        ObjectNode by = summary.putObject("byStatus");
-        for (Map.Entry<String, Integer> e : byStatus.entrySet()) {
-            by.put(e.getKey(), e.getValue().intValue());
-        }
-        summary.put("locked", locked);
-        // 늘 null 이다. 저녁 자동 생성의 때는 GET /admin/night-batch 가 준다(briefing.BriefingNightBatch)
-        summary.putNull("lastBatchAt");
-        summary.putNull("nextBatchAt");
-        out.set("questionSummary", summary);
-        ArrayNode ds = out.putArray("applyDivisions");
-        for (String d : divisions) {
-            ds.add(d);
-        }
-        return out;
     }
 
     private static ObjectNode requireApplicant(NewGradStore.Snapshot data, String applicantNo) {

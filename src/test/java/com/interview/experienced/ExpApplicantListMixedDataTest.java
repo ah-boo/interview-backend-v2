@@ -12,18 +12,19 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.support.ListParity;
 
 /**
- * 견주기(계획 5단계): 관리자 > 경력 > 지원자 · 질문 목록을 "전체는 좁은 칸만, 보일 쪽만 자세히" 읽어 만든 응답(ExpApplicantList)이
- * 채용 전체를 통째로 읽어 만든 옛 응답(ExperiencedApplicantService.listBySnapshot)과 한 글자도 다르지 않다.
+ * 관리자 > 경력 > 지원자 · 질문 목록("전체는 좁은 칸만, 보일 쪽만 자세히" 읽는다. ExpApplicantList)을 섞은 데이터에서 돌려 본다:
+ * 매퍼의 SQL 이 조건마다 실제로 돈다.
  * 질문 묶음의 여러 상태(실패 · 다시 시도 · 만드는 중 · 개수 부족 · 대체 질문 · 묶음 없음)와 첨부파일의 여러 상태
- * (글자 적음 · 실패 · 받기 전 · 받기 실패 · 추출 중 · 파일 없음)를 섞고, 검색어 · 유형 · 상태 거르기 · 페이지를 바꿔 본다.
+ * (글자 적음 · 실패 · 받기 전 · 받기 실패 · 추출 중 · 파일 없음)를 섞고, 검색어 · 유형 · 상태 거르기 · 페이지를 바꾼다.
+ * 옮길 때(2026-12-06)는 채용 전체를 통째로 읽어 만든 옛 응답과 한 글자도 다르지 않음을 여기서 견주었다. 옛 구현은 지웠다.
  */
-class ExpApplicantListParityTest extends ExpParitySupport {
+class ExpApplicantListMixedDataTest extends ExpMixedDataSupport {
 
     @Autowired
     private ExperiencedApplicantService applicantService;
 
     @Test
-    void narrowReadListEqualsSnapshotListForEveryFilterAndPage() throws Exception {
+    void listsApplicantsForEveryFilterAndPageOnMixedData() throws Exception {
         prepareMixedData();
         // 보이는 사본: 3(24일 전) · 4(17일 전) · 6(3일 전) · 9(18일 뒤) · 8(11일 뒤, 유형 없음). 바탕이 사본의 면접을 모두 끝낸 것으로 만들어 질문이 다 잠긴다.
         // 사본 9 는 방을 지워 시작 전으로 돌린다(잠기지 않은 지원자가 있어야 "확인 필요"가 나온다)
@@ -60,9 +61,9 @@ class ExpApplicantListParityTest extends ExpParitySupport {
         // 숨기는 지원자(사본 2)의 잘못 추출된 파일은 건수에 들어가지 않는다
         jdbc.update("UPDATE EXPERIENCED_APPLICANT_ATTACHMENT SET EXTRACTION_STATUS = 'FAILED', FAILURE_REASON = '지난 면접' WHERE APPLICANT_NUMBER LIKE '%~2'");
 
-        JsonNode whole = applicantService.listBySnapshot(null, null, null, null, Integer.valueOf(0), Integer.valueOf(100000));
+        JsonNode whole = applicantService.list(null, null, null, null, Integer.valueOf(0), Integer.valueOf(100000));
         assertThat(whole.get("total").asInt()).isGreaterThan(50);
-        // 여러 상태가 실제로 들어 있다(빈 것끼리 같다고 통과하지 않게)
+        // 여러 상태가 실제로 들어 있다
         JsonNode qs = whole.get("questionSummary");
         assertThat(qs.get("total").asInt()).isEqualTo(whole.get("total").asInt());
         assertThat(qs.get("ok").asInt()).isGreaterThan(0);
@@ -126,19 +127,27 @@ class ExpApplicantListParityTest extends ExpParitySupport {
 
         int withRows = 0;
         for (Object[] c : cases) {
-            final Object[] f = c;
-            JsonNode old = ListParity.assertSameStable(
-                    "경력 지원자 목록 q=[" + c[0] + "] type=[" + c[1] + "] questionState=[" + c[2] + "] needsCheck=[" + c[3] + "] page=" + c[4] + " size=" + c[5],
-                    () -> applicantService.listBySnapshot((String) f[0], (String) f[1], (String) f[2], (String) f[3], (Integer) f[4], (Integer) f[5]),
-                    () -> applicantService.list((String) f[0], (String) f[1], (String) f[2], (String) f[3], (Integer) f[4], (Integer) f[5]));
-            withRows += old.get("items").size() > 0 ? 1 : 0;
+            String what = "경력 지원자 목록 q=[" + c[0] + "] type=[" + c[1] + "] questionState=[" + c[2] + "] needsCheck=[" + c[3] + "] page=" + c[4] + " size="
+                    + c[5];
+            JsonNode now = applicantService.list((String) c[0], (String) c[1], (String) c[2], (String) c[3], (Integer) c[4], (Integer) c[5]);
+            withRows += now.get("items").size() > 0 ? 1 : 0;
+            // 거른 건수는 전체를 넘지 않고, 한 쪽의 줄 수는 건수와 쪽 크기를 넘지 않는다
+            assertThat(now.get("total").asInt()).as(what).isLessThanOrEqualTo(whole.get("total").asInt());
+            assertThat(now.get("items").size()).as(what).isLessThanOrEqualTo(Math.min(now.get("total").asInt(), now.get("size").asInt()));
+            // 요약은 거르기 전 전체의 것이다(뒤에서 도는 작업기가 상태를 바꿀 수 있어 전체 수만 본다)
+            assertThat(now.get("questionSummary").get("total")).as(what).isEqualTo(whole.get("questionSummary").get("total"));
+            for (JsonNode item : now.get("items")) {
+                if ("CHECK".equals(c[2])) {
+                    assertThat(item.get("questionState").asText()).as(what).isEqualTo("CHECK");
+                }
+            }
         }
         assertThat(withRows).isGreaterThan(20).isLessThan(cases.size());
 
         // 화면 경로도 같은 것을 준다
         String admin = login("E1001");
         final String pickedType = type;
-        ListParity.assertSameStable("화면 경로", () -> applicantService.listBySnapshot(null, pickedType, null, "Y", Integer.valueOf(0), Integer.valueOf(10)),
+        ListParity.assertSameStable("화면 경로", () -> applicantService.list(null, pickedType, null, "Y", Integer.valueOf(0), Integer.valueOf(10)),
                 () -> apiGet(admin, ADMIN_BASE + "/applicants?applicantType=" + pickedType + "&needsCheck=Y&page=0&size=10").expect(200).json);
     }
 }

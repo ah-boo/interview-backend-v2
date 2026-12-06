@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * 관리자 > 신입 > 지원자 · 질문 목록을 두 번에 나눠 읽어 만든다(GET /new-grad/…/applicants. 2026-12-06).
  * 전에는 그 시즌의 지원자 정보 8종(기본사항 80여 칸 · 자기소개서 글 포함)과 사전 리포트의 내용을 통째로 읽어 메모리에서 세고 걸렀다
- * (NewGradApplicantService.listBySnapshot).
+ * (그 구현은 2026-12-06 에 지웠다).
  *
  * 1. 시즌 전체의 상태: 응답의 요약(questionSummary · applyDivisions)은 거르기 전 전체의 것이고 questionState 로도 거르므로 모든 지원자를 훑어야 한다.
  *    그래서 지원자는 좁은 칸만 조회 매퍼로 읽고(NewGradStore.scheduleSnapshot), 질문 묶음만 읽는다(NewGradQuestions.stateContext. 사전 리포트는 읽지 않는다).

@@ -15,11 +15,11 @@ import com.interview.support.ApiTestSupport;
 import com.interview.support.DataMultiplier;
 
 /**
- * 신입 목록 견주기 테스트의 공통 바탕: 진행 중인 시즌 둘(기본 시즌 + 새 시즌)에 조를 만들고 불린 뒤 여러 경우를 섞는다(계획 3절).
+ * 신입 목록을 섞은 데이터에서 돌려 보는 테스트의 공통 바탕: 진행 중인 시즌 둘(기본 시즌 + 새 시즌)에 조를 만들고 불린 뒤 여러 경우를 섞는다(계획 3절).
  * 섞는 것(사본에만): 날짜 없는 조 · 지난 조 · 지운 조 · 지운 면접위원 줄 · 지운 지원자 · 기본사항이 없는 지원자 · 지운 지원자 일정.
  * 원본에는 지원자 표에 없는 접수번호(파일의 이름만 있다)와 숫자가 든 조 코드(A2 · A10)가 있다. 끝나면 사본과 새 시즌을 지운다.
  */
-abstract class NewGradParitySupport extends ApiTestSupport {
+abstract class NewGradMixedDataSupport extends ApiTestSupport {
 
     protected static final String ADMIN_BASE = "/api/v1/new-grad";
 

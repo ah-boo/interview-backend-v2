@@ -14,12 +14,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.support.ListParity;
 
 /**
- * 견주기(계획 8단계): 관리자 > 신입 > 지원자 · 질문 목록을 "전체는 좁은 칸과 질문 묶음만, 보일 쪽만 자세히" 읽어 만든 응답(NewGradApplicantList)이
- * 시즌의 지원자 정보와 사전 리포트를 통째로 읽어 만든 옛 응답(NewGradApplicantService.listBySnapshot)과 한 글자도 다르지 않다.
- * 준비는 {@link NewGradParitySupport}(시즌 둘 · 지난 조 · 날짜 없는 조 · 지운 지원자 · 기본사항 없는 지원자)에 질문 묶음과 학력을 더하고,
+ * 관리자 > 신입 > 지원자 · 질문 목록("전체는 좁은 칸과 질문 묶음만, 보일 쪽만 자세히" 읽는다. NewGradApplicantList)을 섞은 데이터에서 돌려 본다.
+ * 준비는 {@link NewGradMixedDataSupport}(시즌 둘 · 지난 조 · 날짜 없는 조 · 지운 지원자 · 기본사항 없는 지원자)에 질문 묶음과 학력을 더하고,
  * 묶음의 여러 상태(실패 · 다시 시도 · 만드는 중 · 개수 부족 · 대체 질문 · 묶음 없음 · 다시 만들다 실패 · 다시 만들 것 표시)를 섞는다.
+ * 옮길 때(2026-12-06)는 시즌을 통째로 읽어 만든 옛 응답과 한 글자도 다르지 않음을 여기서 견주었다. 옛 구현은 지웠다.
  */
-class NewGradApplicantListParityTest extends NewGradParitySupport {
+class NewGradApplicantListMixedDataTest extends NewGradMixedDataSupport {
 
     @Autowired
     private NewGradApplicantService applicantService;
@@ -42,7 +42,7 @@ class NewGradApplicantListParityTest extends NewGradParitySupport {
     }
 
     @Test
-    void narrowReadListEqualsSnapshotListForEveryFilterAndPage() throws Exception {
+    void listsApplicantsForEveryFilterAndPageOnMixedData() throws Exception {
         prepareMixedSchedule();
         // 질문 묶음의 상태를 섞는다(사본에만. 묶음 ID 는 NGQ9 + 사본 번호 7자리 + 끝 번호. 만들지 못한 묶음은 "지금 쓰는 묶음"일 수 없다 — 설계의 CHECK).
         // 뒤에서 도는 작업기가 가져가지 못하게: 다시 시도는 내일, 만드는 중은 방금 시도한 것으로 둔다
@@ -67,9 +67,9 @@ class NewGradApplicantListParityTest extends NewGradParitySupport {
                 + " 'N', 'N', 'N', 'E1001', DATEADD(DAY, 1, CREATED_AT), 'E1001', CURRENT_TIMESTAMP"
                 + " FROM NEW_GRAD_QUESTION_SET WHERE QUESTION_SET_ID LIKE 'NGQ90000009%' AND IS_CURRENT = 'Y'" + firstAgent);
 
-        JsonNode whole = applicantService.listBySnapshot(null, null, null, null, null, Integer.valueOf(0), Integer.valueOf(100000));
+        JsonNode whole = applicantService.list(null, null, null, null, null, Integer.valueOf(0), Integer.valueOf(100000));
         assertThat(whole.get("total").asInt()).isGreaterThan(30);
-        // 여러 상태가 실제로 들어 있다(빈 것끼리 같다고 통과하지 않게)
+        // 여러 상태가 실제로 들어 있다
         JsonNode qs = whole.get("questionSummary");
         assertThat(qs.get("ok").asInt()).isGreaterThan(0);
         assertThat(qs.get("check").asInt()).isGreaterThan(0);
@@ -120,22 +120,38 @@ class NewGradApplicantListParityTest extends NewGradParitySupport {
         }
 
         int withRows = 0;
+        // 둘째 시즌은 기본 시즌보다 작다: 넘지 않는지 볼 전체 수는 두 시즌 가운데 큰 쪽이다
+        int all = Math.max(whole.get("total").asInt(),
+                applicantService.list(season, null, null, null, null, Integer.valueOf(0), Integer.valueOf(100000)).get("total").asInt());
         for (Object[] c : cases) {
-            final Object[] f = c;
-            JsonNode old = ListParity.assertSameStable(
-                    "신입 지원자 목록 season=[" + c[0] + "] q=[" + c[1] + "] type=[" + c[2] + "] division=[" + c[3] + "] questionState=[" + c[4] + "] page=" + c[5]
-                            + " size=" + c[6],
-                    () -> applicantService.listBySnapshot((String) f[0], (String) f[1], (String) f[2], (String) f[3], (String) f[4], (Integer) f[5],
-                            (Integer) f[6]),
-                    () -> applicantService.list((String) f[0], (String) f[1], (String) f[2], (String) f[3], (String) f[4], (Integer) f[5], (Integer) f[6]));
-            withRows += old.get("items").size() > 0 ? 1 : 0;
+            String what = "신입 지원자 목록 season=[" + c[0] + "] q=[" + c[1] + "] type=[" + c[2] + "] division=[" + c[3] + "] questionState=[" + c[4]
+                    + "] page=" + c[5] + " size=" + c[6];
+            JsonNode now = applicantService.list((String) c[0], (String) c[1], (String) c[2], (String) c[3], (String) c[4], (Integer) c[5], (Integer) c[6]);
+            withRows += now.get("items").size() > 0 ? 1 : 0;
+            // 거른 건수는 전체를 넘지 않고, 한 쪽의 줄 수는 건수와 쪽 크기를 넘지 않는다
+            assertThat(now.get("total").asInt()).as(what).isLessThanOrEqualTo(all);
+            assertThat(now.get("items").size()).as(what).isLessThanOrEqualTo(Math.min(now.get("total").asInt(), now.get("size").asInt()));
+            // 요약과 지원부문 목록은 거르기 전 시즌 전체의 것이다
+            if (c[0] == null) {
+                assertThat(now.get("questionSummary").get("total")).as(what).isEqualTo(whole.get("questionSummary").get("total"));
+                assertThat(now.get("applyDivisions")).as(what).isEqualTo(whole.get("applyDivisions"));
+            }
+            // 거른 대로 나온다
+            for (JsonNode item : now.get("items")) {
+                if ("CHECK".equals(c[4])) {
+                    assertThat(item.get("questionState").asText()).as(what).isEqualTo("CHECK");
+                }
+                if (c[3] != null && !((String) c[3]).trim().isEmpty()) {
+                    assertThat(item.get("applyDivision").asText()).as(what).isEqualTo(((String) c[3]).trim());
+                }
+            }
         }
         assertThat(withRows).isGreaterThan(20).isLessThan(cases.size());
 
         // 화면 경로도 같은 것을 준다
         final String admin = login("E1001");
         ListParity.assertSameStable("화면 경로",
-                () -> applicantService.listBySnapshot(null, null, "OPEN", null, "CHECK", Integer.valueOf(0), Integer.valueOf(10)),
+                () -> applicantService.list(null, null, "OPEN", null, "CHECK", Integer.valueOf(0), Integer.valueOf(10)),
                 () -> apiGet(admin, ADMIN_BASE + "/applicants?applicantType=OPEN&questionState=CHECK&page=0&size=10").expect(200).json);
     }
 }

@@ -62,8 +62,9 @@ public class CodeController {
 
     @PutMapping("/admin/code-groups/{groupCode}/codes/order")
     @PreAuthorize("hasRole('ADMIN')")
-    public CodeDtos.CodeGroupDto orderCodes(@PathVariable String groupCode, @RequestBody CodeDtos.OrderRequest request) {
-        return codeService.orderCodes(groupCode, request);
+    public CodeDtos.CodeGroupDto orderCodes(@PathVariable String groupCode, @RequestBody CodeDtos.OrderRequest request,
+            @AuthenticationPrincipal CurrentUser user) {
+        return codeService.orderCodes(groupCode, request, user);
     }
 
     @PatchMapping("/admin/code-groups/{groupCode}/codes/{code}")

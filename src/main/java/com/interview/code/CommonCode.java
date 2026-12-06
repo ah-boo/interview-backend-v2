@@ -6,7 +6,6 @@ import javax.persistence.Entity;
 import javax.persistence.Id;
 import javax.persistence.IdClass;
 import javax.persistence.Table;
-import javax.persistence.UniqueConstraint;
 
 import com.interview.agentconfig.AuditedRow;
 import com.interview.common.YnConverter;
@@ -16,11 +15,13 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * 코드(API 명세 16장). 그룹 안의 값 하나다. 새 DB 설계의 표 `common_code`(`docs/db-v2/db-design.md` 3.60).
+ * 코드(API 명세 16장). 그룹 안의 값 하나다. 새 DB 구상의 표 `common_code`(`docs/db-v2/20261204/system-db.md` 3.5).
  * 다른 표에는 코드 값이 글자로 저장되고, 화면은 이 표에서 이름 · 순서 · 추가 내용을 읽어 붙인다. 지우지 않고 사용을 끈다.
+ * 코드 이름은 그룹 안에서 지우지 않은 코드끼리 겹치지 않는다: 설계의 함수 유니크 인덱스(`common_code_name_unique`)는 Oracle 에 설계 SQL 로 걸고,
+ * 엔티티에는 두지 않는다(JPA 로 적을 수 없다). 서버는 {@link CodeService} 가 같은 규칙으로 미리 검사한다.
  */
 @Entity
-@Table(name = "common_code", uniqueConstraints = @UniqueConstraint(name = "common_code_code_name_unique", columnNames = { "group_code", "code_name" }))
+@Table(name = "common_code")
 @IdClass(CommonCodeId.class)
 @Getter
 @Setter

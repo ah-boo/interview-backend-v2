@@ -39,12 +39,14 @@ class CodeApiTest extends ApiTestSupport {
     @AfterEach
     void cleanUp() {
         for (CommonCode c : codeRepository.findAll()) {
-            if (GROUP.equals(c.getGroupCode()) || c.getCode().startsWith("CODE_TEST")) {
+            if (c.getGroupCode().startsWith("CODE_TEST") || c.getCode().startsWith("CODE_TEST")) {
                 codeRepository.delete(c);
             }
         }
-        if (groupRepository.existsById(GROUP)) {
-            groupRepository.deleteById(GROUP);
+        for (CodeGroup g : groupRepository.findAll()) {
+            if (g.getGroupCode().startsWith("CODE_TEST")) {
+                groupRepository.delete(g);
+            }
         }
     }
 
@@ -134,6 +136,64 @@ class CodeApiTest extends ApiTestSupport {
         JsonNode read = apiGet(admin, "/api/v1/code-groups/" + GROUP + "/codes").expect(200).json.get("items");
         assertThat(read.get(1).get("code").asText()).isEqualTo("FIRST"); // 꺼진 것도 읽힌다
         assertThat(read.get(2).get("code").asText()).isEqualTo("2ND");
+    }
+
+    @Test
+    void deletedNamesAreFreeAndReorderLeavesWhoChangedIt() throws Exception {
+        // 이름은 지우지 않은 줄끼리만 겹치지 않으면 된다(설계의 함수 유니크 인덱스와 같다. 2차 테스트 N15)
+        api(HttpMethod.POST, admin, GROUPS, "{\"groupCode\":\"" + GROUP + "\",\"name\":\"코드검증 그룹\"}").expect(200);
+        String codes = GROUPS + "/" + GROUP + "/codes";
+        api(HttpMethod.POST, admin, codes, "{\"code\":\"OLD\",\"name\":\"같은 이름\"}").expect(200);
+        assertCode(api(HttpMethod.POST, admin, codes, "{\"code\":\"NEW\",\"name\":\"같은 이름\"}"), 409, "CODE_NAME_TAKEN");
+        CommonCode old = codeRepository.findById(new CommonCodeId(GROUP, "OLD")).get();
+        old.remove("E1001", com.interview.common.Times.now());
+        codeRepository.save(old);
+        api(HttpMethod.POST, admin, codes, "{\"code\":\"NEW\",\"name\":\"같은 이름\"}").expect(200);
+        api(HttpMethod.POST, admin, codes, "{\"code\":\"OTHER\",\"name\":\"다른 이름\"}").expect(200);
+        api(HttpMethod.PATCH, admin, codes + "/OTHER", "{\"name\":\"같은 이름\"}").expect(409);
+
+        // 지운 코드는 어디에도 없는 것으로 본다: 관리 목록 · 그룹의 코드 · 다른 기능의 읽기에서 빠지고, 고치거나 순서에 넣지 못한다. 값은 기본 키라 다시 쓰지 못한다
+        JsonNode listed = find(apiGet(admin, GROUPS).expect(200).json.get("items"), GROUP).get("codes");
+        assertThat(find(listed, "OLD")).as("관리 목록").isNull();
+        assertThat(listed).hasSize(2);
+        assertThat(find(apiGet(admin, "/api/v1/code-groups/" + GROUP + "/codes").expect(200).json.get("items"), "OLD")).isNull();
+        assertThat(codeService.codesOrEmpty(GROUP)).extracting("code").containsExactly("NEW", "OTHER");
+        assertCode(api(HttpMethod.PATCH, admin, codes + "/OLD", "{\"name\":\"되살림\"}"), 404, "CODE_NOT_FOUND");
+        assertCode(api(HttpMethod.PUT, admin, codes + "/order", "{\"codes\":[\"OTHER\",\"NEW\",\"OLD\"]}"), 400, "CODE_ORDER_INVALID");
+        api(HttpMethod.PUT, admin, codes + "/order", "{\"codes\":[\"OTHER\",\"NEW\"]}").expect(200);
+        assertCode(api(HttpMethod.POST, admin, codes, "{\"code\":\"OLD\",\"name\":\"새 이름\"}"), 409, "CODE_TAKEN");
+
+        assertCode(api(HttpMethod.POST, admin, GROUPS, "{\"groupCode\":\"CODE_TEST_GROUP2\",\"name\":\"코드검증 그룹\"}"), 409, "CODE_GROUP_NAME_TAKEN");
+        CodeGroup g = groupRepository.findById(GROUP).get();
+        g.remove("E1001", com.interview.common.Times.now());
+        groupRepository.save(g);
+        api(HttpMethod.POST, admin, GROUPS, "{\"groupCode\":\"CODE_TEST_GROUP2\",\"name\":\"코드검증 그룹\"}").expect(200);
+        // 지운 그룹: 목록에서 빠지고 열거나 코드를 더하면 404, 다른 기능에는 빈 목록. 그룹 코드는 다시 쓰지 못한다
+        assertThat(find(apiGet(admin, GROUPS).expect(200).json.get("items"), GROUP)).isNull();
+        assertCode(apiGet(admin, "/api/v1/code-groups/" + GROUP + "/codes"), 404, "CODE_GROUP_NOT_FOUND");
+        assertCode(api(HttpMethod.POST, admin, codes, "{\"code\":\"MORE\",\"name\":\"더\"}"), 404, "CODE_GROUP_NOT_FOUND");
+        assertThat(codeService.codesOrEmpty(GROUP)).isEmpty();
+        assertThat(codeService.enabledCodes(GROUP)).isEmpty();
+        assertCode(api(HttpMethod.POST, admin, GROUPS, "{\"groupCode\":\"" + GROUP + "\",\"name\":\"다시\"}"), 409, "CODE_GROUP_CODE_TAKEN");
+
+        // 순서 바꾸기: 자리가 바뀐 코드만 수정아이디 · 수정일을 남긴다
+        String codes2 = GROUPS + "/CODE_TEST_GROUP2/codes";
+        api(HttpMethod.POST, admin, codes2, "{\"code\":\"A\",\"name\":\"가\"}").expect(200);
+        api(HttpMethod.POST, admin, codes2, "{\"code\":\"B\",\"name\":\"나\"}").expect(200);
+        api(HttpMethod.POST, admin, codes2, "{\"code\":\"C\",\"name\":\"다\"}").expect(200);
+        java.time.LocalDateTime before = com.interview.common.Times.now().minusDays(1);
+        for (String code : new String[] { "A", "B", "C" }) {
+            CommonCode c = codeRepository.findById(new CommonCodeId("CODE_TEST_GROUP2", code)).get();
+            c.touch(com.interview.agentconfig.AuditedRow.SYSTEM, before);
+            codeRepository.save(c);
+        }
+        api(HttpMethod.PUT, admin, codes2 + "/order", "{\"codes\":[\"B\",\"A\",\"C\"]}").expect(200);
+        CommonCode a = codeRepository.findById(new CommonCodeId("CODE_TEST_GROUP2", "A")).get();
+        CommonCode c = codeRepository.findById(new CommonCodeId("CODE_TEST_GROUP2", "C")).get();
+        assertThat(a.getSortOrder()).isEqualTo(2);
+        assertThat(a.getUpdatedBy()).isEqualTo("E1001");
+        assertThat(a.getUpdatedAt()).isAfter(before);
+        assertThat(c.getUpdatedBy()).as("자리가 그대로인 코드").isEqualTo(com.interview.agentconfig.AuditedRow.SYSTEM);
     }
 
     @Test

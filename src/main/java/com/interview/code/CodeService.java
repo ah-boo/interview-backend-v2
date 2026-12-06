@@ -18,11 +18,13 @@ import com.interview.common.Times;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 코드 관리(API 명세 16장. 새 DB 설계 3.59 · 3.60).
+ * 코드 관리(API 명세 16장. 새 DB 구상 `docs/db-v2/20261204/system-db.md` 3.4 · 3.5).
  *
  * 규칙:
  * - 그룹은 더하기만 한다(고치거나 지우지 않는다). 그룹 코드와 코드 값은 관리자가 적고, 정한 뒤에는 바꾸지 못한다.
  * - 코드는 어느 그룹에나 더한다. 지우지 않고 사용을 끈다.
+ * - 그룹 이름 · 그룹 안의 코드 이름은 지우지 않은 줄끼리만 겹치지 않으면 된다(설계의 함수 유니크 인덱스와 같다). 지운 줄의 이름은 다시 쓸 수 있다.
+ * - 지움 표시가 된 그룹 · 코드(DB 에서만 표시한다)는 모든 응답 · 읽기 · 고치기에서 없는 것으로 본다. 그룹 코드 · 코드 값은 기본 키라 지운 뒤에도 다시 쓰지 못한다.
  * - 배지의 점 색(tone)은 상태 배지 색(STATUS_COLOR) 그룹의 사용 중인 코드나 없음이다(2026-12-06). 상태 배지 색 · 배지 색 그룹의 코드에는 두지 않는다.
  * - 화면은 {@link #screenCodes()}(GET /codes)로 코드 전체를 한 번에 읽어 이름 · 순서 · 배지 색을 쓴다.
  * - 다른 기능은 {@link #enabledCodes(String)} · {@link #codes(String)} 로 읽는다(예: 페르소나의 배지 색).
@@ -68,6 +70,9 @@ public class CodeService {
     public List<CodeDtos.CodeGroupDto> groups() {
         Map<String, List<CommonCode>> byGroup = new HashMap<String, List<CommonCode>>();
         for (CommonCode c : codeRepository.findAllByOrderByGroupCodeAscSortOrderAscCodeAsc()) {
+            if (c.isDeleted()) {
+                continue;
+            }
             List<CommonCode> list = byGroup.get(c.getGroupCode());
             if (list == null) {
                 list = new ArrayList<CommonCode>();
@@ -77,6 +82,9 @@ public class CodeService {
         }
         List<CodeDtos.CodeGroupDto> result = new ArrayList<CodeDtos.CodeGroupDto>();
         for (CodeGroup g : groupRepository.findAllByOrderBySortOrderAscGroupCodeAsc()) {
+            if (g.isDeleted()) {
+                continue;
+            }
             List<CommonCode> codes = byGroup.get(g.getGroupCode());
             result.add(new CodeDtos.CodeGroupDto(g, codes == null ? new ArrayList<CommonCode>() : codes));
         }
@@ -101,24 +109,24 @@ public class CodeService {
         return new ArrayList<CodeDtos.ScreenGroupDto>(byGroup.values());
     }
 
-    /** 그 그룹의 코드(쓰지 않는 것 포함), 순서대로. 없는 그룹이면 404. */
+    /** 그 그룹의 코드(쓰지 않는 것 포함, 지운 것은 뺀다), 순서대로. 없는(지운) 그룹이면 404. */
     @Transactional(readOnly = true)
     public List<CommonCode> codes(String groupCode) {
         requireGroup(groupCode);
-        return codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(groupCode);
+        return liveCodes(groupCode);
     }
 
-    /** 그 그룹의 코드(쓰지 않는 것 포함), 순서대로. 그룹이 없으면 빈 목록. */
+    /** 그 그룹의 코드(쓰지 않는 것 포함, 지운 것은 뺀다), 순서대로. 그룹이 없거나 지웠으면 빈 목록. */
     @Transactional(readOnly = true)
     public List<CommonCode> codesOrEmpty(String groupCode) {
-        return codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(groupCode);
+        return liveGroup(groupCode) ? liveCodes(groupCode) : new ArrayList<CommonCode>();
     }
 
-    /** 그 그룹에서 새로 고를 수 있는(사용 중인) 코드, 순서대로. 그룹이 없으면 빈 목록. */
+    /** 그 그룹에서 새로 고를 수 있는(사용 중인) 코드, 순서대로. 그룹이 없거나 지웠으면 빈 목록. */
     @Transactional(readOnly = true)
     public List<CommonCode> enabledCodes(String groupCode) {
         List<CommonCode> result = new ArrayList<CommonCode>();
-        for (CommonCode c : codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(groupCode)) {
+        for (CommonCode c : codesOrEmpty(groupCode)) {
             if (c.isEnabled()) {
                 result.add(c);
             }
@@ -145,7 +153,7 @@ public class CodeService {
         if (groupRepository.existsById(groupCode)) {
             throw ApiException.conflict("CODE_GROUP_CODE_TAKEN", "이미 있는 그룹 코드입니다.");
         }
-        if (groupRepository.existsByName(name)) {
+        if (groupRepository.existsByNameAndDeletedFalse(name)) {
             throw ApiException.conflict("CODE_GROUP_NAME_TAKEN", "같은 이름의 코드 그룹이 이미 있습니다.");
         }
         CodeGroup g = new CodeGroup();
@@ -172,12 +180,12 @@ public class CodeService {
         if (!CODE.matcher(code).matches()) {
             throw ApiException.badRequest("CODE_INVALID", "코드 값은 영문 대문자나 숫자로 시작하고 영문 대문자 · 숫자 · 밑줄(_)만 쓸 수 있습니다.");
         }
-        List<CommonCode> codes = codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(groupCode);
-        for (CommonCode other : codes) {
-            if (other.getCode().equals(code)) {
+        for (CommonCode other : codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(groupCode)) {
+            if (other.getCode().equals(code)) { // 기본 키라 지운 코드의 값도 다시 쓰지 못한다
                 throw ApiException.conflict("CODE_TAKEN", "같은 코드 값이 이 그룹에 이미 있습니다.");
             }
         }
+        List<CommonCode> codes = liveCodes(groupCode);
         CommonCode c = new CommonCode();
         c.setGroupCode(groupCode);
         c.setCode(code);
@@ -197,7 +205,7 @@ public class CodeService {
     @Transactional
     public CodeDtos.CodeGroupDto patchCode(String groupCode, String code, CodeDtos.CodeRequest request, CurrentUser user) {
         CodeGroup group = requireGroup(groupCode);
-        List<CommonCode> codes = codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(groupCode);
+        List<CommonCode> codes = liveCodes(groupCode);
         CommonCode c = null;
         for (CommonCode each : codes) {
             if (each.getCode().equals(code)) {
@@ -227,11 +235,11 @@ public class CodeService {
         return new CodeDtos.CodeGroupDto(group, codes);
     }
 
-    /** 그 그룹의 코드 값을 새 순서대로 모두 받아 1부터 다시 매긴다. */
+    /** 그 그룹의 코드 값을 새 순서대로 모두 받아 1부터 다시 매긴다. 순서가 바뀐 코드만 수정아이디 · 수정일을 남긴다. */
     @Transactional
-    public CodeDtos.CodeGroupDto orderCodes(String groupCode, CodeDtos.OrderRequest request) {
+    public CodeDtos.CodeGroupDto orderCodes(String groupCode, CodeDtos.OrderRequest request, CurrentUser user) {
         CodeGroup group = requireGroup(groupCode);
-        List<CommonCode> codes = codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(groupCode);
+        List<CommonCode> codes = liveCodes(groupCode);
         List<String> order = request.getCodes() == null ? new ArrayList<String>() : request.getCodes();
         Map<String, CommonCode> byCode = new HashMap<String, CommonCode>();
         for (CommonCode c : codes) {
@@ -241,9 +249,15 @@ public class CodeService {
             throw ApiException.badRequest("CODE_ORDER_INVALID", "코드 순서가 맞지 않습니다. 다시 읽어 주세요.");
         }
         List<CommonCode> sorted = new ArrayList<CommonCode>();
+        String who = employeeNo(user);
+        java.time.LocalDateTime now = Times.now();
         for (String code : order) {
             CommonCode c = byCode.get(code);
-            c.setSortOrder(sorted.size() + 1);
+            int next = sorted.size() + 1;
+            if (c.getSortOrder() != next) {
+                c.setSortOrder(next);
+                c.touch(who, now);
+            }
             sorted.add(c);
         }
         codeRepository.saveAll(sorted);
@@ -296,7 +310,7 @@ public class CodeService {
         if (STATUS_COLOR.equals(groupCode) || BADGE_COLOR.equals(groupCode)) {
             throw ApiException.badRequest("CODE_TONE_NOT_ALLOWED", "이 그룹의 코드에는 배지 색을 두지 않습니다.");
         }
-        for (CommonCode color : codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(STATUS_COLOR)) {
+        for (CommonCode color : codesOrEmpty(STATUS_COLOR)) {
             if (color.getCode().equals(tone) && color.isEnabled()) {
                 return tone;
             }
@@ -310,12 +324,32 @@ public class CodeService {
         codeRepository.saveAll(codes);
     }
 
+    /** 지우지 않은 그룹. 없거나 지웠으면 404. */
     private CodeGroup requireGroup(String groupCode) {
-        return groupRepository.findById(groupCode)
-                .orElseThrow(() -> ApiException.notFound("CODE_GROUP_NOT_FOUND", "코드 그룹을 찾을 수 없습니다."));
+        CodeGroup g = groupRepository.findById(groupCode).orElse(null);
+        if (g == null || g.isDeleted()) {
+            throw ApiException.notFound("CODE_GROUP_NOT_FOUND", "코드 그룹을 찾을 수 없습니다.");
+        }
+        return g;
     }
 
-    /** 이름 유니크 제약(그룹 안)에 걸리면 미리 검사했을 때와 같은 409 로 답한다. */
+    private boolean liveGroup(String groupCode) {
+        CodeGroup g = groupRepository.findById(groupCode).orElse(null);
+        return g != null && !g.isDeleted();
+    }
+
+    /** 그 그룹의 지우지 않은 코드, 순서대로. */
+    private List<CommonCode> liveCodes(String groupCode) {
+        List<CommonCode> result = new ArrayList<CommonCode>();
+        for (CommonCode c : codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(groupCode)) {
+            if (!c.isDeleted()) {
+                result.add(c);
+            }
+        }
+        return result;
+    }
+
+    /** 이름 유니크 인덱스(그룹 안, 지우지 않은 코드끼리)에 걸리면 미리 검사했을 때와 같은 409 로 답한다. */
     private void save(CommonCode c) {
         try {
             codeRepository.saveAndFlush(c);
@@ -331,7 +365,7 @@ public class CodeService {
         }
         maxLength(name, NAME_MAX, "이름은");
         for (CommonCode other : codes) {
-            if (!other.getCode().equals(selfCode) && name.equals(other.getName())) {
+            if (!other.isDeleted() && !other.getCode().equals(selfCode) && name.equals(other.getName())) {
                 throw ApiException.conflict("CODE_NAME_TAKEN", "같은 이름의 코드가 이 그룹에 이미 있습니다.");
             }
         }

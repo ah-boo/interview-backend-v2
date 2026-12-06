@@ -1099,12 +1099,6 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (agent_id)
     );
 create index agent_applicant_type_sort_order_index on agent (applicant_type, sort_order);
-
-    alter table common_code 
-       add constraint common_code_code_name_unique unique (group_code, code_name);
-
-    alter table common_code_group 
-       add constraint common_code_group_group_name_unique unique (group_name);
 create index exp_applicant_applicant_type_index on experienced_applicant (applicant_type);
 create index exp_applicant_import_id_index on experienced_applicant (import_id);
 create index exp_applicant_attachment_applicant_number_index on experienced_applicant_attachment (applicant_number, sequence_number);

@@ -66,7 +66,7 @@
 - 시각은 업무 시간대(`app.time-zone`, 기본 Asia/Seoul)의 값으로 TIMESTAMP 에 저장한다(시간대 정보 없음).
 - VARCHAR2 는 `(n CHAR)` 로 만들어지고 n 은 1000 이하다. 한글 1000자는 UTF-8 로 3000바이트라 Oracle 한도(4000바이트) 안에 든다.
 - boolean 은 NUMBER(1,0).
-- 코드 그룹 28개와 그 코드(새 구상 `system-db.sql` 의 시드. 2026-12-06 부터. 앞에는 "배지 색" · "유형" 두 그룹만)는 그 그룹이 없으면 서버가 뜰 때 넣는다(모든 프로파일. `code.CodeInitializer`). 값은 리소스 `src/main/resources/code/code-defaults.tsv` 에 있고, 설계의 시드를 고치면 함께 고친다. 이미 있는 그룹은 건드리지 않는다. 에이전트의 처음 값보다 먼저 넣는다.
+- 코드 그룹 31개와 그 코드 120개(새 구상 `system-db.sql` 의 시드. 2026-12-06 부터. 상태 배지 색 `STATUS_COLOR` · 추천 출처 · 말한 사람을 알아낸 방법 포함)는 그 그룹이 없으면 서버가 뜰 때 넣는다(모든 프로파일. `code.CodeInitializer`). 값은 리소스 `src/main/resources/code/code-defaults.tsv` 에 있고, 설계의 시드를 고치면 함께 고친다. 이미 있는 그룹은 건드리지 않는다. 에이전트의 처음 값보다 먼저 넣는다. 배지 색(`badge_tone`)은 `STATUS_COLOR` 의 코드를 가리키고, 앞 판의 시드로 들어가 아무도 고치지 않은 코드의 빈 배지 색은 서버가 뜰 때 시드 값으로 채운다. 화면은 `GET /api/v1/codes` 로 코드 전체를 읽어 이름 · 순서 · 배지 색을 쓴다(API 명세 16장).
 - 견본 페르소나 다섯 가지는 `persona` 가 비어 있으면(지움 표시한 줄도 없으면) 서버가 뜰 때 넣는다(모든 프로파일). 2026-12-05에 페르소나 ID 가 숫자에서 글자로 바뀌어, 그 전에 만든 local 의 파일 H2(`data/`)는 표 모양이 맞지 않는다. `data/` 를 지우고(또는 옮겨 두고) 새로 띄운다. local 의 파일 H2(`data/`)에 옛 `IV_PERSONA` 가 남아 있어도 쓰지 않는다.
 - 조회 방식(2026-12-04 결정): 저장 · 한 표 조회는 JPA, 두 표 이상을 묶는 목록 · 검색 · 페이지 · 집계는 MyBatis XML 매퍼(`src/main/resources/mapper`)다. 매퍼의 SQL 은 Oracle 19c 와 H2 Oracle 호환 모드 양쪽에서 돌아야 한다. 규칙은 `AGENTS.md` 2.1절, 절차는 skill `add-query-mapper`. 매퍼 XML 의 표 · 칸 이름은 `OracleSchemaTest` · `validate` 가 검사하지 않으므로, Oracle 에서 확인할 때 매퍼를 쓰는 화면을 한 번씩 연다.
 - 그 밖의 기준 데이터(`IV_USER_ACCOUNT`, `IV_QUESTION_BANK`)는 local 에서만 시드로 들어간다(`LocalSeedRunner`).

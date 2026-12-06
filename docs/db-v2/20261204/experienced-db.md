@@ -180,6 +180,7 @@ erDiagram
    - **상태**: 줄은 `WAITING`(받기 전)으로 넣고, 불러오기 트랜잭션이 끝난 뒤 따로 받는다. 받으면 `RUNNING` → 추출 결과(`OK` · `LOW` · `FAILED`), 받지 못하면 `DOWNLOAD_FAILED`.
    - **다시 추출**(목업 `…/attachments/re-extract`): 받기 실패한 파일이면 파일부터 다시 받는다. 회차 + 1, 다시 누른 사람은 수정아이디에 남는다. 끝나면 사전 리포트 · 기본 질문 묶음을 자동으로 다시 만든다(9번의 3, 2026-12-05 사용자 결정. `../20261201/db-rules.md` 9절 4번의 "다시 만들지 않는다"는 바뀌었다).
    - **면접일이 지난 지원자의 잠금(결정, 2026-11-27 목업 결정을 2026-12-05 설계에 넣음, 사용자 "권장대로")**: 그 지원자의 맞춘 면접 일정 가운데 가장 늦은 면접일의 다음 날 0시부터 첨부파일 다시 추출을 막는다(409 `APPLICANT_CLOSED` "면접일이 지난 지원자는 고칠 수 없습니다." **(임시: 글)**). 면접 일정이 없는 지원자는 잠기지 않는다. 저장하지 않고 읽을 때 계산한다. 질문 다시 만들기는 따로 면접 당일부터 막는다(9번).
+   - 받기 전(`WAITING`) · 추출 중(`RUNNING`)인 파일은 다시 추출할 수 없다(409 `EXTRACT_RUNNING` **(임시)**). 받기 실패(`DOWNLOAD_FAILED`)는 실패와 함께 "확인 필요"로 센다(목업과 같다, 2026-12-06 대조).
    - 받은 파일의 내용 지문(`file_fingerprint`)은 기록으로만 남긴다.
    - 뷰에 `파일내용_원문`(이미 뽑은 글)이 있어도 저장하지 않는다. 같은 파일의 글이 둘이 되지 않게 우리가 뽑은 글만 쓴다.
 6. **면접 일정(결정, 표는 임시)**:
@@ -191,7 +192,7 @@ erDiagram
 9. **면접 전: 사전 리포트 · 질문(결정, 2026-12-05)**: 신입(`new-grad-generation-db.md` 2절)과 같은 규칙을 쓴다. 상태와 다시 시도(최대 3번, 간격 5분, 30분 멈춤), 지금 쓰는 줄 · 지난 줄, 질문은 결과가 나올 때 한꺼번에 넣고 판단 결과는 시도마다 다시 넣는다. 경력에서 다른 것:
    1. **사전 리포트를 만드는 때**: 새 지원자를 받은 뒤 그 지원자의 첨부파일이 모두 끝난 상태(`OK` · `LOW` · `FAILED` · `DOWNLOAD_FAILED`)가 되면 만든다. 쓰지 못한 파일은 빼고 만들고 사전 리포트 × 첨부파일(3.14)에 남긴다.
    2. **질문 묶음을 만드는 때**: 면접 일정이 맞춰진(`MATCHED`) 면접 종류만, 사전 리포트가 끝난 뒤 만든다. 일정이 나중에 맞춰지면 그때 만든다. 유형이 없는 지원자는 사전 리포트 · 질문을 만들지 않는다.
-   3. **다시 추출한 뒤(결정, 사용자 "다시 추출했으면 그냥 덮어 쓰는 게 맞을 것 같아")**: 다시 추출이 끝나면 그 지원자의 사전 리포트와 기본 질문 묶음을 자동으로 다시 만든다(까닭 `ATTACHMENT_CHANGED`). 새로 만든 것이 지금 쓰는 줄이 되고 앞의 것은 지난 줄로 남는다. 면접일이 지났거나 면접 방을 시작한 면접 종류는 다시 만들지 않는다. 그래서 "다시 만들 것" 칸(신입의 `needs_regeneration`)을 두지 않는다.
+   3. **다시 추출한 뒤(결정, 사용자 "다시 추출했으면 그냥 덮어 쓰는 게 맞을 것 같아")**: 다시 추출이 끝나면 그 지원자의 사전 리포트와 기본 질문 묶음을 자동으로 다시 만든다(까닭 `ATTACHMENT_CHANGED`). 새로 만든 것이 지금 쓰는 줄이 되고 앞의 것은 지난 줄로 남는다. 면접일이 지났거나 면접 방을 시작한 면접 종류, 맞는 에이전트가 없거나 사용 여부가 `N` 인 면접 종류, 이미 만드는 중 · 다시 시도 기다림인 묶음은 다시 만들지 않는다(목업과 같다, 2026-12-06 대조). 그래서 "다시 만들 것" 칸(신입의 `needs_regeneration`)을 두지 않는다.
    4. **면접위원 묶음**은 다시 만들지 않는다. 그 면접의 지금 쓰는 기본 묶음이 면접위원 묶음보다 늦게 만들어졌으면 "기본 질문이 새로 만들어졌다"를 보인다(저장하지 않고 계산).
    5. 만든 까닭은 `FIRST` · `ATTACHMENT_CHANGED` · `MANUAL` 셋이다(신입의 지원자 정보가 바뀜은 없다. 경력 지원자 정보는 다시 받지 않는다).
    6a. **처음 질문으로 · 물었음 표시**: 신입과 같다(`new-grad-generation-db.md` 2.2의 6 · 7번). 경력의 물었음 표시는 꼬리 질문 추천도 가리키는데, 추천의 표시는 묶음이 바뀌어도 옮기거나 지우지 않는다(추천은 면접 방에 붙는다).
@@ -801,7 +802,7 @@ erDiagram
 | `transcript_source` | VARCHAR2(10 CHAR) | N | `'LIVE'` | 어느 받아 적기의 결과인가. `LIVE`(면접 중 실시간) · `POST`(면접 뒤 전체 음성을 다시 받아 적음) (결정, 2026-12-05 사용자 "권장대로 하자") | - |
 | `sequence_number` | NUMBER(10) | N |  | 방 · 출처 안의 순번(1부터) | - |
 | `speaker` | VARCHAR2(20 CHAR) | N |  | 말한 사람 `INTERVIEWER`(면접위원) · `CANDIDATE`(지원자) · `UNKNOWN`(미확인) | - |
-| `speaker_method` | VARCHAR2(20 CHAR) | Y |  | 말한 사람을 어떻게 알아냈나 `MANUAL` · `QUESTION_MATCH` · `RULE` · `LLM` · `CHANNEL` | - |
+| `speaker_method` | VARCHAR2(20 CHAR) | Y |  | 말한 사람을 어떻게 알아냈나 `MANUAL` · `QUESTION_MATCH` · `RULE` · `LLM` · `CHANNEL`. 코드 그룹 `SPEAKER_METHOD`(codes.md 2.31, 2026-12-06) | - |
 | `raw_text` | VARCHAR2(1000 CHAR) | N |  | 받아 적은 그대로의 글. 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다 | - |
 | `refined_text` | VARCHAR2(1000 CHAR) | Y |  | 다듬은 글. 다듬기 전이면 NULL | - |
 | `start_offset_milliseconds` | NUMBER(10) | Y |  | 방을 시작한 때부터 말이 시작된 때까지(1/1000초) | - |
@@ -838,7 +839,7 @@ erDiagram
 | `interview_session_id` | VARCHAR2(20 CHAR) | N |  | 어느 방의 추천인가 → `experienced_interview_session.interview_session_id` | - |
 | `utterance_id` | VARCHAR2(20 CHAR) | Y |  | 보고 만든 말 → `experienced_interview_utterance.utterance_id` | - |
 | `question_id` | VARCHAR2(20 CHAR) | Y |  | 이어 묻는 질문 → `experienced_question.question_id`. 모르면 NULL | - |
-| `origin_kind` | VARCHAR2(20 CHAR) | N |  | 출처 `PREPARED`(예상 꼬리 질문을 추천) · `ANSWER`(답변에서 새로 만듦) | - |
+| `origin_kind` | VARCHAR2(20 CHAR) | N |  | 출처 `PREPARED`(예상 꼬리 질문을 추천) · `ANSWER`(답변에서 새로 만듦). 코드 그룹 `FOLLOW_UP_ORIGIN`(codes.md 2.30, 2026-12-06) | - |
 | `prepared_question_id` | VARCHAR2(20 CHAR) | Y |  | 추천한 예상 꼬리 질문 → `experienced_question.question_id`. `PREPARED` 일 때만 | - |
 | `recommendation_text` | VARCHAR2(1000 CHAR) | N |  | 추천한 질문 글 | - |
 | `rationale` | VARCHAR2(500 CHAR) | Y |  | 추천한 까닭 | - |

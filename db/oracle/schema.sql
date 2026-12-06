@@ -42,7 +42,7 @@ create sequence question_sequence start with 1 increment by  1;
         extra_value_3 varchar2(1000 char),
         code_name varchar2(100 char) not null,
         sort_order number(10,0) not null,
-        badge_tone varchar2(20 char),
+        badge_tone varchar2(30 char),
         primary key (code, group_code)
     );
 

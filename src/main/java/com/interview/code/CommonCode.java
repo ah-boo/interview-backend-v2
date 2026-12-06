@@ -52,8 +52,8 @@ public class CommonCode extends AuditedRow {
     @Column(name = "extra_value_3", length = 1000)
     private String extra3;
 
-    /** 배지의 점 색(brand · ok · warn · bad · live · idle · neutral). 화면에서 고치지 않는다. NULL 이면 글자만. */
-    @Column(name = "badge_tone", length = 20)
+    /** 상태 배지의 점 색: 코드 그룹 STATUS_COLOR 의 코드(예 RED). NULL 이면 점 없이 글자만(새 DB 구상 system-db.md 3.5. 2026-12-06). */
+    @Column(name = "badge_tone", length = 30)
     private String tone;
 
     @Column(name = "sort_order", nullable = false)

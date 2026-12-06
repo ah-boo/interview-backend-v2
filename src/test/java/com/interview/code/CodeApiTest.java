@@ -157,6 +157,62 @@ class CodeApiTest extends ApiTestSupport {
                 "{\"name\":\"코드검증 꺼진 색\",\"tone\":\"CODE_TEST_PINK\",\"description\":\"설명\",\"interviewStyle\":\"스타일\"}"), 400, "BADGE_COLOR_INVALID");
     }
 
+    /** 화면이 읽는 코드 전체(GET /codes), 배지 색 고르기와 확인, 프로그램이 보는 그룹 표시(API 명세 16장. 2026-12-06). */
+    @Test
+    void screenCodesToneAndProgramUsed() throws Exception {
+        // 처음 값: 그룹 31개. 상태 배지 색 여섯, 추천 출처 · 말한 사람을 알아낸 방법이 들어 있고 배지 색이 채워져 있다
+        JsonNode all = apiGet(login("E1002"), "/api/v1/codes").expect(200).json.get("items");
+        assertThat(all.size()).isGreaterThanOrEqualTo(31);
+        JsonNode colors = find(all, "STATUS_COLOR");
+        assertThat(colors.get("codes").size()).isEqualTo(6);
+        JsonNode red = find(colors.get("codes"), "RED");
+        assertThat(red.get("extras").toString()).isEqualTo("[\"214 40 40\",\"246 110 110\",\"tone-bad\"]");
+        assertThat(red.get("tone").isNull()).isTrue();
+        JsonNode failed = find(find(all, "QUESTION_RESULT").get("codes"), "FAILED");
+        assertThat(failed.get("tone").asText()).isEqualTo("RED");
+        assertThat(failed.has("extras")).as("추가 내용은 상태 배지 색 그룹만").isFalse();
+        assertThat(failed.has("description")).isFalse();
+        assertThat(find(find(all, "FOLLOW_UP_ORIGIN").get("codes"), "ANSWER").get("tone").asText()).isEqualTo("BLUE");
+        assertThat(find(find(all, "SPEAKER_METHOD").get("codes"), "LLM").get("name").asText()).isEqualTo("AI 문맥 판정");
+
+        // 프로그램이 보는 그룹인가: 처음 값 가운데 넷과 관리자가 더한 그룹은 N
+        JsonNode groups = apiGet(admin, "/api/v1/admin/code-groups").expect(200).json.get("items");
+        assertThat(find(groups, "QUESTION_RESULT").get("programUsed").asText()).isEqualTo("Y");
+        for (String g : new String[] { "RECRUITMENT_HALF", "BADGE_COLOR", "QUESTION_BANK_FIELD", "STATUS_COLOR" }) {
+            assertThat(find(groups, g).get("programUsed").asText()).as(g).isEqualTo("N");
+        }
+        JsonNode added = api(HttpMethod.POST, admin, "/api/v1/admin/code-groups", "{\"groupCode\":\"" + GROUP + "\",\"name\":\"코드검증 그룹\"}").expect(200).json;
+        assertThat(added.get("programUsed").asText()).isEqualTo("N");
+
+        // 배지 색: 상태 배지 색의 사용 중인 코드만. 고치기는 보낸 값이 지금과 다를 때만 확인한다
+        String codes = "/api/v1/admin/code-groups/" + GROUP + "/codes";
+        assertCode(api(HttpMethod.POST, admin, codes, "{\"code\":\"CODE_TEST_A\",\"name\":\"가\",\"tone\":\"PURPLE\"}"), 400, "CODE_TONE_INVALID");
+        JsonNode a = find(api(HttpMethod.POST, admin, codes, "{\"code\":\"CODE_TEST_A\",\"name\":\"가\",\"tone\":\"GREEN\"}").expect(200).json.get("codes"),
+                "CODE_TEST_A");
+        assertThat(a.get("tone").asText()).isEqualTo("GREEN");
+        assertThat(find(api(HttpMethod.POST, admin, codes, "{\"code\":\"CODE_TEST_B\",\"name\":\"나\"}").expect(200).json.get("codes"), "CODE_TEST_B")
+                .get("tone").isNull()).isTrue();
+        assertThat(find(api(HttpMethod.PATCH, admin, codes + "/CODE_TEST_A", "{\"name\":\"가나\"}").expect(200).json.get("codes"), "CODE_TEST_A")
+                .get("tone").asText()).as("보내지 않으면 그대로").isEqualTo("GREEN");
+        assertThat(find(api(HttpMethod.PATCH, admin, codes + "/CODE_TEST_A", "{\"tone\":null}").expect(200).json.get("codes"), "CODE_TEST_A")
+                .get("tone").isNull()).as("null 을 보내면 점 없음").isTrue();
+        assertCode(api(HttpMethod.PATCH, admin, codes + "/CODE_TEST_A", "{\"tone\":\"NOPE\"}"), 400, "CODE_TONE_INVALID");
+        api(HttpMethod.PATCH, admin, codes + "/CODE_TEST_A", "{\"tone\":\"ORANGE\"}").expect(200);
+        // 그 색의 사용을 끄면 새로 고를 수 없지만, 이미 그 색인 코드의 다른 칸은 고칠 수 있다(같은 값을 다시 보내도)
+        String colorCodes = "/api/v1/admin/code-groups/STATUS_COLOR/codes";
+        api(HttpMethod.PATCH, admin, colorCodes + "/ORANGE", "{\"enabled\":false}").expect(200);
+        try {
+            assertCode(api(HttpMethod.PATCH, admin, codes + "/CODE_TEST_B", "{\"tone\":\"ORANGE\"}"), 400, "CODE_TONE_INVALID");
+            api(HttpMethod.PATCH, admin, codes + "/CODE_TEST_A", "{\"name\":\"가다\",\"tone\":\"ORANGE\"}").expect(200);
+        } finally {
+            api(HttpMethod.PATCH, admin, colorCodes + "/ORANGE", "{\"enabled\":true}").expect(200);
+        }
+        // 상태 배지 색 · 배지 색 그룹의 코드에는 배지 색을 두지 않는다
+        assertCode(api(HttpMethod.PATCH, admin, colorCodes + "/RED", "{\"tone\":\"BLUE\"}"), 400, "CODE_TONE_NOT_ALLOWED");
+        assertCode(api(HttpMethod.PATCH, admin, "/api/v1/admin/code-groups/BADGE_COLOR/codes/NAVY", "{\"tone\":\"BLUE\"}"), 400, "CODE_TONE_NOT_ALLOWED");
+        apiGet(null, "/api/v1/codes").expect(401);
+    }
+
     private static JsonNode find(JsonNode items, String code) {
         for (JsonNode item : items) {
             if (code.equals(item.path("code").asText(null)) || code.equals(item.path("groupCode").asText(null))) {

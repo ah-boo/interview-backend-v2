@@ -22,7 +22,9 @@ import lombok.RequiredArgsConstructor;
  *
  * 규칙:
  * - 그룹은 더하기만 한다(고치거나 지우지 않는다). 그룹 코드와 코드 값은 관리자가 적고, 정한 뒤에는 바꾸지 못한다.
- * - 코드는 어느 그룹에나 더한다. 지우지 않고 사용을 끈다. 배지의 점 색(tone)은 화면에서 고치지 않는다.
+ * - 코드는 어느 그룹에나 더한다. 지우지 않고 사용을 끈다.
+ * - 배지의 점 색(tone)은 상태 배지 색(STATUS_COLOR) 그룹의 사용 중인 코드나 없음이다(2026-12-06). 상태 배지 색 · 배지 색 그룹의 코드에는 두지 않는다.
+ * - 화면은 {@link #screenCodes()}(GET /codes)로 코드 전체를 한 번에 읽어 이름 · 순서 · 배지 색을 쓴다.
  * - 다른 기능은 {@link #enabledCodes(String)} · {@link #codes(String)} 로 읽는다(예: 페르소나의 배지 색).
  */
 @Service
@@ -33,6 +35,25 @@ public class CodeService {
     public static final String BADGE_COLOR = "BADGE_COLOR";
     /** 지원자 유형. 추가 내용 1 = 구분(NEW_GRAD · EXPERIENCED). 에이전트 관리가 읽는다. */
     public static final String APPLICANT_TYPE = "APPLICANT_TYPE";
+    /** 상태 배지의 점 색. 추가 내용 1 · 2 = 밝은 · 어두운 화면의 RGB, 3 = 화면 클래스. 다른 코드의 tone 이 이 그룹의 코드를 가리킨다. */
+    public static final String STATUS_COLOR = "STATUS_COLOR";
+    /** 프로그램이 값을 보지 않는 처음 그룹(새 DB 구상 codes.md 1절의 "프로그램이 봄" N). 관리자가 더한 그룹도 보지 않는다. */
+    private static final java.util.Set<String> NOT_PROGRAM_USED = new HashSet<String>(
+            java.util.Arrays.asList("RECRUITMENT_HALF", BADGE_COLOR, "QUESTION_BANK_FIELD", STATUS_COLOR));
+    private static volatile java.util.Set<String> seedGroups;
+
+    /** 프로그램이 값을 보고 동작하는 그룹인가: 처음 값(시드)의 그룹 가운데 네 그룹을 뺀 것. */
+    static boolean programUsed(String groupCode) {
+        java.util.Set<String> seeds = seedGroups;
+        if (seeds == null) {
+            seeds = new HashSet<String>();
+            for (CodeDefaults.Seed seed : CodeDefaults.load()) {
+                seeds.add(seed.group.getGroupCode());
+            }
+            seedGroups = seeds;
+        }
+        return seeds.contains(groupCode) && !NOT_PROGRAM_USED.contains(groupCode);
+    }
 
     private static final Pattern GROUP_CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,29}");
     private static final Pattern CODE = Pattern.compile("[A-Z0-9][A-Z0-9_]{0,29}");
@@ -60,6 +81,24 @@ public class CodeService {
             result.add(new CodeDtos.CodeGroupDto(g, codes == null ? new ArrayList<CommonCode>() : codes));
         }
         return result;
+    }
+
+    /** 화면이 읽는 코드 전체(GET /codes): 모든 그룹, 쓰지 않는 코드 포함, 순서대로. 추가 내용은 상태 배지 색 그룹만 준다. 지움 표시가 된 것은 뺀다. */
+    @Transactional(readOnly = true)
+    public List<CodeDtos.ScreenGroupDto> screenCodes() {
+        Map<String, CodeDtos.ScreenGroupDto> byGroup = new java.util.LinkedHashMap<String, CodeDtos.ScreenGroupDto>();
+        for (CodeGroup g : groupRepository.findAllByOrderBySortOrderAscGroupCodeAsc()) {
+            if (!g.isDeleted()) { // 지움 표시가 된 그룹 · 코드는 주지 않는다(화면에는 지우기가 없고 DB 에서만 표시할 수 있다)
+                byGroup.put(g.getGroupCode(), new CodeDtos.ScreenGroupDto(g.getGroupCode()));
+            }
+        }
+        for (CommonCode c : codeRepository.findAllByOrderByGroupCodeAscSortOrderAscCodeAsc()) {
+            CodeDtos.ScreenGroupDto g = byGroup.get(c.getGroupCode());
+            if (g != null && !c.isDeleted()) {
+                g.getCodes().add(new CodeDtos.ScreenCodeDto(c, STATUS_COLOR.equals(c.getGroupCode())));
+            }
+        }
+        return new ArrayList<CodeDtos.ScreenGroupDto>(byGroup.values());
     }
 
     /** 그 그룹의 코드(쓰지 않는 것 포함), 순서대로. 없는 그룹이면 404. */
@@ -145,6 +184,7 @@ public class CodeService {
         c.setName(codeName(codes, request.getName(), null));
         c.setDescription(description(request.getDescription()));
         applyExtras(c, request.getExtras());
+        c.setTone(tone(groupCode, request.getTone()));
         c.setSortOrder(codes.size() + 1);
         c.setEnabled(true);
         c.stamp(employeeNo(user), Times.now());
@@ -153,7 +193,7 @@ public class CodeService {
         return new CodeDtos.CodeGroupDto(group, codes);
     }
 
-    /** 보낸(null 이 아닌) 것만 바꾼다: 이름 · 설명 · 추가 내용 · 사용 여부. 코드 값과 그룹, 배지의 점 색은 바꾸지 못한다. */
+    /** 보낸 것만 바꾼다: 이름 · 설명 · 추가 내용 · 사용 여부 · 배지 색. 코드 값과 그룹은 바꾸지 못한다. 배지 색은 지금 값과 다를 때만 확인한다. */
     @Transactional
     public CodeDtos.CodeGroupDto patchCode(String groupCode, String code, CodeDtos.CodeRequest request, CurrentUser user) {
         CodeGroup group = requireGroup(groupCode);
@@ -178,6 +218,9 @@ public class CodeService {
         }
         if (request.getEnabled() != null) {
             c.setEnabled(request.getEnabled());
+        }
+        if (request.isToneSent() && !java.util.Objects.equals(trim(request.getTone()), c.getTone())) {
+            c.setTone(tone(groupCode, request.getTone())); // 이미 꺼진 색인 코드의 다른 칸은 그대로 고칠 수 있다
         }
         c.touch(employeeNo(user), Times.now());
         save(c);
@@ -207,17 +250,58 @@ public class CodeService {
         return new CodeDtos.CodeGroupDto(group, sorted);
     }
 
-    /** 기본 코드 그룹(새 DB 구상의 시드 28 그룹. {@link CodeDefaults}) 가운데 없는 것을 그 코드와 함께 넣는다. 하나라도 넣었으면 true. */
+    /**
+     * 기본 코드 그룹(새 DB 구상의 시드. {@link CodeDefaults}) 가운데 없는 것을 그 코드와 함께 넣는다. 하나라도 넣었거나 채웠으면 true.
+     * 이미 있는 그룹은 건드리지 않는다. 다만 배지 색은 2026-12-06 에 시드에 생겼으므로, 앞 판의 시드로 들어가 아무도 고치지 않은 코드
+     * (수정아이디 SYSTEM)의 빈 배지 색은 시드의 값으로 채운다. 사람이 고친 코드는 그대로 둔다(일부러 점을 없앤 것일 수 있다).
+     */
     @Transactional
     public boolean insertDefaultsIfMissing() {
-        boolean added = false;
+        boolean changed = false;
         for (CodeDefaults.Seed seed : CodeDefaults.load()) {
             if (!groupRepository.existsById(seed.group.getGroupCode())) {
                 insert(seed.group, seed.codes);
-                added = true;
+                changed = true;
+                continue;
+            }
+            Map<String, String> tones = new HashMap<String, String>();
+            for (CommonCode c : seed.codes) {
+                if (c.getTone() != null) {
+                    tones.put(c.getCode(), c.getTone());
+                }
+            }
+            if (tones.isEmpty()) {
+                continue;
+            }
+            for (CommonCode c : codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(seed.group.getGroupCode())) {
+                if (c.getTone() == null && c.isUntouched() && tones.containsKey(c.getCode())) {
+                    c.setTone(tones.get(c.getCode())); // 수정아이디 · 수정일은 그대로 둔다(아직 사람이 고치지 않은 줄)
+                    codeRepository.save(c);
+                    changed = true;
+                }
             }
         }
-        return added;
+        return changed;
+    }
+
+    /**
+     * 배지 색: 비었으면 null(점 없음), 아니면 상태 배지 색 그룹의 사용 중인 코드여야 한다(400 CODE_TONE_INVALID).
+     * 상태 배지 색 · 배지 색 그룹의 코드에는 두지 않는다(400 CODE_TONE_NOT_ALLOWED).
+     */
+    private String tone(String groupCode, String raw) {
+        String tone = trim(raw);
+        if (tone == null) {
+            return null;
+        }
+        if (STATUS_COLOR.equals(groupCode) || BADGE_COLOR.equals(groupCode)) {
+            throw ApiException.badRequest("CODE_TONE_NOT_ALLOWED", "이 그룹의 코드에는 배지 색을 두지 않습니다.");
+        }
+        for (CommonCode color : codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(STATUS_COLOR)) {
+            if (color.getCode().equals(tone) && color.isEnabled()) {
+                return tone;
+            }
+        }
+        throw ApiException.badRequest("CODE_TONE_INVALID", "쓸 수 없는 배지 색입니다.");
     }
 
     private void insert(CodeGroup group, List<CommonCode> codes) {

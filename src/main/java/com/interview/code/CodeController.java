@@ -19,13 +19,18 @@ import com.interview.common.web.ListResponse;
 
 import lombok.RequiredArgsConstructor;
 
-/** API 명세 16장 코드 관리. 읽기(그룹 하나의 코드)는 로그인한 사용자 모두, 나머지는 관리자만. */
+/** API 명세 16장 코드 관리. 읽기(화면이 읽는 코드 전체 · 그룹 하나의 코드)는 로그인한 사용자 모두, 나머지는 관리자만. */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class CodeController {
 
     private final CodeService codeService;
+
+    @GetMapping("/codes")
+    public ListResponse<CodeDtos.ScreenGroupDto> screenCodes() {
+        return ListResponse.of(codeService.screenCodes());
+    }
 
     @GetMapping("/code-groups/{groupCode}/codes")
     public ListResponse<CodeDtos.CodeDto> codes(@PathVariable String groupCode) {

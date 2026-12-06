@@ -13,8 +13,6 @@ public interface ExpMailDeliveryRepository extends JpaRepository<ExpMailDelivery
 
     List<ExpMailDelivery> findByInterviewIdIn(Collection<String> interviewIds);
 
-    List<ExpMailDelivery> findByDeliveryStatusInAndDeletedFalse(Collection<String> statuses);
-
     /** 가져갈 수 있는 줄: PENDING, 기다림이 지난 RETRY. */
     @Query("select m from ExpMailDelivery m where m.deleted = false and (m.deliveryStatus = 'PENDING'"
             + " or (m.deliveryStatus = 'RETRY' and (m.nextAttemptAt is null or m.nextAttemptAt <= :now))) order by m.updatedAt")

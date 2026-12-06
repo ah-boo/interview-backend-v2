@@ -13,12 +13,6 @@ import lombok.Setter;
 @Setter
 public class NewGradProperties {
 
-    /** 올린 지원자를 넣을 채용(IV_RECRUITMENT)의 id. 비워 두면 recruitmentTitle 로 찾고, 없으면 그 이름으로 만든다. */
-    private Long recruitmentId;
-
-    /** recruitmentId 가 없을 때 찾거나 만드는 신입 채용의 이름. */
-    private String recruitmentTitle = "신입 지원자(파일 등록)";
-
     /**
      * 기본 채용 시즌의 이름(옮기는 동안만). 시즌 없는 경로(`/api/v1/new-grad/…`)와 아직 시즌별 표로 옮기지 않은 것(면접 일정 · 질문 만들기 ·
      * 면접위원 화면)이 이 이름의 시즌을 쓴다. 서버가 뜰 때 없으면 아래 연도 · 반기로 만든다.

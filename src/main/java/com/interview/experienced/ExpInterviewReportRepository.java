@@ -13,8 +13,6 @@ public interface ExpInterviewReportRepository extends JpaRepository<ExpInterview
 
     List<ExpInterviewReport> findByInterviewIdIn(Collection<String> interviewIds);
 
-    List<ExpInterviewReport> findByReportStatusInAndDeletedFalse(Collection<String> statuses);
-
     long countByReportStatusInAndDeletedFalse(Collection<String> statuses);
 
     /** 최근에 다 만든 줄(시스템 상태의 기다린 시간). */

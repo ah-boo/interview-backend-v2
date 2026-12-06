@@ -2,7 +2,6 @@ package com.interview.experienced;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Collections;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -77,10 +76,6 @@ public class ExpMailWork {
 
     boolean enabled() {
         return props.isEnabled();
-    }
-
-    int maxAttempts() {
-        return props.getMaxAttempts();
     }
 
     /** 그 면접의 면접위원마다 메일 줄을 넣는다(이미 있으면 다시 PENDING 으로). 메일 설정이 꺼져 있으면 0. 부르는 쪽의 트랜잭션 안. */
@@ -273,11 +268,6 @@ public class ExpMailWork {
         o.put("maxAttempts", props.getMaxAttempts());
         o.put("nextRetryAt", ExpInterviewReport.RETRY.equals(status) ? ExpViews.iso(d.getNextAttemptAt()) : null);
         return o;
-    }
-
-    /** 리포트 줄이 없는 면접(테스트 · 화면에서 쓰지 않는다). */
-    List<ExpMailDelivery> of(String interviewKey) {
-        return mailRepository.findByInterviewIdIn(Collections.singletonList(interviewKey));
     }
 
     private static String cut(String s, int max) {

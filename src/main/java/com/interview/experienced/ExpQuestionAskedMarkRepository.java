@@ -11,7 +11,5 @@ public interface ExpQuestionAskedMarkRepository extends JpaRepository<ExpQuestio
 
     List<ExpQuestionAskedMark> findByEmployeeNumberAndRecommendationIdIn(String employeeNumber, Collection<String> recommendationIds);
 
-    List<ExpQuestionAskedMark> findByQuestionIdIn(Collection<String> questionIds);
-
     List<ExpQuestionAskedMark> findByRecommendationIdIn(Collection<String> recommendationIds);
 }

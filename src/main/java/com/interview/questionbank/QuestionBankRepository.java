@@ -13,9 +13,6 @@ import com.interview.agentconfig.InterviewType;
 public interface QuestionBankRepository
         extends JpaRepository<QuestionBankItem, Long>, JpaSpecificationExecutor<QuestionBankItem> {
 
-    /** 같은 직무에 같은 글의 질문이 이미 있는지(면접에서 담을 때 겹치지 않게). */
-    List<QuestionBankItem> findByJobCodeAndText(String jobCode, String text);
-
     /** 그 에이전트(면접 종류)에 달린 질문 수. */
     long countByAgentId(String agentId);
 

@@ -123,7 +123,7 @@ public class HttpAgentClient implements AgentClient {
     }
 
     @Override
-    public AgentDtos.FinalizeResponse finalizeRoom(Long roomId, boolean postStt) {
+    public AgentDtos.FinalizeResponse finalizeRoom(String roomId, boolean postStt) {
         Map<String, Object> body = new LinkedHashMap<String, Object>();
         body.put("postStt", postStt);
         return post("/internal/v1/rooms/" + roomId + "/finalize", body, AgentDtos.FinalizeResponse.class,

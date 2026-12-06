@@ -1,0 +1,156 @@
+package com.interview.experienced;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.concurrent.Callable;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.agent.AgentClient;
+import com.interview.agent.FakeAgentClient;
+import com.interview.support.ApiTestSupport;
+
+/**
+ * 경력 면접 방(API 명세 17장): 글자 id(EIV · ERM · EQI · EFR), 면접위원마다 따로인 물었음 · 채택, 메인 면접위원의 저절로 물었음,
+ * 끝낸 뒤 AI 리포트(ExpReportWork)와 메일 상태. 가져오는 곳은 견본(FakeExperiencedSource)이다. 4번(EX-2026-0004)은 다른 테스트가 쓰는 오늘 면접이라 피한다.
+ */
+class ExperiencedRoomFlowTest extends ApiTestSupport {
+
+    private static final String TODAY = "EX-2026-0004";
+
+    @Autowired
+    private AgentClient agentClient;
+
+    @Test
+    void roomFlowOnNewTables() throws Exception {
+        final String admin = login("E1001");
+        api(HttpMethod.POST, admin, "/api/v1/experienced/applicant-sync", null).expect(200);
+        // 테스트들이 DB 를 같이 쓴다: 다른 테스트가 방을 열지 않은 오늘 면접(실시간 기능을 쓰는 면접 종류)을 고른다
+        JsonNode row = null;
+        String today = com.interview.common.Times.today().toString();
+        for (JsonNode x : apiGet(admin, "/api/v1/experienced/schedule").expect(200).json.get("items")) {
+            if (row == null && today.equals(x.get("date").asText()) && "SCHEDULED".equals(x.get("status").asText())
+                    && !x.get("kindMissing").asBoolean() && x.get("interviewers").size() >= 2 && !TODAY.equals(x.get("applicant").get("applicantId").asText())) {
+                row = x;
+            }
+        }
+        assertThat(row).isNotNull();
+        final String key = row.get("interviewId").asText();
+        assertThat(key).startsWith("EIV");
+        final String first = login(row.get("interviewers").get(0).get("employeeNo").asText());
+        final String second = login(row.get("interviewers").get(1).get("employeeNo").asText());
+
+        // 방 만들기 · 권한 · 시작
+        JsonNode room = api(HttpMethod.POST, first, "/api/v1/interviews/" + key + "/room", null).expect(200).json;
+        final String roomId = room.get("id").asText();
+        assertThat(roomId).startsWith("ERM");
+        assertThat(room.get("interviewId").asText()).isEqualTo(key);
+        assertThat(room.get("status").asText()).isEqualTo("CREATED");
+        assertThat(api(HttpMethod.POST, second, "/api/v1/interviews/" + key + "/room", null).expect(200).json.get("id").asText()).isEqualTo(roomId);
+        apiGet(admin, "/api/v1/rooms/" + roomId).expect(403);
+        assertThat(api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/start", null).expect(200).json.get("status").asText()).isEqualTo("LIVE");
+        assertThat(api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/start", null).expect(409).json.get("code").asText())
+                .isEqualTo("ROOM_ALREADY_LIVE");
+        assertThat(apiGet(admin, "/api/v1/experienced/schedule?q=" + row.get("applicant").get("applicantId").asText()).expect(200).text).contains("IN_PROGRESS");
+
+        // 마이크 입장권: 받은 사람이 메인 면접위원
+        JsonNode ticket = api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/ticket", "{\"audio\":true}").expect(200).json;
+        assertThat(ticket.get("agentWsUrl").asText()).endsWith("/ws/v1/rooms/" + roomId);
+        assertThat(ticket.get("ticket").asText()).isNotEmpty();
+
+        // Agent 가 읽는 방 정보
+        JsonNode context = internal(HttpMethod.GET, "/internal/v1/rooms/" + roomId + "/context", null).expect(200).json;
+        assertThat(context.get("roomId").asText()).isEqualTo(roomId);
+        assertThat(context.get("interviewId").asText()).isEqualTo(key);
+        assertThat(context.get("track").asText()).isEqualTo("EXPERIENCED");
+        assertThat(context.toString()).doesNotContain(row.get("applicant").get("name").asText());
+        String matched = context.get("questions").size() > 0 ? context.get("questions").get(0).get("id").asText() : null;
+
+        // 받아 적은 말: 맞춘 질문은 메인 면접위원의 물었음으로 남는다
+        String utterance = "{\"items\":[{\"seq\":1,\"speaker\":\"INTERVIEWER\",\"speakerMethod\":\"QUESTION_MATCH\",\"rawText\":\"질문입니다\","
+                + "\"refinedText\":\"질문입니다.\",\"startMs\":0,\"endMs\":3000,\"matchedQuestionId\":" + (matched == null ? "null" : "\"" + matched + "\"")
+                + "},{\"seq\":2,\"speaker\":\"CANDIDATE\",\"speakerMethod\":\"LLM\",\"rawText\":\"답입니다\",\"refinedText\":\"답입니다.\","
+                + "\"startMs\":3000,\"endMs\":8000,\"matchedQuestionId\":null}]}";
+        assertThat(internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/utterances", utterance).expect(200).json.get("saved").asInt())
+                .isEqualTo(2);
+        assertThat(apiGet(second, "/api/v1/rooms/" + roomId + "/utterances?afterSeq=1").expect(200).json.get("items").size()).isEqualTo(1);
+        if (matched != null) {
+            assertThat(question(first, key, matched).get("asked").asBoolean()).isTrue();
+            assertThat(question(second, key, matched).get("asked").asBoolean()).isFalse();
+            assertThat(matched).startsWith("EQI");
+        }
+
+        // 꼬리 질문 추천 → 둘째 면접위원만 채택한다
+        internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups",
+                "{\"basedOnSeq\":2,\"items\":[{\"clientId\":\"f-2-1\",\"text\":\"그때 맡은 역할은 무엇이었나요?\",\"rationale\":\"역할 확인\",\"origin\":\"ANSWER\"}]}")
+                .expect(200);
+        JsonNode followUp = apiGet(second, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items").get(0);
+        final String recId = followUp.get("id").asText();
+        assertThat(recId).startsWith("EFR");
+        assertThat(followUp.get("clientId").asText()).isEqualTo("f-2-1");
+        assertThat(followUp.get("used").asBoolean()).isFalse();
+        api(HttpMethod.POST, second, "/api/v1/follow-ups/" + recId + "/use", "{\"method\":\"NOPE\"}").expect(400);
+        JsonNode adopted = api(HttpMethod.POST, second, "/api/v1/follow-ups/" + recId + "/use", "{\"method\":\"CLICK\"}").expect(200).json;
+        assertThat(adopted.get("id").asText()).isEqualTo(recId);
+        assertThat(question(second, key, recId)).isNotNull();
+        assertThat(question(first, key, recId)).isNull();
+        assertThat(apiGet(second, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items").get(0).get("used").asBoolean()).isTrue();
+        assertThat(apiGet(first, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items").get(0).get("used").asBoolean()).isFalse();
+
+        // 내 물었음: 표시하고 지운다
+        assertThat(api(HttpMethod.PATCH, second, "/api/v1/questions/" + recId, "{\"asked\":true,\"askedAtSeq\":2}").expect(200).json.get("askedAtSeq")
+                .asInt()).isEqualTo(2);
+        assertThat(api(HttpMethod.PATCH, second, "/api/v1/questions/" + recId, "{\"asked\":false}").expect(200).json.get("asked").asBoolean())
+                .isFalse();
+        api(HttpMethod.PATCH, first, "/api/v1/questions/EQI2099010199999999", "{\"asked\":true}").expect(404);
+
+        // 끝내기 → AI 리포트(Agent finalize 뒤 LIVE 전사로)
+        JsonNode ended = api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/end", null).expect(200).json;
+        assertThat(ended.get("status").asText()).isEqualTo("ENDED");
+        assertThat(ended.get("endedBy").asText()).isNotEmpty();
+        api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/ticket", "{\"audio\":true}").expect(409);
+        await("AI 리포트", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return "SUCCEEDED".equals(apiGet(admin, "/api/v1/experienced/reports/" + key).expect(200).json.path("report").path("status").asText());
+            }
+        });
+        JsonNode report = apiGet(admin, "/api/v1/experienced/reports/" + key).expect(200).json;
+        assertThat(report.get("report").get("content").get("headline").asText()).isNotEmpty();
+        assertThat(report.get("status").asText()).isEqualTo("DONE");
+        assertThat(((FakeAgentClient) agentClient).getFinalizedRooms()).contains(roomId);
+
+        // 보정 전사가 오면 방에 표시하고 리포트를 다시 만든다
+        assertThat(internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript",
+                "{\"sttModel\":\"fake-stt\",\"items\":[{\"seq\":1,\"speaker\":\"INTERVIEWER\",\"speakerMethod\":\"QUESTION_MATCH\",\"rawText\":\"질문\","
+                        + "\"refinedText\":\"질문.\",\"startMs\":0,\"endMs\":3000,\"matchedQuestionId\":null}]}")
+                .expect(200).json.get("saved").asInt()).isEqualTo(1);
+        assertThat(apiGet(first, "/api/v1/rooms/" + roomId).expect(200).json.get("refined").asBoolean()).isTrue();
+        await("보정 전사로 다시 만든 AI 리포트", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                JsonNode r = apiGet(admin, "/api/v1/experienced/reports/" + key).expect(200).json.path("report");
+                return "SUCCEEDED".equals(r.path("status").asText()) && r.path("content").path("headline").asText().contains("REFINED");
+            }
+        });
+
+        // 메일 설정이 꺼져 있으면(기본) 보내지 않음
+        JsonNode mine = apiGet(first, "/api/v1/me/experienced/interviews/" + key).expect(200).json;
+        assertThat(mine.get("status").asText()).isEqualTo("DONE");
+        assertThat(mine.get("myMail").get("status").asText()).isEqualTo("SKIPPED");
+        assertThat(mine.get("myMail").get("skipReason").asText()).isEqualTo("MAIL_OFF");
+    }
+
+    /** 그 면접위원의 질문 목록에서 그 id 의 질문. 없으면 null. */
+    private JsonNode question(String token, String key, String id) throws Exception {
+        for (JsonNode q : apiGet(token, "/api/v1/interviews/" + key + "/questions").expect(200).json.get("items")) {
+            if (id.equals(q.get("id").asText())) {
+                return q;
+            }
+        }
+        return null;
+    }
+}

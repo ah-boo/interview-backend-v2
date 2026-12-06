@@ -23,7 +23,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.agentconfig.AgentConfigService;
-import com.interview.recruitment.Track;
+import com.interview.agentconfig.Track;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.user.UserAccount;
@@ -69,7 +69,7 @@ class ExpInterviewSchedules {
 
     /**
      * 받은 면접 일정 줄로 갱신한다. rows: 받은 줄(칸 이름은 가져오는 곳의 것: interview_id, applicant_id, interview_type, interview_date,
-     * start_time, end_time, room_name, interviewers[]{employee_no, knox_id}). started: 면접 방을 시작한 일정의 면접ID.
+     * start_time, end_time, room_name, interviewers[]{employee_no, knox_id}). started: 면접 방을 시작한(진행 중이거나 끝난) 면접의 면접 키(EIV…).
      * 지원자 정보를 넣은 뒤에 부른다(지원자의 유형으로 맞춘다).
      */
     Result refresh(List<ObjectNode> rows, Set<String> started, String who, LocalDateTime now) {
@@ -79,7 +79,7 @@ class ExpInterviewSchedules {
         Set<String> locked = new HashSet<String>();
         for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
             all.put(e.getScheduleNumber(), e);
-            if (!e.isDeleted() && (e.getStartAt().toLocalDate().isBefore(today) || started.contains(e.getScheduleNumber()))) {
+            if (!e.isDeleted() && (e.getStartAt().toLocalDate().isBefore(today) || started.contains(e.getInterviewId()))) {
                 locked.add(e.getScheduleNumber());
             }
         }

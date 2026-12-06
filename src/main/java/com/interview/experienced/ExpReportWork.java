@@ -1,0 +1,320 @@
+package com.interview.experienced;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.Executor;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.agent.AgentClient;
+import com.interview.agent.dto.AgentDtos;
+import com.interview.agent.dto.ReportBasis;
+import com.interview.agent.dto.ReportDetail;
+import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.Track;
+import com.interview.common.JobConfig;
+import com.interview.common.Times;
+import com.interview.common.json.Json;
+
+/**
+ * 경력 면접 뒤의 AI 리포트(2026-12-06. 새 표 `experienced_interview_report` 가 원본이다. 옛 AI 작업 표 · 리포트 표를 쓰지 않는다).
+ * <ul>
+ * <li>방을 끝내면 리포트 줄을 PENDING 으로 넣는다. 실시간 기능을 쓰지 않는 면접은 SKIPPED(까닭 NO_AGENT · AGENT_OFF · LIVE_OFF).</li>
+ * <li>가져가기는 조건을 단 고치기다(새 DB 구상 2절 11번): PENDING · 기다림이 지난 RETRY → RUNNING. 바뀐 줄이 1이면 이 서버가 한다.</li>
+ * <li>처음 시도에서 Agent 에 방 마무리(finalize)를 부르고, 받아 적은 말로 리포트를 만든다(LIVE). 다시 받아 적은 말이 오면 다시 PENDING 으로 두어 그 말로 다시 만든다(REFINED).</li>
+ * <li>실패하면 max-attempts 번까지 retry-seconds 뒤에 다시 하고, 다 실패하면 FAILED. RUNNING 인 채 stale-minutes 가 지난 줄은 멈춘 것으로 보고 실패로 친다.</li>
+ * <li>다시 받아 적은 말로 만든 리포트가 저장되면 면접위원마다 메일 줄을 넣는다({@link ExpMailWork}. 메일 설정이 켜져 있을 때).</li>
+ * </ul>
+ * AI 참고 평가(옛 기능)는 하지 않는다. 합격 여부는 AI 가 정하지 않는다.
+ */
+@Component
+public class ExpReportWork {
+
+    private static final Logger log = LoggerFactory.getLogger(ExpReportWork.class);
+    private static final String SYSTEM = AuditedRow.SYSTEM;
+
+    private final ExpInterviewReportRepository reportRepository;
+    private final ExpInterviewSessionRepository sessionRepository;
+    private final ExpInterviewUtteranceRepository utteranceRepository;
+    private final ExpPreInterviewReportRepository preReportRepository;
+    private final ExpRoomAccess access;
+    private final ExpRoomQuestions roomQuestions;
+    private final ExpMailWork mailWork;
+    private final AgentClient agentClient;
+    private final Executor executor;
+    private final TransactionTemplate tx;
+    private final int maxAttempts;
+    private final int retrySeconds;
+    private final int staleMinutes;
+
+    public ExpReportWork(ExpInterviewReportRepository reportRepository, ExpInterviewSessionRepository sessionRepository,
+            ExpInterviewUtteranceRepository utteranceRepository, ExpPreInterviewReportRepository preReportRepository, ExpRoomAccess access,
+            ExpRoomQuestions roomQuestions, ExpMailWork mailWork, AgentClient agentClient, @Qualifier(JobConfig.EXECUTOR) Executor executor,
+            PlatformTransactionManager transactionManager,
+            @Value("${app.experienced.report.max-attempts:3}") int maxAttempts,
+            @Value("${app.experienced.report.retry-seconds:300}") int retrySeconds,
+            @Value("${app.experienced.report.stale-minutes:30}") int staleMinutes) {
+        this.reportRepository = reportRepository;
+        this.sessionRepository = sessionRepository;
+        this.utteranceRepository = utteranceRepository;
+        this.preReportRepository = preReportRepository;
+        this.access = access;
+        this.roomQuestions = roomQuestions;
+        this.mailWork = mailWork;
+        this.agentClient = agentClient;
+        this.executor = executor;
+        this.tx = new TransactionTemplate(transactionManager);
+        this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.maxAttempts = maxAttempts;
+        this.retrySeconds = retrySeconds;
+        this.staleMinutes = staleMinutes;
+    }
+
+    public int maxAttempts() {
+        return maxAttempts;
+    }
+
+    /** 만들지 않는 까닭. 만드는 면접이면 null. */
+    static String skipReason(ExpRoomAccess.Interview iv) {
+        return iv.agent == null ? "NO_AGENT" : !iv.agent.isEnabled() ? "AGENT_OFF" : !iv.agent.isLiveEnabled() ? "LIVE_OFF" : null;
+    }
+
+    /** 방을 끝냈다(그 요청의 트랜잭션 안). 리포트 줄을 넣고, 저장된 뒤에 바로 만들기 시작한다. */
+    void ended(ExpRoomAccess.Interview iv) {
+        LocalDateTime now = Times.now();
+        String skip = skipReason(iv);
+        ExpInterviewReport row = reportRepository.findById(iv.key()).orElse(null);
+        if (row == null) {
+            row = new ExpInterviewReport();
+            row.setInterviewId(iv.key());
+            row.stamp(SYSTEM, now);
+            row.setFresh(true);
+        } else {
+            row.touch(SYSTEM, now);
+            row.setDeleted(Boolean.FALSE);
+        }
+        row.setReportStatus(skip == null ? ExpInterviewReport.PENDING : ExpInterviewReport.SKIPPED);
+        row.setSkipReason(skip);
+        row.setAttemptCount(Integer.valueOf(0));
+        row.setNextAttemptAt(null);
+        row.setFailureReason(null);
+        reportRepository.save(row);
+        if (skip == null) {
+            startAfterCommit(iv.key());
+        }
+    }
+
+    /** 다시 받아 적은 말이 왔다(그 요청의 트랜잭션 안): 리포트를 그 말로 다시 만든다. 리포트 줄이 없거나 만들지 않는 면접이면 그대로 둔다. */
+    void refined(String interviewKey) {
+        ExpInterviewReport row = reportRepository.findById(interviewKey).orElse(null);
+        if (row == null || row.isDeleted() || ExpInterviewReport.SKIPPED.equals(row.getReportStatus())) {
+            return;
+        }
+        row.setReportStatus(ExpInterviewReport.PENDING);
+        row.setAttemptCount(Integer.valueOf(0));
+        row.setNextAttemptAt(null);
+        row.setFailureReason(null);
+        row.touch(SYSTEM, Times.now());
+        reportRepository.save(row);
+        startAfterCommit(interviewKey);
+    }
+
+    private void startAfterCommit(final String interviewKey) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    submit(interviewKey);
+                }
+            });
+        } else {
+            submit(interviewKey);
+        }
+    }
+
+    private void submit(final String interviewKey) {
+        try {
+            executor.execute(new Runnable() {
+                @Override
+                public void run() {
+                    runOne(interviewKey);
+                }
+            });
+        } catch (RuntimeException e) {
+            // 스레드풀이 가득 찼다: 다음 주기에 가져간다
+            log.warn("AI 리포트 작업을 바로 시작하지 못했습니다 interviewId={} : {}", interviewKey, e.toString());
+        }
+    }
+
+    /** 주기적으로: 멈춘 줄을 정리하고, 가져갈 수 있는 줄을 가져간다. */
+    @Scheduled(initialDelayString = "${app.experienced.report.poll-millis:30000}", fixedDelayString = "${app.experienced.report.poll-millis:30000}")
+    public void poll() {
+        try {
+            recoverStale();
+            for (String id : reportRepository.findClaimable(Times.now())) {
+                submit(id);
+            }
+        } catch (RuntimeException e) {
+            log.warn("AI 리포트 작업을 찾지 못했습니다 : {}", e.toString());
+        }
+    }
+
+    /** RUNNING 인 채 오래된 줄: 다시 시도를 기다리게 두거나(남은 횟수가 있으면) 실패로 둔다. */
+    int recoverStale() {
+        final LocalDateTime now = Times.now();
+        List<ExpInterviewReport> stuck = reportRepository.findByReportStatusAndLastAttemptedAtLessThanAndDeletedFalse(ExpInterviewReport.RUNNING,
+                now.minusMinutes(staleMinutes));
+        for (final ExpInterviewReport r : stuck) {
+            tx.execute(status -> {
+                ExpInterviewReport row = reportRepository.findById(r.getInterviewId()).orElse(null);
+                if (row != null && ExpInterviewReport.RUNNING.equals(row.getReportStatus())) {
+                    fail(row, "리포트를 만들던 서버가 멈췄습니다.", now);
+                }
+                return null;
+            });
+        }
+        return stuck.size();
+    }
+
+    /** 한 줄을 가져가 만든다. 다른 서버가 가져갔으면 아무것도 하지 않는다. */
+    void runOne(final String interviewKey) {
+        final LocalDateTime claimedAt = Times.now();
+        Integer claimed = tx.execute(status -> Integer.valueOf(reportRepository.claim(interviewKey, claimedAt)));
+        if (claimed == null || claimed.intValue() != 1) {
+            return;
+        }
+        try {
+            ExpInterviewReport row = reportRepository.findById(interviewKey).orElse(null);
+            ExpRoomAccess.Interview iv = access.find(interviewKey);
+            ExpInterviewSession room = sessionRepository.findFirstByInterviewIdAndDeletedFalse(interviewKey).orElse(null);
+            if (row == null || iv == null || room == null) {
+                throw new IllegalStateException("면접 또는 면접 방을 찾을 수 없습니다.");
+            }
+            boolean refined = room.getSpeechRecognitionModelName() != null;
+            if (!refined && row.getAttemptCount() != null && row.getAttemptCount().intValue() == 1) {
+                // 남은 음성을 처리하고 다시 받아 적기를 예약한다. 실패해도 지금까지 받아 적은 말로 리포트를 만든다
+                try {
+                    agentClient.finalizeRoom(room.getId(), true);
+                } catch (RuntimeException e) {
+                    log.warn("Agent 방 마무리에 실패했습니다 roomId={} : {}", room.getId(), e.toString());
+                }
+            }
+            final AgentDtos.ReportRequest request = request(iv, room, refined);
+            final AgentDtos.ReportResponse response = agentClient.createReport(request);
+            final int questionCount = countQuestions(iv);
+            final boolean mail = refined;
+            tx.execute(status -> {
+                ExpInterviewReport r = reportRepository.findById(interviewKey).orElse(null);
+                if (!mine(r, claimedAt)) {
+                    return null; // 그 사이 다시 받아 적은 말이 와서 다른 시도가 가져갔다: 그 시도의 결과를 남긴다
+                }
+                LocalDateTime now = Times.now();
+                r.setReportStatus(ExpInterviewReport.SUCCEEDED);
+                r.setContent(response.getContent() == null ? Json.object() : response.getContent());
+                r.setAiModelName(cut(response.getModel(), 100));
+                r.setGeneratedAt(now);
+                r.setFailureReason(null);
+                r.setNextAttemptAt(null);
+                r.setReferencedQuestionCount(Integer.valueOf(questionCount));
+                r.touch(SYSTEM, now);
+                reportRepository.save(r);
+                if (mail) {
+                    mailWork.request(interviewKey);
+                }
+                return null;
+            });
+        } catch (RuntimeException e) {
+            log.warn("AI 리포트를 만들지 못했습니다 interviewId={} : {}", interviewKey, e.toString());
+            final String reason = e.getMessage() == null || e.getMessage().isEmpty() ? "리포트를 만들지 못했습니다." : e.getMessage();
+            tx.execute(status -> {
+                ExpInterviewReport r = reportRepository.findById(interviewKey).orElse(null);
+                if (mine(r, claimedAt)) {
+                    fail(r, reason, Times.now());
+                }
+                return null;
+            });
+        }
+    }
+
+    /**
+     * 이 시도가 아직 그 줄의 주인인가: RUNNING 이고 마지막으로 가져간 때가 이 시도가 가져간 때다. 앞 시도가 Agent 를 기다리는 동안 다시 받아 적은 말이 와서
+     * 새 시도가 가져갔으면, 늦게 끝난 앞 시도(받아 적은 말 LIVE)가 새 시도의 결과(REFINED)를 덮지 않게 한다.
+     */
+    private static boolean mine(ExpInterviewReport r, LocalDateTime claimedAt) {
+        return r != null && ExpInterviewReport.RUNNING.equals(r.getReportStatus()) && claimedAt.equals(r.getLastAttemptedAt());
+    }
+
+    private void fail(ExpInterviewReport r, String reason, LocalDateTime now) {
+        int attempts = r.getAttemptCount() == null ? 0 : r.getAttemptCount().intValue();
+        if (attempts < maxAttempts) {
+            r.setReportStatus(ExpInterviewReport.RETRY);
+            r.setNextAttemptAt(now.plusSeconds(retrySeconds));
+        } else {
+            r.setReportStatus(ExpInterviewReport.FAILED);
+            r.setNextAttemptAt(null);
+        }
+        r.setFailureReason(cut(reason, 1000));
+        r.touch(SYSTEM, now);
+        reportRepository.save(r);
+    }
+
+    /** Agent 에 보내는 리포트 요청(API 명세 4.3). 지원자의 이름 · 블라인드 항목은 넣지 않는다. */
+    AgentDtos.ReportRequest request(ExpRoomAccess.Interview iv, ExpInterviewSession room, boolean refined) {
+        AgentDtos.ReportRequest request = new AgentDtos.ReportRequest();
+        request.setTrack(Track.EXPERIENCED);
+        request.setDetail(ReportDetail.of(Track.EXPERIENCED));
+        request.setBasis(refined ? ReportBasis.REFINED : ReportBasis.LIVE);
+        request.setInterviewType(ExpQuestions.interviewType(iv.agent == null ? iv.schedule.getInterviewKindCode() : iv.agent.getInterviewType()));
+        request.setJobTitle(iv.agent == null ? "" : iv.agent.getName());
+        request.setJdText("");
+        List<AgentDtos.TranscriptLine> lines = new ArrayList<AgentDtos.TranscriptLine>();
+        String source = refined ? ExpInterviewUtterance.POST : ExpInterviewUtterance.LIVE;
+        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(room.getId(), source)) {
+            String text = u.getRefinedText() != null && !u.getRefinedText().isEmpty() ? u.getRefinedText() : u.getRawText();
+            lines.add(new AgentDtos.TranscriptLine(u.getSequenceNumber().intValue(), u.getSpeaker(), text == null ? "" : text));
+        }
+        request.setTranscript(lines);
+        request.setBriefingSummary(summaryOf(iv.schedule.getApplicantNumber()));
+        return request;
+    }
+
+    /** 그 지원자의 지금 쓰는 사전 리포트의 내용(없으면 빈 것). */
+    private JsonNode summaryOf(String applicantId) {
+        for (ExpPreInterviewReport p : preReportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
+            if (p.isCurrent() && p.getContent() != null) {
+                return p.getContent();
+            }
+        }
+        return Json.object();
+    }
+
+    /** 리포트가 참고한 질문 수: 면접위원마다의 준비된 질문을 모은 것(같은 글은 하나로 센다). */
+    private int countQuestions(ExpRoomAccess.Interview iv) {
+        java.util.Set<String> texts = new java.util.HashSet<String>();
+        for (ExpInterviewScheduleInterviewer m : iv.interviewers) {
+            for (ExpQuestion q : roomQuestions.questionsOf(roomQuestions.setOf(iv, m.getEmployeeNumber()))) {
+                if (q.getParentQuestionId() == null) {
+                    texts.add(q.getQuestionText());
+                }
+            }
+        }
+        return texts.size();
+    }
+
+    private static String cut(String s, int max) {
+        return s == null || s.isEmpty() ? null : s.length() <= max ? s : s.substring(0, max);
+    }
+}

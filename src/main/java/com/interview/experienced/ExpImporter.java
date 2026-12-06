@@ -3,11 +3,9 @@ package com.interview.experienced;
 import static com.interview.experienced.ExpStore.s;
 
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -21,15 +19,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.AuditedRow;
-import com.interview.candidate.Candidate;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.interview.Interview;
-import com.interview.interview.InterviewService;
-import com.interview.interview.InterviewStatus;
-import com.interview.interview.InterviewType;
-import com.interview.user.UserAccount;
 import com.interview.user.UserService;
 
 import lombok.RequiredArgsConstructor;
@@ -53,12 +44,10 @@ class ExpImporter {
     private final ExpStore store;
     private final ExpImportRepository importRepository;
     private final ExpImportResultRepository resultRepository;
-    private final ExpCandidates candidates;
     private final ExpQuestions questions;
     private final ExpAttachments attachments;
     private final ExpInterviewSchedules schedules;
-    private final ExpInterviewLinkRepository linkRepository;
-    private final InterviewService interviewService;
+    private final ExpInterviewSessionRepository sessionRepository;
     private final UserService userService;
     private final ExperiencedProperties props;
     private final ExpAutoGeneration autoGeneration;
@@ -187,19 +176,9 @@ class ExpImporter {
         List<ObjectNode> received = clean(fetched.get(ExpKinds.INTERVIEW), blinded);
         ExpInterviewSchedules.Result scheduled = schedules.refresh(received, startedSchedules(), who, now);
 
+        ensureInterviewers(members(received));
         ExpStore.Snapshot after = store.snapshot();
-        // 면접일이 다 지난 지원자의 면접 · 질문은 건드리지 않는다
-        Set<String> closed = new LinkedHashSet<String>();
-        for (ObjectNode r : after.rows(ExpKinds.APPLICANT)) {
-            String id = s(r, "applicant_id");
-            if (after.closed(id)) {
-                closed.add(id);
-            }
-        }
-        // 이미 있는 지원자의 면접자는 건드리지 않는다(정보를 다시 받지 않았다)
-        Map<String, Candidate> people = candidates.sync(after, known);
         ExpQuestions.Ctx ctx = questions.context(after);
-        syncInterviews(after, ctx, people, closed, members(received));
 
         ExpImport record = importRepository.findById(importId)
                 .orElseThrow(() -> new IllegalStateException("불러오기 기록이 없습니다: " + importId));
@@ -224,116 +203,12 @@ class ExpImporter {
         }
     }
 
-    /**
-     * 앞 판이 JSON 으로 저장한 지원자 정보(IV_EX_TABLE 의 여섯 종류)를 새 표로 옮긴다. 새 표에 지원자가 하나도 없고 앞 판의 줄이 있을 때만.
-     * 옮긴 것은 작업(SYSTEM)이 한 번 불러온 것으로 남긴다. 유형은 옮길 때 서버가 다시 정한다. 옮긴 지원자 수를 돌려준다.
-     */
-    @Transactional
-    public int migrateOld() {
-        if (!store.knownApplicants().isEmpty()) {
-            return 0;
-        }
-        List<ObjectNode> applicants = store.oldRows(ExpKinds.APPLICANT);
-        if (applicants.isEmpty()) {
-            return 0;
-        }
-        LocalDateTime now = Times.now();
-        ExpImport record = new ExpImport();
-        record.setStatus(ExpImport.RUNNING);
-        record.stamp(AuditedRow.SYSTEM, now);
-        record = importRepository.saveAndFlush(record);
-        Map<String, Map<String, List<ObjectNode>>> details = new HashMap<String, Map<String, List<ObjectNode>>>();
-        for (String kind : ExpKinds.DETAILS) {
-            details.put(kind, ExpStore.group(store.oldRows(kind)));
-        }
-        Set<String> seen = new HashSet<String>();
-        List<ExpImportResult> results = new ArrayList<ExpImportResult>();
-        int untyped = 0;
-        for (ObjectNode row : applicants) {
-            String id = s(row, "applicant_id");
-            if (id.isEmpty() || !seen.add(id)) {
-                continue;
-            }
-            Map<String, List<ObjectNode>> own = new HashMap<String, List<ObjectNode>>();
-            for (String kind : ExpKinds.DETAILS) {
-                own.put(kind, details.get(kind).get(id));
-            }
-            String type = ExpTypes.decide(own.get(ExpKinds.EDUCATION), own.get(ExpKinds.WORK));
-            store.add(record.getId(), row, type, own, AuditedRow.SYSTEM, now);
-            ExpImportResult result = new ExpImportResult();
-            result.setImportId(record.getId());
-            result.setApplicantNumber(id);
-            result.setApplicantName(ExpRows.cut(s(row, "name"), 50));
-            result.setResultCode(ExpImportResult.NEW);
-            result.setApplicantType(type);
-            result.setFresh(true);
-            result.stamp(AuditedRow.SYSTEM, now);
-            results.add(result);
-            if (type == null) {
-                untyped++;
-            }
-        }
-        resultRepository.saveAll(results);
-        for (String kind : ExpKinds.INFO) {
-            store.dropOld(kind);
-        }
-        record.setReceivedApplicantCount(Integer.valueOf(seen.size()));
-        record.setNewApplicantCount(Integer.valueOf(seen.size()));
-        record.setExistingApplicantCount(Integer.valueOf(0));
-        record.setUntypedApplicantCount(Integer.valueOf(untyped));
-        record.setNewAttachmentCount(Integer.valueOf(0));
-        record.setReceivedScheduleCount(Integer.valueOf(0));
-        record.setScheduleAlertCount(Integer.valueOf(0));
-        record.setStatus(ExpImport.SUCCEEDED);
-        record.setFinishedAt(now);
-        importRepository.save(record);
-        return seen.size();
-    }
-
-    /**
-     * 앞 판이 JSON 으로 저장한 첨부파일 목록(IV_EX_TABLE)을 새 표로 옮긴다. 새 표에 첨부파일이 하나도 없고 앞 판의 줄이 있을 때만.
-     * 받기 전(WAITING)으로 넣으므로 원본을 다시 받아 추출한다(앞 판의 추출 결과 IV_EX_ATTACH 와 다시 추출한 횟수는 옮기지 않는다). 옮긴 수를 돌려준다.
-     */
-    @Transactional
-    public int migrateOldAttachments() {
-        List<ObjectNode> old = store.oldRows(ExpKinds.ATTACHMENT);
-        if (old.isEmpty()) {
-            return 0;
-        }
-        int moved = attachments.all().isEmpty() ? attachments.add(old, AuditedRow.SYSTEM, Times.now()) : 0;
-        store.dropOld(ExpKinds.ATTACHMENT);
-        return moved;
-    }
-
-    /**
-     * 앞 판이 JSON 으로 저장한 면접 일정(IV_EX_TABLE 의 exp_interview)을 새 표 둘로 옮긴다. 새 표에 일정이 하나도 없고 앞 판의 줄이 있을 때만.
-     * 옮긴 것은 작업(SYSTEM)이 넣은 것으로 남긴다. 맞춘 결과는 옮길 때 정한다. 옮긴 일정 수를 돌려준다.
-     */
-    @Transactional
-    public int migrateOldSchedules() {
-        List<ObjectNode> old = store.oldRows(ExpKinds.INTERVIEW);
-        if (old.isEmpty()) {
-            return 0;
-        }
-        int moved = 0;
-        if (schedules.count() == 0) {
-            moved = schedules.refresh(old, new HashSet<String>(), AuditedRow.SYSTEM, Times.now()).received;
-        }
-        store.dropOld(ExpKinds.INTERVIEW);
-        return moved;
-    }
-
-    /** 면접 방을 시작한(진행 중이거나 끝난) 면접의 면접ID. 그 일정은 다시 불러와도 바꾸지 않는다. */
+    /** 면접 방을 시작한(진행 중이거나 끝난) 면접의 면접 키. 그 일정은 다시 불러와도 바꾸지 않는다. */
     private Set<String> startedSchedules() {
-        Map<Long, String> sourceIds = new HashMap<Long, String>();
-        for (ExpInterviewLink l : linkRepository.findAll()) {
-            sourceIds.put(l.getInterviewId(), l.getSourceInterviewId());
-        }
         Set<String> out = new HashSet<String>();
-        for (Interview i : interviewService.findByIds(sourceIds.keySet())) {
-            if (ExperiencedSyncService.started(i)) {
-                out.add(sourceIds.get(i.getId()));
-            }
+        for (ExpInterviewSession room : sessionRepository.findBySessionStatusInAndDeletedFalse(
+                java.util.Arrays.asList(ExpInterviewSession.LIVE, ExpInterviewSession.ENDED))) {
+            out.add(room.getInterviewId());
         }
         return out;
     }
@@ -381,79 +256,13 @@ class ExpImporter {
     }
 
     /**
-     * 면접 일정 줄마다 면접과 면접위원 배정을 맞춘다. 가져온 것에 없어진 일정의 면접은(시작 전이면) 취소로 둔다.
-     * 같은 지원자의 같은 면접 종류가 겹친 일정(DUPLICATE)은 줄만 남고 면접은 만들지 않는다.
+     * 면접 일정의 면접위원이 사용자로 없으면 면접위원으로 더한다(이름 · 부서는 받은 줄의 것. 일정 표에는 저장하지 않는다). 이미 있으면 고치지 않는다.
+     * 로그인 권한은 일정에서 온다({@link ExperiencedGrantSource}).
      */
-    private void syncInterviews(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, Map<String, Candidate> people, Set<String> closed,
-            Map<String, JsonNode> received) {
-        Map<String, ExpInterviewLink> links = new HashMap<String, ExpInterviewLink>();
-        Set<Long> linked = new HashSet<Long>();
-        for (ExpInterviewLink l : linkRepository.findAll()) {
-            links.put(l.getSourceInterviewId(), l);
-            linked.add(l.getInterviewId());
-        }
-        Set<String> seen = new HashSet<String>();
-        for (ObjectNode row : data.rows(ExpKinds.INTERVIEW)) {
-            String sourceId = s(row, "interview_id");
-            String applicantId = s(row, "applicant_id");
-            seen.add(sourceId);
-            InterviewType type = ExpQuestions.interviewType(s(row, "interview_type"));
-            Candidate candidate = people.get(applicantId);
-            boolean duplicate = ExpInterviewSchedule.DUPLICATE.equals(s(row, "match_status"));
-            if (sourceId.isEmpty() || closed.contains(applicantId) || type == null || candidate == null || duplicate) {
-                continue; // 기존 면접 유형에 없는 면접 종류 코드의 일정은 줄만 남고 면접은 만들지 않는다(화면에는 "맞는 면접 종류 없음")
-            }
-            ExpInterviewLink link = links.get(sourceId);
-            Interview interview = link == null ? null : ctx.interviewById.get(link.getInterviewId());
-            if (interview == null) {
-                // 일정이 없을 때 질문을 만들면서 생긴 면접이 있으면 그것을 쓴다
-                Interview bare = ctx.interview(candidate, type);
-                interview = bare != null && !linked.contains(bare.getId()) ? bare : null;
-                if (interview == null) {
-                    interview = interviewService.createBare(candidate, type);
-                    ctx.addInterview(interview);
-                }
-                if (link == null) {
-                    link = new ExpInterviewLink();
-                    link.setSourceInterviewId(sourceId);
-                }
-                link.setInterviewId(interview.getId());
-                linked.add(interview.getId());
-            }
-            link.setApplicantId(applicantId);
-            link.setRoomName(s(row, "room_name").isEmpty() ? null : s(row, "room_name"));
-            links.put(sourceId, linkRepository.save(link));
-            if (ExperiencedSyncService.started(interview)) {
-                continue;
-            }
-            LocalDateTime start = ExpViews.at(s(row, "interview_date"), s(row, "start_time"));
-            LocalDateTime end = ExpViews.at(s(row, "interview_date"), s(row, "end_time"));
-            Integer minutes = start != null && end != null && end.isAfter(start) ? Integer.valueOf((int) ChronoUnit.MINUTES.between(start, end)) : null;
-            interviewService.schedule(interview.getId(), start, minutes);
-            List<Long> userIds = new ArrayList<Long>();
-            for (JsonNode v : row.path("interviewers")) {
-                String no = s(v, "employee_no");
-                if (no.isEmpty()) {
-                    continue;
-                }
-                // 이름 · 부서는 받은 줄의 것(일정 표에는 저장하지 않는다). 사용자로 이미 있으면 고치지 않는다
-                JsonNode got = received.get(no);
-                UserAccount u = userService.ensureInterviewer(no, s(got, "name"), s(got, "dept_name"), ExperiencedSyncService.ROLE_BY);
-                if (u.isActive()) {
-                    userIds.add(u.getId());
-                }
-            }
-            interviewService.setInterviewers(interview.getId(), userIds);
-        }
-        for (Iterator<ExpInterviewLink> it = links.values().iterator(); it.hasNext();) {
-            ExpInterviewLink l = it.next();
-            if (seen.contains(l.getSourceInterviewId()) || closed.contains(l.getApplicantId())) {
-                continue;
-            }
-            Interview interview = ctx.interviewById.get(l.getInterviewId());
-            if (interview != null && !ExperiencedSyncService.started(interview) && interview.getStatus() != InterviewStatus.CANCELED) {
-                interviewService.changeStatus(interview.getId(), InterviewStatus.CANCELED);
-            }
+    private void ensureInterviewers(Map<String, JsonNode> received) {
+        for (Map.Entry<String, JsonNode> e : received.entrySet()) {
+            JsonNode got = e.getValue();
+            userService.ensureInterviewer(e.getKey(), s(got, "name"), s(got, "dept_name"), ExperiencedSyncService.ROLE_BY);
         }
     }
 }

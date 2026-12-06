@@ -88,18 +88,7 @@ app:
     core-pool-size: 8
     max-pool-size: 24
     queue-capacity: 2000
-    # 종류별 제한 시간(app.agent.*) + 이 여유(분)를 넘기도록 안 끝난 작업은 맡은 서버가 멈춘 것으로 보고 FAILED 로 정리한다
-    stale-margin-minutes: 30
-    # 재시작 때 끝나지 않은 작업: fail | restart
-    recovery: fail
     instance-id: ${APP_INSTANCE_ID:}
-
-  # 운영 현황판(/admin/operations)의 주의 기준(분, 큐 깊이)
-  operations:
-    not-started-minutes: 5
-    overtime-minutes: 5
-    silent-minutes: 3
-    stt-backlog-depth: 5
 
   briefing:
     jd-question-count: 4
@@ -151,8 +140,6 @@ app:
     soon-days: 3
     # 로그인 · 토큰 갱신 때 권한이 없는 면접위원을 막는다(403 GRANT_EXPIRED · GRANT_NONE)
     enforce-on-login: true
-    # 기존 면접의 면접위원 배정을 권한의 근거로 읽는다(user/InterviewGrantSource)
-    interview-source: true
 
   # 면접 방의 내 메모: 글자 수(넘으면 자른다)
   memo:
@@ -214,9 +201,6 @@ app:
     # 첨부파일의 원본을 두는 파일 저장소: local(서버의 폴더 하나). 원본은 DB 에 넣지 않는다(experienced/AttachmentStore)
     attachment-store: local
     attachment-dir: ${EXPERIENCED_ATTACHMENT_DIR:./data/experienced-attachments}
-    # 가져온 지원자를 넣을 채용의 id. 비우면 recruitment-title 로 찾고, 없으면 그 이름으로 만든다
-    recruitment-id:
-    recruitment-title: 경력 지원자(채용 시스템 연동)
     # 가져올 때 저장하지 않고 버리는 블라인드 칸
     blind-columns: [gender, nationality, military_status, military_period]
     # 사전 리포트와 기본 질문을 스스로 만든다: 첨부파일이 모두 끝나면 사전 리포트, 면접 일정이 맞춰진 면접 종류의 질문(면접일이 오늘이거나 지난 것은 빼고),
@@ -228,9 +212,14 @@ app:
       retry-seconds: 300
       stale-minutes: 30
       poll-millis: 30000
-    # 면접 중 · 뒤의 기록(면접 방 · AI 리포트 · 메일)을 경력의 표에 옮겨 적다 놓친 것을 다시 맞추는 주기(ms). 보통은 바뀔 때 바로 옮겨 적는다
-    records:
+    # 면접 뒤의 AI 리포트(experienced/ExpReportWork): 다시 시도 횟수 · 간격(초), 하는 중인 채 멈춘 것으로 보는 시간(분), 가져갈 줄을 찾는 주기(ms)
+    report:
+      max-attempts: 3
+      retry-seconds: 300
+      stale-minutes: 30
       poll-millis: 30000
+    # 면접위원 로그인 권한을 면접 일정의 면접위원과 면접일에서 읽는다(experienced/ExperiencedGrantSource)
+    grant-source: true
     # 뽑힌 글자(빈칸 빼고)가 이보다 적으면 "글자 적음"
     low-chars: 50
     # 면접 방에서 질문 하나에 실시간 꼬리 질문을 자동으로 추천하는 횟수(면접위원 화면에 내려 주는 값)
@@ -252,7 +241,7 @@ app:
 
   mail:
     # 메일을 보내는 곳(mail/MailSender): off(보내지 않는다) | log(보내지 않고 로그에만 남긴다) | knox(사내 메일. mail/KnoxMailSender 를 사내에서 채운다)
-    # 지금은 경력 면접의 AI 리포트만 보낸다: 면접 뒤 다시 받아 적은 전사로 만든 리포트가 저장되면 그 면접의 면접위원에게(docs/mail.md)
+    # 지금은 경력 면접의 AI 리포트만 보낸다: 면접 뒤 다시 받아 적은 전사로 만든 리포트가 저장되면 그 면접의 면접위원에게(experienced/ExpMailWork, docs/mail.md)
     mode: ${MAIL_MODE:off}
     # 한 통을 보내는 시도의 최대 횟수와, 실패한 뒤 다시 보내기까지 기다리는 시간(초)
     max-attempts: 3
@@ -260,41 +249,6 @@ app:
     # 보낼 메일을 찾아 보내는 주기(밀리초)
     poll-enabled: true
     poll-millis: 30000
-
-  matching:
-    strategy: jd
-    interviewers-per-interview: 2
-    # 면접이 없는 면접자에게 만들어 줄 면접(1차, 2차 순). 신입도 경력도 직무 → 인성.
-    new-grad-plan: [JOB, PERSONALITY]
-    experienced-plan: [JOB, PERSONALITY]
-
-  # 실시간 기능(녹음, 전사, 꼬리질문 제안, 면접 뒤 AI 평가와 보고서)을 쓰는 트랙. Interview 응답의 liveEnabled.
-  live:
-    new-grad-enabled: false
-    experienced-enabled: true
-
-  interview:
-    # 신입 파일 · 경력 가져오기로 만든 면접의 일정을 PATCH /interviews/{id} 로 바꿔도 되는가. 기본은 막는다(409 INTERVIEW_SCHEDULE_FROM_FILE):
-    # 그런 면접은 화면이 날짜를 올린 줄에서 읽어서, 여기서만 바꾸면 화면과 어긋난다. 현업의 답(공통 문서 05 의 62번)이
-    # "바꿔도 된다"이면 true 로 바꾸고, 화면이 날짜를 읽는 곳도 같이 고친다
-    reschedule-from-file: ${INTERVIEW_RESCHEDULE_FROM_FILE:false}
-
-  evaluation:
-    # AI 참고 평가(GET /interviews/{id}/ai-evaluation)를 볼 수 있는 사람: ADMIN | ALL
-    ai-visible-to: ADMIN
-    # 평가 항목의 처음 값. 평가 항목 표가 비어 있을 때 한 번 넣는다(모든 프로파일). 들어 있는 값은 지어낸 견본이라
-    # 사내에서는 file:/경로/eval-criteria.yml 로 바꿔 현업의 실제 평가 항목을 넣는다
-    criteria-location: ${EVAL_CRITERIA_LOCATION:classpath:eval-criteria.yml}
-
-  upload:
-    # 운영에서 재배포 없이 고치려면 file:/경로/excel-mapping.yml 로 바꾼다.
-    mapping-location: ${EXCEL_MAPPING_LOCATION:classpath:excel-mapping.yml}
-    max-rows: 5000
-
-  # 기능 플래그. 덜 끝난 기능은 플래그 뒤에 두고 dev 에 합친다(AGENTS.md).
-  features:
-    # 자동 매칭 직후 새 면접의 브리핑 작업을 자동으로 접수한다.
-    auto-briefing-on-match: true
 
   seed:
     enabled: false

@@ -37,8 +37,6 @@ class ExpGenerationTest extends ApiTestSupport {
     @Autowired
     private ExpAttachmentRepository attachmentRepository;
     @Autowired
-    private ExpQuestions questions;
-    @Autowired
     private ExpGeneration generation;
 
     private List<ExpPreInterviewReport> reports() {
@@ -145,23 +143,6 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(job).isNotNull();
         final String firstJobId = job.getId();
         final String firstReportId = report.getId();
-
-        // 기본 질문은 그 면접 종류의 맞춘 일정에 이어진 면접의 질문으로도 옮겨 적는다(면접 방이 읽는다)
-        JsonNode row = null;
-        for (JsonNode x : apiGet(admin, BASE + "/schedule?q=" + NEXT).expect(200).json.get("items")) {
-            if ("JOB".equals(x.get("interviewType").asText())) {
-                row = x;
-            }
-        }
-        final long interviewId = row.get("interviewId").asLong();
-        await("면접의 질문으로 옮겨 적기", new Callable<Boolean>() {
-            @Override
-            public Boolean call() throws Exception {
-                return questions.interviewQuestions(Long.valueOf(interviewId)).size() > 0;
-            }
-        });
-        assertThat(questions.interviewQuestions(Long.valueOf(interviewId)).get(0).get("text").asText())
-                .isEqualTo(questions.questions(firstJobId).get(0).get("text").asText());
 
         // 다시 불러와도 다시 만들지 않는다(첨부파일이 그대로다)
         final int reportsBefore = reports().size();

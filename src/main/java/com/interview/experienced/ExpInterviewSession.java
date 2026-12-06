@@ -22,8 +22,7 @@ import lombok.Setter;
 
 /**
  * 경력 면접 한 건(면접ID)의 방 하나. 새 DB 구상의 표 `experienced_interview_session`(`docs/db-v2/20261204/experienced-db.md` 3.18절. 2026-12-05).
- * 면접 방은 지금 공통 면접 방(IV_ROOM. 방 번호가 숫자이고 화면 · Agent 가 그 번호를 쓴다)에서 돌고,
- * 그 방의 상태가 바뀔 때마다 이 표에 옮겨 적는다({@link ExpInterviewRecords}). 면접 하나에 방 하나다(코드가 지킨다).
+ * 방 id(`ERM…`)를 화면 · Agent 가 그대로 쓴다(API 명세 17장. {@link ExpRoomService}). 면접 하나에 방 하나다(코드가 지킨다).
  */
 @Entity
 @Table(name = "experienced_interview_session", indexes = @Index(name = "exp_interview_session_schedule_index", columnList = "interview_id"))

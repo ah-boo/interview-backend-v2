@@ -16,16 +16,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.interview.auth.CurrentUser;
-import com.interview.candidate.CandidateService;
 import com.interview.code.CodeService;
 import com.interview.code.CommonCode;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
-import com.interview.interview.Interview;
-import com.interview.interview.InterviewAccess;
-import com.interview.interview.InterviewType;
-import com.interview.question.Question;
-import com.interview.question.QuestionService;
+import com.interview.agentconfig.InterviewType;
 
 import lombok.RequiredArgsConstructor;
 
@@ -35,9 +30,6 @@ import lombok.RequiredArgsConstructor;
 public class QuestionBankService {
 
     private final QuestionBankRepository repository;
-    private final QuestionService questionService;
-    private final InterviewAccess interviewAccess;
-    private final CandidateService candidateService;
     private final BankAgentSource agentSource;
     private final CodeService codeService;
 
@@ -147,34 +139,6 @@ public class QuestionBankService {
         item.setCategory(isBlank(request.getCategory()) ? null : request.getCategory().trim());
         item.setText(request.getText().trim());
         item.setSampleAnswer(request.getSampleAnswer());
-        item.setCreatedAt(Times.now());
-        return repository.save(item);
-    }
-
-    /**
-     * 면접에서 쓴 질문(채택한 꼬리질문, 직접 추가한 질문 등)을 은행에 담는다. 그 면접에 배정된 면접관과 관리자가 할 수 있다.
-     * 직무는 면접자의 지원 직무, 면접 유형은 그 면접의 유형으로 넣는다. 같은 직무에 같은 글이 이미 있으면 새로 만들지 않고 그것을 돌려준다.
-     */
-    @Transactional
-    public QuestionBankItem saveFromQuestion(Long questionId, SaveFromQuestionRequest request, CurrentUser user) {
-        Question question = questionService.get(questionId);
-        Interview interview = interviewAccess.requireWritable(question.getInterviewId(), user);
-        String jobCode = candidateService.get(interview.getCandidateId()).getJobCode();
-        String text = request == null || isBlank(request.getText()) ? question.getText() : request.getText();
-        text = text.trim();
-        if (text.length() > 1000) {
-            text = text.substring(0, 1000);
-        }
-        List<QuestionBankItem> same = repository.findByJobCodeAndText(jobCode, text);
-        if (!same.isEmpty()) {
-            return same.get(0);
-        }
-        String category = request == null || isBlank(request.getCategory()) ? question.getCategory() : request.getCategory();
-        QuestionBankItem item = new QuestionBankItem();
-        item.setJobCode(jobCode);
-        item.setInterviewType(interview.getType());
-        item.setCategory(isBlank(category) ? null : category.trim());
-        item.setText(text);
         item.setCreatedAt(Times.now());
         return repository.save(item);
     }

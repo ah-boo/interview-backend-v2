@@ -13,7 +13,6 @@ import com.interview.code.CodeService;
 import com.interview.code.CommonCode;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
-import com.interview.room.RoomStatus;
 
 import lombok.RequiredArgsConstructor;
 
@@ -126,12 +125,8 @@ public class PersonaService {
     public void delete(String id, CurrentUser user) {
         Persona p = get(id);
         // 면접위원이 이 페르소나로 다시 만든 질문이 남아 있으면 어떤 페르소나로 만들었는지가 끊긴다(새 구상 `persona-db.md` 2절 3번).
-        // 시작했거나 끝난 면접(방이 LIVE · ENDED)이 고른 페르소나도 지우면 기본 선택으로 바뀌어 버린다(2026-11-29 검토).
-        if (repository.countMyQuestionSetsOf(id) > 0) {
+        if (repository.countNewGradInterviewerSetsOf(id) + repository.countExperiencedInterviewerSetsOf(id) > 0) {
             throw ApiException.conflict("PERSONA_IN_USE", "면접위원이 이 페르소나로 만든 질문이 있어 삭제할 수 없습니다. 더 쓰지 않으려면 사용을 꺼 주세요.");
-        }
-        if (repository.countLockedInterviewsOf(id, Arrays.asList(RoomStatus.LIVE, RoomStatus.ENDED)) > 0) {
-            throw ApiException.conflict("PERSONA_IN_USE", "이 페르소나를 고른 면접이 시작됐거나 끝나서 지울 수 없습니다. 쓰지 않으려면 꺼 주세요.");
         }
         // 줄을 지우지 않고 지움 표시를 한다. 지운 사람 · 때는 수정아이디 · 수정일에 남는다.
         p.setDeleted(true);

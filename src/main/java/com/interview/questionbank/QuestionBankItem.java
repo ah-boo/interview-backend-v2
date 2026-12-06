@@ -14,7 +14,7 @@ import javax.persistence.Lob;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 
-import com.interview.interview.InterviewType;
+import com.interview.agentconfig.InterviewType;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;

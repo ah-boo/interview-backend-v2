@@ -22,35 +22,33 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.ApiException;
 import com.interview.common.json.Json;
 import com.interview.common.web.PageResponse;
-import com.interview.question.Question;
-import com.interview.question.QuestionService;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * 관리자 > 경력 > 면접 일정(가져온 일정을 보기만 한다) · 면접 평가(끝난 면접마다 AI 리포트의 상태와 내용).
- * - AI 리포트는 새 표 `experienced_interview_report`(면접마다 한 줄)를 읽어 보여 준다. 여기서 만들지 않는다:
- *   공통 리포트 작업(면접 방을 끝내면 도는 작업)이 만들고 그 상태와 내용을 {@link ExpInterviewRecords} 가 그 표에 옮겨 적는다.
- *   공통 작업은 실패해도 스스로 다시 시도하지 않는다. 그래서 시도 횟수는 0 또는 1, 최대 1이고 "다시 시도를 기다림"은 없다.
- * - 메일: 다시 받아 적은 전사로 만든 리포트가 저장되면 면접위원에게 보낸다(ExperiencedMailService). 여기서는 새 표 `experienced_mail_delivery` 를 읽어 보여 준다.
+ * - AI 리포트는 표 `experienced_interview_report`(면접마다 한 줄)를 읽어 보여 준다. 여기서 만들지 않는다:
+ *   면접 방을 끝내면 {@link ExpReportWork} 가 줄을 넣고 만든다(실패하면 정해 둔 횟수까지 다시 시도한다).
+ * - 메일: 다시 받아 적은 전사로 만든 리포트가 저장되면 면접위원에게 보낸다({@link ExpMailWork}). 여기서는 표 `experienced_mail_delivery` 를 읽어 보여 준다.
  *   메일 설정이 꺼져 있으면(app.mail.mode=off. 기본) 면접위원마다 "보내지 않음"(SKIPPED, 까닭 MAIL_OFF)으로 응답한다.
  */
 @Service
 @RequiredArgsConstructor
 public class ExperiencedScheduleService {
 
-    static final int REPORT_MAX_ATTEMPTS = 1;
     /** 메일을 보내지 않는 까닭: 메일을 보내는 설정이 꺼져 있다. */
-    static final String MAIL_OFF = ExperiencedMailService.MAIL_OFF;
+    static final String MAIL_OFF = ExpMailWork.MAIL_OFF;
 
     private final ExpStore store;
     private final ExpQuestions questions;
     private final ExpSchedule schedule;
     private final ExpInterviewReportRepository reportRepository;
     private final ExpMailDeliveryRepository mailRepository;
-    private final QuestionService questionService;
-    private final ExperiencedMailService mailService;
-    private final com.interview.evaluation.CriterionNames criterionNames;
+    private final ExpMailWork mailService;
+    private final ExpReportWork reportWork;
+    private final ExpRoomAccess roomAccess;
+    private final ExpRoomQuestions roomQuestions;
+    private final ExpQuestionAskedMarkRepository markRepository;
 
     /** 면접 일정. q(이름 · 지원자 ID), date(YYYY-MM-DD)로 거른다. days 는 검색에 맞는 날만, 나머지 숫자는 전체의 것이다. */
     @Transactional(readOnly = true)
@@ -161,14 +159,14 @@ public class ExperiencedScheduleService {
         List<ExpSchedule.Row> rows;
     }
 
-    /** 우리 면접의 id 로 그 면접만 읽는다(일정 전체와 채용 전체를 읽지 않는다). 일정에 없는 면접이면 null. */
+    /** 면접 키(EIV…)로 그 면접만 읽는다(일정 전체와 채용 전체를 읽지 않는다). 일정에 없는 면접이면 null. */
     One one(ExpStore.Snapshot data, String interviewId) {
         ExpSchedule.Found found = schedule.find(data, interviewId);
         if (found == null) {
             return null;
         }
         One one = new One();
-        one.ctx = questions.context(data, found.applicantIds(), Collections.singletonList(found.link.getInterviewId()));
+        one.ctx = questions.context(data, found.applicantIds(), Collections.singletonList(found.key));
         one.rows = schedule.rows(data, one.ctx, found);
         return one;
     }
@@ -176,7 +174,7 @@ public class ExperiencedScheduleService {
     List<Work> ended(ExpStore.Snapshot data) {
         List<ExpSchedule.Row> done = new ArrayList<ExpSchedule.Row>();
         for (ExpSchedule.Row r : schedule.rows(data, questions.context(data))) {
-            if ("DONE".equals(r.status) && r.interview != null) {
+            if ("DONE".equals(r.status)) {
                 done.add(r);
             }
         }
@@ -185,7 +183,7 @@ public class ExperiencedScheduleService {
 
     /** 끝난 면접 한 건의 리포트 · 메일 상태(그 면접의 것만 읽는다). 끝난 면접이 아니면 null. */
     Work workOf(ExpSchedule.Row row) {
-        if (!"DONE".equals(row.status) || row.interview == null) {
+        if (!"DONE".equals(row.status)) {
             return null;
         }
         return works(Collections.singletonList(row)).get(0);
@@ -222,7 +220,7 @@ public class ExperiencedScheduleService {
             Work w = new Work();
             w.row = r;
             w.made = reports.get(ExpSchedule.keyOf(r));
-            w.report = reportView(r, w.made);
+            w.report = reportView(r, w.made, reportWork.maxAttempts());
             String status = w.report.path("status").asText();
             Map<String, ExpMailDelivery> sentTo = deliveries.get(ExpSchedule.keyOf(r));
             w.mails = new ArrayList<ObjectNode>();
@@ -269,12 +267,14 @@ public class ExperiencedScheduleService {
     }
 
     /**
-     * AI 리포트의 상태(새 표의 리포트 줄). 줄이 아직 없으면(끝난 직후, 옮겨 적기 전): 에이전트가 없거나 꺼져 있는 면접은 SKIPPED(만들지 않음), 그 밖에는 PENDING.
+     * AI 리포트의 상태(리포트 줄). 줄이 아직 없으면(끝내는 중): 에이전트가 없거나 꺼져 있는 면접은 SKIPPED(만들지 않음), 그 밖에는 PENDING.
      */
-    private static ObjectNode reportView(ExpSchedule.Row r, ExpInterviewReport made) {
+    private static ObjectNode reportView(ExpSchedule.Row r, ExpInterviewReport made, int maxAttempts) {
         if (made == null) {
             String skip = r.agent == null ? "NO_AGENT" : !r.agent.isEnabled() ? "AGENT_OFF" : !r.agent.isLiveEnabled() ? "LIVE_OFF" : "";
-            return jobView(skip.isEmpty() ? "PENDING" : "SKIPPED", 0, null, "", skip);
+            ObjectNode o = jobView(skip.isEmpty() ? "PENDING" : "SKIPPED", 0, null, "", skip);
+            o.put("maxAttempts", maxAttempts);
+            return o;
         }
         String status = made.getReportStatus();
         boolean ok = ExpInterviewReport.SUCCEEDED.equals(status);
@@ -282,6 +282,7 @@ public class ExperiencedScheduleService {
                 ExpInterviewReport.FAILED.equals(status) && made.getFailureReason() != null ? made.getFailureReason() : "",
                 made.getSkipReason() == null ? "" : made.getSkipReason());
         o.put("nextRetryAt", ExpInterviewReport.RETRY.equals(status) ? ExpViews.iso(made.getNextAttemptAt()) : null);
+        o.put("maxAttempts", maxAttempts);
         return o;
     }
 
@@ -294,11 +295,12 @@ public class ExperiencedScheduleService {
         return report;
     }
 
+    /** 리포트 · 메일의 상태 모양. maxAttempts 는 부르는 쪽이 넣는다. */
     static ObjectNode jobView(String status, int attempts, String doneAt, String error, String skipReason) {
         ObjectNode o = Json.object();
         o.put("status", status);
         o.put("attempts", attempts);
-        o.put("maxAttempts", REPORT_MAX_ATTEMPTS);
+        o.put("maxAttempts", 1);
         o.put("doneAt", doneAt);
         o.put("error", error);
         o.putNull("nextRetryAt");
@@ -401,18 +403,18 @@ public class ExperiencedScheduleService {
     }
 
     /**
-     * 리포트의 내용(공통 리포트 작업이 만든 모양 그대로 저장돼 있다)을 화면의 모양으로 옮긴다: headline, overall(전체 의견), items(역량마다 이름과 평가), basis(참고한 것의 수).
-     * 기존 리포트에는 항목마다의 "아쉬운 점 · 확인하지 못한 것"이 따로 없어 weak · unknown 은 null 이다.
+     * 리포트의 내용(Agent 가 만든 모양 그대로 저장돼 있다)을 화면의 모양으로 옮긴다: headline, overall(전체 의견), items(항목마다 이름과 평가), basis(참고한 것의 수).
+     * 리포트에는 항목마다의 "아쉬운 점 · 확인하지 못한 것"이 따로 없어 weak · unknown 은 null 이다.
+     * basis.questions 는 주 면접위원(없으면 기본 묶음)의 준비된 질문 수, asked 는 그 가운데 누군가 물었음으로 표시한 질문 수다.
      */
     ObjectNode content(JsonNode c, Work w) {
         ObjectNode o = Json.object();
         o.put("headline", c.path("headline").asText(""));
         o.put("overall", c.path("overallComment").asText(""));
         ArrayNode items = o.putArray("items");
-        java.util.Map<String, String> criteria = criterionNames.byCode();
         for (JsonNode comp : c.path("competencies")) {
             ObjectNode item = items.addObject();
-            item.put("name", com.interview.evaluation.CriterionNames.display(criteria, comp.path("name").asText("")));
+            item.put("name", comp.path("name").asText(""));
             item.put("description", "");
             item.put("good", comp.path("assessment").asText(""));
             item.putNull("weak");
@@ -426,14 +428,23 @@ public class ExperiencedScheduleService {
         }
         int total = 0;
         int asked = 0;
-        for (Question q : questionService.list(w.row.interview.getId())) {
-            if (q.isHidden()) {
-                continue;
+        ExpRoomAccess.Interview iv = roomAccess.find(ExpSchedule.keyOf(w.row));
+        if (iv != null) {
+            String main = w.row.room == null ? null : w.row.room.getMainInterviewerEmployeeNumber();
+            List<String> ids = new ArrayList<String>();
+            for (ExpQuestion q : roomQuestions.questionsOf(roomQuestions.setOf(iv, main))) {
+                if (q.getParentQuestionId() == null) {
+                    ids.add(q.getId());
+                }
             }
-            total++;
-            if (q.isAsked()) {
-                asked++;
+            total = ids.size();
+            Set<String> marked = new HashSet<String>();
+            for (List<String> chunk : com.interview.common.Chunks.of(ids)) {
+                for (ExpQuestionAskedMark m : markRepository.findByQuestionIdIn(chunk)) {
+                    marked.add(m.getQuestionId());
+                }
             }
+            asked = marked.size();
         }
         ObjectNode basis = o.putObject("basis");
         basis.put("interviewers", w.row.view.path("interviewers").size());

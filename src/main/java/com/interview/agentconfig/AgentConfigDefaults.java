@@ -3,7 +3,6 @@ package com.interview.agentconfig;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.interview.recruitment.Track;
 
 /**
  * 에이전트 관리의 정해 둔 값: 처음 넣는 면접 종류, 새 면접 종류의 설정을 채우는 꼬리 질문 · 리포트 기본값의 글.

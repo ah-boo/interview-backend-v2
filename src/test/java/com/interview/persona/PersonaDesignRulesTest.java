@@ -14,7 +14,7 @@ import org.springframework.http.HttpMethod;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.code.CommonCode;
 import com.interview.code.CommonCodeRepository;
-import com.interview.support.FixtureTestSupport;
+import com.interview.support.ApiTestSupport;
 
 /**
  * 새 DB 구상의 `persona` 표(`docs/db-v2/20261204/persona-db.md`)가 정한 것: 글자 ID, 지움 표시, 등록 · 수정 칸, 칸 길이, 배지 색 규칙.
@@ -25,7 +25,7 @@ import com.interview.support.FixtureTestSupport;
  * - 글 칸은 화면 길이(이름 20 · 설명 120)와 DB 길이(1000)를 넘지 못한다. 질문 길이는 세 값만 저장된다.
  * 테스트가 만든 페르소나와 배지 색 코드(코드 값이 PSN_TEST 로 시작)는 끝나면 지운다.
  */
-class PersonaDesignRulesTest extends FixtureTestSupport {
+class PersonaDesignRulesTest extends ApiTestSupport {
 
     private static final String PERSONAS = "/api/v1/admin/personas";
     private static final String COLORS = "/api/v1/admin/code-groups/BADGE_COLOR/codes";

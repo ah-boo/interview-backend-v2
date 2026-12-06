@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Callable;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +22,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.interview.common.Times;
+import com.interview.user.UserAccount;
+import com.interview.user.UserAccountRepository;
 
 /**
  * 통합 테스트의 공통 바탕: local + test 프로파일(메모리 H2, Fake Agent, 시드 데이터)로 앱 전체를 띄우고 MockMvc 로 부른다.
@@ -39,6 +43,31 @@ public abstract class ApiTestSupport {
 
     @Autowired
     protected ObjectMapper objectMapper;
+
+    @Autowired
+    private UserAccountRepository seedUserRepository;
+
+    /** 시드의 면접위원(dev-login 사번). */
+    private static final String[] SEED_INTERVIEWERS = { "E1002", "E1003", "E1004", "E1005", "E1006" };
+
+    /**
+     * 시드 면접위원이 로그인할 수 있게 권한(만료일)을 채워 둔다.
+     * 테스트 프로파일은 신입 · 경력 시드를 끄므로 권한의 근거(신입 평가위원조 · 경력 면접 일정)가 비어 있고, 그러면 로그인이 403 GRANT_NONE 이다.
+     * 권한이 없거나 회수된 사람만 채운다(근거에 없는 사람은 GrantService.sync 가 이 값을 그대로 둔다). 권한 규칙 자체는 UserAdminApiTest 가 본다.
+     */
+    @BeforeEach
+    void keepSeedInterviewersUsable() {
+        java.time.LocalDate today = Times.today();
+        for (String employeeNo : SEED_INTERVIEWERS) {
+            UserAccount u = seedUserRepository.findByEmployeeNo(employeeNo).orElse(null);
+            if (u == null || (u.getGrantExpiresOn() != null && !u.getGrantExpiresOn().isBefore(today))) {
+                continue;
+            }
+            u.setGrantNewGradLast(today.plusDays(7));
+            u.setGrantExpiresOn(today.plusDays(10));
+            seedUserRepository.save(u);
+        }
+    }
 
     /** HTTP 응답 한 건(상태 + JSON 본문). */
     public static class Result {
@@ -80,15 +109,6 @@ public abstract class ApiTestSupport {
         return perform(builder);
     }
 
-    protected Result upload(String token, Long recruitmentId, String fileName, byte[] content) throws Exception {
-        MockMultipartFile file = new MockMultipartFile("file", fileName, XLSX, content);
-        MockHttpServletRequestBuilder builder = multipart("/api/v1/recruitments/" + recruitmentId + "/uploads").file(file);
-        if (token != null) {
-            builder.header("Authorization", "Bearer " + token);
-        }
-        return perform(builder);
-    }
-
     /** 파일 하나와 글자 값 하나를 multipart 로 올린다(예: 신입 지원자 파일의 table, 일정 파일의 kind). */
     protected Result uploadTo(String token, String url, String fileName, byte[] content, String paramName, String paramValue)
             throws Exception {
@@ -107,10 +127,6 @@ public abstract class ApiTestSupport {
                 .andReturn().getResponse();
         assertThat(response.getStatus()).isEqualTo(200);
         return response.getContentAsByteArray();
-    }
-
-    protected Long newGradRecruitmentId(String token) throws Exception {
-        return apiGet(token, "/api/v1/recruitments?track=NEW_GRAD").expect(200).json.get("items").get(0).get("id").asLong();
     }
 
     /** 조건이 참이 될 때까지 기다린다(비동기 AI 작업용). */

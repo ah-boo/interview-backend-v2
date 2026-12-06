@@ -19,7 +19,4 @@ public class GrantProperties {
 
     /** 로그인(과 토큰 갱신) 때 권한이 없는 면접위원을 막는다(403 GRANT_EXPIRED · GRANT_NONE). */
     private boolean enforceOnLogin = true;
-
-    /** 기존 면접(interview 패키지)의 배정을 권한의 근거로 읽는다({@link InterviewGrantSource}). */
-    private boolean interviewSource = true;
 }

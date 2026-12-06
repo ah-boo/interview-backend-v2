@@ -14,7 +14,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.interview.Interview;
 import com.interview.support.ApiTestSupport;
 
 /**
@@ -47,7 +46,8 @@ class ExperiencedOneInterviewReadTest extends ApiTestSupport {
             }
         }
         assertThat(item).isNotNull();
-        long interviewId = item.get("interviewId").asLong();
+        String interviewId = item.get("interviewId").asText();
+        assertThat(interviewId).matches("EIV[0-9]{16}");
         await("가져올 때 접수한 질문 만들기", new Callable<Boolean>() {
             @Override
             public Boolean call() throws Exception {
@@ -56,27 +56,19 @@ class ExperiencedOneInterviewReadTest extends ApiTestSupport {
         });
 
         final ExpStore.Snapshot data = store.snapshot();
-        final ExperiencedScheduleService.One one = scheduleService.one(data, String.valueOf(interviewId));
+        final ExperiencedScheduleService.One one = scheduleService.one(data, interviewId);
         ExpQuestions.Ctx all = questions.context(data);
 
-        // 그 지원자와 그 지원자의 면접만 들어 있다
+        // 그 지원자만 읽었다(채용 전체를 읽지 않았다)
         assertThat(one).isNotNull();
         assertThat(one.ctx.all()).isFalse();
-        assertThat(one.ctx.candidateById.keySet()).containsExactly(APPLICANT);
-        Long candidateId = one.ctx.candidateById.get(APPLICANT).getId();
-        assertThat(one.ctx.interviewsByCandidate.keySet()).containsExactly(candidateId);
-        assertThat(one.ctx.interviewById).containsKey(Long.valueOf(interviewId));
-        for (Interview i : one.ctx.interviewById.values()) {
-            assertThat(i.getCandidateId()).isEqualTo(candidateId);
-        }
-        
-        assertThat(all.candidateById.size()).as("전체는 다른 지원자도 읽는다").isGreaterThan(1);
+        assertThat(all.all()).as("전체는 다른 지원자도 읽는다").isTrue();
 
         // 일정의 줄과 질문 생성 결과는 전체를 읽었을 때와 같다
         assertThat(one.rows).hasSize(1);
         ExpSchedule.Row full = null;
         for (ExpSchedule.Row r : schedule.rows(data, all)) {
-            if (r.interview != null && r.interview.getId().longValue() == interviewId) {
+            if (interviewId.equals(ExpSchedule.keyOf(r))) {
                 full = r;
             }
         }
@@ -91,6 +83,7 @@ class ExperiencedOneInterviewReadTest extends ApiTestSupport {
         assertThat(scheduleService.one(data, "0")).isNull();
         assertThat(scheduleService.one(data, "abc")).isNull();
         assertThat(scheduleService.one(data, "0" + interviewId)).isNull();
+        assertThat(scheduleService.one(data, "")).isNull();
 
         // 읽어 두지 않은 지원자를 "만들기 전"으로 보여 주지 않고, 일정 전체의 줄도 만들지 않는다
         assertThat(data.applicant(OTHER)).isNotNull();
@@ -111,7 +104,7 @@ class ExperiencedOneInterviewReadTest extends ApiTestSupport {
     private static List<String> briefs(List<ExpQuestions.QSet> sets) {
         List<String> out = new ArrayList<String>();
         for (ExpQuestions.QSet set : sets) {
-            out.add(set.brief().toString() + "#" + (set.interview == null ? null : set.interview.getId()));
+            out.add(set.brief().toString() + "#" + set.interviewKey);
         }
         return out;
     }

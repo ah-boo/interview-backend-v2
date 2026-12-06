@@ -12,7 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.interview.InterviewType;
+import com.interview.agentconfig.InterviewType;
 import com.interview.support.ApiTestSupport;
 
 /**

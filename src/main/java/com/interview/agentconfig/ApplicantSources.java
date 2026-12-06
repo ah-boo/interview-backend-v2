@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.interview.recruitment.Track;
 
 /**
  * 질문 유형의 대상 조건에서 고를 수 있는 "지원자 정보"와 그 항목. 표로 두지 않고 서버 코드가 준다(`agent-db.md` 2절 7번).

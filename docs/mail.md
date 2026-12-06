@@ -4,16 +4,15 @@
 
 ## 언제 보내는가
 
-1. 면접 방을 끝낸다 → 면접 직후의 초안 리포트가 만들어진다(실시간 전사 기준). **이때는 보내지 않는다.**
-2. Agent 가 면접 전체 음성을 다시 받아 적어 백엔드에 보낸다(`PUT /internal/v1/rooms/{id}/refined-transcript`).
-3. 그 전사로 리포트를 다시 만든다(REFINED). 이 리포트가 저장되면 `report.ReportSavedEvent` 가 난다.
-4. `experienced.ExperiencedMailService` 가 그 알림을 듣고, 경력 면접이면 면접위원마다 메일 한 통을 접수한다(`IV_MAIL_DELIVERY`).
-5. `mail.MailPoller` 가 30초마다 접수된 메일을 찾아 `mail.MailSender` 로 보낸다.
+1. 면접 방을 끝낸다 → 면접 직후의 초안 리포트가 만들어진다(실시간 전사 기준, LIVE). **이때는 보내지 않는다.**
+2. Agent 가 면접 전체 음성을 다시 받아 적어 백엔드에 보낸다(`PUT /internal/v1/rooms/{roomId}/refined-transcript`).
+3. `experienced.ExpReportWork` 가 그 전사로 리포트를 다시 만든다(REFINED).
+4. 그 리포트가 저장되면 `experienced.ExpMailWork` 가 그 면접(일정)의 면접위원마다 `experienced_mail_delivery` 에 한 줄(PENDING)을 넣는다. 이미 줄이 있으면 다시 PENDING 으로 둔다.
+5. `ExpMailWork` 가 `poll-millis` 마다 보낼 때가 된 줄을 조건을 단 고치기로 가져가(RUNNING) `mail.MailSender` 로 보낸다.
 
-- 면접 × 면접위원마다 한 번만 보낸다. 리포트를 다시 만들어도 다시 보내지 않는다.
-- 다시 받아 적은 전사가 오지 않으면 메일은 접수되지 않는다. 화면에는 면접위원마다 "대기"로 보인다.
-- 실패하면 `retry-delay-seconds` 뒤에 다시 보내고, `max-attempts` 번 모두 실패하면 "실패"로 남는다(관리자 화면의 "확인 필요").
-- 받는 사람의 녹스 아이디가 없으면(가져온 일정의 `knox_id` 가 비어 있음) 보내지 않고 "실패"로 남는다.
+- 다시 받아 적은 전사가 오지 않으면 메일 줄이 생기지 않는다. 화면에는 면접위원마다 "대기"(PENDING)로 보인다.
+- 실패하면 `retry-delay-seconds` 뒤에 다시 보내고(RETRY), `max-attempts` 번 모두 실패하면 FAILED 로 남는다(관리자 화면의 "확인 필요").
+- 받는 사람은 가져온 일정의 면접위원(사번 · 녹스 아이디 `knox_id`)이다. 제목 · 본문은 보낼 때 리포트에서 만들고 표에 두지 않는다.
 
 ## 설정 (`app.mail.*`)
 
@@ -25,7 +24,7 @@
 | `poll-enabled`, `poll-millis` | 보낼 메일을 찾는 주기적인 작업과 그 주기 | true, 30000 |
 | `stuck-seconds` | "보내는 중"으로 이보다 오래 남으면 다시 보낸다(서버가 중간에 멈춘 경우) | 600 |
 
-`off` 일 때는 메일을 접수하지 않고, 화면에는 "보내지 않음(메일 발송 기능이 연결되지 않음)"으로 보인다.
+`off` 일 때는 메일 줄을 넣지 않고, 화면에는 SKIPPED(`MAIL_OFF`)로 보인다.
 local 에서 흐름을 보려면 `MAIL_MODE=log` 로 띄운다(로그에 받는 사람 사번과 제목만 남는다).
 
 ## 사내 메일(녹스 메일)을 붙이는 법
@@ -48,7 +47,7 @@ local 에서 흐름을 보려면 `MAIL_MODE=log` 로 띄운다(로그에 받는 
 
 ## 본문
 
-`ExperiencedMailService.body(...)` 가 리포트의 내용으로 만든다: 지원자 이름, 면접 일시와 장소, 한 줄 요약, 전체 의견, 역량마다 평가와 근거 한 줄. 모양을 바꾸려면 이 메서드만 고친다.
+`ExpMailWork.body(...)` 가 리포트의 내용으로 만든다: 지원자 이름, 면접 일시와 장소, 한 줄 요약, 전체 의견, 역량마다 평가와 근거 한 줄. 모양을 바꾸려면 이 메서드만 고친다.
 
 ## 정해지지 않은 것
 

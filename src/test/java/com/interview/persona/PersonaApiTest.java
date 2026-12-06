@@ -2,11 +2,8 @@ package com.interview.persona;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,23 +12,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.agent.FakeAgentClient;
-import com.interview.agent.dto.AgentDtos;
-import com.interview.candidate.Candidate;
-import com.interview.recruitment.Track;
-import com.interview.support.FixtureTestSupport;
+import com.interview.support.ApiTestSupport;
 
 /**
- * 면접 페르소나(API 명세 2.12)와 면접에 고르기(2.5 의 PUT persona).
+ * 면접 페르소나(API 명세 2.12)의 목록과 관리.
  * 페르소나 표는 모든 테스트가 함께 쓰므로, 테스트가 끝나면 테스트 전의 상태로 되돌린다(지움 표시한 줄도 실제로 지운다).
  */
-class PersonaApiTest extends FixtureTestSupport {
+class PersonaApiTest extends ApiTestSupport {
 
     @Autowired
     private PersonaRepository personaRepository;
-
-    @Autowired
-    private FakeAgentClient fakeAgent;
 
     private String admin;
 
@@ -57,7 +47,6 @@ class PersonaApiTest extends FixtureTestSupport {
     /** 테스트가 만든 페르소나는 지우고, 원래 있던 것은 쓰는지를 테스트 전의 값으로 되돌린다. */
     @AfterEach
     void restoreBefore() {
-        fakeAgent.holdBriefingsOf(null, null);
         for (Persona p : personaRepository.findAll()) {
             Boolean enabled = before.get(p.getId());
             if (enabled == null) {
@@ -169,193 +158,7 @@ class PersonaApiTest extends FixtureTestSupport {
         assertThat(apiGet(admin, "/api/v1/personas").expect(200).json.get("items")).hasSize(5);
     }
 
-    @Test
-    void interviewerChoosesPersonaForAnInterview() throws Exception {
-        String jobTitle = "페르소나검증직무";
-        long recruitmentId = newRecruitment(admin, Track.EXPERIENCED, jobTitle);
-        Candidate candidate = newCandidate(recruitmentId, Track.EXPERIENCED, "PERSONA-1", jobTitle, null);
-        final long interviewId = newInterview(admin, candidate.getId(), "JOB", "E1002");
-        String url = "/api/v1/interviews/" + interviewId + "/persona";
-        JsonNode list = apiGet(admin, "/api/v1/personas").expect(200).json.get("items");
-        String depthId = list.get(0).get("id").asText();      // 전통형(기본 선택)
-        String starId = list.get(1).get("id").asText();       // 행동 탐색형
-        String standardId = list.get(3).get("id").asText();   // 기술 심층형
-
-        // 고르지 않았으면 기본 선택: 쓰는 것 가운데 만든 순서가 가장 앞선 것
-        JsonNode persona = apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona");
-        assertThat(persona.get("id").asText()).isEqualTo(depthId);
-        assertThat(persona.get("name").asText()).isEqualTo("전통형");
-        assertThat(persona.get("tone").asText()).isEqualTo("NAVY");
-        assertThat(persona.has("questionType")).isFalse();
-
-        // 사전 리포트를 먼저 만든다(기본 선택의 페르소나가 Agent 로 간다).
-        fakeAgent.clearRecorded();
-        generateBriefing(admin, interviewId);
-        assertThat(lastBriefingRequest(jobTitle).getPersona().getName()).isEqualTo("전통형");
-
-        // 권한과 입력 검사
-        api(HttpMethod.PUT, login("E1005"), url, "{\"personaId\":\"" + starId + "\"}").expect(403);
-        api(HttpMethod.PUT, admin, url, "{}").expect(400);
-        assertThat(api(HttpMethod.PUT, admin, url, "{\"personaId\":\"PSN0000000000000000\"}").expect(404).json.get("code").asText())
-                .isEqualTo("PERSONA_NOT_FOUND");
-        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + standardId, "{\"enabled\":false}").expect(200);
-        assertThat(api(HttpMethod.PUT, admin, url, "{\"personaId\":\"" + standardId + "\"}").expect(400).json.get("code").asText())
-                .isEqualTo("PERSONA_NOT_AVAILABLE");
-        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + standardId, "{\"enabled\":true}").expect(200);
-
-        // 기본 선택과 같은 것을 고르면 사전 리포트를 다시 만들지 않는다.
-        String interviewer = login("E1002");
-        assertThat(api(HttpMethod.PUT, interviewer, url, "{\"personaId\":\"" + depthId + "\"}").expect(200).json.get("persona").get("id").asText()).isEqualTo(depthId);
-        assertThat(briefingJobCount(interviewId)).isEqualTo(1);
-
-        // 다른 것을 고르면 응답은 Interview 이고, 사전 리포트를 새 페르소나로 다시 만든다.
-        JsonNode chosen = api(HttpMethod.PUT, interviewer, url, "{\"personaId\":\"" + starId + "\"}").expect(200).json;
-        assertThat(chosen.get("id").asLong()).isEqualTo(interviewId);
-        assertThat(chosen.get("persona").get("name").asText()).isEqualTo("행동 탐색형");
-        assertThat(briefingJobCount(interviewId)).isEqualTo(2);
-        await("페르소나를 바꾼 뒤의 브리핑", () -> {
-            for (JsonNode job : apiGet(admin, "/api/v1/interviews/" + interviewId + "/jobs").json.get("items")) {
-                if (!"SUCCEEDED".equals(job.get("status").asText())) {
-                    return false;
-                }
-            }
-            return true;
-        });
-        AgentDtos.PersonaPart sent = lastBriefingRequest(jobTitle).getPersona();
-        assertThat(sent.getName()).isEqualTo("행동 탐색형");
-        assertThat(sent.getInterviewStyle()).startsWith("질문 주제를 실제로 있었던 사례로 바꿔 묻고");
-        assertThat(sent.getQuestionLength()).isEqualTo("LONG");
-        assertThat(sent.getFollowUpGuide()).contains("본인이 한 행동을 다시 묻는다");
-        assertThat(sent.getGuard()).isEqualTo("가정이 아니라 실제로 있었던 일만 묻는다.");
-        assertThat(sent.getDescription()).isNotEmpty();
-
-        // 고른 페르소나가 꺼지면 기본 선택을 따른다.
-        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + starId, "{\"enabled\":false}").expect(200);
-        assertThat(apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona").get("id").asText())
-                .isEqualTo(depthId);
-
-        // 방이 LIVE 면 꺼졌어도 고른 것을 그대로 보여 주고, 바꿀 수 없다. Agent 가 읽는 방 context 에도 실린다.
-        long roomId = api(HttpMethod.POST, interviewer, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json
-                .get("id").asLong();
-        // 면접은 면접일에만 시작할 수 있으므로 일정을 오늘로 잡는다.
-        scheduleToday(admin, interviewId);
-        api(HttpMethod.POST, interviewer, "/api/v1/rooms/" + roomId + "/start", null).expect(200);
-        assertThat(apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona").get("id").asText())
-                .isEqualTo(starId);
-        assertThat(api(HttpMethod.PUT, interviewer, url, "{\"personaId\":\"" + depthId + "\"}").expect(409).json.get("code").asText())
-                .isEqualTo("PERSONA_LOCKED");
-        JsonNode context = internal(HttpMethod.GET, "/internal/v1/rooms/" + roomId + "/context", null).expect(200).json;
-        assertThat(context.get("persona").get("name").asText()).isEqualTo("행동 탐색형");
-        assertThat(context.get("persona").get("interviewStyle").asText()).isNotEmpty();
-        assertThat(context.get("persona").has("tone")).isFalse();
-        assertThat(context.get("persona").get("guard").asText()).isNotEmpty();
-        assertThat(context.get("persona").has("id")).isFalse();
-        assertThat(context.toString()).doesNotContain(candidate.getName()).doesNotContain(candidate.getApplicantNo());
-    }
-
-    @Test
-    void briefingIsMadeOnceMoreWhenPersonaChangesWhileItIsRunning() throws Exception {
-        final String jobTitle = "페르소나경합직무";
-        long recruitmentId = newRecruitment(admin, Track.EXPERIENCED, jobTitle);
-        Candidate candidate = newCandidate(recruitmentId, Track.EXPERIENCED, "PERSONA-3", jobTitle, null);
-        final long interviewId = newInterview(admin, candidate.getId(), "JOB");
-        JsonNode list = apiGet(admin, "/api/v1/personas").expect(200).json.get("items");
-        String starId = list.get(1).get("id").asText(); // 행동 탐색형
-
-        // 브리핑 작업을 Agent 호출에서 붙잡아 "도는 중"으로 만든다(요청은 기본 선택인 전통형으로 이미 만들어졌다).
-        CountDownLatch release = new CountDownLatch(1);
-        fakeAgent.clearRecorded();
-        fakeAgent.holdBriefingsOf(jobTitle, release);
-        try {
-            final long jobId = api(HttpMethod.POST, admin, "/api/v1/interviews/" + interviewId + "/briefing/generate", null)
-                    .expect(202).json.get("jobId").asLong();
-            await("브리핑 작업이 Agent 를 부름", () -> "RUNNING".equals(apiGet(admin, "/api/v1/ai-jobs/" + jobId).json.path("status").asText())
-                    && briefingRequests(jobTitle).size() == 1);
-
-            // 도는 중에 페르소나를 바꾼다: 오류가 아니고, 새 작업을 접수하지도 않는다.
-            assertThat(api(HttpMethod.PUT, admin, "/api/v1/interviews/" + interviewId + "/persona", "{\"personaId\":\"" + starId + "\"}")
-                    .expect(200).json.get("persona").get("name").asText()).isEqualTo("행동 탐색형");
-            assertThat(briefingJobCount(interviewId)).isEqualTo(1);
-        } finally {
-            release.countDown();
-            fakeAgent.holdBriefingsOf(null, null);
-        }
-
-        // 그 작업이 끝나면, 시작할 때의 페르소나와 지금의 페르소나가 다르므로 한 번 더 만든다.
-        await("바뀐 페르소나로 다시 만든 브리핑", () -> briefingJobCount(interviewId) == 2 && allJobsSucceeded(interviewId));
-        List<AgentDtos.BriefingRequest> sent = briefingRequests(jobTitle);
-        assertThat(sent).hasSize(2);
-        assertThat(sent.get(0).getPersona().getName()).isEqualTo("전통형");
-        assertThat(sent.get(1).getPersona().getName()).isEqualTo("행동 탐색형");
-
-        // 두 번째 작업은 지금의 페르소나로 만들었으므로 더 반복하지 않는다.
-        Thread.sleep(500L);
-        assertThat(briefingJobCount(interviewId)).isEqualTo(2);
-        assertThat(briefingRequests(jobTitle)).hasSize(2);
-    }
-
-    @Test
-    void interviewHasNoPersonaWhenNoneIsEnabled() throws Exception {
-        long recruitmentId = newRecruitment(admin, Track.EXPERIENCED, "페르소나없음직무");
-        Candidate candidate = newCandidate(recruitmentId, Track.EXPERIENCED, "PERSONA-2", "페르소나없음직무", null);
-        long interviewId = newInterview(admin, candidate.getId(), "JOB");
-
-        // 첫 페르소나를 끄면 쓰는 것 가운데 가장 앞선 것
-        List<Persona> all = personaRepository.findByDeletedFalseOrderByCreatedAtAscIdAsc();
-        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + all.get(0).getId(), "{\"enabled\":false}").expect(200);
-        assertThat(apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona").get("name").asText())
-                .isEqualTo("행동 탐색형");
-
-        // 쓰는 것이 하나도 없으면 null
-        all = personaRepository.findByDeletedFalseOrderByCreatedAtAscIdAsc();
-        for (Persona p : new ArrayList<Persona>(all)) {
-            p.setEnabled(false);
-            personaRepository.save(p);
-        }
-        assertThat(apiGet(admin, "/api/v1/interviews/" + interviewId).expect(200).json.get("persona").isNull()).isTrue();
-    }
-
     private static void assertCode(Result result, int status, String code) {
         assertThat(result.expect(status).json.get("code").asText()).isEqualTo(code);
-    }
-
-    private int briefingJobCount(long interviewId) throws Exception {
-        int count = 0;
-        for (JsonNode job : apiGet(admin, "/api/v1/interviews/" + interviewId + "/jobs").expect(200).json.get("items")) {
-            if ("BRIEFING".equals(job.get("type").asText())) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private boolean allJobsSucceeded(long interviewId) throws Exception {
-        for (JsonNode job : apiGet(admin, "/api/v1/interviews/" + interviewId + "/jobs").expect(200).json.get("items")) {
-            if (!"SUCCEEDED".equals(job.get("status").asText())) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private List<AgentDtos.BriefingRequest> briefingRequests(String jobTitle) {
-        List<AgentDtos.BriefingRequest> found = new ArrayList<AgentDtos.BriefingRequest>();
-        for (Object request : fakeAgent.getRecorded()) {
-            if (request instanceof AgentDtos.BriefingRequest && jobTitle.equals(((AgentDtos.BriefingRequest) request).getJobTitle())) {
-                found.add((AgentDtos.BriefingRequest) request);
-            }
-        }
-        return found;
-    }
-
-    private AgentDtos.BriefingRequest lastBriefingRequest(String jobTitle) {
-        AgentDtos.BriefingRequest found = null;
-        for (Object request : fakeAgent.getRecorded()) {
-            if (request instanceof AgentDtos.BriefingRequest && jobTitle.equals(((AgentDtos.BriefingRequest) request).getJobTitle())) {
-                found = (AgentDtos.BriefingRequest) request;
-            }
-        }
-        assertThat(found).as("Fake Agent 가 받은 브리핑 요청").isNotNull();
-        return found;
     }
 }

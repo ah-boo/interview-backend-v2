@@ -28,14 +28,12 @@ import lombok.RequiredArgsConstructor;
  *   읽는 쪽에는 앞과 같은 칸 이름의 줄로 돌려준다({@link ExpRows}).
  * - 첨부파일은 새 구상의 표 `experienced_applicant_attachment` 에 있다({@link ExpAttachments}). 목록의 줄은 그 표에서 만들어 돌려준다.
  * - 면접 일정은 새 구상의 표 둘에 있다({@link ExpInterviewSchedules}). 줄은 그 표에서 만들어 돌려준다.
- * - 앞 판이 줄을 JSON 으로 저장하던 표(IV_EX_TABLE)는 서버가 뜰 때 새 표로 옮길 때만 읽는다({@link #oldRows}).
  * 요청 하나를 처리하는 동안에는 {@link Snapshot} 하나를 만들어 같은 줄을 여러 번 읽지 않는다.
  */
 @Component
 @RequiredArgsConstructor
 class ExpStore {
 
-    private final ExpTableRepository tableRepository;
     private final ExpApplicantRepository applicantRepository;
     private final ExpApplicantEducationRepository educationRepository;
     private final ExpApplicantWorkCareerRepository workRepository;
@@ -196,28 +194,6 @@ class ExpStore {
             e.stamp(who, now);
         }
         return entities;
-    }
-
-    /** 앞 판이 JSON 으로 저장한 그 종류의 줄(IV_EX_TABLE). 없으면 빈 목록. */
-    List<ObjectNode> oldRows(String kind) {
-        List<ObjectNode> list = new ArrayList<ObjectNode>();
-        ExpTable t = tableRepository.findByKind(kind).orElse(null);
-        if (t != null && t.getRows() != null && t.getRows().isArray()) {
-            for (JsonNode r : t.getRows()) {
-                if (r.isObject()) {
-                    list.add((ObjectNode) r);
-                }
-            }
-        }
-        return list;
-    }
-
-    /** 앞 판이 JSON 으로 저장한 그 종류의 줄을 지운다(새 표로 옮긴 뒤). */
-    void dropOld(String kind) {
-        ExpTable t = tableRepository.findByKind(kind).orElse(null);
-        if (t != null) {
-            tableRepository.delete(t);
-        }
     }
 
     // ---- 줄에서 값을 꺼내는 도우미 ----

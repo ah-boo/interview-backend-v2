@@ -19,12 +19,12 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.auth.AppSecurityProperties;
-import com.interview.candidate.ApplicantType;
-import com.interview.candidate.CandidateProfile;
-import com.interview.interview.InterviewType;
-import com.interview.recruitment.Track;
-import com.interview.report.ReportBasis;
-import com.interview.report.ReportDetail;
+import com.interview.agentconfig.ApplicantType;
+import com.interview.agent.dto.CandidateProfile;
+import com.interview.agentconfig.InterviewType;
+import com.interview.agentconfig.Track;
+import com.interview.agent.dto.ReportBasis;
+import com.interview.agent.dto.ReportDetail;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -45,7 +45,7 @@ class HttpAgentClientTest {
                 + "\"questions\":[{\"source\":\"RESUME\",\"category\":\"프로젝트\",\"text\":\"질문?\",\"intent\":\"의도\"}],"
                 + "\"excluded\":[\"family\"],\"model\":\"m1\",\"unknownField\":1}");
         respond("/internal/v1/reports", 500, "{\"code\":\"MODEL_FAILED\",\"message\":\"모델이 응답하지 않습니다.\",\"details\":{}}");
-        respond("/internal/v1/rooms/9001/finalize", 202, "{\"flushed\":true,\"postSttScheduled\":true,\"audioRetention\":\"MEMORY_ONLY\"}");
+        respond("/internal/v1/rooms/ERM2026120600000001/finalize", 202, "{\"flushed\":true,\"postSttScheduled\":true,\"audioRetention\":\"MEMORY_ONLY\"}");
         server.start();
         client = newClient("http://127.0.0.1:" + server.getAddress().getPort());
     }
@@ -111,9 +111,9 @@ class HttpAgentClientTest {
         assertThat(sent.get("questionBank").get(0).get("id").asLong()).isEqualTo(31L);
         assertThat(sent.get("questionCount").get("resume").asInt()).isEqualTo(6);
 
-        AgentDtos.FinalizeResponse finalized = client.finalizeRoom(9001L, true);
+        AgentDtos.FinalizeResponse finalized = client.finalizeRoom("ERM2026120600000001", true);
         assertThat(finalized.isPostSttScheduled()).isTrue();
-        assertThat(receivedBody.get("/internal/v1/rooms/9001/finalize")).contains("\"postStt\":true");
+        assertThat(receivedBody.get("/internal/v1/rooms/ERM2026120600000001/finalize")).contains("\"postStt\":true");
     }
 
     @Test

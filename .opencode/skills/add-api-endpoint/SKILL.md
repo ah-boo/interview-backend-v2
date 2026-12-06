@@ -12,7 +12,7 @@ description: interview-backend 에 REST 엔드포인트를 추가하거나 기�
    - 없다 / 모양이 다르다 → 멈추고 `change-api-contract` skill 을 먼저 따른다.
 2. 응답 모양이 API 명세에 안 적혀 있으면 `docs/open-questions.md` 3장에 이미 정한 모양이 있는지 본다. 새로 정했다면 거기에 적는다.
 3. 주인 패키지를 정한다(`com.interview.<feature>`). 경로의 첫 명사가 아니라 **데이터의 주인**이 기준이다.
-   예: `PUT /interviews/{id}/interviewers` 는 `interview`, `GET /interviews/{id}/report` 는 `report`.
+   예: `POST /interviews/{EIV}/room` 은 `experienced`(경력 면접 일정의 면접), `PUT /agents/{id}/report` 는 `agentconfig`.
 
 ## 1. 만드는 순서
 
@@ -28,22 +28,21 @@ description: interview-backend 에 REST 엔드포인트를 추가하거나 기�
    - 오류 코드는 문자열로 바로 쓴다. 공용 enum 을 만들지 않는다. 메시지는 한국어.
 3. **Controller** — 얇게. `@RestController @RequestMapping("/api/v1")`, 본문은 `@Valid @RequestBody`.
    - 로그인 사용자: `@AuthenticationPrincipal CurrentUser user`
-   - 202 를 돌려주는 작업 접수: `ResponseEntity.status(HttpStatus.ACCEPTED).body(singletonMap("jobId", id))`
-   - 그 밖의 성공은 200, 삭제는 204.
+   - 성공은 200(API 명세가 202 로 정한 것만 202), 삭제는 204.
 4. **권한**
    - API 명세 표에 (ADMIN) → 컨트롤러 메서드에 `@PreAuthorize("hasRole('ADMIN')")`
-   - 특정 면접에 쓰는 동작 → 서비스 첫 줄에 `interviewAccess.requireWritable(interviewId, user)` (배정된 면접관 또는 ADMIN)
+   - 특정 면접에 쓰는 동작 → 서비스 첫 줄에 그 기능의 권한 확인. 예: 경력 면접 방은 `ExpRoomAccess.require(interviewKey, user)`(그 면접의 면접위원만), 내 면접은 `NewGradMyService` · `ExperiencedMyService` 의 "내 것인가" 검사
    - 조회 → 추가 검사 없음(로그인만)
    - 인증 없이 열어야 하는 경로는 `SecurityConfig` 를 고쳐야 한다. 공용 파일이므로 그 변경만 담은 작은 PR 로 먼저 합친다.
-5. **Agent 를 불러야 하면** 요청 스레드에서 부르지 않는다. `AiJobService.submit(type, interviewId, payload)` 로 접수하고 `AiJobHandler` 에서 부른다(`briefing/BriefingJobHandler` 를 본뜬다).
+5. **Agent 를 불러야 하면** 요청 스레드에서 부르지 않는다. 그 기능의 표에 상태(PENDING · RUNNING · RETRY · 끝)를 두고, 커밋 뒤 `common.JobConfig` 의 스레드풀(`aiJobExecutor`)에서 트랜잭션 밖으로 부른다. 놓친 것은 `@Scheduled` 주기로 다시 가져간다(`experienced/ExpReportWork`, `newgrad/NewGradGeneration` 을 본뜬다).
 
 ## 2. 지킬 것
 
 - Java 8 문법만(`var`, `List.of`, `isBlank()` 등 금지). 컴파일러가 JDK 8 이라 대부분 걸러진다.
-- 한 표의 조회 조건이 여러 개면 `Specification` 을 쓴다(`InterviewService.list` 참고). `:param is null or …` 같은 JPQL 은 쓰지 않는다.
+- 한 표의 조회 조건이 여러 개면 `Specification` 을 쓴다. `:param is null or …` 같은 JPQL 은 쓰지 않는다.
 - 두 표 이상을 묶는 목록 · 검색 · 페이지 · 집계는 MyBatis 조회 매퍼로 만든다(skill `add-query-mapper`, `AGENTS.md` 2.1절). 그 밖의 SQL(`nativeQuery`, `JdbcTemplate`)은 쓰지 않는다.
 - id 목록으로 조회할 때는 `Chunks.of(ids)` 로 나눠 `IN` 에 1000개가 넘지 않게 한다.
-- 목록에서 항목마다 추가 조회를 하지 않는다(N+1). `InterviewAssembler` 처럼 한꺼번에 읽어 조립한다.
+- 목록에서 항목마다 추가 조회를 하지 않는다(N+1). `experienced/ExpSchedule` 처럼 한꺼번에 읽어 조립한다.
 - 면접자 정보를 내보내는 응답에 블라인드 항목을 넣지 않는다. Agent 로 가는 DTO 에는 이름·수험번호도 넣지 않는다.
 
 ## 3. 테스트
@@ -69,7 +68,7 @@ class MyFeatureTest extends ApiTestSupport {
 ## 4. 끝내기 전 체크리스트
 
 - [ ] 경로·메서드·필드명·열거형이 API 명세와 같다
-- [ ] 권한(ADMIN / 배정된 면접관)이 걸려 있고 테스트로 확인했다
+- [ ] 권한(ADMIN / 그 면접의 면접위원)이 걸려 있고 테스트로 확인했다
 - [ ] 오류가 `{ code, message, details }` 로 나간다(직접 `ResponseEntity` 로 오류를 만들지 않았다)
 - [ ] 엔티티를 바꿨다면 `./gradlew generateOracleSchema` 를 돌렸다
 - [ ] `./gradlew build` 통과

@@ -14,20 +14,16 @@ import org.springframework.stereotype.Service;
 import com.interview.agent.AgentClient;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.common.Times;
-import com.interview.job.AiJob;
-import com.interview.job.AiJobRepository;
-import com.interview.job.JobStatus;
-import com.interview.job.JobType;
-import com.interview.room.RoomRepository;
+import com.interview.experienced.ExperiencedStatusService;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- * 시스템 상태(API 명세 2.13). 읽기 전용이며 job·room 의 집계 쿼리를 읽어 조립한다.
+ * 시스템 상태(API 명세 2.13). 읽기 전용이며 경력 면접의 집계(ExperiencedStatusService)를 읽어 조립한다.
  *
  * - services: BACKEND(항상 OK), DB(조회가 되면 OK), AGENT(Agent 의 /health), STT·LLM(/health 의 sttStatus·llmStatus, 없으면 AGENT 를 따름)
- * - waits   : 작업 종류마다 최근에 성공한 작업이 접수부터 끝날 때까지 걸린 시간의 평균(초). 최근 5건 / 최근 50건
- * - queue   : 작업 종류마다 PENDING / RUNNING 수
+ * - waits   : AI 리포트(REPORT)를 최근에 다 만든 것이 면접을 끝낸 때부터 다 만들 때까지 걸린 시간의 평균(초). 최근 5건 / 최근 50건
+ * - queue   : AI 리포트(REPORT)의 기다림(PENDING · RETRY) / 하는 중(RUNNING) 수. 사전 리포트 · 질문 만들기는 신입 · 경력이 스스로 돌려 여기에 없다
  * - dailySessions: 오늘을 포함한 최근 7일에 시작한 방의 수
  * DB 를 읽지 못하면 DB 를 DOWN 으로 표시하고 waits·queue·dailySessions 는 빈 목록으로 돌려준다.
  * 응답은 5초 동안 기억한다(checkedAt 은 실제로 확인한 시각이다).
@@ -42,8 +38,7 @@ public class SystemStatusService {
     private static final long CACHE_MILLIS = 5000L;
 
     private final AgentClient agentClient;
-    private final AiJobRepository jobRepository;
-    private final RoomRepository roomRepository;
+    private final ExperiencedStatusService experiencedStatus;
 
     private final Object cacheLock = new Object();
     private volatile SystemStatusDtos.Status cached;
@@ -117,24 +112,20 @@ public class SystemStatusService {
     }
 
     private void fillFromDb(SystemStatusDtos.Status result) {
-        for (JobType type : JobType.values()) {
-            List<AiJob> finished = jobRepository
-                    .findTop50ByTypeAndStatusAndFinishedAtIsNotNullOrderByFinishedAtDescIdDesc(type, JobStatus.SUCCEEDED);
-            if (!finished.isEmpty()) {
-                result.getWaits().add(new SystemStatusDtos.WaitItem(type.name(), waitLabel(type),
-                        averageSeconds(finished, RECENT), averageSeconds(finished, finished.size())));
-            }
-            result.getQueue().add(new SystemStatusDtos.QueueItem(type.name(), queueLabel(type),
-                    jobRepository.countByTypeAndStatus(type, JobStatus.PENDING),
-                    jobRepository.countByTypeAndStatus(type, JobStatus.RUNNING)));
+        List<Duration> finished = experiencedStatus.recentReportDurations();
+        if (!finished.isEmpty()) {
+            result.getWaits().add(new SystemStatusDtos.WaitItem("REPORT", "AI 리포트 만들기", averageSeconds(finished, RECENT),
+                    averageSeconds(finished, finished.size())));
         }
+        long[] queue = experiencedStatus.reportQueue();
+        result.getQueue().add(new SystemStatusDtos.QueueItem("REPORT", "AI 리포트", queue[0], queue[1]));
 
         LocalDate today = Times.today();
         Map<LocalDate, Integer> counts = new LinkedHashMap<LocalDate, Integer>();
         for (int n = DAYS - 1; n >= 0; n--) {
             counts.put(today.minusDays(n), 0);
         }
-        for (LocalDateTime startedAt : roomRepository.findStartedAtBetween(today.minusDays(DAYS - 1).atStartOfDay(),
+        for (LocalDateTime startedAt : experiencedStatus.roomStartsBetween(today.minusDays(DAYS - 1).atStartOfDay(),
                 today.plusDays(1).atStartOfDay())) {
             Integer count = counts.get(startedAt.toLocalDate());
             if (count != null) {
@@ -146,39 +137,17 @@ public class SystemStatusService {
         }
     }
 
-    /** 앞에서부터 limit 건의, 접수(createdAt)부터 끝(finishedAt)까지 걸린 시간의 평균(초, 반올림). */
-    private static long averageSeconds(List<AiJob> jobs, int limit) {
+    /** 앞에서부터 limit 건의 걸린 시간의 평균(초, 반올림). */
+    private static long averageSeconds(List<Duration> durations, int limit) {
         long totalMillis = 0;
         int n = 0;
-        for (AiJob job : jobs) {
+        for (Duration d : durations) {
             if (n >= limit) {
                 break;
             }
-            totalMillis += Math.max(0L, Duration.between(job.getCreatedAt(), job.getFinishedAt()).toMillis());
+            totalMillis += d.toMillis();
             n++;
         }
         return n == 0 ? 0 : Math.round(totalMillis / 1000.0 / n);
-    }
-
-    private static String waitLabel(JobType type) {
-        switch (type) {
-        case BRIEFING:
-            return "사전 리포트와 질문 만들기";
-        case AI_EVALUATION:
-            return "AI 참고 평가";
-        default:
-            return "AI 리포트 만들기";
-        }
-    }
-
-    private static String queueLabel(JobType type) {
-        switch (type) {
-        case BRIEFING:
-            return "사전 리포트와 질문";
-        case AI_EVALUATION:
-            return "AI 참고 평가";
-        default:
-            return "AI 리포트";
-        }
     }
 }

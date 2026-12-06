@@ -23,7 +23,7 @@ import com.interview.auth.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.myquestion.MyQuestionService;
+import com.interview.persona.PersonaParts;
 import com.interview.persona.Persona;
 import com.interview.persona.PersonaService;
 
@@ -235,7 +235,7 @@ public class NewGradMyService {
         out.set("applicant", applicant);
         out.set("brief", NewGradBrief.of(data, applicantNo, ctx.reportContent(applicantNo), ctx.blindedOf(applicantNo)));
         // 따로 고르지 않으면 쓰이는 페르소나: 기본 질문을 만들 때 쓰는 것(쓰는 페르소나 가운데 맨 앞)
-        ObjectNode defaultPersona = MyQuestionService.personaView(personaService.resolver().defaultChoice());
+        ObjectNode defaultPersona = PersonaParts.brief(personaService.resolver().defaultChoice());
         ArrayNode interviews = out.putArray("interviews");
         for (NewGradQuestions.QSet set : sets) {
             if (kindOnly && !set.agent.getInterviewType().equals(g.kind)) {

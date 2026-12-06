@@ -7,7 +7,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.interview.common.Times;
-import com.interview.job.JobConfig;
+import com.interview.common.JobConfig;
 
 import lombok.RequiredArgsConstructor;
 

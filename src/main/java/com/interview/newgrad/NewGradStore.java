@@ -37,7 +37,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class NewGradStore {
 
-    private final NewGradFileRepository fileRepository;
     private final NewGradScheduleStore scheduleStore;
     private final UserService userService;
     private final NewGradProperties props;
@@ -266,9 +265,9 @@ class NewGradStore {
         return list;
     }
 
-    /** 올린 것이 하나라도 있는가(앞 판의 올린 파일이나 어느 시즌이든 지원자). 견본을 넣을지 볼 때 쓴다. */
+    /** 올린 것이 하나라도 있는가(어느 시즌이든 지원자). 견본을 넣을지 볼 때 쓴다. */
     boolean anyFile() {
-        return fileRepository.count() > 0 || applicantRepository.count() > 0;
+        return applicantRepository.count() > 0;
     }
 
     // ---- 줄에서 값을 꺼내는 도우미 ----

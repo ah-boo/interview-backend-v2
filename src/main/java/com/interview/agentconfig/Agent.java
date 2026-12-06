@@ -15,7 +15,6 @@ import org.hibernate.annotations.Parameter;
 
 import com.interview.common.DatedIdGenerator;
 import com.interview.common.YnConverter;
-import com.interview.recruitment.Track;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;

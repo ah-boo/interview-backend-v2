@@ -11,19 +11,30 @@ import java.util.Locale;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.candidate.Candidate;
+import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
-import com.interview.recruitment.Track;
-import com.interview.support.FixtureTestSupport;
+import com.interview.experienced.ExpInterviewSchedule;
+import com.interview.experienced.ExpInterviewScheduleInterviewer;
+import com.interview.experienced.ExpInterviewScheduleInterviewerRepository;
+import com.interview.experienced.ExpInterviewScheduleRepository;
+import com.interview.newgrad.NewGradInterviewerGroup;
+import com.interview.newgrad.NewGradInterviewerGroupRepository;
+import com.interview.newgrad.NewGradInterviewerSchedule;
+import com.interview.newgrad.NewGradInterviewerScheduleRepository;
+import com.interview.newgrad.NewGradRecruitment;
+import com.interview.newgrad.NewGradRecruitmentRepository;
+import com.interview.support.ApiTestSupport;
 
 /**
  * 사용자와 권한(API 명세의 "사용자와 권한 · 내 메모" 절): 사용자 목록, 인사 정보 찾기, 관리자 추가, 역할 바꾸기, 면접위원 권한과 로그인 막기.
- * 테스트들은 DB 를 함께 쓴다. 여기서 추가한 관리자는 끝나면 지우고, 여기서 만든 면접위원(면접에 배정돼 지울 수 없다)은 비활성으로 돌린다.
+ * 면접위원 권한의 근거는 신입 평가위원조(NewGradGrantSource)와 경력 면접 일정(ExperiencedGrantSource)이다. 테스트가 그 줄을 repository 로 넣고 끝나면 지운다.
+ * 테스트들은 DB 를 함께 쓴다. 여기서 추가한 관리자는 끝나면 지우고, 여기서 만든 면접위원은 비활성으로 돌린다.
  */
-class UserAdminApiTest extends FixtureTestSupport {
+class UserAdminApiTest extends ApiTestSupport {
 
     private static final String USERS = "/api/v1/admin/users";
     /** 시드의 관리자(E1001) 이름. */
@@ -31,6 +42,19 @@ class UserAdminApiTest extends FixtureTestSupport {
     /** 가짜 인사 정보(FakeHrDirectory)에만 있는 사번. */
     private static final String HR_ONLY_1 = "E1010";
     private static final String HR_ONLY_2 = "E1011";
+
+    @Autowired
+    private UserAccountRepository userRepository;
+    @Autowired
+    private NewGradRecruitmentRepository seasonRepository;
+    @Autowired
+    private NewGradInterviewerGroupRepository newGradGroupRepository;
+    @Autowired
+    private NewGradInterviewerScheduleRepository newGradMemberRepository;
+    @Autowired
+    private ExpInterviewScheduleRepository expScheduleRepository;
+    @Autowired
+    private ExpInterviewScheduleInterviewerRepository expMemberRepository;
 
     private String admin;
     private final List<String> createdInterviewers = new ArrayList<String>();
@@ -89,12 +113,12 @@ class UserAdminApiTest extends FixtureTestSupport {
         assertThat(me.get("me").asBoolean()).isTrue();
         assertThat(me.get("name").asText()).isEqualTo(ADMIN_NAME);
 
-        // 시드의 면접위원은 오늘 · 내일 면접을 맡고 있다: 권한이 있고 만료일 = 마지막 면접일 + 3일
+        // 시드의 면접위원은 권한이 있다(근거와 날짜는 다른 테스트가 넣은 일정에 따라 달라 모양만 본다): 만료일 = 마지막 면접일 + 3일
         JsonNode interviewer = find(items, "E1002");
         assertThat(interviewer.get("me").asBoolean()).isFalse();
         JsonNode grant = interviewer.get("grant");
         assertThat(grant.get("state").asText()).isIn("ACTIVE", "SOON");
-        assertThat(grant.get("sources").toString()).isEqualTo("[\"NEW_GRAD\",\"EXPERIENCED\"]");
+        assertThat(grant.get("sources").size()).isGreaterThan(0);
         LocalDate lastDate = LocalDate.parse(grant.get("lastDate").asText());
         assertThat(grant.get("expiresOn").asText()).isEqualTo(lastDate.plusDays(3).toString());
         assertThat(grant.get("daysLeft").asInt()).isEqualTo((int) (lastDate.plusDays(3).toEpochDay() - Times.today().toEpochDay()));
@@ -221,79 +245,93 @@ class UserAdminApiTest extends FixtureTestSupport {
         assertThat(none.get("code").asText()).isEqualTo("GRANT_NONE");
         assertThat(none.get("message").asText()).isEqualTo("맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.");
 
-        // 일정이 없는 면접, 취소된 면접은 세지 않는다
-        long newGrad = newRecruitment(admin, Track.NEW_GRAD, "권한신입직무");
-        Candidate c1 = newCandidate(newGrad, Track.NEW_GRAD, "GR-1", "권한신입직무", null);
-        long first = newInterview(admin, c1.getId(), "JOB", employeeNo);
-        assertThat(grantOf(employeeNo).get("state").asText()).isEqualTo("NONE");
-        long canceled = newInterview(admin, c1.getId(), "PERSONALITY", employeeNo);
-        schedule(canceled, today.plusDays(30));
-        api(HttpMethod.PATCH, admin, "/api/v1/interviews/" + canceled, "{\"status\":\"CANCELED\"}").expect(200);
-        assertThat(grantOf(employeeNo).get("state").asText()).isEqualTo("NONE");
+        // 신입: 면접일이 없는 평가위원조는 세지 않는다(NewGradGrantSource)
+        String seasonId = openSeasonId();
+        String groupCode = "GT" + (System.nanoTime() % 1000000L);
+        NewGradInterviewerGroup group = newGradGroup(seasonId, groupCode, null);
+        NewGradInterviewerSchedule member = newGradMember(seasonId, groupCode, employeeNo);
+        List<String> expSchedules = new ArrayList<String>();
+        try {
+            assertThat(grantOf(employeeNo).get("state").asText()).isEqualTo("NONE");
 
-        // 마지막 면접이 10일 뒤: 만료일은 13일 뒤, 사용 중
-        schedule(first, today.plusDays(10));
-        JsonNode active = grantOf(employeeNo);
-        assertThat(active.get("state").asText()).isEqualTo("ACTIVE");
-        assertThat(active.get("newGradLast").asText()).isEqualTo(today.plusDays(10).toString());
-        assertThat(active.get("experiencedLast").isNull()).isTrue();
-        assertThat(active.get("lastDate").asText()).isEqualTo(today.plusDays(10).toString());
-        assertThat(active.get("expiresOn").asText()).isEqualTo(today.plusDays(13).toString());
-        assertThat(active.get("daysLeft").asInt()).isEqualTo(13);
-        assertThat(active.get("sources").toString()).isEqualTo("[\"NEW_GRAD\"]");
+            // 경력: 지운 면접 일정은 세지 않는다(ExperiencedGrantSource)
+            String deletedSchedule = expSchedule(today.plusDays(30), true);
+            expSchedules.add(deletedSchedule);
+            expMember(deletedSchedule, employeeNo);
+            assertThat(grantOf(employeeNo).get("state").asText()).isEqualTo("NONE");
 
-        // 일정이 당겨지면 만료일도 줄어든다. 마지막 면접이 오늘이면 만료일까지 3일: 곧 만료
-        schedule(first, today);
-        JsonNode soon = grantOf(employeeNo);
-        assertThat(soon.get("state").asText()).isEqualTo("SOON");
-        assertThat(soon.get("daysLeft").asInt()).isEqualTo(3);
-        // 마지막 면접이 3일 전이면 오늘이 만료일: 아직 쓸 수 있다
-        schedule(first, today.minusDays(3));
-        assertThat(grantOf(employeeNo).get("daysLeft").asInt()).isEqualTo(0);
-        JsonNode loggedIn = devLogin(employeeNo).expect(200).json;
-        assertThat(loggedIn.get("user").get("grant").get("state").asText()).isEqualTo("SOON");
-        assertThat(loggedIn.get("user").get("grant").get("expiresOn").asText()).isEqualTo(today.toString());
-        assertThat(loggedIn.get("user").has("roleAt")).isTrue();
-        assertThat(loggedIn.get("user").has("roleBy")).isTrue();
-        assertThat(loggedIn.get("user").has("me")).isFalse();
-        String refreshToken = loggedIn.get("refreshToken").asText();
-        JsonNode meView = apiGet(loggedIn.get("accessToken").asText(), "/api/v1/me").expect(200).json;
-        assertThat(meView.get("employeeNo").asText()).isEqualTo(employeeNo);
-        assertThat(meView.get("grant").get("state").asText()).isEqualTo("SOON");
+            // 신입 조의 면접일이 10일 뒤: 만료일은 13일 뒤, 사용 중
+            setGroupDate(group, today.plusDays(10));
+            JsonNode active = grantOf(employeeNo);
+            assertThat(active.get("state").asText()).isEqualTo("ACTIVE");
+            assertThat(active.get("newGradLast").asText()).isEqualTo(today.plusDays(10).toString());
+            assertThat(active.get("experiencedLast").isNull()).isTrue();
+            assertThat(active.get("lastDate").asText()).isEqualTo(today.plusDays(10).toString());
+            assertThat(active.get("expiresOn").asText()).isEqualTo(today.plusDays(13).toString());
+            assertThat(active.get("daysLeft").asInt()).isEqualTo(13);
+            assertThat(active.get("sources").toString()).isEqualTo("[\"NEW_GRAD\"]");
 
-        // 마지막 면접이 4일 전이면 만료일이 어제: 회수됨. 로그인도 토큰 갱신도 막힌다(사용자 화면을 열지 않아도 로그인 때 일정으로 다시 맞춘다)
-        schedule(first, today.minusDays(4));
-        JsonNode expired = devLogin(employeeNo).expect(403).json;
-        assertThat(expired.get("code").asText()).isEqualTo("GRANT_EXPIRED");
-        assertThat(expired.get("message").asText())
-                .isEqualTo("면접위원 권한이 " + GrantService.dayText(today.minusDays(1)) + "에 끝났습니다. 관리자에게 문의해 주세요.");
-        assertThat(api(HttpMethod.POST, null, "/api/v1/auth/refresh", "{\"refreshToken\":\"" + refreshToken + "\"}").expect(403).json
-                .get("code").asText()).isEqualTo("GRANT_EXPIRED");
-        JsonNode revoked = grantOf(employeeNo);
-        assertThat(revoked.get("state").asText()).isEqualTo("REVOKED");
-        assertThat(revoked.get("daysLeft").asInt()).isEqualTo(-1);
+            // 면접일이 당겨지면 만료일도 줄어든다. 마지막 면접이 오늘이면 만료일까지 3일: 곧 만료
+            setGroupDate(group, today);
+            JsonNode soon = grantOf(employeeNo);
+            assertThat(soon.get("state").asText()).isEqualTo("SOON");
+            assertThat(soon.get("daysLeft").asInt()).isEqualTo(3);
+            // 마지막 면접이 3일 전이면 오늘이 만료일: 아직 쓸 수 있다
+            setGroupDate(group, today.minusDays(3));
+            assertThat(grantOf(employeeNo).get("daysLeft").asInt()).isEqualTo(0);
+            JsonNode loggedIn = devLogin(employeeNo).expect(200).json;
+            assertThat(loggedIn.get("user").get("grant").get("state").asText()).isEqualTo("SOON");
+            assertThat(loggedIn.get("user").get("grant").get("expiresOn").asText()).isEqualTo(today.toString());
+            assertThat(loggedIn.get("user").has("roleAt")).isTrue();
+            assertThat(loggedIn.get("user").has("roleBy")).isTrue();
+            assertThat(loggedIn.get("user").has("me")).isFalse();
+            String refreshToken = loggedIn.get("refreshToken").asText();
+            JsonNode meView = apiGet(loggedIn.get("accessToken").asText(), "/api/v1/me").expect(200).json;
+            assertThat(meView.get("employeeNo").asText()).isEqualTo(employeeNo);
+            assertThat(meView.get("grant").get("state").asText()).isEqualTo("SOON");
 
-        // 경력 면접을 새로 맡으면 신입 · 경력을 합쳐 가장 늦은 날로 다시 정한다
-        long experienced = newRecruitment(admin, Track.EXPERIENCED, "권한경력직무");
-        Candidate c2 = newCandidate(experienced, Track.EXPERIENCED, "GR-2", "권한경력직무", null);
-        long second = newInterview(admin, c2.getId(), "JOB", employeeNo);
-        schedule(second, today.plusDays(1));
-        JsonNode both = devLogin(employeeNo).expect(200).json.get("user").get("grant");
-        assertThat(both.get("state").asText()).isEqualTo("ACTIVE");
-        assertThat(both.get("sources").toString()).isEqualTo("[\"NEW_GRAD\",\"EXPERIENCED\"]");
-        assertThat(both.get("newGradLast").asText()).isEqualTo(today.minusDays(4).toString());
-        assertThat(both.get("experiencedLast").asText()).isEqualTo(today.plusDays(1).toString());
-        assertThat(both.get("lastDate").asText()).isEqualTo(today.plusDays(1).toString());
-        assertThat(both.get("expiresOn").asText()).isEqualTo(today.plusDays(4).toString());
+            // 마지막 면접이 4일 전이면 만료일이 어제: 회수됨. 로그인도 토큰 갱신도 막힌다(사용자 화면을 열지 않아도 로그인 때 일정으로 다시 맞춘다)
+            setGroupDate(group, today.minusDays(4));
+            JsonNode expired = devLogin(employeeNo).expect(403).json;
+            assertThat(expired.get("code").asText()).isEqualTo("GRANT_EXPIRED");
+            assertThat(expired.get("message").asText())
+                    .isEqualTo("면접위원 권한이 " + GrantService.dayText(today.minusDays(1)) + "에 끝났습니다. 관리자에게 문의해 주세요.");
+            assertThat(api(HttpMethod.POST, null, "/api/v1/auth/refresh", "{\"refreshToken\":\"" + refreshToken + "\"}").expect(403).json
+                    .get("code").asText()).isEqualTo("GRANT_EXPIRED");
+            JsonNode revoked = grantOf(employeeNo);
+            assertThat(revoked.get("state").asText()).isEqualTo("REVOKED");
+            assertThat(revoked.get("daysLeft").asInt()).isEqualTo(-1);
 
-        // 면접에서 모두 빠진 사람은 앞서 받은 만료일을 그대로 둔다
-        long otherId = userRepository.findByEmployeeNo("E1002").get().getId();
-        api(HttpMethod.PUT, admin, "/api/v1/interviews/" + first + "/interviewers", "{\"interviewerIds\":[" + otherId + "]}").expect(200);
-        api(HttpMethod.PUT, admin, "/api/v1/interviews/" + second + "/interviewers", "{\"interviewerIds\":[" + otherId + "]}")
-                .expect(200);
-        JsonNode kept = grantOf(employeeNo);
-        assertThat(kept.get("expiresOn").asText()).isEqualTo(today.plusDays(4).toString());
-        assertThat(kept.get("state").asText()).isEqualTo("ACTIVE");
+            // 경력 면접 일정에 새로 들어가면 신입 · 경력을 합쳐 가장 늦은 날로 다시 정한다
+            String expSchedule = expSchedule(today.plusDays(1), false);
+            expSchedules.add(expSchedule);
+            expMember(expSchedule, employeeNo);
+            JsonNode both = devLogin(employeeNo).expect(200).json.get("user").get("grant");
+            assertThat(both.get("state").asText()).isEqualTo("ACTIVE");
+            assertThat(both.get("sources").toString()).isEqualTo("[\"NEW_GRAD\",\"EXPERIENCED\"]");
+            assertThat(both.get("newGradLast").asText()).isEqualTo(today.minusDays(4).toString());
+            assertThat(both.get("experiencedLast").asText()).isEqualTo(today.plusDays(1).toString());
+            assertThat(both.get("lastDate").asText()).isEqualTo(today.plusDays(1).toString());
+            assertThat(both.get("expiresOn").asText()).isEqualTo(today.plusDays(4).toString());
+
+            // 일정에서 모두 빠진 사람은 앞서 받은 만료일을 그대로 둔다
+            newGradMemberRepository.deleteById(member.getId()); // 저장한 엔티티는 새 줄 표시(fresh)가 남아 delete 가 무시된다
+            member = null;
+            removeExpMembers(expSchedule);
+            JsonNode kept = grantOf(employeeNo);
+            assertThat(kept.get("expiresOn").asText()).isEqualTo(today.plusDays(4).toString());
+            assertThat(kept.get("state").asText()).isEqualTo("ACTIVE");
+        } finally {
+            // 다른 테스트가 일정 · 권한을 셀 때 섞이지 않게 넣은 줄을 지운다
+            if (member != null) {
+                newGradMemberRepository.deleteById(member.getId()); // 저장한 엔티티는 새 줄 표시(fresh)가 남아 delete 가 무시된다
+            }
+            newGradGroupRepository.deleteById(group.getId());
+            for (String interviewId : expSchedules) {
+                removeExpMembers(interviewId);
+                expScheduleRepository.deleteById(interviewId);
+            }
+        }
     }
 
     // ---- 도우미 ----
@@ -311,10 +349,75 @@ class UserAdminApiTest extends FixtureTestSupport {
         return employeeNo;
     }
 
-    /** 면접 일정을 그날 10시로 정한다. */
-    private void schedule(long interviewId, LocalDate date) throws Exception {
-        String at = Times.toOffset(date.atTime(10, 0)).toString();
-        api(HttpMethod.PATCH, admin, "/api/v1/interviews/" + interviewId, "{\"scheduledAt\":\"" + at + "\"}").expect(200);
+    /** 마감하지 않은 신입 채용 시즌 하나(서버가 뜰 때 기본 시즌을 만들어 둔다). 권한의 근거는 이런 시즌의 조만 읽는다. */
+    private String openSeasonId() {
+        for (NewGradRecruitment season : seasonRepository.findByDeletedFalse()) {
+            if (!season.isClosed()) {
+                return season.getId();
+            }
+        }
+        throw new AssertionError("마감하지 않은 신입 채용 시즌이 없다");
+    }
+
+    private NewGradInterviewerGroup newGradGroup(String seasonId, String groupCode, LocalDate date) {
+        NewGradInterviewerGroup g = new NewGradInterviewerGroup();
+        g.setRecruitmentId(seasonId);
+        g.setInterviewKindCode("JOB");
+        g.setGroupCode(groupCode);
+        g.setInterviewAt(date == null ? null : date.atStartOfDay());
+        g.stamp(AuditedRow.SYSTEM, Times.now());
+        g.setFresh(true);
+        return newGradGroupRepository.save(g);
+    }
+
+    private void setGroupDate(NewGradInterviewerGroup group, LocalDate date) {
+        NewGradInterviewerGroup g = newGradGroupRepository.findById(group.getId()).get();
+        g.setInterviewAt(date.atStartOfDay());
+        g.touch(AuditedRow.SYSTEM, Times.now());
+        newGradGroupRepository.save(g);
+    }
+
+    private NewGradInterviewerSchedule newGradMember(String seasonId, String groupCode, String employeeNo) {
+        NewGradInterviewerSchedule m = new NewGradInterviewerSchedule();
+        m.setRecruitmentId(seasonId);
+        m.setInterviewKindCode("JOB");
+        m.setGroupCode(groupCode);
+        m.setEmployeeNumber(employeeNo);
+        m.stamp(AuditedRow.SYSTEM, Times.now());
+        m.setFresh(true);
+        return newGradMemberRepository.save(m);
+    }
+
+    /** 경력 면접 일정 한 줄(그날 10시)을 넣고 면접 키를 돌려준다. 지원자 · 에이전트는 맞추지 못한 일정으로 둔다(질문 만들기가 집지 않는다). */
+    private String expSchedule(LocalDate date, boolean deleted) {
+        ExpInterviewSchedule s = new ExpInterviewSchedule();
+        s.setScheduleNumber("GT-" + System.nanoTime());
+        s.setApplicantNumber("GT-NONE");
+        s.setInterviewKindCode("JOB");
+        s.setStartAt(date.atTime(10, 0));
+        s.setMatchStatus(ExpInterviewSchedule.NO_APPLICANT);
+        s.stamp(AuditedRow.SYSTEM, Times.now());
+        if (deleted) {
+            s.remove(AuditedRow.SYSTEM, Times.now());
+        }
+        return expScheduleRepository.save(s).getInterviewId();
+    }
+
+    private void expMember(String interviewId, String employeeNo) {
+        ExpInterviewScheduleInterviewer m = new ExpInterviewScheduleInterviewer();
+        m.setInterviewId(interviewId);
+        m.setEmployeeNumber(employeeNo);
+        m.stamp(AuditedRow.SYSTEM, Times.now());
+        m.setFresh(true);
+        expMemberRepository.save(m);
+    }
+
+    private void removeExpMembers(String interviewId) {
+        for (ExpInterviewScheduleInterviewer m : expMemberRepository.findAll()) {
+            if (m.getInterviewId().equals(interviewId)) {
+                expMemberRepository.delete(m);
+            }
+        }
     }
 
     /** 사용자 목록(읽을 때 권한을 다시 맞춘다)에서 본 그 사람의 grant. */

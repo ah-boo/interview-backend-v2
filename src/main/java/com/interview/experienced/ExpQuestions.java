@@ -21,19 +21,11 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.agentconfig.AgentConfigService;
-import com.interview.candidate.Candidate;
 import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.interview.Interview;
-import com.interview.interview.InterviewService;
-import com.interview.interview.InterviewStatus;
-import com.interview.interview.InterviewType;
-import com.interview.question.Question;
-import com.interview.question.QuestionService;
-import com.interview.question.QuestionSource;
-import com.interview.recruitment.Recruitment;
-import com.interview.recruitment.Track;
+import com.interview.agentconfig.InterviewType;
+import com.interview.agentconfig.Track;
 
 import lombok.RequiredArgsConstructor;
 
@@ -47,16 +39,14 @@ import lombok.RequiredArgsConstructor;
  * - 잠금: 그 면접 종류의 면접일이 오늘이거나 지났거나, 면접을 시작했거나, 지원자의 마지막 면접일이 지났으면 다시 만들 수 없다.
  * - 첨부파일: 질문에 쓴 사전 리포트가 못 쓴 파일(missingAttachments), 그 뒤에 추출 결과가 바뀐 파일(changedAttachments)을 계산해 보인다.
  * 지금 질문을 만들 수 있는 면접 종류는 코드가 기존 면접 유형(JOB, PERSONALITY)과 같은 것뿐이다(Agent 요청의 면접 종류 칸).
- * 우리 면접(IV_INTERVIEW)은 면접 방 · 면접 뒤의 리포트가 아직 쓰므로 함께 읽어 둔다(잠금과 일정 화면).
+ * 면접 방(`experienced_interview_session`)은 면접 키(EIV…)로 함께 읽어 둔다(잠금과 일정 화면).
  */
 @Component
 @RequiredArgsConstructor
 class ExpQuestions {
 
     private final AgentConfigService agentConfigService;
-    private final ExpCandidates candidates;
-    private final InterviewService interviewService;
-    private final QuestionService questionService;
+    private final ExpInterviewSessionRepository sessionRepository;
     private final ExpQuestionSetRepository setRepository;
     private final ExpQuestionRepository questionRepository;
     private final ExpPreInterviewReportRepository reportRepository;
@@ -85,9 +75,8 @@ class ExpQuestions {
     /** 요청 하나 동안 한꺼번에 읽어 둔 것. */
     final class Ctx {
         final ExpStore.Snapshot data;
-        final Map<String, Candidate> candidateById;
-        final Map<Long, List<Interview>> interviewsByCandidate = new HashMap<Long, List<Interview>>();
-        final Map<Long, Interview> interviewById = new HashMap<Long, Interview>();
+        /** 면접 키(EIV…) → 그 면접의 방. 방을 연 적이 없으면 없다. */
+        final Map<String, ExpInterviewSession> roomByKey = new HashMap<String, ExpInterviewSession>();
         private final Map<String, Sets> sets = new HashMap<String, Sets>();
         private final Map<String, Reports> reports = new HashMap<String, Reports>();
         private final Map<String, Integer> counts = new HashMap<String, Integer>();
@@ -105,37 +94,23 @@ class ExpQuestions {
         /**
          * applicantIds: 읽을 지원자. null 이면 채용 전체(목록 · 일정 · 가져오기 · 한꺼번에 만들기),
          * 있으면 그 지원자의 면접자 · 면접 · 사전 리포트 · 질문 묶음 · 첨부파일만 읽는다.
-         * interviewIds: 그 지원자의 면접이 아니어도 함께 읽을 면접(면접 하나를 볼 때 그 면접. 채용 전체를 읽을 때처럼 이 채용의 면접만 넣는다).
+         * interviewKeys: 그 지원자의 면접이 아니어도 함께 읽을 면접의 키(면접 하나를 볼 때 그 면접).
          */
-        Ctx(ExpStore.Snapshot data, Collection<String> applicantIds, Collection<Long> interviewIds) {
+        Ctx(ExpStore.Snapshot data, Collection<String> applicantIds, Collection<String> interviewKeys) {
             this.data = data;
             this.scope = applicantIds == null ? null : new HashSet<String>(applicantIds);
-            this.candidateById = scope == null ? candidates.byApplicantId() : candidates.byApplicantId(scope);
-            Recruitment r = candidates.recruitment(false);
-            if (scope == null) {
-                if (r != null) {
-                    for (Interview i : interviewService.listOfRecruitment(r.getId())) {
-                        addInterview(i);
+            Set<String> keys = new HashSet<String>(interviewKeys);
+            for (ObjectNode row : data.rows(ExpKinds.INTERVIEW)) {
+                if (scope == null || scope.contains(s(row, "applicant_id"))) {
+                    String key = s(row, "interview_key");
+                    if (!key.isEmpty()) {
+                        keys.add(key);
                     }
                 }
-            } else {
-                List<Long> candidateIds = new ArrayList<Long>();
-                for (Candidate c : candidateById.values()) {
-                    candidateIds.add(c.getId());
-                }
-                for (Interview i : interviewService.listOfCandidates(candidateIds)) {
-                    addInterview(i);
-                }
-                List<Long> more = new ArrayList<Long>();
-                for (Long id : interviewIds) {
-                    if (!interviewById.containsKey(id)) {
-                        more.add(id);
-                    }
-                }
-                for (Interview i : interviewService.findByIds(more)) {
-                    if (r != null && r.getId().equals(i.getRecruitmentId())) {
-                        addInterview(i);
-                    }
+            }
+            for (List<String> chunk : Chunks.of(new ArrayList<String>(keys))) {
+                for (ExpInterviewSession room : sessionRepository.findByInterviewIdInAndDeletedFalse(chunk)) {
+                    roomByKey.put(room.getInterviewId(), room);
                 }
             }
             readGenerated();
@@ -308,14 +283,9 @@ class ExpQuestions {
             return scope == null;
         }
 
-        void addInterview(Interview i) {
-            List<Interview> list = interviewsByCandidate.get(i.getCandidateId());
-            if (list == null) {
-                list = new ArrayList<Interview>();
-                interviewsByCandidate.put(i.getCandidateId(), list);
-            }
-            list.add(i);
-            interviewById.put(i.getId(), i);
+        /** 그 면접의 방(면접 키로). 없으면 null. */
+        ExpInterviewSession roomOf(String interviewKey) {
+            return interviewKey == null || interviewKey.isEmpty() ? null : roomByKey.get(interviewKey);
         }
 
         /** 경력의 면접 종류 전부(쓰지 않는 것 포함). */
@@ -362,26 +332,6 @@ class ExpQuestions {
             return list;
         }
 
-        Interview interview(Candidate c, InterviewType type) {
-            if (c == null || type == null) {
-                return null;
-            }
-            List<Interview> list = interviewsByCandidate.get(c.getId());
-            if (list != null) {
-                for (Interview i : list) {
-                    if (i.getType() == type && i.getStatus() != InterviewStatus.CANCELED) {
-                        return i;
-                    }
-                }
-                for (Interview i : list) {
-                    if (i.getType() == type) {
-                        return i;
-                    }
-                }
-            }
-            return null;
-        }
-
         /** 지원자 한 명의 면접 종류마다의 결과. */
         List<QSet> setsOf(ObjectNode applicantRow) {
             String id = s(applicantRow, "applicant_id");
@@ -426,7 +376,8 @@ class ExpQuestions {
             }
             boolean closed = data.closed(applicantId);
             ObjectNode schedule = data.interviewRow(applicantId, a.getInterviewType());
-            set.interview = set.type == null ? null : interview(candidateById.get(applicantId), set.type);
+            set.interviewKey = schedule == null ? null : s(schedule, "interview_key");
+            set.room = roomOf(set.interviewKey);
             // 질문은 맞춘(MATCHED) 일정이 그 에이전트를 가리킬 때만 만든다
             set.matched = schedule != null && ExpInterviewSchedule.MATCHED.equals(s(schedule, "match_status"))
                     && a.getId().equals(s(schedule, "agent_id"));
@@ -434,8 +385,7 @@ class ExpQuestions {
                 set.locked = closed;
             } else {
                 set.interviewDate = s(schedule, "interview_date").isEmpty() ? null : s(schedule, "interview_date");
-                boolean started = set.interview != null && (set.interview.getStatus() == InterviewStatus.IN_PROGRESS
-                        || set.interview.getStatus() == InterviewStatus.EVALUATING || set.interview.getStatus() == InterviewStatus.DONE);
+                boolean started = started(set.room);
                 set.locked = closed || started || (set.interviewDate != null && set.interviewDate.compareTo(today) <= 0);
                 set.lockedByDateOnly = !closed && !started;
             }
@@ -496,6 +446,11 @@ class ExpQuestions {
         }
     }
 
+    /** 면접 방을 시작했는가(진행 중이거나 끝났다). */
+    static boolean started(ExpInterviewSession room) {
+        return room != null && (ExpInterviewSession.LIVE.equals(room.getSessionStatus()) || ExpInterviewSession.ENDED.equals(room.getSessionStatus()));
+    }
+
     private static boolean later(LocalDateTime at, String id, LocalDateTime thanAt, String thanId) {
         int c = at.compareTo(thanAt);
         return c != 0 ? c > 0 : id.compareTo(thanId) > 0;
@@ -507,8 +462,10 @@ class ExpQuestions {
         AgentConfigDtos.AgentDto agent;
         /** 기존 면접 유형. 면접 종류의 코드가 JOB · PERSONALITY 가 아니면 null(질문을 만들 수 없다). */
         InterviewType type;
-        /** 그 지원자 × 그 면접 유형의 우리 면접(잠금을 볼 때 쓴다). 없으면 null. */
-        Interview interview;
+        /** 그 면접 종류의 면접 키(EIV…. 일정이 없으면 null). */
+        String interviewKey;
+        /** 그 면접의 방(잠금을 볼 때 쓴다). 없으면 null. */
+        ExpInterviewSession room;
         /** 지금 쓰는 묶음(화면에 보이는 질문). 없으면 null. */
         ExpQuestionSet current;
         /** 가장 최근 묶음(상태). 없으면 null. */
@@ -597,17 +554,17 @@ class ExpQuestions {
 
     /** 채용 전체를 읽는다(목록 · 일정 · 가져오기 · 한꺼번에 만들기). */
     Ctx context(ExpStore.Snapshot data) {
-        return new Ctx(data, null, Collections.<Long>emptyList());
+        return new Ctx(data, null, Collections.<String>emptyList());
     }
 
     /** 그 지원자들의 것만 읽는다(지원자 한 명의 팝업 · 다시 만들기). 다른 지원자의 setsOf 는 부를 수 없다. */
     Ctx context(ExpStore.Snapshot data, Collection<String> applicantIds) {
-        return new Ctx(data, applicantIds, Collections.<Long>emptyList());
+        return new Ctx(data, applicantIds, Collections.<String>emptyList());
     }
 
-    /** 그 지원자들의 것과 그 면접들만 읽는다(면접 하나를 볼 때). */
-    Ctx context(ExpStore.Snapshot data, Collection<String> applicantIds, Collection<Long> interviewIds) {
-        return new Ctx(data, applicantIds, interviewIds);
+    /** 그 지원자들의 것과 그 면접들만 읽는다(면접 하나를 볼 때. 면접 키). */
+    Ctx context(ExpStore.Snapshot data, Collection<String> applicantIds, Collection<String> interviewKeys) {
+        return new Ctx(data, applicantIds, interviewKeys);
     }
 
     static InterviewType interviewType(String code) {
@@ -750,51 +707,6 @@ class ExpQuestions {
             ids.add(q.path("id").asText());
         }
         return ids;
-    }
-
-    /**
-     * 그 면접(IV_INTERVIEW)의 준비된 질문과 질문마다의 예상 꼬리 질문. 면접 방이 읽는 질문이다(기본 질문 묶음을 옮겨 적은 것. id 는 그 질문의 번호).
-     * 면접위원 화면의 기본 질문에 쓴다(면접 방의 "물었음"이 이 번호에 걸린다). typeName 은 질문의 분류, priority 는 순서, basis 는 늘 빈 배열이다.
-     */
-    ArrayNode interviewQuestions(Long interviewId) {
-        List<Question> all = questionService.list(interviewId);
-        Map<Long, List<String>> followUps = new LinkedHashMap<Long, List<String>>();
-        for (Question q : all) {
-            if (QuestionService.isPredictedFollowUp(q) && q.getParentQuestionId() != null) {
-                List<String> list = followUps.get(q.getParentQuestionId());
-                if (list == null) {
-                    list = new ArrayList<String>();
-                    followUps.put(q.getParentQuestionId(), list);
-                }
-                list.add(q.getText());
-            }
-        }
-        ArrayNode out = Json.array();
-        int order = 0;
-        for (Question q : all) {
-            boolean generated = q.getSource() == QuestionSource.JD || q.getSource() == QuestionSource.RESUME
-                    || q.getSource() == QuestionSource.BANK;
-            if (!generated || q.isHidden()) {
-                continue;
-            }
-            order++;
-            ObjectNode item = out.addObject();
-            item.put("id", q.getId());
-            item.put("order", order);
-            item.put("text", q.getText());
-            ArrayNode fs = item.putArray("followUps");
-            List<String> list = followUps.get(q.getId());
-            if (list != null) {
-                for (String f : list) {
-                    fs.add(f);
-                }
-            }
-            item.put("typeName", q.getCategory() == null ? "" : q.getCategory());
-            item.put("priority", order);
-            item.putArray("basis");
-            item.put("fallback", q.isFallback());
-        }
-        return out;
     }
 
     /**

@@ -2,7 +2,7 @@ package com.interview.agent;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import com.interview.recruitment.Track;
+import com.interview.agentconfig.Track;
 
 import lombok.Getter;
 import lombok.Setter;

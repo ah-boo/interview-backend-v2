@@ -10,8 +10,6 @@ import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.ApiException;
-import com.interview.interview.Interview;
-import com.interview.interview.InterviewStatus;
 
 import lombok.RequiredArgsConstructor;
 
@@ -75,10 +73,5 @@ public class ExperiencedSyncService {
             throw e;
         }
         return importer.view();
-    }
-
-    static boolean started(Interview i) {
-        return i.getStatus() == InterviewStatus.IN_PROGRESS || i.getStatus() == InterviewStatus.EVALUATING
-                || i.getStatus() == InterviewStatus.DONE;
     }
 }

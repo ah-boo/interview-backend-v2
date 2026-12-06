@@ -7,7 +7,7 @@
 | JDK | 8 | `java -version` 이 1.8 이어야 한다. `JAVA_HOME` 설정 |
 | Gradle | 7.5.1 | 설치하지 않는다. `./gradlew`(wrapper)가 받는다 |
 | Oracle, Redis | - | local 에서는 필요 없다 |
-| Agent | - | 없어도 뜬다(`health` 의 `agent` 가 `DOWN`, AI 작업은 `AGENT_UNAVAILABLE` 로 실패) |
+| Agent | - | 없어도 뜬다(`health` 의 `agent` 가 `DOWN`, AI 호출은 실패로 남고 다시 시도한다) |
 
 ## 2. local 실행
 
@@ -19,10 +19,8 @@
 - API 문서 화면(Swagger UI): `http://localhost:8080/swagger-ui.html`. 코드에서 뽑은 API 목록이고 그 자리에서 불러 볼 수 있다. 위쪽에서 묶음을 고른다: 화면이 부르는 API(`/api/v1`), Agent 가 부르는 API(`/internal/v1`). 불러 보려면 auth 묶음의 `dev-login` 으로 받은 `accessToken` 을 Authorize 에 넣는다. local 에서만 켜져 있다. dev · prod 에서 잠깐 보려면 `API_DOCS_ENABLED=true` 로 띄우고, 본 뒤에는 끈다(로그인 없이 API 목록이 보인다). API 명세의 원본은 여전히 `docs/contract/api-contract.md` 다: 응답을 JSON 그대로 돌려주는 곳은 이 화면에 칸의 이름이 나오지 않는다.
 - DB: `./data/interview.mv.db` (H2 파일, Oracle 호환 모드). 스키마는 자동 생성(`ddl-auto=update`).
 - 빈 DB 면 시드 데이터가 들어간다. 다시 넣으려면 서버를 끄고 `data/` 폴더를 지운다.
-- 시드는 기본 설정에 맞춰져 있다. 신입 채용(실시간 기능을 쓰지 않음)에는 사전 리포트, 준비된 질문과 예상 꼬리질문, 끝난 방, 면접관 평가만 있다. 진행 중인 방, 전사, 꼬리질문 후보, AI 평가, 보고서, AI 작업 기록은 경력 채용에 있다. 운영 현황·AI 품질·면접관 편차 화면은 경력 채용을 골라야 볼거리가 있다.
-- 면접 유형에서 `PT`·`PORTFOLIO` 를 없애기 전에 만든 `data/` 는 그 값이 든 면접 행 때문에 읽을 때 오류가 난다. 서버를 끄고 `data/` 를 지운 뒤 다시 띄운다.
-- 시드 면접의 날짜는 서버를 띄운 날로 옮겨진다(`app.seed.shift-dates-to-today`). 그래서 며칠 뒤에 띄워도 "오늘 면접"이 보인다.
-- Agent 없이 AI 작업까지 보려면: `AGENT_MODE=fake ./gradlew bootRun` (PowerShell: `$env:AGENT_MODE='fake'; .\gradlew.bat bootRun`)
+- 시드는 사용자 6명과 질문 은행(`LocalSeedRunner`)이다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`. `app.new-grad.seed.*`, `app.experienced.seed.*`)이 넣는다.
+- Agent 없이 AI 호출(사전 리포트 · 질문 · 면접 뒤 리포트)까지 보려면: `AGENT_MODE=fake ./gradlew bootRun` (PowerShell: `$env:AGENT_MODE='fake'; .\gradlew.bat bootRun`)
 
 로그인(dev-login)에 쓰는 시드 사번:
 
@@ -41,13 +39,12 @@
 curl http://localhost:8080/api/v1/health
 TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/dev-login \
   -H "Content-Type: application/json" -d '{"employeeNo":"E1001"}' | sed 's/.*"accessToken":"\([^"]*\)".*/\1/')
-curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/v1/recruitments"
-curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/v1/recruitments/1/candidates?size=5"
-curl -H "Authorization: Bearer $TOKEN" -o sample.xlsx "http://localhost:8080/api/v1/uploads/template"
-curl -H "Authorization: Bearer $TOKEN" -F "file=@sample.xlsx" "http://localhost:8080/api/v1/recruitments/1/uploads"
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/v1/new-grad/applicants"
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/v1/experienced/applicants"
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:8080/api/v1/experienced/schedule"
 ```
 
-샘플 엑셀의 직무 코드는 신입 공채용이다(`upload.SampleExcelGenerator`). 신입은 기본 설정(`app.live.new-grad-enabled=false`)에서 실시간 기능이 꺼져 있어, 올린 면접자로는 질문 화면과 평가 입력까지만 된다(입장권은 `409 LIVE_DISABLED`, 종료해도 AI 작업을 접수하지 않는다). 전사·보고서까지 보려면 경력 채용의 시드 면접으로 들어간다.
+신입은 실시간 기능을 쓰지 않아 면접 방이 없다. 면접 방 · 전사 · 면접 뒤 리포트는 경력 면접 일정(면접 키 `EIV…`)으로 본다(API 명세 17장).
 
 Windows 의 Git Bash 에서 `curl -d '{"한글":...}'` 처럼 한글을 명령줄에 직접 쓰면 인코딩이 깨져 400 이 날 수 있다. 본문을 UTF-8 파일로 만들어 `--data-binary @파일` 로 보낸다.
 
@@ -102,14 +99,14 @@ java -jar build/libs/interview-backend-0.1.0.jar
 
 | 설정 | 기본 | 뜻 |
 | --- | --- | --- |
-| `app.evaluation.criteria-location`(`EVAL_CRITERIA_LOCATION`) | `classpath:eval-criteria.yml` | 평가 항목의 처음 값이 든 파일. 평가 항목 표가 비어 있을 때 한 번 넣는다. 들어 있는 값은 견본이니 처음 띄우기 전에 현업의 것으로 바꾼다(`file:/경로/eval-criteria.yml`) |
 | `app.briefing.night.enabled` · `start` · `end` | `true` · `21:00` · `06:00` | 저녁 자동 생성: 이 시간대에 아직 만든 적이 없는 신입의 질문 · 사전 리포트를 면접일이 가까운 것부터 만든다 |
 | `app.briefing.night.parallel` | `1` | 동시에 만드는 수(1 또는 2). Agent 가 쓰는 LLM 키의 수에 맞춘다 |
 | `app.briefing.night.poll-millis` · `failure-pause-minutes` | `15000` · `10` | 앞의 것이 끝났는지 보는 간격, 실패한 뒤 쉬는 시간 |
 | `app.new-grad.regen-plan.enabled` · `poll-millis` | `true` · `5000` | 신입의 "모두 다시 만들기"를 차례로 접수하는 일(지금 바로 · 시각을 정해) |
 | `app.experienced.generate-on-sync` | `true` | 경력의 사전 리포트 · 기본 질문을 스스로 만든다(첨부파일이 모두 끝나면 사전 리포트, 일정이 맞춰진 면접 종류의 질문, 다시 추출이 끝나면 둘 다 다시). `false` 면 화면의 "다시 만들기"로만 만든다 |
 | `app.experienced.generation.max-attempts` · `retry-seconds` · `stale-minutes` · `poll-millis` | `3` · `300` · `30` · `30000` | 경력 사전 리포트 · 질문 만들기의 다시 시도(시도 횟수, 다시 시도까지 기다리는 시간, 멈춘 줄로 보는 시간, 확인 주기). 신입의 `app.new-grad.generation.*` 과 같은 뜻이다 |
-| `app.experienced.records.poll-millis` | `30000` | 경력 면접 중 · 뒤의 기록(면접 방 · AI 리포트 · 메일)을 경력의 표에 옮겨 적다 놓친 것을 다시 맞추는 주기. 보통은 바뀔 때 바로 옮겨 적는다 |
+| `app.experienced.report.max-attempts` · `retry-seconds` · `stale-minutes` · `poll-millis` | `3` · `300` · `30` · `30000` | 경력 면접 뒤 AI 리포트의 다시 시도(`experienced.ExpReportWork`). 뜻은 위와 같다 |
+| `app.mail.mode` · `max-attempts` · `retry-delay-seconds` · `poll-millis` | `off` · `3` · `300` · `30000` | 경력 AI 리포트 메일([mail.md](mail.md)) |
 | `app.new-grad.generate-on-upload` | `false` | 신입은 올릴 때 만들지 않는다(저녁 자동 생성이 만든다) |
 
 - 저녁 자동 생성과 예약의 상태는 시스템 관리 > 시스템 상태에서 본다(`GET /api/v1/admin/night-batch`).

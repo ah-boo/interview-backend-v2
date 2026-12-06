@@ -12,9 +12,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.FollowUpTestDtos;
 import com.interview.agent.dto.RuleTestDtos;
-import com.interview.candidate.CandidateProfile;
+import com.interview.agent.dto.CandidateProfile;
 import com.interview.common.json.Json;
-import com.interview.report.ReportDetail;
+import com.interview.agent.dto.ReportDetail;
 
 /**
  * Agent 없이 도는 가짜 구현(app.agent.mode=fake). 테스트와 백엔드 단독 실행에 쓴다.
@@ -29,7 +29,7 @@ public class FakeAgentClient implements AgentClient {
     private static final int MAX_RECORDED = 200;
 
     private final List<Object> recorded = Collections.synchronizedList(new ArrayList<Object>());
-    private final List<Long> finalizedRooms = Collections.synchronizedList(new ArrayList<Long>());
+    private final List<String> finalizedRooms = Collections.synchronizedList(new ArrayList<String>());
 
     /** 지금까지 받은 요청(오래된 순). */
     public List<Object> getRecorded() {
@@ -38,9 +38,9 @@ public class FakeAgentClient implements AgentClient {
         }
     }
 
-    public List<Long> getFinalizedRooms() {
+    public List<String> getFinalizedRooms() {
         synchronized (finalizedRooms) {
-            return new ArrayList<Long>(finalizedRooms);
+            return new ArrayList<String>(finalizedRooms);
         }
     }
 
@@ -249,7 +249,7 @@ public class FakeAgentClient implements AgentClient {
     }
 
     @Override
-    public AgentDtos.FinalizeResponse finalizeRoom(Long roomId, boolean postStt) {
+    public AgentDtos.FinalizeResponse finalizeRoom(String roomId, boolean postStt) {
         finalizedRooms.add(roomId);
         return new AgentDtos.FinalizeResponse(true, postStt, "MEMORY_ONLY");
     }

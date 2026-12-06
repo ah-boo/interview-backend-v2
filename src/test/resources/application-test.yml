@@ -16,7 +16,6 @@ app:
       enabled: false
   seed:
     enabled: true
-    shift-dates-to-today: false
   new-grad:
     # 테스트는 자동 마감을 직접 부른다(NewGradSeasonScheduleTest). 지난 면접일을 쓰는 다른 테스트의 시즌이 도중에 마감되지 않게 한다
     auto-close: false

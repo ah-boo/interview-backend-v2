@@ -34,7 +34,7 @@ API 명세는 세 레포가 함께 쓰는 약속이다. 원본은 프로젝트 �
 5. 이 레포에서 함께 고칠 것:
    - 프론트 ↔ 백엔드(2장): 해당 기능의 DTO·컨트롤러·테스트
    - 백엔드 → Agent(4장): `agent/dto/AgentDtos`, `HttpAgentClient`, `FakeAgentClient`, `HttpAgentClientTest`
-   - Agent → 백엔드(5장): `internal/InternalDtos`, `InternalRoomController`, `CoreFlowIntegrationTest`
+   - Agent → 백엔드(5장): `experienced/ExpInternalRoomController`, `ExpRoomCallbacks`(요청 모양은 그 안의 `…Request`), 그 콜백을 부르는 테스트
 
 ## 3. 깨지는 변경 (이름 변경·삭제·의미 변경)
 

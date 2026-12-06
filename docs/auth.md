@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | 프론트 → 백엔드 `/api/v1/**` | `Authorization: Bearer <access 토큰>` (JWT, HS256) | `JWT_SECRET` | `auth.JwtAuthenticationFilter`, `auth.JwtTokenService` |
 | Agent ↔ 백엔드 `/internal/v1/**` | `X-Internal-Key` 헤더 | `INTERNAL_API_KEY` (양방향 같은 값) | `internal.InternalKeyFilter`, `agent.HttpAgentClient` |
-| 프론트 → Agent WebSocket | 방 입장권(JWT, HS256, 5분) | `ROOM_TICKET_SECRET` (Agent 와 공유) | `room.RoomTicketService` |
+| 프론트 → Agent WebSocket | 방 입장권(JWT, HS256, 5분) | `ROOM_TICKET_SECRET` (Agent 와 공유) | `experienced.ExpRoomService.ticket` |
 
 인증 없이 열린 경로: `/api/v1/health`, `/api/v1/auth/**`. 그 밖의 경로는 모두 거부한다(`SecurityConfig`).
 
@@ -28,7 +28,7 @@
 | 토큰 없음, 서명 불일치, 형식 오류 | 401 | `UNAUTHORIZED` |
 | access 토큰 만료 | 401 | `TOKEN_EXPIRED` → 프론트가 refresh 를 부른다 |
 | refresh 토큰이 없거나 만료·폐기됨 | 401 | `UNAUTHORIZED` → 다시 로그인 |
-| 권한 없음(ADMIN 전용, 배정되지 않은 면접) | 403 | `FORBIDDEN` |
+| 권한 없음(ADMIN 전용, 면접위원이 아닌 면접) | 403 | `FORBIDDEN` |
 
 ## 3. dev-login (local 전용)
 
@@ -63,23 +63,12 @@
 ## 5. 권한
 
 - **ADMIN 전용**: API 명세 표에 (ADMIN) 이 붙은 엔드포인트. 컨트롤러 메서드의 `@PreAuthorize("hasRole('ADMIN')")`.
-  채용 등록, 직무 등록·수정, 업로드(올리기와 이력·한 건 조회·샘플 내려받기 모두), 자동 매칭, 면접관 수동 지정, 면접 등록(`POST /candidates/{id}/interviews`), 질문 은행 등록·삭제,
-  관리자 집계 세 가지(`/admin/operations`, `/admin/quality`, `/admin/interviewer-stats`),
+  관리자 > 신입(`/new-grad/**`), 관리자 > 경력(`/experienced/**`), 에이전트 관리, 코드 관리, 사용자 · 부서 권한(`/admin/users`, `/admin/departments`), 질문 은행 등록 · 삭제,
   페르소나 관리(`POST /admin/personas`, `PATCH /admin/personas/{id}`, `DELETE /admin/personas/{id}`).
-- **면접 단위 쓰기**: 그 면접에 배정된 면접관(`IV_INTERVIEW_ASSIGNEE`)과 ADMIN 만. 서비스에서 `InterviewAccess.requireWritable(interviewId, user)`.
-  방 생성·시작·종료·입장권, 꼬리질문 채택, 내 평가 저장, 질문 추가·수정, 브리핑 생성, 보고서 재생성, 면접 수정(PATCH),
-  그 면접의 질문을 질문 은행에 담기(`POST /question-bank/from-question/{questionId}`).
-- **면접 단위 조회**: 그 면접에 배정된 면접관과 ADMIN 만. 배정되지 않은 면접관은 `403 FORBIDDEN`("배정된 면접이 아닙니다."), 없는 면접은 전처럼 404. `InterviewAccess.requireReadable(interviewId, user)`.
-  면접 상세(`GET /interviews/{id}`), 사전 리포트, 질문, 질문 피드백, 평가 항목, 내 평가, 보고서와 버전 목록, 작업(`GET /interviews/{id}/jobs`, `GET /ai-jobs/{jobId}`),
-  방(`GET /rooms/{id}`), 전사(`/rooms/{id}/utterances`), 꼬리질문 후보(`/rooms/{id}/follow-ups`). 방과 작업은 그것이 속한 면접으로 본다.
-  `GET /interviews/{id}/my-evaluation` 은 자기 것만 돌려준다. AI 참고 평가는 기본 설정에서 ADMIN 만 본다(`app.evaluation.ai-visible-to`).
-  - 면접자(`GET /candidates/{id}`, `/candidates/{id}/progress`)는 그 면접자의 면접 가운데 **하나에라도** 배정된 면접관과 ADMIN 이 본다(`InterviewAccess.requireCandidateReadable`).
-    응답에는 그 면접자의 모든 차수(면접 요약, 진행 상태)가 들어 있다.
-  - 목록은 면접관에게 자신의 것만 준다(403 이 아니라 좁힌 목록): `GET /interviews` 는 `mine` 값과 상관없이 자신이 배정된 면접만,
-    `GET /recruitments/{id}/candidates` 는 자신이 배정된 면접의 면접자만. ADMIN 은 전부.
-  - 사전 리포트의 `previousRoundChecks`(같은 면접자의 바로 앞 차수 보고서에서 옮긴 확인 항목)는 앞 차수에 배정되지 않은 면접관에게도 준다.
-  - 이 검사는 화면이 부르는 조회에만 건다. 서버 안에서 읽는 것(AI 작업, 메일, `/me/**` 의 조립)은 거치지 않고, `/me/**` 는 저마다 "내 것인가"를 따로 본다.
-- **그 밖의 조회**: 로그인한 사용자 모두. 채용과 직무(`GET /recruitments…`), 면접관 목록(`GET /interviewers`), 질문 은행 검색(`GET /question-bank`),
+- **경력 면접 방**(API 명세 17장): 그 면접(경력 면접 일정 한 줄, 면접 키 `EIV…`)의 면접위원(일정의 면접위원 사번)만. 관리자도 면접위원이 아니면 `403 FORBIDDEN`. `experienced.ExpRoomAccess.require(interviewKey, user)`.
+  방 생성 · 조회 · 시작 · 종료 · 입장권, 전사 · 꼬리질문 추천 조회, 채택, 질문 목록, 물었음 표시, 내 메모. 방은 그것이 속한 면접으로 본다(`ExpRoomAccess.interviewOfRoom`).
+- **내 면접**(`/me/new-grad/**`, `/me/experienced/**`): 그 조 · 면접의 면접위원만. 서비스(`NewGradMyService`, `ExperiencedMyService`)가 저마다 "내 것인가"를 본다. 서버 안에서 읽는 것(AI 리포트, 메일)은 이 검사를 거치지 않는다.
+- **그 밖의 조회**: 로그인한 사용자 모두. 면접관 목록(`GET /interviewers`), 질문 은행 검색(`GET /question-bank`),
   시스템 상태(`GET /system/status`), 페르소나 목록(`GET /personas`).
 - 컨트롤러에서 로그인 사용자는 `@AuthenticationPrincipal CurrentUser user` 로 받는다.
 

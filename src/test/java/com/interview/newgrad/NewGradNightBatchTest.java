@@ -7,8 +7,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Map;
 
 import org.apache.poi.ss.usermodel.Row;
@@ -24,24 +22,18 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.briefing.BriefingNightBatch;
 import com.interview.common.Times;
 import com.interview.agentconfig.AuditedRow;
-import com.interview.job.AiJobService;
 import com.interview.support.ApiTestSupport;
 
 /**
  * 저녁 자동 생성(2026-11-29): 정해진 시간대에만, 한 번에 하나씩, 면접일이 가까운 지원자부터 질문 만들기를 접수한다.
- * 올린 파일은 종류마다 하나라 다른 테스트와 같은 줄을 본다. 테스트가 올리는 종류의 저장된 파일을 들어 두고 비운 뒤, 끝날 때 되돌린다.
+ * 기본 시즌의 지원자 · 일정 줄은 다른 테스트와 같이 쓴다. 테스트 앞에서 저장된 줄을 들어 두고 비운 뒤, 끝날 때 되돌린다(NewGradTestRows).
  */
 class NewGradNightBatchTest extends ApiTestSupport {
 
     private static final String BASE = "/api/v1/new-grad";
-    private static final String[] TOUCHED = { NewGradKinds.APPLICANT, NewGradKinds.SCHEDULE_APPLICANT, NewGradKinds.SCHEDULE_INTERVIEWER };
 
     @Autowired
-    private NewGradFileRepository fileRepository;
-    @Autowired
     private BriefingNightBatch nightBatch;
-    @Autowired
-    private AiJobService jobService;
     @Autowired
     private NewGradGeneration generation;
     @Autowired
@@ -52,8 +44,6 @@ class NewGradNightBatchTest extends ApiTestSupport {
     private NewGradApplicantService applicantService;
     @Autowired
     private java.util.List<com.interview.briefing.NightBatchSource> sources;
-
-    private final Map<String, NewGradFile> before = new HashMap<String, NewGradFile>();
 
     @Autowired
     private NewGradStore rowStore;
@@ -73,28 +63,11 @@ class NewGradNightBatchTest extends ApiTestSupport {
                 seasonRepository.save(season);
             }
         }
-        before.clear();
-        for (String kind : TOUCHED) {
-            NewGradFile f = fileRepository.findByKind(kind).orElse(null);
-            if (f != null) {
-                before.put(kind, copy(f));
-                fileRepository.delete(f);
-            }
-        }
     }
 
     @AfterEach
     void putStoredFilesBack() {
         NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
-        for (String kind : TOUCHED) {
-            NewGradFile now = fileRepository.findByKind(kind).orElse(null);
-            if (now != null) {
-                fileRepository.delete(now);
-            }
-            if (before.containsKey(kind)) {
-                fileRepository.save(before.get(kind));
-            }
-        }
     }
 
     @Test
@@ -158,14 +131,14 @@ class NewGradNightBatchTest extends ApiTestSupport {
         }
 
         // 동시에 2개로 정하면(키가 둘일 때) 한 번에 둘을 접수한다: 나중 면접인 지원자의 면접 종류 둘
-        BriefingNightBatch two = new BriefingNightBatch(sources, jobService, true, "21:00", "06:00", 10, 2);
+        BriefingNightBatch two = new BriefingNightBatch(sources, true, "21:00", "06:00", 10, 2);
         assertThat(two.runOnce(night)).isEqualTo(2);
 
         // 지원자 · 질문 화면의 "지난번 · 다음" 줄: 켜 두었고 시간대 밖이면 다음 시작이 오늘 21:00, 시간대 안이면 없다
         assertThat(two.status(noon).get("nextStart").asText()).contains(Times.today() + "T21:00");
         assertThat(two.status(night).get("nextStart").isNull()).isTrue();
         awaitIdle();
-        JsonNode allDay = new BriefingNightBatch(sources, jobService, true, "00:00", "00:00", 10, 1).status(Times.now());
+        JsonNode allDay = new BriefingNightBatch(sources, true, "00:00", "00:00", 10, 1).status(Times.now());
         assertThat(allDay.get("window").get("lastSucceededAt").asText()).as("오늘 만든 것이 있으니 마지막으로 만든 때가 있다").startsWith(Times.today().toString());
         awaitIdle();
         assertThat(state(admin, "NB-0002")).isEqualTo("OK");
@@ -253,22 +226,6 @@ class NewGradNightBatchTest extends ApiTestSupport {
 
     private String state(String token, String no) throws Exception {
         return applicant(token, no).get("questionState").asText();
-    }
-
-    private static NewGradFile copy(NewGradFile f) {
-        NewGradFile c = new NewGradFile();
-        c.setKind(f.getKind());
-        c.setFileName(f.getFileName());
-        c.setRows(f.getRows() == null ? null : f.getRows().deepCopy());
-        c.setRowCount(f.getRowCount());
-        c.setUploadedAt(f.getUploadedAt());
-        c.setUploadedBy(f.getUploadedBy());
-        c.setEdits(f.getEdits());
-        c.setEditedAt(f.getEditedAt());
-        c.setEditedBy(f.getEditedBy());
-        c.setKept(f.getKept());
-        c.setBlindedFields(f.getBlindedFields() == null ? new ArrayList<String>() : new ArrayList<String>(f.getBlindedFields()));
-        return c;
     }
 
     private static byte[] sheet(String[] headers, String[][] rows) throws Exception {

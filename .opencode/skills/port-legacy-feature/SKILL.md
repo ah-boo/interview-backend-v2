@@ -26,7 +26,7 @@ description: 기존 사내 코드(Python 백엔드, Vue 화면)에 있던 기능
 | 업무 규칙 | 상태 전이, 검증, 중복 처리, 계산 규칙 | **backend** |
 | 저장 | 테이블·모델, 조회 조건, 트랜잭션 범위 | **backend** |
 | AI | 프롬프트, 모델 호출, 후처리(파싱·필터), 유사도 | agent |
-| 비동기 | 큐, 백그라운드 작업, 재시도, 제한 시간 | 작업 관리는 **backend**(AiJob), 실행 내용은 agent |
+| 비동기 | 큐, 백그라운드 작업, 재시도, 제한 시간 | 작업 관리(그 기능 표의 상태 · 다시 시도)는 **backend**, 실행 내용은 agent |
 | 외부 연동 | 다른 사내 시스템 호출, 파일 입출력 | 데이터 교환이면 **backend**, 모델·음성이면 agent |
 | 설정 | 환경변수, 하드코딩된 값 | 각 레포의 설정 |
 
@@ -40,8 +40,8 @@ description: 기존 사내 코드(Python 백엔드, Vue 화면)에 있던 기능
 4. **상태가 바뀌는가(면접 상태, 방 상태, 제출 여부)?** → backend 가 바꾼다. Agent 나 프론트가 상태값을 직접 정해 보내지 않는다.
 5. **글을 분석·판정하는가(키워드 추출, 유사도, 금지 표현 검출, 요약)?** → agent. 규칙 기반(정규식)이라도 "글의 뜻"을 다루면 agent 다.
 6. **정해진 규칙의 계산인가(합계, 평균, 건수, 정렬)?** → backend.
-7. **블라인드 처리인가?** → 두 곳이다. **구조화된 항목**(성별·생년월일 같은 컬럼)을 버리는 것은 backend(`excel-mapping.yml`), **글 속의 표현**을 거르는 것은 agent.
-8. **오래 걸리는가(수 초 이상)?** → backend 가 `AiJob` 으로 접수하고 상태를 보여 준다. 요청 스레드에서 기다리지 않는다.
+7. **블라인드 처리인가?** → 두 곳이다. **구조화된 항목**(성별·생년월일 같은 컬럼)을 버리는 것은 backend(신입 `newgrad-columns.yml` 의 `blind`, 경력 `app.experienced.blind-columns`), **글 속의 표현**을 거르는 것은 agent.
+8. **오래 걸리는가(수 초 이상)?** → backend 가 그 기능의 표에 상태를 두고 스레드풀(`common.JobConfig`)에서 부르며 상태를 보여 준다. 요청 스레드에서 기다리지 않는다.
 9. **표시만 다른가(날짜 형식, 문구, 색)?** → frontend. 백엔드는 원래 값(코드, ISO 시각)을 준다.
 
 기존 코드의 한 함수가 여러 곳에 걸쳐 있으면 **함수를 쪼갠다.** 예: "면접 종료" 함수가 상태 변경 + 프롬프트 호출 + 저장을 한다면
@@ -49,12 +49,12 @@ description: 기존 사내 코드(Python 백엔드, Vue 화면)에 있던 기능
 
 ## 3. 이 레포 몫을 옮긴다
 
-1. **범위 확인.** 이 서비스의 범위는 면접 전(업로드·매칭·브리핑), 면접 중(방·전사·메모), 면접 후(평가·보고서)다.
+1. **범위 확인.** 이 서비스의 범위는 면접 전(지원자 · 일정 올리기 · 가져오기, 사전 리포트 · 질문), 면접 중(방·전사·메모), 면접 후(평가·리포트·메일)다.
    서류 선별, 일정 조율, 합격 통보 같은 것은 범위 밖이다. 범위 밖이면 옮기지 말고 사람에게 묻는다.
 2. **API 명세 확인.** 그 기능의 API 가 API 명세에 있는가? 없거나 모양이 다르면 `change-api-contract`. 기존 API 의 경로·필드명을 그대로 가져오지 않는다(API 명세가 기준이다).
 3. **이미 있는지 확인.** 같은 개념이 이 레포에 있으면 새로 만들지 않는다.
-   - 기존의 "지원자" = `candidate.Candidate`, "면접 세션" = `interview.Interview` + `room.Room`, "스크립트/대화록" = `room.Utterance`
-   - 기존의 "요약/사전 분석" = `briefing.Briefing`, "평가표" = `evaluation.*`, "결과 리포트" = `report.Report`, "백그라운드 작업" = `job.AiJob`
+   - 기존의 "지원자" = `newgrad.NewGradApplicant` · `experienced.ExpApplicant`, "면접" = 신입 조(`newgrad.NewGradInterviewerGroup`) · 경력 면접 일정(`experienced.ExpInterviewSchedule`), "면접 세션" = `experienced.ExpInterviewSession`, "스크립트/대화록" = `experienced.ExpInterviewUtterance`
+   - 기존의 "요약/사전 분석" = `NewGradPreInterviewReport` · `ExpPreInterviewReport`, "질문" = `NewGradQuestion` · `ExpQuestion`, "평가표" = `experienced.ExpInterviewEvaluation`, "결과 리포트" = `experienced.ExpInterviewReport`, "백그라운드 작업" = 그 기능 표의 상태(`ExpReportWork`, `NewGradGeneration`)
 4. **데이터 모델.** 기존 테이블을 그대로 복사하지 않는다. `add-entity-and-migration` 의 규칙(IV_ 접두사, 시퀀스 PK, 예약어, 연관 매핑 없음)에 맞춰 다시 만든다.
    기존 모델에 블라인드 항목(성별, 나이, 가족, 주소, 사진)이 있으면 **가져오지 않는다.**
 5. **업무 규칙.** 기존 코드의 규칙을 문장으로 먼저 적고(주석이나 PR 설명), 그 문장대로 서비스에 구현한다.

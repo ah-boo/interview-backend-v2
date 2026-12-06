@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.interview.recruitment.Track;
+import com.interview.agentconfig.Track;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

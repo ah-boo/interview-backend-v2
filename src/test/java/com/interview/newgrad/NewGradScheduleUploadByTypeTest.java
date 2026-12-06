@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -25,7 +24,7 @@ import com.interview.support.ApiTestSupport;
 /**
  * 신입 면접 일정 파일(지원자 일정, 면접위원)을 유형(공채 · 인턴 · 장학생)을 골라 올릴 때: 그 유형의 줄만 바뀌고 다른 유형의 줄은 그대로다.
  * 올린 파일은 종류마다 하나라 다른 테스트와 같은 줄을 본다. 그래서 테스트마다 시작할 때 이 테스트가 올리는 세 종류(기본사항, 일정 두 가지)의
- * 저장된 파일을 따로 들어 두고 비운 뒤, 끝날 때 들어 둔 것으로 되돌린다(NewGradUploadByTypeTest 와 같은 방식).
+ * 저장된 줄을 따로 들어 두고 비운 뒤, 끝날 때 들어 둔 것으로 되돌린다(NewGradUploadByTypeTest 와 같은 방식).
  */
 class NewGradScheduleUploadByTypeTest extends ApiTestSupport {
 
@@ -33,12 +32,7 @@ class NewGradScheduleUploadByTypeTest extends ApiTestSupport {
     private static final String[] BASIC = { "접수번호", "이름", "유형" };
     private static final String[] APPLICANTS = { "접수번호", "이름", "평가위원조", "평가조", "면접일자" };
     private static final String[] MEMBERS = { "평가위원조", "평가위원번호", "사번", "이름" };
-    private static final String[] TOUCHED = { NewGradKinds.APPLICANT, NewGradKinds.SCHEDULE_APPLICANT, NewGradKinds.SCHEDULE_INTERVIEWER };
 
-    @Autowired
-    private NewGradFileRepository fileRepository;
-
-    private final Map<String, NewGradFile> before = new HashMap<String, NewGradFile>();
     private String day;
 
     @Autowired
@@ -51,28 +45,11 @@ class NewGradScheduleUploadByTypeTest extends ApiTestSupport {
     void setAsideStoredFiles() {
         rowsBefore = NewGradTestRows.setAside(rowStore, rowSeasons);
         day = Times.today().plusDays(6).toString();
-        before.clear();
-        for (String kind : TOUCHED) {
-            NewGradFile f = fileRepository.findByKind(kind).orElse(null);
-            if (f != null) {
-                before.put(kind, copy(f));
-                fileRepository.delete(f);
-            }
-        }
     }
 
     @AfterEach
     void putStoredFilesBack() {
         NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
-        for (String kind : TOUCHED) {
-            NewGradFile now = fileRepository.findByKind(kind).orElse(null);
-            if (now != null) {
-                fileRepository.delete(now);
-            }
-            if (before.containsKey(kind)) {
-                fileRepository.save(before.get(kind));
-            }
-        }
     }
 
     @Test
@@ -216,22 +193,6 @@ class NewGradScheduleUploadByTypeTest extends ApiTestSupport {
             }
         }
         return out;
-    }
-
-    private static NewGradFile copy(NewGradFile f) {
-        NewGradFile c = new NewGradFile();
-        c.setKind(f.getKind());
-        c.setFileName(f.getFileName());
-        c.setRows(f.getRows() == null ? null : f.getRows().deepCopy());
-        c.setRowCount(f.getRowCount());
-        c.setUploadedAt(f.getUploadedAt());
-        c.setUploadedBy(f.getUploadedBy());
-        c.setEdits(f.getEdits());
-        c.setEditedAt(f.getEditedAt());
-        c.setEditedBy(f.getEditedBy());
-        c.setKept(f.getKept());
-        c.setBlindedFields(f.getBlindedFields() == null ? new ArrayList<String>() : new ArrayList<String>(f.getBlindedFields()));
-        return c;
     }
 
     private static byte[] sheet(String[] headers, String[][] rows) throws Exception {

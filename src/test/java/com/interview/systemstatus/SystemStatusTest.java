@@ -2,6 +2,7 @@ package com.interview.systemstatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -14,29 +15,30 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.FakeAgentClient;
 import com.interview.agent.dto.AgentDtos;
+import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
-import com.interview.job.AiJob;
-import com.interview.job.AiJobRepository;
-import com.interview.job.JobStatus;
-import com.interview.job.JobType;
-import com.interview.room.Room;
-import com.interview.room.RoomRepository;
-import com.interview.room.RoomStatus;
+import com.interview.experienced.ExpInterviewReport;
+import com.interview.experienced.ExpInterviewReportRepository;
+import com.interview.experienced.ExpInterviewSession;
+import com.interview.experienced.ExpInterviewSessionRepository;
 import com.interview.support.ApiTestSupport;
 
-/** 시스템 상태(API 명세 2.13)의 모양과 서비스 상태 규칙. */
+/**
+ * 시스템 상태(API 명세 2.13)의 모양과 서비스 상태 규칙.
+ * 대기열 · 기다리는 시간은 경력 AI 리포트(experienced_interview_report), 일별 면접 방 수는 경력 면접 방(experienced_interview_session)의 시작 시각을 읽는다.
+ */
 class SystemStatusTest extends ApiTestSupport {
 
     @Autowired
     private FakeAgentClient fakeAgent;
 
     @Autowired
-    private AiJobRepository jobRepository;
+    private ExpInterviewReportRepository reportRepository;
 
     @Autowired
-    private RoomRepository roomRepository;
+    private ExpInterviewSessionRepository sessionRepository;
 
-    private final List<AiJob> created = new ArrayList<AiJob>();
+    private final List<String> createdReports = new ArrayList<String>();
 
     @Autowired
     private SystemStatusService systemStatusService;
@@ -45,8 +47,10 @@ class SystemStatusTest extends ApiTestSupport {
     void restore() {
         fakeAgent.setFakeHealth(null);
         systemStatusService.invalidate();
-        jobRepository.deleteAll(created);
-        created.clear();
+        for (String id : createdReports) {
+            reportRepository.deleteById(id);
+        }
+        createdReports.clear();
     }
 
     @Test
@@ -54,24 +58,25 @@ class SystemStatusTest extends ApiTestSupport {
         apiGet(null, "/api/v1/system/status").expect(401);
         String interviewer = login("E1002"); // 로그인한 사용자 모두
 
-        // 대기열과 기다리는 시간에 잡힐 작업, 오늘 시작한 방을 하나씩 넣는다(다른 테스트의 데이터와 섞이므로 "이상"으로 확인한다).
-        long interviewId = 987654321L; // 집계는 면접을 따지지 않는다
-        job(interviewId, JobType.AI_EVALUATION, JobStatus.PENDING, 0);
-        job(interviewId, JobType.AI_EVALUATION, JobStatus.RUNNING, 0);
-        job(interviewId, JobType.AI_EVALUATION, JobStatus.SUCCEEDED, 40);
-        Room room = new Room();
-        room.setInterviewId(interviewId);
-        room.setStatus(RoomStatus.LIVE);
-        room.setCreatedAt(Times.now());
+        // 대기열과 기다리는 시간에 잡힐 리포트 줄, 오늘 시작한 방을 하나씩 넣는다(다른 테스트의 데이터와 섞이므로 "이상"으로 확인한다).
+        // 기다림은 다음 시도가 먼 RETRY, 하는 중은 방금 시작한 RUNNING 으로 넣어 리포트 작업이 집지 않게 한다.
+        report("RETRY", 0);
+        report("RUNNING", 0);
+        report("SUCCEEDED", 40);
+        ExpInterviewSession room = new ExpInterviewSession();
+        room.setInterviewId("SST-" + (System.nanoTime() % 100000000L));
+        room.setSessionStatus(ExpInterviewSession.LIVE);
         room.setStartedAt(Times.now());
-        roomRepository.save(room);
+        room.setStartedBy("E1002");
+        room.stamp(AuditedRow.SYSTEM, Times.now());
+        room = sessionRepository.save(room);
 
         JsonNode body;
         try {
             systemStatusService.invalidate(); // 다른 테스트가 방금 만든 응답을 기억하고 있을 수 있다
             body = apiGet(interviewer, "/api/v1/system/status").expect(200).json;
         } finally {
-            roomRepository.delete(room);
+            sessionRepository.delete(room);
         }
         assertThat(body.get("checkedAt").asText()).isNotEmpty();
 
@@ -87,19 +92,18 @@ class SystemStatusTest extends ApiTestSupport {
             assertThat(s.get("note").asText()).isEmpty();
         }
 
-        // queue: 작업 종류마다 한 줄
+        // queue: AI 리포트 한 줄(사전 리포트 · 질문 만들기는 신입 · 경력이 스스로 돌려 여기에 없다)
         Map<String, JsonNode> queue = byKey(body.get("queue"));
-        assertThat(queue.keySet()).containsExactlyInAnyOrder("BRIEFING", "AI_EVALUATION", "REPORT");
-        assertThat(queue.get("BRIEFING").get("label").asText()).isEqualTo("사전 리포트와 질문");
+        assertThat(queue.keySet()).containsExactly("REPORT");
         assertThat(queue.get("REPORT").get("label").asText()).isEqualTo("AI 리포트");
-        assertThat(queue.get("AI_EVALUATION").get("label").asText()).isEqualTo("AI 참고 평가");
-        assertThat(queue.get("AI_EVALUATION").get("waiting").asInt()).isGreaterThanOrEqualTo(1);
-        assertThat(queue.get("AI_EVALUATION").get("running").asInt()).isGreaterThanOrEqualTo(1);
+        assertThat(queue.get("REPORT").get("waiting").asInt()).isGreaterThanOrEqualTo(1);
+        assertThat(queue.get("REPORT").get("running").asInt()).isGreaterThanOrEqualTo(1);
 
-        // waits: 끝난 작업이 있는 종류만. 방금 넣은 40초짜리가 가장 최근이라 최근 5건 평균이 0 보다 크다.
+        // waits: 다 만든 리포트가 있으면 한 줄. 방금 넣은 45초짜리가 가장 최근이라 최근 5건 평균이 0 보다 크다.
         Map<String, JsonNode> waits = byKey(body.get("waits"));
-        JsonNode wait = waits.get("AI_EVALUATION");
-        assertThat(wait.get("label").asText()).isEqualTo("AI 참고 평가");
+        assertThat(waits.keySet()).containsExactly("REPORT");
+        JsonNode wait = waits.get("REPORT");
+        assertThat(wait.get("label").asText()).isEqualTo("AI 리포트 만들기");
         assertThat(wait.get("seconds").asInt()).isGreaterThan(0);
         assertThat(wait.get("usual").asInt()).isGreaterThanOrEqualTo(0);
 
@@ -139,19 +143,28 @@ class SystemStatusTest extends ApiTestSupport {
         assertThat(services.get("LLM").get("status").asText()).isEqualTo("DOWN");
     }
 
-    private void job(long interviewId, JobType type, JobStatus status, int tookSeconds) {
-        AiJob job = new AiJob();
-        job.setType(type);
-        job.setStatus(status);
-        job.setInterviewId(interviewId);
-        job.setWorkerId("system-status-test");
-        job.setCreatedAt(Times.now().minusSeconds(tookSeconds));
-        if (status == JobStatus.SUCCEEDED) {
-            job.setStartedAt(job.getCreatedAt());
-            // 가장 최근에 끝난 작업으로 잡히게 조금 뒤의 시각을 넣는다.
-            job.setFinishedAt(Times.now().plusSeconds(5));
+    /** 경력 AI 리포트 줄 하나. 면접 키는 지어낸 값이다(집계는 면접을 따지지 않는다). */
+    private void report(String status, int tookSeconds) {
+        LocalDateTime now = Times.now();
+        ExpInterviewReport r = new ExpInterviewReport();
+        r.setInterviewId("SST" + (System.nanoTime() % 100000000000L));
+        r.setReportStatus(status);
+        r.stamp(AuditedRow.SYSTEM, now.minusSeconds(tookSeconds));
+        r.setFresh(true);
+        if ("RETRY".equals(status)) {
+            r.setAttemptCount(Integer.valueOf(1));
+            r.setLastAttemptedAt(now);
+            r.setNextAttemptAt(now.plusDays(1));
+        } else if ("RUNNING".equals(status)) {
+            r.setAttemptCount(Integer.valueOf(1));
+            r.setLastAttemptedAt(now);
+        } else {
+            r.setAttemptCount(Integer.valueOf(1));
+            r.setLastAttemptedAt(now.minusSeconds(tookSeconds));
+            // 가장 최근에 다 만든 리포트로 잡히게 조금 뒤의 시각을 넣는다.
+            r.setGeneratedAt(now.plusSeconds(5));
         }
-        created.add(jobRepository.save(job));
+        createdReports.add(reportRepository.save(r).getInterviewId());
     }
 
     private static Map<String, JsonNode> byKey(JsonNode items) {

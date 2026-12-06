@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.RuleTestApplicants;
-import com.interview.recruitment.Track;
+import com.interview.agentconfig.Track;
 
 import lombok.RequiredArgsConstructor;
 

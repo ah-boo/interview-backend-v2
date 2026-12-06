@@ -70,14 +70,6 @@ public class QuestionBankController {
         return named(QuestionBankDto.from(service.add(request)), service.fieldNames());
     }
 
-    /** 면접에서 쓴 질문을 은행에 담는다. 그 면접에 배정된 면접관과 관리자. */
-    @PostMapping("/from-question/{questionId}")
-    public QuestionBankDto saveFromQuestion(@PathVariable Long questionId,
-            @Valid @RequestBody(required = false) SaveFromQuestionRequest request,
-            @AuthenticationPrincipal CurrentUser user) {
-        return named(QuestionBankDto.from(service.saveFromQuestion(questionId, request, user)), service.fieldNames());
-    }
-
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {

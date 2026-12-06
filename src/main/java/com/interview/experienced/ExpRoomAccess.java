@@ -1,0 +1,117 @@
+package com.interview.experienced;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.stereotype.Component;
+
+import com.interview.agentconfig.AgentConfigDtos;
+import com.interview.agentconfig.AgentConfigService;
+import com.interview.auth.CurrentUser;
+import com.interview.common.ApiException;
+
+/**
+ * 경력 면접 방의 면접과 권한(2026-12-06. 새 DB 구상 `experienced-db.md` 2절 10번).
+ * 면접 한 건 = 면접 일정 한 줄이고 우리가 만든 면접 키(`EIV…`)로 가리킨다. 방은 `ERM…` 이다.
+ * 방 · 질문 · 받아 적은 말 · 메모는 그 면접의 면접위원(일정의 면접위원 사번)만 읽고 쓴다(관리자도 면접위원이 아니면 안 된다).
+ */
+@Component
+public class ExpRoomAccess {
+
+    private final ExpInterviewScheduleRepository scheduleRepository;
+    private final ExpInterviewScheduleInterviewerRepository interviewerRepository;
+    private final ExpInterviewSessionRepository sessionRepository;
+    private final AgentConfigService agentConfigService;
+
+    public ExpRoomAccess(ExpInterviewScheduleRepository scheduleRepository, ExpInterviewScheduleInterviewerRepository interviewerRepository,
+            ExpInterviewSessionRepository sessionRepository, AgentConfigService agentConfigService) {
+        this.scheduleRepository = scheduleRepository;
+        this.interviewerRepository = interviewerRepository;
+        this.sessionRepository = sessionRepository;
+        this.agentConfigService = agentConfigService;
+    }
+
+    /** 면접 한 건: 일정 줄, 면접위원(사번 순), 맞춘 에이전트(없으면 null). */
+    public static final class Interview {
+        public ExpInterviewSchedule schedule;
+        public List<ExpInterviewScheduleInterviewer> interviewers = new ArrayList<ExpInterviewScheduleInterviewer>();
+        public AgentConfigDtos.AgentDto agent;
+
+        public String key() {
+            return schedule.getInterviewId();
+        }
+
+        public boolean has(String employeeNo) {
+            if (employeeNo == null) {
+                return false;
+            }
+            for (ExpInterviewScheduleInterviewer m : interviewers) {
+                if (employeeNo.equals(m.getEmployeeNumber())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** 실시간 기능(녹음 · 받아 적기 · 꼬리 질문 추천 · 면접 뒤 리포트)을 쓰는 면접인가: 켜져 있는 에이전트가 실시간 기능을 쓴다. */
+        public boolean live() {
+            return agent != null && agent.isEnabled() && agent.isLiveEnabled();
+        }
+    }
+
+    /** 면접 키로 읽는다. 없으면 null. */
+    public Interview find(String interviewKey) {
+        if (interviewKey == null || interviewKey.isEmpty()) {
+            return null;
+        }
+        ExpInterviewSchedule s = scheduleRepository.findById(interviewKey).orElse(null);
+        if (s == null || s.isDeleted()) {
+            return null;
+        }
+        Interview out = new Interview();
+        out.schedule = s;
+        out.interviewers = interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(s.getInterviewId());
+        if (s.getAgentId() != null) {
+            try {
+                out.agent = agentConfigService.get(s.getAgentId());
+            } catch (ApiException e) {
+                out.agent = null;
+            }
+        }
+        return out;
+    }
+
+    /** 내가 면접위원인 면접. 없는 면접은 404 INTERVIEW_NOT_FOUND, 면접위원이 아니면 403. */
+    public Interview require(String interviewKey, CurrentUser user) {
+        Interview iv = find(interviewKey);
+        if (iv == null) {
+            throw ApiException.notFound("INTERVIEW_NOT_FOUND", "면접을 찾을 수 없습니다.");
+        }
+        if (!iv.has(user.getEmployeeNo())) {
+            throw ApiException.forbidden("이 면접의 면접위원이 아닙니다.");
+        }
+        return iv;
+    }
+
+    /** 내가 면접위원인 면접. 아니면(없는 면접 포함) 404 MY_INTERVIEW_NOT_FOUND(면접위원 화면 · 내 메모와 같다). */
+    public Interview requireMine(String interviewKey, CurrentUser user) {
+        Interview iv = find(interviewKey);
+        if (iv == null || !iv.has(user.getEmployeeNo())) {
+            throw ApiException.notFound("MY_INTERVIEW_NOT_FOUND", "내가 면접위원인 면접이 아닙니다.");
+        }
+        return iv;
+    }
+
+    public ExpInterviewSession requireRoom(String roomId) {
+        ExpInterviewSession s = roomId == null ? null : sessionRepository.findById(roomId).orElse(null);
+        if (s == null || s.isDeleted()) {
+            throw ApiException.notFound("ROOM_NOT_FOUND", "방을 찾을 수 없습니다.");
+        }
+        return s;
+    }
+
+    /** 방과 그 면접(권한을 본다). */
+    public Interview interviewOfRoom(ExpInterviewSession room, CurrentUser user) {
+        return require(room.getInterviewId(), user);
+    }
+}

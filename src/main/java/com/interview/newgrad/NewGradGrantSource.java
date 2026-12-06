@@ -10,7 +10,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.interview.recruitment.Track;
+import com.interview.agentconfig.Track;
 import com.interview.user.GrantSource;
 import com.interview.user.UserAccount;
 import com.interview.user.UserService;

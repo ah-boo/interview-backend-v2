@@ -29,12 +29,6 @@ public class ExperiencedProperties {
     /** attachmentStore 가 local 일 때 원본을 두는 폴더. 서버가 두 대면 같은 폴더(공유 저장소)를 보아야 한다. */
     private String attachmentDir = "./data/experienced-attachments";
 
-    /** 가져온 지원자를 넣을 채용(IV_RECRUITMENT)의 id. 비워 두면 recruitmentTitle 로 찾고, 없으면 그 이름으로 만든다. */
-    private Long recruitmentId;
-
-    /** recruitmentId 가 없을 때 찾거나 만드는 경력 채용의 이름. */
-    private String recruitmentTitle = "경력 지원자(채용 시스템 연동)";
-
     /** 가져올 때 저장하지 않고 버리는 블라인드 칸(종류와 상관없이 칸 이름으로 본다). */
     private List<String> blindColumns = new ArrayList<String>(Arrays.asList("gender", "nationality", "military_status", "military_period"));
 
@@ -69,16 +63,6 @@ public class ExperiencedProperties {
 
     private Seed seed = new Seed();
     private Generation generation = new Generation();
-
-    /** app.experienced.records.*: 면접 중 · 뒤의 기록을 새 표에 옮겨 적는 일({@link ExpInterviewRecords}). */
-    private Records records = new Records();
-
-    @Getter
-    @Setter
-    public static class Records {
-        /** 알림을 놓친 것(방 · 리포트 · 메일)을 다시 맞추는 주기(ms). */
-        private long pollMillis = 30000;
-    }
 
     /** app.experienced.generation.*: 사전 리포트 · 질문 만들기의 다시 시도(신입의 app.new-grad.generation 과 같은 뜻). */
     @Getter

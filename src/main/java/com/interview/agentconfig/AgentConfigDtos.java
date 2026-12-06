@@ -4,7 +4,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.interview.recruitment.Track;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

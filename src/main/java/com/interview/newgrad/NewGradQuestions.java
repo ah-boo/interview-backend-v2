@@ -24,8 +24,8 @@ import com.interview.agentconfig.AgentConfigService;
 import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.interview.InterviewType;
-import com.interview.recruitment.Track;
+import com.interview.agentconfig.InterviewType;
+import com.interview.agentconfig.Track;
 
 import lombok.RequiredArgsConstructor;
 

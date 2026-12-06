@@ -17,7 +17,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.candidate.Candidate;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.support.ApiTestSupport;
@@ -50,9 +49,6 @@ class NewGradApiTest extends ApiTestSupport {
     private static final String NATION = "국적표식QX";
     private static final String MILITARY = "병역표식ZW";
     private static final String REGION = "학교지역표식VK";
-
-    @Autowired
-    private NewGradCandidates candidates;
 
     @Test
     void reuploadReplacesTheTableButKeepsApplicantsWhoseInterviewDayHasPassed() throws Exception {
@@ -148,7 +144,7 @@ class NewGradApiTest extends ApiTestSupport {
 
         // Agent 로 보내는 프로필에도 값이 없다(지원자 표의 줄로 만든다)
         NewGradStore.Snapshot stored = rowStore.snapshot();
-        com.interview.candidate.CandidateProfile profile = NewGradCandidates.profile(stored, stored.of(NewGradKinds.APPLICANT, "BL-0001").get(0));
+        com.interview.agent.dto.CandidateProfile profile = NewGradCandidates.profile(stored, stored.of(NewGradKinds.APPLICANT, "BL-0001").get(0));
         assertNoBlind(Json.write(profile));
         assertThat(profile.getEducation().get(0).getMajor()).isEqualTo("전자공학");
 

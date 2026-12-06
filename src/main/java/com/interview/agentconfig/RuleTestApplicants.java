@@ -2,7 +2,6 @@ package com.interview.agentconfig;
 
 import java.util.List;
 
-import com.interview.recruitment.Track;
 
 /**
  * 대상 조건 테스트에 쓸 실제 지원자를 주는 문. 구현은 지원자 정보의 주인(newgrad, experienced)에 있다.

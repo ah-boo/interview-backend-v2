@@ -2,7 +2,7 @@ package com.interview.questionbank;
 
 import javax.validation.constraints.Size;
 
-import com.interview.interview.InterviewType;
+import com.interview.agentconfig.InterviewType;
 
 import lombok.Getter;
 import lombok.Setter;

@@ -33,19 +33,15 @@ import com.interview.agentconfig.AgentConfigService;
 import com.interview.agentconfig.AuditedRow;
 import com.interview.agentconfig.QuestionPrepService;
 import com.interview.briefing.BriefingProperties;
-import com.interview.briefing.BriefingService;
-import com.interview.briefing.BriefingTarget;
-import com.interview.candidate.ApplicantType;
+import com.interview.persona.PersonaParts;
+import com.interview.agentconfig.ApplicantType;
 import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.interview.Interview;
-import com.interview.interview.InterviewService;
-import com.interview.interview.InterviewStatus;
-import com.interview.interview.InterviewType;
+import com.interview.agentconfig.InterviewType;
 import com.interview.persona.Persona;
 import com.interview.persona.PersonaService;
-import com.interview.recruitment.Track;
+import com.interview.agentconfig.Track;
 
 /**
  * 경력 지원자의 사전 리포트와 질문을 만든다(`docs/db-v2/20261204/experienced-db.md` 2절 9번 · 3.13 ~ 3.16절. 신입의 NewGradGeneration 과 같은 방식).
@@ -54,8 +50,7 @@ import com.interview.recruitment.Track;
  * - 사전 리포트를 만들 때 그때의 첨부파일을 "사전 리포트 × 첨부파일" 줄로 남긴다(쓴 파일은 USED 와 추출 회차, 못 쓴 파일은 그 까닭).
  * - 결과: 질문 줄을 한꺼번에 넣고 그 줄을 "지금 쓰는 줄"로 바꾼다(앞의 지금 쓰는 줄은 지난 줄이 된다).
  * - 오류(Agent 가 응답하지 않음 · 시간 초과 · 질문을 하나도 못 만듦): 시도 횟수가 남았으면 다시 시도 기다림, 아니면 실패. 다시 시도는 같은 줄을 고친다.
- * - 기본 질문 묶음이 지금 쓰는 줄이 되면 그 면접 종류의 맞춘 일정에 이어진 우리 면접(IV_INTERVIEW)의 사전 리포트 · 질문에도 옮겨 적는다
- *   ({@link #publish}. 면접 방과 면접 뒤의 리포트가 아직 그 표를 읽는다. 방 · 리포트 표를 옮길 때 없앤다).
+ * - 면접 방은 이 표의 질문 묶음을 바로 읽는다(ExpRoomQuestions).
  * Agent 호출은 트랜잭션 밖에서 한다. 저장만 짧은 트랜잭션으로 한다. Agent 로 가는 값에 이름 · 지원자ID 는 넣지 않는다.
  * 첨부파일에서 뽑은 글은 아직 Agent 로 보내지 않는다(글 안의 이름 · 블라인드 항목을 가리는 일이 정해지지 않았다. `docs/open-questions.md`).
  */
@@ -72,8 +67,6 @@ class ExpGeneration {
     private final ExpQuestionRepository questionRepository;
     private final ExpAttachmentRepository attachmentRepository;
     private final ExpInterviewScheduleRepository scheduleRepository;
-    private final ExpInterviewLinkRepository linkRepository;
-    private final ExpLegacyQuestionSetRepository legacySetRepository;
     private final ExpStore store;
     private final AgentConfigService agentConfigService;
     private final QuestionPrepService questionPrepService;
@@ -81,8 +74,6 @@ class ExpGeneration {
     private final AgentClient agentClient;
     private final ExperiencedProperties props;
     private final BriefingProperties briefingProps;
-    private final BriefingService briefingService;
-    private final InterviewService interviewService;
     private final ExpGenerationRunner runner;
     private final TransactionTemplate tx;
     /** 이 서버에서 지금 Agent 를 부르고 있는 줄(같은 줄을 두 번 돌리지 않게). */
@@ -92,10 +83,9 @@ class ExpGeneration {
 
     ExpGeneration(ExpPreInterviewReportRepository reportRepository, ExpPreInterviewReportAttachmentRepository reportFileRepository,
             ExpQuestionSetRepository setRepository, ExpQuestionRepository questionRepository, ExpAttachmentRepository attachmentRepository,
-            ExpInterviewScheduleRepository scheduleRepository, ExpInterviewLinkRepository linkRepository,
-            ExpLegacyQuestionSetRepository legacySetRepository, ExpStore store, AgentConfigService agentConfigService,
+            ExpInterviewScheduleRepository scheduleRepository, ExpStore store, AgentConfigService agentConfigService,
             QuestionPrepService questionPrepService, PersonaService personaService, AgentClient agentClient, ExperiencedProperties props,
-            BriefingProperties briefingProps, BriefingService briefingService, InterviewService interviewService,
+            BriefingProperties briefingProps,
             @Lazy ExpGenerationRunner runner, PlatformTransactionManager transactionManager) {
         this.reportRepository = reportRepository;
         this.reportFileRepository = reportFileRepository;
@@ -103,8 +93,6 @@ class ExpGeneration {
         this.questionRepository = questionRepository;
         this.attachmentRepository = attachmentRepository;
         this.scheduleRepository = scheduleRepository;
-        this.linkRepository = linkRepository;
-        this.legacySetRepository = legacySetRepository;
         this.store = store;
         this.agentConfigService = agentConfigService;
         this.questionPrepService = questionPrepService;
@@ -112,8 +100,6 @@ class ExpGeneration {
         this.agentClient = agentClient;
         this.props = props;
         this.briefingProps = briefingProps;
-        this.briefingService = briefingService;
-        this.interviewService = interviewService;
         this.runner = runner;
         this.tx = new TransactionTemplate(transactionManager);
     }
@@ -466,7 +452,7 @@ class ExpGeneration {
     /**
      * 면접위원이 자기 질문을 다시 만든다: 요청 안에서 바로 Agent 를 부르고 결과를 돌려준다(화면이 응답으로 새 질문을 받는다).
      * 다시 시도하지 않는다: 실패하면 그 줄은 FAILED 로 남고 앞의 지금 쓰는 줄이 그대로 쓰인다. 돌려주는 값: 끝난 뒤의 묶음.
-     * 면접위원 묶음은 우리 면접(IV_INTERVIEW)의 질문으로 옮겨 적지 않는다. 트랜잭션 밖에서 부른다.
+     * 트랜잭션 밖에서 부른다.
      */
     ExpQuestionSet generateForInterviewer(final String applicantId, final AgentConfigDtos.AgentDto agent, final String employeeNo,
             final String personaId) {
@@ -566,7 +552,7 @@ class ExpGeneration {
         }
         final String failed = error;
         final AgentDtos.BriefingResponse result = response;
-        Boolean made = tx.execute(status -> {
+        tx.execute(status -> {
             ExpQuestionSet set = setRepository.findById(setId).orElse(null);
             if (set == null || !ExpQuestionSet.RUNNING.equals(set.getGenerationResult())) {
                 return Boolean.FALSE;
@@ -576,11 +562,9 @@ class ExpGeneration {
                 failSet(set, failed, retryable && prepared.blocked == null, now);
                 return Boolean.FALSE;
             }
-            return Boolean.valueOf(saveQuestions(set, prepared, result, now) && set.isDefaultSet());
+            saveQuestions(set, prepared, result, now);
+            return Boolean.TRUE;
         });
-        if (Boolean.TRUE.equals(made)) {
-            publish(setId, prepared.agent, result);
-        }
         return false;
     }
 
@@ -630,7 +614,7 @@ class ExpGeneration {
         } else if (set.getPersonaId() != null) {
             persona = personaService.resolver().resolve(set.getPersonaId(), false);
         }
-        request.setPersona(BriefingService.personaPart(persona));
+        request.setPersona(PersonaParts.agent(persona));
         request.setParts(QUESTIONS_ONLY);
         if (current != null && current.getContent() != null && current.getContent().isObject()) {
             ObjectNode summary = current.getContent().deepCopy();
@@ -850,77 +834,6 @@ class ExpGeneration {
         set.touch(AuditedRow.SYSTEM, now);
         setRepository.save(set);
         return true;
-    }
-
-    // ---- 우리 면접(IV_INTERVIEW)으로 옮겨 적기 ----
-
-    /**
-     * 지금 쓰는 줄이 된 기본 질문 묶음을 그 면접 종류의 맞춘 일정에 이어진 우리 면접의 사전 리포트 · 질문에 옮겨 적는다(면접 방이 그 질문을 읽는다).
-     * 이어진 면접이 없거나, 면접을 시작했거나 취소했으면 하지 않는다. 실패해도 새 표의 결과는 그대로다(로그만 남긴다).
-     */
-    private void publish(final String setId, final AgentConfigDtos.AgentDto agent, final AgentDtos.BriefingResponse response) {
-        try {
-            tx.execute(status -> {
-                ExpQuestionSet set = setRepository.findById(setId).orElse(null);
-                if (set == null || !set.isCurrent() || !set.isDefaultSet()) {
-                    return null;
-                }
-                Long interviewId = linkedInterview(set.getApplicantNumber(), set.getAgentId());
-                if (interviewId == null) {
-                    return null;
-                }
-                ExpLegacyQuestionSet record = legacySetRepository.findByInterviewId(interviewId).orElse(null);
-                if (record == null) {
-                    record = new ExpLegacyQuestionSet();
-                    record.setInterviewId(interviewId);
-                }
-                record.setTarget(set.getTargetQuestionCount().intValue());
-                record.setMaxFollowUps(Math.max(0, agent.getMaxFollowUps()));
-                record.setRequestedAt(Times.now());
-                legacySetRepository.save(record);
-                AgentDtos.BriefingResponse copy = new AgentDtos.BriefingResponse();
-                copy.setQuestions(response.getQuestions());
-                copy.setModel(response.getModel());
-                ExpPreInterviewReport report = set.getPreInterviewReportId() == null ? null
-                        : reportRepository.findById(set.getPreInterviewReportId()).orElse(null);
-                JsonNode content = report == null ? null : report.getContent();
-                if (content != null && content.isObject()) {
-                    ObjectNode summary = content.deepCopy();
-                    List<String> excluded = new ArrayList<String>();
-                    for (JsonNode x : summary.path("excluded")) {
-                        excluded.add(x.asText());
-                    }
-                    summary.remove("excluded");
-                    copy.setSummary(summary);
-                    copy.setExcluded(excluded);
-                    briefingService.saveResult(interviewId, copy, set.getPersonaId(), BriefingTarget.ALL);
-                } else {
-                    briefingService.saveResult(interviewId, copy, set.getPersonaId(), BriefingTarget.QUESTIONS);
-                }
-                return null;
-            });
-        } catch (RuntimeException e) {
-            log.warn("경력 질문을 면접의 질문으로 옮겨 적지 못했습니다(새 표의 질문은 그대로입니다): {}", setId, e);
-        }
-    }
-
-    /** 그 지원자 × 에이전트의 맞춘 일정에 이어진 우리 면접(시작 전인 것)의 id. 없으면 null. */
-    private Long linkedInterview(String applicantId, String agentId) {
-        for (ExpInterviewSchedule e : scheduleRepository.findByApplicantNumberAndDeletedFalse(applicantId)) {
-            if (!ExpInterviewSchedule.MATCHED.equals(e.getMatchStatus()) || !agentId.equals(e.getAgentId())) {
-                continue;
-            }
-            ExpInterviewLink link = linkRepository.findBySourceInterviewId(e.getScheduleNumber()).orElse(null);
-            if (link == null) {
-                continue;
-            }
-            for (Interview i : interviewService.findByIds(Collections.singletonList(link.getInterviewId()))) {
-                if (!ExperiencedSyncService.started(i) && i.getStatus() != InterviewStatus.CANCELED) {
-                    return i.getId();
-                }
-            }
-        }
-        return null;
     }
 
     // ---- 다시 시도 · 멈춘 줄 ----

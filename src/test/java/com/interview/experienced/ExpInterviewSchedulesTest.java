@@ -122,7 +122,9 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             }
             assertThat(startedId).isNotNull();
             second.add(row("T3-PAST", NO_SCHEDULE, "JOB", far, "10:00", "11:00", "T동 7호", "E1004"));
-            ExpInterviewSchedules.Result r2 = refresh(second, new HashSet<String>(Arrays.asList(startedId)));
+            // 방을 시작한 면접은 면접 키(EIV…)로 넘긴다
+            String startedKey = scheduleRepository.findByScheduleNumber(startedId).get().getInterviewId();
+            ExpInterviewSchedules.Result r2 = refresh(second, new HashSet<String>(Arrays.asList(startedKey)));
             assertThat(r2.alerts).isZero();
             ExpInterviewSchedule changed = scheduleRepository.findByScheduleNumber(nextJobId).get();
             assertThat(changed.getPlaceName()).isEqualTo("T동 9호");

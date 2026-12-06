@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.FakeAgentClient;
 import com.interview.agent.dto.FollowUpTestDtos;
 import com.interview.agent.dto.RuleTestDtos;
-import com.interview.recruitment.Track;
 import com.interview.support.ApiTestSupport;
 
 /**

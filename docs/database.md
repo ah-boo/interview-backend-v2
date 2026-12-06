@@ -1,20 +1,15 @@
 # 데이터베이스
 
-표 사이의 관계를 그린 그림은 [erd.md](erd.md)에 있다(표 42개. `db/oracle/schema.sql` 에서 뽑았다).
+표 사이의 관계를 그린 그림은 [erd.md](erd.md)에 있다(`db/oracle/schema.sql` 에서 뽑았다).
 
 ## 1. 테이블
 
-모두 `IV_` 접두사. PK 는 `ID`(NUMBER(19)), 테이블마다 시퀀스 `<테이블>_SEQ`. FK 제약은 없다(id 로만 가리킨다).
+옛 `IV_` 표는 2026-12-06 에 걷어냈고 `IV_USER_ACCOUNT` · `IV_QUESTION_BANK` 둘만 남았다(PK 는 `ID`(NUMBER(19)), 테이블마다 시퀀스 `<테이블>_SEQ`). 그 밖은 새 구상의 표다(이름이 소문자, `IV_` 없음, 글자 ID 또는 복합 키).
 
 | 테이블 | 엔티티 | 내용 | 유니크 |
 | --- | --- | --- | --- |
 | `IV_USER_ACCOUNT` | `user.UserAccount` | 사용자(면접관·관리자), 담당 직무 코드 | `EMPLOYEE_NO` |
-| `IV_RECRUITMENT` | `recruitment.Recruitment` | 채용(공고), 트랙 | |
-| `IV_JOB_POSTING` | `recruitment.JobPosting` | 채용별 직무와 JD(`JD_TEXT` CLOB) | `RECRUITMENT_ID, JOB_CODE` |
-| `IV_CANDIDATE` | `candidate.Candidate` | 면접자. `PROFILE_JSON`(CLOB), `BLINDED_FIELDS`, `APPLICANT_KIND`(면접자 유형, 모르면 NULL) | `RECRUITMENT_ID, APPLICANT_NO` |
-| `IV_UPLOAD_BATCH` | `upload.UploadBatch` | 업로드 이력(행 수) | |
-| `IV_UPLOAD_ERROR` | `upload.UploadError` | 업로드 실패 행 | |
-| `IV_INTERVIEW` | `interview.Interview` | 면접(유형, 차수, 방식, 상태, 일정), `PERSONA_ID`(고른 페르소나, 고르지 않았으면 NULL) | |
+| `IV_QUESTION_BANK` | `questionbank.QuestionBankItem` | 질문 은행 | |
 | `persona` | `persona.Persona` | 면접 페르소나. **새 구상을 따르는 첫 표**(`docs/db-v2/20261204/persona-db.md`. 2026-12-05). 기본 키는 글자 ID `persona_id`(`PSN` + 만든 날짜 8자리 + 공용 시퀀스 `common_sequence` 번호 8자리). 지우면 줄을 지우지 않고 `is_deleted` 를 `Y` 로 바꾼다. 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 견본은 `SYSTEM`). 만든 순서는 등록일, 같으면 ID 순서. `badge_tone` 은 배지 색 코드(코드 그룹 `BADGE_COLOR`, 30자) | 없음(설계는 지우지 않은 것끼리의 이름을 함수 유니크 인덱스로 막는다. JPA · H2 로는 적을 수 없어 서버 검사만 있다) |
 | `common_code_group` | `code.CodeGroup` | 코드 그룹(새 DB 설계 3.59). 기본 키는 그룹 코드 `group_code`(번호 칸 없음) | `group_name` |
 | `permission` · `permission_assignment` | `user.Permission` · `user.PermissionAssignment` | 권한(ADMIN · INTERVIEWER)과 권한 연결(`PMA`. 사람 또는 부서 × 권한 × 받은 곳). 새 구상 `system-db.md` 3.1 · 3.2(2026-12-05). **표만 있다**(로그인 · 권한은 아직 `IV_USER_ACCOUNT`) | - |
@@ -43,54 +38,39 @@
 | `experienced_applicant_education` · `_work_career` · `_research_career` · `_language_certificate` · `_activity` · `_motivation` | `experienced.ExpApplicantEducation` 등 | 학력 · 근무경력 · 연구경력 · 어학자격 · 면담지원활동 · 지원동기(지원자당 여러 줄). 기본 키 (`applicant_number`, `sequence_number`). 순번은 받은 값이고 없거나 겹치면 서버가 매긴다(지원동기는 받은 순서대로 서버가 매긴다). 기본사항과는 외래 키 없이 지원자ID 로 잇는다. 날짜는 그 날 0시로 저장한다 | 기본 키 |
 | `experienced_applicant_attachment` | `experienced.ExpAttachment` | 경력 첨부파일(파일 하나에 한 줄. 목록과 마지막 추출 결과). 기본 키는 글자 ID `attachment_id`(`EXA` + 날짜 + 경력용 시퀀스). 지원자ID · 순번, 원본 파일 키 `source_file_key`(원본을 받을 때 쓴다), 문서유형, 파일명 · 크기, 원본 형식 `file_kind`, 받은 내용의 지문 `file_fingerprint`(SHA-256), 저장소 안의 위치 `storage_path`, 상태 `extraction_status`(WAITING · DOWNLOAD_FAILED · RUNNING · OK · LOW · FAILED), 추출 방법, 글자 수, 뽑힌 글(CLOB), 까닭, 회차 `extraction_round`(1부터). 원본 파일은 파일 저장소(`AttachmentStore`)에 있다. 지우지 않은 줄끼리 (지원자ID, 순번)이 겹치지 않는 것은 서버가 지킨다(설계의 함수 유니크 인덱스는 `schema.sql` 에 없다. Oracle 에는 `experienced-db.sql` 의 것을 따로 만든다) | `applicant_number, sequence_number`(유니크 아님) |
 | `experienced_interview_schedule` | `experienced.ExpInterviewSchedule` | 경력 면접 일정(면접 한 번에 한 줄). 기본 키는 우리가 만드는 면접 키 `interview_id`(`EIV` + 날짜 + 번호. 2026-12-05 새 구상). 채용 시스템의 면접ID `schedule_number` 는 기록용(유니크)이고 다시 불러올 때 같은 면접을 찾는 데만 쓴다. 면접위원 · 면접 방 · 메모 · 평가 · AI 리포트 · 메일 표는 면접 키로 잇는다. 지원자ID, 면접 종류 코드, 시작 · 끝 시각(끝은 시작보다 늦을 때만), 장소, 맞춘 에이전트 `agent_id`, 맞춘 결과 `match_status`(MATCHED · DUPLICATE · UNKNOWN_KIND · NO_TYPE · NO_APPLICANT. 맞췄을 때만 `agent_id` 가 있다). 불러올 때마다 갱신한다: 면접ID로 견주어 고치고 · 넣고 · 오지 않은 줄은 지움 표시. 면접일이 지났거나 면접 방을 시작한 일정은 바꾸지 않는다(`ExpInterviewSchedules`). 지원자 한 명의 한 면접 종류에 맞춘 일정이 하나뿐인 것은 서버가 지킨다(설계의 함수 유니크 인덱스 `exp_interview_schedule_matched_unique` 와 CHECK 제약, `agent_id` 외래 키는 `schema.sql` 에 없다. `docs/db-v2/20261204/experienced-db.sql` 의 것을 Oracle 에 따로 만든다) | `applicant_number` · `start_at` · `agent_id`(유니크 아님) |
-| `experienced_interview_schedule_interviewer` | `experienced.ExpInterviewScheduleInterviewer` | 경력 면접 일정 × 면접위원. 기본 키 (`schedule_number`, `employee_number`). 녹스아이디. 이름 · 부서는 저장하지 않고 사용자 표(`IV_USER`)에서 찾는다(없으면 `-`). 불러올 때 그 일정의 줄을 실제로 지우고 다시 넣는다 | `employee_number`(유니크 아님) |
+| `experienced_interview_schedule_interviewer` | `experienced.ExpInterviewScheduleInterviewer` | 경력 면접 일정 × 면접위원. 기본 키 (`interview_id`, `employee_number`). 녹스아이디. 이름 · 부서는 저장하지 않고 사용자 표(`IV_USER`)에서 찾는다(없으면 `-`). 불러올 때 그 일정의 줄을 실제로 지우고 다시 넣는다 | `employee_number`(유니크 아님) |
 | `experienced_pre_interview_report` | `experienced.ExpPreInterviewReport` | 경력 지원자 한 명의 사전 리포트를 한 번 만든 것(ID `EPR…`). 상태 `generation_status`(RUNNING · RETRY · SUCCEEDED · FAILED), 시도 횟수 · 마지막 시도 · 다음 시도, 내용 `content`(CLOB JSON: headline · keyPoints · checkPoints · … · excluded), 실패 까닭, 모델 이름, 만든 까닭 `creation_cause`(FIRST · ATTACHMENT_CHANGED · MANUAL), 지금 쓰는 줄 `is_current`(지원자마다 하나. 다 만든 줄만. 서버가 지킨다), 만든 때. 다시 만들면 새 줄, 다시 시도하면 같은 줄을 고친다. "다시 만들 것" 칸은 없다(다시 추출이 끝나면 바로 다시 만든다. `ExpAutoGeneration`) | `applicant_number` · (`generation_status`, `next_attempt_at`) |
 | `experienced_pre_interview_report_attachment` | `experienced.ExpPreInterviewReportAttachment` | 사전 리포트 × 그때의 첨부파일. 기본 키 (`pre_interview_report_id`, `attachment_id`). 파일 이름, 쓰임 `usage_status`(USED · FAILED · LOW · DOWNLOAD_FAILED), 쓴 추출 회차 `used_extraction_round`(USED 일 때만). Agent 를 부르기 직전에 적는다(다시 시도하면 그때의 것으로 다시 적는다). 가장 최근 사전 리포트의 이 줄들과 지금의 첨부파일이 다르면 다시 만든다 | `attachment_id` |
 | `experienced_question_set` | `experienced.ExpQuestionSet` | 경력 지원자 × 에이전트(면접 종류)의 질문을 한 번 만든 것(ID `EQS…`). 만든 쪽 `creator_kind`(DEFAULT 기본 · INTERVIEWER 면접위원)와 면접위원 사번, 페르소나, 쓴 사전 리포트, 목표 질문 수(1 ~ 10), 결과 `generation_result`(RUNNING · RETRY · OK · SHORT · FALLBACK · FAILED), 시도 횟수 · 마지막 시도 · 다음 시도, 실패 까닭, 모델 이름, 만든 까닭, 지금 쓰는 줄 `is_current`((지원자, 에이전트, 만든 면접위원)마다 하나), 만든 때. 면접 일정이 맞춰진(MATCHED) 면접 종류만 만든다. 면접과는 잇지 않는다((지원자, 에이전트)로 맞춘 일정에서 찾는다). `regeneration_scope` · `base_question_set_id`(고른 질문만 다시 만들기)는 칸만 있고 아직 늘 ALL · NULL 이다 | (`applicant_number`, `agent_id`) · `agent_id` · (`generation_result`, `next_attempt_at`) · `pre_interview_report_id` · `base_question_set_id` · `persona_id` |
 | `experienced_question` | `experienced.ExpQuestion` | 묶음의 질문과 예상 꼬리 질문(ID `EQI…`). 꼬리 질문은 `parent_question_id` 로 질문을 가리킨다. 질문 유형 ID · 이름 · 우선순위(만든 때의 것을 옮겨 적는다), 순서, 글(1000자), 참고한 지원자 정보, 대체 질문 여부. 결과가 나올 때 한꺼번에 넣는다. `copied_from_question_id`(고른 질문만 다시 만들 때 그대로 둔 질문)는 아직 늘 NULL 이다 | `question_set_id` · `parent_question_id` · `question_type_id` · `copied_from_question_id` |
 | `experienced_question_type_judgment` | `experienced.ExpQuestionTypeJudgment` | 질문 유형별 판단 결과(묶음마다 우선순위당 한 줄). 기본 키 (`question_set_id`, `priority_order`). **아직 채우지 않는다**(Agent 가 판단 결과를 돌려주지 않는다. 신입과 같다) | 기본 키 |
-| `experienced_interview_session` | `experienced.ExpInterviewSession` | 경력 면접 한 건(면접ID)의 방. 기본 키는 글자 ID `interview_session_id`(`ERM` + 날짜 + 경력용 시퀀스). 상태 `session_status`(CREATED · LIVE · ENDED), 시작 · 끝낸 때, 끝낸 사람의 사번, 다시 받아 적은 모델. 공통 면접 방(`IV_ROOM`)이 바뀔 때마다 옮겨 적는다(`ExpInterviewRecords`). 시작한 사람 · 마이크를 맡은 사람은 공통 면접 방이 남기지 않아 비어 있다 | `schedule_number` |
-| `experienced_interview_utterance` | `experienced.ExpInterviewUtterance` | 받아 적은 말 한 토막(`EUT`). 방 안의 순번이 겹치지 않는다. 글은 1000자까지(넘으면 자른다). `question_id` 는 면접 방의 질문 번호를 새 질문 ID(`EQI`)로 바꾼 것(문장으로 맞춘다. 모르면 NULL). 방이 바뀔 때(끝 · 다시 받아 적음 · 채택) `IV_UTTERANCE` 에서 옮겨 적는다. 다시 받아 적어 순번이 줄면 남는 줄은 지움 표시. 보관 기간 없음 | `interview_session_id, sequence_number`(유니크) · `question_id` |
-| `experienced_follow_up_recommendation` | `experienced.ExpFollowUpRecommendation` | AI 가 추천한 꼬리 질문(`EFR`). `IV_FOLLOW_UP` 을 넣은 순서대로 옮겨 적는다. 출처 `origin_kind`(PREPARED 는 예상 꼬리 질문의 `prepared_question_id` 를 찾았을 때만. 못 찾으면 ANSWER), Agent 의 추천 번호 `agent_recommendation_key` | `interview_session_id, agent_recommendation_key` · `utterance_id` · `question_id` · `prepared_question_id` |
-| `experienced_follow_up_adoption` | `experienced.ExpFollowUpAdoption` | 면접위원이 추천을 채택한 것. 기본 키 (`recommendation_id`, `employee_number`). 채택을 누른 사람의 사번으로 넣는다(`adoption_method` = CLICK. SPOKEN 은 아직 쓰지 않는다) | - |
-| `experienced_question_asked_mark` | `experienced.ExpQuestionAskedMark` | 면접위원마다의 물었음 표시(`EAM`). **아직 쓰지 않는다**(면접 방의 물었음은 면접위원마다 따로가 아니다) | `employee_number, question_id` · `employee_number, recommendation_id` · `question_id` · `recommendation_id` |
-| `experienced_interviewer_memo` | `experienced.ExpInterviewerMemo` | 면접위원의 메모. 기본 키 (`schedule_number`, `employee_number`). 내 메모 API 로 저장할 때 함께 적는다(다 지우면 NULL). 화면은 아직 `IV_MY_MEMO` 를 읽는다 | - |
-| `experienced_interview_evaluation` | `experienced.ExpInterviewEvaluation` | 면접위원이 리포트 항목마다 적은 평가 글(1,000자). 기본 키 (`schedule_number`, `employee_number`, `report_item_id`). 처음 적을 때의 항목 이름 · 순서를 함께 둔다. 글을 다 지우면 지움 표시, 다시 적으면 되살린다. **적은 본인만 본다**. 이 표가 원본이다(`ExpEvaluations`) | `report_item_id` |
-| `experienced_interview_report` | `experienced.ExpInterviewReport` | 경력 면접 한 건의 AI 리포트. 기본 키 `schedule_number`. 상태 `report_status`(PENDING · RUNNING · SUCCEEDED · FAILED · SKIPPED. RETRY 는 아직 쓰이지 않는다), 내용 `content`(CLOB. 공통 리포트의 내용 그대로), 모델, 시도 횟수, 실패 까닭, 만들지 않은 까닭 `skip_reason`(NO_AGENT · AGENT_OFF · LIVE_OFF). 방이 끝나면 넣고 리포트 작업의 상태가 바뀔 때마다 고친다. 관리자 > 경력 > 면접 평가와 면접위원 화면이 읽는다 | `report_status, next_attempt_at` |
-| `experienced_mail_delivery` | `experienced.ExpMailDelivery` | AI 리포트를 면접위원에게 보내는 메일. 기본 키 (`schedule_number`, `employee_number`). 상태 · 시도 횟수 · 다음 시도 · 실패 까닭 · 보낸 때 · 받는 사람의 사내 메일 아이디. 제목 · 본문은 두지 않는다. `IV_MAIL_DELIVERY` 가 바뀔 때마다 옮겨 적고 화면이 읽는다 | `delivery_status, next_attempt_at` |
+| `experienced_interview_session` | `experienced.ExpInterviewSession` | 경력 면접 한 건(면접 키 `EIV…`)의 방. 기본 키는 글자 ID `interview_session_id`(`ERM` + 날짜 + 경력용 시퀀스). 상태 `session_status`(CREATED · LIVE · ENDED), 메인 면접위원(마이크 입장권을 받은 사람)의 사번, 시작 · 끝낸 때와 사람, 다시 받아 적은 모델. 면접 방 API 가 바로 쓴다(`ExpRoomService`. API 명세 17장) | `interview_id` |
+| `experienced_interview_utterance` | `experienced.ExpInterviewUtterance` | 받아 적은 말 한 토막(`EUT`). 방 안의 (받아 적은 곳 `transcript_source` LIVE · POST, 순번)이 겹치지 않는다. 글은 1000자까지(넘으면 자른다). `question_id` 는 Agent 가 맞춘 질문(`EQI` · `EFR`). Agent 콜백이 바로 쓴다(`ExpRoomCallbacks`). 다시 받아 적은 말(POST)이 오면 그것을 쓰고, 그 뒤에 늦게 온 실시간 말은 버린다. 보관 기간 없음 | 유니크 하나 · `question_id` |
+| `experienced_follow_up_recommendation` | `experienced.ExpFollowUpRecommendation` | AI 가 추천한 꼬리 질문(`EFR`). Agent 콜백이 바로 넣는다. 출처 `origin_kind`(ANSWER · PREPARED. PREPARED 는 메인 면접위원 목록의 예상 꼬리 질문 `prepared_question_id` 를 가리킨다), Agent 의 추천 번호 `agent_recommendation_key` | `interview_session_id, agent_recommendation_key` · `utterance_id` · `question_id` · `prepared_question_id` |
+| `experienced_follow_up_adoption` | `experienced.ExpFollowUpAdoption` | 면접위원이 추천을 채택한 것. 기본 키 (`recommendation_id`, `employee_number`). 채택은 면접위원마다 따로다. `adoption_method` CLICK · SPOKEN(`POST /follow-ups/{EFR}/use`) | - |
+| `experienced_question_asked_mark` | `experienced.ExpQuestionAskedMark` | 면접위원마다의 물었음 표시(`EAM`). 질문(`EQI`) 또는 채택한 추천(`EFR`)마다 한 줄. `PATCH /questions/{id}` 와, Agent 가 맞춘 질문(메인 면접위원의 것)이 넣는다. 표시를 끄면 줄을 지운다(`ExpRoomQuestions`, `ExpRoomService`) | `employee_number, question_id` · `employee_number, recommendation_id` · `question_id` · `recommendation_id` |
+| `experienced_interviewer_memo` | `experienced.ExpInterviewerMemo` | 면접위원의 메모. 기본 키 (`interview_id`, `employee_number`). 내 메모 API(`/interviews/{EIV}/my-memo`)가 읽고 쓴다(다 지우면 NULL) | - |
+| `experienced_interview_evaluation` | `experienced.ExpInterviewEvaluation` | 면접위원이 리포트 항목마다 적은 평가 글(1,000자). 기본 키 (`interview_id`, `employee_number`, `report_item_id`). 처음 적을 때의 항목 이름 · 순서를 함께 둔다. 글을 다 지우면 지움 표시, 다시 적으면 되살린다. **적은 본인만 본다**. 이 표가 원본이다(`ExpEvaluations`) | `report_item_id` |
+| `experienced_interview_report` | `experienced.ExpInterviewReport` | 경력 면접 한 건의 AI 리포트. 기본 키 `interview_id`. 상태 `report_status`(PENDING · RUNNING · RETRY · SUCCEEDED · FAILED · SKIPPED), 내용 `content`(CLOB), 참고한 질문 수, 모델, 시도 횟수 · 마지막 시도 · 다음 시도, 실패 까닭, 만들지 않은 까닭 `skip_reason`(NO_AGENT · AGENT_OFF · LIVE_OFF). 방이 끝나면 넣고 `ExpReportWork` 가 조건을 단 고치기로 가져가 만든다. 관리자 > 경력 > 면접 평가와 면접위원 화면이 읽는다 | `report_status, next_attempt_at` |
+| `experienced_mail_delivery` | `experienced.ExpMailDelivery` | AI 리포트를 면접위원에게 보내는 메일. 기본 키 (`interview_id`, `employee_number`). 상태 · 시도 횟수 · 마지막 시도 · 다음 시도 · 실패 까닭 · 보낸 때 · 받는 사람의 사내 메일 아이디. 제목 · 본문은 두지 않는다. `ExpMailWork` 가 넣고 보낸다([mail.md](mail.md)) | `delivery_status, next_attempt_at` |
 | `experienced_applicant_import` | `experienced.ExpImport` | 경력 불러오기 기록(한 번에 한 줄). 기본 키는 글자 ID `import_id`(`EXI` + 날짜 + 경력용 시퀀스). 상태 `import_status`(RUNNING · SUCCEEDED · FAILED), 실패한 까닭, 수 일곱(받은 · 새로 받은 · 건너뛴 · 유형 없는 지원자, 새 첨부파일, 받은 면접 일정, 일정 알림. 끝날 때 채우고 실패하면 NULL), 끝난 때. 등록아이디가 사번이면 버튼, SYSTEM 이면 작업. 불러오는 중인 줄은 하나뿐이다(설계의 함수 유니크 인덱스는 엔티티로 적을 수 없어 `schema.sql` 에 없다. 서버 검사 `ExpImports`. Oracle 에는 `docs/db-v2/20261204/experienced-db.sql` 의 `exp_applicant_import_running_unique` 를 따로 만든다) | 기본 키 |
 | `experienced_applicant_import_result` | `experienced.ExpImportResult` | 불러오기 × 받은 지원자 한 명의 결과. 기본 키 (`import_id`, `applicant_number`). `result_code`(NEW 새로 받음 · EXISTS 이미 있어 건너뜀), 그때의 이름, NEW 이면 그때 정한 유형 | 기본 키 |
-| `IV_INTERVIEW_ASSIGNEE` | `interview.InterviewAssignee` | 면접관 배정(`MATCHED_BY`) | `INTERVIEW_ID, USER_ID` |
-| `IV_BRIEFING` | `briefing.Briefing` | 사전 리포트. `SUMMARY_JSON`(CLOB), `PERSONA_ID`(만들 때 적용한 페르소나, 없었으면 NULL) | `INTERVIEW_ID` |
-| `IV_QUESTION` | `question.Question` | 면접별 질문. 예상 꼬리질문은 `SOURCE_KIND` = FOLLOW_UP, `PARENT_QUESTION_ID` = 그 질문, `CATEGORY` = "예상 꼬리질문" | |
-| `IV_QUESTION_FEEDBACK` | `question.QuestionFeedback` | 준비된 질문에 대한 면접관의 의견(`OVERALL`, `VOTES_JSON` CLOB) | `INTERVIEW_ID, USER_ID` |
-| `IV_QUESTION_BANK` | `questionbank.QuestionBankItem` | 질문 은행 | |
-| `IV_ROOM` | `room.Room` | 면접 방 | `INTERVIEW_ID` |
-| `IV_UTTERANCE` | `room.Utterance` | 확정 전사(`RAW_TEXT`, `REFINED_TEXT` CLOB, `SOURCE_KIND` LIVE/POST) | `ROOM_ID, SEQ_NO` |
-| `IV_FOLLOW_UP` | `room.FollowUp` | 꼬리질문 후보 | |
-| `IV_ROOM_EVENT` | `room.RoomEvent` | 방 이벤트 기록 | |
-| `IV_EVAL_CRITERION` | `evaluation.EvalCriterion` | 평가 항목(트랙·유형별 기준 데이터) | `TRACK, INTERVIEW_TYPE, CODE` |
-| `IV_EVALUATION` | `evaluation.InterviewerEvaluation` | 면접관 평가(메모, `SCORES_JSON`) | `INTERVIEW_ID, USER_ID` |
-| `IV_AI_EVALUATION` | `evaluation.AiEvaluation` | AI 참고 평가 | `INTERVIEW_ID` |
-| `IV_REPORT` | `report.Report` | 보고서 버전(`CONTENT_JSON` CLOB) | `INTERVIEW_ID, VERSION_NO` |
-| `IV_AI_JOB` | `job.AiJob` | AI 작업 상태 | |
 
 정확한 컬럼은 `db/oracle/schema.sql` 을 본다(자동 생성본).
 
 ### 규칙
 
 - 열거형은 이름 문자열(VARCHAR2(20))로 저장한다.
-- JSON 모양 데이터는 CLOB 에 JSON 문자열로 저장한다(`JsonNodeConverter`, `CandidateProfileConverter`). DB 에서 JSON 내부를 조건으로 조회하지 않는다.
+- JSON 모양 데이터는 CLOB 에 JSON 문자열로 저장한다(`JsonNodeConverter`). DB 에서 JSON 내부를 조건으로 조회하지 않는다.
 - 짧은 문자열 목록(직무 코드, 블라인드 키)은 쉼표로 이어 VARCHAR2 한 컬럼에 저장한다(`StringListConverter`).
 - 시각은 업무 시간대(`app.time-zone`, 기본 Asia/Seoul)의 값으로 TIMESTAMP 에 저장한다(시간대 정보 없음).
 - VARCHAR2 는 `(n CHAR)` 로 만들어지고 n 은 1000 이하다. 한글 1000자는 UTF-8 로 3000바이트라 Oracle 한도(4000바이트) 안에 든다.
 - boolean 은 NUMBER(1,0).
-- 면접 유형(`INTERVIEW_TYPE`)의 값은 `JOB`, `PERSONALITY` 두 가지다. 다른 값이 든 행은 읽을 때 오류가 난다.
 - 코드 그룹 28개와 그 코드(새 구상 `system-db.sql` 의 시드. 2026-12-06 부터. 앞에는 "배지 색" · "유형" 두 그룹만)는 그 그룹이 없으면 서버가 뜰 때 넣는다(모든 프로파일. `code.CodeInitializer`). 값은 리소스 `src/main/resources/code/code-defaults.tsv` 에 있고, 설계의 시드를 고치면 함께 고친다. 이미 있는 그룹은 건드리지 않는다. 에이전트의 처음 값보다 먼저 넣는다.
-- 견본 페르소나 다섯 가지는 `persona` 가 비어 있으면(지움 표시한 줄도 없으면) 서버가 뜰 때 넣는다(모든 프로파일). 2026-12-05에 페르소나 ID 가 숫자에서 글자로 바뀌어, 그 전에 만든 local 의 파일 H2(`data/`)는 표 모양이 맞지 않는다. `data/` 를 지우고(또는 옮겨 두고) 새로 띄운다. local 의 파일 H2(`data/`)에 옛 `IV_PERSONA` 가 남아 있어도 쓰지 않는다. 면접 · 브리핑 · 다시 만든 질문에 남은 옛 페르소나 번호는 가리키는 것이 없어 기본 선택을 따른다(지우고 새로 띄우려면 `data/` 를 지운다).
-- 평가 항목(`IV_EVAL_CRITERION`)은 표가 비어 있으면 서버가 뜰 때 처음 값을 넣는다(모든 프로파일. `evaluation/EvalCriterionInitializer`. 2026-11-29). 처음 값은 `app.evaluation.criteria-location`(기본 `classpath:eval-criteria.yml`)의 파일에서 읽는다. 들어 있는 값은 지어낸 견본이라, 사내에서는 그 파일을 현업의 실제 평가 항목으로 바꾼 뒤 띄운다(`file:/경로/eval-criteria.yml`). 표에 한 줄이라도 있으면 넣지 않는다(이미 넣은 항목을 바꾸려면 DB 에서 고친다).
+- 견본 페르소나 다섯 가지는 `persona` 가 비어 있으면(지움 표시한 줄도 없으면) 서버가 뜰 때 넣는다(모든 프로파일). 2026-12-05에 페르소나 ID 가 숫자에서 글자로 바뀌어, 그 전에 만든 local 의 파일 H2(`data/`)는 표 모양이 맞지 않는다. `data/` 를 지우고(또는 옮겨 두고) 새로 띄운다. local 의 파일 H2(`data/`)에 옛 `IV_PERSONA` 가 남아 있어도 쓰지 않는다.
 - 조회 방식(2026-12-04 결정): 저장 · 한 표 조회는 JPA, 두 표 이상을 묶는 목록 · 검색 · 페이지 · 집계는 MyBatis XML 매퍼(`src/main/resources/mapper`)다. 매퍼의 SQL 은 Oracle 19c 와 H2 Oracle 호환 모드 양쪽에서 돌아야 한다. 규칙은 `AGENTS.md` 2.1절, 절차는 skill `add-query-mapper`. 매퍼 XML 의 표 · 칸 이름은 `OracleSchemaTest` · `validate` 가 검사하지 않으므로, Oracle 에서 확인할 때 매퍼를 쓰는 화면을 한 번씩 연다.
-- 그 밖의 기준 데이터(`IV_USER_ACCOUNT`, `IV_QUESTION_BANK`, 채용·직무)는 local 에서만 시드로 들어간다. dev/prod 에는 **사용자를 넣는 수단이 아직 없다**([open-questions.md](open-questions.md)).
+- 그 밖의 기준 데이터(`IV_USER_ACCOUNT`, `IV_QUESTION_BANK`)는 local 에서만 시드로 들어간다(`LocalSeedRunner`).
+- 2026-12-06 전에 만든 local 의 파일 H2(`data/`)에는 걷어낸 `IV_` 표가 남아 있다. 쓰지 않지만 Oracle 과 맞추려면 `data/` 를 지우고 새로 띄운다. dev/prod 에는 **사용자를 넣는 수단이 아직 없다**([open-questions.md](open-questions.md)).
 
 ## 2. local: H2 (Oracle 호환 모드)
 

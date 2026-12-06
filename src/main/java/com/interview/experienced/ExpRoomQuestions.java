@@ -1,0 +1,249 @@
+package com.interview.experienced;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.common.json.Json;
+
+/**
+ * 면접 방의 질문 목록(2026-12-06). 질문 목록 · 물었음 · 채택한 꼬리 질문은 **면접위원마다 따로다**(2026-11-27 사용자 결정).
+ * <ul>
+ * <li>준비된 질문: 그 면접위원의 지금 쓰는 내 질문 묶음(다시 만든 것), 없으면 그 면접(지원자 × 에이전트)의 지금 쓰는 기본 질문 묶음. id 는 질문 ID(`EQI…`).</li>
+ * <li>예상 꼬리 질문: 그 질문을 부모로 둔다. 실시간 기능을 쓰는 면접에서는 추천되어 내가 채택하기 전까지 숨긴다(hidden).</li>
+ * <li>채택한 꼬리 질문(답변에서 만든 추천): id 는 추천 ID(`EFR…`), 부모 없음.</li>
+ * </ul>
+ * 물었음은 표 `experienced_question_asked_mark` 의 내 줄이다.
+ */
+@Component
+public class ExpRoomQuestions {
+
+    static final String SOURCE_PREPARED = "QUESTION_TYPE";
+    static final String SOURCE_FOLLOW_UP = "FOLLOW_UP";
+
+    private final ExpQuestionSetRepository setRepository;
+    private final ExpQuestionRepository questionRepository;
+    private final ExpFollowUpRecommendationRepository recommendationRepository;
+    private final ExpFollowUpAdoptionRepository adoptionRepository;
+    private final ExpQuestionAskedMarkRepository markRepository;
+
+    public ExpRoomQuestions(ExpQuestionSetRepository setRepository, ExpQuestionRepository questionRepository,
+            ExpFollowUpRecommendationRepository recommendationRepository, ExpFollowUpAdoptionRepository adoptionRepository,
+            ExpQuestionAskedMarkRepository markRepository) {
+        this.setRepository = setRepository;
+        this.questionRepository = questionRepository;
+        this.recommendationRepository = recommendationRepository;
+        this.adoptionRepository = adoptionRepository;
+        this.markRepository = markRepository;
+    }
+
+    /** 그 면접위원이 쓰는 질문 묶음: 지금 쓰는 내 묶음, 없으면 지금 쓰는 기본 묶음. 없으면 null. employeeNo 가 null 이면 기본 묶음. */
+    public ExpQuestionSet setOf(ExpRoomAccess.Interview iv, String employeeNo) {
+        String agentId = iv.schedule.getAgentId();
+        if (agentId == null) {
+            return null;
+        }
+        ExpQuestionSet mine = null;
+        ExpQuestionSet def = null;
+        for (ExpQuestionSet s : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(iv.schedule.getApplicantNumber()))) {
+            if (!agentId.equals(s.getAgentId()) || !s.isCurrent()) {
+                continue;
+            }
+            if (s.isDefaultSet()) {
+                def = s;
+            } else if (employeeNo != null && employeeNo.equals(s.getInterviewerEmployeeNumber())) {
+                mine = s;
+            }
+        }
+        return mine != null ? mine : def;
+    }
+
+    /** 묶음의 질문(순번 순). */
+    public List<ExpQuestion> questionsOf(ExpQuestionSet set) {
+        if (set == null) {
+            return new ArrayList<ExpQuestion>();
+        }
+        List<ExpQuestion> all = new ArrayList<ExpQuestion>(questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(set.getId())));
+        Collections.sort(all, new Comparator<ExpQuestion>() {
+            @Override
+            public int compare(ExpQuestion x, ExpQuestion y) {
+                return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
+            }
+        });
+        return all;
+    }
+
+    /** 그 방의 추천(넣은 순서). 방이 없으면 빈 목록. */
+    public List<ExpFollowUpRecommendation> recommendations(ExpInterviewSession room) {
+        return room == null ? new ArrayList<ExpFollowUpRecommendation>() : recommendationRepository.findByInterviewSessionIdOrderByIdAsc(room.getId());
+    }
+
+    /** 그 면접위원이 채택한 추천 ID. */
+    public Set<String> adoptedBy(List<ExpFollowUpRecommendation> recs, String employeeNo) {
+        Set<String> out = new HashSet<String>();
+        if (recs.isEmpty() || employeeNo == null) {
+            return out;
+        }
+        List<String> ids = new ArrayList<String>();
+        for (ExpFollowUpRecommendation r : recs) {
+            ids.add(r.getId());
+        }
+        for (List<String> chunk : com.interview.common.Chunks.of(ids)) {
+            for (ExpFollowUpAdoption a : adoptionRepository.findByRecommendationIdIn(chunk)) {
+                if (!a.isDeleted() && employeeNo.equals(a.getEmployeeNumber())) {
+                    out.add(a.getRecommendationId());
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 준비된 질문을 추천한 것(PREPARED)이 가리키는 내 목록의 예상 꼬리 질문: 같은 질문 ID, 아니면 같은 글. 없으면 null. */
+    static ExpQuestion expectedFor(ExpFollowUpRecommendation r, List<ExpQuestion> mine) {
+        if (!ExpFollowUpRecommendation.PREPARED.equals(r.getOriginKind())) {
+            return null;
+        }
+        for (ExpQuestion q : mine) {
+            if (q.getParentQuestionId() != null && q.getId().equals(r.getPreparedQuestionId())) {
+                return q;
+            }
+        }
+        for (ExpQuestion q : mine) {
+            if (q.getParentQuestionId() != null && q.getQuestionText().equals(r.getRecommendationText())) {
+                return q;
+            }
+        }
+        return null;
+    }
+
+    /** 내 목록에서 그 추천을 채택해 생긴(보이게 된) 질문의 id: 예상 꼬리 질문이면 그 질문 ID, 아니면 추천 ID. */
+    static String questionIdOf(ExpFollowUpRecommendation r, List<ExpQuestion> mine) {
+        ExpQuestion q = expectedFor(r, mine);
+        return q == null ? r.getId() : q.getId();
+    }
+
+    /** 그 면접위원의 질문 목록(API 명세의 Question 모양). room 이 없으면 채택 · 물었음 없이. */
+    public List<ObjectNode> list(ExpRoomAccess.Interview iv, ExpInterviewSession room, String employeeNo) {
+        List<ExpQuestion> qs = questionsOf(setOf(iv, employeeNo));
+        List<ExpFollowUpRecommendation> recs = recommendations(room);
+        Set<String> adopted = adoptedBy(recs, employeeNo);
+        Set<String> revealed = new HashSet<String>();
+        List<ExpFollowUpRecommendation> extra = new ArrayList<ExpFollowUpRecommendation>();
+        for (ExpFollowUpRecommendation r : recs) {
+            if (!adopted.contains(r.getId())) {
+                continue;
+            }
+            ExpQuestion q = expectedFor(r, qs);
+            if (q != null) {
+                revealed.add(q.getId());
+            } else {
+                extra.add(r);
+            }
+        }
+        Map<String, ExpQuestionAskedMark> marks = marks(employeeNo, qs, extra);
+        boolean live = iv.live();
+        List<ObjectNode> out = new ArrayList<ObjectNode>();
+        Map<String, Integer> childOrder = new HashMap<String, Integer>();
+        int order = 0;
+        for (ExpQuestion q : qs) {
+            ObjectNode o = Json.object();
+            o.put("id", q.getId());
+            o.put("interviewId", iv.key());
+            if (q.getParentQuestionId() == null) {
+                order++;
+                o.put("source", SOURCE_PREPARED);
+                o.put("category", q.getQuestionTypeName() == null ? "" : q.getQuestionTypeName());
+                String basis = q.getReferencedInformation() == null ? "" : q.getReferencedInformation().trim();
+                o.put("intent", basis.isEmpty() ? "" : "참고한 지원자 정보: " + basis.replace(",", ", ").replaceAll(" +", " "));
+                o.put("text", q.getQuestionText());
+                o.put("orderNo", order);
+                o.put("fallback", q.isFallback());
+                o.put("expected", false);
+                o.put("hidden", false);
+                o.putNull("parentQuestionId");
+            } else {
+                Integer n = childOrder.get(q.getParentQuestionId());
+                n = n == null ? 1 : n + 1;
+                childOrder.put(q.getParentQuestionId(), n);
+                o.put("source", SOURCE_FOLLOW_UP);
+                o.put("category", "예상 꼬리 질문");
+                o.put("intent", "");
+                o.put("text", q.getQuestionText());
+                o.put("orderNo", n.intValue());
+                o.put("fallback", false);
+                o.put("expected", true);
+                o.put("hidden", live && !revealed.contains(q.getId()));
+                o.put("parentQuestionId", q.getParentQuestionId());
+            }
+            asked(o, marks.get(q.getId()));
+            out.add(o);
+        }
+        int n = 0;
+        for (ExpFollowUpRecommendation r : extra) {
+            n++;
+            out.add(adoptedView(iv, r, n, marks.get(r.getId())));
+        }
+        return out;
+    }
+
+    private static ObjectNode adoptedView(ExpRoomAccess.Interview iv, ExpFollowUpRecommendation r, int order, ExpQuestionAskedMark mark) {
+        ObjectNode o = Json.object();
+        o.put("id", r.getId());
+        o.put("interviewId", iv.key());
+        o.put("source", SOURCE_FOLLOW_UP);
+        o.put("category", "꼬리 질문");
+        o.put("intent", r.getRationale() == null ? "" : r.getRationale());
+        o.put("text", r.getRecommendationText());
+        o.put("orderNo", order);
+        o.put("fallback", false);
+        o.put("expected", false);
+        o.put("hidden", false);
+        o.putNull("parentQuestionId");
+        asked(o, mark);
+        return o;
+    }
+
+    private static void asked(ObjectNode o, ExpQuestionAskedMark mark) {
+        o.put("asked", mark != null);
+        if (mark == null || mark.getAskedAtSequenceNumber() == null) {
+            o.putNull("askedAtSeq");
+        } else {
+            o.put("askedAtSeq", mark.getAskedAtSequenceNumber().intValue());
+        }
+    }
+
+    /** 내 물었음 표시: 질문 ID 또는 추천 ID → 줄. */
+    private Map<String, ExpQuestionAskedMark> marks(String employeeNo, List<ExpQuestion> qs, List<ExpFollowUpRecommendation> recs) {
+        Map<String, ExpQuestionAskedMark> out = new HashMap<String, ExpQuestionAskedMark>();
+        if (employeeNo == null) {
+            return out;
+        }
+        List<String> qids = new ArrayList<String>();
+        for (ExpQuestion q : qs) {
+            qids.add(q.getId());
+        }
+        for (List<String> chunk : com.interview.common.Chunks.of(qids)) {
+            for (ExpQuestionAskedMark m : markRepository.findByEmployeeNumberAndQuestionIdIn(employeeNo, chunk)) {
+                out.put(m.getQuestionId(), m);
+            }
+        }
+        List<String> rids = new ArrayList<String>();
+        for (ExpFollowUpRecommendation r : recs) {
+            rids.add(r.getId());
+        }
+        for (List<String> chunk : com.interview.common.Chunks.of(rids)) {
+            for (ExpQuestionAskedMark m : markRepository.findByEmployeeNumberAndRecommendationIdIn(employeeNo, chunk)) {
+                out.put(m.getRecommendationId(), m);
+            }
+        }
+        return out;
+    }
+}

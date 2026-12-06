@@ -33,13 +33,13 @@ import com.interview.agentconfig.AgentConfigService;
 import com.interview.agentconfig.AuditedRow;
 import com.interview.agentconfig.QuestionPrepService;
 import com.interview.briefing.BriefingProperties;
-import com.interview.briefing.BriefingService;
-import com.interview.candidate.ApplicantType;
+import com.interview.persona.PersonaParts;
+import com.interview.agentconfig.ApplicantType;
 import com.interview.common.Times;
-import com.interview.interview.InterviewType;
+import com.interview.agentconfig.InterviewType;
 import com.interview.persona.Persona;
 import com.interview.persona.PersonaService;
-import com.interview.recruitment.Track;
+import com.interview.agentconfig.Track;
 
 /**
  * 신입 지원자의 사전 리포트와 질문을 만든다(`docs/db-v2/20261204/new-grad-generation-db.md` 2절).
@@ -541,7 +541,7 @@ class NewGradGeneration {
         } else if (set.getPersonaId() != null) {
             persona = personaService.resolver().resolve(set.getPersonaId(), false);
         }
-        request.setPersona(BriefingService.personaPart(persona));
+        request.setPersona(PersonaParts.agent(persona));
         request.setParts(QUESTIONS_ONLY);
         if (current != null && current.getContent() != null) {
             ObjectNode summary = current.getContent().deepCopy();

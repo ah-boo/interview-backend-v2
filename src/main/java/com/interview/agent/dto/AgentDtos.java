@@ -8,12 +8,9 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.candidate.ApplicantType;
-import com.interview.candidate.CandidateProfile;
-import com.interview.interview.InterviewType;
-import com.interview.recruitment.Track;
-import com.interview.report.ReportBasis;
-import com.interview.report.ReportDetail;
+import com.interview.agentconfig.ApplicantType;
+import com.interview.agentconfig.InterviewType;
+import com.interview.agentconfig.Track;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

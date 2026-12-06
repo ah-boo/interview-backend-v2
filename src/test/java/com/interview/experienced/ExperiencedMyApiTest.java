@@ -26,7 +26,7 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         final String admin = login("E1001");
         api(HttpMethod.POST, admin, ADMIN_BASE + "/applicant-sync", null).expect(200);
         JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "JOB");
-        final long interviewId = row.get("interviewId").asLong();
+        final String interviewId = row.get("interviewId").asText();
         String firstNo = row.get("interviewers").get(0).get("employeeNo").asText();
         String secondNo = row.get("interviewers").get(1).get("employeeNo").asText();
         final String first = login(firstNo);
@@ -50,22 +50,22 @@ class ExperiencedMyApiTest extends ApiTestSupport {
                 assertThat(item.get("report").isNull()).isTrue();
             }
         }
-        assertThat(find(list, "interviewId", String.valueOf(interviewId))).isNotNull();
+        assertThat(find(list, "interviewId", interviewId)).isNotNull();
         // 관리자는 면접위원이 아니라 볼 것이 없다
         assertThat(apiGet(admin, BASE + "/interviews").expect(200).json.get("items").size()).isZero();
         assertThat(apiGet(admin, BASE + "/interviews/" + interviewId).expect(404).json.get("code").asText()).isEqualTo("MY_INTERVIEW_NOT_FOUND");
         assertThat(apiGet(first, BASE + "/interviews/0").expect(404).json.get("code").asText()).isEqualTo("MY_INTERVIEW_NOT_FOUND");
         // 남의 면접: 내가 들어 있지 않은 면접을 하나 찾아 불러 본다
         for (JsonNode x : apiGet(admin, ADMIN_BASE + "/schedule").expect(200).json.get("items")) {
-            if (x.get("interviewId").isNumber() && !x.get("interviewers").toString().contains("\"" + firstNo + "\"")) {
-                apiGet(first, BASE + "/interviews/" + x.get("interviewId").asLong()).expect(404);
+            if (!x.get("interviewId").asText().isEmpty() && !x.get("interviewers").toString().contains("\"" + firstNo + "\"")) {
+                apiGet(first, BASE + "/interviews/" + x.get("interviewId").asText()).expect(404);
                 break;
             }
         }
 
         // 면접 하나
         JsonNode one = apiGet(first, BASE + "/interviews/" + interviewId).expect(200).json;
-        assertThat(one.get("interviewId").asLong()).isEqualTo(interviewId);
+        assertThat(one.get("interviewId").asText()).isEqualTo(interviewId);
         assertThat(one.get("status").asText()).isEqualTo("SCHEDULED");
         assertThat(one.get("agent").get("track").asText()).isEqualTo("EXPERIENCED");
         assertThat(one.get("brief").get("history").size()).isGreaterThan(0);
@@ -112,10 +112,13 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         assertThat(others.get("regen").isNull()).as("다른 면접위원에게는 처음 질문이 그대로").isTrue();
         assertThat(others.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
         assertThat(others.get("myMemo").asText()).isEmpty();
-        // 관리자 화면의 처음 질문과 면접 방의 질문 목록도 그대로
+        // 관리자 화면의 처음 질문은 그대로. 면접 방의 질문 목록은 면접위원마다 따로다(ExpRoomQuestions):
+        // 다시 만든 사람에게는 내 묶음이, 다른 면접위원에게는 기본 질문이 보인다
         JsonNode adminSet = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
         assertThat(adminSet.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
         assertThat(apiGet(first, "/api/v1/interviews/" + interviewId + "/questions").expect(200).text)
+                .contains("[" + persona.get("name").asText() + "]");
+        assertThat(apiGet(second, "/api/v1/interviews/" + interviewId + "/questions").expect(200).text)
                 .doesNotContain("[" + persona.get("name").asText() + "]");
         JsonNode again = api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate", "{}").expect(200).json;
         assertThat(again.get("regen").get("round").asInt()).isEqualTo(2);
@@ -134,7 +137,7 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         final String admin = login("E1001");
         api(HttpMethod.POST, admin, ADMIN_BASE + "/applicant-sync", null).expect(200);
         JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "JOB");
-        final long interviewId = row.get("interviewId").asLong();
+        final String interviewId = row.get("interviewId").asText();
         final String first = login(row.get("interviewers").get(0).get("employeeNo").asText());
         final String url = BASE + "/interviews/" + interviewId;
         await("가져올 때 접수한 질문 만들기", new Callable<Boolean>() {
@@ -174,9 +177,6 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         String pick = adminSet.get("questions").get(0).get("id").asText();
         assertThat(api(HttpMethod.POST, admin, ADMIN_BASE + "/applicants/" + NEXT + "/questions/regenerate", "{\"questionIds\":[\"" + pick + "\"]}")
                 .expect(400).json.get("code").asText()).isEqualTo("VALIDATION");
-        assertThat(api(HttpMethod.POST, admin, ADMIN_BASE + "/applicants/" + NEXT + "/questions/regenerate",
-                "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + base.get(0).get("id").asText() + "\"]}").expect(409).json.get("code").asText())
-                        .as("면접의 질문 번호가 아니라 기본 질문 묶음의 id 다").isEqualTo("QUESTION_CHANGED");
         JsonNode picked = find(api(HttpMethod.POST, admin, ADMIN_BASE + "/applicants/" + NEXT + "/questions/regenerate",
                 "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + pick + "\"]}").expect(200).json.get("interviews"), "interviewType", "JOB");
         assertThat(picked.get("round").asInt()).isEqualTo(adminSet.get("round").asInt() + 1);
@@ -193,12 +193,12 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         String admin = login("E1001");
         api(HttpMethod.POST, admin, ADMIN_BASE + "/applicant-sync", null).expect(200);
         JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + TODAY).expect(200).json.get("items"), "interviewType", "PERSONALITY");
-        long interviewId = row.get("interviewId").asLong();
+        String interviewId = row.get("interviewId").asText();
         String member = login(row.get("interviewers").get(0).get("employeeNo").asText());
         String url = BASE + "/interviews/" + interviewId;
         if ("SCHEDULED".equals(row.get("status").asText())) {
             assertThat(apiGet(member, url).expect(200).json.get("regenLocked").asBoolean()).isFalse();
-            long roomId = api(HttpMethod.POST, member, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json.get("id").asLong();
+            String roomId = api(HttpMethod.POST, member, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json.get("id").asText();
             api(HttpMethod.POST, member, "/api/v1/rooms/" + roomId + "/start", null).expect(200);
         }
         JsonNode live = apiGet(member, url).expect(200).json;
@@ -209,7 +209,7 @@ class ExperiencedMyApiTest extends ApiTestSupport {
 
         // 끝내면 목록과 상세에 리포트 작업의 상태가 붙고, 메일은 보내지 않는다
         if (!"DONE".equals(live.get("status").asText())) {
-            long roomId = api(HttpMethod.POST, member, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json.get("id").asLong();
+            String roomId = api(HttpMethod.POST, member, "/api/v1/interviews/" + interviewId + "/room", null).expect(200).json.get("id").asText();
             api(HttpMethod.POST, member, "/api/v1/rooms/" + roomId + "/end", null).expect(200);
         }
         JsonNode done = apiGet(member, url).expect(200).json;
@@ -217,7 +217,7 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         assertThat(done.get("report").get("status").asText()).isIn("PENDING", "RUNNING", "SUCCEEDED", "FAILED", "SKIPPED");
         assertThat(done.get("myMail").get("status").asText()).isEqualTo("SKIPPED");
         assertThat(done.get("myMail").get("skipReason").asText()).isEqualTo("MAIL_OFF");
-        JsonNode inList = find(apiGet(member, BASE + "/interviews").expect(200).json.get("items"), "interviewId", String.valueOf(interviewId));
+        JsonNode inList = find(apiGet(member, BASE + "/interviews").expect(200).json.get("items"), "interviewId", interviewId);
         assertThat(inList.get("report").get("status").asText()).isNotEmpty();
     }
 

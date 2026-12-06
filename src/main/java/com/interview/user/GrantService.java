@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.interview.common.ApiException;
 import com.interview.common.Chunks;
 import com.interview.common.Times;
-import com.interview.recruitment.Track;
+import com.interview.agentconfig.Track;
 
 import lombok.RequiredArgsConstructor;
 

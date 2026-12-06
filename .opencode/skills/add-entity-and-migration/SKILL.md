@@ -9,7 +9,7 @@ local 은 H2(Oracle 호환 모드)라 Oracle 에서만 나는 문제가 로컬�
 
 ## 1. 엔티티 틀
 
-기존 엔티티(`interview/Interview.java`)를 본뜬다.
+기존 엔티티(`user/UserAccount.java`)를 본뜬다. 새 구상을 따르는 표(글자 ID, `is_deleted`)는 `agentconfig/Agent.java` 를 본뜬다.
 
 ```java
 @Entity
@@ -118,5 +118,5 @@ dev/prod 는 `ddl-auto=validate` 다. 스키마가 엔티티와 다르면 앱이
 - [ ] `./gradlew generateOracleSchema` 를 돌려 `schema.sql` 을 함께 커밋한다
 - [ ] 운영 DB 가 있으면 `db/oracle/changes/` 에 ALTER 문을 넣었다
 - [ ] `docs/database.md` 의 테이블 표를 고쳤다
-- [ ] local 화면에 보여야 하면 `seed/LocalSeedRunner` 에 가짜 데이터를 더했다
+- [ ] local 화면에 보여야 하면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 사용자 · 질문 은행은 `seed/LocalSeedRunner`)에 가짜 데이터를 더했다
 - [ ] `./gradlew build` 통과

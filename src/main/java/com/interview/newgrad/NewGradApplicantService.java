@@ -28,7 +28,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.agentconfig.AuditedRow;
 import com.interview.auth.CurrentUser;
-import com.interview.candidate.ApplicantType;
+import com.interview.agentconfig.ApplicantType;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;

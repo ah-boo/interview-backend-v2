@@ -1,0 +1,147 @@
+package com.interview.newgrad;
+
+import static com.interview.newgrad.NewGradStore.s;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.common.json.Json;
+import com.interview.common.web.PageResponse;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 관리자 > 신입 > 지원자 · 질문 목록을 두 번에 나눠 읽어 만든다(GET /new-grad/…/applicants. 2026-12-06).
+ * 전에는 그 시즌의 지원자 정보 8종(기본사항 80여 칸 · 자기소개서 글 포함)과 사전 리포트의 내용을 통째로 읽어 메모리에서 세고 걸렀다
+ * (NewGradApplicantService.listBySnapshot).
+ *
+ * 1. 시즌 전체의 상태: 응답의 요약(questionSummary · applyDivisions)은 거르기 전 전체의 것이고 questionState 로도 거르므로 모든 지원자를 훑어야 한다.
+ *    그래서 지원자는 좁은 칸만 조회 매퍼로 읽고(NewGradStore.scheduleSnapshot), 질문 묶음만 읽는다(NewGradQuestions.stateContext. 사전 리포트는 읽지 않는다).
+ * 2. 화면에 보일 쪽의 지원자: 그 지원자들의 지원자 정보만 읽어 줄을 만든다(NewGradStore.snapshot(season, 접수번호들)).
+ *
+ * 질문 묶음의 상태 · 잠금 · 확인 필요를 가르는 규칙과 한 줄의 모양은 옛 구현과 같은 코드가 만든다: 옛 구현과 같은 응답이 나온다.
+ */
+@Component
+@RequiredArgsConstructor
+public class NewGradApplicantList {
+
+    private final NewGradStore store;
+    private final NewGradQuestions questions;
+
+    /**
+     * 지원자 목록. q(이름 · 접수번호), applicantType(유형 코드), applyDivision(지원부문. 같은 값만), questionState=CHECK(확인이 필요한 지원자만)로 거른다.
+     * 요약과 지원부문 목록은 거르기 전 시즌 전체의 것이다.
+     */
+    @Transactional(readOnly = true)
+    public ObjectNode list(NewGradRecruitment season, String q, String applicantType, String applyDivision, String questionState, Integer page,
+            Integer size) {
+        // 1. 시즌 전체의 상태(지원자는 좁은 칸만, 질문 묶음만)
+        NewGradStore.Snapshot states = store.scheduleSnapshot(season);
+        NewGradQuestions.Ctx ctx = questions.stateContext(states);
+        String k = q == null ? "" : q.trim().toLowerCase();
+        String type = applicantType == null ? "" : applicantType.trim();
+        String division = applyDivision == null ? "" : applyDivision.trim();
+        TreeSet<String> divisions = new TreeSet<String>();
+
+        int ok = 0;
+        int check = 0;
+        int running = 0;
+        int locked = 0;
+        Map<String, Integer> byStatus = new LinkedHashMap<String, Integer>();
+        for (String st : new String[] { "OK", "SHORT", "FALLBACK", "FAILED", "NONE", "RUNNING", "RETRY", "SKIPPED" }) {
+            byStatus.put(st, Integer.valueOf(0));
+        }
+        List<String> picked = new ArrayList<String>();
+        Map<String, List<NewGradQuestions.QSet>> setsOf = new HashMap<String, List<NewGradQuestions.QSet>>();
+        List<ObjectNode> all = states.rows(NewGradKinds.APPLICANT);
+        for (ObjectNode r : all) {
+            List<NewGradQuestions.QSet> sets = ctx.setsOf(r);
+            boolean anyLocked = false;
+            for (NewGradQuestions.QSet set : sets) {
+                byStatus.put(set.status, Integer.valueOf(byStatus.get(set.status).intValue() + 1));
+                anyLocked = anyLocked || set.locked;
+            }
+            if (anyLocked) {
+                locked++;
+            }
+            String state = NewGradQuestions.stateOf(sets);
+            if ("OK".equals(state)) {
+                ok++;
+            } else if ("CHECK".equals(state)) {
+                check++;
+            } else {
+                running++;
+            }
+            if (!s(r, "apply_division").isEmpty()) {
+                divisions.add(s(r, "apply_division"));
+            }
+            if (!type.isEmpty() && !type.equals(s(r, "applicant_type"))) {
+                continue;
+            }
+            if (!division.isEmpty() && !division.equals(s(r, "apply_division"))) {
+                continue;
+            }
+            if (!k.isEmpty() && !s(r, "name").toLowerCase().contains(k) && !s(r, "applicant_no").toLowerCase().contains(k)) {
+                continue;
+            }
+            if ("CHECK".equals(questionState) && !"CHECK".equals(state)) {
+                continue;
+            }
+            picked.add(s(r, "applicant_no"));
+            setsOf.put(s(r, "applicant_no"), sets);
+        }
+
+        // 2. 화면에 보일 쪽의 지원자만 자세히 읽는다(질문 묶음은 위에서 가른 것을 그대로 쓴다)
+        PageResponse<String> sliced = PageResponse.slice(picked, page, size);
+        ObjectNode out = Json.object();
+        ArrayNode items = out.putArray("items");
+        if (!sliced.getItems().isEmpty()) {
+            NewGradStore.Snapshot data = store.snapshot(season, sliced.getItems());
+            for (String no : sliced.getItems()) {
+                List<ObjectNode> rows = data.of(NewGradKinds.APPLICANT, no);
+                if (rows.isEmpty()) {
+                    continue;
+                }
+                ObjectNode item = NewGradApplicantService.applicantRow(data, rows.get(0));
+                ArrayNode qs = item.putArray("questions");
+                List<NewGradQuestions.QSet> sets = setsOf.get(no);
+                for (NewGradQuestions.QSet set : sets) {
+                    qs.add(set.brief());
+                }
+                item.put("questionState", NewGradQuestions.stateOf(sets));
+                items.add(item);
+            }
+        }
+        out.put("page", sliced.getPage());
+        out.put("size", sliced.getSize());
+        out.put("total", sliced.getTotal());
+        ObjectNode summary = Json.object();
+        summary.put("total", all.size());
+        summary.put("ok", ok);
+        summary.put("check", check);
+        summary.put("running", running);
+        ObjectNode by = summary.putObject("byStatus");
+        for (Map.Entry<String, Integer> e : byStatus.entrySet()) {
+            by.put(e.getKey(), e.getValue().intValue());
+        }
+        summary.put("locked", locked);
+        // 늘 null 이다. 저녁 자동 생성의 때는 GET /admin/night-batch 가 준다(briefing.BriefingNightBatch)
+        summary.putNull("lastBatchAt");
+        summary.putNull("nextBatchAt");
+        out.set("questionSummary", summary);
+        ArrayNode ds = out.putArray("applyDivisions");
+        for (String d : divisions) {
+            ds.add(d);
+        }
+        return out;
+    }
+}

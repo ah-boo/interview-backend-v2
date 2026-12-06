@@ -64,12 +64,20 @@ class NewGradStore {
     }
 
     /**
-     * 그 채용 시즌의 면접 일정을 볼 때 쓴다(2026-12-06): 지원자 줄(NewGradKinds.APPLICANT)에 일정 화면이 쓰는 칸
-     * (applicant_no · name · apply_division · job_category · major_field)만 있다. 조회 매퍼 NewGradScheduleQueryMapper 로 읽는다
+     * 그 채용 시즌의 면접 일정을 볼 때와 지원자 목록의 건수를 셀 때 쓴다(2026-12-06): 지원자 줄(NewGradKinds.APPLICANT)에 좁은 칸
+     * (applicant_no · name · applicant_type · apply_division · job_category · major_field)만 있다. 조회 매퍼 NewGradScheduleQueryMapper 로 읽는다
      * (기본사항 표의 80여 칸을 읽지 않는다). 다른 칸은 빈 값으로 보이니 일정 화면 밖에서는 쓰지 않는다.
      */
     Snapshot scheduleSnapshot(NewGradRecruitment season) {
-        return new Snapshot(season.getId(), seasons.isDefault(season), true);
+        return new Snapshot(season.getId(), seasons.isDefault(season), true, null);
+    }
+
+    /**
+     * 그 채용 시즌에서 그 지원자들의 지원자 정보만 읽는다(목록의 한 쪽처럼 몇 명만 볼 때. 2026-12-06). 다른 지원자의 줄은 없는 것으로 보인다.
+     * 면접 일정은 시즌 전체를 읽는다(면접일 · 마감을 가르는 데 쓴다. 칸이 적다).
+     */
+    Snapshot snapshot(NewGradRecruitment season, Collection<String> applicantNos) {
+        return new Snapshot(season.getId(), seasons.isDefault(season), false, new ArrayList<String>(new java.util.TreeSet<String>(applicantNos)));
     }
 
     NewGradScheduleStore schedule() {
@@ -229,13 +237,32 @@ class NewGradStore {
 
     /** 그 시즌 · 그 정보의 줄을 { 키: 값 } 으로 읽는다(접수번호, 순서 번호 순). */
     private List<ObjectNode> readRows(String recruitmentId, String kind) {
+        return readRows(recruitmentId, kind, null);
+    }
+
+    /** 그 시즌의 줄(scope 가 있으면 그 지원자들의 것만). */
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    private static List found(NewGradRowRepository repository, String recruitmentId, List<String> scope) {
+        if (scope == null) {
+            return repository.findByRecruitmentIdAndDeletedFalse(recruitmentId);
+        }
+        List all = new ArrayList();
+        for (List<String> chunk : com.interview.common.Chunks.of(scope)) {
+            all.addAll(repository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, chunk));
+        }
+        return all;
+    }
+
+    /** scope: 읽을 지원자(접수번호). null 이면 시즌 전체. */
+    @SuppressWarnings("unchecked")
+    private List<ObjectNode> readRows(String recruitmentId, String kind, List<String> scope) {
         List<ObjectNode> list = new ArrayList<ObjectNode>();
         if (NewGradKinds.APPLICANT.equals(kind)) {
             Map<String, NewGradApplicantBasic> basics = new HashMap<String, NewGradApplicantBasic>();
-            for (NewGradApplicantBasic b : basicRepository.findByRecruitmentIdAndDeletedFalse(recruitmentId)) {
+            for (NewGradApplicantBasic b : (List<NewGradApplicantBasic>) found(basicRepository, recruitmentId, scope)) {
                 basics.put(b.getApplicantNumber(), b);
             }
-            List<NewGradApplicant> applicants = new ArrayList<NewGradApplicant>(applicantRepository.findByRecruitmentIdAndDeletedFalse(recruitmentId));
+            List<NewGradApplicant> applicants = new ArrayList<NewGradApplicant>((List<NewGradApplicant>) found(applicantRepository, recruitmentId, scope));
             Collections.sort(applicants, new Comparator<NewGradApplicant>() {
                 @Override
                 public int compare(NewGradApplicant a, NewGradApplicant b) {
@@ -247,7 +274,7 @@ class NewGradStore {
             }
             return list;
         }
-        List<Object> found = new ArrayList<Object>(repositories(kind)[0].findByRecruitmentIdAndDeletedFalse(recruitmentId));
+        List<Object> found = new ArrayList<Object>(found(repositories(kind)[0], recruitmentId, scope));
         if (NewGradRowMapper.hasSequence(kind)) {
             Collections.sort(found, new Comparator<Object>() {
                 @Override
@@ -315,14 +342,18 @@ class NewGradStore {
         /** 지원자 줄을 일정 화면이 쓰는 칸만 읽는가({@link NewGradStore#scheduleSnapshot}). */
         private final boolean narrowApplicants;
 
+        /** 지원자 정보를 읽을 지원자(접수번호 순). null 이면 시즌 전체({@link NewGradStore#snapshot(NewGradRecruitment, Collection)}). */
+        private final List<String> scope;
+
         Snapshot(String recruitmentId, boolean defaultSeason) {
-            this(recruitmentId, defaultSeason, false);
+            this(recruitmentId, defaultSeason, false, null);
         }
 
-        Snapshot(String recruitmentId, boolean defaultSeason, boolean narrowApplicants) {
+        Snapshot(String recruitmentId, boolean defaultSeason, boolean narrowApplicants, List<String> scope) {
             this.recruitmentId = recruitmentId;
             this.defaultSeason = defaultSeason;
             this.narrowApplicants = narrowApplicants;
+            this.scope = scope;
         }
 
         /** 지원자 줄(일정 화면이 쓰는 칸만), 접수번호 순. */
@@ -339,6 +370,7 @@ class NewGradStore {
                 ObjectNode r = Json.object();
                 r.put("applicant_no", a.getApplicantNumber());
                 r.put("name", a.getName() == null ? "" : a.getName());
+                r.put("applicant_type", a.getApplicantType() == null ? "" : a.getApplicantType());
                 r.put("apply_division", a.getApplyDivision() == null ? "" : a.getApplyDivision());
                 r.put("job_category", a.getJobCategory() == null ? "" : a.getJobCategory());
                 r.put("major_field", a.getMajorField() == null ? "" : a.getMajorField());
@@ -360,7 +392,7 @@ class NewGradStore {
             List<ObjectNode> list = rows.get(kind);
             if (list == null && NewGradRowMapper.isApplicantKind(kind)) {
                 list = recruitmentId == null ? new ArrayList<ObjectNode>()
-                        : narrowApplicants && NewGradKinds.APPLICANT.equals(kind) ? narrowApplicantRows() : readRows(recruitmentId, kind);
+                        : narrowApplicants && NewGradKinds.APPLICANT.equals(kind) ? narrowApplicantRows() : readRows(recruitmentId, kind, scope);
                 rows.put(kind, list);
             }
             if (list == null) {

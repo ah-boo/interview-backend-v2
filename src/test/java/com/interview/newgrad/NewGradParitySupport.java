@@ -49,6 +49,14 @@ abstract class NewGradParitySupport extends ApiTestSupport {
         NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
     }
 
+    /** 불리기 전에 원본에 더 만들 것(질문 만들기 같은 것). 여기서 만든 줄도 함께 복제된다. */
+    protected void beforeMultiply(String admin) throws Exception {
+    }
+
+    protected static byte[] xlsx(String[] headers, String[][] rows) throws Exception {
+        return sheet(headers, rows);
+    }
+
     /** 시즌 둘에 조와 지원자를 만들고 불려 섞는다. */
     protected void prepareMixedSchedule() throws Exception {
         final String admin = login("E1001");
@@ -110,6 +118,7 @@ abstract class NewGradParitySupport extends ApiTestSupport {
                 "table", "applicant").expect(200);
 
         // 불리고 섞는다(사본에만: 조 코드 · 접수번호가 ~k 로 끝난다)
+        beforeMultiply(admin);
         multiplier.multiplyNewGrad(9);
         jdbc.update("UPDATE NEW_GRAD_INTERVIEWER_GROUP SET INTERVIEW_AT = NULL WHERE GROUP_CODE LIKE '%~2'");
         jdbc.update("UPDATE NEW_GRAD_INTERVIEWER_GROUP SET INTERVIEW_AT = DATEADD(DAY, -20, INTERVIEW_AT) WHERE GROUP_CODE LIKE '%~3'");

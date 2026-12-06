@@ -18,6 +18,9 @@ public interface NewGradRowRepository<T, K> extends JpaRepository<T, K> {
     /** 그 시즌의 지우지 않은 줄. 순서는 읽은 쪽이 맞춘다. */
     List<T> findByRecruitmentIdAndDeletedFalse(String recruitmentId);
 
+    /** 그 시즌의 그 지원자들의 지우지 않은 줄(목록의 한 쪽처럼 몇 명만 볼 때). 한 번에 넘기는 수는 Chunks.of 로 나눈다. */
+    List<T> findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(String recruitmentId, Collection<String> applicantNumbers);
+
     long countByRecruitmentIdAndDeletedFalse(String recruitmentId);
 
     /** 가장 늦게 넣은 줄(화면의 "지원자 파일" 카드: 누가 언제 올렸나). */

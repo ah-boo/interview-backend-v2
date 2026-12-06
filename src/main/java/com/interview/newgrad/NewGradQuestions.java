@@ -83,6 +83,11 @@ class NewGradQuestions {
 
         /** applicantNos: 읽을 지원자. null 이면 시즌 전체(목록 · 내려받기 · 한꺼번에 만들기), 있으면 그 지원자의 리포트 · 묶음만 읽는다. */
         Ctx(NewGradStore.Snapshot data, Collection<String> applicantNos) {
+            this(data, applicantNos, false);
+        }
+
+        /** statesOnly: 질문 묶음만 읽는다(사전 리포트의 내용을 읽지 않는다). reportsOf · reportContent 는 빈 것을 준다. */
+        Ctx(NewGradStore.Snapshot data, Collection<String> applicantNos, boolean statesOnly) {
             this.data = data;
             this.scope = applicantNos == null ? null : new HashSet<String>(applicantNos);
             String rid = data.recruitmentId();
@@ -94,7 +99,7 @@ class NewGradQuestions {
                 // 읽을 것이 없다
             } else if (scope == null) {
                 allSets = setRepository.findByRecruitmentIdAndCreatorKindAndDeletedFalse(rid, NewGradQuestionSet.CREATOR_DEFAULT);
-                allReports = reportRepository.findByRecruitmentIdAndDeletedFalse(rid);
+                allReports = statesOnly ? allReports : reportRepository.findByRecruitmentIdAndDeletedFalse(rid);
             } else {
                 for (List<String> chunk : Chunks.of(new ArrayList<String>(scope))) {
                     for (NewGradQuestionSet set : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(rid, chunk)) {
@@ -102,7 +107,9 @@ class NewGradQuestions {
                             allSets.add(set);
                         }
                     }
-                    allReports.addAll(reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(rid, chunk));
+                    if (!statesOnly) {
+                        allReports.addAll(reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(rid, chunk));
+                    }
                 }
             }
             List<String> currentIds = new ArrayList<String>();
@@ -410,6 +417,14 @@ class NewGradQuestions {
     /** 시즌 전체를 읽는다(목록 · 내려받기 · 한꺼번에 만들기). */
     Ctx context(NewGradStore.Snapshot data) {
         return new Ctx(data, null);
+    }
+
+    /**
+     * 시즌 전체의 질문 묶음만 읽는다(지원자 목록. 2026-12-06): 사전 리포트의 내용은 읽지 않는다.
+     * setsOf 로 얻는 묶음(상태 · 잠금 · 요약)은 {@link #context(NewGradStore.Snapshot)} 와 같다(묶음은 리포트를 보지 않는다).
+     */
+    Ctx stateContext(NewGradStore.Snapshot data) {
+        return new Ctx(data, null, true);
     }
 
     /** 그 지원자들의 것만 읽는다(지원자 한 명의 팝업 · 다시 만들기). 다른 지원자의 setsOf 는 부를 수 없다. */

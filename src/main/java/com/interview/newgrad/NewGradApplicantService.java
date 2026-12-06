@@ -59,6 +59,7 @@ public class NewGradApplicantService {
     private final NewGradProperties props;
     private final NewGradGeneration generation;
     private final NewGradRecruitmentRepository seasonRepository;
+    private final NewGradApplicantList applicantList;
 
     // ---- 파일 ----
 
@@ -328,7 +329,7 @@ public class NewGradApplicantService {
     // ---- 지원자 목록 · 팝업 ----
 
     /** 지원자 한 줄(질문 요약은 뺀 부분). */
-    private static ObjectNode applicantRow(NewGradStore.Snapshot data, ObjectNode r) {
+    static ObjectNode applicantRow(NewGradStore.Snapshot data, ObjectNode r) {
         String no = s(r, "applicant_no");
         ObjectNode o = Json.object();
         o.put("closed", data.closed(no));
@@ -359,6 +360,16 @@ public class NewGradApplicantService {
      */
     @Transactional(readOnly = true)
     public ObjectNode list(String seasonId, String q, String applicantType, String applyDivision, String questionState, Integer page,
+            Integer size) {
+        return applicantList.list(seasons.resolve(seasonId), q, applicantType, applyDivision, questionState, page, size);
+    }
+
+    /**
+     * 옛 구현: 시즌의 지원자 정보 8종과 사전 리포트를 통째로 읽어 만든다. 새 구현({@link NewGradApplicantList})과 응답을 견주려고 남겨 둔다
+     * (NewGradApplicantListParityTest. 견주기가 끝나면 지운다 — 계획 9단계).
+     */
+    @Transactional(readOnly = true)
+    public ObjectNode listBySnapshot(String seasonId, String q, String applicantType, String applyDivision, String questionState, Integer page,
             Integer size) {
         NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId));
         NewGradQuestions.Ctx ctx = questions.context(data);

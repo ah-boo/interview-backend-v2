@@ -87,6 +87,7 @@ public class AdminUserService {
 
     @Transactional
     public Object add(JsonNode body, CurrentUser current) {
+        permissions.lockAdminChanges();
         // 부서에 주기(2026-12-06): { departmentCode, role }
         if (!text(body, "departmentCode").isEmpty()) {
             return addDepartment(text(body, "departmentCode").trim(), text(body, "role"), current);
@@ -106,6 +107,7 @@ public class AdminUserService {
     /** 역할 바꾸기 = 개인 관리자 줄 주기 · 빼기. 응답에 listed(바꾼 뒤에도 목록에 나오는가)를 붙인다. */
     @Transactional
     public UserView changeRole(String employeeNo, JsonNode body, CurrentUser current) {
+        permissions.lockAdminChanges();
         String no = normalize(employeeNo);
         if (!grantService.listed(no)) {
             throw ApiException.notFound("USER_NOT_FOUND", "사용자를 찾을 수 없습니다.");
@@ -172,6 +174,7 @@ public class AdminUserService {
     /** 관리자 부서 빼기 = 그 부서 줄을 지운다. 개인으로 받은 관리자와 일정으로 받은 면접위원 권한은 그대로다. */
     @Transactional
     public void removeDepartment(String code, CurrentUser current) {
+        permissions.lockAdminChanges();
         if (!departmentAdmins.codes().contains(code)) {
             throw ApiException.notFound("DEPARTMENT_NOT_FOUND", "관리자 권한이 있는 부서가 아닙니다.");
         }
@@ -188,10 +191,12 @@ public class AdminUserService {
     /**
      * 그 뒤에도 관리자가 남는가(부서로 받은 사람도 센다). skipEmployeeNo: 그 사람의 개인 관리자 줄을 뺀다면, skipCode: 그 부서 줄을 뺀다면.
      * 개인 관리자 줄이 다른 사람에게 있거나, 남는 관리자 부서에 사내 사람 정보상 사람이 있으면 남는다.
+     * 개인 관리자도 사내 사람 정보에 있는 사람만 센다: 퇴사해 빠진 사람은 로그인하지 못한다(2026-12-06 점검 M2).
+     * 부르는 쪽은 먼저 permissions.lockAdminChanges() 로 관리자 바꾸기를 한 줄로 세운다.
      */
     private boolean anotherAdmin(String skipEmployeeNo, String skipCode) {
         for (String no : permissions.personalAdmins()) {
-            if (!no.equals(skipEmployeeNo)) {
+            if (!no.equals(skipEmployeeNo) && people.find(no).isPresent()) {
                 return true;
             }
         }

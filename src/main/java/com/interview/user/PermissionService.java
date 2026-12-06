@@ -46,6 +46,18 @@ public class PermissionService {
         ensure(Permission.INTERVIEWER, "면접위원", "맡은 면접의 사전 리포트 · 질문 · 면접 방 · 리포트를 본다", 2, now);
     }
 
+    /**
+     * 관리자 권한을 바꾸는 일(역할 바꾸기 · 관리자 추가 · 관리자 부서 빼기)을 한 줄로 세운다: 권한 줄 ADMIN 을 잠근다(SELECT … FOR UPDATE).
+     * 부르는 쪽의 트랜잭션이 끝날 때까지 다른 관리자 바꾸기는 기다린다. 그래서 "관리자가 남는가" 검사와 줄 지우기 사이에 끼어들지 못한다
+     * (관리자 둘이 서로를 동시에 내려 0명이 되던 것. 2026-12-06 점검 M2). 권한 줄은 서버가 뜰 때 넣어 둔다(PermissionInitializer).
+     */
+    @Transactional
+    public void lockAdminChanges() {
+        if (!permissionRepository.findWithLockByCode(Permission.ADMIN).isPresent()) {
+            throw new IllegalStateException("권한 줄 ADMIN 이 없습니다(서버가 뜰 때 넣는다).");
+        }
+    }
+
     /** 처음 관리자: 그 사번에 개인 관리자 줄이 없으면 넣는다(등록아이디 SYSTEM). 넣었으면 true. */
     @Transactional
     public boolean ensureInitialAdmin(String employeeNo) {

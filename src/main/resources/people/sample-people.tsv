@@ -38,3 +38,6 @@ K2015	iv2015	D310	문지환	k2015@example.com
 K2016	iv2016	D410	배수아	k2016@example.com
 K2017	iv2017	D510	남궁현	k2017@example.com
 K2018	iv2018	D610	류소민	k2018@example.com
+# 테스트 전용 사람(어느 일정에도 넣지 않는다. 로그인 · 권한 테스트가 쓴다)
+T9101	test9101	D9001	시험위원일	t9101@example.com
+T9102	test9102	D9001	시험위원이	t9102@example.com

@@ -68,7 +68,7 @@ public class AdminUserService {
         });
         List<UserView> items = new ArrayList<UserView>();
         for (UserAccount u : users) {
-            items.add(grantService.view(u, current.getId()));
+            items.add(grantService.view(u, current.getEmployeeNo()));
         }
         return items;
     }
@@ -106,7 +106,7 @@ public class AdminUserService {
         u.setRoleAt(Times.now());
         permissions.grantAdmin(person.getEmployeeNo(), current.getEmployeeNo());
         u.setRoleBy(current.getName());
-        return grantService.view(userRepository.save(u), current.getId());
+        return grantService.view(userRepository.save(u), current.getEmployeeNo());
     }
 
     @Transactional
@@ -117,7 +117,7 @@ public class AdminUserService {
         if (role == null) {
             throw ApiException.badRequest("ROLE_INVALID", "역할을 골라 주세요.");
         }
-        if (u.getId().equals(current.getId())) {
+        if (u.getEmployeeNo().equals(current.getEmployeeNo())) {
             throw ApiException.conflict("SELF_ROLE", "내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.");
         }
         // 부서로 받은 관리자 권한은 여기서 바꾸지 않는다(2026-12-06)
@@ -142,7 +142,7 @@ public class AdminUserService {
         u.setRole(role);
         u.setRoleAt(Times.now());
         u.setRoleBy(current.getName());
-        return grantService.view(u, current.getId());
+        return grantService.view(u, current.getEmployeeNo());
     }
 
     // ---- 부서에 관리자 권한 주기(API 명세 8장. 2026-12-06) ----
@@ -182,8 +182,8 @@ public class AdminUserService {
         if (!departmentAdmins.codes().contains(code)) {
             throw ApiException.notFound("DEPARTMENT_NOT_FOUND", "관리자 권한이 있는 부서가 아닙니다.");
         }
-        UserAccount me = userRepository.findById(current.getId()).orElse(null);
-        if (me != null && !permissions.isPersonalAdmin(me.getEmployeeNo()) && code.equals(departmentAdmins.codeOf(me))) {
+        String myNo = current.getEmployeeNo();
+        if (!permissions.isPersonalAdmin(myNo) && code.equals(departmentAdmins.codeOf(myNo))) {
             throw ApiException.conflict("SELF_ROLE", "내 권한은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.");
         }
         if (!anotherAdmin(null, code)) {
@@ -211,8 +211,7 @@ public class AdminUserService {
     }
 
     private String myDepartmentCode(CurrentUser current) {
-        UserAccount me = current == null ? null : userRepository.findById(current.getId()).orElse(null);
-        return me == null ? null : departmentAdmins.codeOf(me);
+        return current == null ? null : departmentAdmins.codeOf(current.getEmployeeNo());
     }
 
     /** 부서 줄: { kind, id, code, name, department, role, memberCount, roleAt, roleBy, me } */

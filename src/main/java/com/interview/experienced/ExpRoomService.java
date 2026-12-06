@@ -171,7 +171,7 @@ public class ExpRoomService {
         long ttl = securityProps.getRoomTicketTtlSeconds();
         Date now = new Date();
         String jwt = Jwts.builder()
-                .setSubject(String.valueOf(user.getId()))
+                .setSubject(user.getEmployeeNo())
                 .claim("name", user.getName())
                 .claim("roomId", room.getId())
                 .claim("audio", audio)

@@ -7,10 +7,11 @@ package com.interview.auth;
  */
 public interface TokenStore {
 
-    void save(String refreshToken, Long userId, long ttlSeconds);
+    /** employeeNo: 그 토큰의 사람(사번. 2026-12-06 숫자 사용자 id 에서 바꿈). */
+    void save(String refreshToken, String employeeNo, long ttlSeconds);
 
     /** 없거나 만료면 null. */
-    Long findUserId(String refreshToken);
+    String findEmployeeNo(String refreshToken);
 
     void remove(String refreshToken);
 }

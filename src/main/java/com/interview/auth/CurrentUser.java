@@ -4,17 +4,15 @@ import com.interview.user.UserRole;
 
 import lombok.Getter;
 
-/** access 토큰에서 꺼낸 로그인 사용자. 컨트롤러에서 @AuthenticationPrincipal CurrentUser 로 받는다. */
+/** access 토큰에서 꺼낸 로그인 사용자. 컨트롤러에서 @AuthenticationPrincipal CurrentUser 로 받는다. 사람은 사번으로 가리킨다(2026-12-06. 숫자 id 는 뺐다). */
 @Getter
 public class CurrentUser {
 
-    private final Long id;
     private final String employeeNo;
     private final String name;
     private final UserRole role;
 
-    public CurrentUser(Long id, String employeeNo, String name, UserRole role) {
-        this.id = id;
+    public CurrentUser(String employeeNo, String name, UserRole role) {
         this.employeeNo = employeeNo;
         this.name = name;
         this.role = role;

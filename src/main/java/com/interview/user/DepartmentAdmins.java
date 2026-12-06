@@ -45,7 +45,17 @@ public class DepartmentAdmins {
 
     /** 그 사람의 부서 코드(사내 USERS.DEPT_CODE. 모르면 null). */
     public String codeOf(UserAccount u) {
-        return people.find(u.getEmployeeNo()).map(PersonDirectory.Person::getDepartmentCode).orElse(null);
+        return codeOf(u.getEmployeeNo());
+    }
+
+    public String codeOf(String employeeNo) {
+        return employeeNo == null ? null : people.find(employeeNo).map(PersonDirectory.Person::getDepartmentCode).orElse(null);
+    }
+
+    /** 그 사번의 부서가 관리자 부서인가. */
+    public boolean isAdmin(String employeeNo) {
+        String code = codeOf(employeeNo);
+        return code != null && codes().contains(code);
     }
 
     /** 그 사람의 부서가 관리자 부서인가. */

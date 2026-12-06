@@ -102,11 +102,22 @@ public class GrantService {
         return new UserView(u, via != null ? UserRole.ADMIN : UserRole.INTERVIEWER, via, grantOf(u), null);
     }
 
-    /** 사용자 목록의 한 줄. me: 지금 로그인한 본인인가. */
-    public UserView view(UserAccount u, Long currentUserId) {
+    /** 사용자 목록의 한 줄. me: 지금 로그인한 본인인가(사번으로 본다). */
+    public UserView view(UserAccount u, String currentEmployeeNo) {
         String via = adminVia(u);
         return new UserView(u, via != null ? UserRole.ADMIN : UserRole.INTERVIEWER, via, grantOf(u),
-                Boolean.valueOf(u.getId().equals(currentUserId)));
+                Boolean.valueOf(u.getEmployeeNo().equals(currentEmployeeNo)));
+    }
+
+    /**
+     * 그 사번에 지금 쓸 수 있는 권한 줄(개인 관리자 · 부서 관리자 · 면접위원)이 하나도 없으면 403 GRANT_NONE.
+     * 사용자 줄이 아직 없는 사람이 로그인할 때 쓴다. app.grant.enforce-on-login=false 이면 막지 않는다.
+     */
+    public void requireAnyUsable(String employeeNo) {
+        if (!props.isEnforceOnLogin() || !permissions.usableOf(employeeNo).isEmpty() || departmentAdmins.isAdmin(employeeNo)) {
+            return;
+        }
+        throw grantNone();
     }
 
     /**
@@ -119,7 +130,11 @@ public class GrantService {
         }
         GrantDto grant = grantOf(u);
         if (grant != null && grant.getState() == GrantState.NONE) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "GRANT_NONE", "맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.");
+            throw grantNone();
         }
+    }
+
+    private static ApiException grantNone() {
+        return new ApiException(HttpStatus.FORBIDDEN, "GRANT_NONE", "맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.");
     }
 }

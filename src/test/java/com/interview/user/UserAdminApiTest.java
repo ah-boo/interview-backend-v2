@@ -75,9 +75,7 @@ class UserAdminApiTest extends ApiTestSupport {
             permissionService.revokeAdmin(employeeNo);
         }
         for (String employeeNo : createdInterviewers) {
-            UserAccount u = userRepository.findByEmployeeNo(employeeNo).get();
-            u.setActive(false);
-            userRepository.save(u);
+            userRepository.findByEmployeeNo(employeeNo).ifPresent(u -> userRepository.delete(u));
             permissionRepository.deleteAll(permissionRepository.findByEmployeeNumber(employeeNo));
         }
         // 시드의 관리자(E1001)는 처음 관리자 설정으로 개인 관리자 줄을 받는다. 테스트가 뺐으면 되돌린다
@@ -356,9 +354,12 @@ class UserAdminApiTest extends ApiTestSupport {
 
     // ---- 도우미 ----
 
-    /** 새 면접위원(맡은 면접 없음)을 만들고 사번을 돌려준다. */
+    /**
+     * 새 면접위원(맡은 면접 없음)을 만들고 사번을 돌려준다. 로그인은 사내 사람 정보에 있는 사번만 받으므로
+     * 테스트 전용 견본 사람 T9101 을 쓴다(끝나면 cleanUp 이 사용자 줄과 권한 줄을 지운다).
+     */
     private String newInterviewer(String name) {
-        String employeeNo = "GT" + (System.nanoTime() % 100000000L);
+        String employeeNo = "T9101";
         UserAccount u = new UserAccount();
         u.setEmployeeNo(employeeNo);
         u.setName(name);

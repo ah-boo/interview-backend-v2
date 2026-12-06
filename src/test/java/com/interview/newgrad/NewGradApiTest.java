@@ -301,11 +301,11 @@ class NewGradApiTest extends ApiTestSupport {
                 new String[] { "applicant_no", "name", "applicant_type", "apply_division", "job_category", "major_field" },
                 new String[][] { { "SG-0001", "조하나", "OPEN", "가상사업부", "회로설계", "전기전자" }, { "SG-0002", "조둘", "OPEN", "가상사업부", "회로설계", "전기전자" },
                         { "SG-0009", "조없음", "OPEN", "가상사업부", "회로설계", "전기전자" } })).expect(200);
-        // 일정에만 있고 사용자로는 없는 사번(SGM01)은 면접위원으로 더해진다
+        // 일정에만 있고 사용자로는 없는 사번(E1012. 사내 사람 정보에는 있다)은 면접위원으로 더해진다
         uploadSchedule(admin, "INTERVIEWER", "일정_면접위원.xlsx", sheet(
                 new String[] { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "사번", "이름", "회사명", "부서명", "녹스아이디" },
                 new String[][] { { "1", "SC2", "1", "SC2-1", "위원장", "E1002", "박준호", "가상회사", "SW개발1팀", "junho" },
-                        { "2", "SC2", "2", "SC2-2", "", "SGM01", "일정위원", "가상회사", "공정개발팀", "" },
+                        { "2", "SC2", "2", "SC2-2", "", "E1012", "서예린", "가상회사", "AI연구소", "" },
                         { "3", "SA1", "1", "SA1-1", "", "E1003", "이하린", "가상회사", "HW설계팀", "" },
                         { "4", "SC10", "1", "SC10-1", "", "E1003", "이하린", "가상회사", "HW설계팀", "" } })).expect(200);
         assertThat(uploadSchedule(admin, "ELSE", "일정.xlsx", scheduleApplicants(new String[] { "X", "X", "X1", "1", future })).expect(400).json
@@ -340,9 +340,9 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(schedule.get("unassigned").get(0).get("applicantNo").asText()).isEqualTo("SG-0009");
 
         // 일정으로 들어온 면접위원은 로그인할 수 있다(권한의 근거 = 조의 면접일)
-        String member = login("SGM01");
+        String member = login("E1012");
         JsonNode me = apiGet(member, "/api/v1/me").expect(200).json;
-        assertThat(me.toString()).contains("일정위원");
+        assertThat(me.toString()).contains("서예린");
 
         // 넣을 사람 찾기: 같은 날 다른 조에 있는 면접위원, 인사 정보의 사번, 지금 조와 순번
         JsonNode members = apiGet(admin, BASE + "/schedule/members?q=이하린&groupCode=SC2").expect(200).json.get("items");
@@ -424,7 +424,7 @@ class NewGradApiTest extends ApiTestSupport {
     @Test
     void uploadedByIsDashWhenTheUploaderHasNoName() throws Exception {
         // 올린 사람의 이름이 없으면(이름 없이 들어온 로그인) 올리기 응답의 uploadedBy 는 목록(GET)과 같이 "-"
-        com.interview.auth.CurrentUser nameless = new com.interview.auth.CurrentUser(1L, "E1001", null, com.interview.user.UserRole.ADMIN);
+        com.interview.auth.CurrentUser nameless = new com.interview.auth.CurrentUser("E1001", null, com.interview.user.UserRole.ADMIN);
         byte[] basic = sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category", "final_education" },
                 new String[][] { { "KN-0001", "이름없음", "OPEN", "회로설계", "학사" } });
         ObjectNode up = applicantService.upload(null, "applicant", null, new org.springframework.mock.web.MockMultipartFile("file", "기본사항.xlsx", XLSX, basic),

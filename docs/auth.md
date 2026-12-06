@@ -14,7 +14,7 @@
 
 | 토큰 | 모양 | 수명 | 저장 |
 | --- | --- | --- | --- |
-| access | JWT. 클레임 `sub`(사용자 id), `employeeNo`, `name`, `role`, `iat`, `exp` | 1800초 (`app.security.access-ttl-seconds`) | 서버에 저장하지 않는다 |
+| access | JWT. 클레임 `sub`(사번. 2026-12-06 사용자 id 에서 바꿈), `name`, `role`, `iat`, `exp` | 1800초 (`app.security.access-ttl-seconds`) | 서버에 저장하지 않는다 |
 | refresh | 무작위 문자열(JWT 아님) | 14일 (`app.security.refresh-ttl-seconds`) | `TokenStore` (local 메모리, dev/prod Redis) |
 
 - `POST /auth/refresh { refreshToken }` → 새 access + **새 refresh**. 쓴 refresh 토큰은 바로 폐기한다(rotation).
@@ -34,7 +34,7 @@
 
 `POST /api/v1/auth/dev-login { "employeeNo": "E1001" }` → 토큰 응답.
 
-- 사번이 `IV_USER_ACCOUNT` 에 있으면 암호 없이 통과시킨다.
+- 적은 사번(앞뒤 빈칸을 빼고 대문자로)을 암호 없이 믿는다. 들어올 수 있는지는 `AuthService.issue(사번)` 이 본다: 사내 사람 정보(`user.PersonDirectory`)에 없으면 401, 쓸 수 있는 권한 줄(개인 관리자 · 부서 관리자 · 면접위원. `permission_assignment`)이 없으면 403 `GRANT_NONE`. 권한 줄은 있는데 사용자 줄이 없는 사람(부서로 받은 관리자 등)은 사용자 줄을 더한다(사용자 표를 없앨 때 함께 없앤다).
 - `DevLoginController`, `DevLoginAuthProvider` 에 `@Profile("local")` 이 붙어 있어 **다른 프로파일에서는 빈이 만들어지지 않고 경로가 404** 다.
 - 시드 사번은 [setup.md](setup.md) 의 표를 본다.
 
@@ -54,8 +54,8 @@
 2. 방식에 맞는 의존성을 `build.gradle` 에 추가한다(Java 8 · Spring Boot 2.7 호환 버전). 사내 미러에 있는지 먼저 확인한다.
 3. `SsoLoginController.login()` 에서 SSO 로그인 화면으로 redirect 한다.
 4. 콜백 엔드포인트를 `SsoLoginController` 에 추가한다(예: `GET /api/v1/auth/sso/callback`). `/api/v1/auth/**` 는 이미 인증 없이 열려 있다. **API 명세에 없는 경로이므로 API 변경 절차를 밟는다.**
-5. `AdSsoAuthProvider.authenticate()` 에서 SSO 응답을 검증하고 사번을 꺼내 `UserAccount` 를 찾는다.
-6. `AuthService.issue(user)` 로 우리 토큰(access/refresh)을 만들어 프론트로 넘긴다. 넘기는 방법(redirect 의 fragment, 일회용 코드 교환 등)은 프론트와 정한다.
+5. `AdSsoAuthProvider.authenticate()` 에서 SSO 응답을 검증하고 사번을 꺼내 돌려준다.
+6. `AuthService.issue(사번)` 이 사람 정보 · 권한 줄을 보고(위 개발용 로그인과 같다) 우리 토큰(access/refresh)을 만들어 프론트로 넘긴다. 넘기는 방법(redirect 의 fragment, 일회용 코드 교환 등)은 프론트와 정한다.
 7. 그 뒤의 모든 API 인증은 지금과 같다(JWT). `SecurityConfig`, 필터, 컨트롤러는 고칠 필요가 없다.
 
 정해야 할 것은 [open-questions.md](open-questions.md) 에 있다(처음 로그인한 사번을 자동 등록할지, 역할·담당 직무를 어디서 받을지).

@@ -12,28 +12,38 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "app.token-store.type", havingValue = "memory", matchIfMissing = true)
 public class InMemoryTokenStore implements TokenStore {
 
-    private final Map<String, long[]> tokens = new ConcurrentHashMap<String, long[]>();
+    private final Map<String, Entry> tokens = new ConcurrentHashMap<String, Entry>();
 
-    @Override
-    public void save(String refreshToken, Long userId, long ttlSeconds) {
-        purgeExpired();
-        tokens.put(refreshToken, new long[] { userId, System.currentTimeMillis() + ttlSeconds * 1000L });
+    private static final class Entry {
+        final String employeeNo;
+        final long expiresAt;
+
+        Entry(String employeeNo, long expiresAt) {
+            this.employeeNo = employeeNo;
+            this.expiresAt = expiresAt;
+        }
     }
 
     @Override
-    public Long findUserId(String refreshToken) {
+    public void save(String refreshToken, String employeeNo, long ttlSeconds) {
+        purgeExpired();
+        tokens.put(refreshToken, new Entry(employeeNo, System.currentTimeMillis() + ttlSeconds * 1000L));
+    }
+
+    @Override
+    public String findEmployeeNo(String refreshToken) {
         if (refreshToken == null) {
             return null;
         }
-        long[] entry = tokens.get(refreshToken);
+        Entry entry = tokens.get(refreshToken);
         if (entry == null) {
             return null;
         }
-        if (entry[1] < System.currentTimeMillis()) {
+        if (entry.expiresAt < System.currentTimeMillis()) {
             tokens.remove(refreshToken);
             return null;
         }
-        return entry[0];
+        return entry.employeeNo;
     }
 
     @Override
@@ -45,9 +55,9 @@ public class InMemoryTokenStore implements TokenStore {
 
     private void purgeExpired() {
         long now = System.currentTimeMillis();
-        Iterator<Map.Entry<String, long[]>> it = tokens.entrySet().iterator();
+        Iterator<Map.Entry<String, Entry>> it = tokens.entrySet().iterator();
         while (it.hasNext()) {
-            if (it.next().getValue()[1] < now) {
+            if (it.next().getValue().expiresAt < now) {
                 it.remove();
             }
         }

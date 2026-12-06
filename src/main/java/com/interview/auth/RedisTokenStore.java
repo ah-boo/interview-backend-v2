@@ -22,17 +22,16 @@ public class RedisTokenStore implements TokenStore {
     private final StringRedisTemplate redis;
 
     @Override
-    public void save(String refreshToken, Long userId, long ttlSeconds) {
-        redis.opsForValue().set(PREFIX + refreshToken, String.valueOf(userId), ttlSeconds, TimeUnit.SECONDS);
+    public void save(String refreshToken, String employeeNo, long ttlSeconds) {
+        redis.opsForValue().set(PREFIX + refreshToken, employeeNo, ttlSeconds, TimeUnit.SECONDS);
     }
 
     @Override
-    public Long findUserId(String refreshToken) {
+    public String findEmployeeNo(String refreshToken) {
         if (refreshToken == null) {
             return null;
         }
-        String value = redis.opsForValue().get(PREFIX + refreshToken);
-        return value == null ? null : Long.valueOf(value);
+        return redis.opsForValue().get(PREFIX + refreshToken);
     }
 
     @Override

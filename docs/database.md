@@ -119,7 +119,7 @@ Flyway 같은 마이그레이션 도구는 아직 넣지 않았다([open-questio
 
 ## 4. Redis Sentinel
 
-백엔드는 Redis 를 **refresh 토큰 저장**에만 쓴다(`auth.RedisTokenStore`, 키 `iv:refresh:<토큰>`, 값 사용자 id, TTL 14일). 방의 실시간 상태는 Agent 가 따로 Redis 에 둔다.
+백엔드는 Redis 를 **refresh 토큰 저장**에만 쓴다(`auth.RedisTokenStore`, 키 `iv:refresh:<토큰>`, 값 사번(2026-12-06 사용자 id 에서 바꿈), TTL 14일). 방의 실시간 상태는 Agent 가 따로 Redis 에 둔다.
 
 `application-dev.yml` / `application-prod.yml`:
 

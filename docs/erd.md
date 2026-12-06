@@ -12,7 +12,7 @@
 
 ## 1. 한눈에
 
-2026-12-06 에 옛 공통 표(`IV_RECRUITMENT`, `IV_CANDIDATE`, `IV_INTERVIEW`, `IV_BRIEFING`, `IV_QUESTION`, `IV_ROOM`, `IV_UTTERANCE`, `IV_FOLLOW_UP`, `IV_EVALUATION`, `IV_REPORT`, `IV_AI_JOB`, `IV_MAIL_DELIVERY`, 엑셀 올리기 · 신입 · 경력 앞 판의 표 등)를 걷어냈다. 남은 `IV_` 표는 사용자(`IV_USER_ACCOUNT`)와 질문 은행(`IV_QUESTION_BANK`) 둘이다. 그 밖은 새 구상의 표다.
+2026-12-06 에 옛 공통 표(`IV_RECRUITMENT`, `IV_CANDIDATE`, `IV_INTERVIEW`, `IV_BRIEFING`, `IV_QUESTION`, `IV_ROOM`, `IV_UTTERANCE`, `IV_FOLLOW_UP`, `IV_EVALUATION`, `IV_REPORT`, `IV_AI_JOB`, `IV_MAIL_DELIVERY`, 엑셀 올리기 · 신입 · 경력 앞 판의 표 등)를 걷어냈다. 남은 `IV_` 표는 사용자(`IV_USER_ACCOUNT`) 하나다(질문 은행은 같은 날 새 구상의 `question_bank` 로 바꿨다). 그 밖은 새 구상의 표다.
 
 - 에이전트 관리(2절): `agent` 와 설정 다섯 표. 신입 · 경력의 질문 묶음이 에이전트(면접 종류)를 가리킨다.
 - 관리자 신입(3절): 채용 시즌 → 지원자 · 면접 일정 · 사전 리포트 · 질문. 신입은 면접 방이 없다.
@@ -729,5 +729,5 @@ erDiagram
 | `new_grad_question_set` | 27 | `new_grad_recruitment`, `agent`, `new_grad_applicant`, `persona`, `new_grad_pre_interview_report`, `new_grad_question_set` |
 | `new_grad_question` | 16 | `new_grad_question_set`, `new_grad_question`, `question_type` |
 | `new_grad_question_type_judgment` | 14 | `new_grad_question_set`, `question_type` |
-| `IV_QUESTION_BANK` | 8 | `agent` |
+| `question_bank` | 10 | `agent` |
 | `IV_USER_ACCOUNT` | 12 | - |

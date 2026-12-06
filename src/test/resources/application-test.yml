@@ -36,5 +36,5 @@ app:
       # 다른 테스트가 쓰는 시드 면접위원(E1002 ~ E1004)의 면접과 권한을 건드리지 않는다
       demo-interviewers: false
   mail:
-    # 테스트는 메일을 보내는 작업을 직접 부른다(ExperiencedMailTest)
+    # 테스트는 메일을 보내는 작업을 직접 부른다(ExperiencedRoomFlowTest · ExpWorkRetryTest)
     poll-enabled: false

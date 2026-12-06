@@ -26,6 +26,9 @@ class CodeApiTest extends ApiTestSupport {
     @Autowired
     private CommonCodeRepository codeRepository;
 
+    @Autowired
+    private CodeService codeService;
+
     private String admin;
 
     @BeforeEach
@@ -211,6 +214,66 @@ class CodeApiTest extends ApiTestSupport {
         assertCode(api(HttpMethod.PATCH, admin, colorCodes + "/RED", "{\"tone\":\"BLUE\"}"), 400, "CODE_TONE_NOT_ALLOWED");
         assertCode(api(HttpMethod.PATCH, admin, "/api/v1/admin/code-groups/BADGE_COLOR/codes/NAVY", "{\"tone\":\"BLUE\"}"), 400, "CODE_TONE_NOT_ALLOWED");
         apiGet(null, "/api/v1/codes").expect(401);
+    }
+
+    @Test
+    void emptyToneDeletedRowsAndSeedToneFill() throws Exception {
+        // 배지 색을 빈 글자로 보내면 점 없음(null)으로 저장한다
+        api(HttpMethod.POST, admin, GROUPS, "{\"groupCode\":\"" + GROUP + "\",\"name\":\"코드검증 그룹\"}").expect(200);
+        String codes = GROUPS + "/" + GROUP + "/codes";
+        assertThat(find(api(HttpMethod.POST, admin, codes, "{\"code\":\"CODE_TEST_E\",\"name\":\"빈 색\",\"tone\":\"\"}").expect(200).json.get("codes"),
+                "CODE_TEST_E").get("tone").isNull()).isTrue();
+        api(HttpMethod.PATCH, admin, codes + "/CODE_TEST_E", "{\"tone\":\"GREEN\"}").expect(200);
+        assertThat(find(api(HttpMethod.PATCH, admin, codes + "/CODE_TEST_E", "{\"tone\":\"  \"}").expect(200).json.get("codes"), "CODE_TEST_E")
+                .get("tone").isNull()).as("공백만 보내도 점 없음").isTrue();
+        api(HttpMethod.POST, admin, codes, "{\"code\":\"CODE_TEST_F\",\"name\":\"지울 코드\"}").expect(200);
+
+        // 지움 표시가 된 코드 · 그룹은 화면이 읽는 코드(GET /codes)에서 빠진다(화면에는 지우기가 없어 DB 에서 표시한다)
+        String user = login("E1002");
+        CommonCode f = codeRepository.findById(new CommonCodeId(GROUP, "CODE_TEST_F")).get();
+        f.remove("E1001", com.interview.common.Times.now());
+        codeRepository.save(f);
+        JsonNode group = find(apiGet(user, "/api/v1/codes").expect(200).json.get("items"), GROUP);
+        assertThat(find(group.get("codes"), "CODE_TEST_E")).isNotNull();
+        assertThat(find(group.get("codes"), "CODE_TEST_F")).as("지운 코드").isNull();
+        CodeGroup g = groupRepository.findById(GROUP).get();
+        g.remove("E1001", com.interview.common.Times.now());
+        groupRepository.save(g);
+        assertThat(find(apiGet(user, "/api/v1/codes").expect(200).json.get("items"), GROUP)).as("지운 그룹").isNull();
+
+        // 서버가 뜰 때: 아무도 고치지 않은(수정아이디 SYSTEM) 처음 값 코드의 빈 배지 색은 시드의 색으로 채운다. 사람이 고친 코드는 그대로 둔다
+        // 두 코드의 지금 값을 적어 두고 끝나면(실패해도) 되돌린다: 다른 테스트가 처음 값의 배지 색을 본다
+        CommonCodeId failedId = new CommonCodeId("QUESTION_RESULT", "FAILED");
+        CommonCodeId fallbackId = new CommonCodeId("QUESTION_RESULT", "FALLBACK");
+        CommonCode failed = codeRepository.findById(failedId).get();
+        CommonCode fallback = codeRepository.findById(fallbackId).get();
+        String failedTone = failed.getTone();
+        String failedBy = failed.getUpdatedBy();
+        String fallbackTone = fallback.getTone();
+        String fallbackBy = fallback.getUpdatedBy();
+        assertThat(failedTone).as("시드의 배지 색").isEqualTo("RED");
+        assertThat(fallbackTone).isNotNull();
+        try {
+            failed.setTone(null);
+            failed.touch(com.interview.agentconfig.AuditedRow.SYSTEM, com.interview.common.Times.now()); // 아무도 고치지 않은 줄
+            codeRepository.save(failed);
+            fallback.setTone(null);
+            fallback.touch("E1001", com.interview.common.Times.now()); // 사람이 고친 줄
+            codeRepository.save(fallback);
+            assertThat(codeService.insertDefaultsIfMissing()).isTrue();
+            assertThat(codeRepository.findById(failedId).get().getTone()).isEqualTo("RED");
+            assertThat(codeRepository.findById(fallbackId).get().getTone()).as("사람이 고친 코드").isNull();
+        } finally {
+            restore(failedId, failedTone, failedBy);
+            restore(fallbackId, fallbackTone, fallbackBy);
+        }
+    }
+
+    private void restore(CommonCodeId id, String tone, String by) {
+        CommonCode back = codeRepository.findById(id).get();
+        back.setTone(tone);
+        back.touch(by, com.interview.common.Times.now());
+        codeRepository.save(back);
     }
 
     private static JsonNode find(JsonNode items, String code) {

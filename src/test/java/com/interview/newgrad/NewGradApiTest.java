@@ -31,6 +31,10 @@ class NewGradApiTest extends ApiTestSupport {
     @Autowired
     private NewGradStore rowStore;
     @Autowired
+    private NewGradApplicantService applicantService;
+    @Autowired
+    private NewGradScheduleService scheduleService;
+    @Autowired
     private NewGradSeasons rowSeasons;
     private Map<String, List<ObjectNode>> rowsBefore;
 
@@ -415,6 +419,21 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(values(find(reset.get("items"), "groupCode", "SC2").get("applicants"), "applicantNo")).containsExactly("SG-0001", "SG-0003");
         assertThat(find(reset.get("items"), "groupCode", "SA1").get("applicants").size()).as("면접일이 지난 조는 다시 올려도 남는다").isEqualTo(1);
         assertThat(apiGet(admin, BASE + "/schedule-files").expect(200).json.get("items").get(0).get("upload").get("uploadedAt").asText()).isNotEmpty();
+    }
+
+    @Test
+    void uploadedByIsDashWhenTheUploaderHasNoName() throws Exception {
+        // 올린 사람의 이름이 없으면(이름 없이 들어온 로그인) 올리기 응답의 uploadedBy 는 목록(GET)과 같이 "-"
+        com.interview.auth.CurrentUser nameless = new com.interview.auth.CurrentUser(1L, "E1001", null, com.interview.user.UserRole.ADMIN);
+        byte[] basic = sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category", "final_education" },
+                new String[][] { { "KN-0001", "이름없음", "OPEN", "회로설계", "학사" } });
+        ObjectNode up = applicantService.upload(null, "applicant", null, new org.springframework.mock.web.MockMultipartFile("file", "기본사항.xlsx", XLSX, basic),
+                nameless);
+        assertThat(up.get("uploadedBy").asText()).isEqualTo("-");
+        String future = Times.today().plusDays(5).toString();
+        ObjectNode sched = scheduleService.upload(null, "APPLICANT", null, null, new org.springframework.mock.web.MockMultipartFile("file", "일정.xlsx", XLSX,
+                scheduleApplicants(new String[] { "KN-0001", "이름없음", "KN1", "1", future })), nameless);
+        assertThat(sched.get("uploadedBy").asText()).isEqualTo("-");
     }
 
     // ---- 도우미 ----

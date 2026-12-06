@@ -447,7 +447,7 @@ class ExperiencedApiTest extends ApiTestSupport {
 
         JsonNode reports = apiGet(admin, BASE + "/reports?size=50").expect(200).json;
         assertThat(reports.get("counts").get("ended").asInt()).isGreaterThanOrEqualTo(1);
-        // 메일 설정은 기본이 꺼져 있다. 다른 테스트(ExperiencedMailTest)가 보낸 면접이 있으면 그 수만큼만 센다
+        // 메일 설정은 기본이 꺼져 있다. 다른 테스트(ExperiencedRoomFlowTest)가 보낸 면접이 있으면 그 수만큼만 센다
         assertThat(reports.get("counts").get("mailDone").asInt()).isLessThan(reports.get("counts").get("ended").asInt());
         assertThat(reports.get("applicantCount").asInt()).isEqualTo(24);
         JsonNode row = find(reports.get("items"), "interviewId", interviewId);

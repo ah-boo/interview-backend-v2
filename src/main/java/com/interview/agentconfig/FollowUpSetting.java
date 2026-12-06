@@ -34,7 +34,7 @@ public class FollowUpSetting extends AuditedRow {
     private String prompt;
 
     /** 한 번에 추천할 꼬리 질문 수(1~3). */
-    @Column(name = "recommendation_count", nullable = false)
+    @Column(name = "recommendation_count", nullable = false, columnDefinition = "number(1)")
     private int count;
 
     /** 면접위원이 고른 페르소나를 꼬리 질문에도 따르는가. */

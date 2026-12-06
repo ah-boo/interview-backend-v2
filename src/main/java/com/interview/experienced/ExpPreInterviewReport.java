@@ -61,7 +61,7 @@ public class ExpPreInterviewReport extends AuditedRow {
     private String generationStatus = RUNNING;
 
     /** 이 한 번 만들기에 시도한 횟수. 시작할 때 1. */
-    @Column(name = "attempt_count", nullable = false, precision = 2)
+    @Column(name = "attempt_count", nullable = false, columnDefinition = "number(2)")
     private Integer attemptCount = Integer.valueOf(1);
 
     @Column(name = "last_attempted_at", nullable = false)

@@ -50,7 +50,7 @@ public class ExpPreInterviewReportAttachment extends AuditedRow implements Persi
     private String usageStatus;
 
     /** 쓴 추출 회차. 쓰지 못했으면 NULL */
-    @Column(name = "used_extraction_round", precision = 5)
+    @Column(name = "used_extraction_round", columnDefinition = "number(5)")
     private Integer usedExtractionRound;
 
     @Transient

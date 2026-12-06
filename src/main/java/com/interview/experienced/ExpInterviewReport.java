@@ -57,13 +57,13 @@ public class ExpInterviewReport extends AuditedRow implements Persistable<String
     private JsonNode content;
 
     /** 참고한 질문 수 */
-    @Column(name = "referenced_question_count", precision = 5)
+    @Column(name = "referenced_question_count", columnDefinition = "number(5)")
     private Integer referencedQuestionCount;
 
     @Column(name = "ai_model_name", length = 100)
     private String aiModelName;
 
-    @Column(name = "attempt_count", nullable = false, precision = 3)
+    @Column(name = "attempt_count", nullable = false, columnDefinition = "number(3)")
     private Integer attemptCount = Integer.valueOf(0);
 
     /** 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 비어 있다. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(experienced-db.md 2절 11번) */

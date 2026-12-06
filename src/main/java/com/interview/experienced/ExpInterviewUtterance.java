@@ -72,10 +72,10 @@ public class ExpInterviewUtterance extends AuditedRow {
     @Column(name = "refined_text", length = 1000)
     private String refinedText;
 
-    @Column(name = "start_offset_milliseconds", precision = 10)
+    @Column(name = "start_offset_milliseconds", columnDefinition = "number(10)")
     private Long startOffsetMilliseconds;
 
-    @Column(name = "end_offset_milliseconds", precision = 10)
+    @Column(name = "end_offset_milliseconds", columnDefinition = "number(10)")
     private Long endOffsetMilliseconds;
 
     /** 어느 질문에 대한 말인가 → experienced_question.question_id. 모르면 NULL */

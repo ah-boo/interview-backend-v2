@@ -66,7 +66,7 @@ public class NewGradQuestion extends AuditedRow {
     @Column(name = "copied_from_question_id", length = 20)
     private String copiedFromQuestionId;
 
-    @Column(name = "sequence_number", nullable = false, precision = 3)
+    @Column(name = "sequence_number", nullable = false, columnDefinition = "number(3)")
     private Integer sequenceNumber;
 
     @Column(name = "question_text", nullable = false, length = 1000)

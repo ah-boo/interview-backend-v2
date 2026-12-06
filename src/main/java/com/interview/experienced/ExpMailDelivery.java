@@ -48,7 +48,7 @@ public class ExpMailDelivery extends AuditedRow implements Persistable<ExpMailDe
     @Column(name = "recipient_email", length = 200)
     private String recipientEmail;
 
-    @Column(name = "attempt_count", nullable = false, precision = 3)
+    @Column(name = "attempt_count", nullable = false, columnDefinition = "number(3)")
     private Integer attemptCount = Integer.valueOf(0);
 
     /** 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 비어 있다. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(experienced-db.md 2절 11번) */

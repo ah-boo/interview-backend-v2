@@ -28,11 +28,11 @@ public class QuestionGenerationSetting extends AuditedRow {
     private String agentId;
 
     /** 지원자 한 명에게 만드는 질문의 최대 수(1~10). */
-    @Column(name = "max_question_count", nullable = false)
+    @Column(name = "max_question_count", nullable = false, columnDefinition = "number(2)")
     private int maxQuestions;
 
     /** 질문마다 붙이는 예상 꼬리 질문의 수(0~4). */
-    @Column(name = "expected_follow_up_count", nullable = false)
+    @Column(name = "expected_follow_up_count", nullable = false, columnDefinition = "number(1)")
     private int maxFollowUps;
 
     /** 공통 금지 질문(이 에이전트의 모든 질문 유형에 쓴다). */

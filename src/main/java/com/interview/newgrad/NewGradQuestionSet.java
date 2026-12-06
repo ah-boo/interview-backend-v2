@@ -100,14 +100,14 @@ public class NewGradQuestionSet extends AuditedRow {
     private String baseQuestionSetId;
 
     /** 목표 질문 수(1 ~ 10). 만들기 시작할 때 에이전트의 최대 질문 수를 옮겨 적는다. */
-    @Column(name = "target_question_count", nullable = false, precision = 2)
+    @Column(name = "target_question_count", nullable = false, columnDefinition = "number(2)")
     private Integer targetQuestionCount;
 
     /** 상태 · 결과 RUNNING · RETRY · OK · SHORT · FALLBACK · FAILED. */
     @Column(name = "generation_result", nullable = false, length = 20)
     private String generationResult = RUNNING;
 
-    @Column(name = "attempt_count", nullable = false, precision = 2)
+    @Column(name = "attempt_count", nullable = false, columnDefinition = "number(2)")
     private Integer attemptCount = Integer.valueOf(1);
 
     @Column(name = "last_attempted_at", nullable = false)

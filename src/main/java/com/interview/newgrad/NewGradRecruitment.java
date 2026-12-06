@@ -54,7 +54,7 @@ public class NewGradRecruitment extends AuditedRow {
     private String name;
 
     /** 연도(2000 ~ 2100). */
-    @Column(name = "recruitment_year", nullable = false, precision = 4)
+    @Column(name = "recruitment_year", nullable = false, columnDefinition = "number(4)")
     private Integer year;
 
     /** 반기 H1(상반기) · H2(하반기). */

@@ -51,7 +51,7 @@ public class NewGradApplicantSchedule extends AuditedRow implements Persistable<
     private String groupCode;
 
     /** 조 안의 순번(1부터). 파일의 "평가조". 조 안에서 겹치지 않는다. */
-    @Column(name = "interview_order", nullable = false, precision = 5)
+    @Column(name = "interview_order", nullable = false, columnDefinition = "number(5)")
     private Integer interviewOrder;
 
     /** 시각: 파일의 글자 "오전" · "오후" 그대로. 화면에는 내지 않고 엑셀로 돌려줄 때 쓴다. */

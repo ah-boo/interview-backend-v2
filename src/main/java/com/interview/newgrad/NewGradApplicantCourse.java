@@ -24,11 +24,11 @@ import lombok.Setter;
 public class NewGradApplicantCourse extends NewGradApplicantSeqRow {
 
     /** 학년 */
-    @Column(name = "grade_year", precision = 2)
+    @Column(name = "grade_year", columnDefinition = "number(2)")
     private Integer gradeYear;
 
     /** 수강년도 */
-    @Column(name = "course_year", precision = 4)
+    @Column(name = "course_year", columnDefinition = "number(4)")
     private Integer courseYear;
 
     /** 학기 */

@@ -111,7 +111,7 @@ create sequence question_sequence start with 1 increment by  1;
         file_size number(19,0),
         last_attempted_at timestamp,
         extraction_method varchar2(10 char),
-        extraction_round number(10,0) not null,
+        extraction_round number(5) not null,
         sequence_number number(10,0) not null,
         source_file_key varchar2(200 char) not null,
         extraction_status varchar2(20 char) not null,
@@ -294,13 +294,13 @@ create sequence question_sequence start with 1 increment by  1;
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         ai_model_name varchar2(100 char),
-        attempt_count number(10,0) not null,
+        attempt_count number(3) not null,
         content clob,
         failure_reason varchar2(1000 char),
         generated_at timestamp,
         last_attempted_at timestamp,
         next_attempt_at timestamp,
-        referenced_question_count number(10,0),
+        referenced_question_count number(5),
         report_status varchar2(20 char) not null,
         skip_reason varchar2(30 char),
         primary key (interview_id)
@@ -361,7 +361,7 @@ create sequence question_sequence start with 1 increment by  1;
         is_deleted varchar2(1 char) not null,
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
-        end_offset_milliseconds number(19,0),
+        end_offset_milliseconds number(10),
         interview_session_id varchar2(20 char) not null,
         question_id varchar2(20 char),
         raw_text varchar2(1000 char),
@@ -369,7 +369,7 @@ create sequence question_sequence start with 1 increment by  1;
         sequence_number number(10,0) not null,
         speaker varchar2(20 char) not null,
         speaker_method varchar2(20 char),
-        start_offset_milliseconds number(19,0),
+        start_offset_milliseconds number(10),
         transcript_source varchar2(10 char) not null,
         primary key (utterance_id)
     );
@@ -394,7 +394,7 @@ create sequence question_sequence start with 1 increment by  1;
         is_deleted varchar2(1 char) not null,
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
-        attempt_count number(10,0) not null,
+        attempt_count number(3) not null,
         delivery_status varchar2(20 char) not null,
         failure_reason varchar2(1000 char),
         last_attempted_at timestamp,
@@ -413,7 +413,7 @@ create sequence question_sequence start with 1 increment by  1;
         updated_by varchar2(30 char) not null,
         ai_model_name varchar2(100 char),
         applicant_number varchar2(20 char) not null,
-        attempt_count number(10,0) not null,
+        attempt_count number(2) not null,
         content clob,
         creation_cause varchar2(30 char) not null,
         is_current varchar2(1 char) not null,
@@ -435,7 +435,7 @@ create sequence question_sequence start with 1 increment by  1;
         updated_by varchar2(30 char) not null,
         file_name varchar2(255 char) not null,
         usage_status varchar2(20 char) not null,
-        used_extraction_round number(10,0),
+        used_extraction_round number(5),
         primary key (attachment_id, pre_interview_report_id)
     );
 
@@ -455,7 +455,7 @@ create sequence question_sequence start with 1 increment by  1;
         question_type_name varchar2(100 char),
         question_type_priority number(10,0),
         referenced_information varchar2(500 char),
-        sequence_number number(10,0) not null,
+        sequence_number number(3) not null,
         primary key (question_id)
     );
 
@@ -483,7 +483,7 @@ create sequence question_sequence start with 1 increment by  1;
         agent_id varchar2(20 char) not null,
         ai_model_name varchar2(100 char),
         applicant_number varchar2(20 char) not null,
-        attempt_count number(10,0) not null,
+        attempt_count number(2) not null,
         base_question_set_id varchar2(20 char),
         creation_cause varchar2(30 char) not null,
         creator_kind varchar2(20 char) not null,
@@ -497,7 +497,7 @@ create sequence question_sequence start with 1 increment by  1;
         persona_id varchar2(20 char),
         pre_interview_report_id varchar2(20 char),
         regeneration_scope varchar2(20 char) not null,
-        target_question_count number(10,0) not null,
+        target_question_count number(2) not null,
         primary key (question_set_id)
     );
 
@@ -527,7 +527,7 @@ create sequence question_sequence start with 1 increment by  1;
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         banned_question varchar2(1000 char),
-        recommendation_count number(10,0) not null,
+        recommendation_count number(1) not null,
         generation_guide clob not null,
         use_persona_tone varchar2(1 char) not null,
         primary key (agent_id)
@@ -577,7 +577,7 @@ create sequence question_sequence start with 1 increment by  1;
         name varchar2(50 char) not null,
         recruitment_category varchar2(50 char),
         recruitment_round varchar2(20 char),
-        recruitment_year number(10,0),
+        recruitment_year number(4),
         primary key (applicant_number, recruitment_id)
     );
 
@@ -740,10 +740,10 @@ create sequence question_sequence start with 1 increment by  1;
         updated_by varchar2(30 char) not null,
         course_name varchar2(100 char),
         course_type varchar2(20 char),
-        course_year number(10,0),
+        course_year number(4),
         credit number(3,1),
         grade varchar2(5 char),
-        grade_year number(10,0),
+        grade_year number(2),
         major_field varchar2(50 char),
         major_name varchar2(100 char),
         remark varchar2(200 char),
@@ -814,7 +814,7 @@ create sequence question_sequence start with 1 increment by  1;
         updated_by varchar2(30 char) not null,
         file_applicant_name varchar2(50 char),
         group_code varchar2(30 char) not null,
-        interview_order number(10,0) not null,
+        interview_order number(5) not null,
         time_slot varchar2(10 char),
         primary key (applicant_number, interview_kind_code, recruitment_id)
     );
@@ -855,7 +855,7 @@ create sequence question_sequence start with 1 increment by  1;
         updated_by varchar2(30 char) not null,
         ai_model_name varchar2(100 char),
         applicant_number varchar2(20 char) not null,
-        attempt_count number(10,0) not null,
+        attempt_count number(2) not null,
         content clob,
         creation_cause varchar2(30 char) not null,
         is_current varchar2(1 char) not null,
@@ -886,7 +886,7 @@ create sequence question_sequence start with 1 increment by  1;
         question_type_name varchar2(100 char),
         question_type_priority number(10,0),
         referenced_information varchar2(500 char),
-        sequence_number number(10,0) not null,
+        sequence_number number(3) not null,
         primary key (question_id)
     );
 
@@ -911,7 +911,7 @@ create sequence question_sequence start with 1 increment by  1;
         agent_id varchar2(20 char) not null,
         ai_model_name varchar2(100 char),
         applicant_number varchar2(20 char) not null,
-        attempt_count number(10,0) not null,
+        attempt_count number(2) not null,
         base_question_set_id varchar2(20 char),
         creation_cause varchar2(30 char) not null,
         creator_kind varchar2(20 char) not null,
@@ -928,7 +928,7 @@ create sequence question_sequence start with 1 increment by  1;
         pre_interview_report_id varchar2(20 char),
         recruitment_id varchar2(20 char) not null,
         regeneration_scope varchar2(20 char) not null,
-        target_question_count number(10,0) not null,
+        target_question_count number(2) not null,
         primary key (question_set_id)
     );
 
@@ -964,7 +964,7 @@ create sequence question_sequence start with 1 increment by  1;
         regeneration_requested_by varchar2(30 char),
         regeneration_scheduled_at timestamp,
         status varchar2(20 char) not null,
-        recruitment_year number(10,0) not null,
+        recruitment_year number(4) not null,
         primary key (recruitment_id)
     );
 
@@ -1040,8 +1040,8 @@ create sequence question_sequence start with 1 increment by  1;
         banned_question varchar2(1000 char),
         banned_question_updated_at timestamp not null,
         banned_question_updated_by varchar2(30 char) not null,
-        expected_follow_up_count number(10,0) not null,
-        max_question_count number(10,0) not null,
+        expected_follow_up_count number(1) not null,
+        max_question_count number(2) not null,
         question_setting_updated_at timestamp not null,
         question_setting_updated_by varchar2(30 char) not null,
         primary key (agent_id)

@@ -107,11 +107,13 @@ class UserAdminApiTest extends ApiTestSupport {
             }
             previousRole = role;
             previousName = u.get("name").asText();
-            // 필드: 기존 사용자 필드 + roleAt, roleBy, grant, me
-            for (String field : new String[] { "id", "employeeNo", "name", "department", "role", "jobCodes", "roleAt", "roleBy",
-                    "grant", "me" }) {
+            // 필드(2026-12-06): 사번으로 가리키고 숫자 id · 담당 직무는 없다
+            for (String field : new String[] { "kind", "employeeNo", "name", "department", "role", "adminVia", "hasGrant", "roleAt",
+                    "roleBy", "grant", "me" }) {
                 assertThat(u.has(field)).as(field).isTrue();
             }
+            assertThat(u.has("id")).isFalse();
+            assertThat(u.has("jobCodes")).isFalse();
             assertThat(u.get("grant").isNull()).as("관리자만 grant 가 null").isEqualTo("ADMIN".equals(role));
         }
 
@@ -136,9 +138,9 @@ class UserAdminApiTest extends ApiTestSupport {
         assertThat(apiGet(interviewer, USERS).expect(403).json.get("code").asText()).isEqualTo("FORBIDDEN");
         apiGet(interviewer, USERS + "/lookup?employeeNo=" + HR_ONLY_1).expect(403);
         api(HttpMethod.POST, interviewer, USERS, "{\"employeeNo\":\"" + HR_ONLY_1 + "\",\"role\":\"ADMIN\"}").expect(403);
-        api(HttpMethod.PATCH, interviewer, USERS + "/1", "{\"role\":\"ADMIN\"}").expect(403);
+        api(HttpMethod.PATCH, interviewer, USERS + "/E1001", "{\"role\":\"ADMIN\"}").expect(403);
         apiGet(null, USERS).expect(401);
-        assertThat(userRepository.findByEmployeeNo(HR_ONLY_1).isPresent()).isFalse();
+        assertThat(permissionService.isPersonalAdmin(HR_ONLY_1)).isFalse();
     }
 
     @Test
@@ -151,7 +153,8 @@ class UserAdminApiTest extends ApiTestSupport {
 
         JsonNode exists = apiGet(admin, USERS + "/lookup?employeeNo=e1002").expect(409).json;
         assertThat(exists.get("code").asText()).isEqualTo("USER_EXISTS");
-        assertThat(exists.get("message").asText()).isEqualTo("이미 등록된 사용자입니다.");
+        assertThat(exists.get("message").asText()).isEqualTo("이미 목록에 있는 면접위원입니다. 목록에서 눌러 관리자로 바꿔 주세요.");
+        assertThat(apiGet(admin, USERS + "/lookup?employeeNo=E1001").expect(409).json.get("message").asText()).isEqualTo("이미 관리자입니다.");
 
         JsonNode missing = apiGet(admin, USERS + "/lookup?employeeNo=E9999").expect(404).json;
         assertThat(missing.get("code").asText()).isEqualTo("HR_NOT_FOUND");
@@ -172,7 +175,7 @@ class UserAdminApiTest extends ApiTestSupport {
         assertThat(invalid.get("message").asText()).isEqualTo("면접위원은 면접 일정이 들어오면 저절로 추가됩니다. 여기서는 관리자만 추가합니다.");
         assertThat(api(HttpMethod.POST, admin, USERS, "{\"employeeNo\":\"" + HR_ONLY_1 + "\"}").expect(400).json.get("code").asText())
                 .isEqualTo("ROLE_INVALID");
-        assertThat(userRepository.findByEmployeeNo(HR_ONLY_1).isPresent()).isFalse();
+        assertThat(permissionService.isPersonalAdmin(HR_ONLY_1)).isFalse();
 
         JsonNode added = api(HttpMethod.POST, admin, USERS, "{\"employeeNo\":\" e1010\",\"role\":\"ADMIN\"}").expect(200).json;
         assertThat(added.get("employeeNo").asText()).isEqualTo("E1010");
@@ -183,6 +186,8 @@ class UserAdminApiTest extends ApiTestSupport {
         assertThat(added.get("roleAt").asText()).isNotEmpty();
         assertThat(added.get("grant").isNull()).isTrue();
         assertThat(added.get("me").asBoolean()).isFalse();
+        assertThat(added.get("hasGrant").asBoolean()).isFalse();
+        assertThat(added.has("id")).isFalse();
 
         // 추가한 사람은 그 사번으로 로그인해 관리자 화면을 쓴다. 관리자는 맡은 면접이 없어도 막히지 않는다
         String added1 = login(HR_ONLY_1);
@@ -193,11 +198,14 @@ class UserAdminApiTest extends ApiTestSupport {
 
     @Test
     void changeRoleChecksInOrderAndRecordsWhoChanged() throws Exception {
-        long myId = userRepository.findByEmployeeNo("E1001").get().getId();
-        long otherId = api(HttpMethod.POST, admin, USERS, "{\"employeeNo\":\"" + HR_ONLY_2 + "\",\"role\":\"ADMIN\"}").expect(200).json
-                .get("id").asLong();
+        String myId = "E1001";
+        String otherId = HR_ONLY_2;
+        // 목록에 없는 사람(권한 줄이 없다)은 찾지 못한다
+        assertThat(api(HttpMethod.PATCH, admin, USERS + "/" + otherId, "{\"role\":\"ADMIN\"}").expect(404).json.get("code").asText())
+                .isEqualTo("USER_NOT_FOUND");
+        api(HttpMethod.POST, admin, USERS, "{\"employeeNo\":\"" + HR_ONLY_2 + "\",\"role\":\"ADMIN\"}").expect(200);
 
-        assertThat(api(HttpMethod.PATCH, admin, USERS + "/999999999", "{\"role\":\"ADMIN\"}").expect(404).json.get("code").asText())
+        assertThat(api(HttpMethod.PATCH, admin, USERS + "/E9999", "{\"role\":\"ADMIN\"}").expect(404).json.get("code").asText())
                 .isEqualTo("USER_NOT_FOUND");
         JsonNode invalid = api(HttpMethod.PATCH, admin, USERS + "/" + otherId, "{\"role\":\"OWNER\"}").expect(400).json;
         assertThat(invalid.get("code").asText()).isEqualTo("ROLE_INVALID");
@@ -211,21 +219,34 @@ class UserAdminApiTest extends ApiTestSupport {
         assertThat(api(HttpMethod.PATCH, admin, USERS + "/" + myId, "{\"role\":\"OWNER\"}").expect(400).json.get("code").asText())
                 .isEqualTo("ROLE_INVALID");
 
-        // 관리자 → 면접위원: 맡은 면접이 없으니 "맡은 면접 없음"
-        JsonNode changed = api(HttpMethod.PATCH, admin, USERS + "/" + otherId, "{\"role\":\"INTERVIEWER\"}").expect(200).json;
+        // 관리자 → 면접위원 = 개인 관리자 줄을 뺀다. 맡은 면접이 없으니 목록에서 빠진다(listed false)
+        JsonNode changed = api(HttpMethod.PATCH, admin, USERS + "/" + otherId.toLowerCase(), "{\"role\":\"INTERVIEWER\"}").expect(200).json;
         assertThat(changed.get("role").asText()).isEqualTo("INTERVIEWER");
-        assertThat(changed.get("roleBy").asText()).isEqualTo(ADMIN_NAME);
+        assertThat(changed.get("listed").asBoolean()).isFalse();
+        assertThat(changed.get("roleBy").isNull()).isTrue();
         assertThat(changed.get("grant").toString()).isEqualTo("{\"sources\":[],\"state\":\"NONE\"}");
-        // 면접위원 → 관리자: 기한이 없어진다
-        JsonNode back = api(HttpMethod.PATCH, admin, USERS + "/" + otherId, "{\"role\":\"ADMIN\"}").expect(200).json;
+        assertThat(permissionService.isPersonalAdmin(otherId)).isFalse();
+        assertThat(api(HttpMethod.PATCH, admin, USERS + "/" + otherId, "{\"role\":\"ADMIN\"}").expect(404).json.get("code").asText())
+                .isEqualTo("USER_NOT_FOUND");
+        // 다시 관리자 추가: 기한이 없고, 등록한 사람이 roleBy
+        JsonNode back = api(HttpMethod.POST, admin, USERS, "{\"employeeNo\":\"" + otherId + "\",\"role\":\"ADMIN\"}").expect(200).json;
         assertThat(back.get("role").asText()).isEqualTo("ADMIN");
+        assertThat(back.get("roleBy").asText()).isEqualTo(ADMIN_NAME);
         assertThat(back.get("grant").isNull()).isTrue();
+        // 면접 일정에 든 사람(E1002)은 관리자 권한을 빼도 면접위원으로 남는다
+        JsonNode lee = api(HttpMethod.PATCH, admin, USERS + "/E1002", "{\"role\":\"ADMIN\"}").expect(200).json;
+        assertThat(lee.get("adminVia").asText()).isEqualTo("PERSON");
+        assertThat(lee.get("hasGrant").asBoolean()).isTrue();
+        JsonNode stay = api(HttpMethod.PATCH, admin, USERS + "/E1002", "{\"role\":\"INTERVIEWER\"}").expect(200).json;
+        assertThat(stay.get("listed").asBoolean()).isTrue();
+        assertThat(stay.get("grant").get("state").asText()).isIn("ACTIVE", "SOON");
+        assertThat(stay.get("roleBy").isNull()).as("면접위원 줄은 서버가 넣었다").isTrue();
     }
 
     @Test
     void lastAdminCannotBecomeInterviewer() throws Exception {
-        long otherId = api(HttpMethod.POST, admin, USERS, "{\"employeeNo\":\"" + HR_ONLY_2 + "\",\"role\":\"ADMIN\"}").expect(200).json
-                .get("id").asLong();
+        String otherId = HR_ONLY_2;
+        api(HttpMethod.POST, admin, USERS, "{\"employeeNo\":\"" + HR_ONLY_2 + "\",\"role\":\"ADMIN\"}").expect(200);
         // 하나 남은 관리자를 만든다: 시드의 관리자의 개인 관리자 줄만 지운다(이미 받은 관리자 토큰은 그대로 쓴다). 끝나면 cleanUp 이 되돌린다.
         permissionService.revokeAdmin("E1001");
         assertThat(permissionService.personalAdmins()).containsExactly(HR_ONLY_2);
@@ -441,9 +462,17 @@ class UserAdminApiTest extends ApiTestSupport {
         }
     }
 
-    /** 사용자 목록(읽을 때 권한을 다시 맞춘다)에서 본 그 사람의 grant. */
+    /**
+     * 사용자 목록(읽을 때 권한을 다시 맞춘다)에서 본 그 사람의 grant. 쓸 수 있는 권한 줄이 없는 면접위원은 목록에 나오지 않으므로
+     * 그때는 없음({ sources: [], state: NONE })으로 본다.
+     */
     private JsonNode grantOf(String employeeNo) throws Exception {
-        return find(apiGet(admin, USERS).expect(200).json.get("items"), employeeNo).get("grant");
+        for (JsonNode u : apiGet(admin, USERS).expect(200).json.get("items")) {
+            if (u.has("employeeNo") && employeeNo.equals(u.get("employeeNo").asText())) {
+                return u.get("grant");
+            }
+        }
+        return objectMapper.readTree("{\"sources\":[],\"state\":\"NONE\"}");
     }
 
     private Result devLogin(String employeeNo) throws Exception {
@@ -452,7 +481,7 @@ class UserAdminApiTest extends ApiTestSupport {
 
     private static JsonNode find(JsonNode items, String employeeNo) {
         for (JsonNode u : items) {
-            if (employeeNo.equals(u.get("employeeNo").asText())) {
+            if (u.has("employeeNo") && employeeNo.equals(u.get("employeeNo").asText())) {
                 return u;
             }
         }

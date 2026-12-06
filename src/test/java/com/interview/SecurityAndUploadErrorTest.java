@@ -50,7 +50,10 @@ class SecurityAndUploadErrorTest extends ApiTestSupport {
         JsonNode token = api(HttpMethod.POST, null, "/api/v1/auth/dev-login", "{\"employeeNo\":\"E1002\"}").expect(200).json;
         assertThat(token.get("expiresIn").asInt()).isEqualTo(1800);
         assertThat(token.get("user").get("name").asText()).isEqualTo("박준호");
-        assertThat(token.get("user").get("jobCodes").toString()).contains("SW");
+        // 사람은 사번으로 가리킨다: 숫자 id · 담당 직무는 없다(2026-12-06)
+        assertThat(token.get("user").get("employeeNo").asText()).isEqualTo("E1002");
+        assertThat(token.get("user").has("id")).isFalse();
+        assertThat(token.get("user").has("jobCodes")).isFalse();
         String refresh = token.get("refreshToken").asText();
 
         JsonNode renewed = api(HttpMethod.POST, null, "/api/v1/auth/refresh", "{\"refreshToken\":\"" + refresh + "\"}").expect(200).json;

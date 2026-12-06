@@ -86,9 +86,15 @@ public class PermissionService {
     /** 개인으로 관리자 권한을 받은 사람의 사번. */
     @Transactional(readOnly = true)
     public Set<String> personalAdmins() {
+        return holdersOf(Permission.ADMIN);
+    }
+
+    /** 그 권한의 쓸 수 있는 개인 줄이 있는 사람의 사번(부서 줄은 빼고). */
+    @Transactional(readOnly = true)
+    public Set<String> holdersOf(String permissionCode) {
         Set<String> out = new HashSet<String>();
         LocalDateTime now = Times.now();
-        for (PermissionAssignment a : repository.findByPermissionCodeAndEmployeeNumberIsNotNull(Permission.ADMIN)) {
+        for (PermissionAssignment a : repository.findByPermissionCodeAndEmployeeNumberIsNotNull(permissionCode)) {
             if (usable(a, now)) {
                 out.add(a.getEmployeeNumber());
             }

@@ -1,6 +1,6 @@
 package com.interview.auth;
 
-import com.interview.user.UserDto;
+import com.interview.user.UserView;
 
 import lombok.Getter;
 
@@ -11,9 +11,9 @@ public class TokenResponse {
     private final String accessToken;
     private final String refreshToken;
     private final long expiresIn;
-    private final UserDto user;
+    private final UserView user;
 
-    public TokenResponse(String accessToken, String refreshToken, long expiresIn, UserDto user) {
+    public TokenResponse(String accessToken, String refreshToken, long expiresIn, UserView user) {
         this.accessToken = accessToken;
         this.refreshToken = refreshToken;
         this.expiresIn = expiresIn;

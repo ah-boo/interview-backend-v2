@@ -49,10 +49,9 @@ class AdminDepartmentApiTest extends ApiTestSupport {
             // 그 부서 사람은 관리자로 로그인하고, 개인 화면에서 바꾸지 않는다
             String leeToken = login("E1003");
             apiGet(leeToken, USERS).expect(200);
-            long leeId = lee.get("id").asLong();
-            assertThat(api(HttpMethod.PATCH, admin, USERS + "/" + leeId, "{\"role\":\"INTERVIEWER\"}").expect(409).json.get("code").asText())
+            assertThat(api(HttpMethod.PATCH, admin, USERS + "/E1003", "{\"role\":\"INTERVIEWER\"}").expect(409).json.get("code").asText())
                     .isEqualTo("DEPT_ADMIN");
-            assertThat(api(HttpMethod.PATCH, admin, USERS + "/" + leeId, "{\"role\":\"ADMIN\"}").expect(409).json.get("code").asText())
+            assertThat(api(HttpMethod.PATCH, admin, USERS + "/E1003", "{\"role\":\"ADMIN\"}").expect(409).json.get("code").asText())
                     .isEqualTo("ALREADY_ADMIN");
             // 부서로만 관리자인 사람은 자기 부서를 빼지 못한다
             assertThat(api(HttpMethod.DELETE, leeToken, DEPTS + "/D3001", null).expect(409).json.get("code").asText()).isEqualTo("SELF_ROLE");

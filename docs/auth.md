@@ -34,7 +34,7 @@
 
 `POST /api/v1/auth/dev-login { "employeeNo": "E1001" }` → 토큰 응답.
 
-- 적은 사번(앞뒤 빈칸을 빼고 대문자로)을 암호 없이 믿는다. 들어올 수 있는지는 `AuthService.issue(사번)` 이 본다: 사내 사람 정보(`user.PersonDirectory`)에 없으면 401, 쓸 수 있는 권한 줄(개인 관리자 · 부서 관리자 · 면접위원. `permission_assignment`)이 없으면 403 `GRANT_NONE`. 권한 줄은 있는데 사용자 줄이 없는 사람(부서로 받은 관리자 등)은 사용자 줄을 더한다(사용자 표를 없앨 때 함께 없앤다).
+- 적은 사번(앞뒤 빈칸을 빼고 대문자로)을 암호 없이 믿는다. 들어올 수 있는지는 `AuthService.issue(사번)` 이 본다: 사내 사람 정보(`user.PersonDirectory`)에 없으면 401, 쓸 수 있는 권한 줄(개인 관리자 · 부서 관리자 · 면접위원. `permission_assignment`)이 없으면 403 `GRANT_NONE`. 응답의 `user` 는 사람 정보와 권한 줄로 만든다(사용자 표 `IV_USER_ACCOUNT` 는 읽지 않는다. 2026-12-06).
 - `DevLoginController`, `DevLoginAuthProvider` 에 `@Profile("local")` 이 붙어 있어 **다른 프로파일에서는 빈이 만들어지지 않고 경로가 404** 다.
 - 시드 사번은 [setup.md](setup.md) 의 표를 본다.
 

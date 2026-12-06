@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.interview.agentconfig.AuditedRow;
 import com.interview.agentconfig.Track;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
@@ -17,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 역할과 면접위원 권한(새 DB 구상 system-db.md 2절). 원본은 권한 표 `permission_assignment` 다({@link PermissionService}).
+ * 사람은 사번으로 가리키고, 이름 · 부서는 사내 사람 정보({@link PersonDirectory})에서 읽는다(2026-12-06).
  * <ul>
  * <li>관리자 = 개인 관리자 줄 또는 그 사람의 부서 관리자 줄({@link DepartmentAdmins}). 관리자는 면접위원 기한을 받지 않는다(grant null).</li>
  * <li>면접위원 권한 = 받은 곳(신입 · 경력 일정)마다 줄 하나. 만료일 = 그 곳의 마지막 면접일 + app.grant.days, 만료일 당일까지 쓴다.
@@ -33,18 +35,19 @@ public class GrantService {
     private final GrantProperties props;
     private final DepartmentAdmins departmentAdmins;
     private final PermissionService permissions;
+    private final PersonDirectory people;
 
     /** 관리자 권한을 받은 곳: PERSON(개인) · DEPARTMENT(부서로만) · null(관리자 아님). */
-    public String adminVia(UserAccount u) {
-        if (permissions.isPersonalAdmin(u.getEmployeeNo())) {
+    public String adminVia(String employeeNo) {
+        if (permissions.isPersonalAdmin(employeeNo)) {
             return "PERSON";
         }
-        return departmentAdmins.isAdmin(u) ? "DEPARTMENT" : null;
+        return departmentAdmins.isAdmin(employeeNo) ? "DEPARTMENT" : null;
     }
 
     /** 실제 역할: 개인이나 부서로 관리자 권한이 있으면 ADMIN, 아니면 INTERVIEWER. 토큰과 화면이 이것을 쓴다. */
-    public UserRole roleOf(UserAccount u) {
-        return adminVia(u) != null ? UserRole.ADMIN : UserRole.INTERVIEWER;
+    public UserRole roleOf(String employeeNo) {
+        return adminVia(employeeNo) != null ? UserRole.ADMIN : UserRole.INTERVIEWER;
     }
 
     /**
@@ -71,70 +74,93 @@ public class GrantService {
         permissions.syncInterviewers(found);
     }
 
-    /** 지금 쓸 수 있는 면접위원 줄로 본 권한. 관리자(부서로 받은 관리자 포함)는 null. */
-    public GrantDto grantOf(UserAccount u) {
-        if (roleOf(u) == UserRole.ADMIN) {
-            return null;
-        }
+    /** 지금 쓸 수 있는 면접위원 줄로 본 권한(역할과 상관없이). 줄이 없으면 NONE. */
+    public GrantDto interviewerGrant(String employeeNo) {
         LocalDate newGrad = null;
         LocalDate experienced = null;
-        LocalDate expiresOn = null;
-        for (PermissionAssignment a : permissions.usableOf(u.getEmployeeNo())) {
+        LocalDate newGradEnd = null;
+        LocalDate experiencedEnd = null;
+        for (PermissionAssignment a : permissions.usableOf(employeeNo)) {
             if (!Permission.INTERVIEWER.equals(a.getPermissionCode()) || a.getEndAt() == null) {
                 continue;
             }
             LocalDate last = permissions.lastInterviewOf(a.getEndAt());
+            LocalDate expires = a.getEndAt().toLocalDate().minusDays(1);
             if (PermissionAssignment.NEW_GRAD_SCHEDULE.equals(a.getGrantSource())) {
                 newGrad = GrantDto.later(newGrad, last);
+                newGradEnd = GrantDto.later(newGradEnd, expires);
             } else if (PermissionAssignment.EXPERIENCED_SCHEDULE.equals(a.getGrantSource())) {
                 experienced = GrantDto.later(experienced, last);
-            } else {
-                continue;
+                experiencedEnd = GrantDto.later(experiencedEnd, expires);
             }
-            expiresOn = GrantDto.later(expiresOn, a.getEndAt().toLocalDate().minusDays(1));
         }
-        return GrantDto.of(newGrad, experienced, expiresOn, Times.today(), props.getSoonDays());
+        return GrantDto.of(newGrad, experienced, newGradEnd, experiencedEnd, Times.today(), props.getSoonDays());
     }
 
-    /** 로그인 응답 · GET /me 의 user. */
-    public UserView view(UserAccount u) {
-        String via = adminVia(u);
-        return new UserView(u, via != null ? UserRole.ADMIN : UserRole.INTERVIEWER, via, grantOf(u), null);
+    /** 응답의 grant: 관리자(부서로 받은 관리자 포함)는 null. */
+    public GrantDto grantOf(String employeeNo) {
+        return roleOf(employeeNo) == UserRole.ADMIN ? null : interviewerGrant(employeeNo);
     }
 
-    /** 사용자 목록의 한 줄. me: 지금 로그인한 본인인가(사번으로 본다). */
-    public UserView view(UserAccount u, String currentEmployeeNo) {
-        String via = adminVia(u);
-        return new UserView(u, via != null ? UserRole.ADMIN : UserRole.INTERVIEWER, via, grantOf(u),
-                Boolean.valueOf(u.getEmployeeNo().equals(currentEmployeeNo)));
+    /** 사용자 목록에 사람으로 나오는가: 개인 관리자 줄이나 쓸 수 있는 면접위원 줄이 있다. */
+    public boolean listed(String employeeNo) {
+        return permissions.isPersonalAdmin(employeeNo) || interviewerGrant(employeeNo).getState() != GrantState.NONE;
+    }
+
+    /** 로그인 응답 · GET /me 의 user(me 없음). */
+    public UserView view(String employeeNo) {
+        return build(employeeNo, null);
+    }
+
+    /** 사용자 목록 · 추가 · 역할 바꾸기의 한 줄. me: 지금 로그인한 본인인가(사번으로 본다). */
+    public UserView view(String employeeNo, String currentEmployeeNo) {
+        return build(employeeNo, Boolean.valueOf(employeeNo.equals(currentEmployeeNo)));
+    }
+
+    private UserView build(String employeeNo, Boolean me) {
+        PersonDirectory.Person person = people.find(employeeNo).orElse(null);
+        String via = adminVia(employeeNo);
+        GrantDto interviewer = interviewerGrant(employeeNo);
+        PermissionAssignment basis = roleRow(employeeNo, via);
+        return new UserView(employeeNo, person == null ? "-" : person.getName(), person == null ? "-" : person.getDepartmentName(),
+                via != null ? UserRole.ADMIN : UserRole.INTERVIEWER, via, interviewer.getState() != GrantState.NONE,
+                basis == null ? null : Times.toOffset(basis.getCreatedAt()), basis == null ? null : byName(basis.getCreatedBy()),
+                via != null ? null : interviewer, me);
+    }
+
+    /** 지금 역할을 준 권한 줄: 개인 관리자 줄, 부서로만 관리자면 그 부서 줄, 면접위원이면 쓸 수 있는 면접위원 줄 가운데 먼저 넣은 줄. */
+    private PermissionAssignment roleRow(String employeeNo, String via) {
+        if ("DEPARTMENT".equals(via)) {
+            return departmentAdmins.rowOf(departmentAdmins.codeOf(employeeNo));
+        }
+        String code = via != null ? Permission.ADMIN : Permission.INTERVIEWER;
+        PermissionAssignment first = null;
+        for (PermissionAssignment a : permissions.usableOf(employeeNo)) {
+            if (code.equals(a.getPermissionCode()) && (first == null || a.getCreatedAt().isBefore(first.getCreatedAt()))) {
+                first = a;
+            }
+        }
+        return first;
+    }
+
+    /** 등록아이디(사번)를 이름으로. 서버가 넣은 줄(SYSTEM)은 null. */
+    private String byName(String createdBy) {
+        if (createdBy == null || AuditedRow.SYSTEM.equals(createdBy)) {
+            return null;
+        }
+        String name = people.nameOf(createdBy);
+        return name == null ? "-" : name;
     }
 
     /**
-     * 그 사번에 지금 쓸 수 있는 권한 줄(개인 관리자 · 부서 관리자 · 면접위원)이 하나도 없으면 403 GRANT_NONE.
-     * 사용자 줄이 아직 없는 사람이 로그인할 때 쓴다. app.grant.enforce-on-login=false 이면 막지 않는다.
+     * 로그인 뒤 검사: 관리자 권한(개인 · 부서)도 쓸 수 있는 면접위원 줄도 없으면 403 GRANT_NONE.
+     * 기한이 지난 줄은 지우므로 받은 적이 없는 사람과 같다. app.grant.enforce-on-login=false 이면 막지 않는다.
      */
-    public void requireAnyUsable(String employeeNo) {
-        if (!props.isEnforceOnLogin() || !permissions.usableOf(employeeNo).isEmpty() || departmentAdmins.isAdmin(employeeNo)) {
+    public void requireUsable(String employeeNo) {
+        if (!props.isEnforceOnLogin() || roleOf(employeeNo) == UserRole.ADMIN
+                || interviewerGrant(employeeNo).getState() != GrantState.NONE) {
             return;
         }
-        throw grantNone();
-    }
-
-    /**
-     * 로그인 뒤 검사: 쓸 수 있는 면접위원 줄이 없는 면접위원(403 GRANT_NONE)을 막는다. 기한이 지난 줄은 지우므로 받은 적이 없는 사람과 같다.
-     * app.grant.enforce-on-login=false 이면 막지 않는다.
-     */
-    public void requireUsable(UserAccount u) {
-        if (!props.isEnforceOnLogin()) {
-            return;
-        }
-        GrantDto grant = grantOf(u);
-        if (grant != null && grant.getState() == GrantState.NONE) {
-            throw grantNone();
-        }
-    }
-
-    private static ApiException grantNone() {
-        return new ApiException(HttpStatus.FORBIDDEN, "GRANT_NONE", "맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.");
+        throw new ApiException(HttpStatus.FORBIDDEN, "GRANT_NONE", "맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.");
     }
 }

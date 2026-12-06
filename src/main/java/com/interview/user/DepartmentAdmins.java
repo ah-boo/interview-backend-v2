@@ -44,10 +44,6 @@ public class DepartmentAdmins {
     }
 
     /** 그 사람의 부서 코드(사내 USERS.DEPT_CODE. 모르면 null). */
-    public String codeOf(UserAccount u) {
-        return codeOf(u.getEmployeeNo());
-    }
-
     public String codeOf(String employeeNo) {
         return employeeNo == null ? null : people.find(employeeNo).map(PersonDirectory.Person::getDepartmentCode).orElse(null);
     }
@@ -58,14 +54,14 @@ public class DepartmentAdmins {
         return code != null && codes().contains(code);
     }
 
-    /** 그 사람의 부서가 관리자 부서인가. */
-    public boolean isAdmin(UserAccount u, Set<String> codes) {
-        String code = codeOf(u);
-        return code != null && codes.contains(code);
-    }
-
-    public boolean isAdmin(UserAccount u) {
-        return isAdmin(u, codes());
+    /** 그 부서의 쓸 수 있는 관리자 줄(없으면 null). */
+    public PermissionAssignment rowOf(String code) {
+        for (PermissionAssignment a : rows()) {
+            if (a.getDepartmentCode().equals(code)) {
+                return a;
+            }
+        }
+        return null;
     }
 
     /** 부서에 관리자 권한을 준다(기한 없음). 권한 두 줄은 서버가 뜰 때 넣어 둔다(PermissionInitializer). */

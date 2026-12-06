@@ -7,7 +7,6 @@ import javax.crypto.SecretKey;
 
 import org.springframework.stereotype.Service;
 
-import com.interview.user.UserAccount;
 import com.interview.user.UserRole;
 
 import io.jsonwebtoken.Claims;
@@ -24,11 +23,11 @@ public class JwtTokenService {
     private final AppSecurityProperties props;
 
     /** sub = 사번(2026-12-06. 숫자 사용자 id 는 쓰지 않는다). role: 실제 역할(개인 · 부서 관리자 권한 줄로 본 것). */
-    public String createAccessToken(UserAccount user, UserRole role) {
+    public String createAccessToken(String employeeNo, String name, UserRole role) {
         Date now = new Date();
         return Jwts.builder()
-                .setSubject(user.getEmployeeNo())
-                .claim("name", user.getName())
+                .setSubject(employeeNo)
+                .claim("name", name)
                 .claim("role", role.name())
                 .setIssuedAt(now)
                 .setExpiration(new Date(now.getTime() + props.getAccessTtlSeconds() * 1000L))

@@ -22,6 +22,9 @@ public class GrantDto {
 
     private final LocalDate newGradLast;
     private final LocalDate experiencedLast;
+    /** 받은 곳별 만료일(2026-12-06). 그 곳의 줄이 없으면 null. */
+    private final LocalDate newGradExpiresOn;
+    private final LocalDate experiencedExpiresOn;
     private final LocalDate lastDate;
     private final LocalDate expiresOn;
     private final List<String> sources = new ArrayList<String>();
@@ -29,11 +32,14 @@ public class GrantDto {
     private final Integer daysLeft;
     private final GrantState state;
 
-    private GrantDto(LocalDate newGradLast, LocalDate experiencedLast, LocalDate expiresOn, Integer daysLeft, GrantState state) {
+    private GrantDto(LocalDate newGradLast, LocalDate experiencedLast, LocalDate newGradExpiresOn, LocalDate experiencedExpiresOn,
+            Integer daysLeft, GrantState state) {
         this.newGradLast = newGradLast;
         this.experiencedLast = experiencedLast;
+        this.newGradExpiresOn = newGradExpiresOn;
+        this.experiencedExpiresOn = experiencedExpiresOn;
         this.lastDate = later(newGradLast, experiencedLast);
-        this.expiresOn = expiresOn;
+        this.expiresOn = later(newGradExpiresOn, experiencedExpiresOn);
         this.daysLeft = daysLeft;
         this.state = state;
         if (newGradLast != null) {
@@ -46,20 +52,22 @@ public class GrantDto {
 
     /** 쓸 수 있는 면접위원 줄이 없다. */
     public static GrantDto none() {
-        return new GrantDto(null, null, null, null, GrantState.NONE);
+        return new GrantDto(null, null, null, null, null, GrantState.NONE);
     }
 
     /**
-     * 받은 곳별 마지막 면접일(쓸 수 있는 줄에서 센 것. 없는 쪽은 null)과 만료일, "오늘"로 상태를 계산한다.
-     * 만료일까지 남은 날이 soonDays 이하이면 SOON, 그 밖은 ACTIVE. 둘 다 null 이면 NONE.
+     * 받은 곳별 마지막 면접일과 만료일(쓸 수 있는 줄에서 센 것. 없는 쪽은 null), "오늘"로 상태를 계산한다.
+     * 만료일(두 곳 가운데 늦은 쪽)까지 남은 날이 soonDays 이하이면 SOON, 그 밖은 ACTIVE. 줄이 없으면 NONE.
      */
-    public static GrantDto of(LocalDate newGradLast, LocalDate experiencedLast, LocalDate expiresOn, LocalDate today, int soonDays) {
+    public static GrantDto of(LocalDate newGradLast, LocalDate experiencedLast, LocalDate newGradExpiresOn, LocalDate experiencedExpiresOn,
+            LocalDate today, int soonDays) {
+        LocalDate expiresOn = later(newGradExpiresOn, experiencedExpiresOn);
         if (expiresOn == null) {
             return none();
         }
         int left = (int) ChronoUnit.DAYS.between(today, expiresOn);
         GrantState state = left <= soonDays ? GrantState.SOON : GrantState.ACTIVE;
-        return new GrantDto(newGradLast, experiencedLast, expiresOn, Integer.valueOf(left), state);
+        return new GrantDto(newGradLast, experiencedLast, newGradExpiresOn, experiencedExpiresOn, Integer.valueOf(left), state);
     }
 
     static LocalDate later(LocalDate a, LocalDate b) {
@@ -76,6 +84,8 @@ public class GrantDto {
         if (state != GrantState.NONE) {
             json.put("newGradLast", text(newGradLast));
             json.put("experiencedLast", text(experiencedLast));
+            json.put("newGradExpiresOn", text(newGradExpiresOn));
+            json.put("experiencedExpiresOn", text(experiencedExpiresOn));
             json.put("lastDate", text(lastDate));
             json.put("expiresOn", text(expiresOn));
         }

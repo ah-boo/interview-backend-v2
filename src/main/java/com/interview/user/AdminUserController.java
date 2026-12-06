@@ -42,9 +42,9 @@ public class AdminUserController {
         return adminUserService.add(body, user);
     }
 
-    @PatchMapping("/{id}")
-    public UserView changeRole(@PathVariable Long id, @RequestBody(required = false) JsonNode body,
+    @PatchMapping("/{employeeNo}")
+    public UserView changeRole(@PathVariable String employeeNo, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
-        return adminUserService.changeRole(id, body, user);
+        return adminUserService.changeRole(employeeNo, body, user);
     }
 }

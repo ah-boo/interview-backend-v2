@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,12 +24,12 @@ import lombok.RequiredArgsConstructor;
 /**
  * 시스템 관리 > 사용자와 권한(관리자 전용). 검사 순서와 오류 문장은 화면의 가짜 서버와 같다.
  * 면접위원은 여기서 추가하지 않는다(면접 일정에 들어오면 생긴다). 여기서는 관리자만 추가한다.
+ * 사람은 사번으로 가리키고, 목록은 권한 줄(개인 관리자 · 면접위원)이 있는 사람이다(2026-12-06. 사용자 표를 읽지 않는다).
  */
 @Service
 @RequiredArgsConstructor
 public class AdminUserService {
 
-    private final UserAccountRepository userRepository;
     private final PersonDirectory people;
     private final PermissionService permissions;
     private final GrantService grantService;
@@ -54,26 +55,26 @@ public class AdminUserService {
         return out;
     }
 
+    /** 사람 줄: 개인 관리자 줄이나 쓸 수 있는 면접위원 줄이 있는 사람. 관리자 먼저, 그 안에서는 이름 순(한글). */
     private List<UserView> people(CurrentUser current) {
-        List<UserAccount> users = new ArrayList<UserAccount>(userRepository.findAll());
-        final Set<String> admins = departmentAdmins.codes();
-        final Set<String> personal = permissions.personalAdmins();
+        Set<String> listed = new TreeSet<String>(permissions.personalAdmins());
+        listed.addAll(permissions.holdersOf(Permission.INTERVIEWER));
+        List<UserView> items = new ArrayList<UserView>();
+        for (String no : listed) {
+            items.add(grantService.view(no, current.getEmployeeNo()));
+        }
         final Collator korean = Collator.getInstance(Locale.KOREAN);
-        Collections.sort(users, new Comparator<UserAccount>() {
+        Collections.sort(items, new Comparator<UserView>() {
             @Override
-            public int compare(UserAccount a, UserAccount b) {
-                int byRole = Integer.compare(order(a, admins, personal), order(b, admins, personal));
+            public int compare(UserView a, UserView b) {
+                int byRole = Integer.compare(a.getRole() == UserRole.ADMIN ? 0 : 1, b.getRole() == UserRole.ADMIN ? 0 : 1);
                 return byRole != 0 ? byRole : korean.compare(a.getName(), b.getName());
             }
         });
-        List<UserView> items = new ArrayList<UserView>();
-        for (UserAccount u : users) {
-            items.add(grantService.view(u, current.getEmployeeNo()));
-        }
         return items;
     }
 
-    /** 사내 사람 정보에서 찾은 한 사람 { employeeNo, name, department }. 이미 사용자이면 409, 사내 사람 정보에 없으면 404. */
+    /** 사내 사람 정보에서 찾은 한 사람 { employeeNo, name, department }. 이미 목록에 있으면 409, 사내 사람 정보에 없으면 404. */
     @Transactional(readOnly = true)
     public Map<String, Object> lookup(String employeeNo) {
         PersonDirectory.Person p = findNew(normalize(employeeNo));
@@ -98,51 +99,43 @@ public class AdminUserService {
         if (code != null && departmentAdmins.codes().contains(code)) {
             throw ApiException.conflict("ALREADY_ADMIN", "부서(" + person.getDepartmentName() + ")로 이미 관리자 권한이 있습니다.");
         }
-        UserAccount u = new UserAccount();
-        u.setEmployeeNo(person.getEmployeeNo());
-        u.setName(person.getName());
-        u.setDepartment(person.getDepartmentName());
-        u.setRole(UserRole.ADMIN);
-        u.setRoleAt(Times.now());
         permissions.grantAdmin(person.getEmployeeNo(), current.getEmployeeNo());
-        u.setRoleBy(current.getName());
-        return grantService.view(userRepository.save(u), current.getEmployeeNo());
+        return grantService.view(person.getEmployeeNo(), current.getEmployeeNo());
     }
 
+    /** 역할 바꾸기 = 개인 관리자 줄 주기 · 빼기. 응답에 listed(바꾼 뒤에도 목록에 나오는가)를 붙인다. */
     @Transactional
-    public UserView changeRole(Long id, JsonNode body, CurrentUser current) {
-        UserAccount u = userRepository.findById(id)
-                .orElseThrow(() -> ApiException.notFound("USER_NOT_FOUND", "사용자를 찾을 수 없습니다."));
+    public UserView changeRole(String employeeNo, JsonNode body, CurrentUser current) {
+        String no = normalize(employeeNo);
+        if (!grantService.listed(no)) {
+            throw ApiException.notFound("USER_NOT_FOUND", "사용자를 찾을 수 없습니다.");
+        }
         UserRole role = role(text(body, "role"));
         if (role == null) {
             throw ApiException.badRequest("ROLE_INVALID", "역할을 골라 주세요.");
         }
-        if (u.getEmployeeNo().equals(current.getEmployeeNo())) {
+        if (no.equals(current.getEmployeeNo())) {
             throw ApiException.conflict("SELF_ROLE", "내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.");
         }
         // 부서로 받은 관리자 권한은 여기서 바꾸지 않는다(2026-12-06)
-        boolean personal = permissions.isPersonalAdmin(u.getEmployeeNo());
-        boolean byDept = departmentAdmins.isAdmin(u);
+        boolean personal = permissions.isPersonalAdmin(no);
+        boolean byDept = departmentAdmins.isAdmin(no);
         if (!personal && byDept) {
-            String dept = u.getDepartment();
+            String dept = people.find(no).map(PersonDirectory.Person::getDepartmentName).orElse("-");
             if (role == UserRole.ADMIN) {
                 throw ApiException.conflict("ALREADY_ADMIN", "부서(" + dept + ")로 이미 관리자 권한이 있습니다.");
             }
             throw ApiException.conflict("DEPT_ADMIN", "부서(" + dept + ")로 받은 관리자 권한입니다. 목록에서 그 부서 줄을 빼 주세요.");
         }
-        if (personal && role != UserRole.ADMIN && !anotherAdmin(u.getEmployeeNo(), null)) {
+        if (personal && role != UserRole.ADMIN && !anotherAdmin(no, null)) {
             throw ApiException.conflict("LAST_ADMIN", "관리자가 한 명은 있어야 합니다.");
         }
-        // 역할 바꾸기 = 개인 관리자 줄을 주거나 뺀다(사용자 표의 역할은 함께 적어 둔다. 5단계에서 표와 함께 없앤다)
         if (role == UserRole.ADMIN) {
-            permissions.grantAdmin(u.getEmployeeNo(), current.getEmployeeNo());
+            permissions.grantAdmin(no, current.getEmployeeNo());
         } else {
-            permissions.revokeAdmin(u.getEmployeeNo());
+            permissions.revokeAdmin(no);
         }
-        u.setRole(role);
-        u.setRoleAt(Times.now());
-        u.setRoleBy(current.getName());
-        return grantService.view(u, current.getEmployeeNo());
+        return grantService.view(no, current.getEmployeeNo()).withListed(grantService.listed(no));
     }
 
     // ---- 부서에 관리자 권한 주기(API 명세 8장. 2026-12-06) ----
@@ -214,13 +207,12 @@ public class AdminUserService {
         return current == null ? null : departmentAdmins.codeOf(current.getEmployeeNo());
     }
 
-    /** 부서 줄: { kind, id, code, name, department, role, memberCount, roleAt, roleBy, me } */
+    /** 부서 줄: { kind, code, name, department, role, memberCount, roleAt, roleBy, me } */
     private Map<String, Object> departmentView(PermissionAssignment a, String myCode) {
         String code = a.getDepartmentCode();
         String name = people.findDepartment(code).map(PersonDirectory.Department::getName).orElse(code);
         Map<String, Object> o = new LinkedHashMap<String, Object>();
         o.put("kind", "DEPARTMENT");
-        o.put("id", "D:" + code);
         o.put("code", code);
         o.put("name", name);
         o.put("department", name);
@@ -233,16 +225,16 @@ public class AdminUserService {
         return o;
     }
 
+    /** 추가할 수 있는 사람: 목록에 이미 있으면 409(관리자 · 면접위원으로 나눠 말한다), 사내 사람 정보에 없으면 404. */
     private PersonDirectory.Person findNew(String employeeNo) {
-        if (userRepository.findByEmployeeNo(employeeNo).isPresent()) {
-            throw ApiException.conflict("USER_EXISTS", "이미 등록된 사용자입니다.");
+        if (permissions.isPersonalAdmin(employeeNo)) {
+            throw ApiException.conflict("USER_EXISTS", "이미 관리자입니다.");
+        }
+        if (grantService.listed(employeeNo)) {
+            throw ApiException.conflict("USER_EXISTS", "이미 목록에 있는 면접위원입니다. 목록에서 눌러 관리자로 바꿔 주세요.");
         }
         return people.find(employeeNo)
                 .orElseThrow(() -> ApiException.notFound("HR_NOT_FOUND", "인사 정보에서 찾을 수 없는 사번입니다."));
-    }
-
-    private int order(UserAccount u, Set<String> admins, Set<String> personal) {
-        return personal.contains(u.getEmployeeNo()) || departmentAdmins.isAdmin(u, admins) ? 0 : 1;
     }
 
     /** 사번은 앞뒤 공백을 떼고 대문자로 본다. */

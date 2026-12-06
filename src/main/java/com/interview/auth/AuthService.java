@@ -5,10 +5,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import com.interview.common.ApiException;
-import com.interview.user.UserAccount;
 import com.interview.user.GrantService;
 import com.interview.user.PersonDirectory;
-import com.interview.user.UserService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -20,7 +18,6 @@ public class AuthService {
     private final JwtTokenService jwtTokenService;
     private final TokenStore tokenStore;
     private final AppSecurityProperties props;
-    private final UserService userService;
     private final GrantService grantService;
     private final PersonDirectory people;
 
@@ -31,27 +28,20 @@ public class AuthService {
      * <li>면접 일정으로 면접위원 권한 줄을 다시 맞춘다.</li>
      * <li>쓸 수 있는 권한 줄(개인 관리자 · 부서 관리자 · 면접위원)이 없으면 403 GRANT_NONE(app.grant.enforce-on-login=false 이면 막지 않는다).</li>
      * </ol>
-     * 응답의 user 는 아직 사용자 표의 줄로 만든다(4 · 5단계에서 표와 함께 바꾼다). 권한 줄이 있는데 사용자 줄이 없는 사람(부서로 받은 관리자 등)은 줄을 더한다.
+     * 응답의 user 는 사람 정보와 권한 줄로 만든다(사용자 표는 읽지 않는다).
      */
     public TokenResponse issue(String employeeNo) {
         PersonDirectory.Person person = employeeNo == null ? null : people.find(employeeNo).orElse(null);
         if (person == null) {
             throw ApiException.unauthorized("UNAUTHORIZED", "등록되지 않은 사번입니다.");
         }
+        String no = person.getEmployeeNo();
         grantService.sync();
-        UserAccount user = userService.findByEmployeeNo(person.getEmployeeNo());
-        if (user != null && !user.isActive()) {
-            throw ApiException.unauthorized("UNAUTHORIZED", "등록되지 않은 사번입니다.");
-        }
-        if (user == null) {
-            grantService.requireAnyUsable(person.getEmployeeNo());
-            user = userService.ensureInterviewer(person.getEmployeeNo(), person.getName(), person.getDepartmentName(), "SYSTEM");
-        }
-        grantService.requireUsable(user);
+        grantService.requireUsable(no);
         String refreshToken = UUID.randomUUID().toString() + UUID.randomUUID().toString().replace("-", "");
-        tokenStore.save(refreshToken, user.getEmployeeNo(), props.getRefreshTtlSeconds());
-        return new TokenResponse(jwtTokenService.createAccessToken(user, grantService.roleOf(user)), refreshToken, props.getAccessTtlSeconds(),
-                grantService.view(user));
+        tokenStore.save(refreshToken, no, props.getRefreshTtlSeconds());
+        return new TokenResponse(jwtTokenService.createAccessToken(no, person.getName(), grantService.roleOf(no)), refreshToken,
+                props.getAccessTtlSeconds(), grantService.view(no));
     }
 
     /** refresh 토큰은 한 번 쓰면 버리고 새로 준다(rotation). */

@@ -49,6 +49,17 @@ class QuestionBankAgentTest extends ApiTestSupport {
         createdKinds.clear();
     }
 
+    /** 검색어의 % _ 는 글자 그대로 찾는다(2026-12-06 점검 L3. 전에는 q=% 가 모두를 돌려줬다). */
+    @Test
+    void searchTreatsPercentAndUnderscoreLiterally() throws Exception {
+        String seededJob = seededId("EXPERIENCED", "CAREER", "JOB");
+        String id = remember(add("{\"jobCode\":\"SW\",\"agentId\":\"" + seededJob + "\",\"text\":\"응답 시간을 50% 줄인 방법_사례\"}").expect(200).json);
+        assertThat(search("_")).as("q=_").containsExactly(id);
+        assertThat(search("%25")).as("q=%").containsExactly(id);
+        assertThat(search("50%25%20")).as("q=50% ").containsExactly(id);
+        assertThat(QuestionBankService.likeLiteral("a%b_c\\d")).isEqualTo("a\\%b\\_c\\\\d");
+    }
+
     @Test
     void addKeepsAgentFieldAndWhoAddedIt() throws Exception {
         String seededJob = seededId("EXPERIENCED", "CAREER", "JOB");
@@ -231,6 +242,13 @@ class QuestionBankAgentTest extends ApiTestSupport {
         result.expect(status);
         assertThat(result.json.get("code").asText()).isEqualTo(code);
         assertThat(result.json.get("message").asText()).isEqualTo(message);
+    }
+
+    /** 검색. encodedQ 는 이미 인코딩한 글이다(주소를 그대로 보낸다: MockMvc 의 주소 틀은 %를 한 번 더 인코딩한다). */
+    private List<String> search(String encodedQ) throws Exception {
+        String body = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(java.net.URI.create(BANK + "?q=" + encodedQ))
+                .header("Authorization", "Bearer " + admin)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        return ids(objectMapper.readTree(body));
     }
 
     private static List<String> ids(JsonNode list) {

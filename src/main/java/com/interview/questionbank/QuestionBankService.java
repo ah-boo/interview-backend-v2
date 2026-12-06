@@ -67,7 +67,8 @@ public class QuestionBankService {
                 predicates.add(cb.equal(root.get("agentId"), agentId.trim()));
             }
             if (!isBlank(q)) {
-                predicates.add(cb.like(root.<String>get("questionText"), "%" + q.trim() + "%"));
+                // 검색어의 % _ 는 글자 그대로 찾는다(2026-12-06 점검 L3. 전에는 q=% 가 모두를 돌려줬다)
+                predicates.add(cb.like(root.<String>get("questionText"), "%" + likeLiteral(q.trim()) + "%", LIKE_ESCAPE));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
@@ -146,6 +147,21 @@ public class QuestionBankService {
         }
         LocalDateTime now = Times.now();
         entry.remove(who, now);
+    }
+
+    /** LIKE 의 이스케이프 글자. */
+    static final char LIKE_ESCAPE = '\\';
+
+    /** LIKE 에서 글자 그대로 찾도록 \ % _ 앞에 이스케이프 글자를 붙인다. */
+    static String likeLiteral(String text) {
+        StringBuilder out = new StringBuilder(text.length() + 4);
+        for (char c : text.toCharArray()) {
+            if (c == LIKE_ESCAPE || c == '%' || c == '_') {
+                out.append(LIKE_ESCAPE);
+            }
+            out.append(c);
+        }
+        return out.toString();
     }
 
     private static boolean isBlank(String s) {

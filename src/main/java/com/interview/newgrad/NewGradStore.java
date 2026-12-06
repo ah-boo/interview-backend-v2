@@ -391,7 +391,7 @@ class NewGradStore {
 
         /**
          * 면접위원 일정의 줄을 올리는 양식의 키로: interview_kind, group_code, member_no, employee_no, name, company, department, knox_id.
-         * 이름 · 부서는 사용자 표에서 읽는다(없는 사번은 이름 "-"). 평가위원번호는 조 안에서 사번 순으로 매긴다(파일의 번호는 저장하지 않는다).
+         * 이름 · 부서는 사내 사람 정보(user.PersonDirectory)에서 읽는다(없는 사번은 이름 "-"). 평가위원번호는 조 안에서 사번 순으로 매긴다(파일의 번호는 저장하지 않는다).
          * 순서: 면접 종류 → 조 코드 → 사번.
          */
         private List<ObjectNode> memberRows() {

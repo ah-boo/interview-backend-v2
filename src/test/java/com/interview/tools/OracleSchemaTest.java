@@ -23,31 +23,14 @@ import org.hibernate.mapping.Table;
 import org.hibernate.mapping.UniqueKey;
 import org.junit.jupiter.api.Test;
 
-/** Oracle 로 옮길 때 깨지는 것(이름 길이, 예약어, 접두사)과 schema.sql 의 최신 여부를 검사한다. */
+/** Oracle 로 옮길 때 깨지는 것(이름 길이, 예약어, 옛 접두사 IV_)과 schema.sql 의 최신 여부를 검사한다. */
 class OracleSchemaTest {
 
-    private static final int MAX_IDENTIFIER = 30;
-
     /**
-     * 새 DB 설계(`docs/db-v2/`)로 옮긴 표. 이 표와 그 칸 · 제약 · 시퀀스는 새 설계의 이름 규칙을 따른다:
-     * IV_ 접두사 없음, 이름 128자까지(Oracle 12.2 부터). 표를 옮길 때마다 여기에 더한다. 모두 옮기면 위 규칙을 새 규칙으로 바꾼다.
+     * 이름의 최대 길이(Oracle 12.2 부터 128자). 모든 표가 새 DB 설계(`docs/db-v2/`)의 이름 규칙을 따른다: IV_ 접두사 없음.
+     * 2026-12-06 에 마지막 IV_ 표를 걷어내 옛 규칙(IV_ 로 시작, 30자)과 새 설계 표 목록을 없앴다.
      */
-    private static final Set<String> NEW_DESIGN_TABLES = new HashSet<String>(Arrays.asList("PERSONA", "COMMON_CODE_GROUP", "COMMON_CODE",
-            "AGENT", "QUESTION_GENERATION_SETTING", "QUESTION_TYPE", "FOLLOW_UP_SETTING", "REPORT_SETTING", "REPORT_ITEM",
-            "NEW_GRAD_RECRUITMENT", "NEW_GRAD_APPLICANT", "NEW_GRAD_APPLICANT_BASIC", "NEW_GRAD_APPLICANT_EDUCATION",
-            "NEW_GRAD_APPLICANT_COURSE", "NEW_GRAD_APPLICANT_CERTIFICATE", "NEW_GRAD_APPLICANT_AWARD", "NEW_GRAD_APPLICANT_ACTIVITY",
-            "NEW_GRAD_APPLICANT_CAREER", "NEW_GRAD_APPLICANT_ESSAY", "NEW_GRAD_INTERVIEWER_GROUP", "NEW_GRAD_APPLICANT_SCHEDULE",
-            "NEW_GRAD_INTERVIEWER_SCHEDULE", "NEW_GRAD_PRE_INTERVIEW_REPORT", "NEW_GRAD_QUESTION_SET", "NEW_GRAD_QUESTION",
-            "NEW_GRAD_QUESTION_TYPE_JUDGMENT", "EXPERIENCED_APPLICANT", "EXPERIENCED_APPLICANT_EDUCATION",
-            "EXPERIENCED_APPLICANT_WORK_CAREER", "EXPERIENCED_APPLICANT_RESEARCH_CAREER", "EXPERIENCED_APPLICANT_LANGUAGE_CERTIFICATE",
-            "EXPERIENCED_APPLICANT_ACTIVITY", "EXPERIENCED_APPLICANT_MOTIVATION", "EXPERIENCED_APPLICANT_IMPORT",
-            "EXPERIENCED_APPLICANT_IMPORT_RESULT", "EXPERIENCED_APPLICANT_ATTACHMENT", "EXPERIENCED_INTERVIEW_SCHEDULE",
-            "EXPERIENCED_INTERVIEW_SCHEDULE_INTERVIEWER", "EXPERIENCED_PRE_INTERVIEW_REPORT",
-            "EXPERIENCED_PRE_INTERVIEW_REPORT_ATTACHMENT", "EXPERIENCED_QUESTION_SET", "EXPERIENCED_QUESTION", "EXPERIENCED_QUESTION_TYPE_JUDGMENT", "EXPERIENCED_INTERVIEW_SESSION", "EXPERIENCED_INTERVIEW_UTTERANCE",
-            "EXPERIENCED_FOLLOW_UP_RECOMMENDATION", "EXPERIENCED_FOLLOW_UP_ADOPTION", "EXPERIENCED_QUESTION_ASKED_MARK",
-            "EXPERIENCED_INTERVIEWER_MEMO", "EXPERIENCED_INTERVIEW_EVALUATION", "EXPERIENCED_INTERVIEW_REPORT", "EXPERIENCED_MAIL_DELIVERY",
-            "NEW_GRAD_QUESTION_ASKED_MARK", "PERMISSION", "PERMISSION_ASSIGNMENT", "QUESTION_BANK"));
-    private static final int NEW_DESIGN_MAX_IDENTIFIER = 128;
+    private static final int MAX_IDENTIFIER = 128;
 
     /** 컬럼·테이블 이름으로 쓰면 안 되는 Oracle 예약어(와 문제를 일으키는 키워드). */
     private static final Set<String> RESERVED = new HashSet<String>(Arrays.asList("ACCESS", "ADD", "ALL", "ALTER", "AND",
@@ -72,9 +55,9 @@ class OracleSchemaTest {
             for (Table table : metadata.collectTableMappings()) {
                 tableCount++;
                 String tableName = table.getName().toUpperCase();
-                int max = NEW_DESIGN_TABLES.contains(tableName) ? NEW_DESIGN_MAX_IDENTIFIER : MAX_IDENTIFIER;
-                if (max == MAX_IDENTIFIER && !tableName.startsWith("IV_")) {
-                    problems.add("테이블 접두사 IV_ 없음: " + tableName);
+                int max = MAX_IDENTIFIER;
+                if (tableName.startsWith("IV_")) {
+                    problems.add("옛 접두사 IV_ 를 쓴 테이블(새 설계는 접두사가 없다): " + tableName);
                 }
                 check(problems, "테이블", tableName, max);
                 Iterator<Column> columns = table.getColumnIterator();
@@ -98,9 +81,7 @@ class OracleSchemaTest {
             for (Namespace namespace : metadata.getDatabase().getNamespaces()) {
                 for (Sequence sequence : namespace.getSequences()) {
                     String name = sequence.getName().getSequenceName().getText().toUpperCase();
-                    boolean newDesign = name.endsWith("_SEQUENCE")
-                            && NEW_DESIGN_TABLES.contains(name.substring(0, name.length() - "_SEQUENCE".length()));
-                    check(problems, "시퀀스", name, newDesign ? NEW_DESIGN_MAX_IDENTIFIER : MAX_IDENTIFIER);
+                    check(problems, "시퀀스", name, MAX_IDENTIFIER);
                 }
             }
             assertThat(tableCount).isGreaterThan(15);

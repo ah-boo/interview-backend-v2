@@ -9,45 +9,45 @@ local 은 H2(Oracle 호환 모드)라 Oracle 에서만 나는 문제가 로컬�
 
 ## 1. 엔티티 틀
 
-새 구상을 따르는 표(글자 ID, `is_deleted`)는 `agentconfig/Agent.java` 를 본뜬다. 아래 틀은 숫자 PK 를 쓰는 옛 `IV_` 표의 모양이다(2026-12-06 에 마지막 `IV_` 표를 걷어내 본뜰 엔티티가 남아 있지 않다).
+모든 표가 새 DB 설계(글자 ID, `is_deleted`, 등록 · 수정 네 칸)를 따른다. 실제 예는 `agentconfig/Agent.java`, `user/PermissionAssignment.java` 다(2026-12-06 에 마지막 `IV_` 표를 걷어냈다).
 
 ```java
 @Entity
-@Table(name = "IV_SOMETHING",
-        uniqueConstraints = @UniqueConstraint(name = "UK_IV_SOMETHING_X", columnNames = { "A_ID", "B_NO" }),
-        indexes = @Index(name = "IX_IV_SOMETHING_A", columnList = "A_ID"))
+@Table(name = "something",
+        uniqueConstraints = @UniqueConstraint(name = "something_target_unique", columnNames = { "agent_id", "item_name" }),
+        indexes = @Index(name = "something_agent_id_index", columnList = "agent_id"))
 @Getter
 @Setter
 @NoArgsConstructor
-public class Something {
+public class Something extends AuditedRow {         // is_deleted 와 등록 · 수정 네 칸(stamp · touch 로 채운다)
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "ivSomethingSeq")
-    @SequenceGenerator(name = "ivSomethingSeq", sequenceName = "IV_SOMETHING_SEQ", allocationSize = 1)
-    @Column(name = "ID")
-    private Long id;
+    @GeneratedValue(generator = "somethingId")
+    @GenericGenerator(name = "somethingId", strategy = DatedIdGenerator.STRATEGY, parameters = {
+            @Parameter(name = "sequence_name", value = "common_sequence"),
+            @Parameter(name = "increment_size", value = "1"),
+            @Parameter(name = DatedIdGenerator.PREFIX, value = "SMT") })   // 머리글자 3 + 날짜 8 + 번호 8
+    @Column(name = "something_id", length = 20)
+    private String id;
 
-    @Column(name = "INTERVIEW_ID", nullable = false)
-    private Long interviewId;                       // 다른 엔티티는 id 로만 가리킨다
+    @Column(name = "agent_id", nullable = false, length = 20)
+    private String agentId;                         // 다른 표는 글자 ID 로만 가리킨다(@ManyToOne 금지)
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "STATUS", nullable = false, length = 20)
+    @Column(name = "status", nullable = false, length = 20)
     private SomethingStatus status;
 
-    @Column(name = "TITLE", length = 200)
-    private String title;
+    @Column(name = "item_name", length = 200)
+    private String itemName;
 
     @Lob
-    @Column(name = "BODY_TEXT")
+    @Column(name = "body_text")
     private String bodyText;                        // 1000자를 넘을 수 있는 글
 
     @Lob
     @Convert(converter = JsonNodeConverter.class)
-    @Column(name = "DETAIL_JSON")
+    @Column(name = "detail_json")
     private JsonNode detail;                        // JSON 모양 데이터
-
-    @Column(name = "CREATED_AT", nullable = false)
-    private LocalDateTime createdAt;                // Times.now()
 }
 ```
 
@@ -55,10 +55,10 @@ public class Something {
 
 | 규칙 | 이유 |
 | --- | --- |
-| 테이블 이름은 `IV_` 로 시작 | 스키마를 다른 시스템과 함께 쓴다 |
-| 테이블·컬럼·인덱스·유니크·시퀀스 이름은 **30자 이내** | Oracle 12.1 이하의 한도. `@Column(name=…)`, `@Index(name=…)`, `@UniqueConstraint(name=…)` 를 직접 적는다 |
+| 테이블 이름에 `IV_` 접두사를 붙이지 않는다(새 DB 설계의 이름. 2026-12-06 에 마지막 `IV_` 표를 걷어냈다) | 새 DB 설계(`docs/db-v2/`)를 따른다 |
+| 테이블·컬럼·인덱스·유니크·시퀀스 이름은 **128자 이내** | Oracle 12.2 부터의 한도. `@Column(name=…)`, `@Index(name=…)`, `@UniqueConstraint(name=…)` 를 직접 적는다 |
 | 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE, KEY, TEXT, START, SESSION, RESOURCE, ACCESS ... | DDL·쿼리가 깨진다. `INTERVIEW_TYPE`, `ROW_NO`, `SOURCE_KIND`, `QUESTION_TEXT`, `ORDER_NO` 처럼 바꾼다 |
-| PK 는 `@SequenceGenerator(allocationSize = 1)`. `GenerationType.IDENTITY`, `AUTO` 금지 | Oracle·H2 모두에서 같은 동작 |
+| PK 는 새 DB 설계의 글자 ID(`common.DatedIdGenerator` 와 공유 시퀀스. `agentconfig/Agent.java` 를 본뜬다). `GenerationType.IDENTITY`, `AUTO` 금지 | Oracle·H2 모두에서 같은 동작 |
 | 문자열 `length` 는 **1000 이하**. 더 길면 `@Lob` | VARCHAR2 한도는 4000바이트, 한글은 3바이트 |
 | 자유 입력 문자열 컬럼에 `nullable = false` 를 걸지 않는다 | Oracle 에서 빈 문자열은 NULL 이라 `""` 저장이 실패한다 |
 | enum 은 `@Enumerated(EnumType.STRING)`, `length = 20` 정도 | 순서(ORDINAL)로 저장하면 값 추가 때 깨진다 |
@@ -89,7 +89,7 @@ public class Something {
 ```
 
 - `schema.sql` 은 손으로 고치지 않는다. 병합 충돌이 나면 양쪽 엔티티를 살린 뒤 다시 생성한다.
-- `OracleSchemaTest` 가 검사하는 것: `IV_` 접두사, 이름 30자, 예약어, VARCHAR 길이 1000, `schema.sql` 이 엔티티와 같은지.
+- `OracleSchemaTest` 가 검사하는 것: 옛 접두사 `IV_` 를 쓰지 않았는지, 이름 128자, 예약어, VARCHAR 길이 1000, `schema.sql` 이 엔티티와 같은지.
 - local DB(`./data/`)는 `ddl-auto=update` 라 **컬럼 추가**는 자동 반영된다. 이름 변경·삭제·타입 변경은 반영되지 않으니 `data/` 를 지우고 다시 띄운다.
 
 ## 5. 운영 DB 가 이미 있을 때 (ALTER 문)
@@ -111,8 +111,8 @@ dev/prod 는 `ddl-auto=validate` 다. 스키마가 엔티티와 다르면 앱이
 
 ## 6. 체크리스트
 
-- [ ] 이름 규칙(`IV_`, 30자, 예약어 아님)을 지켰다
-- [ ] 시퀀스 PK, `allocationSize = 1`
+- [ ] 이름 규칙(`IV_` 접두사 없음, 128자, 예약어 아님)을 지켰다
+- [ ] 글자 ID PK(`DatedIdGenerator`)
 - [ ] 문자열 길이 1000 이하 또는 `@Lob`
 - [ ] 연관 매핑 없이 id 로만 가리킨다
 - [ ] `./gradlew generateOracleSchema` 를 돌려 `schema.sql` 을 함께 커밋한다

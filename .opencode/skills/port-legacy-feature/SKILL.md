@@ -55,7 +55,7 @@ description: 기존 사내 코드(Python 백엔드, Vue 화면)에 있던 기능
 3. **이미 있는지 확인.** 같은 개념이 이 레포에 있으면 새로 만들지 않는다.
    - 기존의 "지원자" = `newgrad.NewGradApplicant` · `experienced.ExpApplicant`, "면접" = 신입 조(`newgrad.NewGradInterviewerGroup`) · 경력 면접 일정(`experienced.ExpInterviewSchedule`), "면접 세션" = `experienced.ExpInterviewSession`, "스크립트/대화록" = `experienced.ExpInterviewUtterance`
    - 기존의 "요약/사전 분석" = `NewGradPreInterviewReport` · `ExpPreInterviewReport`, "질문" = `NewGradQuestion` · `ExpQuestion`, "평가표" = `experienced.ExpInterviewEvaluation`, "결과 리포트" = `experienced.ExpInterviewReport`, "백그라운드 작업" = 그 기능 표의 상태(`ExpReportWork`, `NewGradGeneration`)
-4. **데이터 모델.** 기존 테이블을 그대로 복사하지 않는다. `add-entity-and-migration` 의 규칙(IV_ 접두사, 시퀀스 PK, 예약어, 연관 매핑 없음)에 맞춰 다시 만든다.
+4. **데이터 모델.** 기존 테이블을 그대로 복사하지 않는다. `add-entity-and-migration` 의 규칙(새 DB 설계의 이름 · 글자 ID PK, 예약어, 연관 매핑 없음)에 맞춰 다시 만든다.
    기존 모델에 블라인드 항목(성별, 나이, 가족, 주소, 사진)이 있으면 **가져오지 않는다.**
 5. **업무 규칙.** 기존 코드의 규칙을 문장으로 먼저 적고(주석이나 PR 설명), 그 문장대로 서비스에 구현한다.
    Python 의 동적 처리(딕셔너리 그대로 넘기기, None 허용)는 DTO 와 명시적 검증으로 바꾼다.

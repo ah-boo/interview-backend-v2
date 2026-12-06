@@ -51,6 +51,21 @@ abstract class ExpParitySupport extends ApiTestSupport {
             }
         });
 
+        // 위의 기다림만으로는 모자라다: 사전 리포트를 만드는 동안에는 질문 묶음 줄이 아직 없어 "만드는 중"으로 보이지 않는다.
+        // 리포트 · 묶음 어느 쪽에도 만드는 중인 줄이 없고 줄 수가 1초 동안 그대로일 때까지 기다린다(만드는 중인 줄을 복제하면 견주는 도중에 상태가 바뀐다)
+        final long[] seen = { -1L, 0L };
+        await("질문 만들기가 모두 끝남", new Callable<Boolean>() {
+            @Override
+            public Boolean call() {
+                long running = count("EXPERIENCED_PRE_INTERVIEW_REPORT WHERE GENERATION_STATUS = 'RUNNING'")
+                        + count("EXPERIENCED_QUESTION_SET WHERE GENERATION_RESULT = 'RUNNING'");
+                long rows = count("EXPERIENCED_PRE_INTERVIEW_REPORT") * 100000L + count("EXPERIENCED_QUESTION_SET");
+                seen[1] = running == 0 && rows == seen[0] ? seen[1] + 1 : 0;
+                seen[0] = rows;
+                return seen[1] >= 10 ? Boolean.TRUE : Boolean.FALSE;
+            }
+        });
+
         // 불린다: 사본 12개씩. 면접일을 흩고(지난 면접 · 숨기는 지원자가 생긴다) 일부를 지운다
         multiplier.multiplyExperienced(12);
         multiplier.spreadExperiencedDates();

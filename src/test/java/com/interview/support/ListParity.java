@@ -30,6 +30,28 @@ public final class ListParity {
         }
     }
 
+    /**
+     * 뒤에서 도는 작업기가 있어도 견줄 수 있게: 옛 구현 → 새 구현 → 옛 구현 순서로 부르고, 두 옛 응답이 같을 때(그 사이 데이터가 바뀌지 않았을 때)만 견준다.
+     * 테스트들은 메모리 DB 하나를 함께 쓰고, 앞선 테스트가 띄운 서버의 작업기(AI 리포트 · 질문 만들기 다시 시도)가 계속 돌며 줄의 상태를 바꾼다.
+     * 옛 응답과 새 응답 사이에 그런 일이 생기면 구현이 같아도 응답이 다르다(2026-12-06 에 전체 빌드에서 가끔 실패했다).
+     * 데이터가 바뀌었으면 다시 부른다(다섯 번까지). 돌려주는 값: 견준 옛 응답.
+     */
+    public static JsonNode assertSameStable(String what, java.util.concurrent.Callable<? extends JsonNode> oldCall,
+            java.util.concurrent.Callable<? extends JsonNode> newCall) throws Exception {
+        for (int attempt = 1;; attempt++) {
+            JsonNode before = oldCall.call();
+            JsonNode actual = newCall.call();
+            JsonNode after = oldCall.call();
+            if (differences(before, after).isEmpty()) {
+                assertSame(what, before, actual);
+                return before;
+            }
+            if (attempt >= 5) {
+                throw new AssertionError(what + ": 견주는 동안 데이터가 계속 바뀌어 견줄 수 없다(옛 응답끼리도 다르다)");
+            }
+        }
+    }
+
     /** 다른 자리들(최대 {@value #MAX_REPORTED}개). 같으면 빈 목록. "자리: 옛 값 → 새 값" 모양이다. */
     public static List<String> differences(JsonNode expected, JsonNode actual) {
         List<String> out = new ArrayList<String>();

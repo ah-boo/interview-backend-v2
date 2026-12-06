@@ -32,9 +32,9 @@ class ExpApplicantListParityTest extends ExpParitySupport {
         String firstAgent = " AND AGENT_ID = (SELECT MIN(AGENT_ID) FROM EXPERIENCED_QUESTION_SET WHERE QUESTION_SET_ID LIKE 'EQS9%')";
         jdbc.update("UPDATE EXPERIENCED_QUESTION_SET SET GENERATION_RESULT = 'FAILED', FAILURE_REASON = '모델이 응답하지 않았습니다', ATTEMPT_COUNT = 3,"
                 + " NEXT_ATTEMPT_AT = NULL, IS_CURRENT = 'N' WHERE QUESTION_SET_ID LIKE 'EQS90000003%'");
-        jdbc.update("UPDATE EXPERIENCED_QUESTION_SET SET GENERATION_RESULT = 'RUNNING' WHERE QUESTION_SET_ID LIKE 'EQS90000003%'" + firstAgent);
+        jdbc.update("UPDATE EXPERIENCED_QUESTION_SET SET GENERATION_RESULT = 'RUNNING', LAST_ATTEMPTED_AT = CURRENT_TIMESTAMP WHERE QUESTION_SET_ID LIKE 'EQS90000003%'" + firstAgent);
         jdbc.update("UPDATE EXPERIENCED_QUESTION_SET SET GENERATION_RESULT = 'RETRY', FAILURE_REASON = '잠시 뒤 다시', ATTEMPT_COUNT = 1,"
-                + " NEXT_ATTEMPT_AT = CURRENT_TIMESTAMP, IS_CURRENT = 'N' WHERE QUESTION_SET_ID LIKE 'EQS90000004%'");
+                + " NEXT_ATTEMPT_AT = DATEADD(DAY, 1, CURRENT_TIMESTAMP), IS_CURRENT = 'N' WHERE QUESTION_SET_ID LIKE 'EQS90000004%'");
         jdbc.update("UPDATE EXPERIENCED_QUESTION_SET SET GENERATION_RESULT = 'SHORT', FAILURE_REASON = '질문이 모자랍니다' WHERE QUESTION_SET_ID LIKE 'EQS90000006%'");
         jdbc.update("UPDATE EXPERIENCED_QUESTION_SET SET IS_DELETED = 'Y' WHERE QUESTION_SET_ID LIKE 'EQS90000006%'" + firstAgent);
         jdbc.update("UPDATE EXPERIENCED_QUESTION_SET SET GENERATION_RESULT = 'FALLBACK' WHERE QUESTION_SET_ID LIKE 'EQS90000009%'");
@@ -126,17 +126,19 @@ class ExpApplicantListParityTest extends ExpParitySupport {
 
         int withRows = 0;
         for (Object[] c : cases) {
-            JsonNode old = applicantService.listBySnapshot((String) c[0], (String) c[1], (String) c[2], (String) c[3], (Integer) c[4], (Integer) c[5]);
-            JsonNode now = applicantService.list((String) c[0], (String) c[1], (String) c[2], (String) c[3], (Integer) c[4], (Integer) c[5]);
-            ListParity.assertSame("경력 지원자 목록 q=[" + c[0] + "] type=[" + c[1] + "] questionState=[" + c[2] + "] needsCheck=[" + c[3] + "] page=" + c[4]
-                    + " size=" + c[5], old, now);
+            final Object[] f = c;
+            JsonNode old = ListParity.assertSameStable(
+                    "경력 지원자 목록 q=[" + c[0] + "] type=[" + c[1] + "] questionState=[" + c[2] + "] needsCheck=[" + c[3] + "] page=" + c[4] + " size=" + c[5],
+                    () -> applicantService.listBySnapshot((String) f[0], (String) f[1], (String) f[2], (String) f[3], (Integer) f[4], (Integer) f[5]),
+                    () -> applicantService.list((String) f[0], (String) f[1], (String) f[2], (String) f[3], (Integer) f[4], (Integer) f[5]));
             withRows += old.get("items").size() > 0 ? 1 : 0;
         }
         assertThat(withRows).isGreaterThan(20).isLessThan(cases.size());
 
         // 화면 경로도 같은 것을 준다
         String admin = login("E1001");
-        ListParity.assertSame("화면 경로", applicantService.listBySnapshot(null, type, null, "Y", Integer.valueOf(0), Integer.valueOf(10)),
-                apiGet(admin, ADMIN_BASE + "/applicants?applicantType=" + type + "&needsCheck=Y&page=0&size=10").expect(200).json);
+        final String pickedType = type;
+        ListParity.assertSameStable("화면 경로", () -> applicantService.listBySnapshot(null, pickedType, null, "Y", Integer.valueOf(0), Integer.valueOf(10)),
+                () -> apiGet(admin, ADMIN_BASE + "/applicants?applicantType=" + pickedType + "&needsCheck=Y&page=0&size=10").expect(200).json);
     }
 }

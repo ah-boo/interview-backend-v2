@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.interview.newgrad.NewGradMyQueryMapper">
+
+  <!-- 내 조 g: 지우지 않은 조이고, 진행 중(OPEN)이고 지우지 않은 채용 시즌의 것이고, 그 사번이 면접위원 줄(지우지 않은 것)에 있다.
+       전에는 진행 중인 시즌마다 일정 표 셋과 지원자 표를 통째로 읽어 서버에서 골랐다(NewGradMyService 의 옛 구현) -->
+  <sql id="myGroup">
+      FROM new_grad_interviewer_group g
+      JOIN new_grad_recruitment r ON r.recruitment_id = g.recruitment_id
+                                 AND r.is_deleted = 'N'
+                                 AND r.status = 'OPEN'
+     WHERE g.is_deleted = 'N'
+       AND EXISTS (SELECT 1
+                     FROM new_grad_interviewer_schedule mine
+                    WHERE mine.recruitment_id = g.recruitment_id
+                      AND mine.interview_kind_code = g.interview_kind_code
+                      AND mine.group_code = g.group_code
+                      AND mine.employee_number = #{employeeNo}
+                      AND mine.is_deleted = 'N')
+  </sql>
+
+  <select id="findMyGroups" resultType="com.interview.newgrad.NewGradMyGroupRow">
+    SELECT g.recruitment_id,
+           g.interview_kind_code,
+           g.group_code,
+           g.interview_at
+    <include refid="myGroup"/>
+     ORDER BY g.recruitment_id, g.interview_kind_code, g.group_code
+  </select>
+
+  <!-- 이름 · 부문 · 직군은 신입 지원자 표, 전공계열은 기본사항 표에 있다(둘 다 지우지 않은 줄. 없을 수 있다) -->
+  <select id="findSeats" resultType="com.interview.newgrad.NewGradMyGroupRow">
+    SELECT s.recruitment_id,
+           s.interview_kind_code,
+           s.group_code,
+           s.applicant_number,
+           s.interview_order,
+           s.file_applicant_name,
+           a.applicant_number AS found_applicant_number,
+           a.name             AS applicant_name,
+           a.apply_division,
+           a.job_category,
+           b.major_field
+      FROM new_grad_applicant_schedule s
+      LEFT JOIN new_grad_applicant a ON a.recruitment_id = s.recruitment_id
+                                    AND a.applicant_number = s.applicant_number
+                                    AND a.is_deleted = 'N'
+      LEFT JOIN new_grad_applicant_basic b ON b.recruitment_id = a.recruitment_id
+                                          AND b.applicant_number = a.applicant_number
+                                          AND b.is_deleted = 'N'
+     WHERE s.is_deleted = 'N'
+       AND EXISTS (SELECT 1
+                   <include refid="myGroup"/>
+                      AND g.recruitment_id = s.recruitment_id
+                      AND g.interview_kind_code = s.interview_kind_code
+                      AND g.group_code = s.group_code)
+     ORDER BY s.recruitment_id, s.interview_kind_code, s.group_code, s.interview_order
+  </select>
+
+  <select id="findMembers" resultType="com.interview.newgrad.NewGradMyGroupRow">
+    SELECT m.recruitment_id,
+           m.interview_kind_code,
+           m.group_code,
+           m.employee_number
+      FROM new_grad_interviewer_schedule m
+     WHERE m.is_deleted = 'N'
+       AND EXISTS (SELECT 1
+                   <include refid="myGroup"/>
+                      AND g.recruitment_id = m.recruitment_id
+                      AND g.interview_kind_code = m.interview_kind_code
+                      AND g.group_code = m.group_code)
+     ORDER BY m.recruitment_id, m.interview_kind_code, m.group_code, m.employee_number
+  </select>
+</mapper>

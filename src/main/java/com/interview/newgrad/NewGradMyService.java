@@ -55,9 +55,18 @@ public class NewGradMyService {
     private final PersonaService personaService;
     private final NewGradQuestionRepository questionRepository;
     private final NewGradAskedMarks askedMarks;
+    private final NewGradMyGroupList myGroupList;
 
-    /** 내가 들어가는 조: 진행 중인 시즌 모두에서(날짜 → 시즌 → 면접 종류 → 조 코드 순. 날짜 없는 조는 맨 뒤). */
+    /** 내가 들어가는 조: 진행 중인 시즌 모두에서(날짜 → 시즌 → 면접 종류 → 조 코드 순. 날짜 없는 조는 맨 뒤). 조회 매퍼로 내 조만 읽는다. */
     public ObjectNode groups(CurrentUser user) {
+        return myGroupList.groups(user);
+    }
+
+    /**
+     * 옛 구현: 진행 중인 시즌마다 일정과 지원자를 통째로 읽어 내 조를 고른다. 새 구현({@link NewGradMyGroupList})과 응답을 견주려고 남겨 둔다
+     * (NewGradMyGroupListParityTest. 견주기가 끝나면 지운다 — 계획 9단계).
+     */
+    public ObjectNode groupsBySnapshot(CurrentUser user) {
         List<ObjectNode> found = new ArrayList<ObjectNode>();
         for (NewGradRecruitment season : seasons.inProgress()) {
             for (NewGradGroups.Group g : NewGradGroups.of(store.snapshot(season))) {
@@ -114,7 +123,7 @@ public class NewGradMyService {
      * { seasonId, seasonName, interviewType, interviewTypeName, groupCode, date, (locked), interviewers[{ employeeNo, name, department }],
      * applicants[{ order, applicantNo, name, … }] }
      */
-    private static ObjectNode groupView(NewGradRecruitment season, NewGradGroups.Group g, boolean withLocked) {
+    static ObjectNode groupView(NewGradRecruitment season, NewGradGroups.Group g, boolean withLocked) {
         ObjectNode o = Json.object();
         o.put("seasonId", season.getId());
         o.put("seasonName", season.getName());

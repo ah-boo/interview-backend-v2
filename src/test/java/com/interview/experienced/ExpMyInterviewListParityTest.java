@@ -35,10 +35,9 @@ class ExpMyInterviewListParityTest extends ExpParitySupport {
         int rows = 0;
         int done = 0;
         for (String employeeNo : interviewers) {
-            CurrentUser user = new CurrentUser(employeeNo, "견주기", UserRole.INTERVIEWER);
-            JsonNode old = myService.interviewsBySnapshot(user);
-            JsonNode now = newList.list(user);
-            ListParity.assertSame("내 경력 면접 목록 " + employeeNo, old, now);
+            final CurrentUser user = new CurrentUser(employeeNo, "견주기", UserRole.INTERVIEWER);
+            // 리포트 작업기가 뒤에서 줄의 상태를 바꿀 수 있어, 그 사이 데이터가 바뀌었으면 다시 견준다
+            JsonNode old = ListParity.assertSameStable("내 경력 면접 목록 " + employeeNo, () -> myService.interviewsBySnapshot(user), () -> newList.list(user));
             rows += old.get("items").size();
             for (JsonNode item : old.get("items")) {
                 done += "DONE".equals(item.path("status").asText()) ? 1 : 0;
@@ -48,8 +47,9 @@ class ExpMyInterviewListParityTest extends ExpParitySupport {
         assertThat(rows).isGreaterThan(200);
         assertThat(done).isGreaterThan(10);
         // 화면 경로도 같은 것을 준다
-        String first = interviewers.get(0);
-        ListParity.assertSame("화면 경로 " + first, myService.interviewsBySnapshot(new CurrentUser(first, "견주기", UserRole.INTERVIEWER)),
-                apiGet(login(first), "/api/v1/me/experienced/interviews").expect(200).json);
+        final String first = interviewers.get(0);
+        final String token = login(first);
+        ListParity.assertSameStable("화면 경로 " + first, () -> myService.interviewsBySnapshot(new CurrentUser(first, "견주기", UserRole.INTERVIEWER)),
+                () -> apiGet(token, "/api/v1/me/experienced/interviews").expect(200).json);
     }
 }

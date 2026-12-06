@@ -81,16 +81,17 @@ class ExpReportListParityTest extends ExpParitySupport {
 
         int withRows = 0;
         for (Object[] c : cases) {
-            JsonNode old = scheduleService.reportsBySnapshot((String) c[0], (String) c[1], (Integer) c[2], (Integer) c[3]);
-            JsonNode now = scheduleService.reports((String) c[0], (String) c[1], (Integer) c[2], (Integer) c[3]);
-            ListParity.assertSame("경력 AI 리포트 목록 q=[" + c[0] + "] state=[" + c[1] + "] page=" + c[2] + " size=" + c[3], old, now);
+            final Object[] f = c;
+            JsonNode old = ListParity.assertSameStable("경력 AI 리포트 목록 q=[" + c[0] + "] state=[" + c[1] + "] page=" + c[2] + " size=" + c[3],
+                    () -> scheduleService.reportsBySnapshot((String) f[0], (String) f[1], (Integer) f[2], (Integer) f[3]),
+                    () -> scheduleService.reports((String) f[0], (String) f[1], (Integer) f[2], (Integer) f[3]));
             withRows += old.get("items").size() > 0 ? 1 : 0;
         }
         assertThat(withRows).isGreaterThan(15).isLessThan(cases.size());
 
         // 화면 경로도 같은 것을 준다
         String admin = login("E1001");
-        ListParity.assertSame("화면 경로", scheduleService.reportsBySnapshot(null, "CHECK", Integer.valueOf(1), Integer.valueOf(10)),
-                apiGet(admin, ADMIN_BASE + "/reports?state=CHECK&page=1&size=10").expect(200).json);
+        ListParity.assertSameStable("화면 경로", () -> scheduleService.reportsBySnapshot(null, "CHECK", Integer.valueOf(1), Integer.valueOf(10)),
+                () -> apiGet(admin, ADMIN_BASE + "/reports?state=CHECK&page=1&size=10").expect(200).json);
     }
 }

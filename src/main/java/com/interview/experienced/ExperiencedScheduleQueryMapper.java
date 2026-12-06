@@ -20,6 +20,9 @@ public interface ExperiencedScheduleQueryMapper {
     List<ExpScheduleRow> findSchedule(@Param("namePattern") String namePattern, @Param("dayStart") LocalDateTime dayStart,
             @Param("dayEnd") LocalDateTime dayEnd, @Param("hideBefore") LocalDateTime hideBefore);
 
+    /** 끝난 면접(방이 ENDED 인 것)의 일정, 일정 번호 순. AI 리포트 목록이 쓴다. 숨기는 지원자의 것은 빠지므로 쌓인 전체가 아니라 요즘 것만 온다. */
+    List<ExpScheduleRow> findEnded(@Param("hideBefore") LocalDateTime hideBefore);
+
     /** 그 면접들의 면접위원(지우지 않은 줄), 면접 키 · 사번 순. interviewIds 는 1000개 이하로 나눠 넘긴다(Chunks.of). */
     List<ExpInterviewerRow> findInterviewers(@Param("interviewIds") List<String> interviewIds);
 

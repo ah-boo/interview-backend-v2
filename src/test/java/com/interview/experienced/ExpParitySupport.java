@@ -16,6 +16,7 @@ import com.interview.support.DataMultiplier;
  * 경력 목록 견주기 테스트의 공통 바탕: 견본을 가져와 불리고 여러 경우를 섞는다(계획 3절).
  * 섞는 것: 지난 면접 · 오늘 뒤의 면접 · 숨기는 지원자 · 지운 일정 · 지운 지원자 · 지운 면접위원 줄 · 유형이 없는 지원자 · 끝 시각이 없는 일정 ·
  * 끝난 면접과 진행 중인 면접 · AI 리포트 작업의 여러 상태. 모두 사본에만 만든다(원본은 다른 테스트가 쓴다). 끝나면 사본을 지운다.
+ * 면접일은 사본마다 흩어져(DataMultiplier.spreadExperiencedDates) 사본 1 · 2 · 11 · 12 는 30일이 지나 숨기는 지원자가 되고 3 ~ 10 은 보인다.
  */
 abstract class ExpParitySupport extends ApiTestSupport {
 
@@ -60,7 +61,7 @@ abstract class ExpParitySupport extends ApiTestSupport {
         jdbc.update("INSERT INTO EXPERIENCED_INTERVIEW_SESSION (INTERVIEW_SESSION_ID, INTERVIEW_ID, SESSION_STATUS, STARTED_AT, STARTED_BY, ENDED_AT, ENDED_BY,"
                 + " IS_DELETED, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT)"
                 + " SELECT 'ERM' || SUBSTR(INTERVIEW_ID, 4), INTERVIEW_ID, 'ENDED', START_AT, 'K1001', DATEADD(MINUTE, 47, START_AT), 'K1001', " + audit
-                + " FROM EXPERIENCED_INTERVIEW_SCHEDULE S WHERE (REGEXP_LIKE(INTERVIEW_ID, '^EIV9000000(1|2|3|6|7|9)')"
+                + " FROM EXPERIENCED_INTERVIEW_SCHEDULE S WHERE (REGEXP_LIKE(INTERVIEW_ID, '^EIV9000000(1|2|3|4|6|7|8|9)')"
                 + " OR REGEXP_LIKE(INTERVIEW_ID, '^EIV900000(10|12)'))" + NO_ROOM);
         jdbc.update("INSERT INTO EXPERIENCED_INTERVIEW_SESSION (INTERVIEW_SESSION_ID, INTERVIEW_ID, SESSION_STATUS, STARTED_AT, STARTED_BY,"
                 + " IS_DELETED, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT)"
@@ -69,7 +70,7 @@ abstract class ExpParitySupport extends ApiTestSupport {
         // 끝난 면접의 AI 리포트 작업 줄(기다림). 사본 12 는 줄 없이 둔다(줄이 없을 때의 모양을 본다)
         jdbc.update("INSERT INTO EXPERIENCED_INTERVIEW_REPORT (INTERVIEW_ID, REPORT_STATUS, ATTEMPT_COUNT, IS_DELETED, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT)"
                 + " SELECT INTERVIEW_ID, 'PENDING', 0, " + audit + " FROM EXPERIENCED_INTERVIEW_SCHEDULE S"
-                + " WHERE (REGEXP_LIKE(INTERVIEW_ID, '^EIV9000000(1|2|3|6|7|9)') OR REGEXP_LIKE(INTERVIEW_ID, '^EIV900000(10)'))"
+                + " WHERE (REGEXP_LIKE(INTERVIEW_ID, '^EIV9000000(1|2|3|4|6|7|8|9)') OR REGEXP_LIKE(INTERVIEW_ID, '^EIV900000(10)'))"
                 + " AND NOT EXISTS (SELECT 1 FROM EXPERIENCED_INTERVIEW_REPORT P WHERE P.INTERVIEW_ID = S.INTERVIEW_ID)");
         // 더 섞는다(사본에만): 지원자 줄만 지운 것, 면접위원 줄을 지운 것, 유형이 없는 지원자, 끝 시각이 없는 일정, 리포트 작업의 여러 상태
         jdbc.update("UPDATE EXPERIENCED_APPLICANT SET IS_DELETED = 'Y' WHERE APPLICANT_NUMBER LIKE '%~7'");
@@ -78,9 +79,9 @@ abstract class ExpParitySupport extends ApiTestSupport {
         jdbc.update("UPDATE EXPERIENCED_APPLICANT SET APPLICANT_TYPE = NULL WHERE APPLICANT_NUMBER LIKE '%~8'");
         jdbc.update("UPDATE EXPERIENCED_INTERVIEW_SCHEDULE SET END_AT = NULL WHERE APPLICANT_NUMBER LIKE '%~9'");
         jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET REPORT_STATUS = 'FAILED', FAILURE_REASON = '  모델이 응답하지 않았습니다  ', NEXT_ATTEMPT_AT = NULL,"
-                + " ATTEMPT_COUNT = 3 WHERE INTERVIEW_ID LIKE '___90000001%'");
+                + " ATTEMPT_COUNT = 3 WHERE INTERVIEW_ID LIKE '___90000001%' OR INTERVIEW_ID LIKE '___90000004%'");
         jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET REPORT_STATUS = 'RETRY', NEXT_ATTEMPT_AT = CREATED_AT, ATTEMPT_COUNT = 1"
-                + " WHERE INTERVIEW_ID LIKE '___90000002%'");
+                + " WHERE INTERVIEW_ID LIKE '___90000002%' OR INTERVIEW_ID LIKE '___90000008%'");
         jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET REPORT_STATUS = 'SUCCEEDED', GENERATED_AT = CREATED_AT, NEXT_ATTEMPT_AT = NULL, ATTEMPT_COUNT = 2"
                 + " WHERE INTERVIEW_ID LIKE '___90000003%'");
         jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET IS_DELETED = 'Y' WHERE INTERVIEW_ID LIKE '___90000006%'");

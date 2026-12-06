@@ -27,7 +27,8 @@
     (LOWER(a.name) LIKE #{namePattern} ESCAPE '\' OR LOWER(s.applicant_number) LIKE #{namePattern} ESCAPE '\')
   </sql>
 
-  <select id="findSchedule" resultType="com.interview.experienced.ExpScheduleRow">
+  <!-- 일정 한 줄에 읽는 칸(일정 s, 지원자 a, 방 r) -->
+  <sql id="scheduleColumns">
     SELECT s.interview_id,
            s.schedule_number,
            s.applicant_number,
@@ -43,6 +44,10 @@
            a.apply_department_name,
            r.session_status,
            r.ended_at              AS session_ended_at
+  </sql>
+
+  <select id="findSchedule" resultType="com.interview.experienced.ExpScheduleRow">
+    <include refid="scheduleColumns"/>
     <include refid="scheduleWithApplicant"/>
       LEFT JOIN experienced_interview_session r ON r.interview_id = s.interview_id
                                                AND r.is_deleted = 'N'
@@ -55,6 +60,18 @@
        AND s.start_at &gt;= #{dayStart}
        AND s.start_at &lt; #{dayEnd}
     </if>
+     ORDER BY s.schedule_number
+  </select>
+
+  <!-- 끝난 면접(지우지 않은 방이 ENDED). 옛 구현이 "일정의 상태가 DONE 인 줄"을 고르던 것과 같다 -->
+  <select id="findEnded" resultType="com.interview.experienced.ExpScheduleRow">
+    <include refid="scheduleColumns"/>
+    <include refid="scheduleWithApplicant"/>
+      JOIN experienced_interview_session r ON r.interview_id = s.interview_id
+                                          AND r.is_deleted = 'N'
+                                          AND r.session_status = 'ENDED'
+     WHERE s.is_deleted = 'N'
+       AND <include refid="scheduleNotHidden"/>
      ORDER BY s.schedule_number
   </select>
 

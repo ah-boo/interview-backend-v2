@@ -97,6 +97,24 @@ public class ExpScheduleItems {
         return out;
     }
 
+    /**
+     * 읽은 줄을 스냅숏으로 만든 줄(ExpSchedule.Row)의 모양으로 바꾼다: 면접 키 · 면접 종류 · 상태 · 응답의 한 줄만 채운다.
+     * 끝난 면접의 리포트 · 메일 상태를 붙이는 코드(ExperiencedScheduleService.works)를 그대로 쓰려고 둔다(상태 판정을 한 곳에 둔다).
+     */
+    List<ExpSchedule.Row> asRows(List<? extends ExpScheduleRow> rows) {
+        List<ExpSchedule.Row> out = new ArrayList<ExpSchedule.Row>();
+        for (Item item : build(rows)) {
+            ExpSchedule.Row row = new ExpSchedule.Row();
+            row.source = com.interview.common.json.Json.object();
+            row.source.put("interview_key", t(item.row.getInterviewId()));
+            row.agent = item.agent;
+            row.status = item.status;
+            row.view = item.view;
+            out.add(row);
+        }
+        return out;
+    }
+
     /** 경력의 면접 종류 전부(쓰지 않는 것 포함. ExpQuestions.Ctx.experienced 와 같다). */
     List<AgentConfigDtos.AgentDto> experiencedAgents() {
         List<AgentConfigDtos.AgentDto> out = new ArrayList<AgentConfigDtos.AgentDto>();

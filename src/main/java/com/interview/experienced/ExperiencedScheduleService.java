@@ -333,11 +333,28 @@ public class ExperiencedScheduleService {
         return o;
     }
 
-    /** 끝난 면접 목록. q(이름 · 지원자 ID), state(RUNNING · DONE · CHECK · SKIPPED)로 거른다. counts 는 거르기 전 전체의 것이다. */
+    /**
+     * 끝난 면접 목록. q(이름 · 지원자 ID), state(RUNNING · DONE · CHECK · SKIPPED)로 거른다. counts 는 거르기 전 전체의 것이다.
+     * 끝난 면접만 조회 매퍼로 읽는다(2026-12-06. {@link ExpScheduleList#endedRows}). 전에는 일정 · 지원자 · 질문 묶음 전체를 읽은 뒤 끝난 것을 골랐다.
+     * 숨기는 지원자(마지막 면접일 + 30일이 지남)의 것은 빠지므로 읽는 줄은 요즘 끝난 면접뿐이다. 상태 판정과 건수는 전과 같은 코드가 한다.
+     */
     @Transactional(readOnly = true)
     public ObjectNode reports(String q, String state, Integer page, Integer size) {
+        return reportsFrom(works(scheduleList.endedRows()), scheduleList.applicantCount(), q, state, page, size);
+    }
+
+    /**
+     * 옛 구현: 스냅숏(일정 · 지원자 · 방 · 질문 묶음 전체)으로 만든다. 새 구현과 응답이 같은지 견주는 테스트만 부른다
+     * (ExpReportListParityTest). 견주기가 자리 잡으면 지운다.
+     */
+    @Transactional(readOnly = true)
+    ObjectNode reportsBySnapshot(String q, String state, Integer page, Integer size) {
         ExpStore.Snapshot data = store.snapshot();
-        List<Work> all = ended(data);
+        return reportsFrom(ended(data), data.rows(ExpKinds.APPLICANT).size(), q, state, page, size);
+    }
+
+    /** 끝난 면접들(리포트 · 메일 상태를 붙인 것)로 목록의 응답을 만든다. all 은 거르기 전 전체, applicantCount 는 지원자 수. */
+    private ObjectNode reportsFrom(List<Work> all, int applicantCount, String q, String state, Integer page, Integer size) {
         String k = q == null ? "" : q.trim().toLowerCase();
         String st = state == null ? "" : state.trim();
         List<ObjectNode> rows = new ArrayList<ObjectNode>();
@@ -393,7 +410,7 @@ public class ExperiencedScheduleService {
         counts.put("running", running);
         counts.put("check", check);
         counts.put("skipped", skipped);
-        out.put("applicantCount", data.rows(ExpKinds.APPLICANT).size());
+        out.put("applicantCount", applicantCount);
         return out;
     }
 

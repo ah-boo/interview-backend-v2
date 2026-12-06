@@ -145,6 +145,23 @@ public class ExpScheduleList {
         return out;
     }
 
+    /** 끝난 면접의 줄(일정 번호 순. 숨기는 지원자의 것은 뺀다). AI 리포트 목록이 리포트 · 메일 상태를 붙여 쓴다. */
+    @Transactional(readOnly = true)
+    public List<ExpSchedule.Row> endedRows() {
+        return scheduleItems.asRows(queryMapper.findEnded(hideBefore()));
+    }
+
+    /** 지원자 수(숨기는 지원자는 뺀다). */
+    @Transactional(readOnly = true)
+    public int applicantCount() {
+        return queryMapper.countApplicants(hideBefore(), Times.today().atStartOfDay()).getApplicantCount().intValue();
+    }
+
+    /** 숨기는 지원자를 가르는 시각: 마지막 면접 시작이 이보다 앞이면 숨긴다. */
+    private LocalDateTime hideBefore() {
+        return Times.today().minusDays(props.getHideDays()).atStartOfDay();
+    }
+
     private static LocalDate parse(String day) {
         try {
             return LocalDate.parse(day);

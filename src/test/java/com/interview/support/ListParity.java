@@ -69,6 +69,13 @@ public final class ListParity {
             }
             return;
         }
+        // 숫자는 값으로 견준다(메모리의 응답은 long, 글로 바꿨다 읽은 응답은 int 라 형만 다를 수 있다. JSON 으로는 같은 글자다)
+        if (a.isNumber() && b.isNumber()) {
+            if (a.decimalValue().compareTo(b.decimalValue()) != 0) {
+                out.add(path + ": " + show(a) + " → " + show(b));
+            }
+            return;
+        }
         if (!a.equals(b)) {
             out.add(path + ": " + show(a) + " → " + show(b));
         }

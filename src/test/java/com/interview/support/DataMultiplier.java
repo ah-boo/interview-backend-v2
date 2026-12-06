@@ -72,7 +72,8 @@ public class DataMultiplier {
      * 원본 줄은 건드리지 않는다. {@link #multiplyExperienced} 뒤에 부른다.
      */
     public void spreadExperiencedDates() {
-        String shift = "MOD(CAST(SUBSTR(APPLICANT_NUMBER, LOCATE('~', APPLICANT_NUMBER) + 1) AS INT), 75) - 45";
+        // 사본 번호 × 7 을 75 로 나눈 나머지: 번호가 이웃한 사본끼리도 날짜가 멀리 떨어진다(사본이 열두 개뿐이어도 숨기는 것과 보이는 것이 섞인다)
+        String shift = "MOD(CAST(SUBSTR(APPLICANT_NUMBER, LOCATE('~', APPLICANT_NUMBER) + 1) AS INT) * 7, 75) - 45";
         jdbc.update("UPDATE EXPERIENCED_INTERVIEW_SCHEDULE SET START_AT = DATEADD(DAY, " + shift + ", START_AT),"
                 + " END_AT = DATEADD(DAY, " + shift + ", END_AT) WHERE APPLICANT_NUMBER LIKE '%~%'");
     }

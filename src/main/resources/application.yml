@@ -141,10 +141,6 @@ app:
     # 로그인 · 토큰 갱신 때 권한이 없는 면접위원을 막는다(403 GRANT_EXPIRED · GRANT_NONE)
     enforce-on-login: true
 
-  # 면접 방의 내 메모: 글자 수(넘으면 자른다)
-  memo:
-    max-length: 4000
-
   # 면접 방: 면접일(면접의 일정 날짜)에만 면접을 시작할 수 있다(409 INTERVIEW_NOT_TODAY). false 면 날짜를 보지 않는다
   room:
     start-only-on-interview-day: true

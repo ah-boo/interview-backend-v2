@@ -51,7 +51,24 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(room.get("status").asText()).isEqualTo("CREATED");
         assertThat(api(HttpMethod.POST, second, "/api/v1/interviews/" + key + "/room", null).expect(200).json.get("id").asText()).isEqualTo(roomId);
         apiGet(admin, "/api/v1/rooms/" + roomId).expect(403);
-        assertThat(api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/start", null).expect(200).json.get("status").asText()).isEqualTo("LIVE");
+        assertThat(room.get("startedBy").isNull()).isTrue();
+        JsonNode started = api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/start", null).expect(200).json;
+        assertThat(started.get("status").asText()).isEqualTo("LIVE");
+        // 시작 · 끝낸 사람은 사번으로 저장하고 응답에서 이름으로 바꾼다
+        final String firstName = row.get("interviewers").get(0).get("name").asText();
+        assertThat(started.get("startedBy").asText()).isEqualTo(firstName);
+        assertThat(started.get("endedBy").isNull()).isTrue();
+
+        // 내 메모: 자르지 않고 그대로 저장한다
+        StringBuilder longMemo = new StringBuilder(" 앞뒤 공백 ");
+        while (longMemo.length() < 5000) {
+            longMemo.append("메모입니다. ");
+        }
+        String memoBody = com.interview.common.json.Json.object().put("memo", longMemo.toString()).toString();
+        assertThat(api(HttpMethod.PUT, first, "/api/v1/interviews/" + key + "/my-memo", memoBody).expect(200).json.get("memo").asText())
+                .isEqualTo(longMemo.toString());
+        assertThat(apiGet(first, "/api/v1/interviews/" + key + "/my-memo").expect(200).json.get("memo").asText()).isEqualTo(longMemo.toString());
+        assertThat(apiGet(second, "/api/v1/interviews/" + key + "/my-memo").expect(200).json.get("memo").asText()).isEmpty();
         assertThat(api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/start", null).expect(409).json.get("code").asText())
                 .isEqualTo("ROOM_ALREADY_LIVE");
         assertThat(apiGet(admin, "/api/v1/experienced/schedule?q=" + row.get("applicant").get("applicantId").asText()).expect(200).text).contains("IN_PROGRESS");
@@ -110,7 +127,8 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         // 끝내기 → AI 리포트(Agent finalize 뒤 LIVE 전사로)
         JsonNode ended = api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/end", null).expect(200).json;
         assertThat(ended.get("status").asText()).isEqualTo("ENDED");
-        assertThat(ended.get("endedBy").asText()).isNotEmpty();
+        assertThat(ended.get("endedBy").asText()).isEqualTo(firstName);
+        assertThat(ended.get("startedBy").asText()).isEqualTo(firstName);
         api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/ticket", "{\"audio\":true}").expect(409);
         await("AI 리포트", new Callable<Boolean>() {
             @Override

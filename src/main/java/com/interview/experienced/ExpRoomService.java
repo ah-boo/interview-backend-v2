@@ -52,15 +52,13 @@ public class ExpRoomService {
     private final AppSecurityProperties securityProps;
     private final AgentProperties agentProps;
     private final boolean startOnlyOnInterviewDay;
-    private final int memoMaxLength;
 
     public ExpRoomService(ExpRoomAccess access, ExpRoomQuestions roomQuestions, ExpInterviewSessionRepository sessionRepository,
             ExpInterviewUtteranceRepository utteranceRepository, ExpFollowUpRecommendationRepository recommendationRepository,
             ExpFollowUpAdoptionRepository adoptionRepository, ExpQuestionAskedMarkRepository markRepository, ExpQuestionRepository questionRepository,
             ExpQuestionSetRepository setRepository, ExpInterviewScheduleRepository scheduleRepository, ExpInterviewerMemoRepository memoRepository,
             ExpReportWork reportWork, UserService userService, AppSecurityProperties securityProps, AgentProperties agentProps,
-            @Value("${app.room.start-only-on-interview-day:true}") boolean startOnlyOnInterviewDay,
-            @Value("${app.memo.max-length:4000}") int memoMaxLength) {
+            @Value("${app.room.start-only-on-interview-day:true}") boolean startOnlyOnInterviewDay) {
         this.access = access;
         this.roomQuestions = roomQuestions;
         this.sessionRepository = sessionRepository;
@@ -77,7 +75,6 @@ public class ExpRoomService {
         this.securityProps = securityProps;
         this.agentProps = agentProps;
         this.startOnlyOnInterviewDay = startOnlyOnInterviewDay;
-        this.memoMaxLength = memoMaxLength;
     }
 
     // ---- 방 ----
@@ -379,15 +376,12 @@ public class ExpRoomService {
         return memoView(memoRepository.findById(new ExpInterviewerMemoKey(iv.key(), user.getEmployeeNo())).orElse(null));
     }
 
-    /** 보낸 글을 그대로 저장한다(앞뒤 공백도 둔다). app.memo.max-length 를 넘는 부분은 자른다. 다 지우면 NULL. */
+    /** 보낸 글을 자르지 않고 그대로 저장한다(앞뒤 공백도 둔다. 칸은 CLOB). 다 지우면 NULL. */
     @Transactional
     public ObjectNode saveMemo(String interviewKey, JsonNode body, CurrentUser user) {
         ExpRoomAccess.Interview iv = access.requireMine(interviewKey, user);
         JsonNode node = body == null ? null : body.get("memo");
         String text = node == null || node.isNull() || !node.isValueNode() ? "" : node.asText("");
-        if (text.length() > memoMaxLength) {
-            text = text.substring(0, memoMaxLength);
-        }
         String memo = text.isEmpty() ? null : text;
         LocalDateTime now = Times.now();
         ExpInterviewerMemo row = memoRepository.findById(new ExpInterviewerMemoKey(iv.key(), user.getEmployeeNo())).orElse(null);
@@ -436,13 +430,9 @@ public class ExpRoomService {
         o.put("status", room.getSessionStatus());
         o.put("createdAt", ExpViews.iso(room.getCreatedAt()));
         o.put("startedAt", ExpViews.iso(room.getStartedAt()));
+        o.put("startedBy", ExpInterviewSession.CREATED.equals(room.getSessionStatus()) ? null : nameOf(room.getStartedBy()));
         o.put("endedAt", ExpViews.iso(room.getEndedAt()));
-        String endedBy = null;
-        if (ExpInterviewSession.ENDED.equals(room.getSessionStatus()) && room.getEndedBy() != null && !AuditedRow.SYSTEM.equals(room.getEndedBy())) {
-            UserAccount u = userService.findByEmployeeNo(room.getEndedBy());
-            endedBy = u == null ? null : u.getName();
-        }
-        o.put("endedBy", endedBy);
+        o.put("endedBy", ExpInterviewSession.ENDED.equals(room.getSessionStatus()) ? nameOf(room.getEndedBy()) : null);
         int last = 0;
         for (ExpInterviewUtterance u : current(room)) {
             last = Math.max(last, u.getSequenceNumber().intValue());
@@ -450,6 +440,15 @@ public class ExpRoomService {
         o.put("lastSeq", last);
         o.put("refined", room.getSpeechRecognitionModelName() != null);
         return o;
+    }
+
+    /** 방에 사번으로 저장한 사람(시작 · 끝낸 사람)의 이름. 비었거나 서버(SYSTEM)거나 그 사번의 사용자가 없으면 null. */
+    private String nameOf(String employeeNo) {
+        if (employeeNo == null || employeeNo.isEmpty() || AuditedRow.SYSTEM.equals(employeeNo)) {
+            return null;
+        }
+        UserAccount u = userService.findByEmployeeNo(employeeNo);
+        return u == null ? null : u.getName();
     }
 
     static ObjectNode utteranceView(ExpInterviewUtterance u) {

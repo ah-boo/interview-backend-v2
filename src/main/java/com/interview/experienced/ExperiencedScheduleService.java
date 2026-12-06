@@ -50,10 +50,23 @@ public class ExperiencedScheduleService {
     private final ExpReportWork reportWork;
     private final ExpRoomAccess roomAccess;
     private final ExpRoomQuestions roomQuestions;
+    private final ExpScheduleList scheduleList;
 
-    /** 면접 일정. q(이름 · 지원자 ID), date(YYYY-MM-DD)로 거른다. days 는 검색에 맞는 날만, 나머지 숫자는 전체의 것이다. */
+    /**
+     * 면접 일정. q(이름 · 지원자 ID), date(YYYY-MM-DD)로 거른다. days 는 검색에 맞는 날만, 나머지 숫자는 전체의 것이다.
+     * 조회 매퍼로 읽는다(2026-12-06. {@link ExpScheduleList}). 전에는 일정 전체를 읽어 메모리에서 거르고 셌다.
+     */
     @Transactional(readOnly = true)
     public ObjectNode schedule(String q, String date) {
+        return scheduleList.schedule(q, date);
+    }
+
+    /**
+     * 옛 구현: 스냅숏(일정 · 지원자 · 방 · 질문 묶음 전체)으로 만든다. 새 구현과 응답이 같은지 견주는 테스트만 부른다
+     * (ExpScheduleListParityTest). 견주기가 자리 잡으면 지운다.
+     */
+    @Transactional(readOnly = true)
+    ObjectNode scheduleBySnapshot(String q, String date) {
         ExpStore.Snapshot data = store.snapshot();
         List<ExpSchedule.Row> all = schedule.rows(data, questions.context(data));
         String k = q == null ? "" : q.trim().toLowerCase();

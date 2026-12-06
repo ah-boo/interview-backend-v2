@@ -48,15 +48,4 @@
                         AND s2.is_deleted = 'N') &lt; #{hideBefore})
      ORDER BY s.schedule_number
   </select>
-
-  <select id="findInterviewers" resultType="com.interview.experienced.ExpInterviewerRow">
-    SELECT m.interview_id,
-           m.employee_number,
-           m.knox_id
-      FROM experienced_interview_schedule_interviewer m
-     WHERE m.is_deleted = 'N'
-       AND m.interview_id IN
-       <foreach collection="interviewIds" item="id" open="(" separator="," close=")">#{id}</foreach>
-     ORDER BY m.interview_id, m.employee_number
-  </select>
 </mapper>

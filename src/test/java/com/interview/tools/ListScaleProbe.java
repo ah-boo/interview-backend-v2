@@ -66,7 +66,9 @@ class ListScaleProbe extends ApiTestSupport {
         screens.put("로그인(면접위원)", new String[] { null, "LOGIN" });
         screens.put("사용자 목록", new String[] { admin, "/api/v1/admin/users" });
         screens.put("경력 지원자 목록(20줄)", new String[] { admin, "/api/v1/experienced/applicants?page=1&size=20" });
-        screens.put("경력 면접 일정", new String[] { admin, "/api/v1/experienced/schedule" });
+        // 화면은 처음에 오늘 날짜로 부른다. "전체"를 고르면 날짜 없이 부른다(응답에 일정 전부가 온다)
+        screens.put("경력 면접 일정(오늘)", new String[] { admin, "/api/v1/experienced/schedule?date=" + com.interview.common.Times.today() });
+        screens.put("경력 면접 일정(전체)", new String[] { admin, "/api/v1/experienced/schedule" });
         screens.put("경력 AI 리포트 목록(20줄)", new String[] { admin, "/api/v1/experienced/reports?page=1&size=20" });
         screens.put("내 경력 면접", new String[] { interviewer, "/api/v1/me/experienced/interviews" });
         screens.put("신입 지원자 목록(20줄)", new String[] { admin, "/api/v1/new-grad/seasons/" + seasonId + "/applicants?page=1&size=20" });

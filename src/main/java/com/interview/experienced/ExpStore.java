@@ -67,6 +67,17 @@ class ExpStore {
      *   kept(면접일이 지나 일정을 그대로 두는 지원자 수) }
      */
     JsonNode syncView(Snapshot data) {
+        int kept = 0;
+        for (ObjectNode r : data.rows(ExpKinds.APPLICANT)) {
+            if (data.closed(s(r, "applicant_id"))) {
+                kept++;
+            }
+        }
+        return syncView(kept);
+    }
+
+    /** kept(면접일이 지나 일정을 그대로 두는 지원자 수)를 받아 만든다(스냅숏으로 센 것과 조회 매퍼로 센 것이 같은 모양을 내게 한 곳에 둔다. 2026-12-06). */
+    JsonNode syncView(int kept) {
         ExpImport last = lastImport();
         if (last == null) {
             return NullNode.getInstance();
@@ -84,12 +95,6 @@ class ExpStore {
         o.put("attachments", count(last.getNewAttachmentCount()));
         o.put("interviews", count(last.getReceivedScheduleCount()));
         o.put("scheduleAlerts", count(last.getScheduleAlertCount()));
-        int kept = 0;
-        for (ObjectNode r : data.rows(ExpKinds.APPLICANT)) {
-            if (data.closed(s(r, "applicant_id"))) {
-                kept++;
-            }
-        }
         o.put("kept", kept);
         return o;
     }

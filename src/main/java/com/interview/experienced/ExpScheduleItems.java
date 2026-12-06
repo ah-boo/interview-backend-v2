@@ -1,0 +1,130 @@
+package com.interview.experienced;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.agentconfig.AgentConfigDtos;
+import com.interview.agentconfig.AgentConfigService;
+import com.interview.agentconfig.Track;
+import com.interview.common.Chunks;
+import com.interview.user.PersonDirectory;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 조회 매퍼로 읽은 경력 면접 일정의 줄(ExpScheduleRow)을 응답의 한 줄로 만든다(2026-12-06).
+ * 내 경력 면접 목록(ExpMyInterviewList)과 면접 일정(ExpScheduleList)이 함께 쓴다.
+ * 한 줄의 모양은 스냅숏으로 만들 때와 같은 곳에서 만든다(ExpSchedule.viewOf, ExpViews.applicantRef).
+ */
+@Component
+@RequiredArgsConstructor
+public class ExpScheduleItems {
+
+    private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
+
+    private final ExperiencedScheduleQueryMapper queryMapper;
+    private final AgentConfigService agentConfigService;
+    private final PersonDirectory people;
+
+    /** 만든 한 줄: 읽은 줄, 그 면접의 면접 종류(없으면 null), 상태, 응답의 한 줄. */
+    static final class Item {
+        ExpScheduleRow row;
+        AgentConfigDtos.AgentDto agent;
+        String status;
+        ObjectNode view;
+    }
+
+    /** 읽은 줄마다 한 줄을 만든다(순서는 그대로). 면접위원은 그 면접들의 것만 읽고, 이름 · 부서는 사내 사람 정보에서 찾는다. */
+    List<Item> build(List<? extends ExpScheduleRow> rows) {
+        List<String> keys = new ArrayList<String>();
+        for (ExpScheduleRow r : rows) {
+            keys.add(r.getInterviewId());
+        }
+        Map<String, List<ExpInterviewerRow>> membersOf = new HashMap<String, List<ExpInterviewerRow>>();
+        Set<String> numbers = new LinkedHashSet<String>();
+        for (List<String> chunk : Chunks.of(keys)) {
+            for (ExpInterviewerRow m : queryMapper.findInterviewers(chunk)) {
+                List<ExpInterviewerRow> list = membersOf.get(m.getInterviewId());
+                if (list == null) {
+                    list = new ArrayList<ExpInterviewerRow>();
+                    membersOf.put(m.getInterviewId(), list);
+                }
+                list.add(m);
+                numbers.add(m.getEmployeeNumber());
+            }
+        }
+        Map<String, PersonDirectory.Person> persons = people.findAll(numbers);
+        List<AgentConfigDtos.AgentDto> agents = experiencedAgents();
+
+        List<Item> out = new ArrayList<Item>();
+        for (ExpScheduleRow r : rows) {
+            Item item = new Item();
+            item.row = r;
+            String kind = t(r.getInterviewKindCode());
+            String type = typeOf(r);
+            item.agent = agentOf(agents, type, kind);
+            String date = r.getStartAt().toLocalDate().toString();
+            String startTime = r.getStartAt().format(HM);
+            String endTime = r.getEndAt() == null ? "" : r.getEndAt().format(HM);
+            LocalDateTime end = ExpViews.at(date, endTime);
+            item.status = ExpSchedule.statusOf(r.getSessionStatus());
+            List<String[]> members = new ArrayList<String[]>();
+            List<ExpInterviewerRow> list = membersOf.get(r.getInterviewId());
+            if (list != null) {
+                for (ExpInterviewerRow m : list) {
+                    PersonDirectory.Person p = persons.get(m.getEmployeeNumber());
+                    members.add(new String[] { t(m.getEmployeeNumber()), p == null || p.getName() == null || p.getName().isEmpty() ? "-" : t(p.getName()),
+                            p == null ? "" : t(p.getDepartmentName()), t(m.getKnoxId()) });
+                }
+            }
+            boolean found = r.getFoundApplicantNumber() != null;
+            ObjectNode applicant = ExpViews.applicantRef(t(r.getApplicantNumber()), found ? t(r.getApplicantName()) : "", type,
+                    found ? t(r.getApplyDepartmentCode()) : "", found ? t(r.getApplyDepartmentName()) : "");
+            item.view = ExpSchedule.viewOf(t(r.getInterviewId()), applicant, kind, item.agent, t(r.getMatchStatus()), date, startTime, endTime,
+                    ExpViews.at(date, startTime), r.getSessionEndedAt() != null ? r.getSessionEndedAt() : end, t(r.getPlaceName()), members,
+                    item.status);
+            out.add(item);
+        }
+        return out;
+    }
+
+    /** 경력의 면접 종류 전부(쓰지 않는 것 포함. ExpQuestions.Ctx.experienced 와 같다). */
+    List<AgentConfigDtos.AgentDto> experiencedAgents() {
+        List<AgentConfigDtos.AgentDto> out = new ArrayList<AgentConfigDtos.AgentDto>();
+        for (AgentConfigDtos.AgentDto a : agentConfigService.list()) {
+            if (a.getTrack() == Track.EXPERIENCED) {
+                out.add(a);
+            }
+        }
+        return out;
+    }
+
+    /** 그 유형 · 그 면접 종류 코드의 면접 종류(ExpQuestions.Ctx.agentOf 와 같다). 없으면 null. */
+    static AgentConfigDtos.AgentDto agentOf(List<AgentConfigDtos.AgentDto> agents, String typeCode, String interviewType) {
+        for (AgentConfigDtos.AgentDto a : agents) {
+            if (typeCode.equals(a.getApplicantType()) && interviewType.equals(a.getInterviewType())) {
+                return a;
+            }
+        }
+        return null;
+    }
+
+    /** 그 줄의 지원자 유형(지원자 줄이 없으면 빈 글). */
+    private static String typeOf(ExpScheduleRow r) {
+        return r.getFoundApplicantNumber() == null ? "" : t(r.getApplicantType());
+    }
+
+    /** 빈 칸은 빈 글로, 글은 앞뒤 빈칸을 뺀다(스냅숏의 줄을 읽는 ExpStore.s 와 같다). */
+    static String t(String text) {
+        return text == null ? "" : text.trim();
+    }
+}

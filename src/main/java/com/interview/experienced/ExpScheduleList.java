@@ -1,0 +1,167 @@
+package com.interview.experienced;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.agentconfig.AgentConfigDtos;
+import com.interview.common.Times;
+import com.interview.common.json.Json;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 관리자 > 경력 > 면접 일정을 조회 매퍼로 읽어 만든다(GET /experienced/schedule. API 명세 11.2. 2026-12-06).
+ * 전에는 일정 · 지원자 · 방 · 질문 묶음을 통째로 읽어 메모리에서 거르고 셌다(ExperiencedScheduleService 의 옛 구현).
+ * 이제 화면에 보일 줄만 읽고(검색어 · 날짜는 SQL 의 조건), 날짜별 건수 · 면접 종류별 건수 · 전체 수는 집계로 읽는다.
+ * 한 줄의 모양은 스냅숏으로 만들 때와 같은 곳에서 만든다(ExpScheduleItems): 옛 구현과 같은 응답이 나온다.
+ */
+@Component
+@RequiredArgsConstructor
+public class ExpScheduleList {
+
+    private final ExperiencedScheduleQueryMapper queryMapper;
+    private final ExpScheduleItems scheduleItems;
+    private final ExpStore store;
+    private final ExperiencedProperties props;
+
+    /** 면접 일정. q(이름 · 지원자 ID), date(YYYY-MM-DD)로 거른다. days 는 검색에 맞는 날만, 나머지 숫자는 전체의 것이다. */
+    @Transactional(readOnly = true)
+    public ObjectNode schedule(String q, String date) {
+        // 숨기는 지원자: 마지막 면접일 + hide-days 가 오늘보다 앞 = 마지막 면접 시작이 (오늘 - hide-days) 0시보다 앞
+        LocalDateTime hideBefore = Times.today().minusDays(props.getHideDays()).atStartOfDay();
+        String k = q == null ? "" : q.trim().toLowerCase();
+        String pattern = k.isEmpty() ? null : "%" + likeLiteral(k) + "%";
+
+        // 화면에 보일 줄: 검색어와 날짜에 맞는 것만. 날짜 꼴이 아닌 date 는 맞는 날이 없다(줄이 없다)
+        String day = date == null ? "" : date.trim();
+        List<ExpScheduleRow> found;
+        if (day.isEmpty()) {
+            found = queryMapper.findSchedule(pattern, null, null, hideBefore);
+        } else {
+            LocalDate picked = parse(day);
+            found = picked == null ? new ArrayList<ExpScheduleRow>()
+                    : queryMapper.findSchedule(pattern, picked.atStartOfDay(), picked.plusDays(1).atStartOfDay(), hideBefore);
+        }
+        List<ObjectNode> rows = new ArrayList<ObjectNode>();
+        for (ExpScheduleItems.Item item : scheduleItems.build(found)) {
+            rows.add(item.view);
+        }
+        // 시각 순, 같으면 장소 순(그것도 같으면 일정 번호 순: 읽어 온 순서를 지킨다)
+        Collections.sort(rows, new Comparator<ObjectNode>() {
+            @Override
+            public int compare(ObjectNode x, ObjectNode y) {
+                int c = x.path("scheduledAt").asText("").compareTo(y.path("scheduledAt").asText(""));
+                return c != 0 ? c : x.path("room").asText("").compareTo(y.path("room").asText(""));
+            }
+        });
+        ObjectNode out = Json.object();
+        ArrayNode items = out.putArray("items");
+        for (ObjectNode r : rows) {
+            items.add(r);
+        }
+
+        // 날짜별 건수: 검색어에 맞는 것만(날짜로 거르기 전)
+        Map<String, Long> days = new TreeMap<String, Long>();
+        for (ExpScheduleCountRow c : queryMapper.countByDay(pattern, hideBefore)) {
+            days.put(c.getDayStart().toLocalDate().toString(), c.getRowCount());
+        }
+        ArrayNode dayList = out.putArray("days");
+        for (Map.Entry<String, Long> e : days.entrySet()) {
+            ObjectNode d = dayList.addObject();
+            d.put("date", e.getKey());
+            d.put("count", e.getValue().intValue());
+        }
+
+        // 나머지 숫자는 전체의 것
+        ExpScheduleCountRow all = queryMapper.countAll(hideBefore);
+        out.put("total", all.getRowCount().intValue());
+        out.put("dayCount", all.getDayCount().intValue());
+
+        // 면접 종류마다 건수(일정에 들어 있는 면접 종류 코드마다. 유형마다 이름이 다르면 " / "로 잇는다).
+        // 코드와 이름의 순서는 일정 번호가 앞선 것 먼저다(옛 구현이 일정 번호 순으로 훑으며 처음 나온 순서로 적었다)
+        List<ExpScheduleCountRow> groups = new ArrayList<ExpScheduleCountRow>(queryMapper.countByKindAndType(hideBefore));
+        Collections.sort(groups, new Comparator<ExpScheduleCountRow>() {
+            @Override
+            public int compare(ExpScheduleCountRow x, ExpScheduleCountRow y) {
+                return x.getFirstScheduleNumber().compareTo(y.getFirstScheduleNumber());
+            }
+        });
+        List<AgentConfigDtos.AgentDto> agents = scheduleItems.experiencedAgents();
+        int kindMissing = 0;
+        Map<String, List<String>> typeNames = new LinkedHashMap<String, List<String>>();
+        Map<String, Integer> typeCounts = new HashMap<String, Integer>();
+        for (ExpScheduleCountRow g : groups) {
+            String code = ExpScheduleItems.t(g.getInterviewKindCode());
+            AgentConfigDtos.AgentDto agent = ExpScheduleItems.agentOf(agents, ExpScheduleItems.t(g.getApplicantType()), code);
+            int count = g.getRowCount().intValue();
+            if (agent == null || (!agent.isEnabled() && !agent.isEverUsed())) {
+                kindMissing += count;
+            }
+            String name = ExpSchedule.kindName(agent, code);
+            if (!typeNames.containsKey(code)) {
+                typeNames.put(code, new ArrayList<String>());
+                typeCounts.put(code, Integer.valueOf(0));
+            }
+            if (!typeNames.get(code).contains(name)) {
+                typeNames.get(code).add(name);
+            }
+            typeCounts.put(code, Integer.valueOf(typeCounts.get(code).intValue() + count));
+        }
+        ArrayNode byType = out.putArray("byType");
+        for (Map.Entry<String, List<String>> e : typeNames.entrySet()) {
+            ObjectNode t = byType.addObject();
+            t.put("interviewType", e.getKey());
+            t.put("interviewTypeName", ExpStore.join(" / ", e.getValue().toArray(new String[0])));
+            t.put("count", typeCounts.get(e.getKey()).intValue());
+        }
+        out.put("kindMissing", kindMissing);
+
+        // 면접 일정이 없는 지원자
+        ArrayNode unscheduled = out.putArray("unscheduled");
+        for (ExpApplicantRefRow a : queryMapper.findUnscheduled()) {
+            unscheduled.add(ExpViews.applicantRef(ExpScheduleItems.t(a.getApplicantNumber()), ExpScheduleItems.t(a.getName()),
+                    ExpScheduleItems.t(a.getApplicantType()), ExpScheduleItems.t(a.getApplyDepartmentCode()),
+                    ExpScheduleItems.t(a.getApplyDepartmentName())));
+        }
+        ExpScheduleCountRow applicants = queryMapper.countApplicants(hideBefore, Times.today().atStartOfDay());
+        out.put("applicantCount", applicants.getApplicantCount().intValue());
+        out.set("lastSync", store.syncView(applicants.getKeptCount().intValue()));
+        // 일정에 들어 있는 면접위원 수(면접위원 권한의 근거가 된다)
+        out.put("interviewerCount", (int) queryMapper.countInterviewers(hideBefore));
+        return out;
+    }
+
+    private static LocalDate parse(String day) {
+        try {
+            return LocalDate.parse(day);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    /** LIKE 에서 글자 그대로 찾도록 \ % _ 앞에 \ 를 붙인다(XML 의 ESCAPE '\' 와 짝이다). */
+    static String likeLiteral(String text) {
+        StringBuilder out = new StringBuilder(text.length() + 4);
+        for (char c : text.toCharArray()) {
+            if (c == '\\' || c == '%' || c == '_') {
+                out.append('\\');
+            }
+            out.append(c);
+        }
+        return out.toString();
+    }
+}

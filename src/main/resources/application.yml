@@ -131,7 +131,7 @@ app:
     rule-test-timeout-seconds: 60
 
   # 사내 사람 정보(USERS · DEPARTMENT: 이름 · 부서 · 녹스아이디 · 메일) 읽기(user/PersonDirectory): fake = 지어낸 견본(resources/people/*.tsv).
-  # 사내 표를 읽는 구현은 아직 없다(읽는 방법 · 메일 칸 이름이 사내 확인 전)
+  # 사내 표를 읽는 구현은 아직 없다(읽는 방법 · 메일 칸 이름이 사내 확인 전). prod 에서 fake 면 서버가 뜨지 않는다(dev 는 경고만. user/PersonDirectoryGuard)
   hr:
     mode: fake
 

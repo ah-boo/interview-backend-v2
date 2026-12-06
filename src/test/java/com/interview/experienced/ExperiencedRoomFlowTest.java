@@ -117,12 +117,25 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(apiGet(second, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items").get(0).get("used").asBoolean()).isTrue();
         assertThat(apiGet(first, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items").get(0).get("used").asBoolean()).isFalse();
 
-        // 내 물었음: 표시하고 지운다
-        assertThat(api(HttpMethod.PATCH, second, "/api/v1/questions/" + recId, "{\"asked\":true,\"askedAtSeq\":2}").expect(200).json.get("askedAtSeq")
-                .asInt()).isEqualTo(2);
-        assertThat(api(HttpMethod.PATCH, second, "/api/v1/questions/" + recId, "{\"asked\":false}").expect(200).json.get("asked").asBoolean())
-                .isFalse();
-        api(HttpMethod.PATCH, first, "/api/v1/questions/EQI2099010199999999", "{\"asked\":true}").expect(404);
+        // 내 물었음: 표시하고 지운다. 면접 키(interviewId)는 꼭 보낸다
+        final String iv = "\"interviewId\":\"" + key + "\"";
+        assertThat(api(HttpMethod.PATCH, second, "/api/v1/questions/" + recId, "{" + iv + ",\"asked\":true,\"askedAtSeq\":2}").expect(200).json
+                .get("askedAtSeq").asInt()).isEqualTo(2);
+        assertThat(api(HttpMethod.PATCH, second, "/api/v1/questions/" + recId, "{" + iv + ",\"asked\":false}").expect(200).json.get("asked")
+                .asBoolean()).isFalse();
+        assertThat(api(HttpMethod.PATCH, second, "/api/v1/questions/" + recId, "{\"asked\":true}").expect(400).json.get("code").asText())
+                .isEqualTo("VALIDATION");
+        api(HttpMethod.PATCH, first, "/api/v1/questions/EQI2099010199999999", "{" + iv + ",\"asked\":true}").expect(404);
+        // 다른 면접위원의 목록에만 있는 채택(둘째만 채택했다)은 첫째에게 없는 질문이다
+        assertThat(api(HttpMethod.PATCH, first, "/api/v1/questions/" + recId, "{" + iv + ",\"asked\":true}").expect(404).json.get("code").asText())
+                .isEqualTo("QUESTION_NOT_FOUND");
+        // 내가 면접위원이 아닌 면접
+        assertThat(api(HttpMethod.PATCH, first, "/api/v1/questions/" + recId, "{\"interviewId\":\"EIV2099010199999999\",\"asked\":true}").expect(404)
+                .json.get("code").asText()).isEqualTo("MY_INTERVIEW_NOT_FOUND");
+        if (matched != null) {
+            assertThat(api(HttpMethod.PATCH, second, "/api/v1/questions/" + matched, "{" + iv + ",\"asked\":true}").expect(200).json.get("asked")
+                    .asBoolean()).isTrue();
+        }
 
         // 끝내기 → AI 리포트(Agent finalize 뒤 LIVE 전사로)
         JsonNode ended = api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/end", null).expect(200).json;

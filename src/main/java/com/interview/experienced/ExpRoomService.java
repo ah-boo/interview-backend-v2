@@ -44,8 +44,6 @@ public class ExpRoomService {
     private final ExpFollowUpAdoptionRepository adoptionRepository;
     private final ExpQuestionAskedMarkRepository markRepository;
     private final ExpQuestionRepository questionRepository;
-    private final ExpQuestionSetRepository setRepository;
-    private final ExpInterviewScheduleRepository scheduleRepository;
     private final ExpInterviewerMemoRepository memoRepository;
     private final ExpReportWork reportWork;
     private final UserService userService;
@@ -56,7 +54,7 @@ public class ExpRoomService {
     public ExpRoomService(ExpRoomAccess access, ExpRoomQuestions roomQuestions, ExpInterviewSessionRepository sessionRepository,
             ExpInterviewUtteranceRepository utteranceRepository, ExpFollowUpRecommendationRepository recommendationRepository,
             ExpFollowUpAdoptionRepository adoptionRepository, ExpQuestionAskedMarkRepository markRepository, ExpQuestionRepository questionRepository,
-            ExpQuestionSetRepository setRepository, ExpInterviewScheduleRepository scheduleRepository, ExpInterviewerMemoRepository memoRepository,
+            ExpInterviewerMemoRepository memoRepository,
             ExpReportWork reportWork, UserService userService, AppSecurityProperties securityProps, AgentProperties agentProps,
             @Value("${app.room.start-only-on-interview-day:true}") boolean startOnlyOnInterviewDay) {
         this.access = access;
@@ -67,8 +65,6 @@ public class ExpRoomService {
         this.adoptionRepository = adoptionRepository;
         this.markRepository = markRepository;
         this.questionRepository = questionRepository;
-        this.setRepository = setRepository;
-        this.scheduleRepository = scheduleRepository;
         this.memoRepository = memoRepository;
         this.reportWork = reportWork;
         this.userService = userService;
@@ -277,13 +273,19 @@ public class ExpRoomService {
     }
 
     /**
-     * 내 물었음 표시를 바꾼다. body: { asked, askedAtSeq? }. 질문 ID(`EQI…`) 또는 채택한 꼬리 질문의 추천 ID(`EFR…`).
-     * askedAtSeq 를 주지 않으면 지금까지 받아 적은 마지막 말의 순번(없으면 내 표시 가운데 가장 큰 값 + 1).
+     * 내 물었음 표시를 바꾼다. body: { interviewId(꼭), asked, askedAtSeq? }. 질문 ID(`EQI…`) 또는 채택한 꼬리 질문의 추천 ID(`EFR…`).
+     * interviewId(면접 키 `EIV…`)가 없으면 400 VALIDATION, 내가 면접위원인 면접이 아니면 404 MY_INTERVIEW_NOT_FOUND,
+     * 그 면접의 내 질문 목록에 없는 ID 면 404 QUESTION_NOT_FOUND.
+     * askedAtSeq 를 주지 않으면 지금까지 받아 적은 마지막 말의 순번(없으면 0).
      */
     @Transactional
     public ObjectNode patchQuestion(String questionId, JsonNode body, CurrentUser user) {
-        Target t = target(questionId, user);
-        JsonNode asked = body == null ? null : body.get("asked");
+        JsonNode key = body == null ? null : body.get("interviewId");
+        if (key == null || !key.isTextual() || key.asText().trim().isEmpty()) {
+            throw ApiException.badRequest("VALIDATION", "면접(interviewId)을 보내 주세요.");
+        }
+        Target t = target(key.asText().trim(), questionId, user);
+        JsonNode asked = body.get("asked");
         if (asked != null && asked.isBoolean()) {
             Integer at = body.hasNonNull("askedAtSeq") ? Integer.valueOf(body.get("askedAtSeq").asInt()) : null;
             mark(t.question == null ? null : t.question.getId(), t.recommendation == null ? null : t.recommendation.getId(),
@@ -328,34 +330,25 @@ public class ExpRoomService {
         ExpFollowUpRecommendation recommendation;
     }
 
-    /** 질문 ID · 추천 ID 로 그 면접(내가 면접위원인 것)과 방을 찾는다. 없으면 404 QUESTION_NOT_FOUND. */
-    private Target target(String id, CurrentUser user) {
+    /**
+     * 면접 키(내가 면접위원인 것)와, 그 면접의 내 질문 목록에 있는 ID(질문 EQI 또는 채택한 답변 추천 EFR)를 찾는다.
+     * 목록에 없으면 404 QUESTION_NOT_FOUND.
+     */
+    private Target target(String interviewKey, String id, CurrentUser user) {
         Target t = new Target();
-        ExpFollowUpRecommendation r = id == null ? null : recommendationRepository.findById(id).orElse(null);
-        if (r != null && !r.isDeleted()) {
+        t.iv = access.requireMine(interviewKey, user);
+        t.room = sessionRepository.findFirstByInterviewIdAndDeletedFalse(t.iv.key()).orElse(null);
+        find(roomQuestions.list(t.iv, t.room, user.getEmployeeNo()), id); // 목록에 없으면 404
+        ExpFollowUpRecommendation r = t.room == null ? null : recommendationRepository.findById(id).orElse(null);
+        if (r != null && !r.isDeleted() && t.room.getId().equals(r.getInterviewSessionId())) {
             t.recommendation = r;
-            t.room = access.requireRoom(r.getInterviewSessionId());
-            t.iv = access.interviewOfRoom(t.room, user);
             return t;
         }
-        ExpQuestion q = id == null ? null : questionRepository.findById(id).orElse(null);
-        ExpQuestionSet set = q == null || q.isDeleted() ? null : setRepository.findById(q.getQuestionSetId()).orElse(null);
-        if (set == null) {
-            throw ApiException.notFound("QUESTION_NOT_FOUND", "질문을 찾을 수 없습니다.");
-        }
-        for (ExpInterviewSchedule s : scheduleRepository.findByApplicantNumberAndDeletedFalse(set.getApplicantNumber())) {
-            if (set.getAgentId().equals(s.getAgentId())) {
-                ExpRoomAccess.Interview iv = access.find(s.getInterviewId());
-                if (iv != null && iv.has(user.getEmployeeNo())) {
-                    t.iv = iv;
-                }
-            }
-        }
-        if (t.iv == null) {
+        ExpQuestion q = questionRepository.findById(id).orElse(null);
+        if (q == null || q.isDeleted()) {
             throw ApiException.notFound("QUESTION_NOT_FOUND", "질문을 찾을 수 없습니다.");
         }
         t.question = q;
-        t.room = sessionRepository.findFirstByInterviewIdAndDeletedFalse(t.iv.key()).orElse(null);
         return t;
     }
 

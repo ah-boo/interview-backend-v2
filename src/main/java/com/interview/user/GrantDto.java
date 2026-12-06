@@ -13,8 +13,9 @@ import lombok.Getter;
 
 /**
  * 면접위원의 권한(응답의 grant). 관리자에게는 만들지 않는다(null).
- * 맡은 면접이 한 번도 없었으면 { state: "NONE", sources: [] } 만 나간다.
- * sources 는 권한을 받은 곳(코드 그룹 GRANT_SOURCE): 신입 일정 NEW_GRAD_SCHEDULE, 경력 일정 EXPERIENCED_SCHEDULE.
+ * 지금 쓸 수 있는 면접위원 권한 줄이 없으면 { state: "NONE", sources: [] } 만 나간다.
+ * sources 는 쓸 수 있는 줄의 받은 곳(코드 그룹 GRANT_SOURCE): 신입 일정 NEW_GRAD_SCHEDULE, 경력 일정 EXPERIENCED_SCHEDULE.
+ * 마지막 면접일은 줄의 끝(end_at = 마지막 면접일 + app.grant.days 의 다음 날 0시)에서 거꾸로 센다.
  */
 @Getter
 public class GrantDto {
@@ -24,7 +25,7 @@ public class GrantDto {
     private final LocalDate lastDate;
     private final LocalDate expiresOn;
     private final List<String> sources = new ArrayList<String>();
-    /** 오늘부터 만료일까지 남은 날. 만료일 당일이 0, 지났으면 음수. NONE 이면 null. */
+    /** 오늘부터 만료일까지 남은 날. 만료일 당일이 0. NONE 이면 null. */
     private final Integer daysLeft;
     private final GrantState state;
 
@@ -43,21 +44,22 @@ public class GrantDto {
         }
     }
 
+    /** 쓸 수 있는 면접위원 줄이 없다. */
+    public static GrantDto none() {
+        return new GrantDto(null, null, null, null, GrantState.NONE);
+    }
+
     /**
-     * 저장된 권한과 "오늘"로 상태를 계산한다.
-     * 남은 날이 0 보다 작으면 REVOKED, soonDays 이하이면 SOON, 그 밖은 ACTIVE.
+     * 받은 곳별 마지막 면접일(쓸 수 있는 줄에서 센 것. 없는 쪽은 null)과 만료일, "오늘"로 상태를 계산한다.
+     * 만료일까지 남은 날이 soonDays 이하이면 SOON, 그 밖은 ACTIVE. 둘 다 null 이면 NONE.
      */
-    public static GrantDto of(UserAccount u, LocalDate today, int soonDays) {
-        if (u.getRole() != UserRole.INTERVIEWER) {
-            return null;
+    public static GrantDto of(LocalDate newGradLast, LocalDate experiencedLast, LocalDate expiresOn, LocalDate today, int soonDays) {
+        if (expiresOn == null) {
+            return none();
         }
-        if (u.getGrantExpiresOn() == null) {
-            return new GrantDto(null, null, null, null, GrantState.NONE);
-        }
-        int left = (int) ChronoUnit.DAYS.between(today, u.getGrantExpiresOn());
-        GrantState state = left < 0 ? GrantState.REVOKED : left <= soonDays ? GrantState.SOON : GrantState.ACTIVE;
-        return new GrantDto(u.getGrantNewGradLast(), u.getGrantExperiencedLast(), u.getGrantExpiresOn(), Integer.valueOf(left),
-                state);
+        int left = (int) ChronoUnit.DAYS.between(today, expiresOn);
+        GrantState state = left <= soonDays ? GrantState.SOON : GrantState.ACTIVE;
+        return new GrantDto(newGradLast, experiencedLast, expiresOn, Integer.valueOf(left), state);
     }
 
     static LocalDate later(LocalDate a, LocalDate b) {

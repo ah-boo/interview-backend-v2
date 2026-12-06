@@ -139,8 +139,13 @@ app:
   grant:
     days: 3
     soon-days: 3
-    # 로그인 · 토큰 갱신 때 권한이 없는 면접위원을 막는다(403 GRANT_EXPIRED · GRANT_NONE)
+    # 로그인 · 토큰 갱신 때 쓸 수 있는 면접위원 권한 줄이 없는 면접위원을 막는다(403 GRANT_NONE)
     enforce-on-login: true
+
+  # 권한 표(permission_assignment): 처음 관리자의 사번(쉼표로 여럿. 서버가 뜰 때 개인 관리자 줄이 없으면 넣는다)과 끝난 줄 지우기
+  permission:
+    initial-admins: ${INITIAL_ADMINS:}
+    expire-poll-millis: 600000
 
   # 면접 방: 면접일(면접의 일정 날짜)에만 면접을 시작할 수 있다(409 INTERVIEW_NOT_TODAY). false 면 날짜를 보지 않는다
   room:

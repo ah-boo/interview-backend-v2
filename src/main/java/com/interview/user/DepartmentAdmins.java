@@ -8,21 +8,19 @@ import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
-import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * 부서로 받은 관리자 권한(API 명세 8장 · 새 DB 구상 system-db.md 2절. 2026-12-06): 표 permission_assignment 의 부서 줄(권한 ADMIN, 받은 곳 MANUAL).
- * 사람의 관리자 권한은 개인으로 받은 것(아직 앞 판의 사용자 표 role)과 그 사람의 부서로 받은 줄을 합친다.
+ * 사람의 관리자 권한은 개인으로 받은 줄(PermissionService)과 그 사람의 부서로 받은 줄을 합친다.
  */
 @Component
 @RequiredArgsConstructor
 public class DepartmentAdmins {
 
     private final PermissionAssignmentRepository assignmentRepository;
-    private final PermissionRepository permissionRepository;
     private final PersonDirectory people;
 
     /** 지금 쓸 수 있는 부서 관리자 줄(시작 ≤ 지금 < 끝). */
@@ -60,11 +58,9 @@ public class DepartmentAdmins {
         return isAdmin(u, codes());
     }
 
-    /** 부서에 관리자 권한을 준다(기한 없음). 권한 표에 ADMIN · INTERVIEWER 줄이 없으면 먼저 넣는다. */
+    /** 부서에 관리자 권한을 준다(기한 없음). 권한 두 줄은 서버가 뜰 때 넣어 둔다(PermissionInitializer). */
     PermissionAssignment grant(String code, String who) {
         LocalDateTime now = Times.now();
-        ensurePermission(Permission.ADMIN, "관리자", "모든 관리자 화면을 쓴다", 1, now);
-        ensurePermission(Permission.INTERVIEWER, "면접위원", "맡은 면접의 지원자와 질문을 보고 면접을 진행한다", 2, now);
         PermissionAssignment a = new PermissionAssignment();
         a.setPermissionCode(Permission.ADMIN);
         a.setDepartmentCode(code);
@@ -81,18 +77,5 @@ public class DepartmentAdmins {
                 assignmentRepository.delete(a);
             }
         }
-    }
-
-    private void ensurePermission(String code, String name, String description, int order, LocalDateTime now) {
-        if (permissionRepository.existsById(code)) {
-            return;
-        }
-        Permission p = new Permission();
-        p.setCode(code);
-        p.setName(name);
-        p.setDescription(description);
-        p.setSortOrder(Integer.valueOf(order));
-        p.stamp(AuditedRow.SYSTEM, now);
-        permissionRepository.save(p);
     }
 }

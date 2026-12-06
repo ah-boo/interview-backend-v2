@@ -12,15 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.interview.agentconfig.Track;
 import com.interview.user.GrantSource;
-import com.interview.user.UserAccount;
-import com.interview.user.UserService;
 
 import lombok.RequiredArgsConstructor;
 
 /**
  * 신입 면접 일정에서 읽는 권한의 근거: 평가위원조에 든 면접위원(사번)과 그 조의 면접일. 구분은 신입이다.
  * 마감하지 않고 지우지 않은 채용 시즌의 조만 읽는다(두 면접 종류 모두).
- * 날짜가 없는 조와, 사용자로 없는 사번은 세지 않는다(일정을 받을 때 사용자로 더해 둔다. NewGradScheduleService).
+ * 날짜가 없는 조는 세지 않는다. 사람은 사번으로 알린다(우리 사용자 표에 없어도 된다).
  * app.new-grad.grant-source=false 면 읽지 않는다.
  */
 @Component
@@ -30,7 +28,6 @@ public class NewGradGrantSource implements GrantSource {
 
     private final NewGradStore store;
     private final NewGradSeasons seasons;
-    private final UserService userService;
 
     @Override
     @Transactional(readOnly = true)
@@ -60,10 +57,7 @@ public class NewGradGrantSource implements GrantSource {
         }
         List<LastInterview> result = new ArrayList<LastInterview>();
         for (Map.Entry<String, LocalDate> e : last.entrySet()) {
-            UserAccount u = userService.findByEmployeeNo(e.getKey());
-            if (u != null) {
-                result.add(new LastInterview(u.getId(), Track.NEW_GRAD, e.getValue()));
-            }
+            result.add(new LastInterview(e.getKey(), Track.NEW_GRAD, e.getValue()));
         }
         return result;
     }

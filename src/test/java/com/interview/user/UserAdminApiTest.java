@@ -46,6 +46,10 @@ class UserAdminApiTest extends ApiTestSupport {
     @Autowired
     private UserAccountRepository userRepository;
     @Autowired
+    private PermissionService permissionService;
+    @Autowired
+    private PermissionAssignmentRepository permissionRepository;
+    @Autowired
     private NewGradRecruitmentRepository seasonRepository;
     @Autowired
     private NewGradInterviewerGroupRepository newGradGroupRepository;
@@ -68,12 +72,16 @@ class UserAdminApiTest extends ApiTestSupport {
     void cleanUp() {
         for (String employeeNo : new String[] { HR_ONLY_1, HR_ONLY_2 }) {
             userRepository.findByEmployeeNo(employeeNo).ifPresent(u -> userRepository.delete(u));
+            permissionService.revokeAdmin(employeeNo);
         }
         for (String employeeNo : createdInterviewers) {
             UserAccount u = userRepository.findByEmployeeNo(employeeNo).get();
             u.setActive(false);
             userRepository.save(u);
+            permissionRepository.deleteAll(permissionRepository.findByEmployeeNumber(employeeNo));
         }
+        // 시드의 관리자(E1001)는 처음 관리자 설정으로 개인 관리자 줄을 받는다. 테스트가 뺐으면 되돌린다
+        permissionService.grantAdmin("E1001", "SYSTEM");
         UserAccount seedAdmin = userRepository.findByEmployeeNo("E1001").get();
         if (seedAdmin.getRole() != UserRole.ADMIN) {
             seedAdmin.setRole(UserRole.ADMIN);
@@ -220,16 +228,14 @@ class UserAdminApiTest extends ApiTestSupport {
     void lastAdminCannotBecomeInterviewer() throws Exception {
         long otherId = api(HttpMethod.POST, admin, USERS, "{\"employeeNo\":\"" + HR_ONLY_2 + "\",\"role\":\"ADMIN\"}").expect(200).json
                 .get("id").asLong();
-        // 하나 남은 관리자를 만든다: 시드의 관리자를 DB 에서만 면접위원으로 돌린다(이미 받은 관리자 토큰은 그대로 쓴다). 끝나면 cleanUp 이 되돌린다.
-        UserAccount seedAdmin = userRepository.findByEmployeeNo("E1001").get();
-        seedAdmin.setRole(UserRole.INTERVIEWER);
-        userRepository.save(seedAdmin);
-        assertThat(userRepository.countByRoleAndActiveTrue(UserRole.ADMIN)).isEqualTo(1L);
+        // 하나 남은 관리자를 만든다: 시드의 관리자의 개인 관리자 줄만 지운다(이미 받은 관리자 토큰은 그대로 쓴다). 끝나면 cleanUp 이 되돌린다.
+        permissionService.revokeAdmin("E1001");
+        assertThat(permissionService.personalAdmins()).containsExactly(HR_ONLY_2);
 
         JsonNode last = api(HttpMethod.PATCH, admin, USERS + "/" + otherId, "{\"role\":\"INTERVIEWER\"}").expect(409).json;
         assertThat(last.get("code").asText()).isEqualTo("LAST_ADMIN");
         assertThat(last.get("message").asText()).isEqualTo("관리자가 한 명은 있어야 합니다.");
-        assertThat(userRepository.findById(otherId).get().getRole()).isEqualTo(UserRole.ADMIN);
+        assertThat(permissionService.isPersonalAdmin(HR_ONLY_2)).isTrue();
         // 같은 역할로 "바꾸는" 것은 막지 않는다
         api(HttpMethod.PATCH, admin, USERS + "/" + otherId, "{\"role\":\"ADMIN\"}").expect(200);
     }
@@ -290,29 +296,43 @@ class UserAdminApiTest extends ApiTestSupport {
             assertThat(meView.get("employeeNo").asText()).isEqualTo(employeeNo);
             assertThat(meView.get("grant").get("state").asText()).isEqualTo("SOON");
 
-            // 마지막 면접이 4일 전이면 만료일이 어제: 회수됨. 로그인도 토큰 갱신도 막힌다(사용자 화면을 열지 않아도 로그인 때 일정으로 다시 맞춘다)
+            // 권한 줄: 받은 곳마다 하나, 끝 = 만료일 다음 날 0시, 등록아이디 SYSTEM
+            List<PermissionAssignment> rows = permissionRepository.findByEmployeeNumber(employeeNo);
+            assertThat(rows).hasSize(1);
+            assertThat(rows.get(0).getPermissionCode()).isEqualTo("INTERVIEWER");
+            assertThat(rows.get(0).getGrantSource()).isEqualTo("NEW_GRAD_SCHEDULE");
+            assertThat(rows.get(0).getEndAt()).isEqualTo(today.plusDays(1).atStartOfDay());
+            assertThat(rows.get(0).getCreatedBy()).isEqualTo("SYSTEM");
+
+            // 마지막 면접이 4일 전이면 만료일이 어제: 줄이 끝나 쓸 수 없다(회수됨은 없앴다. 끝난 줄은 지운다). 로그인도 토큰 갱신도 막힌다
             setGroupDate(group, today.minusDays(4));
             JsonNode expired = devLogin(employeeNo).expect(403).json;
-            assertThat(expired.get("code").asText()).isEqualTo("GRANT_EXPIRED");
-            assertThat(expired.get("message").asText())
-                    .isEqualTo("면접위원 권한이 " + GrantService.dayText(today.minusDays(1)) + "에 끝났습니다. 관리자에게 문의해 주세요.");
+            assertThat(expired.get("code").asText()).isEqualTo("GRANT_NONE");
             assertThat(api(HttpMethod.POST, null, "/api/v1/auth/refresh", "{\"refreshToken\":\"" + refreshToken + "\"}").expect(403).json
-                    .get("code").asText()).isEqualTo("GRANT_EXPIRED");
-            JsonNode revoked = grantOf(employeeNo);
-            assertThat(revoked.get("state").asText()).isEqualTo("REVOKED");
-            assertThat(revoked.get("daysLeft").asInt()).isEqualTo(-1);
+                    .get("code").asText()).isEqualTo("GRANT_NONE");
+            assertThat(grantOf(employeeNo).toString()).isEqualTo("{\"sources\":[],\"state\":\"NONE\"}");
+            // 끝난 줄 지우기: 줄이 없어진다. 같은 지난 일정으로 다시 맞춰도 줄을 다시 만들지 않는다
+            assertThat(permissionService.deleteExpired()).isGreaterThanOrEqualTo(1);
+            assertThat(permissionRepository.findByEmployeeNumber(employeeNo)).isEmpty();
+            assertThat(grantOf(employeeNo).get("state").asText()).isEqualTo("NONE");
+            assertThat(permissionRepository.findByEmployeeNumber(employeeNo)).isEmpty();
 
-            // 경력 면접 일정에 새로 들어가면 신입 · 경력을 합쳐 가장 늦은 날로 다시 정한다
+            // 경력 면접 일정에 새로 들어가면 경력 줄이 생긴다. 신입 조가 다시 앞으로 오면 신입 줄도 다시 생기고, 늦은 쪽까지 쓴다
             String expSchedule = expSchedule(today.plusDays(1), false);
             expSchedules.add(expSchedule);
             expMember(expSchedule, employeeNo);
+            JsonNode onlyExp = devLogin(employeeNo).expect(200).json.get("user").get("grant");
+            assertThat(onlyExp.get("state").asText()).isEqualTo("ACTIVE");
+            assertThat(onlyExp.get("sources").toString()).isEqualTo("[\"EXPERIENCED_SCHEDULE\"]");
+            assertThat(onlyExp.get("newGradLast").isNull()).isTrue();
+            setGroupDate(group, today);
             JsonNode both = devLogin(employeeNo).expect(200).json.get("user").get("grant");
-            assertThat(both.get("state").asText()).isEqualTo("ACTIVE");
             assertThat(both.get("sources").toString()).isEqualTo("[\"NEW_GRAD_SCHEDULE\",\"EXPERIENCED_SCHEDULE\"]");
-            assertThat(both.get("newGradLast").asText()).isEqualTo(today.minusDays(4).toString());
+            assertThat(both.get("newGradLast").asText()).isEqualTo(today.toString());
             assertThat(both.get("experiencedLast").asText()).isEqualTo(today.plusDays(1).toString());
             assertThat(both.get("lastDate").asText()).isEqualTo(today.plusDays(1).toString());
             assertThat(both.get("expiresOn").asText()).isEqualTo(today.plusDays(4).toString());
+            assertThat(permissionRepository.findByEmployeeNumber(employeeNo)).hasSize(2);
 
             // 일정에서 모두 빠진 사람은 앞서 받은 만료일을 그대로 둔다
             newGradMemberRepository.deleteById(member.getId()); // 저장한 엔티티는 새 줄 표시(fresh)가 남아 delete 가 무시된다

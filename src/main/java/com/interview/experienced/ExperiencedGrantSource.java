@@ -12,12 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.interview.agentconfig.Track;
 import com.interview.user.GrantSource;
-import com.interview.user.UserAccount;
-import com.interview.user.UserService;
 
 /**
  * 경력 면접 일정에서 읽는 권한의 근거: 면접 일정의 면접위원(사번)과 그 면접의 날짜. 구분은 경력이다(2026-12-06. 옛 면접 배정 표 대신).
- * 지우지 않은 일정만 읽는다. 날짜가 없는 일정과 사용자로 없는 사번은 세지 않는다(불러올 때 사용자로 더해 둔다. ExpImporter).
+ * 지우지 않은 일정만 읽는다. 날짜가 없는 일정은 세지 않는다. 사람은 사번으로 알린다(우리 사용자 표에 없어도 된다).
  * app.experienced.grant-source=false 면 읽지 않는다.
  */
 @Component
@@ -26,13 +24,10 @@ public class ExperiencedGrantSource implements GrantSource {
 
     private final ExpInterviewScheduleRepository scheduleRepository;
     private final ExpInterviewScheduleInterviewerRepository interviewerRepository;
-    private final UserService userService;
 
-    public ExperiencedGrantSource(ExpInterviewScheduleRepository scheduleRepository, ExpInterviewScheduleInterviewerRepository interviewerRepository,
-            UserService userService) {
+    public ExperiencedGrantSource(ExpInterviewScheduleRepository scheduleRepository, ExpInterviewScheduleInterviewerRepository interviewerRepository) {
         this.scheduleRepository = scheduleRepository;
         this.interviewerRepository = interviewerRepository;
-        this.userService = userService;
     }
 
     @Override
@@ -57,10 +52,7 @@ public class ExperiencedGrantSource implements GrantSource {
         }
         List<LastInterview> result = new ArrayList<LastInterview>();
         for (Map.Entry<String, LocalDate> e : last.entrySet()) {
-            UserAccount u = userService.findByEmployeeNo(e.getKey());
-            if (u != null) {
-                result.add(new LastInterview(u.getId(), Track.EXPERIENCED, e.getValue()));
-            }
+            result.add(new LastInterview(e.getKey(), Track.EXPERIENCED, e.getValue()));
         }
         return result;
     }

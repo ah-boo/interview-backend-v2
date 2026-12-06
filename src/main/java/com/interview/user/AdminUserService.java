@@ -30,6 +30,7 @@ public class AdminUserService {
 
     private final UserAccountRepository userRepository;
     private final PersonDirectory people;
+    private final PermissionService permissions;
     private final GrantService grantService;
     private final DepartmentAdmins departmentAdmins;
 
@@ -56,11 +57,12 @@ public class AdminUserService {
     private List<UserView> people(CurrentUser current) {
         List<UserAccount> users = new ArrayList<UserAccount>(userRepository.findAll());
         final Set<String> admins = departmentAdmins.codes();
+        final Set<String> personal = permissions.personalAdmins();
         final Collator korean = Collator.getInstance(Locale.KOREAN);
         Collections.sort(users, new Comparator<UserAccount>() {
             @Override
             public int compare(UserAccount a, UserAccount b) {
-                int byRole = Integer.compare(order(a, admins), order(b, admins));
+                int byRole = Integer.compare(order(a, admins, personal), order(b, admins, personal));
                 return byRole != 0 ? byRole : korean.compare(a.getName(), b.getName());
             }
         });
@@ -102,6 +104,7 @@ public class AdminUserService {
         u.setDepartment(person.getDepartmentName());
         u.setRole(UserRole.ADMIN);
         u.setRoleAt(Times.now());
+        permissions.grantAdmin(person.getEmployeeNo(), current.getEmployeeNo());
         u.setRoleBy(current.getName());
         return grantService.view(userRepository.save(u), current.getId());
     }
@@ -118,16 +121,23 @@ public class AdminUserService {
             throw ApiException.conflict("SELF_ROLE", "내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.");
         }
         // 부서로 받은 관리자 권한은 여기서 바꾸지 않는다(2026-12-06)
+        boolean personal = permissions.isPersonalAdmin(u.getEmployeeNo());
         boolean byDept = departmentAdmins.isAdmin(u);
-        if (u.getRole() != UserRole.ADMIN && byDept) {
+        if (!personal && byDept) {
             String dept = u.getDepartment();
             if (role == UserRole.ADMIN) {
                 throw ApiException.conflict("ALREADY_ADMIN", "부서(" + dept + ")로 이미 관리자 권한이 있습니다.");
             }
             throw ApiException.conflict("DEPT_ADMIN", "부서(" + dept + ")로 받은 관리자 권한입니다. 목록에서 그 부서 줄을 빼 주세요.");
         }
-        if (u.getRole() == UserRole.ADMIN && role != UserRole.ADMIN && adminCount(u.getId(), null) == 0) {
+        if (personal && role != UserRole.ADMIN && !anotherAdmin(u.getEmployeeNo(), null)) {
             throw ApiException.conflict("LAST_ADMIN", "관리자가 한 명은 있어야 합니다.");
+        }
+        // 역할 바꾸기 = 개인 관리자 줄을 주거나 뺀다(사용자 표의 역할은 함께 적어 둔다. 5단계에서 표와 함께 없앤다)
+        if (role == UserRole.ADMIN) {
+            permissions.grantAdmin(u.getEmployeeNo(), current.getEmployeeNo());
+        } else {
+            permissions.revokeAdmin(u.getEmployeeNo());
         }
         u.setRole(role);
         u.setRoleAt(Times.now());
@@ -173,28 +183,31 @@ public class AdminUserService {
             throw ApiException.notFound("DEPARTMENT_NOT_FOUND", "관리자 권한이 있는 부서가 아닙니다.");
         }
         UserAccount me = userRepository.findById(current.getId()).orElse(null);
-        if (me != null && me.getRole() != UserRole.ADMIN && code.equals(departmentAdmins.codeOf(me))) {
+        if (me != null && !permissions.isPersonalAdmin(me.getEmployeeNo()) && code.equals(departmentAdmins.codeOf(me))) {
             throw ApiException.conflict("SELF_ROLE", "내 권한은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.");
         }
-        if (adminCount(null, code) == 0) {
+        if (!anotherAdmin(null, code)) {
             throw ApiException.conflict("LAST_ADMIN", "관리자가 한 명은 있어야 합니다.");
         }
         departmentAdmins.revoke(code);
     }
 
-    /** 관리자 수(부서로 받은 사람도 센다). skipUserId: 그 사람의 개인 권한을 뺀다면, skipCode: 그 부서 줄을 뺀다면. */
-    private int adminCount(Long skipUserId, String skipCode) {
-        Set<String> codes = departmentAdmins.codes();
-        if (skipCode != null) {
-            codes.remove(skipCode);
-        }
-        int n = 0;
-        for (UserAccount u : userRepository.findByActiveTrueOrderByNameAsc()) {
-            if ((u.getRole() == UserRole.ADMIN && !u.getId().equals(skipUserId)) || departmentAdmins.isAdmin(u, codes)) {
-                n++;
+    /**
+     * 그 뒤에도 관리자가 남는가(부서로 받은 사람도 센다). skipEmployeeNo: 그 사람의 개인 관리자 줄을 뺀다면, skipCode: 그 부서 줄을 뺀다면.
+     * 개인 관리자 줄이 다른 사람에게 있거나, 남는 관리자 부서에 사내 사람 정보상 사람이 있으면 남는다.
+     */
+    private boolean anotherAdmin(String skipEmployeeNo, String skipCode) {
+        for (String no : permissions.personalAdmins()) {
+            if (!no.equals(skipEmployeeNo)) {
+                return true;
             }
         }
-        return n;
+        for (String code : departmentAdmins.codes()) {
+            if (!code.equals(skipCode) && people.memberCount(code) > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String myDepartmentCode(CurrentUser current) {
@@ -229,8 +242,8 @@ public class AdminUserService {
                 .orElseThrow(() -> ApiException.notFound("HR_NOT_FOUND", "인사 정보에서 찾을 수 없는 사번입니다."));
     }
 
-    private int order(UserAccount u, Set<String> admins) {
-        return u.getRole() == UserRole.ADMIN || departmentAdmins.isAdmin(u, admins) ? 0 : 1;
+    private int order(UserAccount u, Set<String> admins, Set<String> personal) {
+        return personal.contains(u.getEmployeeNo()) || departmentAdmins.isAdmin(u, admins) ? 0 : 1;
     }
 
     /** 사번은 앞뒤 공백을 떼고 대문자로 본다. */

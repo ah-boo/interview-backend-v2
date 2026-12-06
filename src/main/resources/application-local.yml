@@ -20,6 +20,9 @@ springdoc:
     enabled: ${API_DOCS_ENABLED:true}
 
 app:
+  permission:
+    # 시드의 관리자(김서연)
+    initial-admins: E1001
   security:
     jwt-secret: ${JWT_SECRET:dev-jwt-secret-change-me-at-least-32-bytes!!}
   token-store:

@@ -23,8 +23,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interview.common.Times;
-import com.interview.user.UserAccount;
-import com.interview.user.UserAccountRepository;
+import com.interview.agentconfig.AuditedRow;
+import com.interview.user.Permission;
+import com.interview.user.PermissionAssignment;
+import com.interview.user.PermissionAssignmentRepository;
 
 /**
  * 통합 테스트의 공통 바탕: local + test 프로파일(메모리 H2, Fake Agent, 시드 데이터)로 앱 전체를 띄우고 MockMvc 로 부른다.
@@ -45,27 +47,44 @@ public abstract class ApiTestSupport {
     protected ObjectMapper objectMapper;
 
     @Autowired
-    private UserAccountRepository seedUserRepository;
+    private PermissionAssignmentRepository seedPermissionRepository;
 
     /** 시드의 면접위원(dev-login 사번). */
     private static final String[] SEED_INTERVIEWERS = { "E1002", "E1003", "E1004", "E1005", "E1006" };
 
     /**
-     * 시드 면접위원이 로그인할 수 있게 권한(만료일)을 채워 둔다.
+     * 시드 면접위원이 로그인할 수 있게 면접위원 권한 줄(신입 일정, 끝은 11일 뒤 0시)을 채워 둔다.
      * 테스트 프로파일은 신입 · 경력 시드를 끄므로 권한의 근거(신입 평가위원조 · 경력 면접 일정)가 비어 있고, 그러면 로그인이 403 GRANT_NONE 이다.
-     * 권한이 없거나 회수된 사람만 채운다(근거에 없는 사람은 GrantService.sync 가 이 값을 그대로 둔다). 권한 규칙 자체는 UserAdminApiTest 가 본다.
+     * 쓸 수 있는 면접위원 줄이 없는 사람만 채운다(근거에 없는 사람의 줄은 GrantService.sync 가 그대로 둔다). 권한 규칙 자체는 UserAdminApiTest 가 본다.
      */
     @BeforeEach
     void keepSeedInterviewersUsable() {
-        java.time.LocalDate today = Times.today();
+        java.time.LocalDateTime now = Times.now();
+        java.time.LocalDateTime endAt = Times.today().plusDays(11).atStartOfDay();
         for (String employeeNo : SEED_INTERVIEWERS) {
-            UserAccount u = seedUserRepository.findByEmployeeNo(employeeNo).orElse(null);
-            if (u == null || (u.getGrantExpiresOn() != null && !u.getGrantExpiresOn().isBefore(today))) {
+            PermissionAssignment row = null;
+            boolean usable = false;
+            for (PermissionAssignment a : seedPermissionRepository.findByEmployeeNumber(employeeNo)) {
+                if (Permission.INTERVIEWER.equals(a.getPermissionCode())) {
+                    usable = usable || (!a.getStartAt().isAfter(now) && (a.getEndAt() == null || a.getEndAt().isAfter(now)));
+                    if (PermissionAssignment.NEW_GRAD_SCHEDULE.equals(a.getGrantSource())) {
+                        row = a;
+                    }
+                }
+            }
+            if (usable) {
                 continue;
             }
-            u.setGrantNewGradLast(today.plusDays(7));
-            u.setGrantExpiresOn(today.plusDays(10));
-            seedUserRepository.save(u);
+            if (row == null) {
+                row = new PermissionAssignment();
+                row.setPermissionCode(Permission.INTERVIEWER);
+                row.setEmployeeNumber(employeeNo);
+                row.setGrantSource(PermissionAssignment.NEW_GRAD_SCHEDULE);
+                row.setStartAt(now.minusDays(1));
+                row.stamp(AuditedRow.SYSTEM, now);
+            }
+            row.setEndAt(endAt);
+            seedPermissionRepository.save(row);
         }
     }
 

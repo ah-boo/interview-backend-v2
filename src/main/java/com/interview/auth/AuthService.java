@@ -24,7 +24,7 @@ public class AuthService {
 
     /**
      * 토큰을 만들기 전에 면접위원 권한을 본다(로그인과 토큰 갱신 모두 여기를 지난다).
-     * 면접 일정으로 권한을 다시 맞춘 뒤, 권한이 없는 면접위원이면 403(GRANT_EXPIRED · GRANT_NONE)으로 막는다.
+     * 면접 일정으로 권한을 다시 맞춘 뒤, 권한이 없는 면접위원이면 403(GRANT_NONE)으로 막는다.
      * 응답의 user 에는 roleAt, roleBy, grant 가 함께 나간다.
      */
     public TokenResponse issue(UserAccount authenticated) {

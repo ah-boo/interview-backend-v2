@@ -54,14 +54,14 @@ class GrantStateTest {
         assertThat(json.get("experiencedLast").asText()).isEqualTo("2026-12-03");
         assertThat(json.get("lastDate").asText()).isEqualTo("2026-12-03");
         assertThat(json.get("expiresOn").asText()).isEqualTo("2026-12-06");
-        assertThat(json.get("sources").toString()).isEqualTo("[\"NEW_GRAD\",\"EXPERIENCED\"]");
+        assertThat(json.get("sources").toString()).isEqualTo("[\"NEW_GRAD_SCHEDULE\",\"EXPERIENCED_SCHEDULE\"]");
         assertThat(json.get("daysLeft").asInt()).isEqualTo(8);
         assertThat(json.get("state").asText()).isEqualTo("ACTIVE");
 
         JsonNode onlyExperienced = new ObjectMapper()
                 .valueToTree(GrantDto.of(interviewer(null, LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 6)), TODAY, SOON_DAYS));
         assertThat(onlyExperienced.get("newGradLast").isNull()).isTrue();
-        assertThat(onlyExperienced.get("sources").toString()).isEqualTo("[\"EXPERIENCED\"]");
+        assertThat(onlyExperienced.get("sources").toString()).isEqualTo("[\"EXPERIENCED_SCHEDULE\"]");
     }
 
     @Test

@@ -269,7 +269,7 @@ class UserAdminApiTest extends ApiTestSupport {
             assertThat(active.get("lastDate").asText()).isEqualTo(today.plusDays(10).toString());
             assertThat(active.get("expiresOn").asText()).isEqualTo(today.plusDays(13).toString());
             assertThat(active.get("daysLeft").asInt()).isEqualTo(13);
-            assertThat(active.get("sources").toString()).isEqualTo("[\"NEW_GRAD\"]");
+            assertThat(active.get("sources").toString()).isEqualTo("[\"NEW_GRAD_SCHEDULE\"]");
 
             // 면접일이 당겨지면 만료일도 줄어든다. 마지막 면접이 오늘이면 만료일까지 3일: 곧 만료
             setGroupDate(group, today);
@@ -308,7 +308,7 @@ class UserAdminApiTest extends ApiTestSupport {
             expMember(expSchedule, employeeNo);
             JsonNode both = devLogin(employeeNo).expect(200).json.get("user").get("grant");
             assertThat(both.get("state").asText()).isEqualTo("ACTIVE");
-            assertThat(both.get("sources").toString()).isEqualTo("[\"NEW_GRAD\",\"EXPERIENCED\"]");
+            assertThat(both.get("sources").toString()).isEqualTo("[\"NEW_GRAD_SCHEDULE\",\"EXPERIENCED_SCHEDULE\"]");
             assertThat(both.get("newGradLast").asText()).isEqualTo(today.minusDays(4).toString());
             assertThat(both.get("experiencedLast").asText()).isEqualTo(today.plusDays(1).toString());
             assertThat(both.get("lastDate").asText()).isEqualTo(today.plusDays(1).toString());

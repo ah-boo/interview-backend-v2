@@ -14,6 +14,7 @@ import lombok.Getter;
 /**
  * 면접위원의 권한(응답의 grant). 관리자에게는 만들지 않는다(null).
  * 맡은 면접이 한 번도 없었으면 { state: "NONE", sources: [] } 만 나간다.
+ * sources 는 권한을 받은 곳(코드 그룹 GRANT_SOURCE): 신입 일정 NEW_GRAD_SCHEDULE, 경력 일정 EXPERIENCED_SCHEDULE.
  */
 @Getter
 public class GrantDto {
@@ -35,10 +36,10 @@ public class GrantDto {
         this.daysLeft = daysLeft;
         this.state = state;
         if (newGradLast != null) {
-            sources.add("NEW_GRAD");
+            sources.add(PermissionAssignment.NEW_GRAD_SCHEDULE);
         }
         if (experiencedLast != null) {
-            sources.add("EXPERIENCED");
+            sources.add(PermissionAssignment.EXPERIENCED_SCHEDULE);
         }
     }
 

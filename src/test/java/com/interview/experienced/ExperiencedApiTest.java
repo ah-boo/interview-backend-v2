@@ -386,6 +386,8 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(member).isNotNull();
         assertThat(member.get("role").asText()).isEqualTo("INTERVIEWER");
         assertThat(member.get("grant").get("experiencedLast").isNull()).isFalse();
+        // 권한을 받은 곳은 코드 그룹 GRANT_SOURCE 의 이름(API 명세 8장)
+        assertThat(member.get("grant").get("sources").toString()).contains("\"EXPERIENCED_SCHEDULE\"").doesNotContain("\"EXPERIENCED\"");
         final String interviewer = login(memberNo);
         String interviewId = jobToday.get("interviewId").asText();
         JsonNode mine = apiGet(interviewer, "/api/v1/me/experienced/interviews").expect(200).json;

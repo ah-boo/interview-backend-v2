@@ -98,12 +98,12 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(files.get("items").size()).isEqualTo(8);
         assertThat(files.get("applicantCount").asInt()).isEqualTo(2);
         JsonNode basic = find(files.get("items"), "table", "applicant");
-        // 올린 기록은 따로 두지 않는다: 줄 수와 가장 늦게 넣은 줄의 사람 · 때만 줄에서 읽는다(파일 이름 · kept 는 올린 직후의 응답에만 있다)
-        assertThat(basic.get("upload").get("fileName").isNull()).isTrue();
-        assertThat(basic.get("upload").get("rows").asInt()).isEqualTo(2);
+        // 올린 기록은 따로 두지 않는다: 가장 늦게 넣은 줄의 때 · 사람만 줄에서 읽는다(파일 이름 · 줄 수 · kept 는 올린 직후의 응답에만 있다)
+        assertThat(fieldNames(basic.get("upload"))).isEqualTo("uploadedAt,uploadedBy");
         assertThat(basic.get("upload").get("uploadedBy").asText()).as("사번으로 찾은 이름").isEqualTo("김서연");
         assertThat(basic.get("upload").get("uploadedAt").asText()).isNotEmpty();
-        assertThat(basic.get("upload").get("kept").asInt()).isZero();
+        assertThat(second.get("rows").asInt()).isEqualTo(2);
+        assertThat(second.has("edits")).isFalse();
         assertThat(second.get("fileName").asText()).isEqualTo("기본사항2.xlsx");
         assertThat(second.get("applicantTypes").toString()).as("파일에 든 유형").isEqualTo("[\"OPEN\",\"INTERN\"]");
 
@@ -371,10 +371,10 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(sc10.get("date").asText()).isEqualTo(future);
         assertThat(after.get("summary").get("unassignedApplicants").asInt()).as("SG-0002 가 조에서 빠졌다").isEqualTo(1);
         JsonNode scheduleFiles = apiGet(admin, BASE + "/schedule-files").expect(200).json.get("items");
-        // 일정 파일 칸은 면접 종류 × 파일 종류로 넷이다. 올리지 않은 직무 면접 칸은 비어 있다. 화면에서 고친 횟수는 이제 세지 않는다(늘 0)
+        // 일정 파일 칸은 면접 종류 × 파일 종류로 넷이다. 올리지 않은 직무 면접 칸은 비어 있다. 올린 기록은 올린 때 · 사람만
         assertThat(scheduleFiles.size()).isEqualTo(4);
         assertThat(scheduleFiles.get(0).get("interviewType").asText()).isEqualTo("PERSONALITY");
-        assertThat(scheduleFiles.get(0).get("upload").get("edits").asInt()).isZero();
+        assertThat(fieldNames(scheduleFiles.get(0).get("upload"))).isEqualTo("uploadedAt,uploadedBy");
         assertThat(scheduleFiles.get(2).get("interviewType").asText()).isEqualTo("JOB");
         assertThat(scheduleFiles.get(2).get("upload").isNull()).isTrue();
 
@@ -414,7 +414,7 @@ class NewGradApiTest extends ApiTestSupport {
         JsonNode reset = apiGet(admin, BASE + "/schedule").expect(200).json;
         assertThat(values(find(reset.get("items"), "groupCode", "SC2").get("applicants"), "applicantNo")).containsExactly("SG-0001", "SG-0003");
         assertThat(find(reset.get("items"), "groupCode", "SA1").get("applicants").size()).as("면접일이 지난 조는 다시 올려도 남는다").isEqualTo(1);
-        assertThat(apiGet(admin, BASE + "/schedule-files").expect(200).json.get("items").get(0).get("upload").get("edits").asInt()).isZero();
+        assertThat(apiGet(admin, BASE + "/schedule-files").expect(200).json.get("items").get(0).get("upload").get("uploadedAt").asText()).isNotEmpty();
     }
 
     // ---- 도우미 ----
@@ -478,6 +478,16 @@ class NewGradApiTest extends ApiTestSupport {
             codes.add(g.get("groupCode").asText());
         }
         return codes;
+    }
+
+    /** JSON 객체의 칸 이름을 쉼표로 이은 것(순서 그대로). */
+    private static String fieldNames(JsonNode o) {
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        java.util.Iterator<String> it = o.fieldNames();
+        while (it.hasNext()) {
+            names.add(it.next());
+        }
+        return String.join(",", names);
     }
 
     private static void assertNoBlind(String text) {

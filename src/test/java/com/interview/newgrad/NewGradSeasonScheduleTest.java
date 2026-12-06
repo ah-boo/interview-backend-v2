@@ -102,10 +102,10 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
         // 일정 파일 칸: 인성(지원자 · 면접위원), 직무(지원자 · 면접위원)
         JsonNode cards = apiGet(admin, base + "/schedule-files").expect(200).json.get("items");
         assertThat(cards.size()).isEqualTo(4);
-        assertThat(cards.get(0).get("upload").get("rows").asInt()).isEqualTo(2);
+        assertThat(cards.get(0).get("upload").get("uploadedAt").asText()).isNotEmpty();
         assertThat(cards.get(1).get("upload").isNull()).as("인성 면접의 면접위원 파일은 올리지 않았다").isTrue();
-        assertThat(cards.get(2).get("upload").get("rows").asInt()).isEqualTo(1);
-        assertThat(cards.get(3).get("upload").get("rows").asInt()).isEqualTo(1);
+        assertThat(cards.get(2).get("upload").get("uploadedAt").asText()).isNotEmpty();
+        assertThat(cards.get(3).get("upload").get("uploadedAt").asText()).isNotEmpty();
 
         // 조 고치기는 면접 종류를 경로에 적는다. 직무 조를 고쳐도 인성 조는 그대로다
         JsonNode saved = api(HttpMethod.PUT, admin, base + "/schedule/groups/JOB/PA1",

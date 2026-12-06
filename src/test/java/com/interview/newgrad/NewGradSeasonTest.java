@@ -283,7 +283,7 @@ class NewGradSeasonTest extends ApiTestSupport {
         JsonNode files = apiGet(admin, SEASONS + "/" + id + "/applicant-files").expect(200).json;
         assertThat(files.get("orphanRows").asInt()).isEqualTo(1);
         JsonNode card = find(files.get("items"), "table", "applicant_education");
-        assertThat(card.get("upload").get("rows").asInt()).isEqualTo(2);
+        assertThat(card.get("upload").get("uploadedAt").asText()).isNotEmpty();
         assertThat(card.get("upload").get("uploadedBy").asText()).isEqualTo("김서연");
         assertThat(find(files.get("items"), "table", "applicant_essay").get("upload").isNull()).as("올리지 않음").isTrue();
     }

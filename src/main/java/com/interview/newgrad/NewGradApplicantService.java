@@ -130,9 +130,6 @@ public class NewGradApplicantService {
         out.put("rows", after.rows(key).size());
         out.put("uploadedAt", NewGradViews.iso(now));
         out.put("uploadedBy", user.getName() == null ? "" : user.getName());
-        out.put("edits", 0);
-        out.putNull("editedAt");
-        out.put("editedBy", "");
         out.put("kept", replaced.kept);
         out.put("applicantType", chosen);
         ArrayNode types = out.putArray("applicantTypes");

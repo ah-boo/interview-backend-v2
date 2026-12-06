@@ -32,22 +32,16 @@ final class NewGradViews {
     }
 
     /**
-     * 지원자 파일 · 일정 파일 카드의 올린 기록(새 표에서 읽은 것). 줄이 없으면 JSON null.
-     * 올린 기록을 따로 두지 않으므로 파일 이름은 null, 고친 기록 · kept 는 없다(앞 판의 응답 모양을 지키려고 칸은 둔다).
+     * 지원자 파일 · 일정 파일 카드의 올린 기록(새 표에서 읽은 것): 올린 때 · 사람만(API 명세 10.2). 줄이 없으면 JSON null.
+     * 올린 기록을 따로 두지 않으므로 파일 이름 · 줄 수 · kept 는 올린 직후의 응답(POST)에만 있다.
      */
     static JsonNode uploadOrNull(NewGradStore.Upload u, NewGradNames.Lookup names) {
         if (u == null) {
             return NullNode.getInstance();
         }
         ObjectNode o = Json.object();
-        o.putNull("fileName");
-        o.put("rows", u.rows);
         o.put("uploadedAt", iso(u.at));
         o.put("uploadedBy", names.of(u.by));
-        o.put("edits", 0);
-        o.putNull("editedAt");
-        o.put("editedBy", "");
-        o.put("kept", 0);
         return o;
     }
 

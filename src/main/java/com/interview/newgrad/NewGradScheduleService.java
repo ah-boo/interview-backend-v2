@@ -99,7 +99,6 @@ public class NewGradScheduleService {
     }
 
     private static NewGradStore.Upload card(NewGradScheduleStore.Data data, String kind, boolean applicantFile) {
-        int rows = 0;
         LocalDateTime at = null;
         String by = null;
         List<? extends com.interview.agentconfig.AuditedRow> list = applicantFile ? data.applicants : data.members;
@@ -109,13 +108,12 @@ public class NewGradScheduleService {
             if (!kind.equals(rowKind)) {
                 continue;
             }
-            rows++;
             if (at == null || row.getCreatedAt().isAfter(at)) {
                 at = row.getCreatedAt();
                 by = row.getCreatedBy();
             }
         }
-        return rows == 0 ? null : new NewGradStore.Upload(rows, at, by);
+        return at == null ? null : new NewGradStore.Upload(at, by);
     }
 
     /**
@@ -161,9 +159,6 @@ public class NewGradScheduleService {
         out.put("rows", applicantFile ? state.seats.size() : state.members.size());
         out.put("uploadedAt", NewGradViews.iso(now));
         out.put("uploadedBy", user.getName() == null ? "" : user.getName());
-        out.put("edits", 0);
-        out.putNull("editedAt");
-        out.put("editedBy", "");
         out.put("kept", 0);
         out.put("applicantType", chosen);
         ArrayNode types = out.putArray("applicantTypes");

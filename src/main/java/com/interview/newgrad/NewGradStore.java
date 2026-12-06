@@ -99,14 +99,12 @@ class NewGradStore {
         throw new IllegalArgumentException("지원자 정보가 아닙니다: " + kind);
     }
 
-    /** 화면의 "지원자 파일" 카드 하나: 줄 수와 가장 늦게 넣은 줄의 때 · 사람(사번). */
+    /** 화면의 "지원자 파일" 카드 하나: 가장 늦게 넣은 줄의 때 · 사람(사번). 줄 수 · 파일 이름은 두지 않는다(API 명세 10.2). */
     static final class Upload {
-        final int rows;
         final LocalDateTime at;
         final String by;
 
-        Upload(int rows, LocalDateTime at, String by) {
-            this.rows = rows;
+        Upload(LocalDateTime at, String by) {
             this.at = at;
             this.by = by;
         }
@@ -120,7 +118,7 @@ class NewGradStore {
             return null;
         }
         AuditedRow row = (AuditedRow) last;
-        return new Upload((int) repository.countByRecruitmentIdAndDeletedFalse(recruitmentId), row.getCreatedAt(), row.getCreatedBy());
+        return new Upload(row.getCreatedAt(), row.getCreatedBy());
     }
 
     /** 그 시즌의 지원자 수(기본사항의 줄 수). */

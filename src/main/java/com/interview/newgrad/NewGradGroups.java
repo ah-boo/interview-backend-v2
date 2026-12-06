@@ -7,8 +7,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -115,23 +117,17 @@ final class NewGradGroups {
         List<ObjectNode> apps = data.rows(NewGradKinds.SCHEDULE_APPLICANT);
         List<ObjectNode> mems = data.rows(NewGradKinds.SCHEDULE_INTERVIEWER);
         String today = Times.today().toString();
+        // 조(면접 종류 + 조 코드)마다 줄을 미리 묶는다(2026-12-06. 전에는 조마다 모든 줄을 훑었다). 줄은 이미 면접 종류 → 조 → 순번(사번) 순이다
+        Map<String, List<ObjectNode>> appsOf = byGroup(apps);
+        Map<String, List<ObjectNode>> memsOf = byGroup(mems);
         List<Group> groups = new ArrayList<Group>();
         for (NewGradInterviewerGroup row : data.schedule().groups) {
             String kind = row.getInterviewKindCode();
             String code = row.getGroupCode();
-            // 줄은 이미 면접 종류 → 조 → 순번(사번) 순이다
-            List<ObjectNode> a = new ArrayList<ObjectNode>();
-            for (ObjectNode r : apps) {
-                if (s(r, "group_code").equals(code) && s(r, "interview_kind").equals(kind)) {
-                    a.add(r);
-                }
-            }
-            List<ObjectNode> m = new ArrayList<ObjectNode>();
-            for (ObjectNode r : mems) {
-                if (s(r, "group_code").equals(code) && s(r, "interview_kind").equals(kind)) {
-                    m.add(r);
-                }
-            }
+            List<ObjectNode> a = appsOf.get(kind + "\n" + code);
+            a = a == null ? new ArrayList<ObjectNode>() : new ArrayList<ObjectNode>(a);
+            List<ObjectNode> m = memsOf.get(kind + "\n" + code);
+            m = m == null ? new ArrayList<ObjectNode>() : new ArrayList<ObjectNode>(m);
             String date = row.getInterviewAt() == null ? null : row.getInterviewAt().toLocalDate().toString();
             groups.add(new Group(kind, code, row.getUpdatedAt(), row.getUpdatedBy(), date, date != null && date.compareTo(today) < 0, a, m));
         }
@@ -146,6 +142,20 @@ final class NewGradGroups {
             }
         });
         return groups;
+    }
+
+    private static Map<String, List<ObjectNode>> byGroup(List<ObjectNode> rows) {
+        Map<String, List<ObjectNode>> map = new HashMap<String, List<ObjectNode>>();
+        for (ObjectNode r : rows) {
+            String key = s(r, "interview_kind") + "\n" + s(r, "group_code");
+            List<ObjectNode> list = map.get(key);
+            if (list == null) {
+                list = new ArrayList<ObjectNode>();
+                map.put(key, list);
+            }
+            list.add(r);
+        }
+        return map;
     }
 
     /** 지원자 목록(기본사항)에 있는 접수번호. */

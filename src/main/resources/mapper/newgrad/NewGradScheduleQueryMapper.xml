@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.interview.newgrad.NewGradScheduleQueryMapper">
+
+  <!-- 면접 일정 화면이 지원자에서 쓰는 칸만 읽는다(조의 지원자 이름 · 부문 · 직군 · 전공계열, 조가 없는 지원자 목록).
+       전에는 신입 지원자 표와 기본사항 표(80여 칸)를 통째로 읽었다(NewGradStore.readRows) -->
+  <select id="findApplicants" resultType="com.interview.newgrad.NewGradApplicantRefRow">
+    SELECT a.applicant_number,
+           a.name,
+           a.apply_division,
+           a.job_category,
+           b.major_field
+      FROM new_grad_applicant a
+      LEFT JOIN new_grad_applicant_basic b ON b.recruitment_id = a.recruitment_id
+                                          AND b.applicant_number = a.applicant_number
+                                          AND b.is_deleted = 'N'
+     WHERE a.recruitment_id = #{recruitmentId}
+       AND a.is_deleted = 'N'
+     ORDER BY a.applicant_number
+  </select>
+</mapper>

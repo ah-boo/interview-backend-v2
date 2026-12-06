@@ -536,8 +536,21 @@ public class NewGradScheduleService {
     /** interviewType: 볼 면접 종류(PERSONALITY · JOB · ALL. 없으면 인성). ALL 이면 두 면접 종류의 조를 함께 준다. */
     @Transactional(readOnly = true)
     public ObjectNode schedule(String seasonId, String interviewType) {
+        // 지원자는 일정 화면이 쓰는 칸만 조회 매퍼로 읽는다(2026-12-06)
+        return schedule(interviewType, store.scheduleSnapshot(seasons.resolve(seasonId)));
+    }
+
+    /**
+     * 옛 구현: 지원자 정보(기본사항의 모든 칸)를 통째로 읽어 만든다. 새 구현과 응답을 견주려고 남겨 둔다
+     * (NewGradScheduleParityTest. 견주기가 끝나면 지운다 — 계획 9단계).
+     */
+    @Transactional(readOnly = true)
+    public ObjectNode scheduleBySnapshot(String seasonId, String interviewType) {
+        return schedule(interviewType, store.snapshot(seasons.resolve(seasonId)));
+    }
+
+    private ObjectNode schedule(String interviewType, NewGradStore.Snapshot data) {
         String kind = kindOrAll(interviewType);
-        NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId));
         List<NewGradGroups.Group> all = NewGradGroups.of(data);
         Set<String> known = NewGradGroups.knownApplicants(data);
         ObjectNode out = Json.object();

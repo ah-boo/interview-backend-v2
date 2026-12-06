@@ -29,11 +29,11 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "new_grad_question_set", indexes = {
-        @Index(name = "new_grad_question_set_applicant_index", columnList = "recruitment_id, agent_id, applicant_number"),
+        @Index(name = "new_grad_question_set_recruitment_id_agent_id_applicant_number_index", columnList = "recruitment_id, agent_id, applicant_number"),
         @Index(name = "new_grad_question_set_agent_id_index", columnList = "agent_id"),
-        @Index(name = "new_grad_question_set_retry_index", columnList = "generation_result, next_attempt_at"),
-        @Index(name = "new_grad_question_set_report_index", columnList = "pre_interview_report_id"),
-        @Index(name = "new_grad_question_set_base_index", columnList = "base_question_set_id"),
+        @Index(name = "new_grad_question_set_generation_result_next_attempt_at_index", columnList = "generation_result, next_attempt_at"),
+        @Index(name = "new_grad_question_set_pre_interview_report_id_index", columnList = "pre_interview_report_id"),
+        @Index(name = "new_grad_question_set_base_question_set_id_index", columnList = "base_question_set_id"),
         @Index(name = "new_grad_question_set_persona_id_index", columnList = "persona_id") })
 @Getter
 @Setter

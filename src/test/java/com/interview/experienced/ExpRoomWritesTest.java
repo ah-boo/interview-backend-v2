@@ -104,6 +104,35 @@ class ExpRoomWritesTest extends ApiTestSupport {
             stored.add(u.getQuestionId());
         }
         assertThat(stored).containsExactly(qid, null, null);
+
+        // 표가 받지 않는 값이 와도 묶음 전체를 잃지 않는다(설계의 CHECK · raw_text 는 비지 않는다):
+        // 모르는 화자는 UNKNOWN, 모르는 판정 방법 · NONE 은 비우고, 말이 빈 줄은 저장하지 않으며, 원문이 비고 보정 글만 있으면 그 글을 원문으로 둔다
+        String odd = "{\"items\":[" + line(4, "HOST", "MAGIC", "모르는 값의 말", "모르는 값의 말.") + "," + line(5, "CANDIDATE", "LLM", "", "") + ","
+                + line(6, "CANDIDATE", "NONE", "   ", "보정 글만") + "," + line(7, "", "LLM", "화자 없는 말", "") + "]}";
+        assertThat(internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/utterances", odd).expect(200).json.get("saved").asInt()).isEqualTo(3);
+        List<String> lines = new ArrayList<String>();
+        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId,
+                ExpInterviewUtterance.LIVE)) {
+            if (u.getSequenceNumber().intValue() >= 4) {
+                lines.add(u.getSequenceNumber() + "|" + u.getSpeaker() + "|" + u.getSpeakerMethod() + "|" + u.getRawText());
+            }
+        }
+        assertThat(lines).containsExactly("4|UNKNOWN|null|모르는 값의 말", "6|CANDIDATE|null|보정 글만", "7|UNKNOWN|LLM|화자 없는 말");
+
+        // 보정 전사도 같다: 말이 빈 줄만 빠진다
+        String refined = "{\"sttModel\":\"fake-stt\",\"items\":[" + line(1, "INTERVIEWER", "CHANNEL", "보정한 말", "보정한 말.") + ","
+                + line(2, "NARRATOR", "GUESS", "", "") + "]}";
+        assertThat(internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript", refined).expect(200).json.get("saved").asInt())
+                .isEqualTo(1);
+        List<ExpInterviewUtterance> post = utteranceRepository
+                .findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId, ExpInterviewUtterance.POST);
+        assertThat(post).hasSize(1);
+        assertThat(post.get(0).getSpeakerMethod()).isEqualTo("CHANNEL");
+    }
+
+    private static String line(int seq, String speaker, String method, String raw, String refined) {
+        return "{\"seq\":" + seq + ",\"speaker\":\"" + speaker + "\",\"speakerMethod\":\"" + method + "\",\"rawText\":\"" + raw
+                + "\",\"refinedText\":\"" + refined + "\",\"startMs\":" + (seq * 1000) + ",\"endMs\":" + (seq * 1000 + 500) + ",\"matchedQuestionId\":null}";
     }
 
     private static String utterance(int seq, String matched) {

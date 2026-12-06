@@ -43,6 +43,8 @@ import com.interview.common.json.Json;
  * - 받으면 RUNNING(추출 중) → 추출 결과 OK · LOW · FAILED. 받지 못하면 DOWNLOAD_FAILED.
  * - 다시 추출: 받은 원본이 있으면 그것으로 다시 뽑고, 없으면(받기 실패) 파일부터 다시 받는다. 회차 + 1, 누른 사람은 수정아이디에 남는다.
  * - 받기와 추출은 요청 스레드 밖에서 돈다(app.experienced.extract-async=false 면 접수한 자리에서 바로 돈다).
+ * - 받기는 조건부 UPDATE 로 가져간 서버만 한다(받기를 시작한 때 `last_attempted_at` 을 적는다). 추출을 시작할 때도 그 칸을 적는다.
+ *   받기 전인 채 오래 남은 줄(받던 서버가 멈췄다)은 주기 작업이 다시 가져가 받고, 추출 중인 채 오래 남은 줄은 실패로 돌린다(2절 11번).
  * - 가져오는 곳이 뽑아 둔 글(파일내용_원문)은 저장하지 않는다. 우리가 뽑은 글만 쓴다.
  */
 @Component
@@ -111,22 +113,31 @@ class ExpAttachments {
     }
 
     /**
-     * 받는 중 · 추출 중으로 오래 남은 것을 실패로 돌린다(다시 추출할 수 있게). {@link ExpExtractRecovery} 가 띄울 때와 그 뒤 주기적으로 부른다.
-     * 마지막으로 고친 지 app.experienced.extract-stuck-minutes 를 넘긴 것만 돌린다: 서버가 뜰 때 모두 돌리면
-     * 다른 서버가 지금 받고 있거나 추출하고 있는 것까지 실패가 된다(2026-11-29 검토).
-     * 받기 전(WAITING)이던 것은 받기 실패로, 추출 중(RUNNING)이던 것은 추출 실패로 돌린다.
+     * 받기 전 · 추출 중으로 오래 남은 것을 치운다. {@link ExpExtractRecovery} 가 띄울 때와 그 뒤 주기적으로 부른다.
+     * 받기 · 추출을 시작한 지(`last_attempted_at`. 아직 시작한 적이 없으면 마지막으로 고친 때) app.experienced.extract-stuck-minutes 를 넘긴 것만 본다:
+     * 서버가 뜰 때 모두 돌리면 다른 서버가 지금 받고 있거나 추출하고 있는 것까지 건드린다(2026-11-29 검토).
+     * - 추출 중(RUNNING)이던 것은 추출 실패로 돌린다(화면에서 다시 추출할 수 있다).
+     * - 받기 전(WAITING)이던 것은 실패로 돌리지 않고 다시 받는다: 받기를 접수한 서버가 멈추면 그 줄을 받을 곳이 없기 때문이다.
+     *   가져가기는 조건부 UPDATE 라 서버 둘이 함께 받지 않는다({@link ExpAttachmentRepository#claimDownload}).
+     * 돌려주는 값: 실패로 돌린 수.
      */
     int failInterrupted() {
         final LocalDateTime before = Times.now().minusMinutes(props.getExtractStuckMinutes());
         final Set<String> applicants = new LinkedHashSet<String>();
+        final List<ExpAttachment> again = new ArrayList<ExpAttachment>();
         Integer count = tx.execute(status -> {
             int n = 0;
             for (ExpAttachment a : repository.findByStatusInAndDeletedFalse(Arrays.asList(ExpAttachment.WAITING, ExpAttachment.RUNNING))) {
-                if (a.getUpdatedAt() != null && a.getUpdatedAt().isAfter(before)) {
+                LocalDateTime started = a.getLastAttemptedAt() != null ? a.getLastAttemptedAt() : a.getUpdatedAt();
+                if (started != null && started.isAfter(before)) {
+                    continue;
+                }
+                if (ExpAttachment.WAITING.equals(a.getStatus())) {
+                    again.add(a);
                     continue;
                 }
                 LocalDateTime now = Times.now();
-                a.setStatus(ExpAttachment.WAITING.equals(a.getStatus()) ? ExpAttachment.DOWNLOAD_FAILED : ExpAttachment.FAILED);
+                a.setStatus(ExpAttachment.FAILED);
                 a.setFailureReason(reason("INTERRUPTED"));
                 a.setExtractedAt(now);
                 a.touch(a.getUpdatedBy(), now);
@@ -137,6 +148,12 @@ class ExpAttachments {
         });
         for (String applicantId : applicants) {
             settled(applicantId, AuditedRow.SYSTEM);
+        }
+        if (!again.isEmpty()) {
+            log.warn("받기 전으로 오래 남은 첨부파일 {}건을 다시 받습니다.", Integer.valueOf(again.size()));
+        }
+        for (ExpAttachment a : again) {
+            submit(a.getId(), a.getRound().intValue());
         }
         return count == null ? 0 : count.intValue();
     }
@@ -225,6 +242,8 @@ class ExpAttachments {
         }
         a.setRound(Integer.valueOf(a.getRound().intValue() + 1));
         a.setStatus(a.getStoragePath() == null ? ExpAttachment.WAITING : ExpAttachment.RUNNING);
+        // 추출은 지금 시작한다. 받기는 받는 서버가 가져갈 때 적는다
+        a.setLastAttemptedAt(a.getStoragePath() == null ? null : Times.now());
         a.setFailureReason(null);
         a.setMethod("IMAGE".equals(a.getFileKind()) ? "OCR" : "TEXT");
         a.touch(who, Times.now());
@@ -268,6 +287,10 @@ class ExpAttachments {
         if (found == null || found.getRound().intValue() != round || !found.isBusy()) {
             return;
         }
+        if (ExpAttachment.WAITING.equals(found.getStatus()) && !claimDownload(id, round)) {
+            // 다른 서버가 받고 있다
+            return;
+        }
         byte[] bytes = found.getStoragePath() == null ? null : fileStore.read(found.getStoragePath());
         String sampleText = null;
         if (bytes == null) {
@@ -304,9 +327,11 @@ class ExpAttachments {
                 if (a != null) {
                     a.setStoragePath(path);
                     a.setFileFingerprint(fingerprint);
+                    LocalDateTime now = Times.now();
                     a.setStatus(ExpAttachment.RUNNING);
                     a.setMethod("IMAGE".equals(a.getFileKind()) ? "OCR" : "TEXT");
-                    a.touch(a.getUpdatedBy(), Times.now());
+                    a.setLastAttemptedAt(now);
+                    a.touch(a.getUpdatedBy(), now);
                 }
                 return null;
             });
@@ -332,6 +357,23 @@ class ExpAttachments {
         } catch (RuntimeException e) {
             log.warn("첨부파일이 끝난 뒤 사전 리포트 · 질문 만들기를 시작하지 못했습니다: {}", applicantId, e);
         }
+    }
+
+    /** 받기 전인 줄의 받기를 가져간다. 다른 서버가 먼저 가져갔으면 false. */
+    private boolean claimDownload(final String id, final int round) {
+        Boolean mine = tx.execute(status -> {
+            LocalDateTime now = Times.now();
+            if (repository.claimDownload(id, Integer.valueOf(round), now, now.minusMinutes(props.getExtractStuckMinutes())) != 1) {
+                return Boolean.FALSE;
+            }
+            // 같은 트랜잭션에서 이미 읽힌 줄이 있으면(extract-async=false) 그 줄의 옛 값이 방금 적은 때를 덮어쓰지 않게 맞춘다
+            ExpAttachment a = repository.findById(id).orElse(null);
+            if (a != null) {
+                a.setLastAttemptedAt(now);
+            }
+            return Boolean.TRUE;
+        });
+        return Boolean.TRUE.equals(mine);
     }
 
     /** 그 회차로 아직 받는 중 · 추출 중인 줄. 그 사이에 다시 추출을 눌렀거나 끝났으면 null(뒤늦은 결과를 덮어쓰지 않는다). */

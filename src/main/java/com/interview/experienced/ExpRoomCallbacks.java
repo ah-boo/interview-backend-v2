@@ -166,7 +166,10 @@ public class ExpRoomCallbacks {
         return "";
     }
 
-    /** 확정 전사 저장(묶음). (방, 순번)이 같으면 덮어쓴다. 이미 다시 받아 적은 방이면 늦게 온 실시간 전사는 버린다(0). */
+    /**
+     * 확정 전사 저장(묶음). (방, 순번)이 같으면 덮어쓴다. 이미 다시 받아 적은 방이면 늦게 온 실시간 전사는 버린다(0).
+     * 말이 빈 줄은 저장하지 않고 건너뛴다(설계의 `raw_text` 는 비지 않는다). 돌려주는 값: 저장한 줄 수.
+     */
     @Transactional
     public int saveLive(String roomId, List<UtteranceInput> items) {
         ExpInterviewSession room = access.requireRoom(roomId);
@@ -185,7 +188,12 @@ public class ExpRoomCallbacks {
             }
         }
         LocalDateTime now = Times.now();
+        int saved = 0;
         for (UtteranceInput in : items) {
+            if (textOf(in) == null) {
+                log.warn("말이 빈 전사 줄은 저장하지 않습니다 roomId={} seq={}", roomId, in.getSeq());
+                continue;
+            }
             ExpInterviewUtterance u = existing.get(in.getSeq());
             if (u == null) {
                 u = new ExpInterviewUtterance();
@@ -202,11 +210,12 @@ public class ExpRoomCallbacks {
             keepKnownQuestion(u);
             utteranceRepository.save(u);
             autoMark(room, in.getMatchedQuestionId(), in.getSeq());
+            saved++;
         }
-        return items.size();
+        return saved;
     }
 
-    /** 사후 STT 보정 전사로 전체를 바꾼다(POST). 받으면 그 말로 리포트를 다시 만든다. */
+    /** 사후 STT 보정 전사로 전체를 바꾼다(POST). 받으면 그 말로 리포트를 다시 만든다. 말이 빈 줄은 저장하지 않는다. 돌려주는 값: 저장한 줄 수. */
     @Transactional
     public int replaceRefined(String roomId, String sttModel, List<UtteranceInput> items) {
         ExpInterviewSession room = access.requireRoom(roomId);
@@ -216,7 +225,12 @@ public class ExpRoomCallbacks {
         room.setSpeechRecognitionModelName(sttModel == null || sttModel.trim().isEmpty() ? "unknown" : cut(sttModel, 100));
         room.touch(SYSTEM, now);
         sessionRepository.save(room);
+        int saved = 0;
         for (UtteranceInput in : items) {
+            if (textOf(in) == null) {
+                log.warn("말이 빈 보정 전사 줄은 저장하지 않습니다 roomId={} seq={}", roomId, in.getSeq());
+                continue;
+            }
             ExpInterviewUtterance u = new ExpInterviewUtterance();
             u.setInterviewSessionId(room.getId());
             u.setTranscriptSource(ExpInterviewUtterance.POST);
@@ -225,11 +239,12 @@ public class ExpRoomCallbacks {
             apply(u, in);
             keepKnownQuestion(u);
             utteranceRepository.save(u);
+            saved++;
         }
         if (ExpInterviewSession.ENDED.equals(room.getSessionStatus())) {
             reportWork.refined(room.getInterviewId());
         }
-        return items.size();
+        return saved;
     }
 
     /** 꼬리 질문 추천 저장. 준비된 질문을 추천한 것(PREPARED)은 메인 면접위원 목록의 예상 꼬리 질문을 가리킨다. */
@@ -326,10 +341,49 @@ public class ExpRoomCallbacks {
         }
     }
 
+    /** 설계의 CHECK 가 받는 화자 값(코드 그룹 SPEAKER). */
+    private static final Set<String> SPEAKERS = new HashSet<String>(java.util.Arrays.asList("INTERVIEWER", "CANDIDATE", "UNKNOWN"));
+    /** 설계의 CHECK 가 받는 화자 판정 방법(코드 그룹 SPEAKER_METHOD). 판정하지 못함(NONE)은 비운다. */
+    private static final Set<String> SPEAKER_METHODS = new HashSet<String>(
+            java.util.Arrays.asList("MANUAL", "QUESTION_MATCH", "RULE", "LLM", "CHANNEL"));
+
+    /**
+     * 저장할 원문: rawText, 비어 있으면 refinedText(원문 칸은 비지 않는다). 둘 다 비어 있으면(빈칸뿐이어도) null 이고 그 줄은 저장하지 않는다.
+     * 엔티티에 nullable = false 를 걸지 않고 여기서 거른다: Oracle 은 빈 글을 NULL 로 본다(AGENTS.md 2장).
+     */
+    static String textOf(UtteranceInput in) {
+        String raw = in.getRawText() == null || in.getRawText().trim().isEmpty() ? in.getRefinedText() : in.getRawText();
+        return raw == null || raw.trim().isEmpty() ? null : cut(raw, 1000);
+    }
+
+    /** 표가 받는 화자 값으로 맞춘다: 모르는 값은 UNKNOWN(판정하지 못함)으로 두고 로그를 남긴다. 묶음 전체를 거절하면 다른 말까지 잃는다. */
+    static String speakerOf(String speaker) {
+        if (speaker == null || speaker.isEmpty()) {
+            return "UNKNOWN";
+        }
+        if (!SPEAKERS.contains(speaker)) {
+            log.warn("모르는 화자 값이라 UNKNOWN 으로 저장합니다: {}", cut(speaker, 30));
+            return "UNKNOWN";
+        }
+        return speaker;
+    }
+
+    /** 표가 받는 판정 방법으로 맞춘다: NONE · 모르는 값은 비운다(모르는 값은 로그를 남긴다). */
+    static String speakerMethodOf(String method) {
+        if (method == null || method.isEmpty() || "NONE".equals(method)) {
+            return null;
+        }
+        if (!SPEAKER_METHODS.contains(method)) {
+            log.warn("모르는 화자 판정 방법이라 비워서 저장합니다: {}", cut(method, 30));
+            return null;
+        }
+        return method;
+    }
+
     private static void apply(ExpInterviewUtterance u, UtteranceInput in) {
-        u.setSpeaker(in.getSpeaker() == null || in.getSpeaker().isEmpty() ? "UNKNOWN" : in.getSpeaker());
-        u.setSpeakerMethod(in.getSpeakerMethod() == null || "NONE".equals(in.getSpeakerMethod()) ? null : in.getSpeakerMethod());
-        u.setRawText(cut(in.getRawText(), 1000));
+        u.setSpeaker(speakerOf(in.getSpeaker()));
+        u.setSpeakerMethod(speakerMethodOf(in.getSpeakerMethod()));
+        u.setRawText(textOf(in));
         u.setRefinedText(cut(in.getRefinedText(), 1000));
         u.setStartOffsetMilliseconds(in.getStartMs());
         u.setEndOffsetMilliseconds(in.getEndMs());

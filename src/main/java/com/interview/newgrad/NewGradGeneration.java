@@ -787,25 +787,26 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
                     failSet(s, "서버가 멈춰 만들기가 끝나지 않았습니다.", s.isDefaultSet(), now);
                 }
             }
+            // 다시 시도할 줄은 읽은 뒤 하나씩 조건부 UPDATE 로 가져간다: 서버가 둘이어도 한 줄은 한 서버만 돌린다
+            List<String> dueReports = new ArrayList<String>();
             for (NewGradPreInterviewReport r : reportRepository
                     .findByGenerationStatusAndNextAttemptAtLessThanEqualAndDeletedFalse(NewGradPreInterviewReport.RETRY, now)) {
-                r.setGenerationStatus(NewGradPreInterviewReport.RUNNING);
-                r.setAttemptCount(Integer.valueOf(r.getAttemptCount().intValue() + 1));
-                r.setLastAttemptedAt(now);
-                r.setNextAttemptAt(null);
-                r.touch(AuditedRow.SYSTEM, now);
-                reportRepository.save(r);
-                reports.add(r.getId());
+                dueReports.add(r.getId());
             }
+            List<String> dueSets = new ArrayList<String>();
             for (NewGradQuestionSet s : setRepository.findByGenerationResultAndNextAttemptAtLessThanEqualAndDeletedFalse(NewGradQuestionSet.RETRY,
                     now)) {
-                s.setGenerationResult(NewGradQuestionSet.RUNNING);
-                s.setAttemptCount(Integer.valueOf(s.getAttemptCount().intValue() + 1));
-                s.setLastAttemptedAt(now);
-                s.setNextAttemptAt(null);
-                s.touch(AuditedRow.SYSTEM, now);
-                setRepository.save(s);
-                sets.add(s.getId());
+                dueSets.add(s.getId());
+            }
+            for (String id : dueReports) {
+                if (reportRepository.claimRetry(id, now) == 1) {
+                    reports.add(id);
+                }
+            }
+            for (String id : dueSets) {
+                if (setRepository.claimRetry(id, now) == 1) {
+                    sets.add(id);
+                }
             }
             return null;
         });

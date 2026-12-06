@@ -25,7 +25,7 @@ import lombok.Setter;
  * 화면은 줄이 없는 면접위원을 "대기"(또는 보내지 않음)로 보인다.
  */
 @Entity
-@Table(name = "experienced_mail_delivery", indexes = @Index(name = "exp_mail_delivery_status_index", columnList = "delivery_status, next_attempt_at"))
+@Table(name = "experienced_mail_delivery", indexes = @Index(name = "exp_mail_delivery_delivery_status_next_attempt_at_index", columnList = "delivery_status, next_attempt_at"))
 @IdClass(ExpMailDeliveryKey.class)
 @Getter
 @Setter

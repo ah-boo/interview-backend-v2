@@ -32,8 +32,8 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "new_grad_pre_interview_report", indexes = {
-        @Index(name = "new_grad_pre_interview_report_applicant_index", columnList = "recruitment_id, applicant_number"),
-        @Index(name = "new_grad_pre_interview_report_retry_index", columnList = "generation_status, next_attempt_at") })
+        @Index(name = "new_grad_pre_interview_report_recruitment_id_applicant_number_index", columnList = "recruitment_id, applicant_number"),
+        @Index(name = "new_grad_pre_interview_report_generation_status_next_attempt_at_index", columnList = "generation_status, next_attempt_at") })
 @Getter
 @Setter
 @NoArgsConstructor

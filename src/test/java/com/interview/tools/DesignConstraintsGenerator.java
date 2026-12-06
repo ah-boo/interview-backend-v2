@@ -6,8 +6,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -33,7 +35,12 @@ public final class DesignConstraintsGenerator {
     private static final Pattern CREATE_TABLE = Pattern.compile("^CREATE TABLE (\\w+) \\($");
     private static final Pattern CHECK = Pattern.compile("^\\s+CONSTRAINT (\\w+) CHECK (\\(.*\\)),?$");
     private static final Pattern FOREIGN_KEY = Pattern.compile("^ALTER TABLE (\\w+) ADD CONSTRAINT (\\w+) FOREIGN KEY .*;$");
-    private static final Pattern INDEX = Pattern.compile("^CREATE (UNIQUE )?INDEX (\\w+) ON (\\w+) .*;$");
+    private static final Pattern INDEX = Pattern.compile("^CREATE (UNIQUE )?INDEX (\\w+) ON (\\w+) (\\(.*\\));$");
+    /** schema.sql 의 인덱스 · 유니크 제약 · 기본 키(Oracle 은 이 셋 모두에 인덱스를 만든다). */
+    private static final Pattern SCHEMA_INDEX = Pattern.compile("create (?:unique )?index \\w+ on (\\w+) (\\([^;]*\\));");
+    private static final Pattern SCHEMA_UNIQUE = Pattern.compile("alter table (\\w+)\\s+add constraint \\w+ unique (\\([^;]*\\));");
+    private static final Pattern SCHEMA_TABLE = Pattern.compile("create table (\\w+) \\((.*?)\\n\\s*\\);", Pattern.DOTALL);
+    private static final Pattern SCHEMA_PRIMARY_KEY = Pattern.compile("primary key (\\([^)]*\\))");
 
     private DesignConstraintsGenerator() {
     }
@@ -51,6 +58,8 @@ public final class DesignConstraintsGenerator {
         public final List<String> foreignKeys = new ArrayList<String>();
         public final List<String> uniqueIndexes = new ArrayList<String>();
         public final List<String> indexes = new ArrayList<String>();
+        /** 설계의 인덱스 가운데 schema.sql 에 같은 표 · 같은 칸으로 이미 있어(이름만 다르다) 뺀 것. 비어 있어야 한다: 엔티티의 인덱스 이름을 설계 이름으로 맞춘다. */
+        public final List<String> sameColumnsUnderAnotherName = new ArrayList<String>();
 
         Result(String sql) {
             this.sql = sql;
@@ -72,6 +81,8 @@ public final class DesignConstraintsGenerator {
         List<String> foreignKeys = new ArrayList<String>();
         List<String> uniqueIndexes = new ArrayList<String>();
         List<String> indexes = new ArrayList<String>();
+        List<String> sameColumns = new ArrayList<String>();
+        Set<String> indexed = indexedColumns(schema);
         for (String name : FILES) {
             String table = null;
             for (String line : read(new File(projectDir, DESIGN_DIR + "/" + name)).split("\n")) {
@@ -100,7 +111,12 @@ public final class DesignConstraintsGenerator {
                 }
                 Matcher index = INDEX.matcher(line);
                 if (index.matches() && !inSchema(schema, index.group(2))) {
-                    (index.group(1) != null ? uniqueIndexes : indexes).add(line);
+                    // 이름은 달라도 같은 표 · 같은 칸의 인덱스가 이미 있으면 Oracle 이 받지 않는다(ORA-01408). 넣지 않고 따로 알린다
+                    if (indexed.contains(columnsKey(index.group(3), index.group(4)))) {
+                        sameColumns.add(line);
+                    } else {
+                        (index.group(1) != null ? uniqueIndexes : indexes).add(line);
+                    }
                 }
             }
         }
@@ -120,6 +136,7 @@ public final class DesignConstraintsGenerator {
         result.foreignKeys.addAll(foreignKeys);
         result.uniqueIndexes.addAll(uniqueIndexes);
         result.indexes.addAll(indexes);
+        result.sameColumnsUnderAnotherName.addAll(sameColumns);
         return result;
     }
 
@@ -129,6 +146,32 @@ public final class DesignConstraintsGenerator {
             sql.append(statement).append('\n');
         }
         sql.append('\n');
+    }
+
+    /** schema.sql 이 인덱스를 만드는 (표, 칸 목록): 인덱스 · 유니크 제약 · 기본 키. */
+    static Set<String> indexedColumns(String schemaLowerCase) {
+        Set<String> keys = new HashSet<String>();
+        Matcher index = SCHEMA_INDEX.matcher(schemaLowerCase);
+        while (index.find()) {
+            keys.add(columnsKey(index.group(1), index.group(2)));
+        }
+        Matcher unique = SCHEMA_UNIQUE.matcher(schemaLowerCase);
+        while (unique.find()) {
+            keys.add(columnsKey(unique.group(1), unique.group(2)));
+        }
+        Matcher table = SCHEMA_TABLE.matcher(schemaLowerCase);
+        while (table.find()) {
+            Matcher primaryKey = SCHEMA_PRIMARY_KEY.matcher(table.group(2));
+            if (primaryKey.find()) {
+                keys.add(columnsKey(table.group(1), primaryKey.group(1)));
+            }
+        }
+        return keys;
+    }
+
+    /** 견줄 때 쓰는 열쇠: 표 이름과 칸 목록을 소문자로, 빈칸 없이. */
+    static String columnsKey(String table, String columns) {
+        return (table + columns).toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
     }
 
     /** 그 이름의 제약 · 인덱스가 schema.sql 에 이미 있는가(낱말 단위로 본다). */

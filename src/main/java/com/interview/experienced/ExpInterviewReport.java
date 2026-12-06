@@ -29,7 +29,7 @@ import lombok.Setter;
  * 관리자 > 경력 > 면접 평가와 면접위원 화면이 이 표를 읽는다.
  */
 @Entity
-@Table(name = "experienced_interview_report", indexes = @Index(name = "exp_interview_report_status_index", columnList = "report_status, next_attempt_at"))
+@Table(name = "experienced_interview_report", indexes = @Index(name = "exp_interview_report_report_status_next_attempt_at_index", columnList = "report_status, next_attempt_at"))
 @Getter
 @Setter
 @NoArgsConstructor

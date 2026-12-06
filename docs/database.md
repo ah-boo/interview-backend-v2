@@ -82,7 +82,7 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 
 ## 3. Oracle 로 전환 (dev / prod)
 
-1. **스키마 만들기**: `db/oracle/schema.sql` 을 대상 스키마에서 실행한다(시퀀스 → 테이블 → 인덱스·유니크). 이어서 `db/oracle/design-constraints.sql` 을 실행한다(2026-12-06): 새 DB 설계(`docs/db-v2/20261204/*.sql`)에는 있고 엔티티로는 적을 수 없어 `schema.sql` 에 없는 CHECK 213개 · 외래 키 64개 · 유니크 인덱스 22개(함수 인덱스) · 인덱스 16개다. 표가 비어 있을 때 돌린다. 옛 판(표 이름이 `IV_` 로 시작)이 돌던 스키마라면 먼저 `db/oracle/changes/20261206_drop_iv_tables.sql` 로 옛 표 42개와 시퀀스 42개를 지운다(옛 데이터는 옮기지 않는다).
+1. **스키마 만들기**: `db/oracle/schema.sql` 을 대상 스키마에서 실행한다(시퀀스 → 테이블 → 인덱스·유니크). 이어서 `db/oracle/design-constraints.sql` 을 실행한다(2026-12-06): 새 DB 설계(`docs/db-v2/20261204/*.sql`)에는 있고 엔티티로는 적을 수 없어 `schema.sql` 에 없는 CHECK 213개 · 외래 키 64개 · 유니크 인덱스 22개(함수 인덱스) · 인덱스 5개다. 표가 비어 있을 때 돌린다. 옛 판(표 이름이 `IV_` 로 시작)이 돌던 스키마라면 먼저 `db/oracle/changes/20261206_drop_iv_tables.sql` 로 옛 표 42개와 시퀀스 42개를 지운다(옛 데이터는 옮기지 않는다).
 2. **환경변수**: `SPRING_PROFILES_ACTIVE=dev`(또는 `prod`), `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`.
 3. 앱은 `ddl-auto=validate` 로 뜬다. 테이블·컬럼이 엔티티와 다르면 시작하지 못한다(오류 메시지에 어긋난 컬럼이 나온다).
 4. 드라이버는 `ojdbc8`(Spring Boot 가 버전을 관리), 방언은 `Oracle12cDialect`(12c 이상의 `fetch first` 페이지 문법을 쓴다. 11g 면 `application-dev.yml` 의 `database-platform` 을 `Oracle10gDialect` 로 바꾼다).
@@ -109,6 +109,10 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 - H2 가 받지 못하는 것은 함수 유니크 인덱스 22개뿐이다(`CASE WHEN` · `NVL`). 이것은 Oracle 에서만 걸리고, 그 규칙(지우지 않은 줄끼리 이름이 겹치지 않음 등)은 서버 검사와 잠금으로 지킨다.
 - 부모 줄 없이 견본 줄만 넣는 테스트는 `ApiTestSupport.withoutForeignKeys` 로 그 넣기 동안만 외래 키 검사를 끈다. 서버 코드가 쓰는 줄에는 쓰지 않는다.
 - 실제 Oracle 에서는 돌려 보지 못했다(정규식 CHECK 등 Oracle 문법은 설계 SQL 그대로다).
+- **엔티티의 인덱스 이름은 설계의 이름과 같게 적는다**(2026-12-07). 견주기가 이름으로 하는 것이라, 이름만 다른 같은 칸의 인덱스가 엔티티에 있으면 두 파일에 함께 들어가고 Oracle 은 같은 칸 목록의 인덱스를 두 번 받지 않는다(ORA-01408. H2 는 받아 줘서 테스트 DB 로는 드러나지 않는다). 전에는 16개 가운데 11개가 그랬다(신입 사전 리포트 2 · 질문 묶음 4 · 질문 2, 경력 면접 방 · AI 리포트 · 메일 발송 하나씩). 엔티티 이름을 설계 이름으로 바꿨고, 만드는 도구는 이름이 달라도 같은 표 · 같은 칸의 인덱스 · 유니크 제약 · 기본 키가 `schema.sql` 에 있으면 그 인덱스를 넣지 않는다. 그런 것이 다시 생기면 `DesignConstraintsTest.designIndexesDoNotRepeatAnIndexTheSchemaAlreadyHasUnderAnotherName` 이 실패한다. 옛 이름으로 이미 만든 스키마가 있다면 그 11개는 이름만 다르다(`ALTER INDEX … RENAME TO …` 로 맞추거나 그대로 둬도 동작은 같다).
+- **여러 서버가 같은 줄을 함께 가져가지 않게 하는 것은 조건부 UPDATE 다**(설계 `experienced-db.md` 2절 11번. JPQL `@Modifying`, 바뀐 줄이 1이면 내 것). AI 리포트 · 메일(`claim`), 사전 리포트 · 질문 묶음의 다시 시도(`claimRetry`. 경력 · 신입 넷. 2026-12-07: 전에는 읽고 나서 저장해 서버 둘이 같은 줄을 함께 돌릴 수 있었다), 경력 첨부파일의 받기(`ExpAttachmentRepository.claimDownload`. 2026-12-07)가 그렇다.
+- 경력 첨부파일의 `last_attempted_at` 은 받기 · 추출을 시작할 때 적는다(2026-12-07. 전에는 비어 있었다). 추출 중인 채 이 때부터 `app.experienced.extract-stuck-minutes` 가 지난 줄은 실패로 돌리고, 받기 전인 채 오래 남은 줄(받기를 접수한 서버가 멈췄다)은 실패로 돌리지 않고 주기 작업(`ExpExtractRecovery`)이 다시 가져가 받는다.
+- 받아 적은 말(`experienced_interview_utterance`)은 설계의 CHECK 가 받는 값으로 맞춰 넣는다(`ExpRoomCallbacks`. 2026-12-07): 모르는 화자는 `UNKNOWN`, 모르는 판정 방법 · `NONE` 은 비움, 말이 빈 줄은 넣지 않는다(원문이 비고 보정 글만 있으면 그 글을 원문 칸에 둔다). 원문 칸에 `nullable = false` 는 걸지 않았다(자유 입력 글자 칸. AGENTS.md 2장).
 
 ### 이미 운영 중인 DB 를 바꿀 때
 

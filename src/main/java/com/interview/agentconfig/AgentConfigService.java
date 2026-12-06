@@ -53,6 +53,7 @@ public class AgentConfigService {
     private final ReportSettingService reportService;
     private final AgentConfigProperties props;
     private final QuestionBankService questionBankService;
+    private final List<AgentUsageSource> usageSources;
 
     /** 모든 에이전트: 구분(신입 → 경력), 유형, 유형 안의 순서대로. */
     @Transactional(readOnly = true)
@@ -73,6 +74,10 @@ public class AgentConfigService {
             increase(settings.reportItemCount, item.getAgentId());
         }
         settings.bankCount.putAll(questionBankService.countsByAgent());
+        for (AgentUsageSource source : usageSources) {
+            add(settings.applicantCount, source.applicantsByAgent());
+            add(settings.interviewCount, source.interviewsByAgent());
+        }
         for (Agent agent : all) {
             increase(settings.kindCount, agent.getApplicantType());
         }
@@ -214,14 +219,28 @@ public class AgentConfigService {
 
     /**
      * 이 면접 종류가 쓰인 곳: 이 면접 종류로 질문을 만든 지원자 수, 면접 일정 수, 질문 은행의 질문 수.
-     * 질문 은행의 질문 수만 센다. 지원자 수와 면접 일정 수는 0 이다: 질문 묶음 · 면접 일정을 에이전트에 이어 저장하는 표를 아직 옮기지 않았다. 옮기면 여기서 센다.
+     * 저장하지 않고 읽을 때 센다(지운 것은 세지 않는다). 질문 묶음과 면접 일정은 그 주인 기능(경력 · 신입)이 세어 준다({@link AgentUsageSource}).
      */
     AgentConfigDtos.Usage usageOf(Agent agent) {
-        return usage(questionBankService.countOfAgent(agent.getId()));
+        long applicants = 0;
+        long interviews = 0;
+        for (AgentUsageSource source : usageSources) {
+            applicants += source.applicantsOf(agent.getId());
+            interviews += source.interviewsOf(agent.getId());
+        }
+        return new AgentConfigDtos.Usage(applicants, interviews, questionBankService.countOfAgent(agent.getId()));
     }
 
-    private static AgentConfigDtos.Usage usage(long bank) {
-        return new AgentConfigDtos.Usage(0, 0, bank);
+    private static void add(Map<String, Long> sum, Map<String, Long> counts) {
+        for (Map.Entry<String, Long> e : counts.entrySet()) {
+            Long before = sum.get(e.getKey());
+            sum.put(e.getKey(), Long.valueOf((before == null ? 0 : before.longValue()) + e.getValue().longValue()));
+        }
+    }
+
+    private static long count(Map<String, Long> counts, String agentId) {
+        Long count = counts.get(agentId);
+        return count == null ? 0 : count.longValue();
     }
 
     /** 쓰인 곳을 한 줄로(0 인 것은 뺀다). */
@@ -253,7 +272,10 @@ public class AgentConfigService {
         settings.followUpCount.put(agent.getId(), Integer.valueOf(followUpService.get(agent.getId()).getCount()));
         settings.reportItemCount.put(agent.getId(),
                 Integer.valueOf(reportItemRepository.findByAgentIdAndDeletedFalseOrderBySortOrderAscIdAsc(agent.getId()).size()));
-        settings.bankCount.put(agent.getId(), Long.valueOf(questionBankService.countOfAgent(agent.getId())));
+        AgentConfigDtos.Usage use = usageOf(agent);
+        settings.bankCount.put(agent.getId(), Long.valueOf(use.getBank()));
+        settings.applicantCount.put(agent.getId(), Long.valueOf(use.getApplicants()));
+        settings.interviewCount.put(agent.getId(), Long.valueOf(use.getInterviews()));
         settings.kindCount.put(agent.getApplicantType(),
                 Integer.valueOf((int) agentRepository.countByApplicantTypeAndDeletedFalse(agent.getApplicantType())));
         return dto(agent, settings);
@@ -271,13 +293,14 @@ public class AgentConfigService {
         Integer followUpCount = settings.followUpCount.get(agent.getId());
         Integer reportItemCount = settings.reportItemCount.get(agent.getId());
         Integer kindCount = settings.kindCount.get(agent.getApplicantType());
-        Long bankCount = settings.bankCount.get(agent.getId());
         return new AgentConfigDtos.AgentDto(agent.getId(), agent.getTrack(), agent.getApplicantType(), agent.getCode(), agent.getName(),
                 agent.getSortOrder(), agent.isLiveEnabled(), agent.isEnabled(), agent.isEverUsed(), briefs,
                 question == null ? props.getMaxQuestions().getDefaultValue() : question.getMaxQuestions(),
                 question == null ? props.getMaxFollowUps().getDefaultValue() : question.getMaxFollowUps(),
                 followUpCount == null ? props.getFollowUpCount().getDefaultValue() : followUpCount.intValue(),
-                reportItemCount == null ? 0 : reportItemCount.intValue(), usage(bankCount == null ? 0 : bankCount.longValue()),
+                reportItemCount == null ? 0 : reportItemCount.intValue(),
+                new AgentConfigDtos.Usage(count(settings.applicantCount, agent.getId()), count(settings.interviewCount, agent.getId()),
+                        count(settings.bankCount, agent.getId())),
                 kindCount == null || kindCount.intValue() <= 1);
     }
 
@@ -356,6 +379,10 @@ public class AgentConfigService {
         final Map<String, Integer> kindCount = new HashMap<String, Integer>();
         /** 에이전트 ID → 질문 은행의 질문 수. */
         final Map<String, Long> bankCount = new HashMap<String, Long>();
+        /** 에이전트 ID → 질문 묶음을 만든 지원자 수. */
+        final Map<String, Long> applicantCount = new HashMap<String, Long>();
+        /** 에이전트 ID → 맞춰진 면접 일정 수. */
+        final Map<String, Long> interviewCount = new HashMap<String, Long>();
 
         void addQuestionType(QuestionType q) {
             List<QuestionType> list = questionTypes.get(q.getAgentId());

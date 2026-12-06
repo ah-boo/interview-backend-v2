@@ -31,6 +31,22 @@ class DesignConstraintsTest extends ApiTestSupport {
                 .isEqualTo(DesignConstraintsGenerator.generate(new File(".")).sql);
     }
 
+    /**
+     * 설계의 인덱스와 같은 표 · 같은 칸의 인덱스가 schema.sql 에 다른 이름으로 있으면 안 된다: Oracle 은 같은 칸 목록의 인덱스를 두 번 받지 않아
+     * (ORA-01408) design-constraints.sql 이 거기서 멈춘다. H2 는 받아 주므로 테스트 DB 로는 드러나지 않는다.
+     * 실패하면 엔티티의 @Index 이름을 설계의 이름으로 바꾸고 schema.sql 을 다시 만든다.
+     */
+    @Test
+    void designIndexesDoNotRepeatAnIndexTheSchemaAlreadyHasUnderAnotherName() throws Exception {
+        DesignConstraintsGenerator.Result design = DesignConstraintsGenerator.generate(new File("."));
+        assertThat(design.sameColumnsUnderAnotherName).as("엔티티의 인덱스 이름을 설계의 이름으로 맞추세요").isEmpty();
+        // 견주는 것이 실제로 돈다: schema.sql 의 인덱스 · 유니크 제약 · 기본 키를 읽었다
+        String schema = new String(Files.readAllBytes(new File(DesignConstraintsGenerator.SCHEMA).toPath()), StandardCharsets.UTF_8).toLowerCase();
+        assertThat(DesignConstraintsGenerator.indexedColumns(schema))
+                .contains(DesignConstraintsGenerator.columnsKey("new_grad_question_set", "(recruitment_id, agent_id, applicant_number)"))
+                .contains(DesignConstraintsGenerator.columnsKey("agent", "(agent_id)")).hasSizeGreaterThan(100);
+    }
+
     @Test
     void checksForeignKeysAndIndexesAreAppliedToTheTestDatabase() throws Exception {
         DesignConstraintsGenerator.Result design = DesignConstraintsGenerator.generate(new File("."));

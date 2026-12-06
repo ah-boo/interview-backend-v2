@@ -244,22 +244,11 @@ CREATE UNIQUE INDEX exp_follow_up_recommendation_agent_key_unique ON experienced
 CREATE UNIQUE INDEX exp_question_asked_mark_question_unique ON experienced_question_asked_mark (CASE WHEN question_id IS NOT NULL THEN employee_number END, question_id);
 CREATE UNIQUE INDEX exp_question_asked_mark_recommendation_unique ON experienced_question_asked_mark (CASE WHEN recommendation_id IS NOT NULL THEN employee_number END, recommendation_id);
 
--- 인덱스 16개
-CREATE INDEX new_grad_pre_interview_report_recruitment_id_applicant_number_index ON new_grad_pre_interview_report (recruitment_id, applicant_number);
-CREATE INDEX new_grad_pre_interview_report_generation_status_next_attempt_at_index ON new_grad_pre_interview_report (generation_status, next_attempt_at);
-CREATE INDEX new_grad_question_set_recruitment_id_agent_id_applicant_number_index ON new_grad_question_set (recruitment_id, agent_id, applicant_number);
-CREATE INDEX new_grad_question_set_generation_result_next_attempt_at_index ON new_grad_question_set (generation_result, next_attempt_at);
-CREATE INDEX new_grad_question_set_pre_interview_report_id_index ON new_grad_question_set (pre_interview_report_id);
-CREATE INDEX new_grad_question_set_base_question_set_id_index ON new_grad_question_set (base_question_set_id);
-CREATE INDEX new_grad_question_parent_question_id_index ON new_grad_question (parent_question_id);
-CREATE INDEX new_grad_question_copied_from_question_id_index ON new_grad_question (copied_from_question_id);
+-- 인덱스 5개
 CREATE INDEX exp_applicant_attachment_extraction_status_last_attempted_at_index ON experienced_applicant_attachment (extraction_status, last_attempted_at);
-CREATE INDEX exp_interview_session_interview_id_index ON experienced_interview_session (interview_id);
 CREATE INDEX exp_follow_up_recommendation_interview_session_id_index ON experienced_follow_up_recommendation (interview_session_id);
 CREATE INDEX exp_follow_up_adoption_employee_number_index ON experienced_follow_up_adoption (employee_number);
 CREATE INDEX exp_question_asked_mark_employee_number_index ON experienced_question_asked_mark (employee_number);
-CREATE INDEX exp_interview_report_report_status_next_attempt_at_index ON experienced_interview_report (report_status, next_attempt_at);
-CREATE INDEX exp_mail_delivery_delivery_status_next_attempt_at_index ON experienced_mail_delivery (delivery_status, next_attempt_at);
 CREATE INDEX exp_mail_delivery_employee_number_index ON experienced_mail_delivery (employee_number);
 
 -- 외래 키 64개

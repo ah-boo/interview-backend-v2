@@ -25,7 +25,7 @@ import lombok.Setter;
  * 방 id(`ERM…`)를 화면 · Agent 가 그대로 쓴다(API 명세 17장. {@link ExpRoomService}). 면접 하나에 방 하나다(코드가 지킨다).
  */
 @Entity
-@Table(name = "experienced_interview_session", indexes = @Index(name = "exp_interview_session_schedule_index", columnList = "interview_id"))
+@Table(name = "experienced_interview_session", indexes = @Index(name = "exp_interview_session_interview_id_index", columnList = "interview_id"))
 @Getter
 @Setter
 @NoArgsConstructor

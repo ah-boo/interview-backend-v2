@@ -1079,7 +1079,7 @@ create index exp_follow_up_recommendation_utterance_id_index on experienced_foll
 create index exp_follow_up_recommendation_question_id_index on experienced_follow_up_recommendation (question_id);
 create index exp_follow_up_recommendation_prepared_question_id_index on experienced_follow_up_recommendation (prepared_question_id);
 create index exp_interview_evaluation_report_item_id_index on experienced_interview_evaluation (report_item_id);
-create index exp_interview_report_status_index on experienced_interview_report (report_status, next_attempt_at);
+create index exp_interview_report_report_status_next_attempt_at_index on experienced_interview_report (report_status, next_attempt_at);
 create index exp_interview_schedule_applicant_number_index on experienced_interview_schedule (applicant_number);
 create index exp_interview_schedule_start_at_index on experienced_interview_schedule (start_at);
 create index exp_interview_schedule_agent_id_index on experienced_interview_schedule (agent_id);
@@ -1087,12 +1087,12 @@ create index exp_interview_schedule_agent_id_index on experienced_interview_sche
     alter table experienced_interview_schedule 
        add constraint exp_interview_schedule_source_unique unique (schedule_number);
 create index exp_interview_schedule_interviewer_employee_number_index on experienced_interview_schedule_interviewer (employee_number);
-create index exp_interview_session_schedule_index on experienced_interview_session (interview_id);
+create index exp_interview_session_interview_id_index on experienced_interview_session (interview_id);
 create index exp_interview_utterance_question_id_index on experienced_interview_utterance (question_id);
 
     alter table experienced_interview_utterance 
        add constraint exp_interview_utterance_order_unique unique (interview_session_id, transcript_source, sequence_number);
-create index exp_mail_delivery_status_index on experienced_mail_delivery (delivery_status, next_attempt_at);
+create index exp_mail_delivery_delivery_status_next_attempt_at_index on experienced_mail_delivery (delivery_status, next_attempt_at);
 create index exp_pre_interview_report_applicant_number_index on experienced_pre_interview_report (applicant_number);
 create index exp_pre_interview_report_generation_status_next_attempt_at_index on experienced_pre_interview_report (generation_status, next_attempt_at);
 create index exp_pre_interview_report_attachment_attachment_id_index on experienced_pre_interview_report_attachment (attachment_id);
@@ -1124,18 +1124,18 @@ create index new_grad_applicant_essay_created_at_index on new_grad_applicant_ess
     alter table new_grad_applicant_schedule 
        add constraint new_grad_applicant_schedule_unique_1 unique (recruitment_id, interview_kind_code, group_code, interview_order);
 create index new_grad_interviewer_schedule_employee_number_index on new_grad_interviewer_schedule (employee_number);
-create index new_grad_pre_interview_report_applicant_index on new_grad_pre_interview_report (recruitment_id, applicant_number);
-create index new_grad_pre_interview_report_retry_index on new_grad_pre_interview_report (generation_status, next_attempt_at);
+create index new_grad_pre_interview_report_recruitment_id_applicant_number_index on new_grad_pre_interview_report (recruitment_id, applicant_number);
+create index new_grad_pre_interview_report_generation_status_next_attempt_at_index on new_grad_pre_interview_report (generation_status, next_attempt_at);
 create index new_grad_question_set_index on new_grad_question (question_set_id, parent_question_id, sequence_number);
-create index new_grad_question_parent_index on new_grad_question (parent_question_id);
-create index new_grad_question_copied_from_index on new_grad_question (copied_from_question_id);
+create index new_grad_question_parent_question_id_index on new_grad_question (parent_question_id);
+create index new_grad_question_copied_from_question_id_index on new_grad_question (copied_from_question_id);
 create index new_grad_question_question_type_id_index on new_grad_question (question_type_id);
 create index new_grad_question_asked_mark_employee_number_index on new_grad_question_asked_mark (employee_number);
-create index new_grad_question_set_applicant_index on new_grad_question_set (recruitment_id, agent_id, applicant_number);
+create index new_grad_question_set_recruitment_id_agent_id_applicant_number_index on new_grad_question_set (recruitment_id, agent_id, applicant_number);
 create index new_grad_question_set_agent_id_index on new_grad_question_set (agent_id);
-create index new_grad_question_set_retry_index on new_grad_question_set (generation_result, next_attempt_at);
-create index new_grad_question_set_report_index on new_grad_question_set (pre_interview_report_id);
-create index new_grad_question_set_base_index on new_grad_question_set (base_question_set_id);
+create index new_grad_question_set_generation_result_next_attempt_at_index on new_grad_question_set (generation_result, next_attempt_at);
+create index new_grad_question_set_pre_interview_report_id_index on new_grad_question_set (pre_interview_report_id);
+create index new_grad_question_set_base_question_set_id_index on new_grad_question_set (base_question_set_id);
 create index new_grad_question_set_persona_id_index on new_grad_question_set (persona_id);
 create index new_grad_question_type_judgment_question_type_id_index on new_grad_question_type_judgment (question_type_id);
 create index new_grad_recruitment_status_closed_at_index on new_grad_recruitment (status, closed_at);

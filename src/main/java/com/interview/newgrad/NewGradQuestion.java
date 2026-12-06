@@ -27,8 +27,8 @@ import lombok.Setter;
 @Entity
 @Table(name = "new_grad_question", indexes = {
         @Index(name = "new_grad_question_set_index", columnList = "question_set_id, parent_question_id, sequence_number"),
-        @Index(name = "new_grad_question_parent_index", columnList = "parent_question_id"),
-        @Index(name = "new_grad_question_copied_from_index", columnList = "copied_from_question_id"),
+        @Index(name = "new_grad_question_parent_question_id_index", columnList = "parent_question_id"),
+        @Index(name = "new_grad_question_copied_from_question_id_index", columnList = "copied_from_question_id"),
         @Index(name = "new_grad_question_question_type_id_index", columnList = "question_type_id") })
 @Getter
 @Setter

@@ -23,4 +23,11 @@ public interface ExpInterviewScheduleRepository extends JpaRepository<ExpIntervi
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from ExpInterviewSchedule s where s.interviewId = :id")
     java.util.Optional<ExpInterviewSchedule> lockById(@Param("id") String interviewId);
+
+    /** 그 에이전트에 맞춰진 일정 수(에이전트가 쓰인 곳). */
+    long countByAgentIdAndDeletedFalse(String agentId);
+
+    /** 에이전트 id, 맞춰진 일정 수. */
+    @Query("select s.agentId, count(s) from ExpInterviewSchedule s where s.deleted = false and s.agentId is not null group by s.agentId")
+    List<Object[]> countGroupedByAgent();
 }

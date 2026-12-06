@@ -71,6 +71,9 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         assertThat(one.get("brief").get("history").size()).isGreaterThan(0);
         assertThat(one.get("regen").isNull()).isTrue();
         assertThat(one.get("regenLocked").asBoolean()).isFalse();
+        // 날짜 규칙으로 지금 시작할 수 있는가: 면접일에만 시작하는 규칙이 켜져 있으면(기본) 면접일이 오늘일 때만(API 명세 12장)
+        assertThat(one.get("startableToday").asBoolean())
+                .isEqualTo(com.interview.common.Times.today().toString().equals(one.get("date").asText()));
         assertThat(one.get("durationMinutes").asInt()).isGreaterThan(0);
         assertThat(one.get("followUp").get("max").asInt()).isEqualTo(2);
         assertThat(one.get("followUp").has("pick")).isTrue();

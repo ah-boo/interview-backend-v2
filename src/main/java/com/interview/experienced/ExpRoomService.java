@@ -108,7 +108,7 @@ public class ExpRoomService {
         if (ExpInterviewSession.ENDED.equals(room.getSessionStatus())) {
             throw ApiException.conflict("ROOM_ALREADY_ENDED", "이미 종료된 방입니다.");
         }
-        if (startOnlyOnInterviewDay && (iv.schedule.getStartAt() == null || !iv.schedule.getStartAt().toLocalDate().equals(Times.today()))) {
+        if (!startableToday(iv.schedule.getStartAt())) {
             throw ApiException.conflict("INTERVIEW_NOT_TODAY", "면접일에만 면접을 시작할 수 있습니다.");
         }
         if (sessionRepository.startIf(roomId, ExpInterviewSession.CREATED, ExpInterviewSession.LIVE, Times.now(), user.getEmployeeNo()) == 0) {
@@ -117,6 +117,14 @@ public class ExpRoomService {
                     : ApiException.conflict("ROOM_ALREADY_LIVE", "이미 진행 중인 방입니다.");
         }
         return roomView(access.requireRoom(roomId));
+    }
+
+    /**
+     * 날짜 규칙으로 지금 면접을 시작할 수 있는가: 면접일에만 시작하는 규칙(app.room.start-only-on-interview-day)이 켜져 있으면 면접일이 오늘일 때만,
+     * 꺼져 있으면 늘. 화면의 "면접 시작" 단추가 이 값을 그대로 쓴다(면접 하나의 startableToday. API 명세 12장).
+     */
+    public boolean startableToday(LocalDateTime startAt) {
+        return !startOnlyOnInterviewDay || (startAt != null && startAt.toLocalDate().equals(Times.today()));
     }
 
     /** LIVE → ENDED. 실시간 기능을 쓰는 면접이면 AI 리포트를 만들기 시작한다(리포트 줄 PENDING. 아니면 SKIPPED). */

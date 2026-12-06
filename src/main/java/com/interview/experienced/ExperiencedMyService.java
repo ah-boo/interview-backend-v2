@@ -228,6 +228,8 @@ public class ExperiencedMyService {
         out.put("myMemo", roomService.memoText(ExpSchedule.keyOf(row), user.getEmployeeNo()));
         // 면접이 시작되면(진행 중 · 완료) 질문을 다시 만들 수 없다
         out.put("regenLocked", !"SCHEDULED".equals(row.status));
+        // 날짜 규칙으로 지금 면접을 시작할 수 있는가(화면의 "면접 시작" 단추. 방을 시작할 때의 확인과 같은 규칙)
+        out.put("startableToday", roomService.startableToday(row.start));
 
         ArrayNode qs;
         String note = "";

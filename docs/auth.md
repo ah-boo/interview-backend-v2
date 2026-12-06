@@ -83,4 +83,5 @@
   2. Redis 의 refresh 토큰(키 `iv:refresh:*`)을 지운다. 옛 값은 숫자 id 라 남겨 두어도 401 이지만 쓸모없는 값을 남기지 않는다.
   - 처음 설치하는 서버(옛 판이 돈 적이 없는 서버)는 할 일이 없다. 앞으로 토큰 안의 모양을 또 바꿀 때도 같은 절차를 따른다.
 - **사내 사람 정보가 견본이면**(`app.hr.mode=fake`, 설정이 없어도 견본): prod 는 뜨지 않고(`user.PersonDirectoryGuard`), dev 는 시작할 때 경고만 남긴다. 사람 정보는 로그인 · 관리자 판단의 바탕이라 견본으로는 실제 직원을 찾지 못한다. 사내 USERS 를 읽는 구현을 붙이고 설정을 바꾼다(2026-12-06 점검 M5).
+- **경력의 지원자 정보 · 첨부파일 글자 추출이 견본이면**(`app.experienced.source=fake`, `app.experienced.extractor=fake`. 설정이 없어도 견본): prod 는 뜨지 않고(`experienced.ExperiencedSourceGuard`), dev 는 시작할 때 경고만 남긴다. 사람 정보와 같은 기준이다(2026-12-06).
 - CORS 허용 출처는 `CORS_ALLOWED_ORIGINS`(쉼표로 여러 개). `/api/**` 에만 적용된다.

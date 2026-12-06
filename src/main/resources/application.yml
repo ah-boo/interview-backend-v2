@@ -194,6 +194,7 @@ app:
   # 관리자 > 경력: 지원자 정보 가져오기, 첨부파일의 글자 추출, 면접 일정, 면접 평가(experienced 패키지)
   experienced:
     # 지원자 정보와 면접 일정을 가져오는 곳: fake(지어낸 견본). 고객 채용 시스템 연동은 아직 없다(experienced/ExperiencedSource)
+    # prod 에서 source 나 extractor 가 fake 면 서버가 뜨지 않는다(dev 는 경고만. experienced/ExperiencedSourceGuard)
     source: fake
     # 첨부파일에서 글자를 뽑는 곳: fake(견본의 글을 그대로 준다). 실제 추출기는 아직 없다(experienced/AttachmentExtractor)
     extractor: fake

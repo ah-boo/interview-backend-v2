@@ -129,7 +129,7 @@ public class NewGradApplicantService {
         out.put("fileName", fileName);
         out.put("rows", after.rows(key).size());
         out.put("uploadedAt", NewGradViews.iso(now));
-        out.put("uploadedBy", user.getName() == null ? "" : user.getName());
+        out.put("uploadedBy", user.getName() == null || user.getName().isEmpty() ? NewGradNames.UNKNOWN : user.getName()); // 이름이 없으면 목록(GET)과 같이 "-"
         out.put("kept", replaced.kept);
         out.put("applicantType", chosen);
         ArrayNode types = out.putArray("applicantTypes");

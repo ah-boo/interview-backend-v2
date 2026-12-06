@@ -158,7 +158,7 @@ public class NewGradScheduleService {
         out.put("fileName", fileName);
         out.put("rows", applicantFile ? state.seats.size() : state.members.size());
         out.put("uploadedAt", NewGradViews.iso(now));
-        out.put("uploadedBy", user.getName() == null ? "" : user.getName());
+        out.put("uploadedBy", user.getName() == null || user.getName().isEmpty() ? NewGradNames.UNKNOWN : user.getName()); // 이름이 없으면 목록(GET)과 같이 "-"
         out.put("kept", 0);
         out.put("applicantType", chosen);
         ArrayNode types = out.putArray("applicantTypes");

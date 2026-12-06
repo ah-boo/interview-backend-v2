@@ -56,6 +56,7 @@ public class ExperiencedMyService {
     private final ExpRoomService roomService;
     private final ExpQuestionSetRepository setRepository;
     private final ExpGeneration generation;
+    private final ExpMyInterviewList myInterviewList;
     private final PersonaService personaService;
 
     private static boolean mine(ExpSchedule.Row row, CurrentUser user) {
@@ -67,8 +68,19 @@ public class ExperiencedMyService {
         return false;
     }
 
-    /** 내가 면접위원인 면접(시각 순). 끝난 면접에는 AI 리포트 작업의 상태가 붙는다. */
+    /**
+     * 내가 면접위원인 면접(시각 순). 끝난 면접에는 AI 리포트 작업의 상태가 붙는다.
+     * 조회 매퍼로 내 면접만 읽는다(2026-12-06. {@link ExpMyInterviewList}). 전에는 일정 전체를 읽은 뒤 내 것을 골랐다.
+     */
     public ObjectNode interviews(CurrentUser user) {
+        return myInterviewList.list(user);
+    }
+
+    /**
+     * 옛 구현: 스냅숏(일정 · 지원자 · 방 · 질문 묶음 전체)으로 만든다. 새 구현과 응답이 같은지 견주는 테스트만 부른다
+     * (ExpMyInterviewListParityTest). 견주기가 자리 잡으면 지운다.
+     */
+    ObjectNode interviewsBySnapshot(CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
         List<ObjectNode> items = new ArrayList<ObjectNode>();
         List<ExperiencedScheduleService.Work> ended = null;

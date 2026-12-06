@@ -2,6 +2,7 @@ package com.interview.experienced;
 
 import static com.interview.experienced.ExpStore.s;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -20,6 +21,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.ApiException;
+import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.common.json.Json;
 import com.interview.common.web.PageResponse;
 
@@ -270,17 +272,28 @@ public class ExperiencedScheduleService {
      */
     private static ObjectNode reportView(ExpSchedule.Row r, ExpInterviewReport made, int maxAttempts) {
         if (made == null) {
-            String skip = r.agent == null ? "NO_AGENT" : !r.agent.isEnabled() ? "AGENT_OFF" : !r.agent.isLiveEnabled() ? "LIVE_OFF" : "";
+            return reportView(r.agent, false, null, 0, null, null, null, null, maxAttempts);
+        }
+        return reportView(r.agent, true, made.getReportStatus(), made.getAttemptCount().intValue(), made.getGeneratedAt(),
+                made.getFailureReason(), made.getSkipReason(), made.getNextAttemptAt(), maxAttempts);
+    }
+
+    /**
+     * 끝난 면접의 AI 리포트 작업 상태를 값만 받아 만든다(스냅숏으로 읽은 것과 조회 매퍼로 읽은 것이 같은 응답을 내게 한 곳에 둔다. 2026-12-06).
+     * made: 리포트 줄이 있는가. 없으면 그 면접 종류(agent)로 건너뛰는 까닭을 정한다.
+     */
+    static ObjectNode reportView(AgentConfigDtos.AgentDto agent, boolean made, String status, int attempts, LocalDateTime generatedAt,
+            String failureReason, String skipReason, LocalDateTime nextAttemptAt, int maxAttempts) {
+        if (!made) {
+            String skip = agent == null ? "NO_AGENT" : !agent.isEnabled() ? "AGENT_OFF" : !agent.isLiveEnabled() ? "LIVE_OFF" : "";
             ObjectNode o = jobView(skip.isEmpty() ? "PENDING" : "SKIPPED", 0, null, "", skip);
             o.put("maxAttempts", maxAttempts);
             return o;
         }
-        String status = made.getReportStatus();
         boolean ok = ExpInterviewReport.SUCCEEDED.equals(status);
-        ObjectNode o = jobView(status, made.getAttemptCount().intValue(), ok ? ExpViews.iso(made.getGeneratedAt()) : null,
-                ExpInterviewReport.FAILED.equals(status) && made.getFailureReason() != null ? made.getFailureReason() : "",
-                made.getSkipReason() == null ? "" : made.getSkipReason());
-        o.put("nextRetryAt", ExpInterviewReport.RETRY.equals(status) ? ExpViews.iso(made.getNextAttemptAt()) : null);
+        ObjectNode o = jobView(status, attempts, ok ? ExpViews.iso(generatedAt) : null,
+                ExpInterviewReport.FAILED.equals(status) && failureReason != null ? failureReason : "", skipReason == null ? "" : skipReason);
+        o.put("nextRetryAt", ExpInterviewReport.RETRY.equals(status) ? ExpViews.iso(nextAttemptAt) : null);
         o.put("maxAttempts", maxAttempts);
         return o;
     }

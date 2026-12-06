@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.interview.experienced.ExperiencedMyQueryMapper">
+
+  <!-- 내가 면접위원인 경력 면접(일정 번호 순). 전에는 일정 · 지원자 · 방 · 질문 묶음을 통째로 읽은 뒤 내 것을 골랐다.
+       빼는 것: 지운 일정, 지운 면접위원 줄, 숨기는 지원자의 면접.
+       숨기는 지원자 = 유형이 있고(지우지 않은 지원자 줄의 유형이 비지 않음), 그 지원자의 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다
+       (ExpStore.Snapshot.hidden 과 같은 규칙. 규칙을 바꾸면 둘을 함께 고친다).
+       유형이 빈 것은 LENGTH 로 본다(Oracle 은 빈 글이 NULL 이라 = '' 로 견줄 수 없다) -->
+  <select id="findMyInterviews" resultType="com.interview.experienced.ExpMyInterviewRow">
+    SELECT s.interview_id,
+           s.schedule_number,
+           s.applicant_number,
+           s.interview_kind_code,
+           s.match_status,
+           s.start_at,
+           s.end_at,
+           s.place_name,
+           a.applicant_number      AS found_applicant_number,
+           a.name                  AS applicant_name,
+           a.applicant_type,
+           a.apply_department_code,
+           a.apply_department_name,
+           r.session_status,
+           r.ended_at              AS session_ended_at,
+           p.interview_id          AS report_interview_id,
+           p.report_status,
+           p.attempt_count         AS report_attempt_count,
+           p.generated_at          AS report_generated_at,
+           p.failure_reason        AS report_failure_reason,
+           p.skip_reason           AS report_skip_reason,
+           p.next_attempt_at       AS report_next_attempt_at
+      FROM experienced_interview_schedule s
+      JOIN experienced_interview_schedule_interviewer m ON m.interview_id = s.interview_id
+                                                       AND m.is_deleted = 'N'
+                                                       AND m.employee_number = #{employeeNo}
+      LEFT JOIN experienced_applicant a ON a.applicant_number = s.applicant_number
+                                       AND a.is_deleted = 'N'
+      LEFT JOIN experienced_interview_session r ON r.interview_id = s.interview_id
+                                               AND r.is_deleted = 'N'
+      LEFT JOIN experienced_interview_report p ON p.interview_id = s.interview_id
+                                              AND p.is_deleted = 'N'
+     WHERE s.is_deleted = 'N'
+       AND NOT (COALESCE(LENGTH(a.applicant_type), 0) &gt; 0
+                AND (SELECT MAX(s2.start_at)
+                       FROM experienced_interview_schedule s2
+                      WHERE s2.applicant_number = s.applicant_number
+                        AND s2.is_deleted = 'N') &lt; #{hideBefore})
+     ORDER BY s.schedule_number
+  </select>
+
+  <select id="findInterviewers" resultType="com.interview.experienced.ExpInterviewerRow">
+    SELECT m.interview_id,
+           m.employee_number,
+           m.knox_id
+      FROM experienced_interview_schedule_interviewer m
+     WHERE m.is_deleted = 'N'
+       AND m.interview_id IN
+       <foreach collection="interviewIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+     ORDER BY m.interview_id, m.employee_number
+  </select>
+</mapper>

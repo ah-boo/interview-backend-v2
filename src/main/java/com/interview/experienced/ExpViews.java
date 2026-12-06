@@ -38,16 +38,24 @@ final class ExpViews {
     /** { applicantId, name, applicantType, applyDeptCode, applyDeptName } */
     static ObjectNode applicantRef(ExpStore.Snapshot data, String applicantId) {
         ObjectNode a = data.applicant(applicantId);
+        return applicantRef(applicantId, s(a, "name"), s(a, "applicant_type"), s(a, "apply_dept_code"), s(a, "apply_dept_name"));
+    }
+
+    /**
+     * 값만 받는 모양(스냅숏으로 읽은 것과 조회 매퍼로 읽은 것이 같은 응답을 내게 한 곳에 둔다. 2026-12-06).
+     * 지원자 줄이 없으면 이름 · 부서는 빈 글, 유형은 null 이다. 글은 앞뒤 빈칸을 뺀 것을 받는다.
+     */
+    static ObjectNode applicantRef(String applicantId, String name, String applicantType, String applyDeptCode, String applyDeptName) {
         ObjectNode o = Json.object();
         o.put("applicantId", applicantId);
-        o.put("name", s(a, "name"));
-        if (a == null || s(a, "applicant_type").isEmpty()) {
+        o.put("name", name);
+        if (applicantType.isEmpty()) {
             o.putNull("applicantType");
         } else {
-            o.put("applicantType", s(a, "applicant_type"));
+            o.put("applicantType", applicantType);
         }
-        o.put("applyDeptCode", s(a, "apply_dept_code"));
-        o.put("applyDeptName", s(a, "apply_dept_name"));
+        o.put("applyDeptCode", applyDeptCode);
+        o.put("applyDeptName", applyDeptName);
         return o;
     }
 

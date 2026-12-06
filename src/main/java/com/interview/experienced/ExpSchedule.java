@@ -105,13 +105,15 @@ class ExpSchedule {
 
     /** 방이 없거나 시작 전이면 SCHEDULED, 진행 중이면 IN_PROGRESS, 끝났으면 DONE. */
     static String statusOf(ExpInterviewSession room) {
-        if (room == null) {
-            return "SCHEDULED";
-        }
-        if (ExpInterviewSession.LIVE.equals(room.getSessionStatus())) {
+        return statusOf(room == null ? null : room.getSessionStatus());
+    }
+
+    /** 방의 상태 글자로 본 면접의 상태(방이 없으면 null 을 준다). */
+    static String statusOf(String sessionStatus) {
+        if (ExpInterviewSession.LIVE.equals(sessionStatus)) {
             return "IN_PROGRESS";
         }
-        if (ExpInterviewSession.ENDED.equals(room.getSessionStatus())) {
+        if (ExpInterviewSession.ENDED.equals(sessionStatus)) {
             return "DONE";
         }
         return "SCHEDULED";
@@ -127,32 +129,48 @@ class ExpSchedule {
 
     private static ObjectNode view(ExpStore.Snapshot data, Row row) {
         ObjectNode src = row.source;
+        List<String[]> members = new ArrayList<String[]>();
+        for (JsonNode v : src.path("interviewers")) {
+            members.add(new String[] { s(v, "employee_no"), s(v, "name"), s(v, "dept_name"), s(v, "knox_id") });
+        }
+        LocalDateTime endedAt = row.room != null && row.room.getEndedAt() != null ? row.room.getEndedAt() : row.end;
+        return viewOf(keyOf(row), ExpViews.applicantRef(data, s(src, "applicant_id")), s(src, "interview_type"), row.agent,
+                s(src, "match_status"), s(src, "interview_date"), s(src, "start_time"), s(src, "end_time"), row.start, endedAt,
+                s(src, "room_name"), members, row.status);
+    }
+
+    /**
+     * 일정 한 줄의 응답을 값만 받아 만든다(스냅숏으로 읽은 것과 조회 매퍼로 읽은 것이 같은 응답을 내게 한 곳에 둔다. 2026-12-06).
+     * interviewers 의 한 줄은 { 사번, 이름, 부서, 녹스아이디 }. 글은 앞뒤 빈칸을 뺀 것을 받는다.
+     */
+    static ObjectNode viewOf(String interviewKey, ObjectNode applicantRef, String kindCode, AgentConfigDtos.AgentDto agent, String matchStatus,
+            String date, String startTime, String endTime, LocalDateTime start, LocalDateTime endedAt, String roomName,
+            List<String[]> interviewers, String status) {
         ObjectNode o = Json.object();
         // 면접 키(EIV…). 면접 방 · 메모 · 질문 API 가 이 키를 쓴다
-        o.put("interviewId", keyOf(row));
-        o.set("applicant", ExpViews.applicantRef(data, s(src, "applicant_id")));
-        o.put("interviewType", s(src, "interview_type"));
-        o.put("interviewTypeName", kindName(row.agent, s(src, "interview_type")));
+        o.put("interviewId", interviewKey);
+        o.set("applicant", applicantRef);
+        o.put("interviewType", kindCode);
+        o.put("interviewTypeName", kindName(agent, kindCode));
         // 면접 종류 코드와 맞는 면접 종류가 없는 일정(코드가 없거나 한 번도 쓰지 않은 면접 종류)
-        o.put("kindMissing", row.agent == null || (!row.agent.isEnabled() && !row.agent.isEverUsed()));
+        o.put("kindMissing", agent == null || (!agent.isEnabled() && !agent.isEverUsed()));
         // 맞춘 결과(저장한 값): MATCHED · DUPLICATE · UNKNOWN_KIND · NO_TYPE · NO_APPLICANT
-        o.put("matchStatus", s(src, "match_status"));
-        o.put("date", s(src, "interview_date"));
-        o.put("startTime", s(src, "start_time"));
-        o.put("endTime", s(src, "end_time"));
-        o.put("scheduledAt", ExpViews.iso(row.start));
-        LocalDateTime endedAt = row.room != null && row.room.getEndedAt() != null ? row.room.getEndedAt() : row.end;
+        o.put("matchStatus", matchStatus);
+        o.put("date", date);
+        o.put("startTime", startTime);
+        o.put("endTime", endTime);
+        o.put("scheduledAt", ExpViews.iso(start));
         o.put("endedAt", ExpViews.iso(endedAt));
-        o.put("room", s(src, "room_name"));
+        o.put("room", roomName);
         ArrayNode members = o.putArray("interviewers");
-        for (JsonNode v : src.path("interviewers")) {
+        for (String[] v : interviewers) {
             ObjectNode m = members.addObject();
-            m.put("employeeNo", s(v, "employee_no"));
-            m.put("name", s(v, "name"));
-            m.put("department", s(v, "dept_name"));
-            m.put("knoxId", s(v, "knox_id"));
+            m.put("employeeNo", v[0]);
+            m.put("name", v[1]);
+            m.put("department", v[2]);
+            m.put("knoxId", v[3]);
         }
-        o.put("status", row.status);
+        o.put("status", status);
         return o;
     }
 }

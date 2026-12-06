@@ -137,6 +137,11 @@ class HttpAgentClientTest {
         // 유형 코드는 그대로 가고(옛 enum 에 없던 CAREER_PHD 도) 이름이 함께 간다
         assertThat(sent.get("applicantType").asText()).isEqualTo("CAREER_PHD");
         assertThat(sent.get("applicantTypeName").asText()).isEqualTo("기업경력+박사");
+        // 값이 없는 직무 이름 · 직무 기술서 · 질문 수는 null 로 보내지 않고 뺀다(Agent 는 글자 칸의 null 을 받지 못해 요청 전체를 400 으로 거절했다. 2026-12-06)
+        assertThat(sent.has("jobTitle")).isFalse();
+        assertThat(sent.has("jdText")).isFalse();
+        assertThat(sent.has("questionCount")).isFalse();
+        assertThat(receivedBody.get("/internal/v1/briefings")).doesNotContain(":null");
         assertThat(sent.get("predictedFollowUps").asInt()).isEqualTo(3);
         assertThat(sent.get("persona").get("name").asText()).isEqualTo("행동 탐색형");
         assertThat(sent.get("persona").get("interviewStyle").asText()).isEqualTo("실제 사례를 묻는다.");

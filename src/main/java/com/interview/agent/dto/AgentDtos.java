@@ -40,10 +40,16 @@ public final class AgentDtos {
     public static class BriefingRequest {
         private Track track;
         private InterviewType interviewType;
+        /** 직무 이름. 모르면 보내지 않는다(Agent 는 빈 글로 본다). null 로 보내면 Agent 가 요청 전체를 400 으로 거절했다(2026-12-06). */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
         private String jobTitle;
+        /** 직무 기술서. 신입 · 경력의 질문 만들기는 싣지 않는다. 없으면 보내지 않는다. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
         private String jdText;
         private CandidatePart candidate;
         private List<BankItem> questionBank = new ArrayList<BankItem>();
+        /** 만들 질문 수. 요약만 만들 때는 없다(보내지 않는다). */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
         private QuestionCount questionCount;
         /** 지원자의 유형 코드(선택. 코드 그룹 APPLICANT_TYPE 의 코드 그대로. 예 OPEN · CAREER_PHD). 모르면 보내지 않는다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)

@@ -72,6 +72,8 @@ class BlindFieldTest extends ApiTestSupport {
             String sentToAgent = findRequestContaining(MARKER);
             assertNoBlindValue(sentToAgent);
             assertThat(sentToAgent).doesNotContain(NAME).doesNotContain(APPLICANT_NO);
+            // 지원자의 유형은 코드와 이름으로 함께 간다(API 명세 4.1. 이름은 코드 관리의 코드 이름)
+            assertThat(sentToAgent).contains("\"applicantType\":\"OPEN\"").contains("\"applicantTypeName\":\"공채\"");
 
             // 만든 뒤의 응답(사전 리포트 · 질문)에도 없다
             assertNoBlindValue(apiGet(admin, base + "/applicants/" + APPLICANT_NO).expect(200).text);

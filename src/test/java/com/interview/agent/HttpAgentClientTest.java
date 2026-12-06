@@ -19,7 +19,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.auth.AppSecurityProperties;
-import com.interview.agentconfig.ApplicantType;
 import com.interview.agent.dto.CandidateProfile;
 import com.interview.agentconfig.InterviewType;
 import com.interview.agentconfig.Track;
@@ -102,6 +101,7 @@ class HttpAgentClientTest {
         assertThat(sent.get("interviewType").asText()).isEqualTo("JOB");
         // 선택 항목(applicantType, persona, predictedFollowUps)은 값이 없으면 보내지 않는다.
         assertThat(sent.has("applicantType")).isFalse();
+        assertThat(sent.has("applicantTypeName")).isFalse();
         assertThat(sent.has("persona")).isFalse();
         assertThat(sent.has("predictedFollowUps")).isFalse();
         // /health 에 llmStatus·sttStatus 가 없으면 null 이다.
@@ -125,7 +125,8 @@ class HttpAgentClientTest {
         request.setTrack(Track.NEW_GRAD);
         request.setInterviewType(InterviewType.JOB);
         request.setCandidate(new AgentDtos.CandidatePart(new CandidateProfile()));
-        request.setApplicantType(ApplicantType.OPEN);
+        request.setApplicantType("CAREER_PHD");
+        request.setApplicantTypeName("기업경력+박사");
         request.setPersona(new AgentDtos.PersonaPart("행동 탐색형", "설명", "실제 사례를 묻는다.", "LONG", "빠진 단계를 다시 묻는다.", "지킬 것"));
         request.setPredictedFollowUps(3);
 
@@ -133,7 +134,9 @@ class HttpAgentClientTest {
 
         assertThat(response.getQuestions().get(0).getFollowUps()).containsExactly("예상 꼬리질문 1", "예상 꼬리질문 2");
         com.fasterxml.jackson.databind.JsonNode sent = new ObjectMapper().readTree(receivedBody.get("/internal/v1/briefings"));
-        assertThat(sent.get("applicantType").asText()).isEqualTo("OPEN");
+        // 유형 코드는 그대로 가고(옛 enum 에 없던 CAREER_PHD 도) 이름이 함께 간다
+        assertThat(sent.get("applicantType").asText()).isEqualTo("CAREER_PHD");
+        assertThat(sent.get("applicantTypeName").asText()).isEqualTo("기업경력+박사");
         assertThat(sent.get("predictedFollowUps").asInt()).isEqualTo(3);
         assertThat(sent.get("persona").get("name").asText()).isEqualTo("행동 탐색형");
         assertThat(sent.get("persona").get("interviewStyle").asText()).isEqualTo("실제 사례를 묻는다.");

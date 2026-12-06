@@ -8,7 +8,6 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.agentconfig.ApplicantType;
 import com.interview.agentconfig.InterviewType;
 import com.interview.agentconfig.Track;
 
@@ -46,9 +45,12 @@ public final class AgentDtos {
         private CandidatePart candidate;
         private List<BankItem> questionBank = new ArrayList<BankItem>();
         private QuestionCount questionCount;
-        /** 면접자 유형(선택). 모르면 보내지 않는다. */
+        /** 지원자의 유형 코드(선택. 코드 그룹 APPLICANT_TYPE 의 코드 그대로. 예 OPEN · CAREER_PHD). 모르면 보내지 않는다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        private ApplicantType applicantType;
+        private String applicantType;
+        /** 그 유형의 이름(선택. 코드 관리의 코드 이름. 예 공채 · 기업경력+박사). Agent 가 요약 · 질문의 참고 정보로 쓴다. 모르면 보내지 않는다. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private String applicantTypeName;
         /** 이 면접에 적용할 페르소나(선택). 없으면 보내지 않는다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private PersonaPart persona;

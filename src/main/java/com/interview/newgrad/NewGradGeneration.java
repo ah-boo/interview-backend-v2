@@ -34,7 +34,6 @@ import com.interview.agentconfig.AuditedRow;
 import com.interview.agentconfig.QuestionPrepService;
 import com.interview.briefing.BriefingProperties;
 import com.interview.persona.PersonaParts;
-import com.interview.agentconfig.ApplicantType;
 import com.interview.common.Times;
 import com.interview.agentconfig.InterviewType;
 import com.interview.persona.Persona;
@@ -303,13 +302,16 @@ class NewGradGeneration {
         return request;
     }
 
-    private static AgentDtos.BriefingRequest baseRequest(NewGradStore.Snapshot data, ObjectNode row) {
+    private AgentDtos.BriefingRequest baseRequest(NewGradStore.Snapshot data, ObjectNode row) {
         AgentDtos.BriefingRequest request = new AgentDtos.BriefingRequest();
         request.setTrack(Track.NEW_GRAD);
         String job = s(row, "job_category");
         request.setJobTitle(job.isEmpty() ? null : job);
         request.setCandidate(new AgentDtos.CandidatePart(NewGradCandidates.profile(data, row)));
-        request.setApplicantType(ApplicantType.parse(NewGradCandidates.typeCode(row)));
+        // 유형 코드를 그대로 보내고 이름을 함께 싣는다(API 명세 4.1. 관리자가 코드 관리에서 더한 유형도 간다)
+        String type = NewGradCandidates.typeCode(row);
+        request.setApplicantType(type);
+        request.setApplicantTypeName(agentConfigService.applicantTypeName(type));
         return request;
     }
 

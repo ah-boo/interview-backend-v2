@@ -34,7 +34,6 @@ import com.interview.agentconfig.AuditedRow;
 import com.interview.agentconfig.QuestionPrepService;
 import com.interview.briefing.BriefingProperties;
 import com.interview.persona.PersonaParts;
-import com.interview.agentconfig.ApplicantType;
 import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
@@ -372,14 +371,16 @@ class ExpGeneration {
     }
 
     /** Agent 로 가는 지원자 부분. 이름 · 지원자ID 는 넣지 않는다(프로필은 블라인드 항목이 빠진 값이다). */
-    private static AgentDtos.BriefingRequest baseRequest(ExpStore.Snapshot data, ObjectNode row) {
+    private AgentDtos.BriefingRequest baseRequest(ExpStore.Snapshot data, ObjectNode row) {
         AgentDtos.BriefingRequest request = new AgentDtos.BriefingRequest();
         request.setTrack(Track.EXPERIENCED);
         String job = s(row, "apply_dept_name");
         request.setJobTitle(job.isEmpty() ? null : job);
         request.setCandidate(new AgentDtos.CandidatePart(ExpCandidates.profile(data, row)));
-        // 기존 면접자 유형에 없는 경력 유형 코드는 null 로 간다(질문 유형은 questionSetting 으로 따로 싣는다)
-        request.setApplicantType(ApplicantType.parse(s(row, "applicant_type")));
+        // 유형 코드를 그대로 보내고 이름을 함께 싣는다(API 명세 4.1. CAREER_PHD 와 관리자가 더한 유형도 간다). 유형이 없으면 보내지 않는다
+        String type = s(row, "applicant_type");
+        request.setApplicantType(type.isEmpty() ? null : type);
+        request.setApplicantTypeName(agentConfigService.applicantTypeName(type));
         return request;
     }
 

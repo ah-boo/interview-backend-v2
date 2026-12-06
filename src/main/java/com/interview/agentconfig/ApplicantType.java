@@ -1,7 +1,8 @@
 package com.interview.agentconfig;
 
 /**
- * 면접자 유형(API 명세의 ApplicantType). 모르면 null 로 둔다.
+ * 면접자 유형의 처음 값 여섯. 엑셀의 "유형" 글자를 읽는 데만 쓴다(신입 질문 내보내기).
+ * 유형의 원본은 코드 그룹 APPLICANT_TYPE 이고(CAREER_PHD 와 관리자가 더한 유형이 있다) 에이전트 · Agent 요청은 유형 코드 글자를 그대로 쓴다(2026-12-06). 모르면 null 로 둔다.
  * 신입: SCHOLARSHIP, OPEN, INTERN. 경력: CAREER, PHD, CAREER_MASTER.
  */
 public enum ApplicantType {

@@ -56,6 +56,10 @@ tasks.withType(JavaCompile) {
 test {
     useJUnitPlatform()
     jvmArgs '-Dfile.encoding=UTF-8'
+    // 재는 도구(tools.ListScaleProbe)는 메모리 DB 에 견본을 수만 줄로 불린다. LIST_SCALE 로 켰을 때만 힙을 넉넉히 준다
+    if (System.getenv('LIST_SCALE')) {
+        maxHeapSize = '6g'
+    }
 }
 
 bootRun {

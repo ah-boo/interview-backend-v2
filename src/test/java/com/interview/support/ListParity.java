@@ -1,0 +1,88 @@
+package com.interview.support;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.TreeSet;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+/**
+ * 견주기: 옛 구현의 응답과 새 구현의 응답이 한 글자도 다르지 않은지 본다(목록 조회를 조회 매퍼로 옮길 때. 계획 3절).
+ * 다르면 어디가 다른지(JSON 안의 자리와 두 값)를 앞에서부터 몇 개 알려 준다. 통째로 견준 결과만 보면 긴 목록에서 다른 곳을 찾기 어렵다.
+ *
+ * 쓰는 법:
+ * <pre>ListParity.assertSame("경력 내 면접 목록 E1002", oldService.interviews(user), newService.interviews(user));</pre>
+ * 배열은 순서까지 같아야 한다(목록의 정렬도 응답의 일부다). 객체는 칸의 순서를 보지 않는다.
+ */
+public final class ListParity {
+
+    private static final int MAX_REPORTED = 8;
+
+    private ListParity() {
+    }
+
+    /** 같지 않으면 다른 자리를 적어 실패한다. */
+    public static void assertSame(String what, JsonNode expected, JsonNode actual) {
+        List<String> differences = differences(expected, actual);
+        if (!differences.isEmpty()) {
+            throw new AssertionError(what + ": 옛 응답과 새 응답이 다르다(" + differences.size() + "곳 이상. 앞의 것부터)\n  " + String.join("\n  ", differences));
+        }
+    }
+
+    /** 다른 자리들(최대 {@value #MAX_REPORTED}개). 같으면 빈 목록. "자리: 옛 값 → 새 값" 모양이다. */
+    public static List<String> differences(JsonNode expected, JsonNode actual) {
+        List<String> out = new ArrayList<String>();
+        walk("$", expected, actual, out);
+        return out;
+    }
+
+    private static void walk(String path, JsonNode a, JsonNode b, List<String> out) {
+        if (out.size() >= MAX_REPORTED) {
+            return;
+        }
+        if (a == null || b == null || a.isMissingNode() || b.isMissingNode()) {
+            if (a != b && !(missing(a) && missing(b))) {
+                out.add(path + ": " + show(a) + " → " + show(b));
+            }
+            return;
+        }
+        if (a.isObject() && b.isObject()) {
+            TreeSet<String> names = new TreeSet<String>();
+            for (Iterator<String> it = a.fieldNames(); it.hasNext();) {
+                names.add(it.next());
+            }
+            for (Iterator<String> it = b.fieldNames(); it.hasNext();) {
+                names.add(it.next());
+            }
+            for (String name : names) {
+                walk(path + "." + name, a.get(name), b.get(name), out);
+            }
+            return;
+        }
+        if (a.isArray() && b.isArray()) {
+            if (a.size() != b.size()) {
+                out.add(path + ": 줄 수 " + a.size() + " → " + b.size());
+            }
+            for (int i = 0; i < Math.min(a.size(), b.size()); i++) {
+                walk(path + "[" + i + "]", a.get(i), b.get(i), out);
+            }
+            return;
+        }
+        if (!a.equals(b)) {
+            out.add(path + ": " + show(a) + " → " + show(b));
+        }
+    }
+
+    private static boolean missing(JsonNode n) {
+        return n == null || n.isMissingNode();
+    }
+
+    private static String show(JsonNode n) {
+        if (missing(n)) {
+            return "(없음)";
+        }
+        String text = n.toString();
+        return text.length() > 120 ? text.substring(0, 120) + "…" : text;
+    }
+}

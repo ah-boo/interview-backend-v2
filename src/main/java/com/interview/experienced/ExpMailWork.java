@@ -20,16 +20,14 @@ import com.interview.mail.MailMessage;
 import com.interview.mail.MailProperties;
 import com.interview.mail.MailSendException;
 import com.interview.mail.MailSender;
-import com.interview.user.MailAddressDirectory;
-import com.interview.user.UserAccount;
-import com.interview.user.UserService;
+import com.interview.user.PersonDirectory;
 
 /**
  * 경력 면접의 AI 리포트를 면접위원에게 메일로 보낸다(2026-11-28 사용자 결정. 2026-12-06 부터 새 표 `experienced_mail_delivery` 가 원본이다).
  * <ul>
  * <li>면접 뒤 다시 받아 적은 말로 만든 리포트(REFINED)가 저장되면 그 면접의 면접위원마다 한 줄(PENDING)을 넣는다. 면접 직후의 초안(LIVE)으로는 보내지 않는다.</li>
  * <li>가져가기는 조건을 단 고치기다(PENDING · 기다림이 지난 RETRY → RUNNING). 실패하면 app.mail.max-attempts 번까지 retry-delay-seconds 뒤에 다시 보낸다.</li>
- * <li>받는 사람은 일정의 면접위원(사번 · 녹스 아이디). 메일 주소는 보낼 때마다 사내 사용자 표에서 읽어({@link MailAddressDirectory}) 그 주소로 보내고
+ * <li>받는 사람은 일정의 면접위원(사번 · 녹스 아이디). 메일 주소는 보낼 때마다 사내 사람 정보에서 읽어({@link PersonDirectory}) 그 주소로 보내고
  * 발송 줄의 recipient_email 에 남긴다(새 DB 구상 3.26). 주소가 없으면 그 까닭으로 실패한 것으로 보고 다시 시도한다. 제목 · 본문은 보낼 때 리포트에서 만든다(표에 두지 않는다).</li>
  * <li>실제 발송은 {@link MailSender}(app.mail.mode). off 면 줄을 넣지 않는다.</li>
  * </ul>
@@ -51,23 +49,21 @@ public class ExpMailWork {
     private final ExpInterviewScheduleInterviewerRepository interviewerRepository;
     private final ExpInterviewScheduleRepository scheduleRepository;
     private final ExpApplicantRepository applicantRepository;
-    private final UserService userService;
-    private final MailAddressDirectory addresses;
+    private final PersonDirectory people;
     private final MailProperties props;
     private final List<MailSender> senders;
     private final TransactionTemplate tx;
 
     public ExpMailWork(ExpMailDeliveryRepository mailRepository, ExpInterviewReportRepository reportRepository,
             ExpInterviewScheduleInterviewerRepository interviewerRepository, ExpInterviewScheduleRepository scheduleRepository,
-            ExpApplicantRepository applicantRepository, UserService userService, MailAddressDirectory addresses, MailProperties props,
+            ExpApplicantRepository applicantRepository, PersonDirectory people, MailProperties props,
             List<MailSender> senders, PlatformTransactionManager transactionManager) {
         this.mailRepository = mailRepository;
         this.reportRepository = reportRepository;
         this.interviewerRepository = interviewerRepository;
         this.scheduleRepository = scheduleRepository;
         this.applicantRepository = applicantRepository;
-        this.userService = userService;
-        this.addresses = addresses;
+        this.people = people;
         this.props = props;
         this.senders = senders;
         this.tx = new TransactionTemplate(transactionManager);
@@ -98,7 +94,7 @@ public class ExpMailWork {
                 d.touch(SYSTEM, now);
             }
             d.setDeliveryStatus(ExpInterviewReport.PENDING);
-            d.setRecipientEmail(null); // 보낼 때 사내 사용자 표에서 읽어 남긴다
+            d.setRecipientEmail(null); // 보낼 때 사내 사람 정보에서 읽어 남긴다
             d.setAttemptCount(Integer.valueOf(0));
             d.setNextAttemptAt(null);
             d.setFailureReason(null);
@@ -142,9 +138,9 @@ public class ExpMailWork {
             String error = null;
             String email = null;
             try {
-                email = addresses.emailOf(no).map(String::trim).filter(x -> !x.isEmpty()).orElse(null);
+                email = people.find(no).map(PersonDirectory.Person::getEmail).map(String::trim).filter(x -> !x.isEmpty()).orElse(null);
                 if (email == null) {
-                    throw new MailSendException("받는 사람의 메일 주소가 없습니다(사내 사용자 표).");
+                    throw new MailSendException("받는 사람의 메일 주소가 없습니다(사내 사람 정보).");
                 }
                 sender().send(message(key, no, email));
                 log.info("메일을 보냈습니다 interviewId={} 받는 사람 사번={}", key, no);
@@ -213,9 +209,9 @@ public class ExpMailWork {
         }
         ExpApplicant a = applicantRepository.findById(s.getApplicantNumber()).orElse(null);
         String applicant = a == null || a.getName() == null ? "" : a.getName();
-        UserAccount u = userService.findByEmployeeNo(employeeNo);
+        String name = people.nameOf(employeeNo);
         String subject = "[DSInterview] " + applicant + " 지원자 면접 AI 리포트";
-        return new MailMessage(employeeNo, knoxId, email, u == null ? "" : u.getName(), subject, body(applicant, s, report.getContent()));
+        return new MailMessage(employeeNo, knoxId, email, name == null ? "" : name, subject, body(applicant, s, report.getContent()));
     }
 
     static String body(String applicant, ExpInterviewSchedule s, JsonNode content) {

@@ -20,7 +20,7 @@ import lombok.Setter;
 /**
  * 면접위원 일정(면접위원 한 명이 면접 종류마다 어느 조에 들었는지). 새 DB 구상의 표 `new_grad_interviewer_schedule`
  * (`docs/db-v2/20261204/new-grad-schedule-db.md` 3.3절. 2026-12-05). 면접위원 파일과 화면의 조 고치기가 채운다.
- * 한 면접위원이 여러 조에 들 수 있다. 이름 · 부서는 저장하지 않고 사용자 표에서 읽는다(파일의 구분 · 회사명 · 최종로그아웃 · 마감여부도 저장하지 않는다).
+ * 한 면접위원이 여러 조에 들 수 있다. 이름 · 부서는 저장하지 않고 사내 사람 정보에서 읽는다(파일의 구분 · 회사명 · 최종로그아웃 · 마감여부도 저장하지 않는다).
  */
 @Entity
 @Table(name = "new_grad_interviewer_schedule", indexes = @Index(name = "new_grad_interviewer_schedule_employee_number_index", columnList = "employee_number"))
@@ -45,7 +45,7 @@ public class NewGradInterviewerSchedule extends AuditedRow implements Persistabl
     @Column(name = "group_code", length = 30)
     private String groupCode;
 
-    /** 사번 → 사용자 표(외래 키 없음) */
+    /** 사번 → 사내 USERS.EMP_NO(외래 키 없음) */
     @Id
     @Column(name = "employee_number", length = 30)
     private String employeeNumber;

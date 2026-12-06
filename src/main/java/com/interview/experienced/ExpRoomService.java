@@ -22,8 +22,7 @@ import com.interview.auth.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.user.UserAccount;
-import com.interview.user.UserService;
+import com.interview.user.PersonDirectory;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
@@ -46,7 +45,7 @@ public class ExpRoomService {
     private final ExpQuestionRepository questionRepository;
     private final ExpInterviewerMemoRepository memoRepository;
     private final ExpReportWork reportWork;
-    private final UserService userService;
+    private final PersonDirectory people;
     private final AppSecurityProperties securityProps;
     private final AgentProperties agentProps;
     private final boolean startOnlyOnInterviewDay;
@@ -55,7 +54,7 @@ public class ExpRoomService {
             ExpInterviewUtteranceRepository utteranceRepository, ExpFollowUpRecommendationRepository recommendationRepository,
             ExpFollowUpAdoptionRepository adoptionRepository, ExpQuestionAskedMarkRepository markRepository, ExpQuestionRepository questionRepository,
             ExpInterviewerMemoRepository memoRepository,
-            ExpReportWork reportWork, UserService userService, AppSecurityProperties securityProps, AgentProperties agentProps,
+            ExpReportWork reportWork, PersonDirectory people, AppSecurityProperties securityProps, AgentProperties agentProps,
             @Value("${app.room.start-only-on-interview-day:true}") boolean startOnlyOnInterviewDay) {
         this.access = access;
         this.roomQuestions = roomQuestions;
@@ -67,7 +66,7 @@ public class ExpRoomService {
         this.questionRepository = questionRepository;
         this.memoRepository = memoRepository;
         this.reportWork = reportWork;
-        this.userService = userService;
+        this.people = people;
         this.securityProps = securityProps;
         this.agentProps = agentProps;
         this.startOnlyOnInterviewDay = startOnlyOnInterviewDay;
@@ -446,13 +445,12 @@ public class ExpRoomService {
         return o;
     }
 
-    /** 방에 사번으로 저장한 사람(시작 · 끝낸 사람)의 이름. 비었거나 서버(SYSTEM)거나 그 사번의 사용자가 없으면 null. */
+    /** 방에 사번으로 저장한 사람(시작 · 끝낸 사람)의 이름. 비었거나 서버(SYSTEM)거나 사내 사람 정보에 없으면 null. */
     private String nameOf(String employeeNo) {
         if (employeeNo == null || employeeNo.isEmpty() || AuditedRow.SYSTEM.equals(employeeNo)) {
             return null;
         }
-        UserAccount u = userService.findByEmployeeNo(employeeNo);
-        return u == null ? null : u.getName();
+        return people.nameOf(employeeNo);
     }
 
     static ObjectNode utteranceView(ExpInterviewUtterance u) {

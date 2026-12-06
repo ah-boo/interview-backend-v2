@@ -51,7 +51,7 @@ public class ExpApplicant extends AuditedRow implements Persistable<String> {
     @Column(name = "apply_department_name", length = 100)
     private String applyDepartmentName;
 
-    /** 채용담당자 사번. 이름은 저장하지 않는다(사용자 표에서 찾는다) */
+    /** 채용담당자 사번. 이름은 저장하지 않는다(사내 사람 정보에서 찾는다) */
     @Column(name = "recruiter_code", length = 30)
     private String recruiterCode;
 

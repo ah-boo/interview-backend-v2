@@ -1,5 +1,6 @@
 package com.interview.user;
 
+import java.util.Map;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,7 +33,7 @@ public class AdminUserController {
     }
 
     @GetMapping("/lookup")
-    public HrDirectory.Person lookup(@RequestParam(required = false) String employeeNo) {
+    public Map<String, Object> lookup(@RequestParam(required = false) String employeeNo) {
         return adminUserService.lookup(employeeNo);
     }
 

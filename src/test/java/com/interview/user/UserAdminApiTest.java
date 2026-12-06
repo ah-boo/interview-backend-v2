@@ -39,7 +39,7 @@ class UserAdminApiTest extends ApiTestSupport {
     private static final String USERS = "/api/v1/admin/users";
     /** 시드의 관리자(E1001) 이름. */
     private static final String ADMIN_NAME = "김서연";
-    /** 가짜 인사 정보(FakeHrDirectory)에만 있는 사번. */
+    /** 견본 사람 정보(FakePersonDirectory)에만 있고 사용자는 아닌 사번. */
     private static final String HR_ONLY_1 = "E1010";
     private static final String HR_ONLY_2 = "E1011";
 

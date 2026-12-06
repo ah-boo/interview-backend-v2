@@ -29,7 +29,7 @@ import com.interview.auth.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.user.HrDirectory;
+import com.interview.user.PersonDirectory;
 import com.interview.user.UserAccount;
 import com.interview.user.UserRole;
 import com.interview.user.UserService;
@@ -55,7 +55,7 @@ public class NewGradScheduleService {
     private final NewGradFileReader reader;
     private final NewGradProperties props;
     private final UserService userService;
-    private final HrDirectory hrDirectory;
+    private final PersonDirectory people;
     private final NewGradSeasons seasons;
     private final NewGradNames names;
 
@@ -678,7 +678,7 @@ public class NewGradScheduleService {
 
     /**
      * 면접위원으로 넣을 수 있는 사람: 그 시즌 일정의 면접위원(사번마다 한 번) + 면접위원인 사용자.
-     * 인사 정보({@link HrDirectory})는 사번으로만 찾을 수 있어 여기에 미리 넣지 못한다. 찾기와 저장에서 사번이 정확히 맞을 때 더한다.
+     * 사내 사람 정보({@link PersonDirectory})는 사번으로만 찾을 수 있어 여기에 미리 넣지 못한다. 찾기와 저장에서 사번이 정확히 맞을 때 더한다.
      */
     private Map<String, Member> memberPool(NewGradStore.Snapshot data) {
         Map<String, Member> pool = new LinkedHashMap<String, Member>();
@@ -702,11 +702,11 @@ public class NewGradScheduleService {
         if (key.isEmpty() || pool.containsKey(key)) {
             return pool.get(key);
         }
-        HrDirectory.Person p = hrDirectory.find(key).orElse(null);
+        PersonDirectory.Person p = people.find(key).orElse(null);
         if (p == null) {
             return null;
         }
-        Member m = new Member(p.getEmployeeNo(), p.getName(), p.getDepartment(), props.getDefaultCompany(), "");
+        Member m = new Member(p.getEmployeeNo(), p.getName(), p.getDepartmentName(), props.getDefaultCompany(), p.getKnoxId());
         pool.put(m.employeeNo, m);
         return m;
     }

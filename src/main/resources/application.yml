@@ -130,7 +130,8 @@ app:
     follow-up-test-timeout-seconds: 30
     rule-test-timeout-seconds: 60
 
-  # 인사 정보 조회(관리자 추가 때 사번 → 이름 · 부서): fake = 지어낸 견본 네 명. 실제 연동은 아직 없다(user/HrDirectory)
+  # 사내 사람 정보(USERS · DEPARTMENT: 이름 · 부서 · 녹스아이디 · 메일) 읽기(user/PersonDirectory): fake = 지어낸 견본(resources/people/*.tsv).
+  # 사내 표를 읽는 구현은 아직 없다(읽는 방법 · 메일 칸 이름이 사내 확인 전)
   hr:
     mode: fake
 

@@ -13,8 +13,7 @@ import com.interview.auth.CurrentUser;
 import com.interview.code.CodeService;
 import com.interview.code.CommonCode;
 import com.interview.common.ApiException;
-import com.interview.user.UserAccount;
-import com.interview.user.UserService;
+import com.interview.user.PersonDirectory;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,7 +23,7 @@ import lombok.RequiredArgsConstructor;
 class Agents {
 
     private final AgentRepository agentRepository;
-    private final UserService userService;
+    private final PersonDirectory people;
     private final CodeService codeService;
 
     /** 지우지 않은 에이전트. 없거나 지웠으면 404. */
@@ -83,7 +82,7 @@ class Agents {
 
     /** 사번 → 화면에 보일 이름. 요청 하나 안에서 같은 사번을 여러 번 찾지 않게 기억해 둔다. */
     Names names() {
-        return new Names(userService);
+        return new Names(people);
     }
 
     /** 코드 그룹 APPLICANT_TYPE 을 한 번 읽은 것. 추가 내용 1 이 구분이다. */
@@ -144,25 +143,25 @@ class Agents {
     }
 
     static final class Names {
-        /** 사용자 표에 없는 사번(퇴사 등)의 이름 자리에 보이는 글(`agent-db.md` 2절 15번). */
+        /** 사내 사람 정보에 없는 사번(퇴사 등)의 이름 자리에 보이는 글(`agent-db.md` 2절 15번). */
         static final String UNKNOWN = "-";
 
-        private final UserService userService;
+        private final PersonDirectory people;
         private final Map<String, String> found = new HashMap<String, String>();
 
-        private Names(UserService userService) {
-            this.userService = userService;
+        private Names(PersonDirectory people) {
+            this.people = people;
         }
 
-        /** 저장한 사람의 이름. 사번이 없거나 SYSTEM 이면 null(저장한 적 없음), 사용자 표에 없는 사번이면 "-". */
+        /** 저장한 사람의 이름. 사번이 없거나 SYSTEM 이면 null(저장한 적 없음), 사내 사람 정보에 없는 사번이면 "-". */
         String of(String employeeNo) {
             if (employeeNo == null || AuditedRow.SYSTEM.equals(employeeNo)) {
                 return null;
             }
             String name = found.get(employeeNo);
             if (name == null) {
-                UserAccount user = userService.findByEmployeeNo(employeeNo);
-                name = user == null || user.getName() == null ? UNKNOWN : user.getName();
+                String known = people.nameOf(employeeNo);
+                name = known == null ? UNKNOWN : known;
                 found.put(employeeNo, name);
             }
             return name;

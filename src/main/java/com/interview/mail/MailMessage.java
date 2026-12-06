@@ -14,7 +14,7 @@ public class MailMessage {
     /** 받는 사람의 사내 메일 아이디(녹스 아이디). 메일 주소가 아니다. */
     private final String recipientId;
 
-    /** 받는 사람의 메일 주소. 보낼 때 사내 사용자 표에서 읽은 것(user.MailAddressDirectory). */
+    /** 받는 사람의 메일 주소. 보낼 때 사내 사람 정보에서 읽은 것(user.PersonDirectory). */
     private final String recipientEmail;
 
     private final String recipientName;

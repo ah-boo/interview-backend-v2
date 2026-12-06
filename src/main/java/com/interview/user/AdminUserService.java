@@ -29,10 +29,9 @@ import lombok.RequiredArgsConstructor;
 public class AdminUserService {
 
     private final UserAccountRepository userRepository;
-    private final HrDirectory hrDirectory;
+    private final PersonDirectory people;
     private final GrantService grantService;
     private final DepartmentAdmins departmentAdmins;
-    private final DepartmentDirectory departmentDirectory;
 
     /** 관리자 부서(부서 이름 순) 먼저, 그다음 관리자, 그 안에서는 이름 순(한글). 읽기 전에 면접위원 권한을 다시 맞춘다. */
     public List<Object> list(CurrentUser current) {
@@ -72,10 +71,15 @@ public class AdminUserService {
         return items;
     }
 
-    /** 인사 정보에서 찾은 한 사람. 이미 사용자이면 409, 인사 정보에 없으면 404. */
+    /** 사내 사람 정보에서 찾은 한 사람 { employeeNo, name, department }. 이미 사용자이면 409, 사내 사람 정보에 없으면 404. */
     @Transactional(readOnly = true)
-    public HrDirectory.Person lookup(String employeeNo) {
-        return findNew(normalize(employeeNo));
+    public Map<String, Object> lookup(String employeeNo) {
+        PersonDirectory.Person p = findNew(normalize(employeeNo));
+        Map<String, Object> o = new LinkedHashMap<String, Object>();
+        o.put("employeeNo", p.getEmployeeNo());
+        o.put("name", p.getName());
+        o.put("department", p.getDepartmentName());
+        return o;
     }
 
     @Transactional
@@ -84,18 +88,18 @@ public class AdminUserService {
         if (!text(body, "departmentCode").isEmpty()) {
             return addDepartment(text(body, "departmentCode").trim(), text(body, "role"), current);
         }
-        HrDirectory.Person person = findNew(normalize(text(body, "employeeNo")));
+        PersonDirectory.Person person = findNew(normalize(text(body, "employeeNo")));
         if (!UserRole.ADMIN.name().equals(text(body, "role"))) {
             throw ApiException.badRequest("ROLE_INVALID", "면접위원은 면접 일정이 들어오면 저절로 추가됩니다. 여기서는 관리자만 추가합니다.");
         }
-        String code = departmentDirectory.departmentCodeOf(person.getEmployeeNo(), person.getDepartment()).orElse(null);
+        String code = person.getDepartmentCode();
         if (code != null && departmentAdmins.codes().contains(code)) {
-            throw ApiException.conflict("ALREADY_ADMIN", "부서(" + person.getDepartment() + ")로 이미 관리자 권한이 있습니다.");
+            throw ApiException.conflict("ALREADY_ADMIN", "부서(" + person.getDepartmentName() + ")로 이미 관리자 권한이 있습니다.");
         }
         UserAccount u = new UserAccount();
         u.setEmployeeNo(person.getEmployeeNo());
         u.setName(person.getName());
-        u.setDepartment(person.getDepartment());
+        u.setDepartment(person.getDepartmentName());
         u.setRole(UserRole.ADMIN);
         u.setRoleAt(Times.now());
         u.setRoleBy(current.getName());
@@ -138,11 +142,11 @@ public class AdminUserService {
     public List<Map<String, Object>> departments(String q) {
         Set<String> admins = departmentAdmins.codes();
         List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
-        for (DepartmentDirectory.Department d : departmentDirectory.search(q, 8)) {
+        for (PersonDirectory.Department d : people.searchDepartments(q, 8)) {
             Map<String, Object> o = new LinkedHashMap<String, Object>();
             o.put("code", d.getCode());
             o.put("name", d.getName());
-            o.put("memberCount", departmentDirectory.memberCount(d.getCode()));
+            o.put("memberCount", people.memberCount(d.getCode()));
             o.put("admin", admins.contains(d.getCode()));
             items.add(o);
         }
@@ -153,7 +157,7 @@ public class AdminUserService {
         if (!UserRole.ADMIN.name().equals(role)) {
             throw ApiException.badRequest("ROLE_INVALID", "면접위원은 면접 일정이 들어오면 저절로 추가됩니다. 여기서는 관리자만 추가합니다.");
         }
-        if (!departmentDirectory.find(code).isPresent()) {
+        if (!people.findDepartment(code).isPresent()) {
             throw ApiException.notFound("DEPARTMENT_NOT_FOUND", "부서를 찾을 수 없습니다.");
         }
         if (departmentAdmins.codes().contains(code)) {
@@ -201,7 +205,7 @@ public class AdminUserService {
     /** 부서 줄: { kind, id, code, name, department, role, memberCount, roleAt, roleBy, me } */
     private Map<String, Object> departmentView(PermissionAssignment a, String myCode) {
         String code = a.getDepartmentCode();
-        String name = departmentDirectory.find(code).map(DepartmentDirectory.Department::getName).orElse(code);
+        String name = people.findDepartment(code).map(PersonDirectory.Department::getName).orElse(code);
         Map<String, Object> o = new LinkedHashMap<String, Object>();
         o.put("kind", "DEPARTMENT");
         o.put("id", "D:" + code);
@@ -209,18 +213,19 @@ public class AdminUserService {
         o.put("name", name);
         o.put("department", name);
         o.put("role", UserRole.ADMIN.name());
-        o.put("memberCount", departmentDirectory.memberCount(code));
+        o.put("memberCount", people.memberCount(code));
         o.put("roleAt", Times.toOffset(a.getCreatedAt()));
-        o.put("roleBy", userRepository.findByEmployeeNo(a.getCreatedBy()).map(UserAccount::getName).orElse("-"));
+        String by = people.nameOf(a.getCreatedBy());
+        o.put("roleBy", by == null ? "-" : by);
         o.put("me", code.equals(myCode));
         return o;
     }
 
-    private HrDirectory.Person findNew(String employeeNo) {
+    private PersonDirectory.Person findNew(String employeeNo) {
         if (userRepository.findByEmployeeNo(employeeNo).isPresent()) {
             throw ApiException.conflict("USER_EXISTS", "이미 등록된 사용자입니다.");
         }
-        return hrDirectory.find(employeeNo)
+        return people.find(employeeNo)
                 .orElseThrow(() -> ApiException.notFound("HR_NOT_FOUND", "인사 정보에서 찾을 수 없는 사번입니다."));
     }
 

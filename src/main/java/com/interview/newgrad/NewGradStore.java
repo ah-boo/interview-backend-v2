@@ -20,8 +20,7 @@ import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.user.UserAccount;
-import com.interview.user.UserService;
+import com.interview.user.PersonDirectory;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,7 +37,7 @@ import lombok.RequiredArgsConstructor;
 class NewGradStore {
 
     private final NewGradScheduleStore scheduleStore;
-    private final UserService userService;
+    private final PersonDirectory people;
     private final NewGradProperties props;
     private final NewGradSeasons seasons;
     private final NewGradRowMapper mapper;
@@ -407,7 +406,7 @@ class NewGradStore {
                     return c != 0 ? c : a.getEmployeeNumber().compareTo(b.getEmployeeNumber());
                 }
             });
-            Map<String, UserAccount> users = new HashMap<String, UserAccount>();
+            Map<String, PersonDirectory.Person> users = new HashMap<String, PersonDirectory.Person>();
             List<ObjectNode> list = new ArrayList<ObjectNode>();
             String group = null;
             int memberNo = 0;
@@ -416,9 +415,9 @@ class NewGradStore {
                 memberNo = key.equals(group) ? memberNo + 1 : 1;
                 group = key;
                 if (!users.containsKey(m.getEmployeeNumber())) {
-                    users.put(m.getEmployeeNumber(), userService.findByEmployeeNo(m.getEmployeeNumber()));
+                    users.put(m.getEmployeeNumber(), people.find(m.getEmployeeNumber()).orElse(null));
                 }
-                UserAccount u = users.get(m.getEmployeeNumber());
+                PersonDirectory.Person u = users.get(m.getEmployeeNumber());
                 ObjectNode r = Json.object();
                 r.put("interview_kind", m.getInterviewKindCode());
                 r.put("no", list.size() + 1);
@@ -427,7 +426,7 @@ class NewGradStore {
                 r.put("employee_no", m.getEmployeeNumber());
                 r.put("name", u == null || u.getName() == null ? NewGradNames.UNKNOWN : u.getName());
                 r.put("company", props.getDefaultCompany() == null ? "" : props.getDefaultCompany());
-                r.put("department", u == null || u.getDepartment() == null ? "" : u.getDepartment());
+                r.put("department", u == null || u.getDepartmentName() == null ? "" : u.getDepartmentName());
                 r.put("knox_id", m.getKnoxId() == null ? "" : m.getKnoxId());
                 list.add(r);
             }

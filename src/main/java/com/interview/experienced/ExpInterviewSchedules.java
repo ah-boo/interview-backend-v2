@@ -26,8 +26,7 @@ import com.interview.agentconfig.AgentConfigService;
 import com.interview.agentconfig.Track;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.user.UserAccount;
-import com.interview.user.UserService;
+import com.interview.user.PersonDirectory;
 
 import lombok.RequiredArgsConstructor;
 
@@ -51,7 +50,7 @@ class ExpInterviewSchedules {
     private final ExpInterviewScheduleInterviewerRepository interviewerRepository;
     private final ExpApplicantRepository applicantRepository;
     private final AgentConfigService agentConfigService;
-    private final UserService userService;
+    private final PersonDirectory people;
 
     /** 갱신한 결과. */
     static final class Result {
@@ -272,7 +271,7 @@ class ExpInterviewSchedules {
      * 지우지 않은 면접 일정의 줄(면접ID 순). 칸 이름은 앞 판과 같다: interview_id, applicant_id, interview_type, interview_date, start_time,
      * end_time(없으면 빈 글자), room_name, interviewers[]{employee_no, name, dept_name, knox_id}. 더한 칸: match_status, agent_id,
      * interview_key(우리가 만든 면접 키 EIV…. interview_id 는 채용 면접 시스템의 면접ID 다).
-     * 면접위원의 이름 · 부서는 사용자 표에서 찾는다(사용자 표에 없으면 이름은 `-`, 부서는 빈 글자).
+     * 면접위원의 이름 · 부서는 사내 사람 정보에서 찾는다(사내 사람 정보에 없으면 이름은 `-`, 부서는 빈 글자).
      */
     List<ObjectNode> rows() {
         List<ExpInterviewSchedule> schedules = scheduleRepository.findByDeletedFalseOrderByScheduleNumberAsc();
@@ -289,7 +288,7 @@ class ExpInterviewSchedules {
                 numbers.add(m.getEmployeeNumber());
             }
         }
-        Map<String, UserAccount> users = userService.mapByEmployeeNos(numbers);
+        Map<String, PersonDirectory.Person> users = people.findAll(numbers);
         List<ObjectNode> out = new ArrayList<ObjectNode>();
         for (ExpInterviewSchedule e : schedules) {
             ObjectNode r = Json.object();
@@ -307,11 +306,11 @@ class ExpInterviewSchedules {
             List<ExpInterviewScheduleInterviewer> list = members.get(e.getInterviewId());
             if (list != null) {
                 for (ExpInterviewScheduleInterviewer m : list) {
-                    UserAccount u = users.get(m.getEmployeeNumber());
+                    PersonDirectory.Person u = users.get(m.getEmployeeNumber());
                     ObjectNode o = array.addObject();
                     o.put("employee_no", m.getEmployeeNumber());
                     o.put("name", u == null || u.getName() == null || u.getName().isEmpty() ? "-" : u.getName());
-                    o.put("dept_name", u == null || u.getDepartment() == null ? "" : u.getDepartment());
+                    o.put("dept_name", u == null || u.getDepartmentName() == null ? "" : u.getDepartmentName());
                     o.put("knox_id", m.getKnoxId() == null ? "" : m.getKnoxId());
                 }
             }

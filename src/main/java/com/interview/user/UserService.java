@@ -1,16 +1,12 @@
 package com.interview.user;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.interview.common.ApiException;
-import com.interview.common.Chunks;
 
 import lombok.RequiredArgsConstructor;
 
@@ -65,26 +61,5 @@ public class UserService {
         u.setRoleAt(com.interview.common.Times.now());
         u.setRoleBy(roleBy);
         return userRepository.save(u);
-    }
-
-    /** 사번 → 사용자. 사용자 표에 없는 사번은 빠진다. */
-    public Map<String, UserAccount> mapByEmployeeNos(Collection<String> employeeNos) {
-        Map<String, UserAccount> map = new HashMap<String, UserAccount>();
-        for (List<String> chunk : Chunks.of(employeeNos)) {
-            for (UserAccount u : userRepository.findByEmployeeNoIn(chunk)) {
-                map.put(u.getEmployeeNo(), u);
-            }
-        }
-        return map;
-    }
-
-    public Map<Long, UserAccount> mapByIds(Collection<Long> ids) {
-        Map<Long, UserAccount> map = new HashMap<Long, UserAccount>();
-        for (List<Long> chunk : Chunks.of(ids)) {
-            for (UserAccount u : userRepository.findAllById(chunk)) {
-                map.put(u.getId(), u);
-            }
-        }
-        return map;
     }
 }

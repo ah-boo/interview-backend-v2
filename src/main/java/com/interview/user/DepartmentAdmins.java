@@ -23,7 +23,7 @@ public class DepartmentAdmins {
 
     private final PermissionAssignmentRepository assignmentRepository;
     private final PermissionRepository permissionRepository;
-    private final DepartmentDirectory directory;
+    private final PersonDirectory people;
 
     /** 지금 쓸 수 있는 부서 관리자 줄(시작 ≤ 지금 < 끝). */
     public List<PermissionAssignment> rows() {
@@ -45,9 +45,9 @@ public class DepartmentAdmins {
         return codes;
     }
 
-    /** 그 사람의 부서 코드(모르면 null). */
+    /** 그 사람의 부서 코드(사내 USERS.DEPT_CODE. 모르면 null). */
     public String codeOf(UserAccount u) {
-        return directory.departmentCodeOf(u.getEmployeeNo(), u.getDepartment()).orElse(null);
+        return people.find(u.getEmployeeNo()).map(PersonDirectory.Person::getDepartmentCode).orElse(null);
     }
 
     /** 그 사람의 부서가 관리자 부서인가. */

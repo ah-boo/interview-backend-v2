@@ -18,7 +18,7 @@ import lombok.Setter;
 
 /**
  * 경력 면접 일정 × 면접위원. 새 DB 구상의 표 `experienced_interview_schedule_interviewer`(`docs/db-v2/20261204/experienced-db.md` 3.12절. 2026-12-05).
- * 이름 · 부서는 저장하지 않고 사용자 표에서 찾는다(없으면 `-`). 불러올 때 그 일정의 줄을 지우고 다시 넣는다(줄을 실제로 지운다).
+ * 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 `-`). 불러올 때 그 일정의 줄을 지우고 다시 넣는다(줄을 실제로 지운다).
  */
 @Entity
 @Table(name = "experienced_interview_schedule_interviewer", indexes = @Index(name = "exp_interview_schedule_interviewer_employee_number_index", columnList = "employee_number"))

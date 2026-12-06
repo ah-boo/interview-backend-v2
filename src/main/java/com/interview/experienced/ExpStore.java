@@ -17,8 +17,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.user.UserAccount;
-import com.interview.user.UserService;
+import com.interview.user.PersonDirectory;
 
 import lombok.RequiredArgsConstructor;
 
@@ -45,7 +44,7 @@ class ExpStore {
     private final ExpImportRepository importRepository;
     private final ExpInterviewSchedules schedules;
     private final ExperiencedProperties props;
-    private final UserService userService;
+    private final PersonDirectory people;
 
     Snapshot snapshot() {
         return new Snapshot();
@@ -99,13 +98,13 @@ class ExpStore {
         return v == null ? 0 : v.intValue();
     }
 
-    /** 사번 → 이름. 작업이 넣은 줄(SYSTEM)은 "시스템", 사용자 표에 없으면 "-". */
+    /** 사번 → 이름. 작업이 넣은 줄(SYSTEM)은 "시스템", 사내 사람 정보에 없으면 "-". */
     String nameOf(String employeeNo) {
         if (AuditedRow.SYSTEM.equals(employeeNo)) {
             return "시스템";
         }
-        UserAccount u = userService.findByEmployeeNo(employeeNo);
-        return u == null || u.getName() == null || u.getName().isEmpty() ? "-" : u.getName();
+        String name = people.nameOf(employeeNo);
+        return name == null ? "-" : name;
     }
 
     /** 받지만 저장하지 않는 블라인드 항목의 이름(gender, nationality, military. 겹치지 않게). */

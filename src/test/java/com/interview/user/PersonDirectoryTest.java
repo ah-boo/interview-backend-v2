@@ -1,0 +1,46 @@
+package com.interview.user;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Arrays;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+/** 견본 사람 정보(FakePersonDirectory): 사내 USERS · DEPARTMENT 를 흉내 낸 리소스 people/*.tsv 를 읽는다. */
+class PersonDirectoryTest {
+
+    private final PersonDirectory people = new FakePersonDirectory();
+
+    @Test
+    void findsPeopleWithDepartmentKnoxAndMail() {
+        PersonDirectory.Person lee = people.find(" E1003 ").get();
+        assertThat(lee.getName()).isEqualTo("이하린");
+        assertThat(lee.getDepartmentCode()).isEqualTo("D3001");
+        assertThat(lee.getDepartmentName()).isEqualTo("HW설계팀");
+        assertThat(lee.getKnoxId()).isEqualTo("harin.lee");
+        assertThat(lee.getEmail()).isEqualTo("e1003@example.com");
+        // 가짜 채용 시스템(FakeExperiencedSource)의 면접위원도 있다
+        assertThat(people.nameOf("K2001")).isEqualTo("강민수");
+
+        // 없는 사번: 빈 값, 이름은 null(부르는 쪽이 "-" 로 보인다)
+        assertThat(people.find("E9999")).isEmpty();
+        assertThat(people.find(null)).isEmpty();
+        assertThat(people.nameOf("E9999")).isNull();
+        assertThat(people.nameOf(null)).isNull();
+
+        Map<String, PersonDirectory.Person> some = people.findAll(Arrays.asList("E1001", "E9999", "E1001", null));
+        assertThat(some.keySet()).containsExactly("E1001");
+    }
+
+    @Test
+    void searchesDepartmentsAndCountsMembers() {
+        assertThat(people.searchDepartments("", 8)).isEmpty();
+        assertThat(people.searchDepartments("hw", 8)).extracting(PersonDirectory.Department::getCode).containsExactly("D3001");
+        assertThat(people.searchDepartments("팀", 2)).hasSize(2);
+        assertThat(people.findDepartment(" D3001 ").get().getName()).isEqualTo("HW설계팀");
+        assertThat(people.findDepartment("NOPE")).isEmpty();
+        assertThat(people.memberCount("D3001")).isEqualTo(2); // 이하린 · 문태호
+        assertThat(people.memberCount("NOPE")).isZero();
+    }
+}

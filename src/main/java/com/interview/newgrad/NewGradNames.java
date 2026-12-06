@@ -7,8 +7,7 @@ import org.springframework.stereotype.Component;
 
 import com.interview.agentconfig.AuditedRow;
 import com.interview.auth.CurrentUser;
-import com.interview.user.UserAccount;
-import com.interview.user.UserService;
+import com.interview.user.PersonDirectory;
 
 import lombok.RequiredArgsConstructor;
 
@@ -20,10 +19,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class NewGradNames {
 
-    /** 사용자 표에 없는 사번(퇴사 등)의 이름 자리에 보이는 글. */
+    /** 사내 사람 정보에 없는 사번(퇴사 등)의 이름 자리에 보이는 글. */
     static final String UNKNOWN = "-";
 
-    private final UserService userService;
+    private final PersonDirectory people;
 
     /** 요청 하나 동안 쓰는 찾기(같은 사번을 여러 번 읽지 않는다). */
     Lookup lookup() {
@@ -39,15 +38,15 @@ class NewGradNames {
     final class Lookup {
         private final Map<String, String> found = new HashMap<String, String>();
 
-        /** 그 사번의 이름. 사번이 없거나 SYSTEM 이면 null(서버가 넣은 줄), 사용자 표에 없는 사번이면 "-". */
+        /** 그 사번의 이름. 사번이 없거나 SYSTEM 이면 null(서버가 넣은 줄), 사내 사람 정보에 없는 사번이면 "-". */
         String of(String employeeNo) {
             if (employeeNo == null || AuditedRow.SYSTEM.equals(employeeNo)) {
                 return null;
             }
             String name = found.get(employeeNo);
             if (name == null) {
-                UserAccount user = userService.findByEmployeeNo(employeeNo);
-                name = user == null || user.getName() == null ? UNKNOWN : user.getName();
+                String known = people.nameOf(employeeNo);
+                name = known == null ? UNKNOWN : known;
                 found.put(employeeNo, name);
             }
             return name;

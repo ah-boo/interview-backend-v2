@@ -1,0 +1,94 @@
+package com.interview.user;
+
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import lombok.Getter;
+
+/**
+ * 사내 사람 정보(`USERS`)와 부서(`DEPARTMENT`)를 읽는 곳의 교체 지점(새 DB 구상 `system-db.md` 1절. 2026-12-06).
+ * 우리 쪽에는 사람 · 부서 표를 두지 않는다. 이름 · 부서 · 녹스아이디 · 메일 주소는 모두 여기서 읽는다.
+ * <ul>
+ * <li>이름 보이기: 찾지 못하면(퇴사 등) 이름 자리에 "-" 를 보인다(부르는 쪽이 정한다).</li>
+ * <li>메일: 보낼 때마다 {@link Person#getEmail()} 을 읽는다.</li>
+ * </ul>
+ * 구현은 app.hr.mode 로 고른다. 지금은 견본({@link FakePersonDirectory}) 하나다.
+ * 사내 표를 읽는 방법(같은 DB 의 뷰 · 시노님 · DB 링크)과 메일 칸 이름이 정해지면 새 클래스 + 새 설정값으로 붙인다.
+ */
+public interface PersonDirectory {
+
+    /** 사번으로 한 사람. 사번은 앞뒤 공백을 뗀 값으로 찾는다. 없으면 빈 값. */
+    Optional<Person> find(String employeeNo);
+
+    /** 부서 이름 · 코드에 q 가 든 부서(대소문자 무시). q 가 비면 없다. 많아도 limit 개까지. */
+    List<Department> searchDepartments(String q, int limit);
+
+    /** 부서 코드로 한 부서. 없으면 빈 값. */
+    Optional<Department> findDepartment(String code);
+
+    /** 그 부서에 든 사람 수. */
+    int memberCount(String departmentCode);
+
+    /** 여러 사번을 한 번에 찾는다. 찾은 사람만 들어 있다. */
+    default Map<String, Person> findAll(Collection<String> employeeNos) {
+        Map<String, Person> out = new LinkedHashMap<String, Person>();
+        for (String no : employeeNos) {
+            if (no != null && !out.containsKey(no)) {
+                Optional<Person> p = find(no);
+                if (p.isPresent()) {
+                    out.put(no, p.get());
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 그 사번의 이름. 없거나 이름이 비었으면 null. */
+    default String nameOf(String employeeNo) {
+        Person p = employeeNo == null ? null : find(employeeNo).orElse(null);
+        return p == null || p.getName() == null || p.getName().isEmpty() ? null : p.getName();
+    }
+
+    /** 사내 USERS 의 한 줄. */
+    @Getter
+    class Person {
+
+        /** 사번(EMP_NO). */
+        private final String employeeNo;
+        /** 녹스아이디(KNOX_ID). */
+        private final String knoxId;
+        /** 부서코드(DEPT_CODE). */
+        private final String departmentCode;
+        /** 부서명(DEPT_NAME). */
+        private final String departmentName;
+        /** 이름(NAME). */
+        private final String name;
+        /** 메일 주소(MAIL. 칸 이름은 사내 확인 전). 없으면 null. */
+        private final String email;
+
+        public Person(String employeeNo, String knoxId, String departmentCode, String departmentName, String name, String email) {
+            this.employeeNo = employeeNo;
+            this.knoxId = knoxId;
+            this.departmentCode = departmentCode;
+            this.departmentName = departmentName;
+            this.name = name;
+            this.email = email;
+        }
+    }
+
+    /** 사내 DEPARTMENT 의 한 줄. */
+    @Getter
+    class Department {
+
+        private final String code;
+        private final String name;
+
+        public Department(String code, String name) {
+            this.code = code;
+            this.name = name;
+        }
+    }
+}

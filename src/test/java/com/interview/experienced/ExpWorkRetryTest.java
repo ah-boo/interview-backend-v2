@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
-import java.util.Optional;
 import java.util.concurrent.Callable;
 
 import org.junit.jupiter.api.AfterEach;
@@ -22,7 +21,7 @@ import com.interview.mail.MailMessage;
 import com.interview.mail.MailProperties;
 import com.interview.mail.MailSender;
 import com.interview.support.ApiTestSupport;
-import com.interview.user.UserService;
+import com.interview.user.FakePersonDirectory;
 
 /**
  * 면접 뒤 AI 리포트(ExpReportWork)와 리포트 메일(ExpMailWork)의 다시 시도 · 실패 · 멈춘 줄(2차 테스트 N4).
@@ -48,8 +47,6 @@ class ExpWorkRetryTest extends ApiTestSupport {
     private ExpInterviewScheduleRepository scheduleRepository;
     @Autowired
     private ExpApplicantRepository applicantRepository;
-    @Autowired
-    private UserService userService;
     @Autowired
     private PlatformTransactionManager transactionManager;
     @Autowired
@@ -147,9 +144,9 @@ class ExpWorkRetryTest extends ApiTestSupport {
                 throw new IllegalStateException("주소가 없으면 부르지 않는다");
             }
         };
-        ExpMailWork work = new ExpMailWork(mailRepository, reportRepository, interviewerRepository, scheduleRepository, applicantRepository, userService,
-                no -> Optional.<String>empty(), on, Collections.<MailSender>singletonList(never), transactionManager);
-        // 주소가 없어 실패: max-attempts 번까지 RETRY, 그다음 FAILED
+        ExpMailWork work = new ExpMailWork(mailRepository, reportRepository, interviewerRepository, scheduleRepository, applicantRepository,
+                new FakePersonDirectory(), on, Collections.<MailSender>singletonList(never), transactionManager);
+        // 사내 사람 정보에 없는 사번이라 주소가 없어 실패: max-attempts 번까지 RETRY, 그다음 FAILED
         delivery("T9001", ExpInterviewReport.PENDING, 0, null);
         work.runOnce();
         assertThat(mail("T9001").getDeliveryStatus()).isEqualTo(ExpInterviewReport.RETRY);

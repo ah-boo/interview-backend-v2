@@ -16,7 +16,6 @@ import com.interview.mail.MailProperties;
 import com.interview.mail.MailSender;
 import com.interview.questionbank.QuestionBankEntry;
 import com.interview.questionbank.QuestionBankService;
-import com.interview.user.UserService;
 import com.interview.support.ApiTestSupport;
 
 /**
@@ -41,8 +40,6 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
     private ExpInterviewScheduleRepository scheduleRepository;
     @Autowired
     private ExpApplicantRepository applicantRepository;
-    @Autowired
-    private UserService userService;
     @Autowired
     private QuestionBankService questionBankService;
     @Autowired
@@ -235,7 +232,7 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(mine.get("myMail").get("status").asText()).isEqualTo("SKIPPED");
         assertThat(mine.get("myMail").get("skipReason").asText()).isEqualTo("MAIL_OFF");
 
-        // 메일을 켜면: 보낼 때 사내 사용자 표(MailAddressDirectory)에서 주소를 읽어 그 주소로 보내고 발송 줄에 남긴다(새 DB 구상 3.26).
+        // 메일을 켜면: 보낼 때 사내 사람 정보(PersonDirectory)에서 주소를 읽어 그 주소로 보내고 발송 줄에 남긴다(새 DB 구상 3.26).
         // 주소가 없는 사람은 그 까닭으로 실패로 남는다. 메일 설정은 이 테스트 안에서만 켠다(공용 설정을 바꾸지 않는다)
         final String firstNo = row.get("interviewers").get(0).get("employeeNo").asText();
         final String noAddress = row.get("interviewers").get(1).get("employeeNo").asText();
@@ -255,7 +252,13 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
             }
         };
         final ExpMailWork work = new ExpMailWork(mailRepository, reportRepository, interviewerRepository, scheduleRepository, applicantRepository,
-                userService, no -> noAddress.equals(no) ? java.util.Optional.<String>empty() : java.util.Optional.of(no.toLowerCase() + "@mail.example.com"),
+                new com.interview.user.FakePersonDirectory() {
+                    @Override
+                    public java.util.Optional<Person> find(String no) {
+                        String name = super.find(no).map(Person::getName).orElse("");
+                        return java.util.Optional.of(new Person(no, "", "", "", name, noAddress.equals(no) ? null : no.toLowerCase() + "@mail.example.com"));
+                    }
+                },
                 on, java.util.Collections.<MailSender>singletonList(capture), transactionManager);
         new org.springframework.transaction.support.TransactionTemplate(transactionManager).execute(status -> Integer.valueOf(work.request(key)));
         assertThat(mailRepository.findById(new ExpMailDeliveryKey(key, firstNo)).get().getRecipientEmail()).as("넣을 때는 주소를 남기지 않는다").isNull();

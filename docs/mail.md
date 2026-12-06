@@ -13,8 +13,8 @@
 - 다시 받아 적은 전사가 오지 않으면 메일 줄이 생기지 않는다. 화면에는 면접위원마다 "대기"(PENDING)로 보인다.
 - 실패하면 `retry-delay-seconds` 뒤에 다시 보내고(RETRY), `max-attempts` 번 모두 실패하면 FAILED 로 남는다(관리자 화면의 "확인 필요").
 - 받는 사람은 가져온 일정의 면접위원(사번 · 녹스 아이디 `knox_id`)이다. 제목 · 본문은 보낼 때 리포트에서 만들고 표에 두지 않는다.
-- 메일 주소는 보낼 때마다 사내 사용자 표(USERS)에서 읽는다(`user.MailAddressDirectory`. 2026-12-06, 새 DB 구상 `experienced-db.md` 3.26). 읽은 주소로 보내고 발송 줄의 `recipient_email` 에 남긴다. 줄을 넣을 때는 주소를 남기지 않는다. 주소가 없으면 "받는 사람의 메일 주소가 없습니다"를 까닭으로 실패한 것으로 보고 다시 시도한다(`max-attempts` 번까지).
-- 이 레포의 `user.FakeMailAddressDirectory`(`app.hr.mode=fake`)는 사번을 소문자로 한 지어낸 주소(`…@example.com`)를 준다. 사내 USERS 표를 읽는 구현은 사내에서 새 클래스 + 설정값으로 붙인다.
+- 메일 주소는 보낼 때마다 사내 사람 정보(USERS)에서 읽는다(`user.PersonDirectory`. 2026-12-06, 새 DB 구상 `experienced-db.md` 3.26). 읽은 주소로 보내고 발송 줄의 `recipient_email` 에 남긴다. 줄을 넣을 때는 주소를 남기지 않는다. 주소가 없으면 "받는 사람의 메일 주소가 없습니다"를 까닭으로 실패한 것으로 보고 다시 시도한다(`max-attempts` 번까지).
+- 이 레포의 `user.FakePersonDirectory`(`app.hr.mode=fake`)는 견본 사람(리소스 `people/sample-people.tsv`)에게만 지어낸 주소(`사번 소문자@example.com`)를 준다. 견본에 없는 사번은 주소가 없다. 사내 USERS 표를 읽는 구현은 사내에서 새 클래스 + 설정값으로 붙인다.
 
 ## 설정 (`app.mail.*`)
 
@@ -35,7 +35,7 @@ local 에서 흐름을 보려면 `MAIL_MODE=log` 로 띄운다(로그에 받는 
 
 1. `KnoxMailSender.send(MailMessage message)` 를 채운다. 지금은 "아직 연결되지 않았습니다"라는 오류를 던진다.
    - `message.getRecipientId()` : 받는 사람의 녹스 아이디(메일 주소가 아니다)
-   - `message.getRecipientEmail()` : 받는 사람의 메일 주소(보낼 때 사내 사용자 표에서 읽은 것. 위 `MailAddressDirectory`)
+   - `message.getRecipientEmail()` : 받는 사람의 메일 주소(보낼 때 사내 사람 정보에서 읽은 것. 위 `PersonDirectory`)
    - `message.getEmployeeNo()`, `getRecipientName()` : 받는 사람의 사번과 이름
    - `message.getSubject()`, `getBody()` : 제목과 본문(줄바꿈이 있는 보통 글)
 2. 접속 주소 · 인증 값 · 메일 도메인 · 보내는 사람 같은 사내 값은 코드에 적지 않는다. 설정 클래스(예: `mail/KnoxMailProperties`, `app.mail.knox.*`)를 만들어 환경 변수로 받는다. 이 레포는 공개 저장소다.

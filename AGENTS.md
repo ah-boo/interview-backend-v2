@@ -121,9 +121,7 @@ mybatis:
 | `agent.AgentClient` | `HttpAgentClient`, `FakeAgentClient` | `app.agent.mode=http\|fake` |
 | `auth.TokenStore` | `InMemoryTokenStore`, `RedisTokenStore` | `app.token-store.type=memory\|redis` |
 | `auth.AuthProvider` | `DevLoginAuthProvider`(local), `AdSsoAuthProvider`(ad, 자리) | 프로파일 |
-| `user.HrDirectory` | `FakeHrDirectory`(지어낸 견본). 실제 인사 정보 연동은 아직 없다 | `app.hr.mode=fake` |
-| `user.MailAddressDirectory` | `FakeMailAddressDirectory`(사번으로 지어낸 주소 `…@example.com`). 경력 리포트 메일이 보낼 때 받는 사람의 메일 주소를 읽는다(2026-12-06). 사내 USERS 표의 메일 주소를 읽는 구현은 사내에서 붙인다 | `app.hr.mode=fake` |
-| `user.DepartmentDirectory` | `FakeDepartmentDirectory`(지어낸 견본 부서 여섯. 사람의 부서는 사용자의 부서 이름으로 찾는다). 부서에 관리자 권한 주기가 쓴다(2026-12-06). 사내 DEPARTMENT · USERS 표를 읽는 구현은 사내에서 붙인다 | `app.hr.mode=fake` |
+| `user.PersonDirectory` | `FakePersonDirectory`(지어낸 견본 사람 · 부서. 리소스 `people/sample-people.tsv` · `people/sample-departments.tsv`). 사내 `USERS` · `DEPARTMENT` 를 읽는 곳 하나(새 DB 구상 `system-db.md` 1절. 2026-12-06): 이름 · 부서 보이기(없으면 `-`), 관리자 추가의 사번 찾기, 부서 찾기 · 부서의 사람 수, 경력 리포트 메일의 받는 사람 주소. 사내 표를 읽는 구현은 읽는 방법 · 메일 칸 이름이 정해지면 붙인다 | `app.hr.mode=fake` |
 | `user.GrantSource` | `newgrad.NewGradGrantSource`(신입 평가위원조의 면접위원과 면접일), `experienced.ExperiencedGrantSource`(경력 면접 일정의 면접위원과 면접일). 구현이 여럿이면 모두 읽어 합친다 | `app.new-grad.grant-source=true\|false`, `app.experienced.grant-source=true\|false` |
 | `newgrad.NewGradFileReader` | `ExcelNewGradFileReader`(엑셀의 첫 행 = 열 이름. 열 표는 `newgrad-columns.yml`) | 구현은 하나만 뜬다. 열 이름만 바뀌면 `app.new-grad.columns-location` 의 파일을 고친다 |
 | `experienced.ExperiencedSource` | `FakeExperiencedSource`(지어낸 견본). 고객 채용 시스템 연동은 아직 없다 | `app.experienced.source=fake` |

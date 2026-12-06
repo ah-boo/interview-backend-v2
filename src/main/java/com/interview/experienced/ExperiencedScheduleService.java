@@ -48,7 +48,6 @@ public class ExperiencedScheduleService {
     private final ExpReportWork reportWork;
     private final ExpRoomAccess roomAccess;
     private final ExpRoomQuestions roomQuestions;
-    private final ExpQuestionAskedMarkRepository markRepository;
 
     /** 면접 일정. q(이름 · 지원자 ID), date(YYYY-MM-DD)로 거른다. days 는 검색에 맞는 날만, 나머지 숫자는 전체의 것이다. */
     @Transactional(readOnly = true)
@@ -405,7 +404,8 @@ public class ExperiencedScheduleService {
     /**
      * 리포트의 내용(Agent 가 만든 모양 그대로 저장돼 있다)을 화면의 모양으로 옮긴다: headline, overall(전체 의견), items(항목마다 이름과 평가), basis(참고한 것의 수).
      * 리포트에는 항목마다의 "아쉬운 점 · 확인하지 못한 것"이 따로 없어 weak · unknown 은 null 이다.
-     * basis.questions 는 주 면접위원(없으면 기본 묶음)의 준비된 질문 수, asked 는 그 가운데 누군가 물었음으로 표시한 질문 수다.
+     * basis.questions 는 그 면접의 면접위원마다의 질문 목록(준비된 질문 + 채택한 꼬리 질문)에 나온 서로 다른 질문 수, asked 는 그 가운데
+     * 면접위원이 자기 목록에서 물었음으로 표시한 질문 수다(ExpRoomQuestions.basis).
      */
     ObjectNode content(JsonNode c, Work w) {
         ObjectNode o = Json.object();
@@ -430,21 +430,9 @@ public class ExperiencedScheduleService {
         int asked = 0;
         ExpRoomAccess.Interview iv = roomAccess.find(ExpSchedule.keyOf(w.row));
         if (iv != null) {
-            String main = w.row.room == null ? null : w.row.room.getMainInterviewerEmployeeNumber();
-            List<String> ids = new ArrayList<String>();
-            for (ExpQuestion q : roomQuestions.questionsOf(roomQuestions.setOf(iv, main))) {
-                if (q.getParentQuestionId() == null) {
-                    ids.add(q.getId());
-                }
-            }
-            total = ids.size();
-            Set<String> marked = new HashSet<String>();
-            for (List<String> chunk : com.interview.common.Chunks.of(ids)) {
-                for (ExpQuestionAskedMark m : markRepository.findByQuestionIdIn(chunk)) {
-                    marked.add(m.getQuestionId());
-                }
-            }
-            asked = marked.size();
+            int[] counted = roomQuestions.basis(iv, w.row.room);
+            total = counted[0];
+            asked = counted[1];
         }
         ObjectNode basis = o.putObject("basis");
         basis.put("interviewers", w.row.view.path("interviewers").size());

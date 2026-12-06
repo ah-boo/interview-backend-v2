@@ -220,6 +220,62 @@ public class ExpRoomQuestions {
         }
     }
 
+    /**
+     * 리포트 근거(API 명세 12장 report.content.basis 의 questions · asked): 그 면접의 면접위원마다 그 사람의 질문 목록(준비된 질문 +
+     * 채택한 꼬리 질문)과 그 사람의 물었음 표시를 모아 센다(2026-11-27 사용자 결정: 리포트는 모든 면접위원의 질문을 참고한다).
+     * 같은 질문은 한 번만 센다: 준비된 질문은 옮겨 적은 원래 질문 ID(고른 질문만 다시 만든 묶음의 그대로 둔 질문), 채택한 추천은 추천 ID 로 가린다.
+     * 물었음은 그 면접위원이 자기 목록의 질문에 한 표시만 보므로, 같은 질문이 나오는 다른 면접의 표시는 섞이지 않는다(그 면접위원이 두 면접에 다 있으면 빼고).
+     * 돌려주는 값은 { 질문 수, 물은 질문 수 }.
+     */
+    public int[] basis(ExpRoomAccess.Interview iv, ExpInterviewSession room) {
+        Set<String> all = new HashSet<String>();
+        Set<String> asked = new HashSet<String>();
+        List<ExpFollowUpRecommendation> recs = recommendations(room);
+        Set<String> seen = new HashSet<String>();
+        for (ExpInterviewScheduleInterviewer m : iv.interviewers) {
+            String emp = m.getEmployeeNumber();
+            if (emp == null || !seen.add(emp)) {
+                continue;
+            }
+            List<ExpQuestion> qs = questionsOf(setOf(iv, emp));
+            Set<String> adopted = adoptedBy(recs, emp);
+            List<ExpQuestion> counted = new ArrayList<ExpQuestion>();
+            for (ExpQuestion q : qs) {
+                if (q.getParentQuestionId() == null) {
+                    counted.add(q);
+                }
+            }
+            List<ExpFollowUpRecommendation> extra = new ArrayList<ExpFollowUpRecommendation>();
+            for (ExpFollowUpRecommendation r : recs) {
+                if (!adopted.contains(r.getId())) {
+                    continue;
+                }
+                ExpQuestion q = expectedFor(r, qs);
+                if (q != null) {
+                    counted.add(q); // 채택해 보이게 된 예상 꼬리 질문
+                } else {
+                    extra.add(r);
+                }
+            }
+            Map<String, ExpQuestionAskedMark> mine = marks(emp, counted, extra);
+            for (ExpQuestion q : counted) {
+                String k = "Q:" + (q.getCopiedFromQuestionId() == null ? q.getId() : q.getCopiedFromQuestionId());
+                all.add(k);
+                if (mine.containsKey(q.getId())) {
+                    asked.add(k);
+                }
+            }
+            for (ExpFollowUpRecommendation r : extra) {
+                String k = "R:" + r.getId();
+                all.add(k);
+                if (mine.containsKey(r.getId())) {
+                    asked.add(k);
+                }
+            }
+        }
+        return new int[] { all.size(), asked.size() };
+    }
+
     /** 내 물었음 표시: 질문 ID 또는 추천 ID → 줄. */
     private Map<String, ExpQuestionAskedMark> marks(String employeeNo, List<ExpQuestion> qs, List<ExpFollowUpRecommendation> recs) {
         Map<String, ExpQuestionAskedMark> out = new HashMap<String, ExpQuestionAskedMark>();

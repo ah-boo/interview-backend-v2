@@ -136,6 +136,17 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
             assertThat(api(HttpMethod.PATCH, second, "/api/v1/questions/" + matched, "{" + iv + ",\"asked\":true}").expect(200).json.get("asked")
                     .asBoolean()).isTrue();
         }
+        api(HttpMethod.PATCH, second, "/api/v1/questions/" + recId, "{" + iv + ",\"asked\":true}").expect(200);
+        // 리포트 근거에 셀 것: 면접위원마다의 준비된 질문(같은 질문은 한 번) + 둘째가 채택한 꼬리 질문, 물었음은 각자 자기 목록에 한 표시
+        java.util.Set<String> prepared = new java.util.HashSet<String>();
+        for (JsonNode who : new JsonNode[] { apiGet(first, "/api/v1/interviews/" + key + "/questions").expect(200).json,
+                apiGet(second, "/api/v1/interviews/" + key + "/questions").expect(200).json }) {
+            for (JsonNode q : who.get("items")) {
+                if (q.get("parentQuestionId").isNull() && !"FOLLOW_UP".equals(q.get("source").asText())) {
+                    prepared.add(q.get("id").asText());
+                }
+            }
+        }
 
         // 끝내기 → AI 리포트(Agent finalize 뒤 LIVE 전사로)
         JsonNode ended = api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/end", null).expect(200).json;
@@ -152,6 +163,9 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         JsonNode report = apiGet(admin, "/api/v1/experienced/reports/" + key).expect(200).json;
         assertThat(report.get("report").get("content").get("headline").asText()).isNotEmpty();
         assertThat(report.get("status").asText()).isEqualTo("DONE");
+        JsonNode basis = report.get("report").get("content").get("basis");
+        assertThat(basis.get("questions").asInt()).as("준비된 질문 + 채택한 꼬리 질문 하나").isEqualTo(prepared.size() + 1);
+        assertThat(basis.get("asked").asInt()).as("맞춘 질문(두 사람이 표시해도 하나) + 둘째가 물은 꼬리 질문").isEqualTo((matched == null ? 0 : 1) + 1);
         assertThat(((FakeAgentClient) agentClient).getFinalizedRooms()).contains(roomId);
 
         // 보정 전사가 오면 방에 표시하고 리포트를 다시 만든다

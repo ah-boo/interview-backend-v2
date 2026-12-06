@@ -1,10 +1,7 @@
 package com.interview.newgrad;
 
-import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -26,38 +23,17 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class NewGradGrantSource implements GrantSource {
 
-    private final NewGradStore store;
-    private final NewGradSeasons seasons;
+    private final NewGradGrantQueryMapper queryMapper;
 
     @Override
     @Transactional(readOnly = true)
     public List<LastInterview> lastInterviews() {
-        Map<String, LocalDate> last = new HashMap<String, LocalDate>();
-        List<String> seasonIds = new ArrayList<String>();
-        for (NewGradRecruitment season : seasons.open()) {
-            seasonIds.add(season.getId());
-        }
-        NewGradScheduleStore.Data data = store.schedule().read(seasonIds);
-        // 시즌 · 면접 종류 · 조 코드 → 면접일
-        Map<String, LocalDate> dateOf = new HashMap<String, LocalDate>();
-        for (NewGradInterviewerGroup g : data.groups) {
-            if (g.getInterviewAt() != null) {
-                dateOf.put(g.getRecruitmentId() + ":" + g.getInterviewKindCode() + ":" + g.getGroupCode(), g.getInterviewAt().toLocalDate());
-            }
-        }
-        for (NewGradInterviewerSchedule m : data.members) {
-            LocalDate date = dateOf.get(m.getRecruitmentId() + ":" + m.getInterviewKindCode() + ":" + m.getGroupCode());
-            if (date == null) {
-                continue; // 날짜가 없는 조는 세지 않는다
-            }
-            LocalDate before = last.get(m.getEmployeeNumber());
-            if (before == null || date.isAfter(before)) {
-                last.put(m.getEmployeeNumber(), date);
-            }
-        }
+        // 사번마다 가장 늦은 면접 시각을 DB 에서 한 번에 읽는다(여러 표를 묶는 집계는 MyBatis 조회 매퍼. AGENTS.md 2.1절)
         List<LastInterview> result = new ArrayList<LastInterview>();
-        for (Map.Entry<String, LocalDate> e : last.entrySet()) {
-            result.add(new LastInterview(e.getKey(), Track.NEW_GRAD, e.getValue()));
+        for (NewGradLastInterviewRow row : queryMapper.findLastInterviews()) {
+            if (row.getEmployeeNumber() != null && row.getLastAt() != null) {
+                result.add(new LastInterview(row.getEmployeeNumber(), Track.NEW_GRAD, row.getLastAt().toLocalDate()));
+            }
         }
         return result;
     }

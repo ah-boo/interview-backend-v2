@@ -1,10 +1,7 @@
 package com.interview.experienced;
 
-import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -22,37 +19,21 @@ import com.interview.user.GrantSource;
 @ConditionalOnProperty(prefix = "app.experienced", name = "grant-source", havingValue = "true", matchIfMissing = true)
 public class ExperiencedGrantSource implements GrantSource {
 
-    private final ExpInterviewScheduleRepository scheduleRepository;
-    private final ExpInterviewScheduleInterviewerRepository interviewerRepository;
+    private final ExperiencedGrantQueryMapper queryMapper;
 
-    public ExperiencedGrantSource(ExpInterviewScheduleRepository scheduleRepository, ExpInterviewScheduleInterviewerRepository interviewerRepository) {
-        this.scheduleRepository = scheduleRepository;
-        this.interviewerRepository = interviewerRepository;
+    public ExperiencedGrantSource(ExperiencedGrantQueryMapper queryMapper) {
+        this.queryMapper = queryMapper;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<LastInterview> lastInterviews() {
-        Map<String, LocalDate> dateOf = new HashMap<String, LocalDate>();
-        for (ExpInterviewSchedule s : scheduleRepository.findByDeletedFalseOrderByScheduleNumberAsc()) {
-            if (s.getStartAt() != null) {
-                dateOf.put(s.getInterviewId(), s.getStartAt().toLocalDate());
-            }
-        }
-        Map<String, LocalDate> last = new HashMap<String, LocalDate>();
-        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByDeletedFalseOrderByInterviewIdAscEmployeeNumberAsc()) {
-            LocalDate date = dateOf.get(m.getInterviewId());
-            if (date == null) {
-                continue;
-            }
-            LocalDate before = last.get(m.getEmployeeNumber());
-            if (before == null || date.isAfter(before)) {
-                last.put(m.getEmployeeNumber(), date);
-            }
-        }
+        // 사번마다 가장 늦은 면접 시각을 DB 에서 한 번에 읽는다(여러 표를 묶는 집계는 MyBatis 조회 매퍼. AGENTS.md 2.1절)
         List<LastInterview> result = new ArrayList<LastInterview>();
-        for (Map.Entry<String, LocalDate> e : last.entrySet()) {
-            result.add(new LastInterview(e.getKey(), Track.EXPERIENCED, e.getValue()));
+        for (ExpLastInterviewRow row : queryMapper.findLastInterviews()) {
+            if (row.getEmployeeNumber() != null && row.getLastAt() != null) {
+                result.add(new LastInterview(row.getEmployeeNumber(), Track.EXPERIENCED, row.getLastAt().toLocalDate()));
+            }
         }
         return result;
     }

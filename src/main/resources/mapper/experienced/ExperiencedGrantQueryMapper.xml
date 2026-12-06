@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.interview.experienced.ExperiencedGrantQueryMapper">
+
+  <!-- 면접위원(사번)마다 맡은 경력 면접 가운데 가장 늦은 시작 시각. 지운 일정 · 지운 면접위원 줄은 뺀다.
+       로그인할 때와 사용자 목록을 읽을 때마다 돈다(user.GrantService.sync). 전에는 두 표를 통째로 읽어 서버에서 묶었다 -->
+  <select id="findLastInterviews" resultType="com.interview.experienced.ExpLastInterviewRow">
+    SELECT m.employee_number,
+           MAX(s.start_at) AS last_at
+      FROM experienced_interview_schedule_interviewer m
+      JOIN experienced_interview_schedule s ON s.interview_id = m.interview_id
+                                           AND s.is_deleted = 'N'
+     WHERE m.is_deleted = 'N'
+     GROUP BY m.employee_number
+  </select>
+</mapper>

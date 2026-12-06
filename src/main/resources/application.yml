@@ -44,6 +44,13 @@ springdoc:
     tags-sorter: alpha
     operations-sorter: alpha
 
+# 여러 표를 묶는 조회 매퍼(조회 전용. AGENTS.md 2.1절). SQL 은 src/main/resources/mapper/<기능>/*.xml 에만 쓴다
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    jdbc-type-for-null: 'NULL'   # Oracle 은 NULL 파라미터의 형을 모르면 오류(부적합한 열 유형: 1111)를 낸다
+
 app:
   # 업무 시간대. DB 의 시각은 이 시간대의 값으로 저장된다.
   time-zone: Asia/Seoul

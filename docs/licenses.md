@@ -1,7 +1,8 @@
 # interview-backend-v2 오픈소스 라이선스 목록
 
 - 기준: `build.gradle`(Spring Boot 2.7.5, Java 8)의 의존성을 Gradle로 풀어 낸 결과
-- 모듈 수: 134개 (직접 의존 16개, 간접 의존 118개). 실행 106개, 개발 28개
+- 모듈 수: 138개 (직접 의존 17개, 간접 의존 121개). 실행 110개, 개발 28개
+- 2026-12-06: 조회 매퍼(MyBatis)를 붙이면서 4개가 늘었다(`org.mybatis.spring.boot:mybatis-spring-boot-starter` 와 그것이 끌어오는 3개. 모두 Apache-2.0)
 - 2026-11-30: API 문서 화면(Swagger UI)을 붙이면서 8개가 늘었다(`org.springdoc:springdoc-openapi-ui` 와 그것이 끌어오는 7개. 모두 Apache-2.0)
 - 구분: 실행 = `runtimeClasspath`에 있는 것(배포하는 jar에 들어간다). 개발(테스트) = `testRuntimeClasspath`에만 있는 것. 개발(컴파일 전용) = `compileClasspath`·`annotationProcessor`에만 있는 것(lombok)
 - 버전을 적지 않은 직접 의존은 Spring Boot 2.7.5의 의존성 관리가 정한 버전이다
@@ -17,6 +18,7 @@
 | io.jsonwebtoken:jjwt-impl | 0.11.5 | Apache-2.0 | 실행 |
 | io.jsonwebtoken:jjwt-jackson | 0.11.5 | Apache-2.0 | 실행 |
 | org.apache.poi:poi-ooxml | 5.2.3 | Apache-2.0 | 실행 |
+| org.mybatis.spring.boot:mybatis-spring-boot-starter | 2.3.2 | Apache-2.0 | 실행 |
 | org.springdoc:springdoc-openapi-ui | 1.7.0 | Apache-2.0 | 실행 |
 | org.springframework.boot:spring-boot-starter-data-jpa | 2.7.5 | Apache-2.0 | 실행 |
 | org.springframework.boot:spring-boot-starter-data-redis | 2.7.5 | Apache-2.0 | 실행 |
@@ -88,6 +90,9 @@
 | org.jboss.logging:jboss-logging | 3.4.3.Final | Apache-2.0 | 실행 |
 | org.jboss:jandex | 2.4.2.Final | Apache-2.0 | 실행 |
 | org.reactivestreams:reactive-streams | 1.0.4 | MIT | 실행 |
+| org.mybatis.spring.boot:mybatis-spring-boot-autoconfigure | 2.3.2 | Apache-2.0 | 실행 |
+| org.mybatis:mybatis | 3.5.14 | Apache-2.0 | 실행 |
+| org.mybatis:mybatis-spring | 2.1.2 | Apache-2.0 | 실행 |
 | org.slf4j:jul-to-slf4j | 1.7.36 | MIT | 실행 |
 | org.slf4j:slf4j-api | 1.7.36 | MIT | 실행 |
 | org.springframework.boot:spring-boot | 2.7.5 | Apache-2.0 | 실행 |

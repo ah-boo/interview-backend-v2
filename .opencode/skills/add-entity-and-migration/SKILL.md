@@ -62,7 +62,7 @@ public class Something extends AuditedRow {         // is_deleted 와 등록 · 
 | 문자열 `length` 는 **1000 이하**. 더 길면 `@Lob` | VARCHAR2 한도는 4000바이트, 한글은 3바이트 |
 | 자유 입력 문자열 컬럼에 `nullable = false` 를 걸지 않는다 | Oracle 에서 빈 문자열은 NULL 이라 `""` 저장이 실패한다 |
 | enum 은 `@Enumerated(EnumType.STRING)`, `length = 20` 정도 | 순서(ORDINAL)로 저장하면 값 추가 때 깨진다 |
-| `boolean` 컬럼 이름은 `IS_…` | NUMBER(1,0) 으로 만들어진다 |
+| `boolean` 칸은 이름을 `is_…` 로 하고 `@Convert(converter = YnConverter.class)` 를 단다 | `Y` · `N` 한 글자로 저장한다(설계의 CHECK) |
 | 시각은 `LocalDateTime`, 날짜는 `LocalDate`. 컬럼 이름은 `…_AT`, `…_DT` | `DATE` 를 이름으로 못 쓴다. 시간대는 `Times` 가 처리한다 |
 | `@ManyToOne` / `@OneToMany` 를 쓰지 않는다 | 이 레포의 규칙(패키지 간 결합, 지연 로딩 문제 방지). FK 제약도 만들지 않는다 |
 | JSON 은 CLOB + `JsonNodeConverter`. DB 에서 JSON 내부를 조건으로 조회하지 않는다 | Oracle 버전에 따라 JSON 함수가 다르다. 조회 조건이 될 값은 별도 컬럼으로 뺀다 |
@@ -79,7 +79,7 @@ public class Something extends AuditedRow {         // is_deleted 와 등록 · 
 ## 3. 리포지토리
 
 - 엔티티와 같은 패키지에 **최상위 인터페이스**로 만든다(다른 클래스 안의 중첩 인터페이스는 Spring Data 가 찾지 못한다).
-- `extends JpaRepository<Something, Long>`, 조건 조합이 필요하면 `JpaSpecificationExecutor<Something>` 도.
+- `extends JpaRepository<Something, String>`, 조건 조합이 필요하면 `JpaSpecificationExecutor<Something>` 도.
 
 ## 4. 스키마 반영
 
@@ -97,12 +97,12 @@ public class Something extends AuditedRow {         // is_deleted 와 등록 · 
 dev/prod 는 `ddl-auto=validate` 다. 스키마가 엔티티와 다르면 앱이 뜨지 않는다.
 
 1. `git diff db/oracle/schema.sql` 로 바뀐 부분을 본다.
-2. 그 차이를 ALTER 문으로 옮겨 `db/oracle/changes/YYYYMMDD_설명.sql` 로 저장한다. `db/oracle/changes/` 폴더는 아직 없다. 처음 쓰는 사람이 만든다.
+2. 그 차이를 ALTER 문으로 옮겨 `db/oracle/changes/YYYYMMDD_설명.sql` 로 저장한다.
 
    ```sql
    -- 20261120_add_interview_location.sql
-   alter table iv_interview add (location_name varchar2(200 char));
-   create index ix_iv_interview_loc on iv_interview (location_name);
+   alter table experienced_interview_schedule add (location_name varchar2(200 char));
+   create index exp_interview_schedule_location_name_index on experienced_interview_schedule (location_name);
    ```
 
 3. `NOT NULL` 컬럼을 추가할 때는 기본값을 주거나, NULL 허용으로 추가 → 값 채우기 → NOT NULL 로 변경 순서로 한다.
@@ -118,5 +118,5 @@ dev/prod 는 `ddl-auto=validate` 다. 스키마가 엔티티와 다르면 앱이
 - [ ] `./gradlew generateOracleSchema` 를 돌려 `schema.sql` 을 함께 커밋한다
 - [ ] 운영 DB 가 있으면 `db/oracle/changes/` 에 ALTER 문을 넣었다
 - [ ] `docs/database.md` 의 테이블 표를 고쳤다
-- [ ] local 화면에 보여야 하면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 사용자 · 질문 은행은 `seed/LocalSeedRunner`)에 가짜 데이터를 더했다
+- [ ] local 화면에 보여야 하면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 은행은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더했다
 - [ ] `./gradlew build` 통과

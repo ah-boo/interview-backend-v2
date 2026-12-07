@@ -21,7 +21,7 @@
 | `briefing` | `BriefingNightBatch`, `BriefingNightController`, `NightBatchSource`, `BriefingProperties` | 14 |
 | `questionbank` | `QuestionBankEntry`, `QuestionBankService`, `QuestionBankController` | 2.9 |
 | `newgrad` | `NewGradController`, `NewGradSeasonController`, `NewGradMyController`, `NewGradGeneration`, `NewGradNightBatch`, `NewGradGrantSource` | 10, 12 |
-| `experienced` | 관리자: `ExperiencedController`, `ExpImporter`, `ExpAttachments`, `ExpInterviewSchedules`, `ExpGeneration`. 면접위원: `ExperiencedMyController`, `ExpEvaluations`. 면접 방: `ExpRoomController`, `ExpRoomService`, `ExpRoomAccess`, `ExpRoomQuestions`. Agent 콜백: `ExpInternalRoomController`, `ExpRoomCallbacks`. 면접 뒤: `ExpReportWork`, `ExpMailWork`. 그 밖: `ExperiencedGrantSource`, `ExperiencedStatusService` | 5, 11, 12, 17 |
+| `experienced` | 관리자: `ExperiencedController`, `ExpImporter`, `ExpAttachments`, `ExpInterviewSchedules`, `ExpGeneration`. 면접위원: `ExperiencedMyController`, `ExpEvaluations`. 면접 방: `ExpRoomController`, `ExpRoomService`, `ExpRoomAccess`, `ExpRoomQuestions`. Agent 콜백: `ExpInternalRoomController`, `ExpRoomCallbacks`. 면접 뒤: `ExpReportWork`, `ExpMailWork`. 그 밖: `ExperiencedGrantSource`, `ExperiencedStatusService`, `ExpExtractRecovery`(멈춘 첨부파일 받기 · 추출 되돌리기), `ExperiencedSourceGuard`(prod 에서 견본 연동 막기) | 5, 11, 12, 17 |
 | `mail` | `MailSender`, `LogMailSender`, `KnoxMailSender`, `MailMessage`, `MailProperties` | - |
 | `internal` | `InternalKeyFilter` | 5 |
 | `agent` | `AgentClient`, `HttpAgentClient`, `FakeAgentClient`, `dto.AgentDtos` | 4 |
@@ -96,12 +96,12 @@ PUT /me/experienced/interviews/{EIV}/evaluation   면접위원의 면접 평가(
 
 | 대상 | 규칙 | 코드 |
 | --- | --- | --- |
-| `/api/v1/health`, `/api/v1/auth/**` | 인증 없음 | `SecurityConfig` |
+| `/api/v1/health`, `/api/v1/auth/**`, 켜져 있을 때의 API 문서 화면(`/swagger-ui.html`, `/v3/api-docs/**`) | 인증 없음 | `SecurityConfig` |
 | 그 밖의 `/api/v1/**` | access 토큰(JWT) | `JwtAuthenticationFilter` |
 | API 명세 표의 (ADMIN) | ADMIN 만 | 컨트롤러의 `@PreAuthorize("hasRole('ADMIN')")` |
 | 경력 면접 방 · 질문 · 물었음 · 채택 · 내 메모 | 그 면접(일정)의 면접위원만(관리자도 면접위원이 아니면 403) | `ExpRoomAccess` |
 | 내 면접(`/me/new-grad/…`, `/me/experienced/…`) | 그 조 · 면접의 면접위원 | `NewGradMyService`, `ExperiencedMyService` |
-| 그 밖의 조회(면접위원 목록, 질문 은행, 시스템 상태, 페르소나) | 로그인한 사용자 모두 | - |
+| 그 밖의 조회(질문 은행, 시스템 상태, 페르소나, 코드) | 로그인한 사용자 모두 | - |
 | `/internal/v1/**` | `X-Internal-Key` | `InternalKeyFilter` |
 
 ## 7. 블라인드

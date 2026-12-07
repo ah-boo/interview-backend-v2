@@ -10,7 +10,7 @@ AI(요약, 질문, STT, 채점, 보고서)는 별도 서비스인 Agent 가 하�
      └──WebSocket (입장권)──────────────▶ Agent(Python) ──▶ 사내 LLM / Whisper
 ```
 
-- 스택: Java 8, Spring Boot 2.7.5, Gradle 7.5.1, Spring Data JPA, Oracle, Redis(Sentinel), JWT(jjwt), Apache POI
+- 스택: Java 8, Spring Boot 2.7.5, Gradle 7.5.1, Spring Data JPA, MyBatis(조회 전용), Oracle, Redis(Sentinel), JWT(jjwt), Apache POI
 - API 명세: [docs/contract/api-contract.md](docs/contract/api-contract.md) (세 레포 공통 문서의 복사본)
 - AI 코딩 도구(OpenCode)용 규칙: [AGENTS.md](AGENTS.md), 작업 절차: `.opencode/skills/`
 
@@ -35,7 +35,7 @@ curl -H "Authorization: Bearer <토큰>" http://localhost:8080/api/v1/experience
 
 - 처음 뜰 때 가짜 시드 데이터가 들어간다: 질문 은행(`LocalSeedRunner`). 사람은 견본 사람 정보(`resources/people/`)이고, `E1001` 김서연이 처음 관리자(`app.permission.initial-admins`), `E1002`~`E1006` 은 견본 일정으로 면접위원 권한을 받는다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`)이 넣는다.
 - DB 파일은 `./data/` 에 생긴다. 지우면 시드부터 다시 시작한다. 예전에 만든 `data/` 폴더가 있으면 스키마나 값이 지금과 달라 읽을 때 오류가 날 수 있다. 서버를 끄고 `data/` 를 지운 뒤 다시 띄운다([docs/setup.md](docs/setup.md) 2장).
-- Agent 없이 AI 호출(사전 리포트·질문·면접 뒤 리포트)까지 보려면 가짜 Agent 로 띄운다: `AGENT_MODE=fake ./gradlew bootRun`. 가짜 Agent 는 페르소나가 전달되는 것이 보이도록 준비된 질문 앞에 `[페르소나 이름]`을 붙인다(실제 Agent 는 아직 페르소나를 무시한다. API 명세로는 질문의 표현을 바꾸게 되어 있다)
+- Agent 없이 AI 호출(사전 리포트·질문·면접 뒤 리포트)까지 보려면 가짜 Agent 로 띄운다: `AGENT_MODE=fake ./gradlew bootRun`. 가짜 Agent 는 페르소나가 전달되는 것이 보이도록 준비된 질문 앞에 `[페르소나 이름]`을 붙인다(실제 Agent 는 페르소나를 반영한다: 면접 전 질문은 2026-11-30 부터, 면접 중 꼬리 질문 추천은 2026-12-06 부터)
 
 ## 명령어
 
@@ -52,7 +52,7 @@ curl -H "Authorization: Bearer <토큰>" http://localhost:8080/api/v1/experience
 | 프로파일 | DB | 토큰 저장소 | 로그인 | 비고 |
 | --- | --- | --- | --- | --- |
 | `local` | H2 (Oracle 호환 모드, 파일 `./data/`), `ddl-auto=update` | 메모리 | dev-login | 시드 데이터. `bootRun` 의 기본값 |
-| `dev` | Oracle, `ddl-auto=validate` | Redis Sentinel | (ad 와 함께) | 개발 서버 |
+| `dev` | Oracle, `ddl-auto=validate` | Redis Sentinel | (ad 와 함께) | 개발 서버. 개발용 기본 비밀키면 시작을 거부한다 |
 | `prod` | Oracle, `ddl-auto=validate` | Redis Sentinel | (ad 와 함께) | 개발용 기본 비밀키면 시작을 거부한다 |
 | `ad` | - | - | AD SSO **자리만 있음** | `prod,ad` 처럼 함께 켠다. [docs/auth.md](docs/auth.md) |
 
@@ -76,6 +76,7 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 | `REDIS_SENTINEL_MASTER`, `REDIS_SENTINEL_NODES` | dev, prod | 없음 | 예: `mymaster`, `h1:26379,h2:26379,h3:26379` |
 | `REDIS_PASSWORD`, `REDIS_SENTINEL_PASSWORD` | dev, prod | 빈 값 | Redis / Sentinel 암호 |
 | `APP_INSTANCE_ID` | 전부 | 호스트 이름 | 서버 이름(`app.jobs.instance-id`) |
+| `INITIAL_ADMINS` | dev, prod | 빈 값(local 은 설정에 `E1001`) | 처음 관리자의 사번(쉼표로 여럿). 서버가 뜰 때 개인 관리자 줄이 없으면 넣는다(`app.permission.initial-admins`) |
 | `MAIL_MODE` | 전부 | `off` | 메일 보내기(`off`, `log`, `knox`). [docs/mail.md](docs/mail.md) |
 | `API_DOCS_ENABLED` | 전부 | local 은 `true`, 그 밖은 `false` | API 문서 화면(Swagger UI, `/swagger-ui.html`)을 켠다. 꺼져 있으면 그 주소가 없다(404) |
 
@@ -96,7 +97,7 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 src/main/java/com/interview/
   common/         오류 응답, 페이지 응답, 시각 변환, JSON 컬럼 변환기, 글자 ID, AI 호출 스레드풀(JobConfig), health
   auth/           JWT, 보안 설정, TokenStore(메모리/Redis), AuthProvider(dev-login/AD SSO 자리)
-  user/           사용자, 면접관 목록, 면접위원 권한(GrantSource), 관리자 권한 주기
+  user/           사내 사람 정보(PersonDirectory), 권한 표, 면접위원 권한(GrantSource), 관리자 · 부서 권한 주기
   persona/        면접 페르소나(목록, 관리자 관리, 기본 다섯 가지 넣기)
   code/           코드 관리
   agentconfig/    에이전트 관리(질문 유형, 질문 생성 · 꼬리 질문 · 리포트 설정)
@@ -109,7 +110,7 @@ src/main/java/com/interview/
   internal/       X-Internal-Key 필터
   systemstatus/   시스템 상태(서비스 연결, AI 리포트 대기, 일별 면접 방 수), AI 모델 보기. 읽기 전용
   apidocs/        API 문서 화면(Swagger UI) 설정
-  seed/           local 시드 데이터(사용자, 질문 은행)
+  seed/           local 시드 데이터(질문 은행)
 src/main/resources/
   application*.yml      프로파일별 설정
   newgrad-columns.yml   신입 파일의 열 이름(블라인드 열 포함)

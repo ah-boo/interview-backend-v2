@@ -41,48 +41,26 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.interview.newgrad.NewGradApplicantQueryMapper">
+<mapper namespace="com.interview.newgrad.NewGradScheduleQueryMapper">
 
-  <!-- 시즌별 지원자 목록. 지운 시즌은 보이지 않는다 -->
-  <select id="findApplicants" resultType="com.interview.newgrad.NewGradApplicantRow">
+  <!-- 면접 일정 화면이 지원자에서 쓰는 칸만 읽는다 -->
+  <select id="findApplicants" resultType="com.interview.newgrad.NewGradApplicantRefRow">
     SELECT a.applicant_number,
            a.name,
            a.applicant_type,
-           p.id AS applicant_id
+           b.major_field
       FROM new_grad_applicant a
-      JOIN new_grad_recruitment r ON r.id = a.recruitment_id AND r.is_deleted = 'N'
-      LEFT JOIN applicant p ON p.new_grad_recruitment_id = a.recruitment_id
-                           AND p.track = 'NEW_GRAD'
-                           AND p.applicant_number = a.applicant_number
-    <where>
-      a.recruitment_id = #{c.recruitmentId}
-      <if test="c.applicantType != null">
-        AND a.applicant_type = #{c.applicantType}
-      </if>
-      <if test="c.keyword != null">
-        AND (a.name LIKE '%' || #{c.keyword} || '%' OR a.applicant_number LIKE '%' || #{c.keyword} || '%')
-      </if>
-    </where>
-    <choose>
-      <when test="c.sort == 'NAME'">ORDER BY a.name, a.applicant_number</when>
-      <otherwise>ORDER BY a.applicant_number</otherwise>
-    </choose>
-    OFFSET #{c.offset} ROWS FETCH NEXT #{c.size} ROWS ONLY
-  </select>
-
-  <select id="countApplicants" resultType="long">
-    SELECT COUNT(*)
-      FROM new_grad_applicant a
-      JOIN new_grad_recruitment r ON r.id = a.recruitment_id AND r.is_deleted = 'N'
-    <where>
-      a.recruitment_id = #{c.recruitmentId}
-      <if test="c.applicantType != null">AND a.applicant_type = #{c.applicantType}</if>
-    </where>
+      LEFT JOIN new_grad_applicant_basic b ON b.recruitment_id = a.recruitment_id
+                                          AND b.applicant_number = a.applicant_number
+                                          AND b.is_deleted = 'N'
+     WHERE a.recruitment_id = #{recruitmentId}
+       AND a.is_deleted = 'N'
+     ORDER BY a.applicant_number
   </select>
 </mapper>
 ```
 
-위 표 · 칸 이름은 새 DB 설계의 예시다. 실제로는 그때 엔티티가 쓰는 표 이름을 쓴다.
+위는 실제 매퍼(`src/main/resources/mapper/newgrad/NewGradScheduleQueryMapper.xml`)를 줄인 것이다. 조건이 여럿이면 `<where>` · `<if>` 로 조립하고, 정렬 칸을 고르면 `<choose>`, 페이지는 `OFFSET #{offset} ROWS FETCH NEXT #{size} ROWS ONLY` 로 쓴다.
 
 지킬 것(`AGENTS.md` 2.1절 요약):
 

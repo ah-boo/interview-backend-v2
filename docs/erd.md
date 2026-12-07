@@ -2,17 +2,17 @@
 
 > 다루는 것: 표와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30. 2026-12-06 에 옛 `IV_` 표를 걷어낸 것을 반영했다). 표와 칸의 설명은 [database.md](database.md).
 >
-> **표 사이에 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계이고, DB 가 지켜 주지 않는다(코드가 지킨다).
+> **`schema.sql` 에는 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계다. 설계의 외래 키 64개는 `db/oracle/design-constraints.sql` 이 건다(그 밖의 관계는 코드가 지킨다).
 >
 > 선 읽는 법: `||--o{` 는 "하나에 여러 개", `||--o|` 는 "하나에 많아야 하나", 왼쪽이 `|o` 면 그 번호가 비어 있을 수 있다. 칸의 `PK` 는 기본 키, `FK` 는 다른 표의 번호를 담는 칸이다.
 >
 > 스키마를 바꾸면 `./gradlew generateOracleSchema` 로 `schema.sql` 을 다시 만든 뒤 이 그림도 고친다.
 >
-> `persona` 는 새 DB 설계(`docs/db-v2/`)로 옮긴 표라 이름이 소문자이고 IV_ 가 없다(2026-12-04). 2026-12-05에 새 구상(`docs/db-v2/20261204/persona-db.md`)으로 다시 옮겨 ID 가 글자(`persona_id`)이고 삭제 유무 칸이 있다. 페르소나를 가리키는 `PERSONA_ID` 칸도 모두 글자다. 같은 날 더한 코드 표 `common_code_group` · `common_code` 는 이 그림에 아직 없다(`docs/db-v2/db-entity-erd.md` 에 있다).
+> `persona` 는 새 DB 설계(`docs/db-v2/`)로 옮긴 표라 이름이 소문자이고 IV_ 가 없다(2026-12-04). 2026-12-05에 새 구상(`docs/db-v2/20261204/persona-db.md`)으로 다시 옮겨 ID 가 글자(`persona_id`)이고 삭제 유무 칸이 있다. 페르소나를 가리키는 `PERSONA_ID` 칸도 모두 글자다. 같은 날 더한 코드 표 `common_code_group` · `common_code` 는 이 그림에 아직 없다(`docs/db-v2/db-entity-erd.md` 에 있다). 권한 표 `permission` · `permission_assignment` 와 신입 물었음 표 `new_grad_question_asked_mark` 도 그림에는 없고 6절 표 목록에만 있다.
 
 ## 1. 한눈에
 
-2026-12-06 에 옛 공통 표(`IV_RECRUITMENT`, `IV_CANDIDATE`, `IV_INTERVIEW`, `IV_BRIEFING`, `IV_QUESTION`, `IV_ROOM`, `IV_UTTERANCE`, `IV_FOLLOW_UP`, `IV_EVALUATION`, `IV_REPORT`, `IV_AI_JOB`, `IV_MAIL_DELIVERY`, 엑셀 올리기 · 신입 · 경력 앞 판의 표 등)를 걷어냈다. 남은 `IV_` 표는 사용자(`IV_USER_ACCOUNT`) 하나다(질문 은행은 같은 날 새 구상의 `question_bank` 로 바꿨다). 그 밖은 새 구상의 표다.
+2026-12-06 에 옛 공통 표(`IV_RECRUITMENT`, `IV_CANDIDATE`, `IV_INTERVIEW`, `IV_BRIEFING`, `IV_QUESTION`, `IV_ROOM`, `IV_UTTERANCE`, `IV_FOLLOW_UP`, `IV_EVALUATION`, `IV_REPORT`, `IV_AI_JOB`, `IV_MAIL_DELIVERY`, 엑셀 올리기 · 신입 · 경력 앞 판의 표 등)를 걷어냈다. 남은 `IV_` 표는 없다(사용자 표 `IV_USER_ACCOUNT` 도 같은 날 없앴고, 질문 은행은 새 구상의 `question_bank` 로 바꿨다). 그 밖은 새 구상의 표다.
 
 - 에이전트 관리(2절): `agent` 와 설정 다섯 표. 신입 · 경력의 질문 묶음이 에이전트(면접 종류)를 가리킨다.
 - 관리자 신입(3절): 채용 시즌 → 지원자 · 면접 일정 · 사전 리포트 · 질문. 신입은 면접 방이 없다.
@@ -441,7 +441,7 @@ erDiagram
     experienced_applicant ||..o{ experienced_applicant_motivation : "applicant_number"
     experienced_applicant ||..o{ experienced_applicant_attachment : "applicant_number"
     experienced_applicant ||..o{ experienced_interview_schedule : "applicant_number"
-    experienced_interview_schedule ||--o{ experienced_interview_schedule_interviewer : "schedule_number"
+    experienced_interview_schedule ||--o{ experienced_interview_schedule_interviewer : "interview_id"
     experienced_applicant ||..o{ experienced_pre_interview_report : "applicant_number"
     experienced_pre_interview_report ||--o{ experienced_pre_interview_report_attachment : "pre_interview_report_id"
     experienced_applicant_attachment ||..o{ experienced_pre_interview_report_attachment : "attachment_id"
@@ -449,15 +449,15 @@ erDiagram
     experienced_pre_interview_report ||..o{ experienced_question_set : "pre_interview_report_id"
     experienced_question_set ||--o{ experienced_question : "question_set_id"
     experienced_question_set ||--o{ experienced_question_type_judgment : "question_set_id"
-    experienced_interview_schedule ||..o| experienced_interview_session : "schedule_number"
+    experienced_interview_schedule ||..o| experienced_interview_session : "interview_id"
     experienced_interview_session ||..o{ experienced_interview_utterance : "interview_session_id"
     experienced_interview_session ||..o{ experienced_follow_up_recommendation : "interview_session_id"
     experienced_follow_up_recommendation ||..o{ experienced_follow_up_adoption : "recommendation_id"
     experienced_question |o..o{ experienced_question_asked_mark : "question_id"
-    experienced_interview_schedule ||..o{ experienced_interviewer_memo : "schedule_number"
-    experienced_interview_schedule ||..o{ experienced_interview_evaluation : "schedule_number"
-    experienced_interview_schedule ||..o| experienced_interview_report : "schedule_number"
-    experienced_interview_report ||..o{ experienced_mail_delivery : "schedule_number"
+    experienced_interview_schedule ||..o{ experienced_interviewer_memo : "interview_id"
+    experienced_interview_schedule ||..o{ experienced_interview_evaluation : "interview_id"
+    experienced_interview_schedule ||..o| experienced_interview_report : "interview_id"
+    experienced_interview_report ||..o{ experienced_mail_delivery : "interview_id"
     experienced_applicant {
         string applicant_number PK
         string name
@@ -517,7 +517,8 @@ erDiagram
         text extracted_text
     }
     experienced_interview_schedule {
-        string schedule_number PK
+        string interview_id PK
+        string schedule_number
         string applicant_number
         string interview_kind_code
         datetime start_at
@@ -527,7 +528,7 @@ erDiagram
         string match_status
     }
     experienced_interview_schedule_interviewer {
-        string schedule_number PK
+        string interview_id PK
         string employee_number PK
         string knox_id
     }
@@ -593,7 +594,7 @@ erDiagram
     }
     experienced_interview_session {
         string interview_session_id PK
-        string schedule_number
+        string interview_id
         string session_status
         datetime started_at
         datetime ended_at
@@ -623,24 +624,24 @@ erDiagram
         string recommendation_id
     }
     experienced_interviewer_memo {
-        string schedule_number PK
+        string interview_id PK
         string employee_number PK
         clob memo_text
     }
     experienced_interview_evaluation {
-        string schedule_number PK
+        string interview_id PK
         string employee_number PK
         string report_item_id PK
         string evaluation_text
     }
     experienced_interview_report {
-        string schedule_number PK
+        string interview_id PK
         string report_status
         clob content
         datetime generated_at
     }
     experienced_mail_delivery {
-        string schedule_number PK
+        string interview_id PK
         string employee_number PK
         string delivery_status
         datetime sent_at
@@ -673,7 +674,7 @@ erDiagram
 | `new_grad_applicant_schedule.group_code`, `new_grad_interviewer_schedule.group_code` | 같은 시즌 · 같은 면접 종류의 평가위원조(`new_grad_interviewer_group`) |
 | `experienced_interview_schedule_interviewer.employee_number`, `experienced_follow_up_adoption.employee_number`, `experienced_question_asked_mark.employee_number`, `experienced_interviewer_memo.employee_number`, `experienced_interview_evaluation.employee_number`, `experienced_mail_delivery.employee_number` | 사내 `USERS` 의 사번과 글자로 이어진다 |
 | `agent.applicant_type`, `agent.interview_kind_code` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
-| `…_BY` 칸(`UPLOADED_BY`, `REQUESTED_BY`, `UPDATED_BY` 등) | 사람의 이름을 글자로 적어 둔 것이다(번호가 아니다) |
+| `created_by` · `updated_by` 칸(`regeneration_requested_by` 같은 `…_by` 칸 포함) | 사람의 사번을 글자로 적어 둔 것이다(서버가 넣은 줄은 `SYSTEM`). 사내 `USERS` 의 사번과 글자로 이어진다 |
 
 ## 6. 표 목록
 
@@ -686,8 +687,8 @@ erDiagram
 | `experienced_applicant_language_certificate` | 11 | - |
 | `experienced_applicant_activity` | 12 | - |
 | `experienced_applicant_motivation` | 9 | - |
-| `experienced_applicant_attachment` | 22 | - |
-| `experienced_interview_schedule` | 13 | - |
+| `experienced_applicant_attachment` | 23 | - |
+| `experienced_interview_schedule` | 14 | - |
 | `experienced_interview_schedule_interviewer` | 8 | - |
 | `experienced_pre_interview_report` | 17 | - |
 | `experienced_pre_interview_report_attachment` | 10 | - |
@@ -695,17 +696,17 @@ erDiagram
 | `experienced_question` | 16 | - |
 | `experienced_question_type_judgment` | 14 | - |
 | `experienced_interview_session` | 14 | - |
-| `experienced_interview_utterance` | 15 | - |
+| `experienced_interview_utterance` | 16 | - |
 | `experienced_follow_up_recommendation` | 14 | - |
 | `experienced_follow_up_adoption` | 8 | - |
 | `experienced_question_asked_mark` | 10 | - |
 | `experienced_interviewer_memo` | 8 | - |
 | `experienced_interview_evaluation` | 11 | - |
-| `experienced_interview_report` | 15 | - |
-| `experienced_mail_delivery` | 13 | - |
+| `experienced_interview_report` | 16 | - |
+| `experienced_mail_delivery` | 14 | - |
 | `experienced_applicant_import` | 16 | - |
 | `experienced_applicant_import_result` | 10 | `experienced_applicant_import` |
-| `persona` | 12 | - |
+| `persona` | 14 | - |
 | `agent` | 14 | - |
 | `question_generation_setting` | 13 | `agent` |
 | `question_type` | 19 | `agent` |
@@ -730,3 +731,6 @@ erDiagram
 | `new_grad_question` | 16 | `new_grad_question_set`, `new_grad_question`, `question_type` |
 | `new_grad_question_type_judgment` | 14 | `new_grad_question_set`, `question_type` |
 | `question_bank` | 10 | `agent` |
+| `permission` | 10 | - |
+| `permission_assignment` | 12 | `permission` |
+| `new_grad_question_asked_mark` | 7 | `new_grad_question` |

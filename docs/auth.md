@@ -8,7 +8,7 @@
 | Agent ↔ 백엔드 `/internal/v1/**` | `X-Internal-Key` 헤더 | `INTERNAL_API_KEY` (양방향 같은 값) | `internal.InternalKeyFilter`, `agent.HttpAgentClient` |
 | 프론트 → Agent WebSocket | 방 입장권(JWT, HS256, 5분) | `ROOM_TICKET_SECRET` (Agent 와 공유) | `experienced.ExpRoomService.ticket` |
 
-인증 없이 열린 경로: `/api/v1/health`, `/api/v1/auth/**`. 그 밖의 경로는 모두 거부한다(`SecurityConfig`).
+인증 없이 열린 경로: `/api/v1/health`, `/api/v1/auth/**`. API 문서 화면(`/swagger-ui.html`, `/v3/api-docs/**`)도 켜져 있으면 인증 없이 열린다. 그 밖의 경로는 모두 거부한다(`SecurityConfig`).
 
 ## 2. 토큰
 
@@ -76,7 +76,7 @@
 ## 6. 비밀값 관리
 
 - 비밀값은 환경변수로만 넣는다. 저장소에는 개발용 기본값만 있다.
-- `auth.SecretsGuard` 가 시작할 때 검사한다: `JWT_SECRET`·`ROOM_TICKET_SECRET` 이 32바이트 미만이면 거부, `prod` 에서 `INTERNAL_API_KEY`·`ROOM_TICKET_SECRET` 이 개발용 기본값이면 거부.
+- `auth.SecretsGuard` 가 시작할 때 검사한다: `JWT_SECRET`·`ROOM_TICKET_SECRET` 이 32바이트 미만이면 거부, `local` 이 아닌 프로파일(dev · prod)에서 `INTERNAL_API_KEY`·`ROOM_TICKET_SECRET` 이 개발용 기본값이거나 `INTERNAL_API_KEY` 가 16바이트 미만이면 거부, `local` 을 dev · prod 와 함께 켜면 거부.
 - `JWT_SECRET` 을 바꾸면 발급된 access 토큰이 모두 무효가 된다(사용자는 refresh 로 다시 받는다).
 - **옛 판이 돌던 서버에 이 판을 처음 올릴 때(2026-12-06 점검 M3)**: 2026-12-06 에 access 토큰의 `sub` 를 숫자 사용자 id 에서 사번으로 바꿨다. 토큰을 읽는 쪽은 서명과 만료만 보므로, 그대로 올리면 옛 토큰이 만료(최대 30분)까지 통한다. 그 사이 옛 토큰의 역할이 그대로 쓰이고, 등록 · 수정아이디에 숫자가 들어가고, 자기 역할 바꾸기 금지(`SELF_ROLE`)를 비켜 간다. 그래서 배포할 때 아래 두 가지를 한다(코드로 막지 않는다. 한 번뿐인 일이고, 이 판은 어차피 DB 를 새로 만드는 배포다).
   1. `JWT_SECRET` 을 새 값으로 바꾼다. 옛 access 토큰은 서명이 맞지 않아 401 이 되고 다시 로그인한다.

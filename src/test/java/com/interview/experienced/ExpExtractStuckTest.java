@@ -16,8 +16,9 @@ import com.interview.support.ApiTestSupport;
 /**
  * 추출 중(RUNNING)으로 남은 첨부파일의 정리: 시작한 지 오래된 것만 실패로 돌린다(2026-11-29 검토).
  * 전에는 서버가 뜰 때 RUNNING 을 모두 돌려, 다른 서버가 지금 추출하고 있는 것까지 실패가 됐다.
- * 시작한 때는 `last_attempted_at` 으로 본다(`docs/db-v2/20261204/experienced-db.md` 2절 11번). 받기 전(WAITING)으로 오래 남은 것은
- * 실패로 돌리지 않고 다시 가져가 받는다. 받기를 가져가는 것은 조건부 UPDATE 라 서버 둘이 함께 받지 않는다.
+ * 시작한 때는 `last_attempted_at` 으로 본다(`docs/db-v2/20261204/experienced-db.md` 2절 11번). 받기 전(WAITING)으로 오래 남은 것 가운데
+ * 받기를 시작한 적이 없는 것은 다시 가져가 받고, 시작한 적이 있는 것은 받기 실패로 돌린다(2026-12-07. 끝없이 다시 받지 않게).
+ * 받기를 가져가는 것은 조건부 UPDATE 라 서버 둘이 함께 받지 않는다.
  * 가져온 지원자와 겹치지 않는 지원자 ID 로 넣고 끝나면 지운다.
  */
 class ExpExtractStuckTest extends ApiTestSupport {
@@ -76,8 +77,14 @@ class ExpExtractStuckTest extends ApiTestSupport {
         String freshByStart = busy(5, "RUNNING", Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L), Times.now());
         // 다른 서버가 방금 받기 시작한 것은 건드리지 않는다
         String downloading = busy(6, "WAITING", Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L), Times.now());
+        // 받기를 시작한 지 오래됐는데 아직 받기 전인 것(받다가 서버가 멈췄다)은 다시 받지 않고 받기 실패로 돌린다
+        String diedDownloading = busy(9, "WAITING", Times.now(), Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L));
 
-        attachments.failInterrupted();
+        assertThat(attachments.failInterrupted()).as("실패로 돌린 수: 추출 둘 + 받기 하나").isEqualTo(3);
+        ExpAttachment died = repository.findById(diedDownloading).get();
+        assertThat(died.getStatus()).isEqualTo("DOWNLOAD_FAILED");
+        assertThat(died.getFailureReason()).contains("중단");
+        assertThat(died.getExtractedAt()).isNotNull();
 
         assertThat(repository.findById(fresh).get().getStatus()).isEqualTo("RUNNING");
         ExpAttachment failed = repository.findById(stuck).get();
@@ -95,6 +102,33 @@ class ExpExtractStuckTest extends ApiTestSupport {
         // 실패로 돌린 뒤에 한 번 더 돌아도 방금 시작한 것은 그대로다
         attachments.failInterrupted();
         assertThat(repository.findById(fresh).get().getStatus()).isEqualTo("RUNNING");
+    }
+
+    /** 받은 원본을 저장소에 두지 못하면 받기 전으로 남기지 않고 받기 실패로 적는다(2026-12-07. 남기면 끝없이 다시 받는다). */
+    @Test
+    void failingToStoreTheFileIsADownloadFailure() throws java.io.IOException {
+        String id = busy(10, "WAITING", Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L));
+        ExpAttachment a = repository.findById(id).get();
+        // 견본에 있는 파일이라 받기는 된다
+        a.setSourceFileKey(FakeExperiencedSource.applicantId(0) + "/1");
+        repository.save(a);
+        String dir = props.getAttachmentDir();
+        java.nio.file.Path notADirectory = java.nio.file.Files.createTempFile("exp-attachments", ".tmp");
+        try {
+            // 저장 폴더 자리에 파일이 있어 원본을 둘 수 없다
+            props.setAttachmentDir(notADirectory.toString());
+            attachments.failInterrupted();
+        } finally {
+            props.setAttachmentDir(dir);
+            java.nio.file.Files.deleteIfExists(notADirectory);
+        }
+        ExpAttachment failed = repository.findById(id).get();
+        assertThat(failed.getStatus()).isEqualTo("DOWNLOAD_FAILED");
+        assertThat(failed.getFailureReason()).contains("원본 파일을 받지 못했습니다");
+        assertThat(failed.getStoragePath()).isNull();
+        assertThat(failed.getExtractedAt()).isNotNull();
+        // 다시 돌아도 다시 받지 않는다(받기 전이 아니다)
+        assertThat(attachments.failInterrupted()).isZero();
     }
 
     @Test

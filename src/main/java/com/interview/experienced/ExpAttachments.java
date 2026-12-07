@@ -117,8 +117,11 @@ class ExpAttachments {
      * 받기 · 추출을 시작한 지(`last_attempted_at`. 아직 시작한 적이 없으면 마지막으로 고친 때) app.experienced.extract-stuck-minutes 를 넘긴 것만 본다:
      * 서버가 뜰 때 모두 돌리면 다른 서버가 지금 받고 있거나 추출하고 있는 것까지 건드린다(2026-11-29 검토).
      * - 추출 중(RUNNING)이던 것은 추출 실패로 돌린다(화면에서 다시 추출할 수 있다).
-     * - 받기 전(WAITING)이던 것은 실패로 돌리지 않고 다시 받는다: 받기를 접수한 서버가 멈추면 그 줄을 받을 곳이 없기 때문이다.
+     * - 받기 전(WAITING)이고 받기를 시작한 적이 없는 것(`last_attempted_at` 이 비었다)은 다시 받는다: 받기를 접수한 서버가 멈추면 그 줄을 받을 곳이 없기 때문이다.
      *   가져가기는 조건부 UPDATE 라 서버 둘이 함께 받지 않는다({@link ExpAttachmentRepository#claimDownload}).
+     * - 받기 전(WAITING)인데 받기를 시작한 적이 있는 것(받다가 서버가 멈췄거나 결과를 적지 못했다)은 받기 실패(DOWNLOAD_FAILED)로 돌린다(2026-12-07).
+     *   시도 횟수 칸이 없어, 다시 받게 두면 같은 까닭으로 끝없이 되풀이되고 그 지원자의 사전 리포트 · 질문이 만들어지지 않는다.
+     *   화면에서 다시 추출하면 파일부터 다시 받는다.
      * 돌려주는 값: 실패로 돌린 수.
      */
     int failInterrupted() {
@@ -132,12 +135,12 @@ class ExpAttachments {
                 if (started != null && started.isAfter(before)) {
                     continue;
                 }
-                if (ExpAttachment.WAITING.equals(a.getStatus())) {
+                if (ExpAttachment.WAITING.equals(a.getStatus()) && a.getLastAttemptedAt() == null) {
                     again.add(a);
                     continue;
                 }
                 LocalDateTime now = Times.now();
-                a.setStatus(ExpAttachment.FAILED);
+                a.setStatus(ExpAttachment.WAITING.equals(a.getStatus()) ? ExpAttachment.DOWNLOAD_FAILED : ExpAttachment.FAILED);
                 a.setFailureReason(reason("INTERRUPTED"));
                 a.setExtractedAt(now);
                 a.touch(a.getUpdatedBy(), now);
@@ -281,6 +284,24 @@ class ExpAttachments {
         }
     }
 
+    /** 원본을 받지 못했거나 저장소에 두지 못했다: 받기 실패로 적고, 그 지원자의 파일이 모두 끝났으면 사전 리포트 · 질문으로 넘어간다. */
+    private void downloadFailed(final ExpAttachment found, final int round) {
+        tx.execute(status -> {
+            ExpAttachment a = current(found.getId(), round);
+            if (a != null) {
+                LocalDateTime now = Times.now();
+                a.setStatus(ExpAttachment.DOWNLOAD_FAILED);
+                a.setFailureReason(reason("MISSING"));
+                a.setStoragePath(null);
+                a.setFileFingerprint(null);
+                a.setExtractedAt(now);
+                a.touch(a.getUpdatedBy(), now);
+            }
+            return null;
+        });
+        settled(found.getApplicantNumber(), found.getUpdatedBy());
+    }
+
     /** 첨부파일 하나: (원본이 없으면) 받아서 저장소에 두고, 글자를 뽑아 결과를 적는다. 받기와 추출은 트랜잭션 밖에서, 저장만 짧은 트랜잭션으로. */
     private void process(final String id, final int round) {
         final ExpAttachment found = repository.findById(id).orElse(null);
@@ -302,39 +323,33 @@ class ExpAttachments {
                 file = null;
             }
             if (file == null || file.getBytes() == null) {
-                tx.execute(status -> {
-                    ExpAttachment a = current(id, round);
-                    if (a != null) {
-                        LocalDateTime now = Times.now();
-                        a.setStatus(ExpAttachment.DOWNLOAD_FAILED);
-                        a.setFailureReason(reason("MISSING"));
-                        a.setStoragePath(null);
-                        a.setFileFingerprint(null);
-                        a.setExtractedAt(now);
-                        a.touch(a.getUpdatedBy(), now);
-                    }
-                    return null;
-                });
-                settled(found.getApplicantNumber(), found.getUpdatedBy());
+                downloadFailed(found, round);
                 return;
             }
             bytes = file.getBytes();
             sampleText = file.getSampleText();
-            final String path = fileStore.put(id, found.getFileName(), bytes);
-            final String fingerprint = sha256(bytes);
-            tx.execute(status -> {
-                ExpAttachment a = current(id, round);
-                if (a != null) {
-                    a.setStoragePath(path);
-                    a.setFileFingerprint(fingerprint);
-                    LocalDateTime now = Times.now();
-                    a.setStatus(ExpAttachment.RUNNING);
-                    a.setMethod("IMAGE".equals(a.getFileKind()) ? "OCR" : "TEXT");
-                    a.setLastAttemptedAt(now);
-                    a.touch(a.getUpdatedBy(), now);
-                }
-                return null;
-            });
+            // 받은 원본을 저장소에 두지 못해도 받기 실패다(2026-12-07): 잡지 않으면 줄이 받기 전으로 남아 끝나지 않는다
+            try {
+                final String path = fileStore.put(id, found.getFileName(), bytes);
+                final String fingerprint = sha256(bytes);
+                tx.execute(status -> {
+                    ExpAttachment a = current(id, round);
+                    if (a != null) {
+                        a.setStoragePath(path);
+                        a.setFileFingerprint(fingerprint);
+                        LocalDateTime now = Times.now();
+                        a.setStatus(ExpAttachment.RUNNING);
+                        a.setMethod("IMAGE".equals(a.getFileKind()) ? "OCR" : "TEXT");
+                        a.setLastAttemptedAt(now);
+                        a.touch(a.getUpdatedBy(), now);
+                    }
+                    return null;
+                });
+            } catch (RuntimeException e) {
+                log.warn("첨부파일의 원본을 저장소에 두지 못했습니다: {}", id, e);
+                downloadFailed(found, round);
+                return;
+            }
         }
         final Outcome outcome = extract(id, new ExperiencedSource.AttachmentFile(found.getFileName(), bytes, sampleText));
         tx.execute(status -> {

@@ -11,7 +11,7 @@
   <sql id="scheduleNotHidden">
     (COALESCE(LENGTH(a.applicant_type), 0) = 0
      OR COALESCE((SELECT MAX(s2.start_at)
-                    FROM experienced_interview_schedule s2
+                    FROM ${tablePrefix}experienced_interview_schedule s2
                    WHERE s2.applicant_number = s.applicant_number
                      AND s2.is_deleted = 'N'
                      AND s2.match_status = 'MATCHED'), #{hideBefore}) &gt;= #{hideBefore})
@@ -19,8 +19,8 @@
 
   <!-- 지우지 않은 일정 s 와 그 지원자 a(지우지 않은 줄. 없을 수 있다) -->
   <sql id="scheduleWithApplicant">
-      FROM experienced_interview_schedule s
-      LEFT JOIN experienced_applicant a ON a.applicant_number = s.applicant_number
+      FROM ${tablePrefix}experienced_interview_schedule s
+      LEFT JOIN ${tablePrefix}experienced_applicant a ON a.applicant_number = s.applicant_number
                                        AND a.is_deleted = 'N'
   </sql>
 
@@ -52,7 +52,7 @@
   <select id="findSchedule" resultType="com.interview.experienced.ExpScheduleRow">
     <include refid="scheduleColumns"/>
     <include refid="scheduleWithApplicant"/>
-      LEFT JOIN experienced_interview_session r ON r.interview_id = s.interview_id
+      LEFT JOIN ${tablePrefix}experienced_interview_session r ON r.interview_id = s.interview_id
                                                AND r.is_deleted = 'N'
      WHERE s.is_deleted = 'N'
        AND <include refid="scheduleNotHidden"/>
@@ -70,7 +70,7 @@
   <select id="findEnded" resultType="com.interview.experienced.ExpScheduleRow">
     <include refid="scheduleColumns"/>
     <include refid="scheduleWithApplicant"/>
-      JOIN experienced_interview_session r ON r.interview_id = s.interview_id
+      JOIN ${tablePrefix}experienced_interview_session r ON r.interview_id = s.interview_id
                                           AND r.is_deleted = 'N'
                                           AND r.session_status = 'ENDED'
      WHERE s.is_deleted = 'N'
@@ -82,7 +82,7 @@
     SELECT m.interview_id,
            m.employee_number,
            m.knox_id
-      FROM experienced_interview_schedule_interviewer m
+      FROM ${tablePrefix}experienced_interview_schedule_interviewer m
      WHERE m.is_deleted = 'N'
        AND m.interview_id IN
        <foreach collection="interviewIds" item="id" open="(" separator="," close=")">#{id}</foreach>
@@ -123,7 +123,7 @@
   <select id="countInterviewers" resultType="long">
     SELECT COUNT(DISTINCT m.employee_number)
     <include refid="scheduleWithApplicant"/>
-      JOIN experienced_interview_schedule_interviewer m ON m.interview_id = s.interview_id
+      JOIN ${tablePrefix}experienced_interview_schedule_interviewer m ON m.interview_id = s.interview_id
                                                        AND m.is_deleted = 'N'
      WHERE s.is_deleted = 'N'
        AND <include refid="scheduleNotHidden"/>
@@ -139,11 +139,11 @@
       FROM (SELECT a.applicant_number,
                    a.applicant_type,
                    (SELECT MAX(s2.start_at)
-                      FROM experienced_interview_schedule s2
+                      FROM ${tablePrefix}experienced_interview_schedule s2
                      WHERE s2.applicant_number = a.applicant_number
                        AND s2.is_deleted = 'N'
                        AND s2.match_status = 'MATCHED') AS last_at
-              FROM experienced_applicant a
+              FROM ${tablePrefix}experienced_applicant a
              WHERE a.is_deleted = 'N') t
      WHERE (COALESCE(LENGTH(t.applicant_type), 0) = 0
             OR t.last_at IS NULL
@@ -157,10 +157,10 @@
            a.applicant_type,
            a.apply_department_code,
            a.apply_department_name
-      FROM experienced_applicant a
+      FROM ${tablePrefix}experienced_applicant a
      WHERE a.is_deleted = 'N'
        AND NOT EXISTS (SELECT 1
-                         FROM experienced_interview_schedule s
+                         FROM ${tablePrefix}experienced_interview_schedule s
                         WHERE s.applicant_number = a.applicant_number
                           AND s.is_deleted = 'N')
      ORDER BY a.applicant_number

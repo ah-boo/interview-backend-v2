@@ -15,7 +15,9 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 - **Java 8 문법만.** `var`, `record`, text block(`"""`), switch 식, `List.of`/`Map.of`, `String.isBlank()`, `Optional.isEmpty()`, `stream().toList()` 금지. `javax.*` 를 쓴다(`jakarta.*` 아님).
 - **SQL 은 MyBatis XML 매퍼의 조회에만 쓴다.** `@Query(nativeQuery = true)`, `JdbcTemplate`, `createNativeQuery`, MyBatis 애너테이션 SQL(`@Select` 등), MyBatis 로 하는 쓰기(`insert` · `update` · `delete`)는 쓰지 않는다. 쓰기와 한 표 조회는 JPA(파생 쿼리 · JPQL · `Specification`)로 한다. 규칙은 2.1절.
 - **Oracle 에서 깨지는 것 금지** (이름 규칙과 VARCHAR 길이는 `OracleSchemaTest` 가 검사한다):
-  - 테이블 이름에 `IV_` 접두사를 붙이지 않는다(새 DB 설계의 이름). 테이블·컬럼·인덱스·유니크·시퀀스 이름은 128자 이내(Oracle 12.2 부터).
+  - 테이블 이름에 `IV_` 접두사를 붙이지 않는다(새 DB 설계의 이름).
+  - **환경 접두사(개발 · 로컬 `DEV_`)는 설정으로만 붙는다**(2026-12-07. 개발과 운영이 같은 DB 계정을 쓴다). 엔티티의 `@Table` · 시퀀스 이름, 원본 스크립트(`db/oracle`), 설계 문서에는 접두사를 적지 않는다. 값은 `app.db.table-prefix`(`DB_TABLE_PREFIX`. dev · local 의 기본 `DEV_`, prod · 테스트는 빈 값) 하나이고 `common/TablePrefixConfig` 가 JPA 와 MyBatis 에 넣는다. **매퍼 XML 의 표 이름 앞에는 늘 `${tablePrefix}` 를 쓴다**(`FROM ${tablePrefix}new_grad_applicant a`. `TablePrefixTest` 가 검사한다). 개발 DB 에 돌릴 스크립트는 `./gradlew generatePrefixedSchema` 로 만든다(`build/db/oracle-prefixed`).
+  - 테이블·컬럼·인덱스·유니크·시퀀스 이름은 128자 이내(Oracle 12.2 부터).
   - 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE ... (`INTERVIEW_TYPE`, `ROW_NO`, `SOURCE_KIND` 처럼 바꾼다)
   - PK 는 새 DB 설계의 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스)다. 기준 표는 설계의 키를 그대로 쓴다(예: `permission.permission_code`). `IDENTITY` 금지.
   - `VARCHAR` 길이는 1000 이하(한글 3바이트 × 1000 < Oracle 한도 4000바이트). 더 길면 `@Lob`.
@@ -93,7 +95,7 @@ mybatis:
 
 | 패키지 | 내용 |
 | --- | --- |
-| `common` | ApiException, 오류·목록 응답, `Times`(시각), `Chunks`, JSON 변환기. **여기에 기능 코드를 넣지 않는다** |
+| `common` | ApiException, 오류·목록 응답, `Times`(시각), `Chunks`, JSON 변환기, 표 접두사(`TablePrefixConfig` · `TablePrefixNamingStrategy`). **여기에 기능 코드를 넣지 않는다** |
 | `auth` `user` | JWT·보안 설정·TokenStore·AuthProvider / 사용자 |
 | `persona` | 면접 페르소나(목록·관리, 기본 다섯 가지 넣기, 면접에 적용되는 페르소나 고르는 규칙) |
 | `code` | 코드 관리(코드 그룹과 코드. 그룹 · 코드 더하기, 이름 · 추가 내용 · 순서 · 사용 고치기). 다른 기능은 `CodeService` 로 코드를 읽는다(지금은 페르소나의 배지 색 `BADGE_COLOR`, 에이전트 관리 · 신입 지원자의 유형 `APPLICANT_TYPE`, 질문 은행의 분야 `QUESTION_BANK_FIELD`) |
@@ -135,7 +137,7 @@ mybatis:
 
 1. API 명세를 확인한다. API 명세에 없는 API 면 먼저 6장 절차.
 2. 주인 패키지를 정한다(없으면 새 패키지). 엔티티 → repository → service → dto → controller 순으로 만든다. 여러 표를 묶는 조회면 repository 대신(또는 함께) 조회 매퍼를 만든다(2.1절).
-3. 엔티티를 만들거나 바꿨으면 `./gradlew generateOracleSchema` 로 `db/oracle/schema.sql` 을 다시 만든다. 설계의 제약 · 인덱스가 달라졌으면 `./gradlew generateDesignConstraints` 도 돌린다(`DesignConstraintsTest` 가 알려 준다. 테스트 DB 에는 설계의 CHECK · 외래 키가 걸려 있다: `docs/database.md` 3장).
+3. 엔티티를 만들거나 바꿨으면 `./gradlew generateOracleSchema` 로 `db/oracle/schema.sql` 을 다시 만든다. 설계의 제약 · 인덱스가 달라졌으면 `./gradlew generateDesignConstraints` 도 돌린다(`DesignConstraintsTest` 가 알려 준다. 두 파일에는 접두사를 적지 않는다. 개발 DB 에 돌릴 판은 `./gradlew generatePrefixedSchema` 가 만든다. 테스트 DB 에는 설계의 CHECK · 외래 키가 걸려 있다: `docs/database.md` 3장).
 4. 권한을 건다: ADMIN 전용은 컨트롤러에 `@PreAuthorize("hasRole('ADMIN')")`, 면접 단위 쓰기는 서비스 첫 줄에 그 기능의 권한 확인(예: `ExpRoomAccess.require(interviewKey, user)`).
 5. 오래 걸리는 Agent 호출은 요청 스레드에서 하지 않는다. 그 기능의 표에 상태를 두고 `common.JobConfig` 의 스레드풀에서 트랜잭션 밖으로 부른다(예: `experienced.ExpReportWork`, `newgrad.NewGradGeneration`). Agent 호출은 트랜잭션 밖, 저장만 `@Transactional`. (신입 · 경력의 사전 리포트 · 질문 만들기는 자기 표에 상태 · 다시 시도를 두므로 `newgrad.NewGradGeneration` · `experienced.ExpGeneration` 이 같은 스레드풀에서 스스로 돌린다.)
 6. 테스트를 쓴다(`ApiTestSupport` 를 상속하면 로그인·호출·대기 도우미가 있다). local 에서 화면이 보이게 하려면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 은행은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더한다.
@@ -160,6 +162,7 @@ mybatis:
 ./gradlew bootRun                  # local, 8080. Agent 없이 AI 작업까지: AGENT_MODE=fake ./gradlew bootRun
 ./gradlew generateOracleSchema     # db/oracle/schema.sql 다시 만들기
 ./gradlew generateDesignConstraints # db/oracle/design-constraints.sql(설계에만 있는 CHECK · 외래 키 · 인덱스) 다시 만들기
+./gradlew generatePrefixedSchema   # 개발 DB 용: 표 접두사 DEV_ 를 붙인 스크립트를 build/db/oracle-prefixed 에 만들기
 ```
 
 - Windows 는 `gradlew.bat`. JDK 는 8 이어야 한다(`java -version`).

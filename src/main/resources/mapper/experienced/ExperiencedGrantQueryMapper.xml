@@ -7,8 +7,8 @@
   <select id="findLastInterviews" resultType="com.interview.experienced.ExpLastInterviewRow">
     SELECT m.employee_number,
            MAX(s.start_at) AS last_at
-      FROM experienced_interview_schedule_interviewer m
-      JOIN experienced_interview_schedule s ON s.interview_id = m.interview_id
+      FROM ${tablePrefix}experienced_interview_schedule_interviewer m
+      JOIN ${tablePrefix}experienced_interview_schedule s ON s.interview_id = m.interview_id
                                            AND s.is_deleted = 'N'
      WHERE m.is_deleted = 'N'
      GROUP BY m.employee_number

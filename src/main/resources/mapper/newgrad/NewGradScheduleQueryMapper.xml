@@ -11,8 +11,8 @@
            a.apply_division,
            a.job_category,
            b.major_field
-      FROM new_grad_applicant a
-      LEFT JOIN new_grad_applicant_basic b ON b.recruitment_id = a.recruitment_id
+      FROM ${tablePrefix}new_grad_applicant a
+      LEFT JOIN ${tablePrefix}new_grad_applicant_basic b ON b.recruitment_id = a.recruitment_id
                                           AND b.applicant_number = a.applicant_number
                                           AND b.is_deleted = 'N'
      WHERE a.recruitment_id = #{recruitmentId}

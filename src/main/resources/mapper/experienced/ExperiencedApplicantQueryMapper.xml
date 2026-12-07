@@ -11,7 +11,7 @@
         a.is_deleted = 'N'
     AND (COALESCE(LENGTH(TRIM(a.applicant_type)), 0) = 0
          OR COALESCE((SELECT MAX(s2.start_at)
-                        FROM experienced_interview_schedule s2
+                        FROM ${tablePrefix}experienced_interview_schedule s2
                        WHERE s2.applicant_number = a.applicant_number
                          AND s2.is_deleted = 'N'
                          AND s2.match_status = 'MATCHED'), #{hideBefore}) &gt;= #{hideBefore})
@@ -21,7 +21,7 @@
     SELECT a.applicant_number,
            a.name,
            a.applicant_type
-      FROM experienced_applicant a
+      FROM ${tablePrefix}experienced_applicant a
      WHERE <include refid="visibleApplicant"/>
      ORDER BY a.applicant_number
   </select>
@@ -34,8 +34,8 @@
            s.start_at,
            s.match_status,
            s.agent_id
-      FROM experienced_interview_schedule s
-      JOIN experienced_applicant a ON a.applicant_number = s.applicant_number
+      FROM ${tablePrefix}experienced_interview_schedule s
+      JOIN ${tablePrefix}experienced_applicant a ON a.applicant_number = s.applicant_number
      WHERE s.is_deleted = 'N'
        AND <include refid="visibleApplicant"/>
      ORDER BY s.schedule_number
@@ -48,8 +48,8 @@
            f.extraction_method,
            f.file_kind,
            f.failure_reason
-      FROM experienced_applicant_attachment f
-      JOIN experienced_applicant a ON a.applicant_number = f.applicant_number
+      FROM ${tablePrefix}experienced_applicant_attachment f
+      JOIN ${tablePrefix}experienced_applicant a ON a.applicant_number = f.applicant_number
      WHERE f.is_deleted = 'N'
        AND <include refid="visibleApplicant"/>
      ORDER BY f.applicant_number, f.sequence_number

@@ -52,6 +52,10 @@ mybatis:
     jdbc-type-for-null: 'NULL'   # Oracle 은 NULL 파라미터의 형을 모르면 오류(부적합한 열 유형: 1111)를 낸다
 
 app:
+  db:
+    # 표 · 시퀀스 이름 앞에 붙이는 환경 접두사(common/TablePrefixConfig). 개발과 운영이 같은 DB 계정을 써서 dev · local 은 DEV_ 를 붙인다.
+    # 테스트 · prod 는 비운다. dev 인데 비었거나 prod 인데 값이 있으면 서버가 뜨지 않는다.
+    table-prefix: ${DB_TABLE_PREFIX:}
   # 업무 시간대. DB 의 시각은 이 시간대의 값으로 저장된다.
   time-zone: Asia/Seoul
 

@@ -31,20 +31,20 @@
            p.failure_reason        AS report_failure_reason,
            p.skip_reason           AS report_skip_reason,
            p.next_attempt_at       AS report_next_attempt_at
-      FROM experienced_interview_schedule s
-      JOIN experienced_interview_schedule_interviewer m ON m.interview_id = s.interview_id
+      FROM ${tablePrefix}experienced_interview_schedule s
+      JOIN ${tablePrefix}experienced_interview_schedule_interviewer m ON m.interview_id = s.interview_id
                                                        AND m.is_deleted = 'N'
                                                        AND m.employee_number = #{employeeNo}
-      LEFT JOIN experienced_applicant a ON a.applicant_number = s.applicant_number
+      LEFT JOIN ${tablePrefix}experienced_applicant a ON a.applicant_number = s.applicant_number
                                        AND a.is_deleted = 'N'
-      LEFT JOIN experienced_interview_session r ON r.interview_id = s.interview_id
+      LEFT JOIN ${tablePrefix}experienced_interview_session r ON r.interview_id = s.interview_id
                                                AND r.is_deleted = 'N'
-      LEFT JOIN experienced_interview_report p ON p.interview_id = s.interview_id
+      LEFT JOIN ${tablePrefix}experienced_interview_report p ON p.interview_id = s.interview_id
                                               AND p.is_deleted = 'N'
      WHERE s.is_deleted = 'N'
        AND (COALESCE(LENGTH(a.applicant_type), 0) = 0
             OR COALESCE((SELECT MAX(s2.start_at)
-                           FROM experienced_interview_schedule s2
+                           FROM ${tablePrefix}experienced_interview_schedule s2
                           WHERE s2.applicant_number = s.applicant_number
                             AND s2.is_deleted = 'N'
                             AND s2.match_status = 'MATCHED'), #{hideBefore}) &gt;= #{hideBefore})

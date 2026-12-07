@@ -12,7 +12,7 @@
 
 | 패키지 | 주요 클래스 | API 명세 |
 | --- | --- | --- |
-| `common` | `ApiException`, `GlobalExceptionHandler`, `PageResponse`, `ListResponse`, `Times`, `Chunks`, `JsonNodeConverter`, `YnConverter`, `DatedIdGenerator`, `H2OracleModeDialect`, `HealthController`, `JobConfig`(AI 호출 스레드풀 `aiJobExecutor`, `app.jobs.*`) | 1, 2.9 |
+| `common` | `ApiException`, `GlobalExceptionHandler`, `PageResponse`, `ListResponse`, `Times`, `Chunks`, `JsonNodeConverter`, `YnConverter`, `DatedIdGenerator`, `H2OracleModeDialect`, `TablePrefixConfig` · `TablePrefixNamingStrategy`(표 접두사. [database.md](database.md) 3장), `HealthController`, `JobConfig`(AI 호출 스레드풀 `aiJobExecutor`, `app.jobs.*`) | 1, 2.9 |
 | `auth` | `SecurityConfig`, `JwtTokenService`, `AuthService`, `TokenStore`, `AuthProvider`, `SecretsGuard` | 2.1 |
 | `user` | `PersonDirectory`, `PermissionService`, `GrantService`, `GrantSource`, `AdminUserController`, `AdminDepartmentController` | 2.4, 8 |
 | `persona` | `Persona`, `PersonaService`, `PersonaController`, `PersonaInitializer`, `PersonaDefaults` | 2.12 |

@@ -89,7 +89,7 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 ## 3. Oracle 로 전환 (dev / prod)
 
 1. **스키마 만들기**: `db/oracle/schema.sql` 을 대상 스키마에서 실행한다(시퀀스 → 테이블 → 인덱스·유니크). 이어서 `db/oracle/design-constraints.sql` 을 실행한다(2026-12-06): 새 DB 설계(`docs/db-v2/20261204/*.sql`)에는 있고 엔티티로는 적을 수 없어 `schema.sql` 에 없는 CHECK 213개 · 외래 키 64개 · 유니크 인덱스 22개(함수 인덱스) · 인덱스 5개다. 표가 비어 있을 때 돌린다. 옛 판(표 이름이 `IV_` 로 시작)이 돌던 스키마라면 먼저 `db/oracle/changes/20261206_drop_iv_tables.sql` 로 옛 표 42개와 시퀀스 42개를 지운다(옛 데이터는 옮기지 않는다).
-2. **환경변수**: `SPRING_PROFILES_ACTIVE=dev`(또는 `prod`), `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`.
+2. **환경변수**: `SPRING_PROFILES_ACTIVE=dev`(또는 `prod`), `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. 개발(dev)은 표 이름에 `DEV_` 가 붙으므로 스크립트도 접두사를 붙인 판을 돌린다(아래 "운영과 개발이 DB 를 같이 쓴다").
 3. 앱은 `ddl-auto=validate` 로 뜬다. 테이블·컬럼이 엔티티와 다르면 시작하지 못한다(오류 메시지에 어긋난 컬럼이 나온다).
 4. 드라이버는 `ojdbc8`(Spring Boot 가 버전을 관리), 방언은 `Oracle12cDialect`(12c 이상의 `fetch first` 페이지 문법을 쓴다. 11g 면 `application-dev.yml` 의 `database-platform` 을 `Oracle10gDialect` 로 바꾼다).
 
@@ -103,6 +103,7 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 
 - `src/test/java/com/interview/tools/OracleSchemaGenerator` 가 엔티티를 스캔해 Hibernate 의 스키마 생성 결과를 Oracle 방언으로 출력한다. DB 연결이 필요 없다.
 - 엔티티를 바꾸고 다시 만들지 않으면 `OracleSchemaTest.schemaFileIsUpToDate` 가 실패한다.
+- 이 파일에는 표 접두사가 없다(운영용). 개발 DB 에는 `./gradlew generatePrefixedSchema` 로 만든 판을 돌린다(아래 "운영과 개발이 DB 를 같이 쓴다").
 
 ### 설계의 제약 · 인덱스 (design-constraints.sql)
 
@@ -135,7 +136,12 @@ Flyway 같은 마이그레이션 도구는 아직 넣지 않았다([open-questio
 
 - 운영과 개발이 같은 Oracle 계정을 쓴다(2026-12-06 확인. 계정을 더 만들 수 없다). 표는 아직 만들기 전이다.
 - 같은 표를 두 서버가 함께 쓰면 안 된다. 주기적으로 도는 일(리포트 · 메일 · 질문 만들기 등)과 서버가 뜰 때 넣는 처음 값이 두 서버에서 같은 줄을 건드린다. 개발 서버의 가짜 연동(`app.experienced.source=fake` 등)과 메일 `log` 모드가 운영 데이터를 바꿀 수 있다.
-- 표 이름으로 나누는 방법(개발 서버의 표 이름 앞에 `dev_`)을 따로 정한다. 정하기 전에는 개발 서버를 이 DB 에 붙이지 않는다.
+- 그래서 개발 서버와 로컬의 표 · 시퀀스 이름 앞에 `DEV_` 를 붙여 나눈다(2026-12-07). 운영은 접두사가 없다. 로컬은 PC 의 H2 를 쓰지만 같은 접두사를 쓴다: 로컬 PC 를 공용 DB 에 붙여도 운영의 표를 건드리지 않는다. 2026-12-07 전에 만든 로컬 H2 파일(`data/`)에는 접두사 없는 옛 표가 남는다. 쓰지 않으니 `data/` 를 지우고 새로 띄운다.
+  - 값은 설정 `app.db.table-prefix`(환경변수 `DB_TABLE_PREFIX`) 하나다. dev · local 프로파일의 기본이 `DEV_` 이고 prod 와 테스트(`application-test.yml`)는 비어 있다. dev 인데 비었거나 prod 인데 값이 있으면 서버가 뜨지 않는다(`common.TablePrefixConfig`).
+  - JPA 는 이름 규칙(`common.TablePrefixNamingStrategy`)이 표 · 시퀀스 이름 앞에 붙인다. 엔티티와 설계 문서의 이름은 그대로다. MyBatis 는 매퍼 XML 의 `${tablePrefix}` 자리에 같은 값을 넣는다(XML 을 읽을 때 한 번).
+  - 개발 DB 에 돌릴 스크립트: `./gradlew generatePrefixedSchema` 가 `db/oracle` 의 스크립트(`schema.sql` · `design-constraints.sql` · `changes/`)에 접두사를 붙여 `build/db/oracle-prefixed/` 에 만든다. 표 · 시퀀스뿐 아니라 제약 · 인덱스 이름에도 붙는다(Oracle 은 한 계정 안에서 이 이름들도 겹치면 안 된다). 원본은 운영용으로 접두사 없이 둔다.
+  - 확인한 것: H2 에 `DEV_` 를 넣고 DB 쪽(JPA · MyBatis)을 띄워 표 56개 · 시퀀스 4개가 접두사를 달고, 엔티티 56개의 JPA 조회와 조회 매퍼 일곱의 모든 문장이 그 표로 가고, 설계의 제약도 접두사 붙은 이름으로 걸린다(`TablePrefixContextTest`). 서버 전체를 띄워 처음 값이 접두사 붙은 표에 들어가는 것은 만들 때 한 번 보았다(테스트로 남기지는 않았다). 실제 Oracle 에서는 돌려 보지 못했다.
+  - 나뉘지 않는 것: Redis 의 키, 첨부파일 폴더(`app.experienced.attachment-dir`)는 접두사와 무관하다. 개발과 운영이 같은 Redis · 같은 폴더를 쓰지 않게 따로 둔다.
 - 구조를 바꿀 때는 옛 판 앱과 새 판 앱이 둘 다 도는 변경(늘리기 · 더하기 · 느슨하게 하기)만 한다.
 
 ## 4. Redis Sentinel

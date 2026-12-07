@@ -8,11 +8,11 @@
   <select id="findLastInterviews" resultType="com.interview.newgrad.NewGradLastInterviewRow">
     SELECT m.employee_number,
            MAX(g.interview_at) AS last_at
-      FROM new_grad_interviewer_schedule m
-      JOIN new_grad_recruitment r ON r.recruitment_id = m.recruitment_id
+      FROM ${tablePrefix}new_grad_interviewer_schedule m
+      JOIN ${tablePrefix}new_grad_recruitment r ON r.recruitment_id = m.recruitment_id
                                  AND r.is_deleted = 'N'
                                  AND r.status &lt;&gt; 'CLOSED'
-      JOIN new_grad_interviewer_group g ON g.recruitment_id = m.recruitment_id
+      JOIN ${tablePrefix}new_grad_interviewer_group g ON g.recruitment_id = m.recruitment_id
                                        AND g.interview_kind_code = m.interview_kind_code
                                        AND g.group_code = m.group_code
                                        AND g.is_deleted = 'N'

@@ -17,7 +17,7 @@
 
 - 포트 8080, 프로파일 `local`.
 - API 문서 화면(Swagger UI): `http://localhost:8080/swagger-ui.html`. 코드에서 뽑은 API 목록이고 그 자리에서 불러 볼 수 있다. 위쪽에서 묶음을 고른다: 화면이 부르는 API(`/api/v1`), Agent 가 부르는 API(`/internal/v1`). 불러 보려면 auth 묶음의 `dev-login` 으로 받은 `accessToken` 을 Authorize 에 넣는다. local 에서만 켜져 있다. dev · prod 에서 잠깐 보려면 `API_DOCS_ENABLED=true` 로 띄우고, 본 뒤에는 끈다(로그인 없이 API 목록이 보인다). API 명세의 원본은 여전히 `docs/contract/api-contract.md` 다: 응답을 JSON 그대로 돌려주는 곳은 이 화면에 칸의 이름이 나오지 않는다.
-- DB: `./data/interview.mv.db` (H2 파일, Oracle 호환 모드). 스키마는 자동 생성(`ddl-auto=update`).
+- DB: `./data/interview.mv.db` (H2 파일, Oracle 호환 모드). 스키마는 자동 생성(`ddl-auto=update`). 표 · 시퀀스 이름 앞에 `DEV_` 가 붙는다(2026-12-07. 개발 서버와 같다). 그 전에 만든 `data/` 에는 접두사 없는 옛 표가 남고 새 표는 견본부터 다시 채워진다. 옛 표를 없애려면 `data/` 를 지운다.
 - 빈 DB 면 시드 데이터가 들어간다. 다시 넣으려면 서버를 끄고 `data/` 폴더를 지운다.
 - 시드는 질문 은행(`LocalSeedRunner`)이다. 사람은 견본 사람 정보(`resources/people/sample-people.tsv`)에서 읽는다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`. `app.new-grad.seed.*`, `app.experienced.seed.*`)이 넣는다.
 - Agent 없이 AI 호출(사전 리포트 · 질문 · 면접 뒤 리포트)까지 보려면: `AGENT_MODE=fake ./gradlew bootRun` (PowerShell: `$env:AGENT_MODE='fake'; .\gradlew.bat bootRun`)

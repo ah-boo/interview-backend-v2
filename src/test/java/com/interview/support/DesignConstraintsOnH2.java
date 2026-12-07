@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -16,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import com.interview.tools.DesignConstraintsGenerator;
+import com.interview.tools.TablePrefixer;
 
 /**
  * 테스트 DB(H2)에 새 DB 설계의 제약 · 인덱스(db/oracle/design-constraints.sql 과 같은 문장)를 건다.
@@ -36,13 +38,18 @@ public class DesignConstraintsOnH2 implements ApplicationRunner {
     private final List<String> applied = Collections.synchronizedList(new ArrayList<String>());
     private final List<String> skipped = Collections.synchronizedList(new ArrayList<String>());
 
-    public DesignConstraintsOnH2(JdbcTemplate jdbc) {
+    private final String prefix;
+
+    public DesignConstraintsOnH2(JdbcTemplate jdbc, @Value("${app.db.table-prefix:}") String prefix) {
         this.jdbc = jdbc;
+        this.prefix = prefix;
     }
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        for (String statement : DesignConstraintsGenerator.generate(new File(".")).statements()) {
+        for (String original : DesignConstraintsGenerator.generate(new File(".")).statements()) {
+            // 표 접두사를 쓰는 테스트(TablePrefixContextTest)에서는 문장의 이름에도 붙인다
+            String statement = TablePrefixer.apply(original, prefix);
             String sql = statement.endsWith(";") ? statement.substring(0, statement.length() - 1) : statement;
             try {
                 jdbc.execute(sql);

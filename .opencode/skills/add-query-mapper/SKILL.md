@@ -49,8 +49,8 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
            a.name,
            a.applicant_type,
            b.major_field
-      FROM new_grad_applicant a
-      LEFT JOIN new_grad_applicant_basic b ON b.recruitment_id = a.recruitment_id
+      FROM ${tablePrefix}new_grad_applicant a
+      LEFT JOIN ${tablePrefix}new_grad_applicant_basic b ON b.recruitment_id = a.recruitment_id
                                           AND b.applicant_number = a.applicant_number
                                           AND b.is_deleted = 'N'
      WHERE a.recruitment_id = #{recruitmentId}
@@ -84,6 +84,7 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
 
 - 결과를 엔티티로 받는다 → `Row` DTO.
 - JPA 로 저장한 직후 같은 트랜잭션에서 매퍼로 읽어 새 줄이 안 보인다 → 읽기 전에 `entityManager.flush()`, 또는 저장과 조회를 나눈다.
+- 표 이름 앞에 `${tablePrefix}` 를 빼먹었다 → 개발 서버(표 이름에 `DEV_` 가 붙는다)가 운영의 표를 읽는다. `FROM` · `JOIN` 뒤의 표 이름마다 붙인다(`TablePrefixTest` 가 검사한다. 값은 설정에서 오고 XML 을 읽을 때 바뀐다).
 - 표 이름을 바꿨는데 XML 은 그대로다 → `OracleSchemaTest` 는 XML 을 보지 않는다. `src/main/resources/mapper` 에서 표 이름을 찾아 함께 고친다.
 - NULL 파라미터로 Oracle 에서 "부적합한 열 유형: 1111" → `jdbc-type-for-null: 'NULL'` 설정을 확인한다.
 - 목록에서 줄마다 매퍼를 다시 부른다(N+1) → 번호를 모아 `IN` 으로 한 번에(`Chunks.of`).

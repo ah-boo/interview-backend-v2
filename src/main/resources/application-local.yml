@@ -20,6 +20,9 @@ springdoc:
     enabled: ${API_DOCS_ENABLED:true}
 
 app:
+  db:
+    # 로컬도 개발과 같은 접두사를 쓴다(2026-12-07. 로컬 PC 를 공용 DB 에 붙여도 운영의 표를 건드리지 않게). 테스트는 비운다(application-test.yml).
+    table-prefix: ${DB_TABLE_PREFIX:DEV_}
   permission:
     # 시드의 관리자(김서연)
     initial-admins: E1001

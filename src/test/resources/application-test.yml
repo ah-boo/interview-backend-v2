@@ -8,6 +8,9 @@ spring:
       ddl-auto: create-drop
 
 app:
+  db:
+    # 테스트는 접두사 없이 돈다(테스트가 표 이름을 직접 적는다). 접두사는 TablePrefixContextTest 가 따로 본다
+    table-prefix: ""
   agent:
     mode: fake
   briefing:

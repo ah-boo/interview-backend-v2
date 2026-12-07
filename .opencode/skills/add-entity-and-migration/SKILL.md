@@ -88,9 +88,10 @@ public class Something extends AuditedRow {         // is_deleted 와 등록 · 
 ./gradlew test --tests '*OracleSchemaTest*'
 ```
 
+- 엔티티의 `@Table` · 시퀀스 이름과 `schema.sql` 에는 환경 접두사(`DEV_`)를 적지 않는다. 접두사는 설정(`app.db.table-prefix`)이 붙인다. 개발 DB 에 돌릴 스크립트는 `./gradlew generatePrefixedSchema` 로 만든다(`build/db/oracle-prefixed`. `changes/` 의 ALTER 문도 함께 바뀐다).
 - `schema.sql` 은 손으로 고치지 않는다. 병합 충돌이 나면 양쪽 엔티티를 살린 뒤 다시 생성한다.
 - `OracleSchemaTest` 가 검사하는 것: 옛 접두사 `IV_` 를 쓰지 않았는지, 이름 128자, 예약어, VARCHAR 길이 1000, `schema.sql` 이 엔티티와 같은지.
-- local DB(`./data/`)는 `ddl-auto=update` 라 **컬럼 추가**는 자동 반영된다. 이름 변경·삭제·타입 변경은 반영되지 않으니 `data/` 를 지우고 다시 띄운다.
+- local DB(`./data/`. 표 이름 앞에 `DEV_` 가 붙는다)는 `ddl-auto=update` 라 **컬럼 추가**는 자동 반영된다. 이름 변경·삭제·타입 변경은 반영되지 않으니 `data/` 를 지우고 다시 띄운다.
 
 ## 5. 운영 DB 가 이미 있을 때 (ALTER 문)
 

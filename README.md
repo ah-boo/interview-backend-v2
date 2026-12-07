@@ -34,7 +34,7 @@ curl -H "Authorization: Bearer <토큰>" http://localhost:8080/api/v1/experience
 ```
 
 - 처음 뜰 때 가짜 시드 데이터가 들어간다: 질문 은행(`LocalSeedRunner`). 사람은 견본 사람 정보(`resources/people/`)이고, `E1001` 김서연이 처음 관리자(`app.permission.initial-admins`), `E1002`~`E1006` 은 견본 일정으로 면접위원 권한을 받는다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`)이 넣는다.
-- DB 파일은 `./data/` 에 생긴다. 지우면 시드부터 다시 시작한다. 예전에 만든 `data/` 폴더가 있으면 스키마나 값이 지금과 달라 읽을 때 오류가 날 수 있다. 서버를 끄고 `data/` 를 지운 뒤 다시 띄운다([docs/setup.md](docs/setup.md) 2장).
+- DB 파일은 `./data/` 에 생긴다. 지우면 시드부터 다시 시작한다. 표 이름 앞에는 `DEV_` 가 붙는다(개발 서버와 같다. `DB_TABLE_PREFIX`). 예전에 만든 `data/` 폴더가 있으면 스키마나 값이 지금과 달라 읽을 때 오류가 날 수 있다. 서버를 끄고 `data/` 를 지운 뒤 다시 띄운다([docs/setup.md](docs/setup.md) 2장).
 - Agent 없이 AI 호출(사전 리포트·질문·면접 뒤 리포트)까지 보려면 가짜 Agent 로 띄운다: `AGENT_MODE=fake ./gradlew bootRun`. 가짜 Agent 는 페르소나가 전달되는 것이 보이도록 준비된 질문 앞에 `[페르소나 이름]`을 붙인다(실제 Agent 는 페르소나를 반영한다: 면접 전 질문은 2026-11-30 부터, 면접 중 꼬리 질문 추천은 2026-12-06 부터)
 
 ## 명령어
@@ -46,6 +46,7 @@ curl -H "Authorization: Bearer <토큰>" http://localhost:8080/api/v1/experience
 | `./gradlew bootRun` | local 로 실행 |
 | `./gradlew generateOracleSchema` | 엔티티로부터 `db/oracle/schema.sql` 을 다시 만든다 |
 | `./gradlew generateDesignConstraints` | 설계 SQL 에만 있는 CHECK · 외래 키 · 인덱스를 `db/oracle/design-constraints.sql` 로 다시 만든다 |
+| `./gradlew generatePrefixedSchema` | 개발 DB 용: `db/oracle` 의 스크립트에 표 접두사 `DEV_` 를 붙여 `build/db/oracle-prefixed/` 에 만든다(다른 접두사는 `-PtablePrefix=QA_`) |
 
 ## 프로파일
 
@@ -73,6 +74,7 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 | `AGENT_WS_BASE_URL` | 전부 | `ws://localhost:8000` | 프론트가 붙을 Agent WebSocket 주소(입장권 응답에 실린다). prod 는 필수 |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | dev, prod | 없음 | Oracle 접속 |
 | `DB_POOL_SIZE` | dev, prod | 20 / 30 | 커넥션 풀 크기 |
+| `DB_TABLE_PREFIX` | dev, local | `DEV_`(prod · 테스트는 빈 값) | 표 · 시퀀스 이름 앞에 붙이는 환경 접두사(`app.db.table-prefix`). 개발과 운영이 같은 DB 계정을 써서 개발 · 로컬의 것만 가른다. dev 인데 비었거나 prod 인데 값이 있으면 서버가 뜨지 않는다 |
 | `REDIS_SENTINEL_MASTER`, `REDIS_SENTINEL_NODES` | dev, prod | 없음 | 예: `mymaster`, `h1:26379,h2:26379,h3:26379` |
 | `REDIS_PASSWORD`, `REDIS_SENTINEL_PASSWORD` | dev, prod | 빈 값 | Redis / Sentinel 암호 |
 | `APP_INSTANCE_ID` | 전부 | 호스트 이름 | 서버 이름(`app.jobs.instance-id`) |

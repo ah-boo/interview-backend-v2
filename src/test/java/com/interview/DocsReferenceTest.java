@@ -35,7 +35,7 @@ class DocsReferenceTest {
 
     /** 일부러 없는 파일을 가리키는 것(예시). 될 수 있는 대로 짧게 두고, 줄마다 까닭을 적는다. */
     private static final Set<String> ALLOW = new HashSet<String>(Arrays.asList(
-            // DB 를 바꾼 내용을 적는 파일 이름의 예시다(docs/database.md, skill add-entity-and-migration). db/oracle/changes 폴더는 아직 없다
+            // DB 를 바꾼 내용을 적는 파일 이름의 예시다(docs/database.md, skill add-entity-and-migration). 그 이름의 파일은 없다
             "20261120_add_interview_location.sql"));
 
     /** 다른 레포(프론트 · Agent · 공통 문서)의 경로는 여기서 확인할 수 없다. */

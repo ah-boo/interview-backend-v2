@@ -280,7 +280,7 @@ class NewGradQuestions {
             Sets of = sets.get(applicantNo + "\n" + a.getId());
             if (of == null || of.latest == null) {
                 set.status = "NONE";
-                set.reason = "아직 이 지원자의 질문을 만들지 않았습니다. ‘다시 만들기’로 만들 수 있습니다.";
+                set.reason = "아직 이 지원자의 질문을 만들지 않았습니다.";
                 return set;
             }
             NewGradQuestionSet latest = of.latest;

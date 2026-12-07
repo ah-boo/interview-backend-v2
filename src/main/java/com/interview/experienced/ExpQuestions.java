@@ -440,7 +440,7 @@ class ExpQuestions {
                     set.reason = "이 면접 종류에 맞춰진 면접 일정이 없어 질문을 만들지 않습니다. 일정이 맞춰지면 만듭니다.";
                 } else {
                     set.status = "NONE";
-                    set.reason = "아직 이 지원자의 질문을 만들지 않았습니다. ‘다시 만들기’로 만들 수 있습니다.";
+                    set.reason = "아직 이 지원자의 질문을 만들지 않았습니다.";
                 }
                 return set;
             }

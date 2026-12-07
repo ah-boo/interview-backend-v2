@@ -84,11 +84,14 @@ class ExperiencedImportTest extends ApiTestSupport {
         assertThat(again.get("applicantCount").asInt()).isEqualTo(24);
         assertThat(again.get("running").asBoolean()).isFalse();
         assertThat(again.get("lastFailure").isNull()).isTrue();
-        assertThat(again.get("results").size()).isEqualTo(24);
-        for (JsonNode r : again.get("results")) {
-            assertThat(r.get("result").asText()).isEqualTo("EXISTS");
-            assertThat(r.get("applicantType").isNull()).isTrue();
-            assertThat(r.get("name").asText()).isNotEmpty();
+        // 2026-12-07 부터 응답의 results 에는 새로 받은 지원자만 싣는다(건너뛴 수는 lastSync.existing). 지원자별 결과는 그대로 남긴다
+        assertThat(again.get("results").size()).isZero();
+        List<ExpImportResult> skipped = resultRepository.findByImportIdAndResultCodeAndDeletedFalseOrderByApplicantNumberAsc(
+                last.get("importId").asText(), ExpImportResult.EXISTS);
+        assertThat(skipped).hasSize(24);
+        for (ExpImportResult r : skipped) {
+            assertThat(r.getApplicantType()).isNull();
+            assertThat(r.getApplicantName()).isNotEmpty();
         }
         ExpApplicant same = applicantRepository.findById("EX-2026-0005").get();
         assertThat(same.getCreatedAt()).isEqualTo(createdAt);

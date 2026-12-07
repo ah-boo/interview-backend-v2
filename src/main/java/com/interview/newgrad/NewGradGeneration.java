@@ -289,7 +289,8 @@ class NewGradGeneration {
 
     private AgentDtos.BriefingRequest reportRequest(NewGradPreInterviewReport report) {
         NewGradRecruitment season = seasonRepository.findById(report.getRecruitmentId()).orElse(null);
-        NewGradStore.Snapshot data = season == null ? null : store.snapshot(season);
+        // 그 지원자의 줄만 읽는다(2026-12-07. 저녁 자동 생성이 지원자마다 부르므로 시즌 전체를 읽으면 지원자 수의 제곱으로 늘어난다)
+        NewGradStore.Snapshot data = season == null ? null : store.snapshot(season, java.util.Collections.singletonList(report.getApplicantNumber()));
         List<ObjectNode> rows = data == null ? new ArrayList<ObjectNode>() : data.of(NewGradKinds.APPLICANT, report.getApplicantNumber());
         if (rows.isEmpty()) {
             throw new IllegalStateException("지원자 정보가 없습니다.");
@@ -510,7 +511,7 @@ class NewGradGeneration {
         }
         Prepared p = new Prepared();
         NewGradRecruitment season = seasonRepository.findById(set.getRecruitmentId()).orElse(null);
-        NewGradStore.Snapshot data = season == null ? null : store.snapshot(season);
+        NewGradStore.Snapshot data = season == null ? null : store.snapshot(season, java.util.Collections.singletonList(set.getApplicantNumber()));
         List<ObjectNode> rows = data == null ? new ArrayList<ObjectNode>() : data.of(NewGradKinds.APPLICANT, set.getApplicantNumber());
         AgentConfigDtos.AgentDto agent = null;
         for (AgentConfigDtos.AgentDto a : agentConfigService.list()) {

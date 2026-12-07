@@ -79,8 +79,10 @@ public class ExperiencedController {
     }
 
     @GetMapping("/schedule")
-    public ObjectNode schedule(@RequestParam(required = false) String q, @RequestParam(required = false) String date) {
-        return scheduleService.schedule(q, date);
+    public ObjectNode schedule(@RequestParam(required = false) String q, @RequestParam(required = false) String date,
+            @RequestParam(required = false) String from, @RequestParam(required = false) String to, @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return scheduleService.schedule(q, date, from, to, page, size);
     }
 
     @GetMapping("/reports")

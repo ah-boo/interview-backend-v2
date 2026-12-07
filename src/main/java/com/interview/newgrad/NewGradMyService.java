@@ -65,7 +65,13 @@ public class NewGradMyService {
     /** 조 하나(내가 들어가는 조만). */
     public ObjectNode group(String seasonId, String type, String code, CurrentUser user) {
         NewGradRecruitment season = season(seasonId);
-        return groupView(season, myGroup(store.snapshot(season), type, code, user), true);
+        // 조의 지원자 이름 · 지원부문만 쓰므로 좁은 칸만 읽는다(2026-12-07)
+        return groupView(season, myGroup(store.scheduleSnapshot(season), type, code, user), true);
+    }
+
+    /** 그 시즌에서 지원자 한 명의 지원자 정보만 읽는다(면접 일정은 시즌 전체. 2026-12-07). */
+    private NewGradStore.Snapshot one(NewGradRecruitment season, String applicantNo) {
+        return store.snapshot(season, Collections.singletonList(applicantNo));
     }
 
     /** 면접위원이 볼 수 있는 시즌: 진행 중인 것만. 시즌 없는 앞 판의 경로(null)는 기본 시즌. */
@@ -133,8 +139,8 @@ public class NewGradMyService {
 
     /** 조 면접에서 지원자 한 명: { applicant, brief, interviews[{ interviewType, interviewTypeName, agent, questions, regen, note, defaultPersona }] } */
     public ObjectNode applicant(String seasonId, String type, String code, String applicantNo, CurrentUser user) {
-        NewGradStore.Snapshot data = store.snapshot(season(seasonId));
-        // 이 지원자의 것만 읽는다(채용 전체를 읽지 않는다)
+        // 이 지원자의 것만 읽는다(2026-12-07. 지원자 정보는 그 지원자의 줄만, 조를 찾는 면접 일정은 시즌 전체)
+        NewGradStore.Snapshot data = one(season(seasonId), applicantNo);
         return view(data, questions.context(data, Collections.singletonList(applicantNo)), myGroup(data, type, code, user), type != null,
                 applicantNo, user);
     }
@@ -261,7 +267,7 @@ public class NewGradMyService {
      */
     public ObjectNode regenerate(String seasonId, String type, String code, String applicantNo, JsonNode body, CurrentUser user) {
         NewGradRecruitment season = season(seasonId);
-        NewGradStore.Snapshot data = store.snapshot(season);
+        NewGradStore.Snapshot data = one(season, applicantNo);
         NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
         NewGradGroups.Group g = myGroup(data, type, code, user);
         scheduleRow(g, applicantNo);
@@ -303,7 +309,7 @@ public class NewGradMyService {
         }
         // 앞에 보이던 질문에 한 내 물었음 표시는 지운다(새 질문은 표시 없이 시작한다)
         dropAsked(shownBefore, user);
-        NewGradStore.Snapshot fresh = store.snapshot(season);
+        NewGradStore.Snapshot fresh = one(season, applicantNo);
         return view(fresh, questions.context(fresh, Collections.singletonList(applicantNo)), myGroup(fresh, type, code, user), type != null,
                 applicantNo, user);
     }
@@ -344,14 +350,14 @@ public class NewGradMyService {
             }
         }
         askedMarks.change(user.getEmployeeNo(), carry, before);
-        NewGradStore.Snapshot fresh = store.snapshot(season);
+        NewGradStore.Snapshot fresh = one(season, applicantNo);
         return view(fresh, questions.context(fresh, Collections.singletonList(applicantNo)), myGroup(fresh, type, code, user), type != null,
                 applicantNo, user);
     }
 
     /** 다시 만든 것을 내려놓고 처음 질문으로 돌아간다(다시 만든 묶음은 지난 줄로 남는다). body: { interviewType } */
     public ObjectNode reset(String seasonId, String type, String code, String applicantNo, JsonNode body, CurrentUser user) {
-        NewGradStore.Snapshot data = store.snapshot(season(seasonId));
+        NewGradStore.Snapshot data = one(season(seasonId), applicantNo);
         NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
         NewGradGroups.Group g = myGroup(data, type, code, user);
         scheduleRow(g, applicantNo);
@@ -373,7 +379,8 @@ public class NewGradMyService {
 
     /** 그 조에서 내가 해 둔 표시: { items: { 접수번호: ["질문 id", "질문 id#꼬리 순번"] } }. 표시가 없는 지원자는 뺀다. */
     public ObjectNode asked(String seasonId, String type, String code, CurrentUser user) {
-        NewGradStore.Snapshot data = store.snapshot(season(seasonId));
+        // 지원자는 좁은 칸만 읽는다(2026-12-07. 유형 · 접수번호만 쓴다)
+        NewGradStore.Snapshot data = store.scheduleSnapshot(season(seasonId));
         return askedView(data, myGroup(data, type, code, user), user);
     }
 
@@ -383,7 +390,7 @@ public class NewGradMyService {
      * 면접일이 지난 조에서도 된다(질문을 바꾸는 것만 막는다).
      */
     public ObjectNode markAsked(String seasonId, String type, String code, String applicantNo, JsonNode body, CurrentUser user) {
-        NewGradStore.Snapshot data = store.snapshot(season(seasonId));
+        NewGradStore.Snapshot data = one(season(seasonId), applicantNo);
         NewGradGroups.Group g = myGroup(data, type, code, user);
         scheduleRow(g, applicantNo);
         String kind = body == null ? "" : body.path("interviewType").asText("");

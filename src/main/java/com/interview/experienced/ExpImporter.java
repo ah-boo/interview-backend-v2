@@ -49,6 +49,11 @@ class ExpImporter {
     private final ExpInterviewSessionRepository sessionRepository;
     private final ExperiencedProperties props;
     private final ExpAutoGeneration autoGeneration;
+    private final ExperiencedApplicantQueryMapper applicantQueryMapper;
+
+    private static int count(Long n) {
+        return n == null ? 0 : n.intValue();
+    }
 
     /**
      * 가져온 지원자 정보의 상태: 정보마다 건수, 마지막으로 불러온 기록과 그 결과(지원자별), 지원자 수.
@@ -56,36 +61,38 @@ class ExpImporter {
      */
     @Transactional(readOnly = true)
     public ObjectNode view() {
-        ExpStore.Snapshot data = store.snapshot();
+        // 수는 SQL 로 센다(2026-12-07. 표 아홉의 줄을 모두 읽어 세던 것을 바꿨다. 숨기는 지원자의 줄은 세지 않는다)
+        ExpImportCountRow n = applicantQueryMapper.countImportView(Times.today().minusDays(props.getHideDays()).atStartOfDay(),
+                Times.today().atStartOfDay());
+        Map<String, Long> rows = new HashMap<String, Long>();
+        rows.put(ExpKinds.APPLICANT, n.getApplicantCount());
+        rows.put(ExpKinds.EDUCATION, n.getEducationCount());
+        rows.put(ExpKinds.WORK, n.getWorkCount());
+        rows.put(ExpKinds.RESEARCH, n.getResearchCount());
+        rows.put(ExpKinds.CERT, n.getCertCount());
+        rows.put(ExpKinds.ACTIVITY, n.getActivityCount());
+        rows.put(ExpKinds.MOTIVATION, n.getMotivationCount());
+        rows.put(ExpKinds.ATTACHMENT, n.getAttachmentCount());
+        rows.put(ExpKinds.INTERVIEW, n.getInterviewCount());
         ObjectNode out = Json.object();
         ArrayNode items = out.putArray("items");
         for (String[] t : ExpKinds.TABLES) {
             ObjectNode item = items.addObject();
             item.put("table", t[0]);
             item.put("name", t[1]);
-            item.put("rows", data.rows(t[0]).size());
+            item.put("rows", count(rows.get(t[0])));
         }
-        out.set("lastSync", store.syncView(data));
-        out.put("applicantCount", data.rows(ExpKinds.APPLICANT).size());
+        out.set("lastSync", store.syncView(count(n.getKeptCount())));
+        out.put("applicantCount", count(n.getApplicantCount()));
         // 유형이 없는 지원자 수(보이는 지원자 가운데)와 30일이 지나 숨긴 지원자 수(API 명세 11.2. 2026-12-06)
-        int untypedNow = 0;
-        for (ObjectNode r : data.rows(ExpKinds.APPLICANT)) {
-            if (s(r, "applicant_type").isEmpty()) {
-                untypedNow++;
-            }
-        }
-        out.put("untypedCount", untypedNow);
-        out.put("hiddenCount", data.hidden().size());
-        // 마지막으로 불러온 결과: 새로 받은 지원자 먼저, 그다음 건너뛴 지원자(지원자ID 순)
+        out.put("untypedCount", count(n.getUntypedCount()));
+        out.put("hiddenCount", count(n.getHiddenCount()));
+        // 마지막으로 불러온 결과: 새로 받은 지원자만(지원자ID 순). 2026-12-07 부터 건너뛴 지원자는 싣지 않는다(수는 lastSync.existing)
         ArrayNode results = out.putArray("results");
         ExpImport last = store.lastImport();
         if (last != null) {
-            List<ExpImportResult> all = resultRepository.findByImportIdOrderByApplicantNumberAsc(last.getId());
-            for (String code : new String[] { ExpImportResult.NEW, ExpImportResult.EXISTS }) {
-                for (ExpImportResult r : all) {
-                    if (!code.equals(r.getResultCode()) || r.isDeleted()) {
-                        continue;
-                    }
+            for (String code : new String[] { ExpImportResult.NEW }) {
+                for (ExpImportResult r : resultRepository.findByImportIdAndResultCodeAndDeletedFalseOrderByApplicantNumberAsc(last.getId(), code)) {
                     ObjectNode o = results.addObject();
                     o.put("applicantId", r.getApplicantNumber());
                     o.put("name", r.getApplicantName() == null ? "" : r.getApplicantName());

@@ -54,4 +54,62 @@
        AND <include refid="visibleApplicant"/>
      ORDER BY f.applicant_number, f.sequence_number
   </select>
+  <!-- 숨기는 지원자의 번호(visibleApplicant 의 반대: 유형이 있고 맞춰진 일정의 가장 늦은 시작이 hideBefore 앞이다) -->
+  <sql id="hiddenApplicantNumbers">
+    SELECT h.applicant_number
+      FROM ${tablePrefix}experienced_applicant h
+     WHERE h.is_deleted = 'N'
+       AND COALESCE(LENGTH(TRIM(h.applicant_type)), 0) &gt; 0
+       AND (SELECT MAX(s3.start_at)
+              FROM ${tablePrefix}experienced_interview_schedule s3
+             WHERE s3.applicant_number = h.applicant_number
+               AND s3.is_deleted = 'N'
+               AND s3.match_status = 'MATCHED') &lt; #{hideBefore}
+  </sql>
+
+  <!-- 불러오기 카드의 수(2026-12-07). 줄을 읽지 않고 센다. 표마다의 줄 수는 숨기는 지원자의 줄을 뺀다 -->
+  <select id="countImportView" resultType="com.interview.experienced.ExpImportCountRow">
+    SELECT (SELECT COUNT(*) FROM ${tablePrefix}experienced_applicant a WHERE <include refid="visibleApplicant"/>) AS applicant_count,
+           (SELECT COUNT(*) FROM ${tablePrefix}experienced_applicant a
+             WHERE a.is_deleted = 'N' AND COALESCE(LENGTH(TRIM(a.applicant_type)), 0) = 0)                    AS untyped_count,
+           (SELECT COUNT(*) FROM (<include refid="hiddenApplicantNumbers"/>) hn)                              AS hidden_count,
+           (SELECT COUNT(*) FROM ${tablePrefix}experienced_applicant a
+             WHERE <include refid="visibleApplicant"/>
+               AND (SELECT MAX(s4.start_at)
+                      FROM ${tablePrefix}experienced_interview_schedule s4
+                     WHERE s4.applicant_number = a.applicant_number
+                       AND s4.is_deleted = 'N'
+                       AND s4.match_status = 'MATCHED') &lt; #{todayStart})                                     AS kept_count,
+           (SELECT COUNT(*) FROM ${tablePrefix}experienced_applicant_education x
+             WHERE x.is_deleted = 'N' AND x.applicant_number NOT IN (<include refid="hiddenApplicantNumbers"/>)) AS education_count,
+           (SELECT COUNT(*) FROM ${tablePrefix}experienced_applicant_work_career x
+             WHERE x.is_deleted = 'N' AND x.applicant_number NOT IN (<include refid="hiddenApplicantNumbers"/>)) AS work_count,
+           (SELECT COUNT(*) FROM ${tablePrefix}experienced_applicant_research_career x
+             WHERE x.is_deleted = 'N' AND x.applicant_number NOT IN (<include refid="hiddenApplicantNumbers"/>)) AS research_count,
+           (SELECT COUNT(*) FROM ${tablePrefix}experienced_applicant_language_certificate x
+             WHERE x.is_deleted = 'N' AND x.applicant_number NOT IN (<include refid="hiddenApplicantNumbers"/>)) AS cert_count,
+           (SELECT COUNT(*) FROM ${tablePrefix}experienced_applicant_activity x
+             WHERE x.is_deleted = 'N' AND x.applicant_number NOT IN (<include refid="hiddenApplicantNumbers"/>)) AS activity_count,
+           (SELECT COUNT(*) FROM ${tablePrefix}experienced_applicant_motivation x
+             WHERE x.is_deleted = 'N' AND x.applicant_number NOT IN (<include refid="hiddenApplicantNumbers"/>)) AS motivation_count,
+           (SELECT COUNT(*) FROM ${tablePrefix}experienced_applicant_attachment x
+             WHERE x.is_deleted = 'N' AND x.applicant_number NOT IN (<include refid="hiddenApplicantNumbers"/>)) AS attachment_count,
+           (SELECT COUNT(*) FROM ${tablePrefix}experienced_interview_schedule x
+             WHERE x.is_deleted = 'N' AND x.applicant_number NOT IN (<include refid="hiddenApplicantNumbers"/>)) AS interview_count
+      FROM DUAL
+  </select>
+  <!-- 지금 쓰는 기본 묶음마다 질문 수를 한 번에 센다(2026-12-07. ExpQuestions 가 지원자가 많을 때 쓴다) -->
+  <select id="countMainsOfCurrentSets" resultType="com.interview.experienced.ExpSetCountRow">
+    SELECT s.question_set_id,
+           COUNT(q.question_id) AS question_count
+      FROM ${tablePrefix}experienced_question_set s
+      JOIN ${tablePrefix}experienced_question q ON q.question_set_id = s.question_set_id
+                                               AND q.parent_question_id IS NULL
+                                               AND q.is_deleted = 'N'
+     WHERE s.creator_kind = 'DEFAULT'
+       AND s.is_current = 'Y'
+       AND s.is_deleted = 'N'
+     GROUP BY s.question_set_id
+  </select>
+
 </mapper>

@@ -61,6 +61,8 @@
     </if>
     <if test="dayStart != null">
        AND s.start_at &gt;= #{dayStart}
+    </if>
+    <if test="dayEnd != null">
        AND s.start_at &lt; #{dayEnd}
     </if>
      ORDER BY s.schedule_number

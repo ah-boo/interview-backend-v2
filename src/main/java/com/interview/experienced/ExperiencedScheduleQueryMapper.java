@@ -15,7 +15,7 @@ public interface ExperiencedScheduleQueryMapper {
 
     /**
      * 면접 일정(지우지 않은 것), 일정 번호 순. 지원자 · 방을 함께 읽는다.
-     * namePattern: 이름 · 지원자 ID 를 견줄 LIKE 무늬(소문자. 없으면 null). dayStart ~ dayEnd: 그날만(없으면 null).
+     * namePattern: 이름 · 지원자 ID 를 견줄 LIKE 무늬(소문자. 없으면 null). dayStart 부터 · dayEnd 앞까지(각각 없으면 null. 2026-12-07 부터 따로 줄 수 있다: 기간).
      */
     List<ExpScheduleRow> findSchedule(@Param("namePattern") String namePattern, @Param("dayStart") LocalDateTime dayStart,
             @Param("dayEnd") LocalDateTime dayEnd, @Param("hideBefore") LocalDateTime hideBefore);

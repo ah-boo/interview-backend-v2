@@ -16,6 +16,9 @@ public interface ExpInterviewSessionRepository extends JpaRepository<ExpIntervie
 
     List<ExpInterviewSession> findByInterviewIdInAndDeletedFalse(Collection<String> interviewIds);
 
+    /** 지우지 않은 면접 방 모두(많은 면접의 방을 볼 때 나눠 여러 번 읽지 않게. 2026-12-07). */
+    List<ExpInterviewSession> findByDeletedFalse();
+
     /** 그 상태의 방(면접 방을 시작한 일정은 다시 불러와도 바꾸지 않는다). */
     List<ExpInterviewSession> findBySessionStatusInAndDeletedFalse(Collection<String> statuses);
 

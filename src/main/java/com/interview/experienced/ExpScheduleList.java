@@ -3,6 +3,7 @@ package com.interview.experienced;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -20,6 +21,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
+import com.interview.common.web.PageResponse;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,40 +40,65 @@ public class ExpScheduleList {
     private final ExpStore store;
     private final ExperiencedProperties props;
 
-    /** 면접 일정. q(이름 · 지원자 ID), date(YYYY-MM-DD)로 거른다. days 는 검색에 맞는 날만, 나머지 숫자는 전체의 것이다. */
+    /**
+     * 면접 일정. q(이름 · 지원자 ID), date(YYYY-MM-DD. 그날만) 또는 from · to(YYYY-MM-DD. 두 날 포함)로 거른다. days 는 검색에 맞는 날만, 나머지 숫자는 전체의 것이다.
+     * page · size 를 주면 거른 일정을 시각 순으로 줄 세운 뒤 그 쪽만 싣는다(2026-12-07. 둘 다 없으면 모두).
+     */
     @Transactional(readOnly = true)
-    public ObjectNode schedule(String q, String date) {
+    public ObjectNode schedule(String q, String date, String from, String to, Integer page, Integer size) {
         // 숨기는 지원자: 마지막 면접일 + hide-days 가 오늘보다 앞 = 마지막 면접 시작이 (오늘 - hide-days) 0시보다 앞
         LocalDateTime hideBefore = Times.today().minusDays(props.getHideDays()).atStartOfDay();
         String k = q == null ? "" : q.trim().toLowerCase();
         String pattern = k.isEmpty() ? null : "%" + likeLiteral(k) + "%";
 
-        // 화면에 보일 줄: 검색어와 날짜에 맞는 것만. 날짜 꼴이 아닌 date 는 맞는 날이 없다(줄이 없다)
-        String day = date == null ? "" : date.trim();
-        List<ExpScheduleRow> found;
-        if (day.isEmpty()) {
-            found = queryMapper.findSchedule(pattern, null, null, hideBefore);
-        } else {
+        // 화면에 보일 줄: 검색어와 날짜(또는 기간)에 맞는 것만. 날짜 꼴이 아닌 값은 맞는 날이 없다(줄이 없다)
+        String day = trim(date);
+        LocalDateTime start = null;
+        LocalDateTime end = null;
+        boolean none = false;
+        if (!day.isEmpty()) {
             LocalDate picked = parse(day);
-            found = picked == null ? new ArrayList<ExpScheduleRow>()
-                    : queryMapper.findSchedule(pattern, picked.atStartOfDay(), picked.plusDays(1).atStartOfDay(), hideBefore);
+            none = picked == null;
+            start = none ? null : picked.atStartOfDay();
+            end = none ? null : picked.plusDays(1).atStartOfDay();
+        } else {
+            if (!trim(from).isEmpty()) {
+                LocalDate first = parse(trim(from));
+                none = first == null;
+                start = none ? null : first.atStartOfDay();
+            }
+            if (!trim(to).isEmpty()) {
+                LocalDate last = parse(trim(to));
+                none = none || last == null;
+                end = last == null ? null : last.plusDays(1).atStartOfDay();
+            }
         }
-        List<ObjectNode> rows = new ArrayList<ObjectNode>();
-        for (ExpScheduleItems.Item item : scheduleItems.build(found)) {
-            rows.add(item.view);
-        }
-        // 시각 순, 같으면 장소 순(그것도 같으면 일정 번호 순: 읽어 온 순서를 지킨다)
-        Collections.sort(rows, new Comparator<ObjectNode>() {
+        List<ExpScheduleRow> found = none ? new ArrayList<ExpScheduleRow>()
+                : new ArrayList<ExpScheduleRow>(queryMapper.findSchedule(pattern, start, end, hideBefore));
+        // 시각(분까지) 순, 같으면 장소 순(그것도 같으면 일정 번호 순: 읽어 온 순서를 지킨다). 응답의 scheduledAt · room 과 같은 값으로 줄 세운다.
+        // 줄 세운 뒤 쪽을 자르고, 실을 줄만 응답의 모양으로 만든다(면접위원 · 사람 정보도 그 줄의 것만 읽는다)
+        Collections.sort(found, new Comparator<ExpScheduleRow>() {
             @Override
-            public int compare(ObjectNode x, ObjectNode y) {
-                int c = x.path("scheduledAt").asText("").compareTo(y.path("scheduledAt").asText(""));
-                return c != 0 ? c : x.path("room").asText("").compareTo(y.path("room").asText(""));
+            public int compare(ExpScheduleRow x, ExpScheduleRow y) {
+                int c = x.getStartAt().truncatedTo(ChronoUnit.MINUTES).compareTo(y.getStartAt().truncatedTo(ChronoUnit.MINUTES));
+                return c != 0 ? c : ExpScheduleItems.t(x.getPlaceName()).compareTo(ExpScheduleItems.t(y.getPlaceName()));
             }
         });
         ObjectNode out = Json.object();
+        List<ExpScheduleRow> shown = found;
+        if (page != null || size != null) {
+            PageResponse<ExpScheduleRow> sliced = PageResponse.slice(found, page, size);
+            shown = sliced.getItems();
+            out.put("page", sliced.getPage());
+            out.put("size", sliced.getSize());
+        } else {
+            out.put("page", 0);
+            out.put("size", found.size());
+        }
+        out.put("matched", found.size());
         ArrayNode items = out.putArray("items");
-        for (ObjectNode r : rows) {
-            items.add(r);
+        for (ExpScheduleItems.Item item : scheduleItems.build(shown)) {
+            items.add(item.view);
         }
 
         // 날짜별 건수: 검색어에 맞는 것만(날짜로 거르기 전)
@@ -160,6 +187,10 @@ public class ExpScheduleList {
     /** 숨기는 지원자를 가르는 시각: 마지막 면접 시작이 이보다 앞이면 숨긴다. */
     private LocalDateTime hideBefore() {
         return Times.today().minusDays(props.getHideDays()).atStartOfDay();
+    }
+
+    private static String trim(String text) {
+        return text == null ? "" : text.trim();
     }
 
     private static LocalDate parse(String day) {

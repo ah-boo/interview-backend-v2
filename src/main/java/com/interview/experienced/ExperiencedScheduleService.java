@@ -51,8 +51,8 @@ public class ExperiencedScheduleService {
      * 조회 매퍼로 읽는다(2026-12-06. {@link ExpScheduleList}). 전에는 일정 전체를 읽어 메모리에서 거르고 셌다.
      */
     @Transactional(readOnly = true)
-    public ObjectNode schedule(String q, String date) {
-        return scheduleList.schedule(q, date);
+    public ObjectNode schedule(String q, String date, String from, String to, Integer page, Integer size) {
+        return scheduleList.schedule(q, date, from, to, page, size);
     }
 
     // ---- 면접 평가(AI 리포트) ----
@@ -309,7 +309,7 @@ public class ExperiencedScheduleService {
     /** 끝난 면접 한 건: 일정의 한 줄 + 에이전트 + AI 리포트(작업 상태 · 만든 모델 · 내용) + 면접위원마다 메일 상태. */
     @Transactional(readOnly = true)
     public ObjectNode report(String interviewId) {
-        ExpStore.Snapshot data = store.snapshot();
+        ExpStore.Snapshot data = store.forInterview(interviewId);
         // 이 면접의 것만 읽는다(끝난 면접 전체를 읽지 않는다)
         One one = one(data, interviewId);
         Work found = null;

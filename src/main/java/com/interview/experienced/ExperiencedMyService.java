@@ -104,7 +104,8 @@ public class ExperiencedMyService {
 
     /** 면접 하나: 일정 줄 + agent, brief, myPersona, defaultPersona, regen, durationMinutes, followUp, myMemo, regenLocked, questions, questionNote, report, myMail, myEvaluation */
     public ObjectNode interview(String id, CurrentUser user) {
-        ExpStore.Snapshot data = store.snapshot();
+        // 이 면접의 지원자 줄만 읽는다(2026-12-07. 전체 지원자의 정보를 읽지 않는다)
+        ExpStore.Snapshot data = store.forInterview(id);
         ExperiencedScheduleService.One one = myOne(data, id);
         return view(data, one.ctx, myRow(one, user), user);
     }
@@ -267,7 +268,7 @@ public class ExperiencedMyService {
      * 쓸 수 없는 페르소나면 400 PERSONA_NOT_AVAILABLE, Agent 가 만들지 못하면 502 REGEN_FAILED(다시 시도하지 않는다. 앞의 질문이 그대로 쓰인다).
      */
     public ObjectNode regenerate(String id, JsonNode body, CurrentUser user) {
-        ExpStore.Snapshot data = store.snapshot();
+        ExpStore.Snapshot data = store.forInterview(id);
         ExperiencedScheduleService.One one = myOne(data, id);
         ExpQuestions.Ctx ctx = one.ctx;
         ExpSchedule.Row row = myRow(one, user);
@@ -371,7 +372,7 @@ public class ExperiencedMyService {
      * 끝나지 않은 면접이면 409 EVAL_NOT_DONE, 글이 1,000자를 넘으면 400 EVAL_TOO_LONG.
      */
     public ObjectNode evaluate(String id, JsonNode body, CurrentUser user) {
-        ExpStore.Snapshot data = store.snapshot();
+        ExpStore.Snapshot data = store.forInterview(id);
         ExperiencedScheduleService.One one = myOne(data, id);
         ExpSchedule.Row row = myRow(one, user);
         if (!"DONE".equals(row.status)) {
@@ -383,7 +384,7 @@ public class ExperiencedMyService {
 
     /** 다시 만든 것을 내려놓고 처음 질문으로 돌아간다(다시 만든 묶음은 지난 줄로 남는다). */
     public ObjectNode reset(String id, CurrentUser user) {
-        ExpStore.Snapshot data = store.snapshot();
+        ExpStore.Snapshot data = store.forInterview(id);
         ExperiencedScheduleService.One one = myOne(data, id);
         ExpQuestions.Ctx ctx = one.ctx;
         ExpSchedule.Row row = myRow(one, user);

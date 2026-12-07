@@ -60,7 +60,8 @@ public class ExperiencedApplicantService {
     /** 지원자 팝업: 지원자 한 줄 + 사전 리포트 + 면접 종류마다 질문 + 첨부파일마다 추출 결과. */
     @Transactional(readOnly = true)
     public ObjectNode detail(String applicantId) {
-        ExpStore.Snapshot data = store.snapshot();
+        // 그 지원자의 줄만 읽는다(2026-12-07. 전체 지원자의 정보를 읽지 않는다)
+        ExpStore.Snapshot data = store.one(applicantId);
         return detail(data, questions.context(data, Collections.singletonList(applicantId)), requireApplicant(data, applicantId));
     }
 
@@ -141,7 +142,7 @@ public class ExperiencedApplicantService {
      */
     @Transactional
     public ObjectNode regenerate(String applicantId, JsonNode body, CurrentUser user) {
-        ExpStore.Snapshot data = store.snapshot();
+        ExpStore.Snapshot data = store.one(applicantId);
         ObjectNode row = requireApplicant(data, applicantId);
         // 이 지원자의 것만 읽는다(채용 전체를 읽지 않는다)
         ExpQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantId));
@@ -163,7 +164,7 @@ public class ExperiencedApplicantService {
             }
         }
         // 접수한 뒤의 모습(만드는 중)을 돌려준다
-        ExpStore.Snapshot after = store.snapshot();
+        ExpStore.Snapshot after = store.one(applicantId);
         return detail(after, questions.context(after, Collections.singletonList(applicantId)), requireApplicant(after, applicantId));
     }
 
@@ -210,7 +211,7 @@ public class ExperiencedApplicantService {
      * 요청 안에서 Agent 를 부르므로 트랜잭션을 걸지 않는다. 지금 질문이 아닌 id 가 있으면 409 QUESTION_CHANGED, 만들지 못하면 502 REGEN_FAILED.
      */
     public ObjectNode regeneratePicked(String applicantId, JsonNode body, CurrentUser user) {
-        ExpStore.Snapshot data = store.snapshot();
+        ExpStore.Snapshot data = store.one(applicantId);
         ObjectNode row = requireApplicant(data, applicantId);
         ExpQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantId));
         String interviewType = body == null ? "" : body.path("interviewType").asText("").trim();
@@ -226,7 +227,7 @@ public class ExperiencedApplicantService {
         if (made == null || !made.isDone()) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "REGEN_FAILED", "질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.");
         }
-        ExpStore.Snapshot after = store.snapshot();
+        ExpStore.Snapshot after = store.one(applicantId);
         return detail(after, questions.context(after, Collections.singletonList(applicantId)), requireApplicant(after, applicantId));
     }
 
@@ -271,7 +272,7 @@ public class ExperiencedApplicantService {
      */
     @Transactional
     public ObjectNode reextract(String applicantId, JsonNode body, CurrentUser user) {
-        ExpStore.Snapshot data = store.snapshot();
+        ExpStore.Snapshot data = store.one(applicantId);
         ObjectNode row = requireApplicant(data, applicantId);
         if (data.closed(applicantId)) {
             throw ApiException.conflict("APPLICANT_CLOSED", "면접일이 지난 지원자의 정보는 고칠 수 없습니다.");

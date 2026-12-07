@@ -63,6 +63,20 @@ class ExpStore {
         return new Snapshot(new ArrayList<String>(new TreeSet<String>(applicantIds)), false);
     }
 
+    /** 지원자 한 명의 줄만 읽는다(팝업 · 다시 만들기 · 사전 리포트 만들기처럼 한 명을 다룰 때. 2026-12-07). */
+    Snapshot one(String applicantId) {
+        return snapshot(java.util.Collections.singletonList(applicantId));
+    }
+
+    /**
+     * 면접 한 건(면접 키 EIV…)의 지원자 줄만 읽는다(면접 전 · 면접 후 화면, 면접 평가 상세. 2026-12-07).
+     * 없거나 지운 면접이면 아무 지원자도 읽지 않는다(그 면접을 찾지 못해 404 가 된다).
+     */
+    Snapshot forInterview(String interviewId) {
+        String applicantId = schedules.applicantOf(interviewId);
+        return snapshot(applicantId == null ? java.util.Collections.<String>emptyList() : java.util.Collections.singletonList(applicantId));
+    }
+
     /**
      * 전체 지원자의 상태를 가르는 데 필요한 좁은 줄만 읽는다(2026-12-06. 조회 매퍼 ExperiencedApplicantQueryMapper).
      * 지원자 줄에는 applicant_id · name · applicant_type 만, 면접 일정 줄에는 interview_id · interview_key · applicant_id · interview_type ·

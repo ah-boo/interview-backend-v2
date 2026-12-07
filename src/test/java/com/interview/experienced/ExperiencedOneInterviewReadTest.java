@@ -15,6 +15,7 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.support.ApiTestSupport;
+import com.interview.support.EntityLoads;
 
 /**
  * 지원자 한 명 · 면접 하나를 볼 때는 그것만 읽는다(채용 전체의 면접자 · 면접, 일정 전체를 읽지 않는다. 2026-11-29 검토).
@@ -34,6 +35,67 @@ class ExperiencedOneInterviewReadTest extends ApiTestSupport {
     private ExpSchedule schedule;
     @Autowired
     private ExperiencedScheduleService scheduleService;
+
+    @Autowired
+    private javax.persistence.EntityManagerFactory entityManagerFactory;
+    @Autowired
+    private ExpApplicantEducationRepository educationRepository;
+
+    /**
+     * 지원자 팝업과 면접위원의 면접 화면은 그 지원자의 지원자 정보만 DB 에서 읽는다(2026-12-07. 앞 판은 전체 지원자의 정보를 읽고 한 명을 골랐다).
+     * 읽은 양을 Hibernate 통계로 센다.
+     */
+    @Test
+    void popupAndMyInterviewReadOnlyThatApplicantsRows() throws Exception {
+        final String admin = login("E1001");
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        assertThat(apiGet(admin, BASE + "/applicants").expect(200).json.get("total").asInt()).as("지원자가 여럿이다").isGreaterThan(3);
+        JsonNode item = null;
+        for (JsonNode x : apiGet(admin, BASE + "/schedule?q=" + APPLICANT).expect(200).json.get("items")) {
+            if ("JOB".equals(x.get("interviewType").asText())) {
+                item = x;
+            }
+        }
+        assertThat(item).isNotNull();
+        final String interviewId = item.get("interviewId").asText();
+        final String member = login(item.get("interviewers").get(0).get("employeeNo").asText());
+        await("가져올 때 접수한 질문 만들기", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return !"RUNNING".equals(apiGet(admin, BASE + "/applicants/" + APPLICANT).expect(200).json.get("questionState").asText());
+            }
+        });
+        long educations = educationRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(
+                Collections.singletonList(APPLICANT)).size();
+
+        final JsonNode[] popup = new JsonNode[1];
+        EntityLoads loads = EntityLoads.during(entityManagerFactory, new Callable<Object>() {
+            @Override
+            public Object call() throws Exception {
+                popup[0] = apiGet(admin, BASE + "/applicants/" + APPLICANT).expect(200).json;
+                return null;
+            }
+        });
+        assertThat(popup[0].get("applicant").get("applicantId").asText()).isEqualTo(APPLICANT);
+        assertThat(loads.of(ExpApplicant.class)).as("지원자 표: 그 지원자 한 줄만 " + loads).isEqualTo(1L);
+        assertThat(loads.of(ExpApplicantEducation.class)).as("학력 표: 그 지원자의 줄만 " + loads).isEqualTo(educations);
+
+        final JsonNode[] mine = new JsonNode[1];
+        loads = EntityLoads.during(entityManagerFactory, new Callable<Object>() {
+            @Override
+            public Object call() throws Exception {
+                mine[0] = apiGet(member, "/api/v1/me/experienced/interviews/" + interviewId).expect(200).json;
+                return null;
+            }
+        });
+        assertThat(mine[0].get("questions")).as("면접 화면의 질문").isNotNull();
+        assertThat(loads.of(ExpApplicant.class)).as("면접 화면: 그 지원자 한 줄만 " + loads).isEqualTo(1L);
+        assertThat(loads.of(ExpApplicantEducation.class)).as("면접 화면의 학력 " + loads).isEqualTo(educations);
+
+        // 없는 면접은 지원자를 읽지 않고 404 다
+        assertThat(apiGet(member, "/api/v1/me/experienced/interviews/EIV2099010100000001").expect(404).json.get("code").asText())
+                .isEqualTo("MY_INTERVIEW_NOT_FOUND");
+    }
 
     @Test
     void oneInterviewReadsOnlyItsApplicantAndGivesTheSameRow() throws Exception {

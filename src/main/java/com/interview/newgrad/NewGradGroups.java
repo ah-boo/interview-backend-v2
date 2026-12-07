@@ -183,8 +183,9 @@ final class NewGradGroups {
                 while (j < b.length() && Character.isDigit(b.charAt(j))) {
                     j++;
                 }
-                String na = a.substring(si, i).replaceFirst("^0+(?=\\d)", "");
-                String nb = b.substring(sj, j).replaceFirst("^0+(?=\\d)", "");
+                // 앞의 0 을 뺀다(마지막 한 자리는 남긴다). 정렬의 비교마다 불리므로 정규식을 쓰지 않는다(2026-12-07)
+                String na = a.substring(skipZeros(a, si, i), i);
+                String nb = b.substring(skipZeros(b, sj, j), j);
                 if (na.length() != nb.length()) {
                     return na.length() - nb.length();
                 }
@@ -201,5 +202,14 @@ final class NewGradGroups {
             }
         }
         return (a.length() - i) - (b.length() - j);
+    }
+
+    /** from..to 의 숫자에서 앞의 0 을 건너뛴 위치(마지막 한 자리는 남긴다). */
+    private static int skipZeros(String text, int from, int to) {
+        int k = from;
+        while (k < to - 1 && text.charAt(k) == '0') {
+            k++;
+        }
+        return k;
     }
 }

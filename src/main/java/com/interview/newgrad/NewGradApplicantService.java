@@ -281,11 +281,12 @@ public class NewGradApplicantService {
      */
     @Transactional
     public String nearestPending(boolean submit) {
+        // 고르기는 좁은 칸 · 질문 묶음만으로 한다(2026-12-07. 저녁 자동 생성이 하나 접수할 때마다 부르므로 시즌 전체의 지원자 정보 · 사전 리포트를 읽지 않는다)
         NewGradQuestions.QSet best = null;
-        NewGradQuestions.Ctx bestCtx = null;
+        NewGradRecruitment bestSeason = null;
         for (NewGradRecruitment season : seasons.open()) {
-            NewGradStore.Snapshot data = store.snapshot(season);
-            NewGradQuestions.Ctx ctx = questions.context(data);
+            NewGradStore.Snapshot data = store.scheduleSnapshot(season);
+            NewGradQuestions.Ctx ctx = questions.stateContext(data);
             for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
                 for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
                     if (!set.pendingForNight()) {
@@ -293,7 +294,7 @@ public class NewGradApplicantService {
                     }
                     if (best == null || (set.interviewDate != null && (best.interviewDate == null || set.interviewDate.compareTo(best.interviewDate) < 0))) {
                         best = set;
-                        bestCtx = ctx;
+                        bestSeason = season;
                     }
                 }
             }
@@ -302,9 +303,26 @@ public class NewGradApplicantService {
             return null;
         }
         if (submit) {
-            questions.submit(bestCtx, best, AuditedRow.SYSTEM, best.nightCause());
+            submitOne(bestSeason, best, AuditedRow.SYSTEM, best.nightCause());
         }
         return best.interviewDate == null ? "" : best.interviewDate;
+    }
+
+    /** 좁게 읽어 고른 묶음을 그 지원자만 온전히 읽어 다시 찾아 접수한다(2026-12-07). 그 사이에 없어졌으면 접수하지 않는다. */
+    private void submitOne(NewGradRecruitment season, NewGradQuestions.QSet picked, String who, String cause) {
+        String no = picked.applicantNo;
+        NewGradStore.Snapshot one = store.snapshot(season, Collections.singletonList(no));
+        List<ObjectNode> rows = one.of(NewGradKinds.APPLICANT, no);
+        if (rows.isEmpty()) {
+            return;
+        }
+        NewGradQuestions.Ctx ctx = questions.context(one, Collections.singletonList(no));
+        for (NewGradQuestions.QSet set : ctx.setsOf(rows.get(0))) {
+            if (set.agent.getId().equals(picked.agent.getId())) {
+                questions.submit(ctx, set, who, cause);
+                return;
+            }
+        }
     }
 
     /** 저녁 자동 생성이 만들 것의 수(nearestPending 과 같은 기준). */
@@ -312,8 +330,9 @@ public class NewGradApplicantService {
     public int pendingCount() {
         int count = 0;
         for (NewGradRecruitment season : seasons.open()) {
-            NewGradStore.Snapshot data = store.snapshot(season);
-            NewGradQuestions.Ctx ctx = questions.context(data);
+            // 좁은 칸 · 질문 묶음만 읽는다(2026-12-07)
+            NewGradStore.Snapshot data = store.scheduleSnapshot(season);
+            NewGradQuestions.Ctx ctx = questions.stateContext(data);
             for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
                 for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
                     if (set.pendingForNight()) {
@@ -374,7 +393,8 @@ public class NewGradApplicantService {
     /** 지원자 팝업: 지원자 한 줄 + 사전 리포트 + 면접 종류마다 질문. */
     @Transactional(readOnly = true)
     public ObjectNode detail(String seasonId, String applicantNo) {
-        NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId));
+        // 그 지원자의 줄만 읽는다(2026-12-07. 시즌 전체의 지원자 정보 8종을 읽지 않는다)
+        NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId), Collections.singletonList(applicantNo));
         return detail(data, questions.context(data, Collections.singletonList(applicantNo)), requireApplicant(data, applicantNo));
     }
 
@@ -431,9 +451,9 @@ public class NewGradApplicantService {
     @Transactional
     public ObjectNode regenerate(String seasonId, String applicantNo, JsonNode body, CurrentUser user) {
         NewGradRecruitment season = seasons.writable(seasonId);
-        NewGradStore.Snapshot data = store.snapshot(season);
-        ObjectNode row = requireApplicant(data, applicantNo);
         // 이 지원자의 것만 읽는다(채용 전체를 읽지 않는다)
+        NewGradStore.Snapshot data = store.snapshot(season, Collections.singletonList(applicantNo));
+        ObjectNode row = requireApplicant(data, applicantNo);
         NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
         String who = NewGradNames.who(user);
         String interviewType = body == null ? "" : body.path("interviewType").asText("").trim();
@@ -454,7 +474,7 @@ public class NewGradApplicantService {
             }
         }
         // 접수한 뒤의 모습(만드는 중)을 돌려준다
-        NewGradStore.Snapshot after = store.snapshot(season);
+        NewGradStore.Snapshot after = store.snapshot(season, Collections.singletonList(applicantNo));
         return detail(after, questions.context(after, Collections.singletonList(applicantNo)), requireApplicant(after, applicantNo));
     }
 
@@ -499,7 +519,7 @@ public class NewGradApplicantService {
      */
     public ObjectNode regeneratePicked(String seasonId, String applicantNo, JsonNode body, CurrentUser user) {
         NewGradRecruitment season = seasons.writable(seasonId);
-        NewGradStore.Snapshot data = store.snapshot(season);
+        NewGradStore.Snapshot data = store.snapshot(season, Collections.singletonList(applicantNo));
         ObjectNode row = requireApplicant(data, applicantNo);
         NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
         String interviewType = body == null ? "" : body.path("interviewType").asText("").trim();
@@ -516,7 +536,7 @@ public class NewGradApplicantService {
         if (made == null || !made.isDone()) {
             throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "REGEN_FAILED", "질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.");
         }
-        NewGradStore.Snapshot after = store.snapshot(season);
+        NewGradStore.Snapshot after = store.snapshot(season, Collections.singletonList(applicantNo));
         return detail(after, questions.context(after, Collections.singletonList(applicantNo)), requireApplicant(after, applicantNo));
     }
 
@@ -646,8 +666,9 @@ public class NewGradApplicantService {
             return false;
         }
         LocalDateTime requestedAt = season.getRegenerationRequestedAt();
-        NewGradStore.Snapshot data = store.snapshot(season);
-        NewGradQuestions.Ctx ctx = questions.context(data);
+        // 고르기는 좁은 칸 · 질문 묶음만으로 한다(2026-12-07. 예약이 하나 접수할 때마다 부른다)
+        NewGradStore.Snapshot data = store.scheduleSnapshot(season);
+        NewGradQuestions.Ctx ctx = questions.stateContext(data);
         NewGradQuestions.QSet best = null;
         for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
             for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
@@ -666,7 +687,7 @@ public class NewGradApplicantService {
             return false;
         }
         String who = season.getRegenerationRequestedBy();
-        questions.submit(ctx, best, who == null ? AuditedRow.SYSTEM : who, NewGradQuestionSet.CAUSE_MANUAL);
+        submitOne(season, best, who == null ? AuditedRow.SYSTEM : who, NewGradQuestionSet.CAUSE_MANUAL);
         return true;
     }
 
@@ -679,8 +700,9 @@ public class NewGradApplicantService {
      */
     @Transactional(readOnly = true)
     public ObjectNode questionExport(String seasonId, String interviewTypes, String followUps, String dateParam, String countOnly) {
-        NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId));
-        NewGradQuestions.Ctx ctx = questions.context(data);
+        // 지원자는 좁은 칸만, 질문은 묶음만 읽는다(2026-12-07. 내려받는 칸은 접수번호 · 이름 · 유형 · 직군뿐이고 사전 리포트는 쓰지 않는다)
+        NewGradStore.Snapshot data = store.scheduleSnapshot(seasons.resolve(seasonId));
+        NewGradQuestions.Ctx ctx = questions.stateContext(data);
         // 고를 수 있는 면접 종류: 코드마다 하나. 유형마다 이름이 다르면 " / "로 잇는다
         Map<String, List<String>> kindNames = new LinkedHashMap<String, List<String>>();
         List<AgentConfigDtos.AgentDto> allKinds = new ArrayList<AgentConfigDtos.AgentDto>(ctx.allKinds());

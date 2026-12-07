@@ -279,6 +279,15 @@ class ExpInterviewSchedules {
                 : interviewerRepository.findByDeletedFalseOrderByInterviewIdAscEmployeeNumberAsc());
     }
 
+    /** 그 면접(면접 키 EIV…)의 지원자 ID. 없거나 지운 면접이면 null. */
+    String applicantOf(String interviewId) {
+        if (interviewId == null || interviewId.isEmpty()) {
+            return null;
+        }
+        ExpInterviewSchedule found = scheduleRepository.findById(interviewId).orElse(null);
+        return found == null || found.isDeleted() ? null : found.getApplicantNumber();
+    }
+
     /** 그 지원자들의 면접 일정의 줄만({@link #rows()} 와 같은 모양 · 같은 순서). 목록의 한 쪽처럼 몇 명만 볼 때 쓴다. */
     List<ObjectNode> rows(java.util.Collection<String> applicantIds) {
         List<ExpInterviewSchedule> schedules = new ArrayList<ExpInterviewSchedule>();

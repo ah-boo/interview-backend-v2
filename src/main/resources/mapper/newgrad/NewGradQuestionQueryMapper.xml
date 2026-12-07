@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.interview.newgrad.NewGradQuestionQueryMapper">
+
+  <!-- 시즌 전체의 묶음마다 질문 수를 한 번에 센다(2026-12-07).
+       전에는 묶음 ID 를 1000개씩 IN 으로 넘겨 여러 번 셌다(NewGradQuestionRepository.countMains. 지원자 6,000명이면 12번) -->
+  <select id="countMainsOfSeason" resultType="com.interview.newgrad.NewGradSetCountRow">
+    SELECT s.question_set_id,
+           COUNT(q.question_id) AS question_count
+      FROM ${tablePrefix}new_grad_question_set s
+      JOIN ${tablePrefix}new_grad_question q ON q.question_set_id = s.question_set_id
+                                            AND q.parent_question_id IS NULL
+                                            AND q.is_deleted = 'N'
+     WHERE s.recruitment_id = #{recruitmentId}
+       AND s.creator_kind = 'DEFAULT'
+       AND s.is_current = 'Y'
+       AND s.is_deleted = 'N'
+     GROUP BY s.question_set_id
+  </select>
+</mapper>

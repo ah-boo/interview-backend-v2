@@ -196,7 +196,8 @@ public class NewGradSeasonService {
         o.put("updatedAt", NewGradViews.iso(season.getUpdatedAt()));
         o.put("updatedBy", who.of(season.getUpdatedBy()));
 
-        NewGradStore.Snapshot data = store.snapshot(season);
+        // 지원자는 좁은 칸만 읽는다(2026-12-07. 수 · 유형 · 조의 이름만 쓴다. 기본사항 80여 칸을 시즌 전체로 읽지 않는다)
+        NewGradStore.Snapshot data = store.scheduleSnapshot(season);
         List<ObjectNode> applicants = data.rows(NewGradKinds.APPLICANT);
         o.put("applicants", applicants.size());
         Set<String> types = new HashSet<String>();

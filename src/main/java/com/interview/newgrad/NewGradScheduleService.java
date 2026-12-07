@@ -708,7 +708,8 @@ public class NewGradScheduleService {
         if (k.isEmpty()) {
             return out;
         }
-        NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId));
+        // 지원자는 좁은 칸만 읽는다(2026-12-07)
+        NewGradStore.Snapshot data = store.scheduleSnapshot(seasons.resolve(seasonId));
         List<NewGradGroups.Group> groups = NewGradGroups.of(data);
         String date = null;
         for (NewGradGroups.Group g : groups) {
@@ -769,7 +770,8 @@ public class NewGradScheduleService {
         if (k.isEmpty()) {
             return out;
         }
-        NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId));
+        // 지원자는 좁은 칸만 읽는다(2026-12-07)
+        NewGradStore.Snapshot data = store.scheduleSnapshot(seasons.resolve(seasonId));
         Map<String, NewGradGroups.Group> where = new HashMap<String, NewGradGroups.Group>();
         Map<String, Integer> orders = new HashMap<String, Integer>();
         for (NewGradGroups.Group g : NewGradGroups.of(data, kind)) {
@@ -985,7 +987,8 @@ public class NewGradScheduleService {
     @Transactional(readOnly = true)
     public ObjectNode export(String seasonId, String dateParam, String interviewType) {
         String only = kindOrAll(interviewType);
-        NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId));
+        // 지원자는 좁은 칸만 읽는다(2026-12-07. 내려받는 칸은 이름 · 지원부문 · 직무 · 전공뿐이다)
+        NewGradStore.Snapshot data = store.scheduleSnapshot(seasons.resolve(seasonId));
         String date = dateParam == null ? "" : dateParam.trim();
         Set<String> codes = new HashSet<String>();
         for (NewGradGroups.Group g : NewGradGroups.of(data, only)) {

@@ -22,6 +22,7 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.support.ApiTestSupport;
+import com.interview.support.EntityLoads;
 
 /**
  * 지원자 한 명을 볼 때는 그 지원자의 것만 읽는다(시즌 전체의 사전 리포트 · 질문 묶음을 읽지 않는다. 2026-11-29 검토).
@@ -83,6 +84,11 @@ class NewGradOneApplicantReadTest extends ApiTestSupport {
         // 결과는 전체를 읽었을 때와 같다
         ObjectNode row = data.of(NewGradKinds.APPLICANT, "ON-0001").get(0);
         assertThat(briefs(one.setsOf(row))).isNotEmpty().isEqualTo(briefs(all.setsOf(row)));
+        // 시즌 전체의 질문 수는 묶음과 질문을 묶어 한 번에 센다(2026-12-07. NewGradQuestionQueryMapper): 한 명씩 센 것과 같다
+        assertThat(one.setsOf(row).get(0).count).as("만든 질문이 있다").isPositive();
+        NewGradStore.Snapshot narrow = store.scheduleSnapshot(rowSeasons.resolve(null));
+        NewGradQuestions.Ctx states = questions.stateContext(narrow);
+        assertThat(briefs(states.setsOf(narrow.of(NewGradKinds.APPLICANT, "ON-0001").get(0)))).isEqualTo(briefs(one.setsOf(row)));
 
         // 읽어 두지 않은 지원자를 "만들기 전"으로 보여 주지 않는다
         final ObjectNode other = data.of(NewGradKinds.APPLICANT, "ON-0002").get(0);
@@ -92,6 +98,54 @@ class NewGradOneApplicantReadTest extends ApiTestSupport {
                 one.setsOf(other);
             }
         }).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Autowired
+    private javax.persistence.EntityManagerFactory entityManagerFactory;
+
+    /**
+     * 지원자 팝업 · 다시 만들기는 그 지원자의 지원자 정보만 DB 에서 읽는다(2026-12-07. 앞 판은 시즌 전체의 지원자 정보 8종을 읽고 한 명을 골랐다).
+     * 읽은 양을 Hibernate 통계로 센다.
+     */
+    @Test
+    void popupAndRegenerateReadOnlyThatApplicantsRows() throws Exception {
+        final String admin = login("E1001");
+        uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(
+                new String[] { "applicant_no", "name", "applicant_type", "apply_division", "job_category", "major_field", "final_education" },
+                new String[][] { { "ON-1001", "한명셋", "OPEN", "가상사업부", "회로설계", "전기전자", "학사" },
+                        { "ON-1002", "한명넷", "OPEN", "가상사업부", "회로설계", "전기전자", "석사" },
+                        { "ON-1003", "한명다섯", "OPEN", "가상사업부", "회로설계", "전기전자", "학사" } }),
+                "table", "applicant").expect(200);
+        assertThat(apiGet(admin, BASE + "/applicants").expect(200).json.get("total").asInt()).isEqualTo(3);
+
+        final ObjectNode[] popup = new ObjectNode[1];
+        EntityLoads loads = EntityLoads.during(entityManagerFactory, new Callable<Object>() {
+            @Override
+            public Object call() throws Exception {
+                popup[0] = (ObjectNode) apiGet(admin, BASE + "/applicants/ON-1002").expect(200).json;
+                return null;
+            }
+        });
+        assertThat(popup[0].get("applicant").get("applicantNo").asText()).isEqualTo("ON-1002");
+        assertThat(popup[0].get("applicant").get("name").asText()).isEqualTo("한명넷");
+        assertThat(loads.of(NewGradApplicant.class)).as("지원자 표: 그 지원자 한 줄만 " + loads).isEqualTo(1L);
+        assertThat(loads.of(NewGradApplicantBasic.class)).as("기본사항 표: 그 지원자 한 줄만 " + loads).isEqualTo(1L);
+
+        // 다시 만들기도 그 지원자만 읽는다(만든 뒤의 모습을 돌려줄 때까지)
+        loads = EntityLoads.during(entityManagerFactory, new Callable<Object>() {
+            @Override
+            public Object call() throws Exception {
+                api(HttpMethod.POST, admin, BASE + "/applicants/ON-1003/questions/regenerate", "{}").expect(200);
+                return null;
+            }
+        });
+        assertThat(loads.of(NewGradApplicantBasic.class)).as("다시 만들기에서 읽은 기본사항 " + loads).isBetween(1L, 3L);
+        await("질문 만들기", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return !"RUNNING".equals(apiGet(admin, BASE + "/applicants/ON-1003").expect(200).json.get("questionState").asText());
+            }
+        });
     }
 
     private static List<String> briefs(List<NewGradQuestions.QSet> sets) {

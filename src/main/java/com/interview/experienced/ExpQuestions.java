@@ -55,6 +55,7 @@ class ExpQuestions {
     private final ExpGeneration generation;
     private final ExperiencedProperties props;
     private final ExpStore store;
+    private final ExperiencedApplicantQueryMapper applicantQueryMapper;
 
     /** 한 지원자 × 한 에이전트의 기본 묶음들. */
     private static final class Sets {
@@ -118,9 +119,18 @@ class ExpQuestions {
                     }
                 }
             }
-            for (List<String> chunk : Chunks.of(new ArrayList<String>(keys))) {
-                for (ExpInterviewSession room : sessionRepository.findByInterviewIdInAndDeletedFalse(chunk)) {
-                    roomByKey.put(room.getInterviewId(), room);
+            if (keys.size() > Chunks.IN_LIMIT) {
+                // 면접이 많으면 방을 한 번에 읽고 거른다(2026-12-07. 나눠 여러 번 읽지 않게)
+                for (ExpInterviewSession room : sessionRepository.findByDeletedFalse()) {
+                    if (keys.contains(room.getInterviewId())) {
+                        roomByKey.put(room.getInterviewId(), room);
+                    }
+                }
+            } else {
+                for (List<String> chunk : Chunks.of(new ArrayList<String>(keys))) {
+                    for (ExpInterviewSession room : sessionRepository.findByInterviewIdInAndDeletedFalse(chunk)) {
+                        roomByKey.put(room.getInterviewId(), room);
+                    }
                 }
             }
             readGenerated();
@@ -131,7 +141,15 @@ class ExpQuestions {
             List<ExpQuestionSet> allSets = new ArrayList<ExpQuestionSet>();
             List<ExpPreInterviewReport> allReports = new ArrayList<ExpPreInterviewReport>();
             List<ExpAttachment> allFiles = new ArrayList<ExpAttachment>();
-            if (scope == null) {
+            // 지원자가 많으면(목록의 상태) 묶음을 한 번에 읽어 거르고 질문 수도 한 번에 센다(2026-12-07)
+            boolean wide = scope == null || scope.size() > Chunks.IN_LIMIT;
+            if (scope != null && wide && statesOnly) {
+                for (ExpQuestionSet set : setRepository.findByCreatorKindAndDeletedFalse(ExpQuestionSet.CREATOR_DEFAULT)) {
+                    if (scope.contains(set.getApplicantNumber())) {
+                        allSets.add(set);
+                    }
+                }
+            } else if (scope == null) {
                 allSets = setRepository.findByCreatorKindAndDeletedFalse(ExpQuestionSet.CREATOR_DEFAULT);
                 allReports = reportRepository.findByDeletedFalse();
                 allFiles = attachmentRepository.findByDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc();
@@ -194,9 +212,15 @@ class ExpQuestions {
                 }
                 reportIds.add(report.getId());
             }
-            for (List<String> chunk : Chunks.of(currentIds)) {
-                for (Object[] row : questionRepository.countMains(chunk)) {
-                    counts.put((String) row[0], Integer.valueOf(((Number) row[1]).intValue()));
+            if (wide) {
+                for (ExpSetCountRow row : applicantQueryMapper.countMainsOfCurrentSets()) {
+                    counts.put(row.getQuestionSetId(), Integer.valueOf(row.getQuestionCount().intValue()));
+                }
+            } else {
+                for (List<String> chunk : Chunks.of(currentIds)) {
+                    for (Object[] row : questionRepository.countMains(chunk)) {
+                        counts.put((String) row[0], Integer.valueOf(((Number) row[1]).intValue()));
+                    }
                 }
             }
             for (List<String> chunk : Chunks.of(reportIds)) {

@@ -52,6 +52,7 @@ class NewGradQuestions {
     private final NewGradColumns columns;
     private final NewGradProperties props;
     private final NewGradSeasons seasons;
+    private final NewGradQuestionQueryMapper questionQueryMapper;
 
     /** 한 지원자 × 한 에이전트의 묶음들. */
     private static final class Sets {
@@ -148,9 +149,16 @@ class NewGradQuestions {
                     of.latest = r;
                 }
             }
-            for (List<String> chunk : Chunks.of(currentIds)) {
-                for (Object[] row : questionRepository.countMains(chunk)) {
-                    counts.put((String) row[0], Integer.valueOf(((Number) row[1]).intValue()));
+            if (rid != null && scope == null) {
+                // 시즌 전체: 묶음과 질문을 묶어 한 번에 센다(2026-12-07. 1000개씩 IN 으로 여러 번 세던 것이 시간 대부분이었다)
+                for (NewGradSetCountRow row : questionQueryMapper.countMainsOfSeason(rid)) {
+                    counts.put(row.getQuestionSetId(), Integer.valueOf(row.getQuestionCount().intValue()));
+                }
+            } else {
+                for (List<String> chunk : Chunks.of(currentIds)) {
+                    for (Object[] row : questionRepository.countMains(chunk)) {
+                        counts.put((String) row[0], Integer.valueOf(((Number) row[1]).intValue()));
+                    }
                 }
             }
         }

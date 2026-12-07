@@ -284,7 +284,8 @@ class ExpGeneration {
                 report.setLastAttemptedAt(now);
                 reportRepository.save(report);
                 recordFiles(report, now);
-                ExpStore.Snapshot data = store.snapshot();
+                // 그 지원자의 줄만 읽는다(2026-12-07. 지원자마다 부르므로 전체를 읽으면 지원자 수의 제곱으로 늘어난다)
+                ExpStore.Snapshot data = store.one(report.getApplicantNumber());
                 ObjectNode row = data.applicant(report.getApplicantNumber());
                 if (row == null) {
                     blocked[0] = "지원자 정보가 없습니다.";
@@ -581,7 +582,7 @@ class ExpGeneration {
             }
         }
         Prepared p = new Prepared();
-        ExpStore.Snapshot data = store.snapshot();
+        ExpStore.Snapshot data = store.one(set.getApplicantNumber());
         ObjectNode row = data.applicant(set.getApplicantNumber());
         AgentConfigDtos.AgentDto agent = null;
         for (AgentConfigDtos.AgentDto a : agentConfigService.list()) {

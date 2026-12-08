@@ -204,9 +204,44 @@ app:
 
   # 관리자 > 경력: 지원자 정보 가져오기, 첨부파일의 글자 추출, 면접 일정, 면접 평가(experienced 패키지)
   experienced:
-    # 지원자 정보와 면접 일정을 가져오는 곳: fake(지어낸 견본). 고객 채용 시스템 연동은 아직 없다(experienced/ExperiencedSource)
+    # 지원자 정보와 면접 일정을 가져오는 곳(experienced/ExperiencedSource): fake(지어낸 견본) | view(채용 시스템의 뷰를 읽는다. 아래 view · attachment-api)
     # prod 에서 source 나 extractor 가 fake 면 서버가 뜨지 않는다(dev 는 경고만. experienced/ExperiencedSourceGuard)
-    source: fake
+    source: ${EXPERIENCED_SOURCE:fake}
+    # source=view 일 때만 쓴다: 채용 시스템의 뷰를 읽는 DB. 우리 DB(spring.datasource)와 주소 · 계정이 다르다(experienced/ExperiencedViewDb, docs/experienced-view.md)
+    view:
+      # 접속 문자열. 운영처럼 주소가 둘(주 · 예비)이면 문자열 하나에 둘을 함께 적는다(docs/experienced-view.md 3장)
+      url: ${EXP_VIEW_DB_URL:}
+      username: ${EXP_VIEW_DB_USERNAME:}
+      password: ${EXP_VIEW_DB_PASSWORD:}
+      max-pool-size: 2
+      # 연결을 얻을 때까지 · 조회 하나가 끝날 때까지 기다리는 시간(초)
+      connect-timeout-seconds: 10
+      query-timeout-seconds: 120
+      # 뷰 이름. 지금 값은 지어낸 것이다. 사내에서 실제 이름으로 바꾼다(`스키마.뷰` 로 적어도 된다).
+      # 칸 이름은 조회 XML(resources/recruit-view/ExperiencedViewQueryMapper.xml)에서 맞춘다
+      names:
+        applicant: V_EXP_APPLICANT
+        education: V_EXP_EDUCATION
+        work-career: V_EXP_WORK_CAREER
+        research-career: V_EXP_RESEARCH_CAREER
+        language-cert: V_EXP_LANGUAGE_CERT
+        activity: V_EXP_ACTIVITY
+        motivation: V_EXP_MOTIVATION
+        attachment: V_EXP_ATTACHMENT
+        interview: V_EXP_INTERVIEW
+        interviewer: V_EXP_INTERVIEWER
+    # source=view 일 때만 쓴다: 첨부파일의 원본을 파일 키로 하나씩 받는 API. 지금 모양은 지어낸 것이다(experienced/ExperiencedFileApiClient)
+    attachment-api:
+      base-url: ${EXP_FILE_API_URL:}
+      # {fileKey} 자리에 뷰가 준 원본 파일 키가 들어간다
+      path: "/files/{fileKey}"
+      # 인증 키를 넣는 헤더 이름과 키
+      auth-header: X-Api-Key
+      auth-key: ${EXP_FILE_API_KEY:}
+      connect-timeout-seconds: 5
+      read-timeout-seconds: 60
+      # 이보다 큰 파일은 받지 않는다(받기 실패로 남는다). 20MB
+      max-bytes: 20971520
     # 첨부파일에서 글자를 뽑는 곳: fake(견본의 글을 그대로 준다). 실제 추출기는 아직 없다(experienced/AttachmentExtractor)
     extractor: fake
     # 첨부파일의 원본을 두는 파일 저장소: local(서버의 폴더 하나). 원본은 DB 에 넣지 않는다(experienced/AttachmentStore)

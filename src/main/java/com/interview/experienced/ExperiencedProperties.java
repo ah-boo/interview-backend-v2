@@ -64,6 +64,68 @@ public class ExperiencedProperties {
     private Seed seed = new Seed();
     private Generation generation = new Generation();
 
+    private View view = new View();
+    private AttachmentApi attachmentApi = new AttachmentApi();
+
+    /**
+     * app.experienced.view.*: 채용 시스템의 뷰를 읽는 DB(source=view 일 때만 쓴다. 우리 DB 와 주소 · 계정이 다르다. `docs/experienced-view.md`).
+     * 운영처럼 주소가 둘(주 · 예비)이면 접속 문자열 하나에 둘을 함께 적는다.
+     */
+    @Getter
+    @Setter
+    public static class View {
+        /** 접속 문자열(JDBC URL). 환경변수 EXP_VIEW_DB_URL. */
+        private String url = "";
+        private String username = "";
+        private String password = "";
+        /** 뷰를 읽는 연결 수. 불러오기는 한 번에 하나만 돌므로 작게 둔다. */
+        private int maxPoolSize = 2;
+        /** 연결을 얻을 때까지 기다리는 시간(초). 주 DB 가 죽었을 때 오래 매달리지 않게 한다. */
+        private int connectTimeoutSeconds = 10;
+        /** 조회 하나가 끝날 때까지 기다리는 시간(초). */
+        private int queryTimeoutSeconds = 120;
+        /** 뷰 조회 SQL 을 적은 XML. 실제 뷰의 칸 이름이 다르면 이 파일의 `AS` 앞을 고친다. */
+        private String mapperLocation = "classpath:recruit-view/ExperiencedViewQueryMapper.xml";
+        private Names names = new Names();
+    }
+
+    /** app.experienced.view.names.*: 뷰 이름(지금 값은 지어낸 것이다. 사내에서 실제 이름으로 바꾼다. `스키마.뷰` 로 적어도 된다). */
+    @Getter
+    @Setter
+    public static class Names {
+        private String applicant = "V_EXP_APPLICANT";
+        private String education = "V_EXP_EDUCATION";
+        private String workCareer = "V_EXP_WORK_CAREER";
+        private String researchCareer = "V_EXP_RESEARCH_CAREER";
+        private String languageCert = "V_EXP_LANGUAGE_CERT";
+        private String activity = "V_EXP_ACTIVITY";
+        private String motivation = "V_EXP_MOTIVATION";
+        private String attachment = "V_EXP_ATTACHMENT";
+        private String interview = "V_EXP_INTERVIEW";
+        private String interviewer = "V_EXP_INTERVIEWER";
+    }
+
+    /**
+     * app.experienced.attachment-api.*: 첨부파일의 원본을 파일 키로 하나씩 받는 API(source=view 일 때만 쓴다).
+     * 지금 모양은 지어낸 것이다(`GET {baseUrl}{path}`, 헤더에 키 하나, 응답은 파일 내용 그대로). 실제 API 가 다르면 `ExperiencedFileApiClient` 를 고친다.
+     */
+    @Getter
+    @Setter
+    public static class AttachmentApi {
+        /** API 의 주소(끝의 `/` 없이). 환경변수 EXP_FILE_API_URL. */
+        private String baseUrl = "";
+        /** 파일 하나의 경로. `{fileKey}` 자리에 뷰가 준 원본 파일 키가 들어간다(예: `/files?key={fileKey}` 도 된다). 키는 인코딩해 넣는다(키 안의 `/` 는 %2F). */
+        private String path = "/files/{fileKey}";
+        /** 인증 키를 넣는 헤더 이름. 비우면 헤더를 넣지 않는다. */
+        private String authHeader = "X-Api-Key";
+        /** 인증 키. 환경변수 EXP_FILE_API_KEY. */
+        private String authKey = "";
+        private int connectTimeoutSeconds = 5;
+        private int readTimeoutSeconds = 60;
+        /** 이보다 큰 파일은 받지 않는다(받기 실패로 남는다). */
+        private long maxBytes = 20L * 1024 * 1024;
+    }
+
     /** app.experienced.generation.*: 사전 리포트 · 질문 만들기의 다시 시도(신입의 app.new-grad.generation 과 같은 뜻). */
     @Getter
     @Setter

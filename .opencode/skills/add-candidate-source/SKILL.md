@@ -16,7 +16,8 @@ description: 지원자 입력 경로를 바꾸거나 늘릴 때 쓴다. 신입 �
 
 - `newgrad/NewGradFileReader` — 인터페이스. 구현은 `ExcelNewGradFileReader`(첫 행 = 열 이름). 열 표는 `src/main/resources/newgrad-columns.yml`(`app.new-grad.columns-location`)
 - `newgrad/NewGradRowMapper` — 열 표의 `column` 을 DB 칸에 잇는다. 블라인드가 아닌 열의 칸이 표에 없으면 서버가 뜨지 않는다
-- `experienced/ExperiencedSource` — 인터페이스. 구현은 `FakeExperiencedSource`(`app.experienced.source=fake`)
+- `experienced/ExperiencedSource` — 인터페이스. 구현은 `FakeExperiencedSource`(`app.experienced.source=fake`)와 `ViewExperiencedSource`(`view`. 채용 시스템의 뷰 + 파일 API. 2026-12-09)
+- 뷰 이름 · 칸 이름 · 접속 정보 · 파일 API 를 실제 것에 맞추는 일은 새 구현을 만들지 않는다: 설정과 조회 XML 만 고친다(`docs/experienced-view.md` 1장)
 - `experienced/ExpImporter` — 불러오기 본문. 블라인드 칸(`app.experienced.blind-columns`)은 저장하지 않는다
 
 검증 · 저장 규칙은 서비스(`NewGradApplicantService`, `NewGradScheduleService`, `ExpImporter`) 한곳에 둔다. 읽는 쪽 구현마다 따로 만들지 않는다.

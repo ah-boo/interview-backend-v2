@@ -39,7 +39,7 @@
 | refresh 토큰 저장 | `auth.TokenStore` | `InMemoryTokenStore`, `RedisTokenStore` | `app.token-store.type=memory\|redis` |
 | 로그인 방법 | `auth.AuthProvider` | `DevLoginAuthProvider`(local), `AdSsoAuthProvider`(ad, 미구현) | 프로파일. [auth.md](auth.md) |
 | 신입 지원자 · 일정 파일 | `newgrad.NewGradFileReader` | `ExcelNewGradFileReader` | 열 이름은 `newgrad-columns.yml` |
-| 경력 지원자 가져오기 | `experienced.ExperiencedSource` | `FakeExperiencedSource` | 새 구현 + `app.experienced.source` |
+| 경력 지원자 가져오기 | `experienced.ExperiencedSource` | `FakeExperiencedSource`, `ViewExperiencedSource`(채용 시스템의 뷰. `docs/experienced-view.md`) | `app.experienced.source=fake\|view` |
 | 면접위원 권한의 근거 | `user.GrantSource` | `newgrad.NewGradGrantSource`, `experienced.ExperiencedGrantSource` | `app.new-grad.grant-source`, `app.experienced.grant-source` |
 | 메일 보내기 | `mail.MailSender` | `LogMailSender`, `KnoxMailSender`(자리) | `app.mail.mode=off\|log\|knox`. [mail.md](mail.md) |
 | 트랙별 Agent 제한 시간 | `app.agent.new-grad.*`, `app.agent.experienced.*` | 신입 120초, 경력 보고서 3600초 | 설정값 |

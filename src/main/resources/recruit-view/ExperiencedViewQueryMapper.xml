@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  채용 시스템의 뷰를 읽는다(app.experienced.source=view). 우리 DB 가 아니라 채용 시스템의 DB 에서 돈다(experienced/ExperiencedViewDb).
+
+  지금 적힌 뷰와 칸은 지어낸 것이다. 사내에서 실제 뷰에 맞출 때 고치는 곳:
+  1. 뷰 이름: 이 파일이 아니라 설정 app.experienced.view.names.* 에서 바꾼다(아래 ${…View} 자리에 들어간다).
+  2. 칸 이름: 각 줄의 `AS` 앞(왼쪽)을 실제 칸 이름으로 바꾼다. `AS` 뒤(오른쪽)는 우리가 받는 칸 이름이므로 바꾸지 않는다.
+     - 실제 뷰에 없는 칸은 그 줄을 지운다(없는 칸은 빈 값으로 저장된다). applicant_id 와 각 표의 seq, 첨부파일의 file_key · file_name,
+       면접 일정의 interview_id · interview_date · start_time 은 있어야 한다.
+     - 날짜는 DATE 형이어도 되고 'YYYY-MM-DD' 글자여도 된다. 다른 모양의 글자면 여기서 바꿔 준다(Oracle 에서만 도는 파일이라 TO_CHAR 를 써도 된다).
+     - 예 · 아니오 칸(is_…)은 'Y' · 'N' 이다. 다른 값이면 CASE 로 바꿔 준다.
+  3. 블라인드 칸(성별 · 국적 · 병역)은 읽지 않는다. 실제 뷰에 있어도 여기에 적지 않는다.
+
+  `${…View}` 는 요청 값이 아니라 설정값이고, XML 을 읽을 때 한 번 바뀐다(표 접두사 ${tablePrefix} 와 같은 방식. 이 파일에는 접두사를 쓰지 않는다).
+-->
+<mapper namespace="com.interview.experienced.ExperiencedViewQueryMapper">
+
+    <!-- 경력 기본사항: 지원자 하나에 한 줄 -->
+    <select id="applicants" resultType="java.util.LinkedHashMap">
+        SELECT a.applicant_id     AS applicant_id,
+               a.name             AS name,
+               a.sourcing_channel AS sourcing_channel,
+               a.apply_dept_code  AS apply_dept_code,
+               a.apply_dept_name  AS apply_dept_name,
+               a.recruiter_code   AS recruiter_code,
+               a.data_base_date   AS data_base_date
+        FROM ${applicantView} a
+        ORDER BY a.applicant_id
+    </select>
+
+    <!-- 학력. edu_level 은 '학사' · '석사' · '박사' 같은 글자다(유형 판정 experienced/ExpTypes 가 읽는다) -->
+    <select id="educations" resultType="java.util.LinkedHashMap">
+        SELECT e.applicant_id       AS applicant_id,
+               e.seq                AS seq,
+               e.edu_level          AS edu_level,
+               e.is_final_education AS is_final_education,
+               e.is_integrated_phd  AS is_integrated_phd,
+               e.school_name        AS school_name,
+               e.school_location    AS school_location,
+               e.major_field        AS major_field,
+               e.major_name         AS major_name,
+               e.admission_date     AS admission_date,
+               e.graduation_date    AS graduation_date,
+               e.graduation_status  AS graduation_status,
+               e.advisor            AS advisor,
+               e.lab_name           AS lab_name
+        FROM ${educationView} e
+        ORDER BY e.applicant_id, e.seq
+    </select>
+
+    <!-- 근무경력. 재직 중이면 leave_date 가 비어 있다 -->
+    <select id="workCareers" resultType="java.util.LinkedHashMap">
+        SELECT w.applicant_id     AS applicant_id,
+               w.seq              AS seq,
+               w.company_name     AS company_name,
+               w.is_employed      AS is_employed,
+               w.join_date        AS join_date,
+               w.leave_date       AS leave_date,
+               w.is_main_career   AS is_main_career,
+               w.job_title        AS job_title,
+               w.job_duty         AS job_duty,
+               w.work_country     AS work_country,
+               w.responsibilities AS responsibilities
+        FROM ${workCareerView} w
+        ORDER BY w.applicant_id, w.seq
+    </select>
+
+    <!-- 연구경력 -->
+    <select id="researchCareers" resultType="java.util.LinkedHashMap">
+        SELECT r.applicant_id    AS applicant_id,
+               r.seq             AS seq,
+               r.research_org    AS research_org,
+               r.start_date      AS start_date,
+               r.end_date        AS end_date,
+               r.research_title  AS research_title,
+               r.research_detail AS research_detail
+        FROM ${researchCareerView} r
+        ORDER BY r.applicant_id, r.seq
+    </select>
+
+    <!-- 어학자격 -->
+    <select id="languageCerts" resultType="java.util.LinkedHashMap">
+        SELECT c.applicant_id AS applicant_id,
+               c.seq          AS seq,
+               c.category     AS category,
+               c.cert_name    AS cert_name,
+               c.language     AS language,
+               c.grade_score  AS grade_score
+        FROM ${languageCertView} c
+        ORDER BY c.applicant_id, c.seq
+    </select>
+
+    <!-- 면담/지원활동 -->
+    <select id="activities" resultType="java.util.LinkedHashMap">
+        SELECT x.applicant_id    AS applicant_id,
+               x.seq             AS seq,
+               x.activity_type   AS activity_type,
+               x.activity_name   AS activity_name,
+               x.start_date      AS start_date,
+               x.end_date        AS end_date,
+               x.activity_detail AS activity_detail
+        FROM ${activityView} x
+        ORDER BY x.applicant_id, x.seq
+    </select>
+
+    <!-- 지원동기: 문항마다 한 줄(순번은 없다. 읽은 순서대로 저장한다. 문항의 순서를 정하는 칸이 있으면 ORDER BY 에 더한다) -->
+    <select id="motivations" resultType="java.util.LinkedHashMap">
+        SELECT m.applicant_id AS applicant_id,
+               m.item_name    AS item_name,
+               m.content      AS content
+        FROM ${motivationView} m
+        ORDER BY m.applicant_id
+    </select>
+
+    <!-- 첨부파일의 목록. file_key 는 원본을 받을 때 API 에 넘기는 값이다. 뷰에 파일 내용 · 뽑아 둔 글이 있어도 읽지 않는다 -->
+    <select id="attachments" resultType="java.util.LinkedHashMap">
+        SELECT f.applicant_id AS applicant_id,
+               f.seq          AS seq,
+               f.doc_type     AS doc_type,
+               f.file_name    AS file_name,
+               f.file_key     AS file_key,
+               f.file_size    AS file_size
+        FROM ${attachmentView} f
+        ORDER BY f.applicant_id, f.seq
+    </select>
+
+    <!-- 면접 일정: 면접 하나에 한 줄. interview_type 은 면접 종류 코드(JOB · PERSONALITY), start_time · end_time 은 'HH:mm' -->
+    <select id="interviews" resultType="java.util.LinkedHashMap">
+        SELECT i.interview_id   AS interview_id,
+               i.applicant_id   AS applicant_id,
+               i.interview_type AS interview_type,
+               i.interview_date AS interview_date,
+               i.start_time     AS start_time,
+               i.end_time       AS end_time,
+               i.room_name      AS room_name
+        FROM ${interviewView} i
+        ORDER BY i.interview_date, i.start_time, i.interview_id
+    </select>
+
+    <!-- 면접 일정의 면접위원: 면접 하나에 여러 줄. 면접위원이 면접 일정 뷰에 함께 있다면 이 조회의 FROM 을 그 뷰로 바꾼다 -->
+    <select id="interviewers" resultType="java.util.LinkedHashMap">
+        SELECT v.interview_id AS interview_id,
+               v.employee_no  AS employee_no,
+               v.name         AS name,
+               v.dept_name    AS dept_name,
+               v.knox_id      AS knox_id
+        FROM ${interviewerView} v
+        ORDER BY v.interview_id, v.employee_no
+    </select>
+</mapper>

@@ -16,7 +16,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 - **SQL 은 MyBatis XML 매퍼의 조회에만 쓴다.** `@Query(nativeQuery = true)`, `JdbcTemplate`, `createNativeQuery`, MyBatis 애너테이션 SQL(`@Select` 등), MyBatis 로 하는 쓰기(`insert` · `update` · `delete`)는 쓰지 않는다. 쓰기와 한 표 조회는 JPA(파생 쿼리 · JPQL · `Specification`)로 한다. 규칙은 2.1절.
 - **Oracle 에서 깨지는 것 금지** (이름 규칙과 VARCHAR 길이는 `OracleSchemaTest` 가 검사한다):
   - 테이블 이름에 `IV_` 접두사를 붙이지 않는다(새 DB 설계의 이름).
-  - **환경 접두사(개발 · 로컬 `DEV_`)는 설정으로만 붙는다**(2026-12-07. 개발과 운영이 같은 DB 계정을 쓴다). 엔티티의 `@Table` · 시퀀스 이름, 원본 스크립트(`db/oracle`), 설계 문서에는 접두사를 적지 않는다. 값은 `app.db.table-prefix`(`DB_TABLE_PREFIX`. dev · local 의 기본 `DEV_`, prod · 테스트는 빈 값) 하나이고 `common/TablePrefixConfig` 가 JPA 와 MyBatis 에 넣는다. **매퍼 XML 의 표 이름 앞에는 늘 `${tablePrefix}` 를 쓴다**(`FROM ${tablePrefix}new_grad_applicant a`. `TablePrefixTest` 가 검사한다). 개발 DB 에 돌릴 스크립트는 `./gradlew generatePrefixedSchema` 로 만든다(`build/db/oracle-prefixed`).
+  - **환경 접두사(개발 · 로컬 `DEV_`)는 설정으로만 붙는다**(2026-12-07. 개발과 운영이 같은 DB 계정을 쓴다). 엔티티의 `@Table` · 시퀀스 이름, 원본 스크립트(`db/oracle`), 설계 문서에는 접두사를 적지 않는다. 값은 `app.db.table-prefix`(`DB_TABLE_PREFIX`. dev · local 의 기본 `DEV_`, prod · 테스트는 빈 값) 하나이고 `common/TablePrefixConfig` 가 JPA 와 MyBatis 에 넣는다. **매퍼 XML 의 표 이름 앞에는 늘 `${tablePrefix}` 를 쓴다**(`FROM ${tablePrefix}new_grad_applicant a`. `TablePrefixTest` 가 검사한다. 채용 시스템 뷰 매퍼는 예외다: 2.1절). 개발 DB 에 돌릴 스크립트는 `./gradlew generatePrefixedSchema` 로 만든다(`build/db/oracle-prefixed`).
   - 테이블·컬럼·인덱스·유니크·시퀀스 이름은 128자 이내(Oracle 12.2 부터).
   - 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE ... (`INTERVIEW_TYPE`, `ROW_NO`, `SOURCE_KIND` 처럼 바꾼다)
   - PK 는 새 DB 설계의 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스)다. 기준 표는 설계의 키를 그대로 쓴다(예: `permission.permission_code`). `IDENTITY` 금지.
@@ -77,6 +77,16 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 - `OracleSchemaTest` 와 `validate` 는 엔티티만 본다. **매퍼 XML 의 표 · 칸 이름은 검사되지 않는다.** 엔티티(표)를 바꾸면 `src/main/resources/mapper` 에서 그 표 이름을 찾아 함께 고친다.
 - 매퍼마다 H2 에서 실제로 실행하는 테스트를 둔다(조건 분기마다 한 번). Oracle 에서의 확인은 Oracle 확인 때 한다(`docs/database.md`).
 
+**채용 시스템 뷰 매퍼(예외. 2026-12-09)**
+
+경력 지원자를 불러올 때 읽는 채용 시스템의 뷰는 우리 DB 가 아니다(주소 · 계정이 다르다). 이 뷰를 읽는 매퍼 하나(`experienced.ExperiencedViewQueryMapper`, XML 은 `src/main/resources/recruit-view/`)는 위 규칙 가운데 다음이 다르다. 다른 매퍼에는 이 예외를 쓰지 않는다.
+
+- `${tablePrefix}` 를 쓰지 않는다(남의 뷰에는 환경 접두사가 없다). 뷰 이름은 설정값 `app.experienced.view.names.*` 가 `${…View}` 자리에 들어간다(요청 값이 아니라 설정값이고, 이름의 모양을 서버가 뜰 때 본다).
+- `@Mapper` 를 붙이지 않고 `mapper/` 폴더에 두지 않는다. 뷰 전용 연결(`experienced.ExperiencedViewDb`)이 따로 읽는다. 우리 DB 의 DataSource · 트랜잭션과 따로 돈다.
+- 줄을 `…Row` 가 아니라 Map 으로 받는다(열 이름 = 가져온 줄의 칸 이름. 실제 뷰의 칸이 달라도 XML 만 고치게 하려는 것이다).
+- Oracle 에서만 돈다. 실제 뷰의 값을 맞추는 데 필요하면 Oracle 의 함수(`TO_CHAR` 등)를 써도 된다.
+- 읽기만 한다(SELECT). 블라인드 칸은 읽지 않는다. 사내에서 바꿀 곳은 `docs/experienced-view.md`.
+
 **설정**(`application.yml` 에 있다. 2026-12-06)
 
 ```yaml
@@ -126,7 +136,7 @@ mybatis:
 | `user.PersonDirectory` | `FakePersonDirectory`(지어낸 견본 사람 · 부서. 리소스 `people/sample-people.tsv` · `people/sample-departments.tsv`). 사내 `USERS` · `DEPARTMENT` 를 읽는 곳 하나(새 DB 구상 `system-db.md` 1절. 2026-12-06): 이름 · 부서 보이기(없으면 `-`), 관리자 추가의 사번 찾기, 부서 찾기 · 부서의 사람 수, 경력 리포트 메일의 받는 사람 주소. 사내 표를 읽는 구현은 읽는 방법 · 메일 칸 이름이 정해지면 붙인다. prod 에서 `fake` 면 뜨지 않고 dev 는 시작할 때 경고한다(`user.PersonDirectoryGuard`. 2026-12-06) | `app.hr.mode=fake` |
 | `user.GrantSource` | `newgrad.NewGradGrantSource`(신입 평가위원조의 면접위원과 면접일), `experienced.ExperiencedGrantSource`(경력 면접 일정의 면접위원과 면접일). 구현이 여럿이면 모두 읽어 합친다 | `app.new-grad.grant-source=true\|false`, `app.experienced.grant-source=true\|false` |
 | `newgrad.NewGradFileReader` | `ExcelNewGradFileReader`(엑셀의 첫 행 = 열 이름. 열 표는 `newgrad-columns.yml`) | 구현은 하나만 뜬다. 열 이름만 바뀌면 `app.new-grad.columns-location` 의 파일을 고친다 |
-| `experienced.ExperiencedSource` | `FakeExperiencedSource`(지어낸 견본). 고객 채용 시스템 연동은 아직 없다 | `app.experienced.source=fake` |
+| `experienced.ExperiencedSource` | `FakeExperiencedSource`(지어낸 견본), `ViewExperiencedSource`(채용 시스템의 뷰를 읽고 첨부파일의 원본은 파일 API 로 받는다. 뷰 전용 연결 `ExperiencedViewDb`, 파일 받기 `ExperiencedFileApiClient`. 뷰 · 칸 · API 의 모양은 지어낸 것이고 사내에서 맞춘다 → `docs/experienced-view.md`. 2026-12-09) | `app.experienced.source=fake\|view`(`EXPERIENCED_SOURCE`) |
 | `mail.MailSender` | `LogMailSender`(보내지 않고 로그만), `KnoxMailSender`(사내 메일. 자리만 있다. 사내에서 채운다 → `docs/mail.md`) | `app.mail.mode=off\|log\|knox`(기본 off: 보내지 않는다) |
 | `experienced.AttachmentStore` | `LocalAttachmentStore`(서버의 폴더 하나 `app.experienced.attachment-dir`. 경력 첨부파일의 원본을 둔다. 원본은 DB 에 넣지 않는다. 서버가 두 대면 같은 폴더를 보아야 한다) | `app.experienced.attachment-store=local` |
 | `experienced.AttachmentExtractor` | `FakeAttachmentExtractor`(견본의 글을 그대로 준다). 실제 추출기는 이 레포에 없다. **경력 이력서 처리는 사내에서 먼저 만든 것(여러 형식의 파일 → 파일마다 정규식으로 개인정보 블라인드 → LLM 으로 사전 리포트와 질문)을 기반으로 한다. 여기에 새로 만들지 말고 사내 것을 옮겨 온다**(공통 문서 `19-handoff-2026-11-30.md` 6장) | `app.experienced.extractor=fake` |
@@ -210,6 +220,7 @@ mybatis:
 | `docs/database.md` | 테이블, Oracle 전환, Redis Sentinel |
 | `docs/auth.md` | JWT, dev-login, AD SSO 를 붙일 자리 |
 | `docs/mail.md` | 메일 발송(언제 보내는가, 설정, 사내 메일을 붙이는 법) |
+| `docs/experienced-view.md` | 경력: 채용 시스템의 뷰에서 불러오기(사내에서 바꿀 곳, 뷰와 칸, 주 · 예비 주소, 파일 API) |
 | `docs/open-questions.md` | 가정으로 구현한 것과 바꿀 위치 |
 | `docs/db-v2/` | 새 DB 설계(설계 · 규칙 · Oracle 스크립트 · ERD · 비교 · 옮기는 순서. 2026-12-04 공통 설계에서 복사). `20261204/` 는 그 뒤의 새 구상(페르소나 · 에이전트 · 신입 지원자 · 시퀀스 · 코드. 2026-12-05 복사)이고, 다르면 새 구상이 기준이다 |
 | `.opencode/skills/*/SKILL.md` | 작업별 절차 |

@@ -7,8 +7,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
  * 경력 지원자 정보와 면접 일정을 가져오는 곳의 교체 지점. app.experienced.source 로 고른다.
- * - fake: {@link FakeExperiencedSource}(지어낸 견본). 지금 있는 구현은 이것 하나다.
- * - 고객 채용 시스템(뷰 테이블 · 전용 계정 · API) 연동은 아직 만들지 않았다. 받는 방식이 정해지면 이 인터페이스의 새 구현으로 붙인다.
+ * - fake: {@link FakeExperiencedSource}(지어낸 견본).
+ * - view: {@link ViewExperiencedSource}(채용 시스템의 뷰를 읽고, 첨부파일의 원본은 파일 API 로 받는다. 2026-12-09).
+ *   뷰 · 칸 · API 의 모양은 지어낸 것이고, 사내에서 설정과 조회 XML 로 맞춘다(`docs/experienced-view.md`).
  *
  * 줄의 키는 고객 DB 구조(docs 의 경력 스키마)의 칸 이름(snake_case)이다. 면접 일정(exp_interview)은 받은 구조에 없어
  * 정해 둔 모양을 쓴다: { interview_id, applicant_id, interview_type, interview_date(YYYY-MM-DD), start_time(HH:mm), end_time, room_name,

@@ -87,6 +87,7 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 | 설정 | 기본값 | 뜻 |
 | --- | --- | --- |
 | `app.experienced.attachment-dir` | `./data/experienced-attachments` | 경력 첨부파일의 원본을 두는 폴더(파일 저장소 `app.experienced.attachment-store=local`). 원본은 DB 에 넣지 않는다. 서버가 두 대면 같은 폴더를 보아야 한다. 환경변수 `EXPERIENCED_ATTACHMENT_DIR` |
+| `app.experienced.source` (`EXPERIENCED_SOURCE`) | `fake` | 경력 지원자 정보를 가져오는 곳. `view` 면 채용 시스템의 뷰를 읽는다(접속 정보 `EXP_VIEW_DB_URL` · `EXP_VIEW_DB_USERNAME` · `EXP_VIEW_DB_PASSWORD`, 파일 API `EXP_FILE_API_URL` · `EXP_FILE_API_KEY`). [docs/experienced-view.md](docs/experienced-view.md) |
 | `app.room.start-only-on-interview-day` | `true` | 경력 면접 방을 면접일에만 시작하게 하는가(아니면 409 `INTERVIEW_NOT_TODAY`) |
 | `app.experienced.report.max-attempts`, `retry-seconds`, `stale-minutes` | `3`, `300`, `30` | 경력 면접 뒤 AI 리포트의 다시 시도 횟수 · 간격, 멈춘 것으로 보는 시간(`ExpReportWork`) |
 | `app.mail.mode` | `off` | 경력 AI 리포트 메일을 보내는가. [docs/mail.md](docs/mail.md) |

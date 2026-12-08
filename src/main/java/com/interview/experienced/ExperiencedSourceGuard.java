@@ -18,7 +18,7 @@ import lombok.RequiredArgsConstructor;
  * 지어낸 견본(fake. 설정이 없어도 fake)인지 본다(2026-12-06. 사람 정보의 user.PersonDirectoryGuard 와 같은 기준).
  * 견본으로 뜨면 지어낸 지원자 · 면접 일정이 운영 DB 에 들어가고, 첨부파일의 글이 견본의 글로 바뀐다.
  * <ul>
- * <li>prod: 뜨지 않는다. 채용 시스템을 읽는 ExperiencedSource 와 실제 AttachmentExtractor 를 붙이고 설정을 그 값으로 바꾼다.</li>
+ * <li>prod: 뜨지 않는다. 가져오는 곳을 채용 시스템의 뷰(app.experienced.source=view. {@link ViewExperiencedSource})로, 추출기를 실제 것으로 바꾼다.</li>
  * <li>dev: 뜬다. 사내 구현이 아직 없어 dev 서버를 막지 않고, 시작할 때 경고를 남긴다.</li>
  * <li>local(테스트 포함): 견본이 정상이다.</li>
  * </ul>

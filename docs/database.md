@@ -129,7 +129,7 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 
 1. 엔티티를 고치고 `./gradlew generateOracleSchema`.
 2. `git diff db/oracle/schema.sql` 로 바뀐 부분을 본다.
-3. 그 차이를 `ALTER TABLE ...` 문으로 옮겨 `db/oracle/changes/날짜_설명.sql` 로 저장한다(예: `20261120_add_interview_location.sql`). 지금 있는 것: `20261206_drop_iv_tables.sql`(옛 `IV_` 표 · 시퀀스 지우기), `20261207_drop_permission_code_index.sql`(권한 연결의 남는 인덱스 지우기), `20261209_experienced_report_items.sql` · `-dev.sql`(경력 에이전트의 리포트 항목을 새 견본으로. 표는 그대로이고 데이터만 바꾼다).
+3. 그 차이를 `ALTER TABLE ...` 문으로 옮겨 `db/oracle/changes/날짜_설명.sql` 로 저장한다(예: `20261120_add_interview_location.sql`). 지금 있는 것: `20261206_drop_iv_tables.sql`(옛 `IV_` 표 · 시퀀스 지우기), `20261207_drop_permission_code_index.sql`(권한 연결의 남는 인덱스 지우기), `20261209_experienced_report_items.sql` · `20261209_experienced_report_items-dev.sql`(경력 에이전트의 리포트 항목을 새 견본으로. 표는 그대로이고 데이터만 바꾼다).
 4. 배포 순서: ALTER 실행 → 앱 배포. 컬럼 삭제·이름 변경은 두 번에 나눈다(새 컬럼 추가 → 앱 배포 → 옛 컬럼 삭제).
 
 Flyway 같은 마이그레이션 도구는 아직 넣지 않았다([open-questions.md](open-questions.md)).
@@ -141,7 +141,7 @@ Flyway 같은 마이그레이션 도구는 아직 넣지 않았다([open-questio
 - 그래서 개발 서버와 로컬의 표 · 시퀀스 이름 앞에 `DEV_` 를 붙여 나눈다(2026-12-07). 운영은 접두사가 없다. 로컬은 PC 의 H2 를 쓰지만 같은 접두사를 쓴다: 로컬 PC 를 공용 DB 에 붙여도 운영의 표를 건드리지 않는다. 2026-12-07 전에 만든 로컬 H2 파일(`data/`)에는 접두사 없는 옛 표가 남는다. 쓰지 않으니 `data/` 를 지우고 새로 띄운다.
   - 값은 설정 `app.db.table-prefix`(환경변수 `DB_TABLE_PREFIX`) 하나다. dev · local 프로파일의 기본이 `DEV_` 이고 prod 와 테스트(`application-test.yml`)는 비어 있다. dev 인데 비었거나 prod 인데 값이 있으면 서버가 뜨지 않는다(`common.TablePrefixConfig`).
   - JPA 는 이름 규칙(`common.TablePrefixNamingStrategy`)이 표 · 시퀀스 이름 앞에 붙인다. 엔티티와 설계 문서의 이름은 그대로다. MyBatis 는 매퍼 XML 의 `${tablePrefix}` 자리에 같은 값을 넣는다(XML 을 읽을 때 한 번).
-  - 개발 DB 에 돌릴 스크립트: `./gradlew generatePrefixedSchema` 가 `db/oracle` 의 스크립트(`schema.sql` · `design-constraints.sql` · `changes/`)에 접두사를 붙여 `build/db/oracle-prefixed/` 에 만든다. 표 · 시퀀스뿐 아니라 제약 · 인덱스 이름에도 붙는다(Oracle 은 한 계정 안에서 이 이름들도 겹치면 안 된다). 원본은 운영용으로 접두사 없이 둔다. 이 도구는 표를 만드는 문장(create · alter · drop, 제약, 인덱스)의 이름만 바꾸고 `SELECT` · `UPDATE` · `INSERT` 안의 이름은 바꾸지 않는다. 그래서 데이터를 바꾸는 변경 SQL 은 `DEV_` 를 붙인 `-dev.sql` 을 따로 둔다(예: `20261209_experienced_report_items-dev.sql`).
+  - 개발 DB 에 돌릴 스크립트: `./gradlew generatePrefixedSchema` 가 `db/oracle` 의 스크립트(`schema.sql` · `design-constraints.sql` · `changes/`)에 접두사를 붙여 `build/db/oracle-prefixed/` 에 만든다. 표 · 시퀀스뿐 아니라 제약 · 인덱스 이름에도 붙는다(Oracle 은 한 계정 안에서 이 이름들도 겹치면 안 된다). 원본은 운영용으로 접두사 없이 둔다. 이 도구는 표를 만드는 문장(create · alter · drop, 제약, 인덱스)의 이름만 바꾸고 `SELECT` · `UPDATE` · `INSERT` 안의 이름은 바꾸지 않는다. 그래서 데이터를 바꾸는 변경 SQL 은 `DEV_` 를 붙인 판(파일 이름 끝 -dev)을 따로 둔다(예: `20261209_experienced_report_items-dev.sql`).
   - 확인한 것: H2 에 `DEV_` 를 넣고 DB 쪽(JPA · MyBatis)을 띄워 표 56개 · 시퀀스 4개가 접두사를 달고, 엔티티 56개의 JPA 조회와 조회 매퍼 일곱의 모든 문장이 그 표로 가고, 설계의 제약도 접두사 붙은 이름으로 걸린다(`TablePrefixContextTest`). 서버 전체를 띄워 처음 값이 접두사 붙은 표에 들어가는 것은 만들 때 한 번 보았다(테스트로 남기지는 않았다). 실제 Oracle 에서는 돌려 보지 못했다.
   - 나뉘지 않는 것: Redis 의 키, 첨부파일 폴더(`app.experienced.attachment-dir`)는 접두사와 무관하다. 개발과 운영이 같은 Redis · 같은 폴더를 쓰지 않게 따로 둔다.
 - 구조를 바꿀 때는 옛 판 앱과 새 판 앱이 둘 다 도는 변경(늘리기 · 더하기 · 느슨하게 하기)만 한다.

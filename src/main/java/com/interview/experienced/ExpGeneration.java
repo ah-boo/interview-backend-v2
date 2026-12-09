@@ -605,10 +605,9 @@ class ExpGeneration {
         int jd = total * briefingProps.getJdQuestionCount()
                 / Math.max(1, briefingProps.getJdQuestionCount() + briefingProps.getResumeQuestionCount());
         request.setQuestionCount(new AgentDtos.QuestionCount(jd, total - jd));
-        // 실시간 기능을 쓰지 않는 면접 종류는 면접 중에 꼬리 질문 추천이 없으므로 예상 꼬리 질문을 함께 만든다
-        if (!agent.isLiveEnabled()) {
-            request.setPredictedFollowUps(Integer.valueOf(Math.max(0, agent.getMaxFollowUps())));
-        }
+        // 예상 꼬리 질문은 면접 AI 사용 여부와 상관없이 에이전트의 "예상 꼬리 질문 수"만큼 늘 함께 만든다
+        // (2026-12-09 사용자 결정 "목업대로 늘 만들기". 그전에는 실시간 꼬리 질문 추천이 없는 면접 종류에서만 만들었다)
+        request.setPredictedFollowUps(Integer.valueOf(Math.max(0, agent.getMaxFollowUps())));
         request.setQuestionSetting(questionPrepService.findFor(Track.EXPERIENCED, agent.getApplicantType(), agent.getInterviewType()));
         Persona persona = null;
         if (set.isDefaultSet()) {

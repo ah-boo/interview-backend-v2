@@ -268,6 +268,9 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(job.get("questions").size()).isEqualTo(job.get("target").asInt());
         assertThat(job.get("questions").get(0).get("text").asText()).isNotEmpty();
         assertThat(job.get("agent").get("track").asText()).isEqualTo("EXPERIENCED");
+        // 면접 AI 를 쓰는 면접 종류도 예상 꼬리 질문을 에이전트의 수(처음 값 2)만큼 함께 만든다(2026-12-09)
+        assertThat(job.get("agent").get("liveEnabled").asBoolean()).isTrue();
+        assertThat(job.get("questions").get(0).get("followUps").size()).as("예상 꼬리 질문 수").isEqualTo(2);
         assertThat(job.get("round").asInt()).isZero();
         assertThat(detail.get("brief").get("points").size()).as("AI 요약의 주요 내용").isGreaterThan(0);
         // 질문은 새 표의 줄이다(질문 번호는 글자). 상태 · 시도 횟수가 함께 나온다

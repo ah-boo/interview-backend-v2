@@ -285,6 +285,24 @@ public class FakeAgentClient implements AgentClient {
     private static final String[] FOLLOW_UP_SAMPLES = { "그 일에서 본인이 직접 맡은 부분은 무엇이었나요?", "결과를 숫자로 말한다면 어느 정도였나요?",
             "그 방법을 고른 이유와, 함께 검토한 다른 방법은 무엇이었나요?" };
 
+    /** 고른 예상 꼬리질문만 다시 만들기(가짜): 질문마다 count 만큼, 그대로 둘 것과 다른 글을 만든다. */
+    @Override
+    public com.interview.agent.dto.FollowUpRedoDtos.Response regenerateFollowUps(com.interview.agent.dto.FollowUpRedoDtos.Request request) {
+        record(request);
+        com.interview.agent.dto.FollowUpRedoDtos.Response response = new com.interview.agent.dto.FollowUpRedoDtos.Response();
+        response.setModel("fake-agent");
+        int n = 0;
+        for (com.interview.agent.dto.FollowUpRedoDtos.Question q : request.getQuestions()) {
+            com.interview.agent.dto.FollowUpRedoDtos.Item item = new com.interview.agent.dto.FollowUpRedoDtos.Item();
+            for (int i = 0; i < q.getCount(); i++) {
+                n++;
+                item.getFollowUps().add("다시 만든 예상 꼬리질문 " + n + ": 그 답에서 가장 자신 있는 부분을 다시 설명해 주세요.");
+            }
+            response.getQuestions().add(item);
+        }
+        return response;
+    }
+
     @Override
     public FollowUpTestDtos.Response followUpTest(FollowUpTestDtos.Request request) {
         record(request);

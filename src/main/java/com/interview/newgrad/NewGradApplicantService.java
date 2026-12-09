@@ -588,7 +588,7 @@ public class NewGradApplicantService {
         }
         NewGradQuestions.QSet target = regenTarget(ctx.setsOf(row), interviewType);
         Set<String> picked = questionIds(body);
-        if (target.current == null || !target.current.isDone() || !questions.topIds(target.current.getId()).containsAll(picked)) {
+        if (target.current == null || !target.current.isDone() || !questions.validPicks(target.current.getId(), picked)) {
             throw ApiException.conflict("QUESTION_CHANGED", "질문이 바뀌었습니다. 화면을 새로 읽어 주세요.");
         }
         // 2026-12-09: 기다리지 않는다. 응답은 접수한 뒤의 지원자 팝업(그 면접 종류의 partialRunning 이 true). 만들지 못하면 그 면접 종류가 FAILED(앞의 질문을 보여 줌)

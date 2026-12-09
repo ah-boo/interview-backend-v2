@@ -79,6 +79,8 @@ class ExpGeneration {
     private final Set<String> working = ConcurrentHashMap.newKeySet();
     /** 고른 질문만 다시 만드는 묶음(범위 SELECTED)의 고른 질문 ID. 요청 안에서 만드는 동안만 둔다. */
     private final Map<String, Set<String>> selections = new ConcurrentHashMap<String, Set<String>>();
+    /** 고른 예상 꼬리질문만 다시 만든 결과(2026-12-09): 묶음 → (바탕의 질문 ID → 새 꼬리질문 글). 저장할 때 쓰고 끝나면 지운다. */
+    private final Map<String, Map<String, List<String>>> followUpResults = new ConcurrentHashMap<String, Map<String, List<String>>>();
 
     ExpGeneration(ExpPreInterviewReportRepository reportRepository, ExpPreInterviewReportAttachmentRepository reportFileRepository,
             ExpQuestionSetRepository setRepository, ExpQuestionRepository questionRepository, ExpAttachmentRepository attachmentRepository,
@@ -533,6 +535,102 @@ class ExpGeneration {
         } finally {
             working.remove(setId);
             selections.remove(setId);
+            followUpResults.remove(setId);
+        }
+    }
+
+    /** 고른 것 가운데 질문(예상 꼬리질문이 아닌 것)이 있는가. 예상 꼬리질문은 "질문 ID#f순번(0부터)"이다. */
+    private static boolean hasMainPick(Set<String> picked) {
+        for (String k : picked) {
+            if (k.indexOf("#f") < 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasFollowUpPick(Set<String> picked) {
+        for (String k : picked) {
+            if (k.indexOf("#f") > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 고른 예상 꼬리질문만 다시 만든다(2026-12-09. Agent 의 POST /internal/v1/briefings/follow-ups): 바탕 묶음의 질문마다 고른 순번의 수만큼 새 글을 받아
+     * followUpResults 에 둔다(질문 자체를 고른 것은 빼다: 질문과 함께 새로 만든다). 만들지 못하면 빈 채로 둔다(저장에서 앞의 꼬리질문을 그대로 쓴다).
+     * 돌려주는 값: 모델 이름(없으면 null).
+     */
+    private String redoFollowUps(String setId, Prepared prepared, Set<String> picked) {
+        String baseSetId = setRepository.findById(setId).map(s -> s.getBaseQuestionSetId()).orElse(null);
+        if (baseSetId == null) {
+            return null;
+        }
+        List<ExpQuestion> base = new ArrayList<ExpQuestion>(questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(baseSetId)));
+        Collections.sort(base, new Comparator<ExpQuestion>() {
+            @Override
+            public int compare(ExpQuestion x, ExpQuestion y) {
+                return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
+            }
+        });
+        List<String> parents = new ArrayList<String>();
+        com.interview.agent.dto.FollowUpRedoDtos.Request request = new com.interview.agent.dto.FollowUpRedoDtos.Request();
+        request.setTrack(prepared.request.getTrack());
+        request.setInterviewType(prepared.request.getInterviewType());
+        request.setJobTitle(prepared.request.getJobTitle());
+        request.setCandidate(prepared.request.getCandidate());
+        request.setPersona(prepared.request.getPersona());
+        for (ExpQuestion top : base) {
+            if (top.getParentQuestionId() != null || picked.contains(top.getId())) {
+                continue;
+            }
+            List<String> keep = new ArrayList<String>();
+            int count = 0;
+            int at = 0;
+            for (ExpQuestion child : base) {
+                if (!top.getId().equals(child.getParentQuestionId())) {
+                    continue;
+                }
+                if (picked.contains(top.getId() + "#f" + at)) {
+                    count++;
+                } else {
+                    keep.add(child.getQuestionText());
+                }
+                at++;
+            }
+            if (count == 0) {
+                continue;
+            }
+            com.interview.agent.dto.FollowUpRedoDtos.Question q = new com.interview.agent.dto.FollowUpRedoDtos.Question();
+            q.setText(top.getQuestionText());
+            q.setKeep(keep);
+            q.setCount(count);
+            request.getQuestions().add(q);
+            parents.add(top.getId());
+        }
+        if (parents.isEmpty()) {
+            return null;
+        }
+        Map<String, List<String>> result = new HashMap<String, List<String>>();
+        try {
+            com.interview.agent.dto.FollowUpRedoDtos.Response response = agentClient.regenerateFollowUps(request);
+            for (int i = 0; response != null && i < parents.size() && i < response.getQuestions().size(); i++) {
+                List<String> texts = new ArrayList<String>();
+                for (String t : response.getQuestions().get(i).getFollowUps()) {
+                    if (t != null && !t.trim().isEmpty()) {
+                        texts.add(t.trim());
+                    }
+                }
+                result.put(parents.get(i), texts);
+            }
+            followUpResults.put(setId, result);
+            return response == null ? null : response.getModel();
+        } catch (RuntimeException e) {
+            log.warn("경력 예상 꼬리질문을 다시 만들지 못했습니다: {} ({})", setId, message(e));
+            followUpResults.put(setId, result);
+            return null;
         }
     }
 
@@ -583,9 +681,21 @@ class ExpGeneration {
         AgentDtos.BriefingResponse response = null;
         if (error == null) {
             try {
-                response = agentClient.createBriefing(prepared.request);
-                if (response == null || response.getQuestions() == null || response.getQuestions().isEmpty()) {
-                    error = "AI가 질문을 하나도 만들지 못했습니다.";
+                Set<String> picked = selections.get(setId);
+                if (picked != null && !hasMainPick(picked)) {
+                    // 예상 꼬리질문만 골랐다(2026-12-09): 질문은 만들지 않는다
+                    response = new AgentDtos.BriefingResponse();
+                } else {
+                    response = agentClient.createBriefing(prepared.request);
+                    if (response == null || response.getQuestions() == null || response.getQuestions().isEmpty()) {
+                        error = "AI가 질문을 하나도 만들지 못했습니다.";
+                    }
+                }
+                if (error == null && picked != null && hasFollowUpPick(picked)) {
+                    String model = redoFollowUps(setId, prepared, picked);
+                    if (response.getModel() == null) {
+                        response.setModel(model);
+                    }
                 }
             } catch (RuntimeException e) {
                 error = message(e);
@@ -817,8 +927,24 @@ class ExpGeneration {
                 fallbacks++;
             }
             int order = 0;
+            // 고른 예상 꼬리질문(질문 ID#f순번)은 새로 받은 글로 바꾼다(2026-12-09). 받은 글이 모자라면 그대로 옮겨 적는다
+            Map<String, List<String>> redone = followUpResults.get(set.getId());
+            List<String> freshExpQuestion = redone == null || redone.get(old.getId()) == null ? new ArrayList<String>()
+                    : new ArrayList<String>(redone.get(old.getId()));
             for (ExpQuestion child : children.get(old.getId()) == null ? new ArrayList<ExpQuestion>() : children.get(old.getId())) {
+                String key = old.getId() + "#f" + order;
                 order++;
+                if (selected.contains(key) && !freshExpQuestion.isEmpty()) {
+                    made++;
+                    ExpQuestion redo = new ExpQuestion();
+                    redo.setQuestionSetId(set.getId());
+                    redo.setParentQuestionId(copy.getId());
+                    redo.setSequenceNumber(Integer.valueOf(order));
+                    redo.setQuestionText(cut(freshExpQuestion.remove(0), 1000));
+                    redo.stamp(who, now);
+                    questionRepository.save(redo);
+                    continue;
+                }
                 copyOf(child, set.getId(), copy.getId(), order, who, now);
             }
         }

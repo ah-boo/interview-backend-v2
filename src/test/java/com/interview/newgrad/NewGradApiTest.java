@@ -276,6 +276,29 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(picked.get("questions").get(0).get("regenerated").asBoolean()).isFalse();
         assertThat(picked.get("questions").get(1).get("regenerated").asBoolean()).isTrue();
         assertThat(picked.get("questions").get(1).get("id").asText()).isNotEqualTo(pick);
+        assertThat(picked.get("questions").get(1).get("followRegenerated").get(0).asBoolean()).as("질문과 함께 새로 나온 꼬리질문").isTrue();
+        assertThat(picked.get("questions").get(0).get("followRegenerated").get(0).asBoolean()).isFalse();
+
+        // 예상 꼬리질문만 골라 다시 만들기(2026-12-09): "질문 ID#f순번(0부터)". 질문과 나머지 꼬리질문은 그대로다
+        final JsonNode first = picked.get("questions").get(0);
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/questions/regenerate",
+                "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + first.get("id").asText() + "#f9\"]}").expect(409).json.get("code").asText())
+                .isEqualTo("QUESTION_CHANGED");
+        api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/questions/regenerate",
+                "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + first.get("id").asText() + "#f1\"]}").expect(200);
+        await("예상 꼬리질문만 다시 만들기", () -> {
+            JsonNode s = find(apiGet(admin, BASE + "/applicants/QG-0001").json.get("interviews"), "interviewType", "JOB");
+            return !s.get("partialRunning").asBoolean() && s.get("questions").get(0).get("followRegenerated").get(1).asBoolean();
+        });
+        JsonNode onlyFollow = find(apiGet(admin, BASE + "/applicants/QG-0001").expect(200).json.get("interviews"), "interviewType", "JOB");
+        JsonNode firstAfter = onlyFollow.get("questions").get(0);
+        assertThat(onlyFollow.get("status").asText()).isEqualTo("OK");
+        assertThat(firstAfter.get("text").asText()).isEqualTo(first.get("text").asText());
+        assertThat(firstAfter.get("regenerated").asBoolean()).as("질문은 그대로").isFalse();
+        assertThat(firstAfter.get("followUps").get(0).asText()).isEqualTo(first.get("followUps").get(0).asText());
+        assertThat(firstAfter.get("followUps").get(1).asText()).isNotEqualTo(first.get("followUps").get(1).asText());
+        assertThat(firstAfter.get("followRegenerated").get(0).asBoolean()).isFalse();
+        assertThat(onlyFollow.get("questions").size()).isEqualTo(5);
 
         // 사전 리포트만 다시 만들기(2026-12-09. API 명세 10.3): 질문은 그대로이고, 그 전에 만든 질문에는 briefChanged 가 붙는다
         JsonNode beforeBrief = apiGet(admin, BASE + "/applicants/QG-0001").expect(200).json;
@@ -293,8 +316,8 @@ class NewGradApiTest extends ApiTestSupport {
         });
         JsonNode afterBrief = apiGet(admin, BASE + "/applicants/QG-0001").expect(200).json;
         JsonNode jobAfter = find(afterBrief.get("interviews"), "interviewType", "JOB");
-        assertThat(jobAfter.get("round").asInt()).as("질문은 그대로").isEqualTo(3);
-        assertThat(jobAfter.get("questions").get(1).get("id").asText()).isEqualTo(picked.get("questions").get(1).get("id").asText());
+        assertThat(jobAfter.get("round").asInt()).as("질문은 그대로").isEqualTo(4);
+        assertThat(jobAfter.get("questions").get(1).get("id").asText()).isEqualTo(onlyFollow.get("questions").get(1).get("id").asText());
         assertThat(afterBrief.get("briefInfo").get("regeneratedBy").asText()).isEqualTo("김서연");
 
         // 질문 엑셀: 정상으로 만들어진 것만. 창을 열 때는 수만 받는다

@@ -541,6 +541,8 @@ class NewGradQuestions {
             }
         });
         Map<String, List<String>> followUps = new LinkedHashMap<String, List<String>>();
+        // 예상 꼬리질문마다 옮겨 적지 않은(새로 만든) 것인가(2026-12-09. followRegenerated)
+        Map<String, List<Boolean>> followNew = new LinkedHashMap<String, List<Boolean>>();
         for (NewGradQuestion q : all) {
             if (q.getParentQuestionId() != null) {
                 List<String> list = followUps.get(q.getParentQuestionId());
@@ -549,6 +551,12 @@ class NewGradQuestions {
                     followUps.put(q.getParentQuestionId(), list);
                 }
                 list.add(q.getQuestionText());
+                List<Boolean> flags = followNew.get(q.getParentQuestionId());
+                if (flags == null) {
+                    flags = new ArrayList<Boolean>();
+                    followNew.put(q.getParentQuestionId(), flags);
+                }
+                flags.add(Boolean.valueOf(q.getCopiedFromQuestionId() == null));
             }
         }
         // 고른 질문만 다시 만든 묶음인가: 그대로 옮겨 적은 줄이 하나라도 있다. 그런 묶음에서 옮겨 적지 않은 질문이 "새로 만든 질문"이다
@@ -586,6 +594,12 @@ class NewGradQuestions {
             }
             item.put("fallback", q.isFallback());
             item.put("regenerated", partly && q.getCopiedFromQuestionId() == null);
+            // 예상 꼬리질문마다 새로 만들었는가(followUps 와 같은 순서 · 같은 수. 고른 질문만 다시 만든 묶음에서만 true 가 있다)
+            ArrayNode fr = item.putArray("followRegenerated");
+            List<Boolean> flags = followNew.get(q.getId());
+            for (int i = 0; list != null && i < list.size(); i++) {
+                fr.add(partly && flags != null && i < flags.size() && flags.get(i).booleanValue());
+            }
         }
         return out;
     }
@@ -596,6 +610,36 @@ class NewGradQuestions {
      * 만드는 중 · 다시 시도 기다림인지는 부르는 쪽이 먼저 본다({@link QSet#inFlight}).
      */
     /** 그 묶음의 질문 ID(예상 꼬리 질문 빼고). */
+    /**
+     * 고른 것이 그 묶음에 있는가(2026-12-09): 질문은 질문 ID, 예상 꼬리질문은 "질문 ID#f순번(0부터)". 하나라도 없으면 false.
+     */
+    boolean validPicks(String questionSetId, java.util.Set<String> picked) {
+        Map<String, Integer> followCount = new java.util.HashMap<String, Integer>();
+        for (JsonNode q : questions(questionSetId)) {
+            followCount.put(q.path("id").asText(), Integer.valueOf(q.path("followUps").size()));
+        }
+        for (String k : picked) {
+            int at = k.indexOf("#f");
+            if (at < 0) {
+                if (!followCount.containsKey(k)) {
+                    return false;
+                }
+                continue;
+            }
+            Integer n = followCount.get(k.substring(0, at));
+            int index;
+            try {
+                index = Integer.parseInt(k.substring(at + 2));
+            } catch (NumberFormatException e) {
+                return false;
+            }
+            if (n == null || index < 0 || index >= n.intValue()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     java.util.Set<String> topIds(String questionSetId) {
         java.util.Set<String> ids = new java.util.LinkedHashSet<String>();
         for (JsonNode q : questions(questionSetId)) {

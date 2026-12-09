@@ -123,14 +123,64 @@ public class ExperiencedApplicantService {
         for (String name : ctx.missingOf(current == null ? null : current.getId())) {
             missing.add(name);
         }
+        // 사전 리포트만 다시 만들기의 잠금(2026-12-09): 면접일이 된(질문이 잠긴) 면접 종류가 하나라도 있거나 면접일이 지난 지원자면
+        info.put("locked", data.closed(id) || anyLocked(sets));
+        info.put("lockedDate", briefLockedDate(sets));
         ArrayNode interviews = out.putArray("interviews");
         for (ExpQuestions.QSet set : sets) {
-            interviews.add(questions.detail(set));
+            ObjectNode o = questions.detail(set);
+            // 사전 리포트를 따로 다시 만들기 전에 만든 질문인가: 지금 질문이 쓴 리포트가 지금 쓰는 리포트가 아니고, 지금 리포트는 화면에서 다시 만든 것
+            o.put("briefChanged", current != null && ExpQuestionSet.CAUSE_MANUAL.equals(current.getCreationCause()) && set.current != null
+                    && set.current.getPreInterviewReportId() != null && !current.getId().equals(set.current.getPreInterviewReportId()));
+            interviews.add(o);
         }
         out.put("questionState", ExpQuestions.stateOf(sets));
         out.set("attachments", files);
         out.put("attachmentState", ExpAttachments.brief(files).path("state").asText());
         return out;
+    }
+
+    private static boolean anyLocked(List<ExpQuestions.QSet> sets) {
+        for (ExpQuestions.QSet set : sets) {
+            if (set.locked) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 잠긴 면접 종류 가운데 가장 이른 면접일(없으면 null). */
+    private static String briefLockedDate(List<ExpQuestions.QSet> sets) {
+        String first = null;
+        for (ExpQuestions.QSet set : sets) {
+            if (set.locked && set.interviewDate != null && (first == null || set.interviewDate.compareTo(first) < 0)) {
+                first = set.interviewDate;
+            }
+        }
+        return first;
+    }
+
+    // ---- 사전 리포트만 다시 만들기 ----
+
+    /**
+     * 그 지원자의 사전 리포트만 다시 만든다(2026-12-09. API 명세 11.3). 질문은 그대로 둔다. 응답은 접수한 뒤의 지원자 팝업(briefInfo.status 가 RUNNING).
+     * 면접일이 된 면접 종류가 있거나 면접일이 지난 지원자면 409 BRIEF_LOCKED, 이미 만드는 중 · 다시 시도를 기다리는 중이면 409 BRIEF_RUNNING.
+     */
+    @Transactional
+    public ObjectNode regenerateBrief(String applicantId, CurrentUser user) {
+        ExpStore.Snapshot data = store.one(applicantId);
+        ObjectNode row = requireApplicant(data, applicantId);
+        ExpQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantId));
+        if (data.closed(applicantId) || anyLocked(ctx.setsOf(row))) {
+            throw ApiException.conflict("BRIEF_LOCKED", "면접일부터는 사전 리포트를 다시 만들 수 없습니다.");
+        }
+        ExpPreInterviewReport latest = ctx.reportsOf(applicantId).latest;
+        if (latest != null && latest.isInFlight()) {
+            throw ApiException.conflict("BRIEF_RUNNING", "이미 사전 리포트를 만드는 중입니다.");
+        }
+        questions.submitReport(applicantId, user.getEmployeeNo());
+        ExpStore.Snapshot after = store.one(applicantId);
+        return detail(after, questions.context(after, Collections.singletonList(applicantId)), requireApplicant(after, applicantId));
     }
 
     // ---- 질문 다시 만들기 ----

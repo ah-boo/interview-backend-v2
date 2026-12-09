@@ -332,6 +332,31 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(set(redone, "JOB").get("regeneratedBy").asText()).isEqualTo("김서연");
         assertThat(redone.get("briefInfo").get("regeneratedBy").asText()).isEqualTo("김서연");
 
+        // 사전 리포트만 다시 만들기(2026-12-09): 질문은 그대로이고, 그 전에 만든 질문에는 briefChanged 가 붙는다
+        assertThat(redone.get("briefInfo").get("locked").asBoolean()).isFalse();
+        assertThat(set(redone, "JOB").get("briefChanged").asBoolean()).isFalse();
+        JsonNode todayInfo = apiGet(admin, BASE + "/applicants/" + TODAY).expect(200).json.get("briefInfo");
+        assertThat(todayInfo.get("locked").asBoolean()).isTrue();
+        assertThat(todayInfo.get("lockedDate").asText()).isEqualTo(Times.today().toString());
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + TODAY + "/pre-interview-report/regenerate", null)
+                .expect(409).json.get("code").asText()).isEqualTo("BRIEF_LOCKED");
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + PAST + "/pre-interview-report/regenerate", null)
+                .expect(409).json.get("code").asText()).isEqualTo("BRIEF_LOCKED");
+        String questionBefore = set(redone, "JOB").get("questions").get(0).get("id").asText();
+        api(HttpMethod.POST, admin, BASE + "/applicants/" + NEXT + "/pre-interview-report/regenerate", null).expect(200);
+        await("사전 리포트만 다시 만들기", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                JsonNode info = apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).json.get("briefInfo");
+                return "SUCCEEDED".equals(info.get("status").asText()) && set(apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).json, "JOB")
+                        .get("briefChanged").asBoolean();
+            }
+        });
+        JsonNode briefOnly = apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).json;
+        assertThat(set(briefOnly, "JOB").get("questions").get(0).get("id").asText()).as("질문은 그대로").isEqualTo(questionBefore);
+        assertThat(set(briefOnly, "JOB").get("round").asInt()).isEqualTo(1);
+        assertThat(briefOnly.get("briefInfo").get("regeneratedBy").asText()).isEqualTo("김서연");
+
         // 목록의 요약
         JsonNode list = apiGet(admin, BASE + "/applicants?q=" + NEXT).expect(200).json;
         JsonNode item = list.get("items").get(0);

@@ -71,6 +71,13 @@ public class NewGradController {
         return applicantService.regenerate(seasonId, applicantNo, body, user);
     }
 
+    /** 사전 리포트만 다시 만든다(질문은 그대로. 2026-12-09). */
+    @PostMapping("/applicants/{applicantNo}/pre-interview-report/regenerate")
+    public ObjectNode regenerateBrief(@PathVariable(required = false) String seasonId, @PathVariable String applicantNo,
+            @AuthenticationPrincipal CurrentUser user) {
+        return applicantService.regenerateBrief(seasonId, applicantNo, user);
+    }
+
     /** body { startAt?: "HH:mm" }. startAt 이 없으면 지금 모두 접수하고, 있으면 그 시각으로 예약한다. */
     @PostMapping("/questions/regenerate-check")
     public ObjectNode regenerateCheck(@PathVariable(required = false) String seasonId, @RequestBody(required = false) JsonNode body,

@@ -269,6 +269,26 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(picked.get("questions").get(1).get("regenerated").asBoolean()).isTrue();
         assertThat(picked.get("questions").get(1).get("id").asText()).isNotEqualTo(pick);
 
+        // 사전 리포트만 다시 만들기(2026-12-09. API 명세 10.3): 질문은 그대로이고, 그 전에 만든 질문에는 briefChanged 가 붙는다
+        JsonNode beforeBrief = apiGet(admin, BASE + "/applicants/QG-0001").expect(200).json;
+        assertThat(beforeBrief.get("briefInfo").get("locked").asBoolean()).isFalse();
+        assertThat(find(beforeBrief.get("interviews"), "interviewType", "JOB").get("briefChanged").asBoolean()).isFalse();
+        assertThat(apiGet(admin, BASE + "/applicants/QG-0002").expect(200).json.get("briefInfo").get("lockedDate").asText())
+                .isEqualTo(Times.today().toString());
+        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0002/pre-interview-report/regenerate", null).expect(409).json.get("code")
+                .asText()).isEqualTo("BRIEF_LOCKED");
+        api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/pre-interview-report/regenerate", null).expect(200);
+        await("사전 리포트만 다시 만들기", () -> {
+            JsonNode d = apiGet(admin, BASE + "/applicants/QG-0001").json;
+            return "SUCCEEDED".equals(d.get("briefInfo").path("status").asText())
+                    && find(d.get("interviews"), "interviewType", "JOB").get("briefChanged").asBoolean();
+        });
+        JsonNode afterBrief = apiGet(admin, BASE + "/applicants/QG-0001").expect(200).json;
+        JsonNode jobAfter = find(afterBrief.get("interviews"), "interviewType", "JOB");
+        assertThat(jobAfter.get("round").asInt()).as("질문은 그대로").isEqualTo(3);
+        assertThat(jobAfter.get("questions").get(1).get("id").asText()).isEqualTo(picked.get("questions").get(1).get("id").asText());
+        assertThat(afterBrief.get("briefInfo").get("regeneratedBy").asText()).isEqualTo("김서연");
+
         // 질문 엑셀: 정상으로 만들어진 것만. 창을 열 때는 수만 받는다
         JsonNode count = apiGet(admin, BASE + "/questions/export?countOnly=Y").expect(200).json;
         assertThat(count.get("applicants").asInt()).isEqualTo(3);

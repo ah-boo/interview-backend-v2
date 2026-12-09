@@ -121,6 +121,29 @@ class NewGradGeneration {
         return set;
     }
 
+    /**
+     * 사전 리포트만 다시 만들기를 시작한다(부르는 쪽의 트랜잭션 안에서. 2026-12-09 관리자 지원자 팝업의 "사전 리포트 다시 만들기").
+     * 질문 묶음은 건드리지 않는다. 만드는 중 · 다시 시도 기다림인 리포트가 있는지는 부르는 쪽이 먼저 본다.
+     */
+    NewGradPreInterviewReport startReport(String recruitmentId, String applicantNo, String who) {
+        LocalDateTime now = Times.now();
+        NewGradPreInterviewReport report = new NewGradPreInterviewReport();
+        report.setRecruitmentId(recruitmentId);
+        report.setApplicantNumber(applicantNo);
+        report.setCreationCause(NewGradQuestionSet.CAUSE_MANUAL);
+        report.setLastAttemptedAt(now);
+        report.stamp(who, now);
+        report = reportRepository.save(report);
+        final String reportId = report.getId();
+        afterCommit(new Runnable() {
+            @Override
+            public void run() {
+                kickReport(reportId);
+            }
+        });
+        return report;
+    }
+
     private static NewGradQuestionSet newSet(String recruitmentId, String applicantNo, AgentConfigDtos.AgentDto agent, String who, String cause,
             LocalDateTime now) {
         NewGradQuestionSet set = new NewGradQuestionSet();

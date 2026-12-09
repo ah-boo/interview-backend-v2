@@ -66,6 +66,8 @@ class NewGradQuestions {
     static final class Reports {
         NewGradPreInterviewReport current;
         NewGradPreInterviewReport latest;
+        /** 화면에서 사전 리포트만 다시 만든(MANUAL) 것 가운데 가장 최근 줄(2026-12-09). */
+        NewGradPreInterviewReport lastManual;
     }
 
     /** 요청 하나 동안 한꺼번에 읽어 둔 것. */
@@ -148,6 +150,10 @@ class NewGradQuestions {
                 if (of.latest == null || later(r.getCreatedAt(), r.getId(), of.latest.getCreatedAt(), of.latest.getId())) {
                     of.latest = r;
                 }
+                if (NewGradQuestionSet.CAUSE_MANUAL.equals(r.getCreationCause())
+                        && (of.lastManual == null || later(r.getCreatedAt(), r.getId(), of.lastManual.getCreatedAt(), of.lastManual.getId()))) {
+                    of.lastManual = r;
+                }
             }
             if (rid != null && scope == null) {
                 // 시즌 전체: 묶음과 질문을 묶어 한 번에 센다(2026-12-07. 1000개씩 IN 으로 여러 번 세던 것이 시간 대부분이었다)
@@ -167,6 +173,15 @@ class NewGradQuestions {
         Reports reportsOf(String applicantNo) {
             Reports of = reports.get(applicantNo);
             return of == null ? new Reports() : of;
+        }
+
+        /** 사번의 이름(사람 정보에 없으면 ""). */
+        String nameOf(String employeeNo) {
+            if (who == null) {
+                who = names.lookup();
+            }
+            String name = employeeNo == null ? null : who.of(employeeNo);
+            return name == null ? "" : name;
         }
 
         /** 지금 쓰는 사전 리포트의 내용(요약과 excluded). 없으면 null. */

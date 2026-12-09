@@ -52,6 +52,12 @@ public class ExperiencedController {
         return applicantService.detail(applicantId);
     }
 
+    /** 사전 리포트만 다시 만든다(질문은 그대로. 2026-12-09). */
+    @PostMapping("/applicants/{applicantId}/pre-interview-report/regenerate")
+    public ObjectNode regenerateBrief(@PathVariable String applicantId, @AuthenticationPrincipal CurrentUser user) {
+        return applicantService.regenerateBrief(applicantId, user);
+    }
+
     @PostMapping("/applicants/{applicantId}/questions/regenerate")
     public ObjectNode regenerate(@PathVariable String applicantId, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {

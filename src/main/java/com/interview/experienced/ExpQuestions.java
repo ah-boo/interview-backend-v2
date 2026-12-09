@@ -760,6 +760,11 @@ class ExpQuestions {
      * who: 누른 사람의 사번(작업이면 SYSTEM), cause: FIRST · ATTACHMENT_CHANGED · MANUAL.
      * 만드는 중 · 다시 시도 기다림인지, 맞춘 일정이 있는지는 부르는 쪽이 먼저 본다({@link QSet#inFlight}, {@link QSet#generatable}).
      */
+    /** 사전 리포트만 다시 만들기를 시작한다(2026-12-09. 질문은 그대로). */
+    void submitReport(String applicantId, String who) {
+        generation.startReport(applicantId, who, ExpQuestionSet.CAUSE_MANUAL);
+    }
+
     void submit(QSet set, String who, String cause) {
         set.latest = generation.startDefault(set.applicantId, set.agent, who, cause);
         set.status = "RUNNING";

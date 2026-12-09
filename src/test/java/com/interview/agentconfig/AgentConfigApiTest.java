@@ -127,8 +127,8 @@ class AgentConfigApiTest extends ApiTestSupport {
             assertThat(a.get("maxQuestions").asInt()).isEqualTo(5);
             assertThat(a.get("maxFollowUps").asInt()).isEqualTo(2);
             assertThat(a.get("followUpCount").asInt()).isEqualTo(2);
-            // 경력의 직무 면접은 리포트 항목이 둘(Job Description · 보유역량 FIT), 나머지는 셋.
-            assertThat(a.get("reportItemCount").asInt()).isEqualTo(experienced && job ? 2 : 3);
+            // 경력은 리포트 항목이 넷(글로벌인재포털의 평가 항목. 2026-12-09), 신입은 셋.
+            assertThat(a.get("reportItemCount").asInt()).isEqualTo(experienced ? 4 : 3);
             // 질문 묶음 · 면접 일정은 다른 테스트가 같은 DB 에 만든 것까지 센다(수는 AgentUsageTest 가 본다). 신입 면접 일정은 세지 않는다
             int applicants = a.get("use").get("applicants").asInt();
             int interviews = a.get("use").get("interviews").asInt();
@@ -294,9 +294,9 @@ class AgentConfigApiTest extends ApiTestSupport {
         String fromDefault = remember(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"PHD\","
                 + "\"name\":\"기본값 복사\",\"code\":\"T_COPY3\",\"copyFrom\":{\"agentId\":\"" + seededJob + "\"}}").expect(200).json);
         JsonNode copiedReport = apiGet(admin, AGENTS + "/" + fromDefault + "/report").expect(200).json;
-        assertThat(copiedReport.get("items")).hasSize(2);
-        assertThat(copiedReport.get("items").get(0).get("name").asText()).isEqualTo("Job Description");
-        assertThat(copiedReport.get("items").get(1).get("name").asText()).isEqualTo("보유역량 FIT");
+        assertThat(copiedReport.get("items")).hasSize(4);
+        assertThat(copiedReport.get("items").get(0).get("name").asText()).isEqualTo("보유 역량 및 업무 경험 및 성과");
+        assertThat(copiedReport.get("items").get(1).get("name").asText()).isEqualTo("보유기술/자격증/외국어");
         assertThat(copiedReport.get("updatedBy").asText()).isEqualTo(ADMIN_NAME);
         assertThat(apiGet(admin, AGENTS + "/" + fromDefault + "/follow-up").expect(200).json.get("ban").asText())
                 .isEqualTo("전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다.");
@@ -774,8 +774,8 @@ class AgentConfigApiTest extends ApiTestSupport {
 
         // 저장한 적이 없으면 구분과 면접 종류에 맞는 기본값(경력의 직무 면접이 아닌 것). 항목마다 ID 가 있다.
         JsonNode initial = apiGet(admin, url).expect(200).json;
-        assertThat(initial.get("items")).hasSize(3);
-        assertThat(initial.get("items").get(1).get("name").asText()).isEqualTo("이직 동기");
+        assertThat(initial.get("items")).hasSize(4);
+        assertThat(initial.get("items").get(1).get("name").asText()).isEqualTo("성격/문화적 적합성/열정/소통");
         assertThat(initial.get("items").get(1).get("id").asText()).matches("RPI\\d{16}");
         assertThat(initial.get("include").get("good").asBoolean()).isTrue();
         assertThat(initial.get("include").get("bad").asBoolean()).isTrue();
@@ -786,8 +786,8 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(initial.get("updatedBy").isNull()).isTrue();
         // 기본값의 항목에는 ID 가 없다(저장하면 새 줄이 된다).
         JsonNode defaults = apiGet(admin, url + "/default").expect(200).json;
-        assertThat(defaults.get("items")).hasSize(3);
-        for (int i = 0; i < 3; i++) {
+        assertThat(defaults.get("items")).hasSize(4);
+        for (int i = 0; i < 4; i++) {
             assertThat(defaults.get("items").get(i).has("id")).isFalse();
             assertThat(defaults.get("items").get(i).get("name")).isEqualTo(initial.get("items").get(i).get("name"));
             assertThat(defaults.get("items").get(i).get("description")).isEqualTo(initial.get("items").get(i).get("description"));
@@ -798,9 +798,9 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(job.get("items").get(0).get("name").asText()).isEqualTo("직무 역량");
         assertThat(job.get("items").get(0).get("description").asText()).isEqualTo("직무 지식과 경험을 구체적 사례로 설명하는가");
         JsonNode expJob = apiGet(admin, AGENTS + "/" + seededId("EXPERIENCED", "CAREER", "JOB") + "/report").expect(200).json;
-        assertThat(expJob.get("items")).hasSize(2);
-        assertThat(expJob.get("items").get(0).get("name").asText()).isEqualTo("Job Description");
-        assertThat(expJob.get("items").get(1).get("description").asText()).isEqualTo("업무 경험/성과, 전문지식");
+        assertThat(expJob.get("items")).hasSize(4);
+        assertThat(expJob.get("items").get(0).get("name").asText()).isEqualTo("보유 역량 및 업무 경험 및 성과");
+        assertThat(expJob.get("items").get(3).get("name").asText()).isEqualTo("종합의견");
         JsonNode personality = apiGet(admin, AGENTS + "/" + seededId("NEW_GRAD", "OPEN", "PERSONALITY") + "/report").expect(200).json;
         assertThat(personality.get("items").get(2).get("name").asText()).isEqualTo("가치관");
 

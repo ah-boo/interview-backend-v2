@@ -36,21 +36,26 @@ final class AgentConfigDefaults {
 
     /**
      * 리포트 항목의 기본값: { 이름, 기준 }. 경력의 직무 면접 / 신입의 직무 면접 / 경력의 그 밖 / 신입의 그 밖.
-     * 경력 직무 면접은 글로벌인재포털의 평가 항목이다(목업 2026-12-03 결정. 경력 면접위원이 면접 후에 이 항목마다 평가를 적는다).
+     * 경력은 글로벌인재포털의 평가 항목이다(목업 2026-12-03 결정. 경력 면접위원이 면접 후에 이 항목마다 평가를 적는다).
+     * 2026-12-09 목업(76ff600)의 경력 견본으로 바꿨다: 이름은 사용자가 알려 준 그대로, 기준 글은 목업이 붙인 그대로.
+     * 이미 만든 DB 의 경력 에이전트는 db/oracle/changes/20261209_experienced_report_items.sql 로 바꾼다.
      */
     static List<String[]> reportItems(Track track, String kindCode) {
         List<String[]> items = new ArrayList<String[]>();
         if (KIND_JOB.equals(kindCode) && track == Track.EXPERIENCED) {
-            items.add(new String[] { "Job Description", "공고의 직무 내용과 지원자의 경력 · 경험이 맞는가" });
-            items.add(new String[] { "보유역량 FIT", "업무 경험/성과, 전문지식" });
+            items.add(new String[] { "보유 역량 및 업무 경험 및 성과", "보유한 역량과 업무 경험, 성과를 구체적인 사례와 결과로 설명하는가" });
+            items.add(new String[] { "보유기술/자격증/외국어", "직무에 필요한 기술 · 자격증 · 외국어를 실제로 쓴 수준이 확인되는가" });
+            items.add(new String[] { "조직적응", "새 조직의 방식에 맞추고 구성원과 함께 일한 경험이 있는가" });
+            items.add(new String[] { "종합의견", "직무 면접 전체를 종합한 의견" });
         } else if (KIND_JOB.equals(kindCode)) {
             items.add(new String[] { "직무 역량", "직무 지식과 경험을 구체적 사례로 설명하는가" });
             items.add(new String[] { "문제 해결", "문제의 원인을 파악하고 해결한 과정이 논리적인가" });
             items.add(new String[] { "협업과 소통", "함께 일하는 상황에서 본인의 역할과 행동이 드러나는가" });
         } else if (track == Track.EXPERIENCED) {
-            items.add(new String[] { "협업과 소통", "이해관계가 다른 상대와 일할 때 본인의 역할과 행동이 드러나는가" });
-            items.add(new String[] { "이직 동기", "회사를 옮긴 기준이 일관되고 이번 지원과 이어지는가" });
-            items.add(new String[] { "조직 적응", "새 조직의 방식에 맞추고 필요한 변화를 제안한 경험이 있는가" });
+            items.add(new String[] { "직무 및 경력에 대한 이해", "지원한 직무를 정확히 알고 자신의 경력과 이어서 설명하는가" });
+            items.add(new String[] { "성격/문화적 적합성/열정/소통", "성격과 일하는 방식이 조직과 맞고, 일에 대한 열정과 소통하는 방식이 드러나는가" });
+            items.add(new String[] { "지식/경험/창의성", "가진 지식과 경험을 새로운 문제에 자기 방식으로 적용한 사례가 있는가" });
+            items.add(new String[] { "종합의견", "인성 면접 전체를 종합한 의견" });
         } else {
             items.add(new String[] { "협업과 소통", "갈등 상황에서 본인의 역할과 행동이 드러나는가" });
             items.add(new String[] { "태도와 책임감", "맡은 일을 끝까지 해내고 결과에 책임지는 모습이 보이는가" });

@@ -252,15 +252,23 @@ class NewGradApiTest extends ApiTestSupport {
         JsonNode job = find(apiGet(admin, BASE + "/applicants/QG-0001").json.get("interviews"), "interviewType", "JOB");
         assertThat(job.get("round").asInt()).isEqualTo(2);
 
-        // 고른 질문만 다시 만들기(2026-12-06. API 명세 10.3): 요청 안에서 만들고, 고른 질문만 바뀌고 순서 · 수는 그대로다
+        // 고른 질문만 다시 만들기(2026-12-06. API 명세 10.3): 고른 질문만 바뀌고 순서 · 수는 그대로다.
+        // 2026-12-09: 요청 안에서 기다리지 않는다. 접수한 뒤의 모습을 돌려주고, 만드는 동안 앞의 질문이 그대로 보인다(partialRunning)
         String pick = job.get("questions").get(1).get("id").asText();
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/questions/regenerate", "{\"questionIds\":[\"" + pick + "\"]}")
                 .expect(400).json.get("code").asText()).isEqualTo("VALIDATION");
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/questions/regenerate", "{\"interviewType\":\"JOB\",\"questionIds\":[\"NOPE\"]}")
                 .expect(409).json.get("code").asText()).isEqualTo("QUESTION_CHANGED");
-        JsonNode picked = find(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/questions/regenerate",
+        JsonNode accepted = find(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/questions/regenerate",
                 "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + pick + "\"]}").expect(200).json.get("interviews"), "interviewType", "JOB");
-        assertThat(picked.get("status").asText()).as("요청 안에서 끝난다").isEqualTo("OK");
+        assertThat(accepted.get("status").asText()).as("만드는 동안에도 앞의 질문의 결과").isEqualTo("OK");
+        assertThat(accepted.get("questions").size()).isEqualTo(5);
+        await("고른 질문 다시 만들기", () -> {
+            JsonNode s = find(apiGet(admin, BASE + "/applicants/QG-0001").json.get("interviews"), "interviewType", "JOB");
+            return !s.get("partialRunning").asBoolean() && s.get("questions").get(1).get("regenerated").asBoolean();
+        });
+        JsonNode picked = find(apiGet(admin, BASE + "/applicants/QG-0001").expect(200).json.get("interviews"), "interviewType", "JOB");
+        assertThat(picked.get("status").asText()).isEqualTo("OK");
         assertThat(picked.get("round").asInt()).isEqualTo(3);
         assertThat(picked.get("questions").size()).isEqualTo(5);
         assertThat(picked.get("questions").get(0).get("text").asText()).isEqualTo(job.get("questions").get(0).get("text").asText());

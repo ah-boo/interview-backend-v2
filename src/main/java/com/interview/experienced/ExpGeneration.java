@@ -393,7 +393,8 @@ class ExpGeneration {
             if (report != null) {
                 for (ExpQuestionSet set : setRepository
                         .findByApplicantNumberInAndDeletedFalse(Collections.singletonList(report.getApplicantNumber()))) {
-                    if (ExpQuestionSet.RUNNING.equals(set.getGenerationResult()) && set.isDefaultSet()) {
+                    if (ExpQuestionSet.RUNNING.equals(set.getGenerationResult()) && set.isDefaultSet()
+                            && !ExpQuestionSet.SCOPE_SELECTED.equals(set.getRegenerationScope())) {
                         waiting.add(set.getId());
                     }
                 }
@@ -494,19 +495,57 @@ class ExpGeneration {
     }
 
     /**
-     * 관리자가 기본 질문 묶음에서 고른 질문만 다시 만든다(2026-12-06. API 명세 11.3): 요청 안에서 Agent 를 부르고 끝난 묶음을 돌려준다.
+     * 관리자가 기본 질문 묶음에서 고른 질문만 다시 만든다(2026-12-06. API 명세 11.3): 만드는 중인 묶음을 돌려준다(2026-12-09 바뀜).
      * 사전 리포트는 그대로다. 지금 쓰는 줄이 되면 우리 면접의 질문으로도 옮겨 적는다. 다시 시도하지 않는다. 트랜잭션 밖에서 부른다.
      */
     ExpQuestionSet regenerateSelectedDefault(final String applicantId, final AgentConfigDtos.AgentDto agent, final String who,
             final String baseSetId, final Set<String> selected) {
+        // 2026-12-09(라 묶음 5번): 요청 안에서 기다리지 않는다. 묶음(만드는 중, 범위 SELECTED)을 저장하고 다른 스레드에 맡긴 뒤 바로 돌아온다.
+        // 고른 질문 ID 는 이 서버의 메모리에만 둔다(DB 에 칸이 없다): 서버가 멈추면 그 묶음은 멈춘 줄 확인이 실패로 적는다(다시 시도하지 않는다)
         final String setId = tx.execute(status -> {
             ExpQuestionSet set = newSet(applicantId, agent, who, ExpQuestionSet.CAUSE_MANUAL, Times.now());
             set.setRegenerationScope(ExpQuestionSet.SCOPE_SELECTED);
             set.setBaseQuestionSetId(baseSetId);
+            set.setLastAttemptedAt(Times.now());
             return setRepository.save(set).getId();
         });
-        return runSelected(setId, selected);
+        working.add(setId);
+        selections.put(setId, selected);
+        try {
+            runner.runSelected(setId);
+        } catch (RuntimeException e) {
+            working.remove(setId);
+            selections.remove(setId);
+            log.warn("경력 고른 질문 다시 만들기를 맡기지 못했습니다(대기열이 가득 찼습니다): {}", setId, e);
+            failSelected(setId, "지금은 만들 수 없습니다. 잠시 뒤에 다시 해 주세요.");
+        }
+        return setRepository.findById(setId).orElse(null);
     }
+
+    /** 고른 질문만 다시 만드는 묶음을 돌린다(다른 스레드에서). 끝나면(성공 · 실패) 고른 질문 ID 를 지운다. */
+    void executeSelected(final String setId) {
+        working.add(setId);
+        try {
+            run(setId, false);
+        } catch (RuntimeException e) {
+            log.error("경력 고른 질문 다시 만들기가 실패했습니다: {}", setId, e);
+            failSelected(setId, "AI가 고른 질문을 다시 만들지 못했습니다.");
+        } finally {
+            working.remove(setId);
+            selections.remove(setId);
+        }
+    }
+
+    private void failSelected(final String setId, final String reason) {
+        tx.execute(status -> {
+            ExpQuestionSet set = setRepository.findById(setId).orElse(null);
+            if (set != null && ExpQuestionSet.RUNNING.equals(set.getGenerationResult())) {
+                failSet(set, reason, false, Times.now());
+            }
+            return null;
+        });
+    }
+
 
     private ExpQuestionSet runSelected(String setId, Set<String> selected) {
         working.add(setId);
@@ -574,7 +613,8 @@ class ExpGeneration {
     private Prepared prepare(ExpQuestionSet set) {
         ExpPreInterviewReport current = null;
         for (ExpPreInterviewReport r : reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(set.getApplicantNumber()))) {
-            if (r.isInFlight() && set.isDefaultSet()) {
+            // 고른 질문만 다시 만들기는 사전 리포트를 기다리지 않는다(지금 쓰는 리포트로 만든다. 2026-12-09)
+            if (r.isInFlight() && set.isDefaultSet() && !ExpQuestionSet.SCOPE_SELECTED.equals(set.getRegenerationScope())) {
                 return null;
             }
             if (r.isCurrent()) {
@@ -858,7 +898,8 @@ class ExpGeneration {
                     staleBefore)) {
                 // 사전 리포트를 기다리는 묶음은 멈춘 것이 아니다
                 if (!working.contains(s.getId()) && !reportInFlight(s)) {
-                    failSet(s, "서버가 멈춰 만들기가 끝나지 않았습니다.", s.isDefaultSet(), now);
+                    // 고른 질문만 다시 만들기는 고른 질문 ID 가 메모리에만 있어 다시 시도하지 않는다
+                    failSet(s, "서버가 멈춰 만들기가 끝나지 않았습니다.", s.isDefaultSet() && !ExpQuestionSet.SCOPE_SELECTED.equals(s.getRegenerationScope()), now);
                 }
             }
             // 다시 시도할 줄은 읽은 뒤 하나씩 조건부 UPDATE 로 가져간다: 서버가 둘이어도 한 줄은 한 서버만 돌린다

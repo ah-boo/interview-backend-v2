@@ -325,7 +325,12 @@ class NewGradQuestions {
                 set.regenerationCause = flagged.getNeedsRegenerationCause();
             }
             String result = latest.getGenerationResult();
-            if (NewGradQuestionSet.RUNNING.equals(result)) {
+            if (NewGradQuestionSet.RUNNING.equals(result) && NewGradQuestionSet.SCOPE_SELECTED.equals(latest.getRegenerationScope()) && current != null) {
+                // 고른 질문만 다시 만드는 중: 지금 쓰는 질문을 그대로 보여 준다(2026-12-09. 끝나면 새 묶음이 지금 쓰는 것이 된다)
+                set.partialRunning = true;
+                set.status = current.getGenerationResult();
+                set.reason = current.getFailureReason() == null ? "" : current.getFailureReason();
+            } else if (NewGradQuestionSet.RUNNING.equals(result)) {
                 set.status = "RUNNING";
             } else if (NewGradQuestionSet.RETRY.equals(result)) {
                 set.status = "RETRY";
@@ -376,12 +381,14 @@ class NewGradQuestions {
         String lastAttemptedAt;
         String nextRetryAt;
         boolean showingPrevious;
+        /** 고른 질문만 다시 만드는 중(2026-12-09): 지금 쓰는 질문은 그대로 보이고 status 도 그 질문의 결과다. */
+        boolean partialRunning;
         boolean needsRegeneration;
         String regenerationCause;
 
         /** 만드는 중이거나 다시 시도를 기다리는가(새로 만들기를 받지 않는다). */
         boolean inFlight() {
-            return "RUNNING".equals(status) || "RETRY".equals(status);
+            return "RUNNING".equals(status) || "RETRY".equals(status) || partialRunning;
         }
 
         /** 확인이 필요한가: 정상이 아니고(개수 부족 · 대체 질문 · 실패 · 만들기 전) 잠기지 않았고 쓰는 면접 종류다. */
@@ -492,6 +499,7 @@ class NewGradQuestions {
     ObjectNode detail(QSet set) {
         ObjectNode o = Json.object();
         o.put("interviewType", set.agent.getInterviewType());
+        o.put("partialRunning", set.partialRunning);
         o.put("interviewTypeName", set.agent.getName());
         o.set("agent", agentBrief(set.agent));
         o.put("target", set.target);

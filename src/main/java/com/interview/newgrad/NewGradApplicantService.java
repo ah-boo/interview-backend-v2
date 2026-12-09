@@ -575,7 +575,7 @@ public class NewGradApplicantService {
 
     /**
      * 고른 질문만 다시 만든다(API 명세 10.3. 2026-12-06): body { interviewType, questionIds[] }. 사전 리포트는 그대로다.
-     * 요청 안에서 Agent 를 부르므로 트랜잭션을 걸지 않는다. 지금 질문이 아닌 id 가 있으면 409 QUESTION_CHANGED, 만들지 못하면 502 REGEN_FAILED.
+     * 트랜잭션을 걸지 않는다(묶음을 저장한 뒤 다른 스레드에 맡긴다. 2026-12-09 전에는 요청 안에서 만들고 실패하면 502 REGEN_FAILED 였다). 지금 질문이 아닌 id 가 있으면 409 QUESTION_CHANGED.
      */
     public ObjectNode regeneratePicked(String seasonId, String applicantNo, JsonNode body, CurrentUser user) {
         NewGradRecruitment season = seasons.writable(seasonId);
@@ -591,11 +591,8 @@ public class NewGradApplicantService {
         if (target.current == null || !target.current.isDone() || !questions.topIds(target.current.getId()).containsAll(picked)) {
             throw ApiException.conflict("QUESTION_CHANGED", "질문이 바뀌었습니다. 화면을 새로 읽어 주세요.");
         }
-        NewGradQuestionSet made = generation.regenerateSelectedDefault(data.recruitmentId(), applicantNo, target.agent, NewGradNames.who(user),
-                target.current.getId(), picked);
-        if (made == null || !made.isDone()) {
-            throw new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "REGEN_FAILED", "질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.");
-        }
+        // 2026-12-09: 기다리지 않는다. 응답은 접수한 뒤의 지원자 팝업(그 면접 종류의 partialRunning 이 true). 만들지 못하면 그 면접 종류가 FAILED(앞의 질문을 보여 줌)
+        generation.regenerateSelectedDefault(data.recruitmentId(), applicantNo, target.agent, NewGradNames.who(user), target.current.getId(), picked);
         NewGradStore.Snapshot after = store.snapshot(season, Collections.singletonList(applicantNo));
         return detail(after, questions.context(after, Collections.singletonList(applicantNo)), requireApplicant(after, applicantNo));
     }

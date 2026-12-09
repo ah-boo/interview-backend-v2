@@ -464,7 +464,12 @@ class ExpQuestions {
                 set.changed = changedSince(applicantId, current.getPreInterviewReportId());
             }
             String result = latest.getGenerationResult();
-            if (ExpQuestionSet.RUNNING.equals(result)) {
+            if (ExpQuestionSet.RUNNING.equals(result) && ExpQuestionSet.SCOPE_SELECTED.equals(latest.getRegenerationScope()) && current != null) {
+                // 고른 질문만 다시 만드는 중: 지금 쓰는 질문을 그대로 보여 준다(2026-12-09. 끝나면 새 묶음이 지금 쓰는 것이 된다)
+                set.partialRunning = true;
+                set.status = current.getGenerationResult();
+                set.reason = current.getFailureReason() == null ? "" : current.getFailureReason();
+            } else if (ExpQuestionSet.RUNNING.equals(result)) {
                 set.status = "RUNNING";
             } else if (ExpQuestionSet.RETRY.equals(result)) {
                 set.status = "RETRY";
@@ -528,6 +533,8 @@ class ExpQuestions {
         String lastAttemptedAt;
         String nextRetryAt;
         boolean showingPrevious;
+        /** 고른 질문만 다시 만드는 중(2026-12-09): 지금 쓰는 질문은 그대로 보이고 status 도 그 질문의 결과다. */
+        boolean partialRunning;
         /** 질문에 쓴 사전 리포트가 못 쓴 첨부파일의 이름. */
         List<String> missing = new ArrayList<String>();
         /** 질문에 쓴 사전 리포트를 만든 뒤에 추출 결과가 바뀐 첨부파일의 이름. */
@@ -535,7 +542,7 @@ class ExpQuestions {
 
         /** 만드는 중이거나 다시 시도를 기다리는가(새로 만들기를 받지 않는다). */
         boolean inFlight() {
-            return "RUNNING".equals(status) || "RETRY".equals(status);
+            return "RUNNING".equals(status) || "RETRY".equals(status) || partialRunning;
         }
 
         /**
@@ -653,6 +660,7 @@ class ExpQuestions {
     ObjectNode detail(QSet set) {
         ObjectNode o = Json.object();
         o.put("interviewType", set.agent.getInterviewType());
+        o.put("partialRunning", set.partialRunning);
         o.put("interviewTypeName", set.agent.getName());
         o.set("agent", agentBrief(set.agent));
         o.put("target", set.target);

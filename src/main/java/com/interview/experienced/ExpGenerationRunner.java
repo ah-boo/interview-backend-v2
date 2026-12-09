@@ -33,6 +33,12 @@ class ExpGenerationRunner {
         generation.executeSet(setId);
     }
 
+    /** 고른 질문만 다시 만들기(2026-12-09. 요청 안에서 기다리지 않는다). */
+    @Async(JobConfig.EXECUTOR)
+    public void runSelected(String setId) {
+        generation.executeSelected(setId);
+    }
+
     @Scheduled(initialDelayString = "${app.experienced.generation.poll-millis:30000}", fixedDelayString = "${app.experienced.generation.poll-millis:30000}")
     public void poll() {
         try {

@@ -183,13 +183,23 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         assertThat(again.get("questions").get(2).get("regenerated").asBoolean()).isTrue();
         api(HttpMethod.POST, first, url + "/questions/reset", null).expect(200);
 
-        // 관리자: 기본 질문에서 고른다. 요청 안에서 끝나고 면접의 질문으로도 옮겨 적는다
-        JsonNode adminSet = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
+        // 관리자: 기본 질문에서 고른다. 면접의 질문으로도 옮겨 적는다.
+        // 2026-12-09: 요청 안에서 기다리지 않는다. 접수한 모습(앞의 질문 그대로)을 돌려주고 다른 스레드에서 만든다
+        final JsonNode adminSet = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
         String pick = adminSet.get("questions").get(0).get("id").asText();
         assertThat(api(HttpMethod.POST, admin, ADMIN_BASE + "/applicants/" + NEXT + "/questions/regenerate", "{\"questionIds\":[\"" + pick + "\"]}")
                 .expect(400).json.get("code").asText()).isEqualTo("VALIDATION");
-        JsonNode picked = find(api(HttpMethod.POST, admin, ADMIN_BASE + "/applicants/" + NEXT + "/questions/regenerate",
+        JsonNode accepted = find(api(HttpMethod.POST, admin, ADMIN_BASE + "/applicants/" + NEXT + "/questions/regenerate",
                 "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + pick + "\"]}").expect(200).json.get("interviews"), "interviewType", "JOB");
+        assertThat(accepted.get("questions").size()).as("만드는 동안에도 앞의 질문").isEqualTo(adminSet.get("questions").size());
+        await("관리자의 고른 질문 다시 만들기", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                JsonNode s = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
+                return !s.get("partialRunning").asBoolean() && s.get("round").asInt() == adminSet.get("round").asInt() + 1;
+            }
+        });
+        JsonNode picked = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
         assertThat(picked.get("round").asInt()).isEqualTo(adminSet.get("round").asInt() + 1);
         assertThat(picked.get("questions").size()).isEqualTo(adminSet.get("questions").size());
         assertThat(picked.get("questions").get(0).get("regenerated").asBoolean()).isTrue();

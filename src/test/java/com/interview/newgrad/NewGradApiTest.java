@@ -320,6 +320,16 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(jobAfter.get("questions").get(1).get("id").asText()).isEqualTo(onlyFollow.get("questions").get(1).get("id").asText());
         assertThat(afterBrief.get("briefInfo").get("regeneratedBy").asText()).isEqualTo("김서연");
 
+        // 꼬리 질문 하나만 다시 만들어도 나머지는 앞의 리포트로 만든 것이라 briefChanged 가 남는다(2026-12-10. 점검 L6)
+        assertThat(jobAfter.get("briefChanged").asBoolean()).isTrue();
+        api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/questions/regenerate",
+                "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + jobAfter.get("questions").get(0).get("id").asText() + "#f0\"]}").expect(200);
+        await("꼬리 질문 하나 다시 만들기", () -> !find(apiGet(admin, BASE + "/applicants/QG-0001").json.get("interviews"), "interviewType", "JOB")
+                .get("partialRunning").asBoolean());
+        JsonNode keepWarn = find(apiGet(admin, BASE + "/applicants/QG-0001").expect(200).json.get("interviews"), "interviewType", "JOB");
+        assertThat(keepWarn.get("questions").get(0).get("followRegenerated").get(0).asBoolean()).isTrue();
+        assertThat(keepWarn.get("briefChanged").asBoolean()).as("고르지 않은 질문은 앞의 리포트로 만든 것").isTrue();
+
         // 질문 엑셀: 정상으로 만들어진 것만. 창을 열 때는 수만 받는다
         JsonNode count = apiGet(admin, BASE + "/questions/export?countOnly=Y").expect(200).json;
         assertThat(count.get("applicants").asInt()).isEqualTo(3);

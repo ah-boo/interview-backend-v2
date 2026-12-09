@@ -821,4 +821,28 @@ class ExpQuestions {
         set.latest = generation.startDefault(set.applicantId, set.agent, who, cause);
         set.status = "RUNNING";
     }
+
+    /**
+     * 그 묶음의 질문을 만들 때 쓴 사전 리포트 ID(briefChanged 판단. 2026-12-10). 고른 질문만 다시 만든 묶음은 고르지 않은 질문을 바탕 묶음에서
+     * 옮겨 왔으므로(옮겨 적은 줄이 있으면) 바탕 묶음의 것을 따른다. 바탕을 거슬러 올라가며 통째로 만든 묶음의 것을 돌려준다.
+     */
+    String questionsReportId(ExpQuestionSet set) {
+        ExpQuestionSet at = set;
+        for (int guard = 0; guard < 50 && at != null; guard++) {
+            if (!ExpQuestionSet.SCOPE_SELECTED.equals(at.getRegenerationScope()) || at.getBaseQuestionSetId() == null || !hasCopied(at.getId())) {
+                return at.getPreInterviewReportId();
+            }
+            at = setRepository.findById(at.getBaseQuestionSetId()).orElse(null);
+        }
+        return at == null ? set.getPreInterviewReportId() : at.getPreInterviewReportId();
+    }
+
+    private boolean hasCopied(String questionSetId) {
+        for (ExpQuestion q : questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(questionSetId))) {
+            if (q.getCopiedFromQuestionId() != null) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

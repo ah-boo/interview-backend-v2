@@ -129,9 +129,10 @@ public class ExperiencedApplicantService {
         ArrayNode interviews = out.putArray("interviews");
         for (ExpQuestions.QSet set : sets) {
             ObjectNode o = questions.detail(set);
-            // 사전 리포트를 따로 다시 만들기 전에 만든 질문인가: 지금 질문이 쓴 리포트가 지금 쓰는 리포트가 아니고, 지금 리포트는 화면에서 다시 만든 것
+            // 사전 리포트를 따로 다시 만들기 전에 만든 질문인가: 지금 질문이 쓴 리포트가 지금 쓰는 리포트가 아니고, 지금 리포트는 화면에서 다시 만든 것.
+            // 고른 질문만 다시 만든 묶음은 바탕 묶음의 리포트를 따른다(2026-12-10. 고르지 않은 질문은 앞의 리포트로 만든 것이다)
             o.put("briefChanged", current != null && ExpQuestionSet.CAUSE_MANUAL.equals(current.getCreationCause()) && set.current != null
-                    && set.current.getPreInterviewReportId() != null && !current.getId().equals(set.current.getPreInterviewReportId()));
+                    && questions.questionsReportId(set.current) != null && !current.getId().equals(questions.questionsReportId(set.current)));
             interviews.add(o);
         }
         out.put("questionState", ExpQuestions.stateOf(sets));

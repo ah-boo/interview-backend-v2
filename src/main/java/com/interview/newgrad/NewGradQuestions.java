@@ -677,4 +677,109 @@ class NewGradQuestions {
         }
         return false;
     }
+
+    /**
+     * 면접위원 화면의 질문에 "내가 다시 만든 것"과 그때의 페르소나를 붙인다(2026-12-10. API 명세 12.1 의 regenerated · persona ·
+     * followRegenerated · followPersonas). 따로 적는 칸은 없다: 질문 줄이 처음 만들어진 묶음(옮겨 적은 줄은 copied_from_question_id 를
+     * 거슬러 올라간다)이 면접위원의 묶음이면 다시 만든 것이고, 그 묶음의 페르소나가 그 질문의 페르소나다.
+     * items 는 {@link #questions}(questionSetId)의 결과다. personaOf: 페르소나 ID → { id, name, tone }(없으면 null).
+     * 돌려주는 값: { 다시 만든 질문 수, 꼬리 질문만 따로 다시 만든 예상 꼬리 질문 수 }.
+     */
+    int[] markMine(ArrayNode items, String questionSetId, java.util.function.Function<String, ObjectNode> personaOf) {
+        List<NewGradQuestion> all = new ArrayList<NewGradQuestion>(questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(questionSetId)));
+        Collections.sort(all, new Comparator<NewGradQuestion>() {
+            @Override
+            public int compare(NewGradQuestion x, NewGradQuestion y) {
+                return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
+            }
+        });
+        // 줄 ID → 그 줄이 처음 만들어진 묶음 ID
+        Map<String, String> origin = new HashMap<String, String>();
+        Map<String, String> pending = new HashMap<String, String>();
+        for (NewGradQuestion q : all) {
+            if (q.getCopiedFromQuestionId() == null) {
+                origin.put(q.getId(), q.getQuestionSetId());
+            } else {
+                pending.put(q.getId(), q.getCopiedFromQuestionId());
+            }
+        }
+        for (int guard = 0; guard < 50 && !pending.isEmpty(); guard++) {
+            Map<String, NewGradQuestion> found = new HashMap<String, NewGradQuestion>();
+            for (List<String> chunk : Chunks.of(new HashSet<String>(pending.values()))) {
+                for (NewGradQuestion r : questionRepository.findAllById(chunk)) {
+                    found.put(r.getId(), r);
+                }
+            }
+            Map<String, String> next = new HashMap<String, String>();
+            for (Map.Entry<String, String> e : pending.entrySet()) {
+                NewGradQuestion r = found.get(e.getValue());
+                if (r == null) {
+                    continue;
+                }
+                if (r.getCopiedFromQuestionId() == null) {
+                    origin.put(e.getKey(), r.getQuestionSetId());
+                } else {
+                    next.put(e.getKey(), r.getCopiedFromQuestionId());
+                }
+            }
+            pending = next;
+        }
+        Map<String, NewGradQuestionSet> sets = new HashMap<String, NewGradQuestionSet>();
+        for (List<String> chunk : Chunks.of(new HashSet<String>(origin.values()))) {
+            for (NewGradQuestionSet s : setRepository.findAllById(chunk)) {
+                sets.put(s.getId(), s);
+            }
+        }
+        Map<String, NewGradQuestion> tops = new HashMap<String, NewGradQuestion>();
+        Map<String, List<NewGradQuestion>> children = new HashMap<String, List<NewGradQuestion>>();
+        for (NewGradQuestion q : all) {
+            if (q.getParentQuestionId() == null) {
+                tops.put(q.getId(), q);
+                continue;
+            }
+            List<NewGradQuestion> list = children.get(q.getParentQuestionId());
+            if (list == null) {
+                list = new ArrayList<NewGradQuestion>();
+                children.put(q.getParentQuestionId(), list);
+            }
+            list.add(q);
+        }
+        int mains = 0;
+        int follows = 0;
+        for (JsonNode node : items) {
+            ObjectNode item = (ObjectNode) node;
+            String id = item.path("id").asText();
+            NewGradQuestionSet from = tops.containsKey(id) ? sets.get(origin.get(id)) : null;
+            boolean mine = from != null && !from.isDefaultSet();
+            item.put("regenerated", mine);
+            ObjectNode persona = mine && from.getPersonaId() != null ? personaOf.apply(from.getPersonaId()) : null;
+            if (persona == null) {
+                item.putNull("persona");
+            } else {
+                item.set("persona", persona);
+            }
+            if (mine) {
+                mains++;
+            }
+            ArrayNode fr = item.putArray("followRegenerated");
+            ArrayNode fp = item.putArray("followPersonas");
+            List<NewGradQuestion> list = children.get(id);
+            for (int i = 0; i < item.path("followUps").size(); i++) {
+                NewGradQuestionSet childFrom = list != null && i < list.size() ? sets.get(origin.get(list.get(i).getId())) : null;
+                boolean childMine = childFrom != null && !childFrom.isDefaultSet();
+                fr.add(childMine);
+                ObjectNode childPersona = childMine && childFrom.getPersonaId() != null ? personaOf.apply(childFrom.getPersonaId()) : null;
+                if (childPersona == null) {
+                    fp.addNull();
+                } else {
+                    fp.add(childPersona);
+                }
+                // 질문과 함께 새로 나온 꼬리 질문은 세지 않는다(같은 묶음에서 처음 만들어졌다)
+                if (childMine && (from == null || !from.getId().equals(childFrom.getId()))) {
+                    follows++;
+                }
+            }
+        }
+        return new int[] { mains, follows };
+    }
 }

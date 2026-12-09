@@ -136,7 +136,7 @@ public class ExperiencedMyService {
     }
 
     /** 화면의 regen: { personaId, personaName, personaTone, reasons[], note, at, round }. 이유 · 메모는 새 표에 두지 않아 늘 비어 있다. */
-    private static ObjectNode regenView(ExpQuestionSet my, Persona persona, int round) {
+    private static ObjectNode regenView(ExpQuestionSet my, Persona persona, int round, int[] counts) {
         ObjectNode o = Json.object();
         if (persona == null) {
             o.putNull("personaId");
@@ -151,7 +151,31 @@ public class ExperiencedMyService {
         o.put("note", "");
         o.put("at", my.getGeneratedAt() == null ? null : Times.toOffset(my.getGeneratedAt()).toString());
         o.put("round", round);
+        // 다시 만든 질문 수, 따로 다시 만든 예상 꼬리 질문 수(2026-12-10)
+        o.put("mains", counts[0]);
+        o.put("follows", counts[1]);
         return o;
+    }
+
+    /** 질문마다 붙일 페르소나를 찾는 것: 페르소나 ID → { id, name, tone }. 지금 쓰지 않거나 지운 페르소나는 null(요청 하나 안에서는 한 번만 읽는다). */
+    private java.util.function.Function<String, ObjectNode> personaBriefs() {
+        final Map<String, ObjectNode> seen = new HashMap<String, ObjectNode>();
+        return new java.util.function.Function<String, ObjectNode>() {
+            @Override
+            public ObjectNode apply(String id) {
+                if (!seen.containsKey(id)) {
+                    ObjectNode brief = null;
+                    try {
+                        brief = PersonaParts.brief(personaService.requireAvailable(id));
+                    } catch (ApiException e) {
+                        brief = null;
+                    }
+                    seen.put(id, brief);
+                }
+                ObjectNode brief = seen.get(id);
+                return brief == null ? null : brief.deepCopy();
+            }
+        };
     }
 
     private ObjectNode view(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, ExpSchedule.Row row, CurrentUser user) {
@@ -191,7 +215,6 @@ public class ExperiencedMyService {
         Persona now = mine != null ? personaOf(mine) : base;
         out.set("myPersona", PersonaParts.brief(now));
         out.set("defaultPersona", PersonaParts.brief(base));
-        out.set("regen", mine != null ? regenView(mine, now, round) : null);
         // 내가 다시 만든 뒤에 기본 질문이 새로 만들어졌는가(내 질문은 그대로다. 화면이 알려 주기만 한다)
         out.put("defaultRenewed", mine != null && mine.getGeneratedAt() != null && mySet != null && mySet.current != null
                 && mySet.current.getGeneratedAt() != null && mySet.current.getGeneratedAt().isAfter(mine.getGeneratedAt()));
@@ -211,12 +234,19 @@ public class ExperiencedMyService {
         String note = "";
         if (mine != null) {
             qs = questions.questions(mine.getId());
+            // 질문마다: 내가 다시 만든 것인가, 그때 고른 페르소나(2026-12-10. API 명세 12.1 · 12.2)
+            out.set("regen", regenView(mine, now, round, questions.markMine(qs, mine.getId(), personaBriefs())));
         } else {
+            out.putNull("regen");
             // 기본 질문: 지금 쓰는 기본 질문 묶음(면접 방이 읽는 질문과 같은 ID)
             qs = mySet != null && mySet.current != null ? questions.questions(mySet.current.getId()) : Json.array();
             if (qs.size() == 0) {
                 note = mySet == null ? "맞는 면접 종류가 없어 질문을 만들지 않았습니다."
                         : mySet.inFlight() ? "질문을 만드는 중입니다." : mySet.reason;
+            }
+            if (mySet != null && mySet.current != null) {
+                // 기본 질문에는 내가 다시 만든 것이 없다(관리자가 고른 질문만 다시 만든 표시도 여기서는 뺀다)
+                questions.markMine(qs, mySet.current.getId(), personaBriefs());
             }
         }
         // baseText · rewritten: 페르소나의 표현을 덧입히기 전의 문장과 덧입혔는지. 여기서는 Agent 가 만든 문장 그대로라 같은 글 · false 다
@@ -263,8 +293,9 @@ public class ExperiencedMyService {
     }
 
     /**
-     * 그 면접의 질문을 나만 다시 만든다. body: { personaId, reasons[], note }(이유 · 메모는 받기만 하고 두지 않는다).
-     * body 에 questionIds[] 가 있으면 지금 내게 보이는 질문 가운데 그 질문만 다시 만든다(2026-12-06. 지금 적용된 페르소나로. personaId 는 보지 않는다).
+     * 그 면접의 질문을 나만 다시 만든다. body: { questionIds[], personaId }(이유 · 메모는 2026-12-10 에 뺐다. 보내도 보지 않는다).
+     * body 에 questionIds[] 가 있으면 지금 내게 보이는 질문 가운데 고른 것만 요청의 페르소나로(없으면 페르소나 없이) 다시 만든다(2026-12-10 바뀜.
+     * 앞에는 지금 적용된 페르소나로 만들었다). 예상 꼬리 질문은 "질문 id#f순번"으로 고른다. questionIds 가 없으면 모두 다시 만든다(화면은 쓰지 않는다).
      * 쓸 수 없는 페르소나면 400 PERSONA_NOT_AVAILABLE, Agent 가 만들지 못하면 502 REGEN_FAILED(다시 시도하지 않는다. 앞의 질문이 그대로 쓰인다).
      */
     public ObjectNode regenerate(String id, JsonNode body, CurrentUser user) {
@@ -290,9 +321,6 @@ public class ExperiencedMyService {
                 picked.add(v.asText(""));
             }
         }
-        if (!picked.isEmpty()) {
-            return regeneratePicked(data, ctx, row, applicantId, picked, user);
-        }
         Persona persona = null;
         JsonNode pid = body == null ? null : body.get("personaId");
         if (pid != null && !pid.isNull() && !pid.asText("").isEmpty()) {
@@ -301,6 +329,9 @@ public class ExperiencedMyService {
             } catch (ApiException e) {
                 throw ApiException.badRequest("PERSONA_NOT_AVAILABLE", "쓸 수 없는 페르소나입니다.");
             }
+        }
+        if (!picked.isEmpty()) {
+            return regeneratePicked(data, ctx, row, applicantId, picked, persona == null ? null : persona.getId(), user);
         }
         // 예상 꼬리 질문은 실시간 기능을 쓰지 않는 면접 종류에서만 만든다(엔진이 에이전트의 설정대로 한다)
         ExpQuestionSet made = generation.generateForInterviewer(applicantId, row.agent, user.getEmployeeNo(),
@@ -317,10 +348,10 @@ public class ExperiencedMyService {
 
     /**
      * 고른 질문만 다시 만든다(API 명세 12.2. 2026-12-06). 바탕은 지금 내게 보이는 질문이다:
-     * 내 묶음이 있으면 그 묶음, 없으면 기본 질문 묶음. 보이는 질문이 아니면 409 QUESTION_CHANGED.
+     * 내 묶음이 있으면 그 묶음, 없으면 기본 질문 묶음. 보이는 질문 · 꼬리 순번이 아니면 409 QUESTION_CHANGED.
      */
     private ObjectNode regeneratePicked(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, ExpSchedule.Row row, String applicantId, Set<String> picked,
-            CurrentUser user) {
+            String personaId, CurrentUser user) {
         ExpQuestionSet mine = null;
         for (ExpQuestionSet s : mySets(applicantId, row.agent.getId(), user.getEmployeeNo())) {
             if (s.isCurrent()) {
@@ -328,15 +359,8 @@ public class ExperiencedMyService {
             }
         }
         String baseSetId;
-        String personaId = null;
-        // 화면의 질문 id → 바탕 묶음의 질문 id
-        Map<String, String> shown = new HashMap<String, String>();
         if (mine != null) {
             baseSetId = mine.getId();
-            personaId = mine.getPersonaId();
-            for (String qid : questions.topIds(baseSetId)) {
-                shown.put(qid, qid);
-            }
         } else {
             ExpQuestions.QSet def = null;
             for (ExpQuestions.QSet set : ctx.setsOf(data.applicant(applicantId))) {
@@ -348,18 +372,12 @@ public class ExperiencedMyService {
                 throw changed();
             }
             baseSetId = def.current.getId();
-            for (String qid : questions.topIds(baseSetId)) {
-                shown.put(qid, qid);
-            }
         }
-        Set<String> selected = new LinkedHashSet<String>();
-        for (String id : picked) {
-            String to = shown.get(id);
-            if (to == null) {
-                throw changed();
-            }
-            selected.add(to);
+        // 질문은 질문 id, 예상 꼬리 질문은 "질문 id#f순번". 고른 것마다 요청의 페르소나로 만든다(2026-12-10)
+        if (!questions.validPicks(baseSetId, picked)) {
+            throw changed();
         }
+        Set<String> selected = new LinkedHashSet<String>(picked);
         ExpQuestionSet made = generation.generateForInterviewer(applicantId, row.agent, user.getEmployeeNo(), personaId, baseSetId, selected);
         if (made == null || !made.isDone()) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "REGEN_FAILED", "질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.");

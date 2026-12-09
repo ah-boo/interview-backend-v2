@@ -446,6 +446,7 @@ class NewGradGeneration {
         } finally {
             working.remove(setId);
             selections.remove(setId);
+            followUpResults.remove(setId);
         }
         return setRepository.findById(setId).orElse(null);
     }

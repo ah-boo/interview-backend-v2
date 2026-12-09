@@ -180,8 +180,11 @@ public class NewGradMyService {
         return mine;
     }
 
-    /** 화면의 regen: { personaId, personaName, personaTone, reasons[], note, at, round }. 이유 · 메모는 새 표에 두지 않아 늘 비어 있다. */
-    private ObjectNode regenView(NewGradQuestionSet my, int round) {
+    /**
+     * 화면의 regen: { at, round, mains, follows, personaId, personaName, personaTone, reasons[], note }. 이유 · 메모는 새 표에 두지 않아 늘 비어 있다.
+     * counts: { 다시 만든 질문 수, 따로 다시 만든 예상 꼬리 질문 수 }(2026-12-10). 페르소나 세 칸은 마지막으로 다시 만들 때 고른 것이다(화면은 질문마다의 것을 쓴다).
+     */
+    private ObjectNode regenView(NewGradQuestionSet my, int round, int[] counts) {
         Persona persona = null;
         if (my.getPersonaId() != null) {
             try {
@@ -204,7 +207,30 @@ public class NewGradMyService {
         o.put("note", "");
         o.put("at", my.getGeneratedAt() == null ? null : Times.toOffset(my.getGeneratedAt()).toString());
         o.put("round", round);
+        o.put("mains", counts[0]);
+        o.put("follows", counts[1]);
         return o;
+    }
+
+    /** 질문마다 붙일 페르소나를 찾는 것: 페르소나 ID → { id, name, tone }. 지금 쓰지 않거나 지운 페르소나는 null(요청 하나 안에서는 한 번만 읽는다). */
+    private java.util.function.Function<String, ObjectNode> personaBriefs() {
+        final Map<String, ObjectNode> seen = new HashMap<String, ObjectNode>();
+        return new java.util.function.Function<String, ObjectNode>() {
+            @Override
+            public ObjectNode apply(String id) {
+                if (!seen.containsKey(id)) {
+                    ObjectNode brief = null;
+                    try {
+                        brief = PersonaParts.brief(personaService.requireAvailable(id));
+                    } catch (ApiException e) {
+                        brief = null;
+                    }
+                    seen.put(id, brief);
+                }
+                ObjectNode brief = seen.get(id);
+                return brief == null ? null : brief.deepCopy();
+            }
+        };
     }
 
     /** kindOnly: 그 조의 면접 종류의 질문만 준다(시즌 있는 경로). 아니면 그 유형의 면접 종류 모두(앞 판의 경로). */
@@ -243,13 +269,20 @@ public class NewGradMyService {
                 }
             }
             if (my != null) {
-                o.set("questions", questions.questions(my.getId()));
-                o.set("regen", regenView(my, round));
+                ArrayNode mine = questions.questions(my.getId());
+                // 질문마다: 내가 다시 만든 것인가, 그때 고른 페르소나(2026-12-10)
+                int[] counts = questions.markMine(mine, my.getId(), personaBriefs());
+                o.set("questions", mine);
+                o.set("regen", regenView(my, round, counts));
                 o.put("note", "");
                 continue;
             }
             // 기본 질문: 지금 쓰는 묶음의 것(다시 만드는 동안에도 앞의 질문이 보인다)
             ArrayNode qs = set.current == null ? Json.array() : questions.questions(set.current.getId());
+            if (set.current != null) {
+                // 기본 질문에는 내가 다시 만든 것이 없다(관리자가 고른 질문만 다시 만든 표시도 여기서는 뺀다)
+                questions.markMine(qs, set.current.getId(), personaBriefs());
+            }
             o.set("questions", qs);
             o.putNull("regen");
             // 질문이 없을 때의 까닭(만들기 전 · 실패 · 만드는 중)
@@ -259,9 +292,10 @@ public class NewGradMyService {
     }
 
     /**
-     * 그 지원자의 질문을 나만 다시 만든다. body: { interviewType, personaId, reasons[], note }(이유 · 메모는 받기만 하고 두지 않는다).
-     * body 에 questionIds[] 가 있으면 지금 내게 보이는 질문 가운데 그 질문만 다시 만든다(지금 적용된 페르소나로. personaId 는 보지 않는다).
-     * 보이는 질문의 id 가 아닌 것이 있으면 409 QUESTION_CHANGED(예상 꼬리 질문만 고르는 것은 아직 받지 않는다).
+     * 그 지원자의 질문을 나만 다시 만든다. body: { interviewType, questionIds[], personaId }(이유 · 메모는 2026-12-10 에 뺐다. 보내도 보지 않는다).
+     * body 에 questionIds[] 가 있으면 지금 내게 보이는 질문 가운데 고른 것만 요청의 페르소나로(없으면 페르소나 없이) 다시 만든다(2026-12-10 바뀜.
+     * 앞에는 지금 적용된 페르소나로 만들었다). 예상 꼬리 질문은 "질문 id#f순번"으로 고른다. 보이는 질문 · 꼬리 순번이 아닌 것이 있으면 409 QUESTION_CHANGED.
+     * questionIds 가 없으면 모두 다시 만든다(화면은 쓰지 않는다).
      * 면접 종류를 고르지 않았거나 그 조의 면접 종류가 아니면 400 INTERVIEW_TYPE_INVALID, 만들 수 없는 면접 종류(꺼짐 · 맞는 면접 유형 없음 · 지원자 정보 없음)면 409 REGEN_NO_AGENT,
      * 쓸 수 없는 페르소나면 400 PERSONA_NOT_AVAILABLE, Agent 가 만들지 못하면 502 REGEN_FAILED(다시 시도하지 않는다. 앞의 질문이 그대로 쓰인다).
      */
@@ -289,17 +323,17 @@ public class NewGradMyService {
                 picked.add(id.asText(""));
             }
         }
-        if (!picked.isEmpty()) {
-            return regeneratePicked(season, data, set, type, code, applicantNo, shownBefore, picked, user);
-        }
         Persona persona = null;
         JsonNode pid = body == null ? null : body.get("personaId");
-        if (pid != null && !pid.isNull()) {
+        if (pid != null && !pid.isNull() && !pid.asText("").isEmpty()) {
             try {
                 persona = personaService.requireAvailable(pid.asText());
             } catch (ApiException e) {
                 throw ApiException.badRequest("PERSONA_NOT_AVAILABLE", "쓸 수 없는 페르소나입니다.");
             }
+        }
+        if (!picked.isEmpty()) {
+            return regeneratePicked(season, data, set, type, code, applicantNo, shownBefore, picked, persona == null ? null : persona.getId(), user);
         }
         // 조 면접 화면에는 실시간 꼬리 질문 추천이 없으므로 예상 꼬리 질문을 늘 함께 만든다(엔진이 에이전트의 설정대로 만든다)
         NewGradQuestionSet made = generation.generateForInterviewer(data.recruitmentId(), applicantNo, set.agent, user.getEmployeeNo(),
@@ -314,16 +348,16 @@ public class NewGradMyService {
                 applicantNo, user);
     }
 
-    /** 고른 질문만 다시 만든다. 그대로 둔 질문에 한 내 물었음 표시는 새 줄로 옮기고, 다시 만든 질문의 표시는 지운다. */
+    /**
+     * 고른 질문 · 예상 꼬리 질문("질문 id#f순번")만 고른 페르소나로(personaId. 없으면 페르소나 없이) 다시 만든다.
+     * 그대로 둔 질문에 한 내 물었음 표시는 새 줄로 옮기고, 다시 만든 질문의 표시는 지운다.
+     */
     private ObjectNode regeneratePicked(NewGradRecruitment season, NewGradStore.Snapshot data, NewGradQuestions.QSet set, String type, String code,
-            String applicantNo, String shownBefore, Set<String> picked, CurrentUser user) {
-        Map<String, List<String>> shown = shownQuestions(shownBefore);
-        if (!shown.keySet().containsAll(picked)) {
+            String applicantNo, String shownBefore, Set<String> picked, String personaId, CurrentUser user) {
+        if (shownBefore == null || !questions.validPicks(shownBefore, picked)) {
             throw ApiException.conflict("QUESTION_CHANGED", "질문이 바뀌었습니다. 화면을 새로 읽어 주세요.");
         }
-        // 페르소나는 지금 내 질문에 적용된 것 그대로(기본 질문에서 처음 고르면 페르소나 없이)
-        NewGradQuestionSet base = setRepository.findById(shownBefore).orElse(null);
-        String personaId = base == null || base.isDefaultSet() ? null : base.getPersonaId();
+        Map<String, List<String>> shown = shownQuestions(shownBefore);
         NewGradQuestionSet made = generation.generateForInterviewer(data.recruitmentId(), applicantNo, set.agent, user.getEmployeeNo(), personaId,
                 shownBefore, picked);
         if (made == null || !made.isDone()) {

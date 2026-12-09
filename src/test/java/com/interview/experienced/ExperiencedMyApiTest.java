@@ -174,13 +174,46 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         assertThat(qs.get(0).get("regenerated").asBoolean()).isFalse();
         assertThat(qs.get(1).get("regenerated").asBoolean()).isTrue();
         assertThat(qs.get(1).get("id").asText()).matches("EQI[0-9]{16}");
-        // 내 묶음에서 다시 고른다: 앞에 새로 만든 질문은 이제 옮겨 적은 줄이다
-        JsonNode again = api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"" + qs.get(2).get("id").asText() + "\"]}")
-                .expect(200).json;
+        assertThat(qs.get(1).get("persona").isNull()).as("페르소나 없이 만들었다").isTrue();
+        assertThat(qs.get(0).get("persona").isNull()).isTrue();
+        assertThat(mine.get("regen").get("mains").asInt()).isEqualTo(1);
+        assertThat(mine.get("regen").get("follows").asInt()).isZero();
+        // 내 묶음에서 다시 고른다, 이번에는 페르소나를 골라서(2026-12-10): 고른 질문에만 그 페르소나가 붙고, 앞에 다시 만든 질문의 표시는 남는다
+        JsonNode persona = null;
+        for (JsonNode p : apiGet(first, "/api/v1/personas").expect(200).json.get("items")) {
+            if (p.get("enabled").asBoolean()) {
+                persona = p;
+            }
+        }
+        assertThat(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"" + qs.get(2).get("id").asText()
+                + "\"],\"personaId\":\"PSN0000000000000000\"}").expect(400).json.get("code").asText()).isEqualTo("PERSONA_NOT_AVAILABLE");
+        JsonNode again = api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"" + qs.get(2).get("id").asText()
+                + "\"],\"personaId\":" + persona.get("id") + "}").expect(200).json;
         assertThat(again.get("regen").get("round").asInt()).isEqualTo(round + 1);
         assertThat(again.get("questions").get(1).get("text").asText()).isEqualTo(qs.get(1).get("text").asText());
-        assertThat(again.get("questions").get(1).get("regenerated").asBoolean()).isFalse();
+        assertThat(again.get("questions").get(1).get("regenerated").asBoolean()).isTrue();
+        assertThat(again.get("questions").get(1).get("persona").isNull()).isTrue();
         assertThat(again.get("questions").get(2).get("regenerated").asBoolean()).isTrue();
+        assertThat(again.get("questions").get(2).get("text").asText()).startsWith("[" + persona.get("name").asText() + "]");
+        assertThat(again.get("questions").get(2).get("persona").get("id").asText()).isEqualTo(persona.get("id").asText());
+        assertThat(again.get("questions").get(0).get("regenerated").asBoolean()).isFalse();
+        assertThat(again.get("regen").get("mains").asInt()).isEqualTo(2);
+        // 예상 꼬리 질문만 고른다(이 면접 종류가 예상 꼬리 질문을 만들 때만): 그 꼬리 질문만 바뀌고 그 페르소나가 붙는다
+        JsonNode q0 = again.get("questions").get(0);
+        assertThat(api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"" + q0.get("id").asText() + "#f99\"]}")
+                .expect(409).json.get("code").asText()).isEqualTo("QUESTION_CHANGED");
+        if (q0.get("followUps").size() > 0) {
+            JsonNode follow = api(HttpMethod.POST, first, url + "/questions/regenerate", "{\"questionIds\":[\"" + q0.get("id").asText()
+                    + "#f0\"],\"personaId\":" + persona.get("id") + "}").expect(200).json;
+            JsonNode fq = follow.get("questions").get(0);
+            assertThat(fq.get("text").asText()).isEqualTo(q0.get("text").asText());
+            assertThat(fq.get("regenerated").asBoolean()).isFalse();
+            assertThat(fq.get("followUps").get(0).asText()).isNotEqualTo(q0.get("followUps").get(0).asText());
+            assertThat(fq.get("followRegenerated").get(0).asBoolean()).isTrue();
+            assertThat(fq.get("followPersonas").get(0).get("id").asText()).isEqualTo(persona.get("id").asText());
+            assertThat(follow.get("regen").get("follows").asInt()).isEqualTo(1);
+            assertThat(follow.get("regen").get("mains").asInt()).isEqualTo(2);
+        }
         api(HttpMethod.POST, first, url + "/questions/reset", null).expect(200);
 
         // 관리자: 기본 질문에서 고른다. 면접의 질문으로도 옮겨 적는다.

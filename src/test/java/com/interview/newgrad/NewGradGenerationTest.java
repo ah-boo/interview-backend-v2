@@ -43,6 +43,8 @@ class NewGradGenerationTest extends ApiTestSupport {
     private NewGradRecruitmentRepository seasonRepository;
     @Autowired
     private FakeAgentClient fakeAgent;
+    @Autowired
+    private NewGradQuestionSetRepository setRepository;
     private Map<String, List<ObjectNode>> rowsBefore;
 
     @BeforeEach
@@ -141,6 +143,44 @@ class NewGradGenerationTest extends ApiTestSupport {
         assertThat(job(failed).get("check").asBoolean()).isTrue();
         assertThat(failed.get("questionState").asText()).isEqualTo("CHECK");
         assertThat(applicantService.pendingCount()).as("실패한 것은 저녁 자동 생성이 다시 만들지 않는다").isZero();
+
+        // 고른 질문만 다시 만드는 동안(partialRunning)에는 면접 종류 없이 다시 만들기가 그 면접 종류를 접수하지 않는다(2026-12-10. 점검 H1)
+        fakeAgent.failBriefingsOf(null);
+        java.util.concurrent.CountDownLatch hold = new java.util.concurrent.CountDownLatch(1);
+        fakeAgent.holdBriefingsOf("실패검증직군", hold);
+        try {
+            String pick = job(failed).get("questions").get(0).get("id").asText();
+            JsonNode accepted = api(HttpMethod.POST, admin, url + "/questions/regenerate",
+                    "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + pick + "\"]}").expect(200).json;
+            assertThat(job(accepted).get("partialRunning").asBoolean()).isTrue();
+            // 지금 쓰는 묶음이 개수 부족(SHORT)이면 확인 필요로 보인다(점검 때 DB 를 바꿔 재현한 것과 같게)
+            for (NewGradQuestionSet set : setRepository.findAll()) {
+                if ("GE-0001".equals(set.getApplicantNumber()) && set.isCurrent() && !set.isDeleted()) {
+                    set.setGenerationResult(NewGradQuestionSet.SHORT);
+                    setRepository.save(set);
+                }
+            }
+            ApiTestSupport.Result whole = api(HttpMethod.POST, admin, url + "/questions/regenerate", "{}");
+            if (whole.status == 200) {
+                assertThat(job(whole.json).get("partialRunning").asBoolean()).as("JOB 은 접수하지 않는다").isTrue();
+                assertThat(job(whole.json).get("status").asText()).isNotEqualTo("RUNNING");
+            } else {
+                assertThat(whole.status).isEqualTo(409);
+                assertThat(whole.json.get("code").asText()).isEqualTo("QUESTION_NOTHING");
+            }
+        } finally {
+            hold.countDown();
+            fakeAgent.holdBriefingsOf(null, null);
+        }
+        await("고른 질문 다시 만들기 끝", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return !job(apiGet(admin, url).json).get("partialRunning").asBoolean();
+            }
+        });
+        JsonNode picked = apiGet(admin, url).expect(200).json;
+        assertThat(job(picked).get("status").asText()).isIn("OK", "SHORT");
+        assertThat(job(picked).get("questions").get(0).get("regenerated").asBoolean()).as("통째 묶음에 덮이지 않았다").isTrue();
     }
 
     @Test

@@ -955,6 +955,9 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         final List<String> sets = new ArrayList<String>();
         tx.execute(status -> {
             LocalDateTime staleBefore = now.minusMinutes(props.getGeneration().getStaleMinutes());
+            // 고른 질문만 다시 만들기는 더 일찍 멈춘 것으로 본다(2026-12-10): 두 기준 가운데 늦은 때로 읽고 줄마다 가린다
+            LocalDateTime selectedStaleBefore = now.minusMinutes(props.getGeneration().getSelectedStaleMinutes());
+            LocalDateTime setsBefore = selectedStaleBefore.isAfter(staleBefore) ? selectedStaleBefore : staleBefore;
             for (NewGradPreInterviewReport r : reportRepository
                     .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(NewGradPreInterviewReport.RUNNING, staleBefore)) {
                 if (!working.contains(r.getId())) {
@@ -962,7 +965,11 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
                 }
             }
             for (NewGradQuestionSet s : setRepository.findByGenerationResultAndLastAttemptedAtLessThanAndDeletedFalse(NewGradQuestionSet.RUNNING,
-                    staleBefore)) {
+                    setsBefore)) {
+                boolean selected = NewGradQuestionSet.SCOPE_SELECTED.equals(s.getRegenerationScope());
+                if (!s.getLastAttemptedAt().isBefore(selected ? selectedStaleBefore : staleBefore)) {
+                    continue;
+                }
                 // 사전 리포트를 기다리는 묶음은 멈춘 것이 아니다
                 if (!working.contains(s.getId()) && !reportInFlight(s)) {
                     // 고른 질문만 다시 만들기는 고른 질문 ID 가 메모리에만 있어 다시 시도하지 않는다

@@ -524,7 +524,8 @@ public class NewGradApplicantService {
         } else {
             int submitted = 0;
             for (NewGradQuestions.QSet set : sets) {
-                if (set.needsCheck() && set.generatable()) {
+                // 고른 질문만 다시 만드는 중(partialRunning)인 것은 빼다: 상태가 지금 쓰는 묶음의 것이라 확인 필요로 보인다(2026-12-10. 경력과 같게)
+                if (set.needsCheck() && set.generatable() && !set.inFlight()) {
                     questions.submit(ctx, set, who, NewGradQuestionSet.CAUSE_MANUAL);
                     submitted++;
                 }
@@ -625,7 +626,8 @@ public class NewGradApplicantService {
         for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
             int n = 0;
             for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
-                if (set.needsCheck() && set.generatable()) {
+                // 고른 질문만 다시 만드는 중(partialRunning)인 것은 빼다: 상태가 지금 쓰는 묶음의 것이라 확인 필요로 보인다(2026-12-10. 경력과 같게)
+                if (set.needsCheck() && set.generatable() && !set.inFlight()) {
                     n++;
                 }
             }
@@ -729,7 +731,7 @@ public class NewGradApplicantService {
         NewGradQuestions.QSet best = null;
         for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
             for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
-                if (!set.needsCheck() || !set.generatable()) {
+                if (!set.needsCheck() || !set.generatable() || set.inFlight()) {
                     continue;
                 }
                 if (set.latest != null && !set.latest.getCreatedAt().isBefore(requestedAt)) {

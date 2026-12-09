@@ -189,6 +189,8 @@ app:
       max-attempts: 3
       retry-seconds: 300
       stale-minutes: 30
+      # 고른 질문만 다시 만들기가 멈춘 것으로 보는 분(서버가 다시 뜨면 이어 만들 수 없다. Agent 제한 시간 두 번보다 길게)
+      selected-stale-minutes: 12
       poll-millis: 30000
     # 조에 넣을 면접위원 · 지원자 찾기의 결과 수
     search-limit: 8
@@ -257,6 +259,7 @@ app:
       max-attempts: 3
       retry-seconds: 300
       stale-minutes: 30
+      selected-stale-minutes: 12
       poll-millis: 30000
     # 면접 뒤의 AI 리포트(experienced/ExpReportWork): 다시 시도 횟수 · 간격(초), 하는 중인 채 멈춘 것으로 보는 시간(분), 가져갈 줄을 찾는 주기(ms)
     report:

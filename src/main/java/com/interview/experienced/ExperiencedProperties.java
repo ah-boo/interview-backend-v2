@@ -136,6 +136,11 @@ public class ExperiencedProperties {
         private int retrySeconds = 300;
         /** 만드는 중인 채 이 시간(분)을 넘긴 줄은 서버가 멈춘 것으로 보고 오류로 친다. */
         private int staleMinutes = 30;
+        /**
+         * 고른 질문만 다시 만들기(범위 SELECTED)가 만드는 중인 채 이 분을 넘기면 멈춘 것으로 본다(2026-12-10). 고른 질문 ID 가 메모리에만 있어
+         * 서버가 다시 뜨면 이어서 만들 수 없으므로 30분을 기다리지 않는다. Agent 호출 두 번(질문 · 예상 꼬리질문)의 제한 시간보다 길게 둔다.
+         */
+        private int selectedStaleMinutes = 12;
         /** 다시 시도할 줄 · 멈춘 줄을 보는 주기(ms). */
         private long pollMillis = 30000;
     }

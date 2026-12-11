@@ -64,7 +64,7 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
 
 지킬 것(`AGENTS.md` 2.1절 요약):
 
-- `#{}` 만. `${}` 금지. 정렬은 `<choose>` 로 칸을 하나씩 적고, 화면 값은 Java enum 으로 걸러 `c.sort` 에 넣는다.
+- `#{}` 만. `${}` 금지(표 이름 앞의 `${tablePrefix}` 만 예외다. 설정에서 오는 값이다). 정렬은 `<choose>` 로 칸을 하나씩 적고, 화면 값은 Java enum 으로 걸러 `c.sort` 에 넣는다.
 - `JOIN … ON` 만(`(+)` 금지). 페이지는 `OFFSET … ROWS FETCH NEXT … ROWS ONLY`.
 - `SYSDATE`, `CONNECT BY`, `PIVOT`, 힌트를 쓰지 않는다. 지금 시각은 `#{now}` 로 받는다(`Times.now()`).
 - `NVL` · `DECODE` 대신 `COALESCE` · `CASE`.

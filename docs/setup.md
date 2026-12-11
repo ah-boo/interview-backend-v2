@@ -101,12 +101,12 @@ java -jar build/libs/interview-backend-0.1.0.jar
 | `app.briefing.night.poll-millis` · `failure-pause-minutes` | `15000` · `10` | 앞의 것이 끝났는지 보는 간격, 실패한 뒤 쉬는 시간 |
 | `app.new-grad.regen-plan.enabled` · `poll-millis` | `true` · `5000` | 신입의 "모두 다시 만들기"를 차례로 접수하는 일(지금 바로 · 시각을 정해) |
 | `app.experienced.generate-on-sync` | `true` | 경력의 사전 리포트 · 기본 질문을 스스로 만든다(첨부파일이 모두 끝나면 사전 리포트, 일정이 맞춰진 면접 종류의 질문, 다시 추출이 끝나면 둘 다 다시). `false` 면 화면의 "다시 만들기"로만 만든다 |
-| `app.experienced.generation.max-attempts` · `retry-seconds` · `stale-minutes` · `poll-millis` | `3` · `300` · `30` · `30000` | 경력 사전 리포트 · 질문 만들기의 다시 시도(시도 횟수, 다시 시도까지 기다리는 시간, 멈춘 줄로 보는 시간, 확인 주기). 신입의 `app.new-grad.generation.*` 과 같은 뜻이다 |
+| `app.experienced.generation.max-attempts` · `retry-seconds` · `stale-minutes` · `selected-stale-minutes` · `poll-millis` | `3` · `300` · `30` · `12` · `30000` | 경력 사전 리포트 · 질문 만들기의 다시 시도(시도 횟수, 다시 시도까지 기다리는 시간, 멈춘 줄로 보는 시간, 고른 질문만 다시 만들기를 실패로 두는 시간, 확인 주기). 신입의 `app.new-grad.generation.*` 과 같은 뜻이다 |
 | `app.experienced.report.max-attempts` · `retry-seconds` · `stale-minutes` · `poll-millis` | `3` · `300` · `30` · `30000` | 경력 면접 뒤 AI 리포트의 다시 시도(`experienced.ExpReportWork`). 뜻은 위와 같다 |
 | `app.mail.mode` · `max-attempts` · `retry-delay-seconds` · `poll-millis` | `off` · `3` · `300` · `30000` | 경력 AI 리포트 메일([mail.md](mail.md)) |
 | `app.new-grad.generate-on-upload` | `false` | 신입은 올릴 때 만들지 않는다(저녁 자동 생성이 만든다) |
 
 - 저녁 자동 생성과 예약의 상태는 시스템 관리 > 시스템 상태에서 본다(`GET /api/v1/admin/night-batch`).
 - "모두 다시 만들기" 예약은 채용 시즌 줄(`new_grad_recruitment` 의 예약 칸 셋)에 둔다(2026-12-05. 앞의 표 `IV_NG_REGEN_PLAN` 은 없앴다).
-- 신입의 사전 리포트 · 질문 만들기는 오류가 나면 다시 시도한다: `app.new-grad.generation.max-attempts`(3) · `retry-seconds`(300) · `stale-minutes`(30) · `poll-millis`(30000). 값은 임시다.
+- 신입의 사전 리포트 · 질문 만들기는 오류가 나면 다시 시도한다: `app.new-grad.generation.max-attempts`(3) · `retry-seconds`(300) · `stale-minutes`(30) · `poll-millis`(30000). 고른 질문만 다시 만들기는 다시 시도하지 않고 `selected-stale-minutes`(12)가 지나면 실패로 둔다. 값은 임시다.
 - 서버가 두 대면 저녁 자동 생성과 예약을 두 대가 각각 본다. 동시 수는 DB 를 보고 세지만 같은 순간에 보면 그 수를 넘겨 접수할 수 있다.

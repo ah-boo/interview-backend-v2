@@ -23,7 +23,7 @@ import lombok.Setter;
 
 
 /**
- * 경력 면접 한 건의 AI 리포트. 새 DB 구상의 표 `experienced_interview_report`(`docs/db-v2/20261204/experienced-db.md` 3.25절. 2026-12-05).
+ * 경력 면접 한 건의 AI 리포트. 새 DB 구상의 표 `experienced_interview_report`(`docs/db-v2/20261204/experienced-db.md` 3.24절. 2026-12-05).
  * 면접 방이 끝나면 넣는다(만들지 않는 면접은 SKIPPED 와 까닭). 면접마다 한 줄이고 다시 만들어져도 같은 줄을 고친다.
  * 리포트는 {@link ExpReportWork} 가 이 줄의 상태를 보며 만든다(다시 시도 포함).
  * 관리자 > 경력 > 면접 평가와 면접위원 화면이 이 표를 읽는다.

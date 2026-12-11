@@ -21,7 +21,7 @@ import lombok.Setter;
 
 
 /**
- * 경력 면접 한 건(면접ID)의 방 하나. 새 DB 구상의 표 `experienced_interview_session`(`docs/db-v2/20261204/experienced-db.md` 3.18절. 2026-12-05).
+ * 경력 면접 한 건(면접ID)의 방 하나. 새 DB 구상의 표 `experienced_interview_session`(`docs/db-v2/20261204/experienced-db.md` 3.17절. 2026-12-05).
  * 방 id(`ERM…`)를 화면 · Agent 가 그대로 쓴다(API 명세 17장. {@link ExpRoomService}). 면접 하나에 방 하나다(코드가 지킨다).
  */
 @Entity

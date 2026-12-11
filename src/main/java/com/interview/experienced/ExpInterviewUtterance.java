@@ -20,7 +20,7 @@ import lombok.Setter;
 
 
 /**
- * 면접 방에서 받아 적은 말 한 토막. 새 DB 구상의 표 `experienced_interview_utterance`(`docs/db-v2/20261204/experienced-db.md` 3.19절. 2026-12-05).
+ * 면접 방에서 받아 적은 말 한 토막. 새 DB 구상의 표 `experienced_interview_utterance`(`docs/db-v2/20261204/experienced-db.md` 3.18절. 2026-12-05).
  * 보관 기간을 두지 않고 남긴다. Agent 가 보내는 받아 적은 말(LIVE)과 다시 받아 적은 말(POST)을 `ExpRoomCallbacks` 가 바로 쓴다.
  * 방 안의 순번은 겹치지 않는다. 다시 받아 적은 말(POST)은 받을 때마다 앞의 줄을 실제로 지우고 새로 넣는다(순번이 다시 매겨진다).
  */

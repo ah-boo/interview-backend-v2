@@ -21,7 +21,7 @@
 | 1 | `new_grad_pre_interview_report` | 사전 리포트 | 지원자 한 명의 사전 리포트를 한 번 만든 것 | `pre_interview_report_id`(`NGP` + 날짜 + 순번) |
 | 2 | `new_grad_question_set` | 질문 묶음 | 지원자 한 명 × 면접 종류 하나의 질문을 한 번 만든 것(기본 묶음 · 면접위원 묶음) | `question_set_id`(`NGQ` + 날짜 + 순번) |
 | 3 | `new_grad_question` | 면접 질문 | 묶음 안의 질문 하나(준비된 질문 · 예상 꼬리 질문) | `question_id`(`NGI` + 날짜 + 순번) |
-| 5 | `new_grad_question_asked_mark` | 물었음 표시 | 조면접에서 면접위원 한 명이 질문 하나를 물었다고 표시한 것(2026-12-05 사용자 결정) | (`question_id`, `employee_number`) |
+| 4 | `new_grad_question_asked_mark` | 물었음 표시 | 조면접에서 면접위원 한 명이 질문 하나를 물었다고 표시한 것(2026-12-05 사용자 결정) | (`question_id`, `employee_number`) |
 
 ```mermaid
 erDiagram
@@ -34,6 +34,8 @@ erDiagram
     new_grad_question_set |o--o{ new_grad_question_set : "base_question_set_id"
     new_grad_question_set ||--o{ new_grad_question : "question_set_id"
     new_grad_question |o--o{ new_grad_question : "parent_question_id"
+    new_grad_question_set ||--o{ new_grad_question : "generated_question_set_id"
+    persona |o--o{ new_grad_question : "persona_id"
     new_grad_question ||--o{ new_grad_question_asked_mark : "question_id"
 
     new_grad_pre_interview_report {
@@ -66,6 +68,8 @@ erDiagram
         VARCHAR2 question_set_id FK
         VARCHAR2 parent_question_id FK "예상 꼬리 질문의 위 질문"
         VARCHAR2 copied_from_question_id FK
+        VARCHAR2 persona_id FK "만들 때 쓴 페르소나"
+        VARCHAR2 generated_question_set_id FK "AI가 만든 묶음"
         NUMBER sequence_number
         VARCHAR2 question_text
         VARCHAR2 is_fallback
@@ -115,9 +119,24 @@ erDiagram
 5. 등록아이디가 비지 않는다. `../20261201/` 은 저녁 자동 생성의 등록자를 NULL로 두었으나, 새 구상의 공통 규칙대로 `SYSTEM` 을 넣는다.
 6. **처음 질문으로(결정, 2026-12-05 사용자 "권장대로")**: 면접위원이 다시 만든 질문을 버리고 기본 질문으로 돌아가면, 그 면접위원의 지금 쓰는 묶음을 `is_current` = `N` 으로 바꾼다(지우지 않고 지난 줄로 남긴다). 그 뒤 화면은 지금 쓰는 기본 묶음을 보인다. 면접 방을 시작했거나 질문이 잠긴 뒤에는 할 수 없다.
 7. **물었음 표시와 묶음(결정, 2026-12-05)**: 표시는 질문 줄(`question_id`)에 붙는다.
-   - 면접위원이 새 묶음을 만들면(고른 질문만 다시 만들기), 그 면접위원이 바탕 묶음에 한 표시 가운데 그대로 옮겨 적은 질문(`copied_from_question_id`)의 표시만 새 질문 줄로 **옮긴다**(바탕 묶음의 표시는 지운다). 다시 만든 질문의 표시는 지운다. 페르소나를 바꿔 모두 다시 만들면 옮겨 적은 질문이 없으므로 그 지원자의 내 표시가 모두 지워진다.
+   - 면접위원이 새 묶음을 만들면(고른 질문만 다시 만들기), 그 면접위원이 바탕 묶음에 한 표시 가운데 그대로 옮겨 적은 질문(`copied_from_question_id`)의 표시만 새 질문 줄로 **옮긴다**(바탕 묶음의 표시는 지운다). 다시 만든 질문의 표시는 지운다. (면접위원이 모두 다시 만드는 경우는 2026-12-09에 없어졌다. 8번)
    - 처음 질문으로 돌아가면 그 면접위원 묶음의 질문에 한 표시를 지운다(줄을 실제로 지움). 표시는 옮겨 왔으므로 기본 묶음에도 내 표시가 남지 않는다(목업과 같다, 2026-12-05 목업 세션 반영 확인).
    - 예상 꼬리 질문을 표시하면 위 질문도 함께 표시한다. 위 질문의 표시를 풀면 그 예상 꼬리 질문의 표시도 함께 지운다. 서버가 한 트랜잭션에서 한다.
+8. **질문마다 페르소나 (결정, 2026-12-09 사용자 "권장안대로 수정해줘")**: 2026-12-09 목업 변경(사용자 "질문별로 페르소나를 적용 시킬 수 있게 수정할꺼야 / 페르소나 적용하기 버튼은 삭제하고 / 질문 개별 선택 후 다시 만들기 버튼을 하면 페르소나 선택 팝업이 뜨고 선택 후 질문을 재 생성할꺼야 / 그리고 질문별로 적용된 페르소나를 표시해 주도록")에 맞췄다.
+   - 면접위원의 다시 만들기는 늘 고른 질문 · 예상 꼬리 질문만이다(묶음 `regeneration_scope` = `SELECTED`, `CHECK`). 질문 전부를 한 페르소나로 다시 만드는 "페르소나 적용하기"는 없앴다. 전체 선택이면 질문을 모두 고른 것이다.
+   - 요청: `{ interviewType(신입만), questionIds[], personaId }`. `personaId` 가 없거나 NULL이면 페르소나 없이. 한 요청에 페르소나는 하나다. 고른 질문이 없으면 400 `QUESTION_REQUIRED` "다시 만들 질문을 골라 주세요." (`PERSONA_REQUIRED` 는 없앴다.) `PERSONA_NOT_AVAILABLE` · `QUESTION_CHANGED` · `REGEN_NO_AGENT` · `GROUP_CLOSED` · `REGEN_LOCKED` 는 그대로다.
+   - 페르소나는 묶음이 아니라 **질문 줄**에 남는다(3.3 `persona_id`). 새 묶음에서 AI가 만든 줄은 그 요청의 페르소나와 `generated_question_set_id` = 새 묶음을 갖는다. 질문을 다시 만들면 그 예상 꼬리 질문도 함께 새로 나오고, 꼬리 질문 줄에도 같은 페르소나를 적는다. 고르지 않아 옮겨 적은 줄은 바탕 줄의 `persona_id` · `generated_question_set_id` 를 그대로 옮긴다. 그래서 질문 1을 A로 → 질문 2를 B로 → 꼬리 질문 하나를 페르소나 없이 다시 만들어도 앞의 기록이 남는다.
+   - 화면의 배지(목업 `regenerated` · `persona` · `followRegenerated[]` · `followPersonas[]`): 준비된 질문과 예상 꼬리 질문 모두 `generated_question_set_id` 의 묶음이 면접위원 묶음이면 다시 만든 줄이고 배지를 붙인다(페르소나가 있으면 그 이름 · 색, 없으면 "다시 만듦"). 질문을 페르소나로 다시 만들면 함께 새로 나온 꼬리 질문에도 같은 배지가 붙는다(2026-12-09 사용자 "주 질문 꼬리 질문 모두 페르소나가 적용되어야", 목업 시안 ①). 꼬리 질문의 값이 위 질문과 다른지(따로 다시 만들었는지)는 띠의 "꼬리 질문 n개"(`regen.follows`)를 셀 때만 쓴다. 묶음의 `regen { at, round }` 는 지금 쓰는 면접위원 묶음의 등록일과, 바탕 묶음을 거슬러 센 면접위원 묶음의 수로 계산한다(저장하지 않음).
+   - 처음 질문으로(6번)는 전처럼 면접위원 묶음 전체를 지난 줄로 만든다. 그 뒤로는 지금 쓰는 묶음에 그 페르소나가 없으므로 페르소나 지우기 검사(`persona-db.md` 2절 3번)에 걸리지 않는다.
+   - 관리자의 다시 만들기(기본 묶음, 페르소나 없음)는 그대로다. 기본 묶음의 줄은 `persona_id` 가 NULL이다(서버가 지킨다).
+9. **사전 리포트와 질문을 따로 다시 만들기 (결정, 2026-12-09 사용자 "1안으로 만들고" · "없애기")**: 2026-12-09 목업 변경(관리자 지원자 팝업)에 맞췄다. 칸 · 제약은 더하지 않는다.
+   - **사전 리포트만**: 팝업 사전 리포트 카드의 "사전 리포트 다시 만들기"는 사전 리포트 줄만 새로 만든다(까닭 `MANUAL`). 질문 묶음은 새로 만들지 않고, 지금 쓰는 묶음은 앞의 사전 리포트를 가리킨 채로 남는다.
+     - 경로: `POST /new-grad/applicants/{접수번호}/pre-interview-report/regenerate`(경력 `POST /experienced/applicants/{지원자ID}/pre-interview-report/regenerate`). 요청 본문 없음, 답은 지원자 팝업과 같은 모양. 관리자만.
+     - 막는 때(409): `APPLICANT_CLOSED` "면접일이 지난 지원자의 정보는 고칠 수 없습니다." · `BRIEF_LOCKED` "면접일부터는 사전 리포트를 다시 만들 수 없습니다."(면접일이 된 면접 종류가 하나라도 있으면) · `BRIEF_RUNNING` "이미 사전 리포트를 만드는 중입니다."(만드는 중 · 다시 시도 기다림인 사전 리포트 줄이 있으면. 3번의 `GENERATION_RUNNING` 을 이 경로에서는 이 이름으로 쓴다, 목업과 같다).
+   - **질문만**: 팝업에서 면접 종류 하나를 골라 하는 "질문 만들기"(질문이 없을 때) · "질문 다시 만들기"(개수 부족 · 대체 질문일 때) · 정상인 질문을 체크 칸으로 골라 다시 만들기(요청에 `interviewType` 이 있는 것)는 기본 질문 묶음만 새로 만든다. 새 묶음의 `pre_interview_report_id` 는 그때 지금 쓰는 사전 리포트다.
+   - **함께**: 목록 줄의 "다시 만들기"(요청에 `interviewType` 이 없는 것) · 한꺼번에 다시 만들기 · 저녁 자동 생성은 전처럼 사전 리포트를 먼저 만들고 질문을 만든다(2.1의 5번).
+   - 팝업에서 사전 리포트와 질문을 함께 만들던 "전체 다시 만들기"는 없앴다.
+   - "사전 리포트를 다시 만들기 전에 만든 질문"이라는 안내는 저장하지 않고 질문 줄마다 계산한다(2.5).
 
 ### 2.3 지원자 정보를 다시 올릴 때
 
@@ -160,6 +179,15 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
 
 - 가장 최근 줄 = 그 지원자(질문 묶음은 그 면접 종류 · 기본 묶음)의 `created_at` 이 가장 늦은 줄.
 - "만들지 않음"(면접 종류의 사용 여부가 `N`)은 `../20261201/` 3.28처럼 읽을 때 정한다.
+
+**사전 리포트를 다시 만들기 전에 만든 질문(면접 종류마다, 목업 `briefChanged`, 2026-12-09)**: 관리자 팝업의 면접 종류 줄에 "사전 리포트를 다시 만들기 전에 만든 질문입니다" 한 줄을 보일지 정한다. 아래가 모두 맞으면 보인다.
+
+1. 지금 쓰는 사전 리포트가 있고, 그 면접 종류의 지금 쓰는 기본 묶음이 만드는 중이 아니다.
+2. 그 묶음의 질문 줄 가운데 하나라도, 그 줄을 실제로 만든 묶음(`generated_question_set_id`)의 `pre_interview_report_id` 가 지금 쓰는 사전 리포트가 아니고, 그 묶음의 `created_at` 이 지금 쓰는 사전 리포트의 `created_at` 보다 앞이다.
+
+- 질문마다 보므로, 사전 리포트를 다시 만든 뒤 고른 질문만 다시 만들면 고르지 않아 옮겨 적은 줄 때문에 계속 보인다. 질문을 모두 골라 다시 만들면 사라진다.
+- 사전 리포트를 함께 만드는 다시 만들기(2.2의 9번 "함께")는 새 묶음이 새 사전 리포트를 가리키므로 보이지 않는다(관리자가 사전 리포트만 바꾸려고 한 일이 아니다, 목업과 같다).
+- 사전 리포트가 실패해 `pre_interview_report_id` 가 NULL인 묶음도 2번의 "지금 쓰는 사전 리포트가 아니다"에 든다. 그 묶음이 지금 쓰는 사전 리포트보다 뒤에 만들어졌으면 보이지 않는다.
 
 ## 3. 표별 칸
 
@@ -222,7 +250,6 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
 | `applicant_number` | VARCHAR2(20 CHAR) | N |  | 접수번호. 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음, 2.3의 1번) |
 | `creator_kind` | VARCHAR2(20 CHAR) | N |  | 만든 쪽. `DEFAULT`(기본) · `INTERVIEWER`(면접위원) |
 | `interviewer_employee_number` | VARCHAR2(30 CHAR) | Y |  | 면접위원 묶음을 만든 면접위원의 사번(사내 유저 표, 외래 키 없음). 기본 묶음은 NULL |
-| `persona_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 페르소나 → `persona.persona_id`(`persona-db.md`). NULL = 페르소나 없이 |
 | `pre_interview_report_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 사전 리포트 → `new_grad_pre_interview_report.pre_interview_report_id`. 리포트가 실패했으면 NULL |
 | `regeneration_scope` | VARCHAR2(20 CHAR) | N |  | 만든 범위. `ALL`(전체. 처음 · 저녁 자동 생성도) · `SELECTED`(고른 질문만, `../20261201/` 3.26의 6번) |
 | `base_question_set_id` | VARCHAR2(20 CHAR) | Y |  | 고른 질문만 다시 만들 때 바탕 묶음 → `new_grad_question_set.question_set_id`. `ALL` 이면 NULL |
@@ -262,10 +289,12 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
   - `CHECK (is_current IN ('Y', 'N'))`
   - `CHECK (needs_regeneration IN ('Y', 'N'))`
   - `CHECK (needs_regeneration = 'N' OR (creator_kind = 'DEFAULT' AND needs_regeneration_cause IS NOT NULL))`
+  - `CHECK (creator_kind = 'DEFAULT' OR regeneration_scope = 'SELECTED')`
 - ID 매기기: `'NGQ' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(question_sequence.NEXTVAL, 8, '0')`. 시퀀스(`question_sequence`)는 다른 표와 나눠 쓰고, 날짜가 바뀌어도 이어지며, 99,999,999 다음은 1이다(`sequences.md`).
-- 외래 키: `recruitment_id` → `new_grad_recruitment.recruitment_id`, `pre_interview_report_id` → `new_grad_pre_interview_report.pre_interview_report_id`, `base_question_set_id` → `new_grad_question_set.question_set_id`, `persona_id` → `persona.persona_id`, `agent_id` → `agent.agent_id`.
+- 외래 키: `recruitment_id` → `new_grad_recruitment.recruitment_id`, `pre_interview_report_id` → `new_grad_pre_interview_report.pre_interview_report_id`, `base_question_set_id` → `new_grad_question_set.question_set_id`, `agent_id` → `agent.agent_id`.
 - 함수 유니크 인덱스 `current`: 지금 쓰는 묶음은 (시즌, 에이전트, 접수번호, 만든 면접위원)마다 하나(기본 묶음은 사번 자리를 `-` 로 센다. 지운 줄은 세지 않는다).
-- 찾기용 인덱스: (`recruitment_id`, `agent_id`, `applicant_number`) 면접의 묶음 찾기, `agent_id`(에이전트를 지울 때 쓰였는지 보기), (`generation_result`, `next_attempt_at`) 다시 시도할 줄 찾기, 외래 키 칸 `pre_interview_report_id` · `base_question_set_id` · `persona_id`.
+- 찾기용 인덱스: (`recruitment_id`, `agent_id`, `applicant_number`) 면접의 묶음 찾기, `agent_id`(에이전트를 지울 때 쓰였는지 보기), (`generation_result`, `next_attempt_at`) 다시 시도할 줄 찾기, 외래 키 칸 `pre_interview_report_id` · `base_question_set_id`.
+- 면접위원 묶음은 늘 고른 질문만(`SELECTED`)이다(`CHECK`). 2026-12-09 전에는 묶음에 `persona_id` 를 두고 "페르소나 적용하기"로 전체를 다시 만들었으나 없앴다. 페르소나는 질문 줄(3.3)에 둔다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘").
 - 지원자 일정과는 (시즌, `agent.interview_kind_code`, 접수번호) 글자로 잇는다(외래 키 없음). 신입에 새로 더한 면접 종류는 일정이 없다.
 - 잠기는 때 · 만든 결과를 가르는 기준 · 고른 질문만 다시 만들기는 `../20261201/` 3.26 · 3.28 그대로다.
 
@@ -282,6 +311,8 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
 | `question_type_name` | VARCHAR2(100 CHAR) | Y |  | 만든 때의 질문 유형 이름. 질문 유형을 고치거나 지워도 남는다 |
 | `question_type_priority` | NUMBER(10) | Y |  | 만든 때의 질문 유형 우선순위(화면의 "우선순위 n"). 예상 꼬리 질문이거나 질문 유형 없이 만들었으면 NULL |
 | `copied_from_question_id` | VARCHAR2(20 CHAR) | Y |  | 고른 질문만 다시 만들 때 바탕 묶음에서 그대로 옮겨 적은 줄이면 그 줄 → `new_grad_question.question_id`. NULL = 이 묶음에서 AI가 만든 줄 |
+| `persona_id` | VARCHAR2(20 CHAR) | Y |  | 이 줄을 만들 때 쓴 페르소나 → `persona.persona_id`. NULL = 페르소나 없이(기본 묶음의 줄, 페르소나 없이 다시 만든 줄). 옮겨 적은 줄은 바탕 줄의 값을 그대로 옮긴다. 질문과 함께 새로 나온 예상 꼬리 질문에도 같은 페르소나를 적는다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘") |
+| `generated_question_set_id` | VARCHAR2(20 CHAR) | N |  | 이 줄을 AI가 실제로 만든 묶음 → `new_grad_question_set.question_set_id`. 이 묶음에서 만든 줄은 자기 묶음, 옮겨 적은 줄은 바탕 줄의 값을 그대로 옮긴다. 그 묶음이 면접위원 묶음이면 "다시 만든 줄"이고, 예상 꼬리 질문의 값이 위 질문과 다르면 꼬리 질문만 따로 다시 만든 것이다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘") |
 | `sequence_number` | NUMBER(3) | N |  | 순서. 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 |
 | `question_text` | VARCHAR2(1000 CHAR) | N |  | 질문 글 |
 | `referenced_information` | VARCHAR2(500 CHAR) | Y |  | 참고한 지원자 정보. AI가 본 정보의 이름을 쉼표로 잇는다(예: 학력, 대내외활동) |
@@ -299,15 +330,18 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
   - `CHECK (is_fallback IN ('Y', 'N'))`
   - `CHECK (sequence_number >= 1)`
   - `CHECK (parent_question_id IS NULL OR parent_question_id <> question_id)`
+  - `CHECK ((copied_from_question_id IS NULL AND generated_question_set_id = question_set_id) OR (copied_from_question_id IS NOT NULL AND generated_question_set_id <> question_set_id))`
 - ID 매기기: `'NGI' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(question_sequence.NEXTVAL, 8, '0')`. 시퀀스(`question_sequence`)는 다른 표와 나눠 쓰고, 날짜가 바뀌어도 이어지며, 99,999,999 다음은 1이다(`sequences.md`).
-- 외래 키: `question_set_id` → `new_grad_question_set.question_set_id`, `parent_question_id` → `new_grad_question.question_id`, `copied_from_question_id` → `new_grad_question.question_id`, `question_type_id` → `question_type.question_type_id`.
+- 외래 키: `question_set_id` → `new_grad_question_set.question_set_id`, `parent_question_id` → `new_grad_question.question_id`, `copied_from_question_id` → `new_grad_question.question_id`, `question_type_id` → `question_type.question_type_id`, `persona_id` → `persona.persona_id`, `generated_question_set_id` → `new_grad_question_set.question_set_id`.
 - 함수 유니크 인덱스 `order`: (`question_set_id`, `NVL(parent_question_id, '-')`, `sequence_number`). 같은 묶음 · 같은 위 질문 안에서 순서가 겹치지 않는다. 묶음으로 찾을 때도 이 인덱스가 쓰여 `question_set_id` 인덱스를 따로 두지 않는다.
-- 찾기용 인덱스: `parent_question_id`(꼬리 질문), `copied_from_question_id`, `question_type_id`(외래 키 칸).
+- 찾기용 인덱스: `parent_question_id`(꼬리 질문), `copied_from_question_id`, `question_type_id`, `persona_id`(페르소나를 지울 때 쓰는지 보기), `generated_question_set_id`(외래 키 칸).
+- `CHECK`: 이 묶음에서 만든 줄(`copied_from_question_id` NULL)은 `generated_question_set_id` 가 자기 묶음이고, 옮겨 적은 줄은 다른 묶음이다.
+- **질문마다 페르소나 (결정, 2026-12-09 사용자 "권장안대로 수정해줘")**: 면접위원의 다시 만들기는 늘 고른 질문 · 예상 꼬리 질문만이고(`SELECTED`), 한 요청에 페르소나는 하나다(없으면 페르소나 없이). 페르소나는 묶음이 아니라 질문 줄의 `persona_id` 에 남고, 옮겨 적을 때 `persona_id` · `generated_question_set_id` 를 그대로 옮기므로 여러 번 다시 만들어도 앞에서 다시 만든 줄의 페르소나가 남는다. 화면의 배지: 준비된 질문과 예상 꼬리 질문 모두 `generated_question_set_id` 의 묶음이 면접위원 묶음이면 배지를 붙인다(페르소나가 있으면 그 이름 · 색, 없으면 "다시 만듦"). 질문을 페르소나로 다시 만들면 함께 새로 나온 꼬리 질문에도 같은 배지가 붙는다(2026-12-09 사용자 "주 질문 꼬리 질문 모두 페르소나가 적용되어야", 목업 시안 ①). 꼬리 질문의 값이 위 질문과 다른지(따로 다시 만들었는지)는 띠의 "꼬리 질문 n개"(`regen.follows`)를 셀 때만 쓴다. 기본 묶음의 줄은 페르소나가 NULL이다(서버가 지킨다).
 - 옮겨 적은 꼬리 질문의 `parent_question_id` 는 새 묶음의 위 질문을 가리킨다(바탕 묶음의 줄을 가리키지 않는다).
 - 채용 시즌 칸을 두지 않는다. 묶음(`question_set_id`)을 따라가면 나온다.
 - 사람이 질문을 고치거나 더하지 않는다. 수정아이디 · 수정일은 등록과 같고, 지울 때(`is_deleted`)만 바뀐다.
 
-### 3.5 `new_grad_question_asked_mark` — 물었음 표시
+### 3.4 `new_grad_question_asked_mark` — 물었음 표시
 
 조면접에서 면접위원 한 명이 질문 하나에 "물었음"을 표시한 것. 면접위원마다 따로 표시한다(2026-12-05 사용자 "각각의 면접관이 물어본걸 체크하기로 하였기 때문에 남겨야해"). 목업은 브라우저에만 두었다.
 
@@ -327,7 +361,7 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
 - 외래 키: `question_id` → `new_grad_question.question_id`.
 - 기본 키 (질문, 면접위원): 면접위원마다 한 질문에 한 번. 기본 키가 질문으로 시작하므로 질문으로 찾는 인덱스를 따로 두지 않는다.
 - 찾기용 인덱스: `employee_number`(면접위원이 연 면접의 표시를 한꺼번에 읽기).
-- **표시를 지우면 줄을 실제로 지운다**(지움 표시를 쓰지 않는 예외. 경력 물었음 표시 `experienced-db.md` 3.22와 같다). 다시 표시하면 새 줄이고, 등록일이 표시한 때다. `is_deleted` 는 늘 `N`.
+- **표시를 지우면 줄을 실제로 지운다**(지움 표시를 쓰지 않는 예외. 경력 물었음 표시 `experienced-db.md` 3.21과 같다). 다시 표시하면 새 줄이고, 등록일이 표시한 때다. `is_deleted` 는 늘 `N`.
 - 채용 시즌 칸을 두지 않는다. 질문 → 묶음을 따라가면 나온다.
 - 신입은 면접 중 꼬리 질문 추천을 저장하는 표가 없어 질문 표만 가리킨다. 추천을 저장하게 되면 경력처럼 추천 칸을 더한다.
 - 등록아이디 · 수정아이디는 표시한 면접위원의 사번이다(끝 다섯 칸의 설명 가운데 "만들기를 누른 사람 · 저녁 자동 생성"은 이 표에 해당하지 않는다).
@@ -337,18 +371,20 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
 
 ## 4. 정할 것
 
-1. 경력 지원자의 사전 리포트 · 질문 묶음을 신입과 따로 둘지 함께 쓸지. 경력 DB를 다시 정할 때 함께 본다(권장: 같은 모양으로 따로).
+1. ~~경력 지원자의 사전 리포트 · 질문 묶음을 신입과 따로 둘지 함께 쓸지~~ **정함**(2026-12-05 경력 설계: 같은 모양으로 따로, `experienced-db.md` 3.13 ~ 3.16).
 2. ~~ID 머리글자와 번호 자리 수~~ **정함**(2026-12-04 `NGP` · `NGQ`, 8자리). 숫자 설정: 최대 시도 횟수(3번) · 다시 시도 간격(5분) · 멈춘 것으로 보는 때(30분)(2.1의 4번, 모두 임시).
 3. 오류로 보는 것(2.1의 1번). 특히 질문을 하나도 못 만든 것을 다시 시도할지.
 4. 다시 올릴 때 바뀐 지원자를 견주는 방법과, 빠진 지원자의 사전 리포트 · 질문을 지운 줄로 둘지(2.3의 2 · 3번).
 5. ~~질문 유형 표를 다시 정하는 것~~ **했다**(`agent-db.md`, 2026-12-04).
 6. 질문 ID 머리글자 `NGI`(임시).
 7. 질문을 다시 시도와 어떻게 맞출지(2.4, 권장).
+8. 사전 리포트를 다시 만드는 동안 그 지원자의 "질문만" 다시 만들기를 막을지(2.2의 9번). 목업은 막지 않고, 그때 지금 쓰는 (앞의) 사전 리포트로 만든다. 그래서 다 만든 뒤 2.5의 안내가 보일 수 있다 **(임시: 목업대로)**.
 
 ## 5. `../20261201/` 설계와 다른 점
 
-- 신입 전용 표로 나눴다(`pre_interview_report` → `new_grad_pre_interview_report`, `interview_question_set` → `new_grad_question_set`, `interview_question` → `new_grad_question`, `question_type_judgment` → `new_grad_question_type_judgment`, 2026-12-11 뺌).
+- 신입 전용 표로 나눴다(`pre_interview_report` → `new_grad_pre_interview_report`, `interview_question_set` → `new_grad_question_set`, `interview_question` → `new_grad_question`).
 - 질문 줄은 결과가 나올 때 한꺼번에 넣는다(2.4).
+- 판단 결과 표(`../20261201/` 3.30)를 두지 않는다(2026-12-11 사용자 결정, 1절).
 - 질문 묶음이 면접 종류 코드 대신 에이전트 ID를 가리킨다. 질문의 질문 유형은 글자 ID 외래 키이고, 질문 유형을 지워도(지움 표시) NULL로 바꾸지 않는다.
 - 지원자 · 면접을 번호(`applicant_id` · `interview_id`) 대신 (시즌, 접수번호) · (시즌, 면접 종류, 접수번호) 글자로 잇고 외래 키를 걸지 않는다.
 - 상태에 `RETRY`(다시 시도 기다림)를 더하고, 시도 칸 셋(`attempt_count` · `last_attempted_at` · `next_attempt_at`)을 더했다.
@@ -356,3 +392,5 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
 - 기본 키를 번호(`id` NUMBER(19))에서 채용 시즌 ID와 같은 방식의 글자 ID(`pre_interview_report_id` · `question_set_id` VARCHAR2(20 CHAR))로 바꿨다(2026-12-04 사용자 지시). 이 ID를 가리키는 칸(`pre_interview_report_id` · `base_question_set_id`, 뒤에 다시 정할 질문 한 줄)도 같은 형식이다.
 - 끝 다섯 칸(삭제 유무 · 등록 · 수정)을 붙이고 등록아이디를 비우지 않는다(자동 생성은 `SYSTEM`).
 - 까닭 코드에서 `ATTACHMENT_CHANGED` 를 뺐다(경력 전용).
+- 물었음 표시 표(`new_grad_question_asked_mark`, 3.4)를 더했다(2026-12-05. 면접위원마다 따로).
+- **페르소나를 묶음에서 질문 줄로 옮겼다(2026-12-09)**: 묶음의 `persona_id` 를 없애고, 질문 줄에 `persona_id` · `generated_question_set_id` 를 더했다. 면접위원 묶음은 늘 고른 질문만이다(2.2의 8번). 이미 만든 DB는 `alter-20261209-question-persona.sql` 로 바꾼다.

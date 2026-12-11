@@ -20,7 +20,7 @@ import lombok.Setter;
 
 
 /**
- * AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 새 DB 구상의 표 `experienced_mail_delivery`(`docs/db-v2/20261204/experienced-db.md` 3.26절. 2026-12-05).
+ * AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 새 DB 구상의 표 `experienced_mail_delivery`(`docs/db-v2/20261204/experienced-db.md` 3.25절. 2026-12-05).
  * 메일 제목 · 본문은 저장하지 않는다. {@link ExpMailWork} 가 이 줄의 상태를 보며 mail.MailSender 로 보낸다(다시 시도 포함).
  * 화면은 줄이 없는 면접위원을 "대기"(또는 보내지 않음)로 보인다.
  */

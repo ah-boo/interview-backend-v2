@@ -19,7 +19,7 @@ import lombok.Setter;
 
 
 /**
- * 면접 방에서 AI 가 추천한 꼬리 질문 하나. 새 DB 구상의 표 `experienced_follow_up_recommendation`(`docs/db-v2/20261204/experienced-db.md` 3.20절. 2026-12-05).
+ * 면접 방에서 AI 가 추천한 꼬리 질문 하나. 새 DB 구상의 표 `experienced_follow_up_recommendation`(`docs/db-v2/20261204/experienced-db.md` 3.19절. 2026-12-05).
  * Agent 가 보낸 꼬리 질문 추천을 `ExpRoomCallbacks` 가 바로 쓴다(같은 추천을 다시 보내도 한 번만 넣는다).
  */
 @Entity

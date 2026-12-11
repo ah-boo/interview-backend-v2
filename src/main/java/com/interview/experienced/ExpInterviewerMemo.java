@@ -18,7 +18,7 @@ import lombok.Setter;
 
 
 /**
- * 면접위원 한 명이 면접 한 건에 남긴 메모. 새 DB 구상의 표 `experienced_interviewer_memo`(`docs/db-v2/20261204/experienced-db.md` 3.23절. 2026-12-05).
+ * 면접위원 한 명이 면접 한 건에 남긴 메모. 새 DB 구상의 표 `experienced_interviewer_memo`(`docs/db-v2/20261204/experienced-db.md` 3.22절. 2026-12-05).
  * 본인만 본다. AI 리포트에는 넣지 않는다. 내 메모 API(`/interviews/{id}/my-memo`)로 저장할 때 함께 적는다.
  */
 @Entity

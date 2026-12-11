@@ -17,7 +17,7 @@ import lombok.Setter;
 
 
 /**
- * 면접위원 한 명이 추천 하나를 채택한 것. 새 DB 구상의 표 `experienced_follow_up_adoption`(`docs/db-v2/20261204/experienced-db.md` 3.21절. 2026-12-05).
+ * 면접위원 한 명이 추천 하나를 채택한 것. 새 DB 구상의 표 `experienced_follow_up_adoption`(`docs/db-v2/20261204/experienced-db.md` 3.20절. 2026-12-05).
  * 면접위원마다 따로다. 면접 방에서 채택을 누를 때 누른 사람의 사번으로 남긴다(`ExpRoomService.useFollowUp`).
  */
 @Entity

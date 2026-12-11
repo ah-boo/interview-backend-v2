@@ -4,7 +4,7 @@
 >
 > 기준: 2026-12-05 사용자와 하나씩 정한 것(0절), 경력 파일 항목(`upload-items.md` "경력", 파일 8개 · 항목 64개), 목업 경력 화면(`frontend/src/features/experienced` — 지원자 · 면접 일정 · 리포트 탭, 모의 서버 `/experienced/…`). 참고: `../20261201/db-design.md` 3.36 ~ 3.47.
 >
-> 범위: 경력의 모든 표. 지원자 정보 · 첨부파일 · 불러오기 · 면접 일정(1 ~ 12), 면접 전 사전 리포트 · 질문(13 ~ 17), 면접 중 · 뒤 면접 방 · 받아 적은 말 · 꼬리 질문 · 메모 · 평가 · AI 리포트 · 메일(18 ~ 26).
+> 범위: 경력의 모든 표. 지원자 정보 · 첨부파일 · 불러오기 · 면접 일정(1 ~ 12), 면접 전 사전 리포트 · 질문(13 ~ 16), 면접 중 · 뒤 면접 방 · 받아 적은 말 · 꼬리 질문 · 메모 · 평가 · AI 리포트 · 메일(17 ~ 25).
 >
 > 표별 칸(3절)과 생성 스크립트(`experienced-db.sql`)는 `tools/db/build-experienced-20261204.js` 가 한 곳에서 만든다. 칸을 바꿀 때는 그 스크립트를 고치고 `node tools/db/build-experienced-20261204.js` 를 돌린다.
 >
@@ -34,7 +34,7 @@
 
 ## 1. 구성
 
-표 **25개**. 경력에는 채용 시즌이 없고, 지원자ID 하나로 지원자를 구분한다(0절 8번). 아래 첫 표는 지원자 정보 · 불러오기 · 면접 일정(1 ~ 12)이고, 면접 전 · 중 · 뒤 표(13 ~ 26, 17번은 비움)는 그 아래 둘째 표다. 질문 유형 판단 결과 표(17번)는 2026-12-11 사용자 결정으로 뺐다(신입 `new-grad-generation-db.md` 1절과 같다).
+표 **25개**. 경력에는 채용 시즌이 없고, 지원자ID 하나로 지원자를 구분한다(0절 8번). 아래 첫 표는 지원자 정보 · 불러오기 · 면접 일정(1 ~ 12)이고, 면접 전 · 중 · 뒤 표(13 ~ 25)는 그 아래 둘째 표다. 질문 유형 판단 결과 표는 2026-12-11 사용자 결정으로 뺐다(신입 `new-grad-generation-db.md` 1절과 같다).
 
 | # | 표 | 원본 | 한 줄 | 키 |
 |---|---|---|---|---|
@@ -94,7 +94,7 @@ erDiagram
     }
 ```
 
-**면접 전 · 중 · 뒤(13 ~ 26)**
+**면접 전 · 중 · 뒤(13 ~ 25)**
 
 | # | 표 | 한 줄 | 키 |
 |---|---|---|---|
@@ -102,15 +102,15 @@ erDiagram
 | 14 | `experienced_pre_interview_report_attachment` | 사전 리포트가 첨부파일 하나를 어떻게 썼는지 | (사전 리포트, 첨부파일) |
 | 15 | `experienced_question_set` | 지원자 × 면접 종류(에이전트)의 질문을 한 번 만든 것(기본 · 면접위원) | `EQS` + 날짜 + 순번(질문용 시퀀스) |
 | 16 | `experienced_question` | 묶음 안의 질문 하나(준비된 질문 · 예상 꼬리 질문) | `EQI` + 날짜 + 순번(질문용 시퀀스) |
-| 18 | `experienced_interview_session` | 면접 한 건의 방 | `ERM` + 날짜 + 순번 |
-| 19 | `experienced_interview_utterance` | 받아 적은 말 한 토막 | `EUT` + 날짜 + 순번 |
-| 20 | `experienced_follow_up_recommendation` | AI가 추천한 꼬리 질문 하나 | `EFR` + 날짜 + 순번 |
-| 21 | `experienced_follow_up_adoption` | 면접위원이 추천을 채택한 것 | (추천, 사번) |
-| 22 | `experienced_question_asked_mark` | 면접위원의 물었음 표시 | `EAM` + 날짜 + 순번 |
-| 23 | `experienced_interviewer_memo` | 면접위원의 메모 | (면접 키, 사번) |
-| 24 | `experienced_interview_evaluation` | 면접위원이 리포트 항목마다 적은 평가 | (면접 키, 사번, 리포트 항목) |
-| 25 | `experienced_interview_report` | 면접 한 건의 AI 리포트 | 면접 키 |
-| 26 | `experienced_mail_delivery` | AI 리포트를 면접위원에게 보내는 메일 | (면접 키, 사번) |
+| 17 | `experienced_interview_session` | 면접 한 건의 방 | `ERM` + 날짜 + 순번 |
+| 18 | `experienced_interview_utterance` | 받아 적은 말 한 토막 | `EUT` + 날짜 + 순번 |
+| 19 | `experienced_follow_up_recommendation` | AI가 추천한 꼬리 질문 하나 | `EFR` + 날짜 + 순번 |
+| 20 | `experienced_follow_up_adoption` | 면접위원이 추천을 채택한 것 | (추천, 사번) |
+| 21 | `experienced_question_asked_mark` | 면접위원의 물었음 표시 | `EAM` + 날짜 + 순번 |
+| 22 | `experienced_interviewer_memo` | 면접위원의 메모 | (면접 키, 사번) |
+| 23 | `experienced_interview_evaluation` | 면접위원이 리포트 항목마다 적은 평가 | (면접 키, 사번, 리포트 항목) |
+| 24 | `experienced_interview_report` | 면접 한 건의 AI 리포트 | 면접 키 |
+| 25 | `experienced_mail_delivery` | AI 리포트를 면접위원에게 보내는 메일 | (면접 키, 사번) |
 
 ```mermaid
 erDiagram
@@ -121,6 +121,8 @@ erDiagram
     agent ||--o{ experienced_question_set : "agent_id"
     experienced_pre_interview_report |o--o{ experienced_question_set : "pre_interview_report_id"
     experienced_question_set ||--o{ experienced_question : "question_set_id"
+    experienced_question_set ||--o{ experienced_question : "generated_question_set_id"
+    persona |o--o{ experienced_question : "persona_id"
     experienced_interview_schedule ||--o| experienced_interview_session : "interview_id"
     experienced_interview_session ||--o{ experienced_interview_utterance : "interview_session_id"
     experienced_interview_session ||--o{ experienced_follow_up_recommendation : "interview_session_id"
@@ -193,7 +195,8 @@ erDiagram
    3. **다시 추출한 뒤(결정, 사용자 "다시 추출했으면 그냥 덮어 쓰는 게 맞을 것 같아")**: 다시 추출이 끝나면 그 지원자의 사전 리포트와 기본 질문 묶음을 자동으로 다시 만든다(까닭 `ATTACHMENT_CHANGED`). 새로 만든 것이 지금 쓰는 줄이 되고 앞의 것은 지난 줄로 남는다. 면접일이 지났거나 면접 방을 시작한 면접 종류, 맞는 에이전트가 없거나 사용 여부가 `N` 인 면접 종류, 이미 만드는 중 · 다시 시도 기다림인 묶음은 다시 만들지 않는다(목업과 같다, 2026-12-06 대조). 그래서 "다시 만들 것" 칸(신입의 `needs_regeneration`)을 두지 않는다.
    4. **면접위원 묶음**은 다시 만들지 않는다. 그 면접의 지금 쓰는 기본 묶음이 면접위원 묶음보다 늦게 만들어졌으면 "기본 질문이 새로 만들어졌다"를 보인다(저장하지 않고 계산).
    5. 만든 까닭은 `FIRST` · `ATTACHMENT_CHANGED` · `MANUAL` 셋이다(신입의 지원자 정보가 바뀜은 없다. 경력 지원자 정보는 다시 받지 않는다).
-   6a. **처음 질문으로 · 물었음 표시**: 신입과 같다(`new-grad-generation-db.md` 2.2의 6 · 7번). 경력의 물었음 표시는 꼬리 질문 추천도 가리키는데, 추천의 표시는 묶음이 바뀌어도 옮기거나 지우지 않는다(추천은 면접 방에 붙는다).
+   6a. **처음 질문으로 · 물었음 표시 · 질문마다 페르소나**: 신입과 같다(`new-grad-generation-db.md` 2.2의 6 · 7 · 8번. 8번은 2026-12-09, 요청에 `interviewType` 이 없는 것만 다르다). 경력의 물었음 표시는 꼬리 질문 추천도 가리키는데, 추천의 표시는 묶음이 바뀌어도 옮기거나 지우지 않는다(추천은 면접 방에 붙는다).
+   6b. **사전 리포트와 질문을 따로 다시 만들기(결정, 2026-12-09)**: 신입과 같다(`new-grad-generation-db.md` 2.2의 9번 · 2.5 "사전 리포트를 다시 만들기 전에 만든 질문"). 경로는 `POST /experienced/applicants/{지원자ID}/pre-interview-report/regenerate`. 다시 추출한 뒤의 자동 생성(3번)은 전처럼 사전 리포트와 질문을 함께 만든다.
    6. 질문 묶음과 면접은 따로 잇지 않는다. 지원자 한 명의 한 면접 종류에는 맞춘 일정이 하나뿐이라 (지원자ID, 에이전트)로 찾는다.
 10. **면접 중 · 뒤(결정, 2026-12-05)**: 경력만 쓴다. "면접 한 건"은 면접 일정 한 줄이고 우리가 만든 면접 키(`interview_id`)로 가리킨다. 채용 면접 시스템의 면접ID는 기록용이다(2026-12-05 사용자). 화면 주소(`/interviews/면접 키`)와 Agent 연결도 이 키를 쓴다. 한 사람이 인성 · 직무를 보면 면접이 둘이고, 방 · 말 · 메모 · 평가 · AI 리포트 · 메일이 면접마다 따로 생긴다.
     1. 면접 방 · 메모 · 평가 · AI 리포트는 면접 키를 가리키고, 받아 적은 말 · 꼬리 질문 추천은 면접 방을, 채택은 추천을, 메일은 AI 리포트를 가리킨다. 면접의 질문은 (지원자ID, 에이전트)의 지금 쓰는 질문 묶음이다.
@@ -232,7 +235,7 @@ erDiagram
 | `applicant_type` | VARCHAR2(30 CHAR) | Y |  | 유형 코드. 코드 그룹 `APPLICANT_TYPE` 의 경력 넷(`PHD` · `CAREER` · `CAREER_PHD` · `CAREER_MASTER`). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL | - |
 | `import_id` | VARCHAR2(20 CHAR) | N |  | 이 지원자를 받은 불러오기 → `experienced_applicant_import.import_id` | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -267,7 +270,7 @@ erDiagram
 | `advisor` | VARCHAR2(50 CHAR) | Y |  | 지도교수 | 지도교수 |
 | `lab_name` | VARCHAR2(100 CHAR) | Y |  | 연구실 | 연구실 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -297,7 +300,7 @@ erDiagram
 | `work_country` | VARCHAR2(50 CHAR) | Y |  | 근무국가 | 근무국가 |
 | `responsibilities` | CLOB | Y |  | 담당업무 | 담당업무_원문 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -323,7 +326,7 @@ erDiagram
 | `research_title` | VARCHAR2(300 CHAR) | Y |  | 연구제목 | 연구제목 |
 | `research_detail` | CLOB | Y |  | 연구내용 | 연구내용_원문 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -346,7 +349,7 @@ erDiagram
 | `language` | VARCHAR2(30 CHAR) | Y |  | 언어 | 언어 |
 | `grade_score` | VARCHAR2(30 CHAR) | Y |  | 등급점수(등급 · 점수 섞임. 예 900 / IH) | 등급점수 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -370,7 +373,7 @@ erDiagram
 | `end_at` | TIMESTAMP | Y |  | 활동기간 종료(받은 날 그대로) | 활동기간_종료 |
 | `activity_detail` | CLOB | Y |  | 활동내용 | 활동내용_원문 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -391,7 +394,7 @@ erDiagram
 | `item_name` | VARCHAR2(200 CHAR) | Y |  | 항목(문항 제목. 예 지원 동기) | 항목 |
 | `content` | CLOB | Y |  | 내용(지원자가 쓴 글). 블라인드 정보가 섞여 있어도 받은 그대로 둔다(거르는 것은 질문을 만들 때 AI 쪽) | 내용 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -427,7 +430,7 @@ erDiagram
 | `last_attempted_at` | TIMESTAMP | Y |  | 마지막으로 받기 · 추출을 시작한 때. 받기 전이면 NULL. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(2절 11번) | - |
 | `extracted_at` | TIMESTAMP | Y |  | 마지막 추출이 끝난 때 | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -468,7 +471,7 @@ erDiagram
 | `schedule_alert_count` | NUMBER(10) | Y |  | 면접 일정에서 알린 건수(맞춤 결과가 `MATCHED` 가 아닌 것) | - |
 | `finished_at` | TIMESTAMP | Y |  | 끝난 때. 불러오는 중이면 NULL | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -498,7 +501,7 @@ erDiagram
 | `applicant_name` | VARCHAR2(50 CHAR) | Y |  | 그때 뷰의 이름. 건너뛴 지원자도 목록에서 누구인지 보이게 남긴다 | 성명 |
 | `applicant_type` | VARCHAR2(30 CHAR) | Y |  | `NEW` 이면 그때 정한 유형 코드(유형이 없으면 NULL). `EXISTS` 이면 NULL | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -529,7 +532,7 @@ erDiagram
 | `agent_id` | VARCHAR2(20 CHAR) | Y |  | 맞춘 에이전트 → `agent.agent_id`. 지원자의 유형 + 면접 종류 코드로 찾는다. 맞추지 못했으면 NULL | - |
 | `match_status` | VARCHAR2(20 CHAR) | N |  | 맞춘 결과 `MATCHED`(맞춤) · `DUPLICATE`(같은 지원자의 같은 면접 종류가 이미 있음) · `UNKNOWN_KIND`(그 유형에 없는 면접 종류) · `NO_TYPE`(지원자의 유형을 정하지 못함) · `NO_APPLICANT`(기본사항에 없는 지원자) | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -559,7 +562,7 @@ erDiagram
 | `employee_number` | VARCHAR2(30 CHAR) | N |  | 면접위원 사번. 이름 · 부서는 저장하지 않고 사용자 표에서 찾는다(없으면 `-`) | 사번 |
 | `knox_id` | VARCHAR2(50 CHAR) | Y |  | 녹스아이디 | 녹스아이디 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -590,7 +593,7 @@ erDiagram
 | `is_current` | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 `Y` | - |
 | `generated_at` | TIMESTAMP | Y |  | 다 만든 때 | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -622,7 +625,7 @@ erDiagram
 | `usage_status` | VARCHAR2(20 CHAR) | N |  | 어떻게 썼나 `USED`(썼다) · `FAILED`(추출 실패라 뺌) · `LOW`(글자 적음이라 뺌) · `DOWNLOAD_FAILED`(받지 못해 뺌) | - |
 | `used_extraction_round` | NUMBER(5) | Y |  | 쓴 추출 회차. 쓰지 못했으면 NULL | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -647,7 +650,6 @@ erDiagram
 | `agent_id` | VARCHAR2(20 CHAR) | N |  | 어느 에이전트(유형 × 면접 종류)의 질문인가 → `agent.agent_id`. 면접은 (지원자ID, 에이전트)로 맞춘 일정에서 찾는다 | - |
 | `creator_kind` | VARCHAR2(20 CHAR) | N |  | 만든 쪽 `DEFAULT`(기본) · `INTERVIEWER`(면접위원) | - |
 | `interviewer_employee_number` | VARCHAR2(30 CHAR) | Y |  | 면접위원 묶음을 만든 면접위원의 사번. 기본 묶음은 NULL | - |
-| `persona_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 페르소나 → `persona.persona_id`. NULL = 페르소나 없이 | - |
 | `pre_interview_report_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 사전 리포트 → `experienced_pre_interview_report.pre_interview_report_id`. 리포트가 실패했으면 NULL | - |
 | `regeneration_scope` | VARCHAR2(20 CHAR) | N |  | 만든 범위 `ALL`(전체) · `SELECTED`(고른 질문만) | - |
 | `base_question_set_id` | VARCHAR2(20 CHAR) | Y |  | 고른 질문만 다시 만들 때 바탕 묶음 → `experienced_question_set.question_set_id`. `ALL` 이면 NULL | - |
@@ -662,7 +664,7 @@ erDiagram
 | `is_current` | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 `Y` | - |
 | `generated_at` | TIMESTAMP | Y |  | 다 만든 때 | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -682,10 +684,12 @@ erDiagram
   - `CHECK (attempt_count >= 1)`
   - `CHECK (creation_cause IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
   - `CHECK (is_current IN ('Y', 'N'))`
+  - `CHECK (creator_kind = 'DEFAULT' OR regeneration_scope = 'SELECTED')`
 - ID 매기기: `'EQS' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(question_sequence.NEXTVAL, 8, '0')`.
-- 외래 키: `agent_id` → `agent.agent_id`, `persona_id` → `persona.persona_id`, `pre_interview_report_id` → `experienced_pre_interview_report.pre_interview_report_id`, `base_question_set_id` → `experienced_question_set.question_set_id`.
+- 외래 키: `agent_id` → `agent.agent_id`, `pre_interview_report_id` → `experienced_pre_interview_report.pre_interview_report_id`, `base_question_set_id` → `experienced_question_set.question_set_id`.
 - 함수 유니크 인덱스 `current`: 지금 쓰는 묶음은 (지원자ID, 에이전트, 만든 면접위원)마다 하나(기본 묶음은 사번 자리를 `-` 로 센다).
-- 찾기용 인덱스: (`applicant_number`, `agent_id`) 면접의 묶음, `agent_id`(에이전트를 지울 때 쓰였는지), (`generation_result`, `next_attempt_at`) 다시 시도할 줄, 외래 키 칸 셋.
+- 찾기용 인덱스: (`applicant_number`, `agent_id`) 면접의 묶음, `agent_id`(에이전트를 지울 때 쓰였는지), (`generation_result`, `next_attempt_at`) 다시 시도할 줄, 외래 키 칸 둘.
+- 면접위원 묶음은 늘 고른 질문만(`SELECTED`)이다(`CHECK`). 페르소나는 묶음이 아니라 질문 줄(3.16)에 둔다(신입과 같다) (결정, 2026-12-09 사용자 "권장안대로 수정해줘").
 - 면접위원 묶음의 "기본 질문이 새로 만들어졌다" 표시는 저장하지 않는다. 그 면접의 지금 쓰는 기본 묶음이 면접위원 묶음보다 늦게 만들어졌으면 보인다(2절 9번).
 
 ### 3.16 `experienced_question` — 경력 면접 질문
@@ -701,12 +705,14 @@ erDiagram
 | `question_type_name` | VARCHAR2(100 CHAR) | Y |  | 만든 때의 질문 유형 이름 | - |
 | `question_type_priority` | NUMBER(10) | Y |  | 만든 때의 질문 유형 우선순위 | - |
 | `copied_from_question_id` | VARCHAR2(20 CHAR) | Y |  | 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 → `experienced_question.question_id` | - |
+| `persona_id` | VARCHAR2(20 CHAR) | Y |  | 이 줄을 만들 때 쓴 페르소나 → `persona.persona_id`. NULL = 페르소나 없이(기본 묶음의 줄, 페르소나 없이 다시 만든 줄). 옮겨 적은 줄은 바탕 줄의 값을 그대로 옮긴다. 질문과 함께 새로 나온 예상 꼬리 질문에도 같은 페르소나를 적는다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘") | - |
+| `generated_question_set_id` | VARCHAR2(20 CHAR) | N |  | 이 줄을 AI가 실제로 만든 묶음 → `experienced_question_set.question_set_id`. 이 묶음에서 만든 줄은 자기 묶음, 옮겨 적은 줄은 바탕 줄의 값을 그대로 옮긴다. 그 묶음이 면접위원 묶음이면 "다시 만든 줄"이고, 예상 꼬리 질문의 값이 위 질문과 다르면 꼬리 질문만 따로 다시 만든 것이다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘") | - |
 | `sequence_number` | NUMBER(3) | N |  | 순서. 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 | - |
 | `question_text` | VARCHAR2(1000 CHAR) | N |  | 질문 글 | - |
 | `referenced_information` | VARCHAR2(500 CHAR) | Y |  | 참고한 지원자 정보(예: 근무경력, 첨부파일 이력서) | - |
 | `is_fallback` | VARCHAR2(1 CHAR) | N |  | 대체 질문인가 | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -718,12 +724,15 @@ erDiagram
   - `CHECK (is_fallback IN ('Y', 'N'))`
   - `CHECK (sequence_number >= 1)`
   - `CHECK (parent_question_id IS NULL OR parent_question_id <> question_id)`
+  - `CHECK ((copied_from_question_id IS NULL AND generated_question_set_id = question_set_id) OR (copied_from_question_id IS NOT NULL AND generated_question_set_id <> question_set_id))`
 - ID 매기기: `'EQI' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(question_sequence.NEXTVAL, 8, '0')`.
-- 외래 키: `question_set_id` → `experienced_question_set.question_set_id`, `parent_question_id` → `experienced_question.question_id`, `copied_from_question_id` → `experienced_question.question_id`, `question_type_id` → `question_type.question_type_id`.
+- 외래 키: `question_set_id` → `experienced_question_set.question_set_id`, `parent_question_id` → `experienced_question.question_id`, `copied_from_question_id` → `experienced_question.question_id`, `question_type_id` → `question_type.question_type_id`, `persona_id` → `persona.persona_id`, `generated_question_set_id` → `experienced_question_set.question_set_id`.
 - 함수 유니크 인덱스 `order`: 같은 묶음 · 같은 위 질문 안에서 순서가 겹치지 않는다. 묶음으로 찾을 때도 쓰인다.
-- 찾기용 인덱스: 외래 키 칸 셋.
+- 찾기용 인덱스: 외래 키 칸 다섯(`persona_id` 는 페르소나를 지울 때 쓰는지 보기에도 쓴다).
+- `CHECK`: 이 묶음에서 만든 줄(`copied_from_question_id` NULL)은 `generated_question_set_id` 가 자기 묶음이고, 옮겨 적은 줄은 다른 묶음이다.
+- **질문마다 페르소나 (결정, 2026-12-09 사용자 "권장안대로 수정해줘")**: 면접위원의 다시 만들기는 늘 고른 질문 · 예상 꼬리 질문만이고(`SELECTED`), 한 요청에 페르소나는 하나다(없으면 페르소나 없이). 페르소나는 묶음이 아니라 질문 줄의 `persona_id` 에 남고, 옮겨 적을 때 `persona_id` · `generated_question_set_id` 를 그대로 옮기므로 여러 번 다시 만들어도 앞에서 다시 만든 줄의 페르소나가 남는다. 화면의 배지: 준비된 질문과 예상 꼬리 질문 모두 `generated_question_set_id` 의 묶음이 면접위원 묶음이면 배지를 붙인다(페르소나가 있으면 그 이름 · 색, 없으면 "다시 만듦"). 질문을 페르소나로 다시 만들면 함께 새로 나온 꼬리 질문에도 같은 배지가 붙는다(2026-12-09 사용자 "주 질문 꼬리 질문 모두 페르소나가 적용되어야", 목업 시안 ①). 꼬리 질문의 값이 위 질문과 다른지(따로 다시 만들었는지)는 띠의 "꼬리 질문 n개"(`regen.follows`)를 셀 때만 쓴다. 기본 묶음의 줄은 페르소나가 NULL이다(서버가 지킨다).
 
-### 3.18 `experienced_interview_session` — 경력 면접 방
+### 3.17 `experienced_interview_session` — 경력 면접 방
 
 경력 면접 한 건(면접ID)의 방 하나. 그 면접의 면접위원이 처음 열 때 만든다.
 
@@ -739,7 +748,7 @@ erDiagram
 | `ended_at` | TIMESTAMP | Y |  | 끝낸 때 | - |
 | `ended_by` | VARCHAR2(30 CHAR) | Y |  | 끝내기를 누른 면접위원의 사번 | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -757,7 +766,7 @@ erDiagram
 - 시작은 면접일에만(409 `INTERVIEW_NOT_TODAY`). 시작하면 그 면접의 일정 · 면접위원 · 질문 묶음을 바꾸지 않는다(다시 불러와도, 다시 추출해도).
 - 끝내면 AI 리포트 줄을 `PENDING`(또는 `SKIPPED`)으로 넣는다.
 
-### 3.19 `experienced_interview_utterance` — 경력 받아 적은 말
+### 3.18 `experienced_interview_utterance` — 경력 받아 적은 말
 
 면접 방에서 받아 적은 말 한 토막. 면접 AI를 쓰는 면접에만 생긴다. 보관 기간을 두지 않고 남긴다(2026-12-05 사용자 "추후 필요하면 삭제").
 
@@ -775,7 +784,7 @@ erDiagram
 | `end_offset_milliseconds` | NUMBER(10) | Y |  | 방을 시작한 때부터 말이 끝난 때까지(1/1000초) | - |
 | `question_id` | VARCHAR2(20 CHAR) | Y |  | 어느 질문에 대한 말인가 → `experienced_question.question_id`. 모르면 NULL | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -795,7 +804,7 @@ erDiagram
 - 찾기용 인덱스 `question_id`: 질문마다 말 읽기 · 외래 키 칸.
 - 면접위원이 말한 사람을 고치면 `speaker` · `speaker_method`(`MANUAL`)를 바꾸고 수정아이디 · 수정일에 남는다.
 
-### 3.20 `experienced_follow_up_recommendation` — 경력 실시간 꼬리 질문 추천
+### 3.19 `experienced_follow_up_recommendation` — 경력 실시간 꼬리 질문 추천
 
 면접 방에서 AI가 추천한 꼬리 질문 하나. 면접위원 모두가 같이 본다.
 
@@ -811,7 +820,7 @@ erDiagram
 | `rationale` | VARCHAR2(500 CHAR) | Y |  | 추천한 까닭 | - |
 | `agent_recommendation_key` | VARCHAR2(50 CHAR) | Y |  | Agent가 실시간 이벤트에 붙인 추천 번호(예 `f-3-1-0`). 채택할 때 이 번호로 줄을 찾는다 | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -827,7 +836,7 @@ erDiagram
 - 함수 유니크 인덱스 `agent_key`: 한 방 안에서 Agent의 추천 번호가 겹치지 않는다.
 - 한 번에 추천하는 수는 그 면접 종류의 꼬리 질문 추천 수(`follow_up_setting.recommendation_count`).
 
-### 3.21 `experienced_follow_up_adoption` — 경력 꼬리 질문 채택
+### 3.20 `experienced_follow_up_adoption` — 경력 꼬리 질문 채택
 
 면접위원 한 명이 추천 하나를 채택해 자기 질문 목록에 넣은 것. 면접위원마다 따로다(2026-11-27 사용자 결정).
 
@@ -837,7 +846,7 @@ erDiagram
 | `employee_number` | VARCHAR2(30 CHAR) | N |  | 채택한 면접위원의 사번 | - |
 | `adoption_method` | VARCHAR2(20 CHAR) | N |  | 채택 방법 `CLICK`(눌러서) · `SPOKEN`(말로 물어 저절로) | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -849,7 +858,7 @@ erDiagram
 - 외래 키: `recommendation_id` → `experienced_follow_up_recommendation.recommendation_id`.
 - 물었는지는 물었음 표시에 둔다.
 
-### 3.22 `experienced_question_asked_mark` — 경력 물었음 표시
+### 3.21 `experienced_question_asked_mark` — 경력 물었음 표시
 
 면접위원 한 명이 질문 하나에 "물었음"을 표시한 것. 한 줄은 면접 질문 또는 꼬리 질문 추천 가운데 하나만 가리킨다.
 
@@ -861,7 +870,7 @@ erDiagram
 | `recommendation_id` | VARCHAR2(20 CHAR) | Y |  | 물은 꼬리 질문(답변에서 만든 것) → `experienced_follow_up_recommendation.recommendation_id` | - |
 | `asked_at_sequence_number` | NUMBER(10) | Y |  | 표시한 때의 받아 적은 말 순번 | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -876,7 +885,7 @@ erDiagram
 - 함수 유니크 인덱스 둘: 면접위원마다 한 질문(추천)에 한 번.
 - **표시를 지우면 줄을 실제로 지운다**(지움 표시를 쓰지 않는 예외. 다시 표시하면 새 줄).
 
-### 3.23 `experienced_interviewer_memo` — 경력 면접위원 메모
+### 3.22 `experienced_interviewer_memo` — 경력 면접위원 메모
 
 면접위원 한 명이 면접 한 건에 남긴 메모. 방을 열기 전에도 쓰고 면접 뒤에 본다. 본인만 본다.
 
@@ -886,7 +895,7 @@ erDiagram
 | `employee_number` | VARCHAR2(30 CHAR) | N |  | 쓴 면접위원의 사번. 그 면접의 면접위원만 | - |
 | `memo_text` | CLOB | Y |  | 메모. 다 지우면 NULL | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -897,7 +906,7 @@ erDiagram
 - 외래 키: `interview_id` → `experienced_interview_schedule.interview_id`.
 - AI 리포트에는 넣지 않는다.
 
-### 3.24 `experienced_interview_evaluation` — 경력 면접 평가
+### 3.23 `experienced_interview_evaluation` — 경력 면접 평가
 
 면접위원 한 명이 면접 한 건에 리포트 항목 하나마다 적은 평가 글(2026-12-03 사용자 결정). **적은 면접위원 본인만 본다. 관리자도 볼 수 없다**(2026-12-05 사용자 "일단").
 
@@ -910,7 +919,7 @@ erDiagram
 | `report_item_sort_order` | NUMBER(10) | N |  | 처음 적은 때의 리포트 항목 순서 | - |
 | `evaluation_text` | VARCHAR2(1000 CHAR) | N |  | 평가 글(1,000자까지) | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -923,7 +932,7 @@ erDiagram
 - `../20261201/` 3.55a는 리포트 항목을 실제로 지워 NULL이 될 수 있어 번호 키를 두었다. 새 구상은 지움 표시만 하므로 (면접, 면접위원, 항목)을 기본 키로 쓴다.
 - AI 리포트에는 넣지 않는다.
 
-### 3.25 `experienced_interview_report` — 경력 AI 리포트
+### 3.24 `experienced_interview_report` — 경력 AI 리포트
 
 경력 면접 한 건의 AI 리포트. 면접 방이 끝나면 넣고 서버가 저절로 만든다. 다시 만들기 버튼이 없어 면접마다 한 줄이고, 다시 시도해도 같은 줄을 고친다.
 
@@ -941,7 +950,7 @@ erDiagram
 | `skip_reason` | VARCHAR2(30 CHAR) | Y |  | 만들지 않은 까닭 `NO_AGENT`(맞는 에이전트 없음) · `AGENT_OFF`(사용 여부 N) · `LIVE_OFF`(면접 AI 사용 여부 N). `SKIPPED` 일 때만 | - |
 | `generated_at` | TIMESTAMP | Y |  | 다 만든 때 | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -957,7 +966,7 @@ erDiagram
 - 찾기용 인덱스 (`report_status`, `next_attempt_at`): 다시 시도할 리포트 찾기.
 - 이 표가 원본이다(옛 `IV_REPORT` · `IV_AI_JOB` 대신). 가져가는 규칙은 2절 11번.
 
-### 3.26 `experienced_mail_delivery` — 경력 메일 발송
+### 3.25 `experienced_mail_delivery` — 경력 메일 발송
 
 AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가 만들어지면 그 면접의 면접위원마다 한 줄씩 넣는다. 리포트가 `SKIPPED` 이면 넣지 않는다.
 
@@ -973,7 +982,7 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 | `failure_reason` | VARCHAR2(1000 CHAR) | Y |  | 마지막 실패 까닭(예: 받는 사람의 메일 주소를 찾을 수 없습니다) | - |
 | `sent_at` | TIMESTAMP | Y |  | 보낸 때 | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
 | `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
@@ -1014,4 +1023,5 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 - **사전 리포트 · 질문**: 신입 · 경력이 함께 쓰던 네 표와 사전 리포트 × 첨부파일을 경력 전용 다섯 표로 나눴다. 지원자 · 면접 번호 대신 지원자ID · 에이전트로 잇는다. 다시 추출하면 자동으로 다시 만들고("다시 만들 것" 칸 없음), 까닭에 `ATTACHMENT_CHANGED` 를 둔다. 사전 리포트 × 첨부파일은 번호 키 대신 (리포트, 첨부파일) 키, 쓴 상태에 `DOWNLOAD_FAILED` 를 더했다.
 - **면접 중 · 뒤**: 아홉 표를 경력 전용(`experienced_`)으로 이름을 바꾸고, 면접 번호(`interview_id`) 대신 면접 일정의 면접 키로 잇는다. 번호 ID를 글자 ID(`ERM` · `EUT` · `EFR` · `EAM`)로 바꿨다. 면접 평가는 리포트 항목을 지움 표시만 하므로 번호 키 대신 (면접ID, 사번, 리포트 항목) 키를 쓴다.
 - **면접 방 쪽 표를 원본으로 쓴다**: AI 리포트 · 메일 · 첨부파일에 마지막으로 시도를 시작한 때를 더하고, 여러 서버의 겹침을 조건을 단 고치기로 막는다(2절 10번 7, 11번).
+- **질문마다 페르소나(2026-12-09)**: 질문 묶음의 `persona_id` 를 없애고 질문 줄에 `persona_id` · `generated_question_set_id` 를 더했다(신입과 같다, 2절 9번 6a).
 - **모든 표**: 끝 다섯 칸을 붙이고 비우지 않는다. 작업이면 `SYSTEM`.

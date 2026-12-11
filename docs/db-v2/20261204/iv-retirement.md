@@ -22,7 +22,7 @@
 |---|---|---|
 | ① 지원자 · 면접 사본 (5) | `IV_CANDIDATE`, `IV_RECRUITMENT`, `IV_INTERVIEW`, `IV_INTERVIEW_ASSIGNEE`, `IV_EX_INTERVIEW` | 신입 지원자 · 채용 시즌(`new-grad-db.md`), 경력 지원자 · 면접 일정 · 면접위원(`experienced-db.md`) |
 | ② 면접 방이 읽던 질문 사본 (3) | `IV_BRIEFING`, `IV_QUESTION`, `IV_EX_QSET` | 경력 사전 리포트 · 질문 묶음 · 질문(`experienced-db.md`), 신입은 `new-grad-generation-db.md` |
-| ③ 면접 방 · 메모 · 리포트 · 메일 (7) | `IV_ROOM`, `IV_UTTERANCE`, `IV_FOLLOW_UP`, `IV_MY_MEMO`, `IV_AI_JOB`, `IV_REPORT`, `IV_MAIL_DELIVERY` | 경력 면접 중 · 뒤 표(`experienced-db.md` 3.18 ~ 3.26) |
+| ③ 면접 방 · 메모 · 리포트 · 메일 (7) | `IV_ROOM`, `IV_UTTERANCE`, `IV_FOLLOW_UP`, `IV_MY_MEMO`, `IV_AI_JOB`, `IV_REPORT`, `IV_MAIL_DELIVERY` | 경력 면접 중 · 뒤 표(`experienced-db.md` 3.17 ~ 3.25) |
 | ④ 사용자 · 질문 은행 (2) | `IV_USER_ACCOUNT`, `IV_QUESTION_BANK` | 사내 `USERS` + `permission` · `permission_assignment`, `question_bank`(`system-db.md`) |
 | ⑤ 옮길 때만 읽는 표 (5) | `IV_EX_TABLE`, `IV_NG_FILE`, `IV_NG_GROUP`, `IV_NG_QSET`, `IV_MY_QSET` | 없음(옛 데이터를 옮기는 데만 썼다) |
 | ⑥ 새 화면이 쓰지 않는 옛 기능 (8) | `IV_EVALUATION`, `IV_AI_EVALUATION`, `IV_EVAL_CRITERION`, `IV_JOB_POSTING`, `IV_UPLOAD_BATCH`, `IV_UPLOAD_ERROR`, `IV_QUESTION_FEEDBACK`, `IV_ROOM_EVENT` | 없음(평가 기능은 4차 미팅에서 뺐다) |

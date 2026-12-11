@@ -122,7 +122,6 @@ class NewGradGenerationTest extends ApiTestSupport {
         assertThat(job(made).get("attempts").asInt()).isEqualTo(2);
         assertThat(job(made).get("questions").size()).isGreaterThan(0);
         assertThat(job(made).get("questions").get(0).get("id").asText()).startsWith("NGI");
-        assertThat(job(made).get("judgments").isArray()).isTrue();
         assertThat(made.get("briefInfo").get("status").asText()).isEqualTo("FAILED");
         assertThat(made.get("brief").get("points").size()).isZero();
         String firstText = job(made).get("questions").get(0).get("text").asText();

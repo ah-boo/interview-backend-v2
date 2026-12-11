@@ -361,7 +361,6 @@ erDiagram
     new_grad_pre_interview_report ||--o{ new_grad_question_set : "pre_interview_report_id"
     new_grad_question_set ||--o{ new_grad_question : "question_set_id"
     new_grad_question ||--o{ new_grad_question : "parent_question_id"
-    new_grad_question_set ||--o{ new_grad_question_type_judgment : "question_set_id"
     new_grad_pre_interview_report {
         string pre_interview_report_id PK
         string recruitment_id FK
@@ -413,19 +412,13 @@ erDiagram
         string referenced_information
         string is_fallback
     }
-    new_grad_question_type_judgment {
-        string question_set_id PK
-        number priority_order PK
-        string question_type_id FK
-        string judgment_result
-    }
 ```
 
-질문 만들기는 새 구상의 표 넷이다(2026-12-05. 아래 "신입 질문 만들기" 그림). 다시 만들기 예약은 채용 시즌 줄의 예약 칸 셋에 둔다(앞의 표 `IV_NG_REGEN_PLAN` 은 없앴다).
+질문 만들기는 새 구상의 표 셋이다(2026-12-05. 아래 "신입 질문 만들기" 그림). 다시 만들기 예약은 채용 시즌 줄의 예약 칸 셋에 둔다(앞의 표 `IV_NG_REGEN_PLAN` 은 없앴다).
 
 ## 4. 관리자 경력
 
-지원자 정보 일곱 가지와 첨부파일, 불러오기 기록 · 결과, 면접 일정 · 면접위원, 사전 리포트 · 질문 만들기의 표 다섯, 면접 중 · 뒤의 표 아홉은 새 구상의 표 스물여섯이다(2026-12-05. 2026-12-06 부터 면접 방 · 받아 적은 말 · 추천 · AI 리포트 · 메일도 이 표가 원본이다. 아래 "경력 지원자와 불러오기" 그림. `docs/db-v2/20261204/experienced-db.md`).
+지원자 정보 일곱 가지와 첨부파일, 불러오기 기록 · 결과, 면접 일정 · 면접위원, 사전 리포트 · 질문 만들기의 표 넷, 면접 중 · 뒤의 표 아홉은 새 구상의 표 스물다섯이다(2026-12-05. 2026-12-06 부터 면접 방 · 받아 적은 말 · 추천 · AI 리포트 · 메일도 이 표가 원본이다. 아래 "경력 지원자와 불러오기" 그림. `docs/db-v2/20261204/experienced-db.md`).
 
 **경력 지원자와 불러오기(새 구상)**
 
@@ -448,7 +441,6 @@ erDiagram
     experienced_applicant ||..o{ experienced_question_set : "applicant_number"
     experienced_pre_interview_report ||..o{ experienced_question_set : "pre_interview_report_id"
     experienced_question_set ||--o{ experienced_question : "question_set_id"
-    experienced_question_set ||--o{ experienced_question_type_judgment : "question_set_id"
     experienced_interview_schedule ||..o| experienced_interview_session : "interview_id"
     experienced_interview_session ||..o{ experienced_interview_utterance : "interview_session_id"
     experienced_interview_session ||..o{ experienced_follow_up_recommendation : "interview_session_id"
@@ -587,11 +579,6 @@ erDiagram
         string referenced_information
         string is_fallback
     }
-    experienced_question_type_judgment {
-        string question_set_id PK
-        number priority_order PK
-        string question_type_id
-    }
     experienced_interview_session {
         string interview_session_id PK
         string interview_id
@@ -694,7 +681,6 @@ erDiagram
 | `experienced_pre_interview_report_attachment` | 10 | - |
 | `experienced_question_set` | 24 | - |
 | `experienced_question` | 16 | - |
-| `experienced_question_type_judgment` | 14 | - |
 | `experienced_interview_session` | 14 | - |
 | `experienced_interview_utterance` | 16 | - |
 | `experienced_follow_up_recommendation` | 14 | - |
@@ -729,7 +715,6 @@ erDiagram
 | `new_grad_pre_interview_report` | 20 | `new_grad_recruitment`, `new_grad_applicant` |
 | `new_grad_question_set` | 27 | `new_grad_recruitment`, `agent`, `new_grad_applicant`, `persona`, `new_grad_pre_interview_report`, `new_grad_question_set` |
 | `new_grad_question` | 16 | `new_grad_question_set`, `new_grad_question`, `question_type` |
-| `new_grad_question_type_judgment` | 14 | `new_grad_question_set`, `question_type` |
 | `question_bank` | 10 | `agent` |
 | `permission` | 10 | - |
 | `permission_assignment` | 12 | `permission` |

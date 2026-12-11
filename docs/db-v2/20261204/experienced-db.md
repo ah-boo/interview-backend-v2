@@ -34,7 +34,7 @@
 
 ## 1. 구성
 
-표 **26개**. 경력에는 채용 시즌이 없고, 지원자ID 하나로 지원자를 구분한다(0절 8번). 아래 첫 표는 지원자 정보 · 불러오기 · 면접 일정(1 ~ 12)이고, 면접 전 · 중 · 뒤 표(13 ~ 26)는 그 아래 둘째 표다.
+표 **25개**. 경력에는 채용 시즌이 없고, 지원자ID 하나로 지원자를 구분한다(0절 8번). 아래 첫 표는 지원자 정보 · 불러오기 · 면접 일정(1 ~ 12)이고, 면접 전 · 중 · 뒤 표(13 ~ 26, 17번은 비움)는 그 아래 둘째 표다. 질문 유형 판단 결과 표(17번)는 2026-12-11 사용자 결정으로 뺐다(신입 `new-grad-generation-db.md` 1절과 같다).
 
 | # | 표 | 원본 | 한 줄 | 키 |
 |---|---|---|---|---|
@@ -102,7 +102,6 @@ erDiagram
 | 14 | `experienced_pre_interview_report_attachment` | 사전 리포트가 첨부파일 하나를 어떻게 썼는지 | (사전 리포트, 첨부파일) |
 | 15 | `experienced_question_set` | 지원자 × 면접 종류(에이전트)의 질문을 한 번 만든 것(기본 · 면접위원) | `EQS` + 날짜 + 순번(질문용 시퀀스) |
 | 16 | `experienced_question` | 묶음 안의 질문 하나(준비된 질문 · 예상 꼬리 질문) | `EQI` + 날짜 + 순번(질문용 시퀀스) |
-| 17 | `experienced_question_type_judgment` | 질문 유형 하나의 판단 결과 | (질문 묶음, 우선순위) |
 | 18 | `experienced_interview_session` | 면접 한 건의 방 | `ERM` + 날짜 + 순번 |
 | 19 | `experienced_interview_utterance` | 받아 적은 말 한 토막 | `EUT` + 날짜 + 순번 |
 | 20 | `experienced_follow_up_recommendation` | AI가 추천한 꼬리 질문 하나 | `EFR` + 날짜 + 순번 |
@@ -122,7 +121,6 @@ erDiagram
     agent ||--o{ experienced_question_set : "agent_id"
     experienced_pre_interview_report |o--o{ experienced_question_set : "pre_interview_report_id"
     experienced_question_set ||--o{ experienced_question : "question_set_id"
-    experienced_question_set ||--o{ experienced_question_type_judgment : "question_set_id"
     experienced_interview_schedule ||--o| experienced_interview_session : "interview_id"
     experienced_interview_session ||--o{ experienced_interview_utterance : "interview_session_id"
     experienced_interview_session ||--o{ experienced_follow_up_recommendation : "interview_session_id"
@@ -189,7 +187,7 @@ erDiagram
    - 면접위원은 그 일정의 줄을 실제로 지우고 새로 넣는다.
 7. **등록 · 수정한 사람의 이름**: 사번만 저장하고 이름은 사용자 표에서 찾는다. 없으면 `-`(`new-grad-db.md` 2절 8번). 채용담당자 · 면접위원도 같다.
 8. **권한**: 경력 지원자 관리의 모든 읽기 · 쓰기는 관리자만. 면접위원은 자기 사번이 들어간 일정의 지원자만 읽는다. 면접위원의 메모 · 평가는 적은 본인만 본다(관리자도 볼 수 없다. 2026-12-05 사용자 "일단").
-9. **면접 전: 사전 리포트 · 질문(결정, 2026-12-05)**: 신입(`new-grad-generation-db.md` 2절)과 같은 규칙을 쓴다. 상태와 다시 시도(최대 3번, 간격 5분, 30분 멈춤), 지금 쓰는 줄 · 지난 줄, 질문은 결과가 나올 때 한꺼번에 넣고 판단 결과는 시도마다 다시 넣는다. 경력에서 다른 것:
+9. **면접 전: 사전 리포트 · 질문(결정, 2026-12-05)**: 신입(`new-grad-generation-db.md` 2절)과 같은 규칙을 쓴다. 상태와 다시 시도(최대 3번, 간격 5분, 30분 멈춤), 지금 쓰는 줄 · 지난 줄, 질문은 결과가 나올 때 한꺼번에 넣는다. 경력에서 다른 것:
    1. **사전 리포트를 만드는 때**: 새 지원자를 받은 뒤 그 지원자의 첨부파일이 모두 끝난 상태(`OK` · `LOW` · `FAILED` · `DOWNLOAD_FAILED`)가 되면 만든다. 쓰지 못한 파일은 빼고 만들고 사전 리포트 × 첨부파일(3.14)에 남긴다.
    2. **질문 묶음을 만드는 때**: 면접 일정이 맞춰진(`MATCHED`) 면접 종류만, 사전 리포트가 끝난 뒤 만든다. 일정이 나중에 맞춰지면 그때 만든다. 유형이 없는 지원자는 사전 리포트 · 질문을 만들지 않는다.
    3. **다시 추출한 뒤(결정, 사용자 "다시 추출했으면 그냥 덮어 쓰는 게 맞을 것 같아")**: 다시 추출이 끝나면 그 지원자의 사전 리포트와 기본 질문 묶음을 자동으로 다시 만든다(까닭 `ATTACHMENT_CHANGED`). 새로 만든 것이 지금 쓰는 줄이 되고 앞의 것은 지난 줄로 남는다. 면접일이 지났거나 면접 방을 시작한 면접 종류, 맞는 에이전트가 없거나 사용 여부가 `N` 인 면접 종류, 이미 만드는 중 · 다시 시도 기다림인 묶음은 다시 만들지 않는다(목업과 같다, 2026-12-06 대조). 그래서 "다시 만들 것" 칸(신입의 `needs_regeneration`)을 두지 않는다.
@@ -724,38 +722,6 @@ erDiagram
 - 외래 키: `question_set_id` → `experienced_question_set.question_set_id`, `parent_question_id` → `experienced_question.question_id`, `copied_from_question_id` → `experienced_question.question_id`, `question_type_id` → `question_type.question_type_id`.
 - 함수 유니크 인덱스 `order`: 같은 묶음 · 같은 위 질문 안에서 순서가 겹치지 않는다. 묶음으로 찾을 때도 쓰인다.
 - 찾기용 인덱스: 외래 키 칸 셋.
-
-### 3.17 `experienced_question_type_judgment` — 경력 질문 유형 판단 결과
-
-기본 질문 묶음을 만들 때 질문 유형마다 대상 조건에 해당하는지 판단한 결과. 신입(`new-grad-generation-db.md` 3.4)과 같다.
-
-| 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
-|---|---|---|---|---|---|
-| `question_set_id` | VARCHAR2(20 CHAR) | N |  | 어느 질문 묶음의 판단인가 → `experienced_question_set.question_set_id`. 기본 묶음만 | - |
-| `priority_order` | NUMBER(10) | N |  | 판단한 때의 질문 유형 우선순위 | - |
-| `question_type_id` | VARCHAR2(20 CHAR) | N |  | 어느 질문 유형인가 → `question_type.question_type_id` | - |
-| `question_type_name` | VARCHAR2(100 CHAR) | N |  | 판단한 때의 질문 유형 이름 | - |
-| `target_kind` | VARCHAR2(10 CHAR) | N |  | 판단한 때의 질문 대상 `RULE` · `ALL` | - |
-| `target_rule` | VARCHAR2(1000 CHAR) | Y |  | 판단한 때의 대상 조건 글. `ALL` 이면 NULL | - |
-| `judgment_result` | VARCHAR2(20 CHAR) | N |  | 판단 결과 `HIT`(해당) · `MISS`(해당 없음) · `UNKNOWN`(판단 불가) · `VALUE_MISMATCH`(값 불일치) | - |
-| `judgment_reason` | VARCHAR2(1000 CHAR) | Y |  | 근거(판단에 쓴 지원자 정보의 실제 값) | - |
-| `is_question_made` | VARCHAR2(1 CHAR) | N |  | 이 질문 유형으로 질문을 만들었나 | - |
-| `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 `SYSTEM` | - |
-| `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
-| `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
-
-- 제약:
-  - 기본 키 (`question_set_id`, `priority_order`)
-  - `CHECK (is_deleted IN ('Y', 'N'))`
-  - `CHECK (target_kind IN ('RULE', 'ALL'))`
-  - `CHECK (judgment_result IN ('HIT', 'MISS', 'UNKNOWN', 'VALUE_MISMATCH'))`
-  - `CHECK (is_question_made IN ('Y', 'N'))`
-  - `CHECK (target_kind = 'RULE' OR (judgment_result = 'HIT' AND target_rule IS NULL))`
-  - `CHECK (judgment_result IN ('HIT', 'UNKNOWN') OR is_question_made = 'N')`
-- 외래 키: `question_set_id` → `experienced_question_set.question_set_id`, `question_type_id` → `question_type.question_type_id`.
-- 찾기용 인덱스 `question_type_id`: 외래 키 칸.
 
 ### 3.18 `experienced_interview_session` — 경력 면접 방
 

@@ -499,24 +499,6 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (question_set_id)
     );
 
-    create table experienced_question_type_judgment (
-       priority_order number(10,0) not null,
-        question_set_id varchar2(20 char) not null,
-        created_at timestamp not null,
-        created_by varchar2(30 char) not null,
-        is_deleted varchar2(1 char) not null,
-        updated_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        judgment_reason varchar2(1000 char),
-        judgment_result varchar2(20 char) not null,
-        is_question_made varchar2(1 char) not null,
-        question_type_id varchar2(20 char) not null,
-        question_type_name varchar2(100 char) not null,
-        target_kind varchar2(10 char) not null,
-        target_rule varchar2(1000 char),
-        primary key (priority_order, question_set_id)
-    );
-
     create table follow_up_setting (
        agent_id varchar2(20 char) not null,
         created_at timestamp not null,
@@ -902,24 +884,6 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (question_set_id)
     );
 
-    create table new_grad_question_type_judgment (
-       priority_order number(10,0) not null,
-        question_set_id varchar2(20 char) not null,
-        created_at timestamp not null,
-        created_by varchar2(30 char) not null,
-        is_deleted varchar2(1 char) not null,
-        updated_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        judgment_reason varchar2(1000 char),
-        judgment_result varchar2(20 char) not null,
-        is_question_made varchar2(1 char) not null,
-        question_type_id varchar2(20 char) not null,
-        question_type_name varchar2(100 char) not null,
-        target_kind varchar2(10 char) not null,
-        target_rule varchar2(1000 char),
-        primary key (priority_order, question_set_id)
-    );
-
     create table new_grad_recruitment (
        recruitment_id varchar2(20 char) not null,
         created_at timestamp not null,
@@ -1110,7 +1074,6 @@ create index exp_question_set_generation_result_next_attempt_at_index on experie
 create index exp_question_set_pre_interview_report_id_index on experienced_question_set (pre_interview_report_id);
 create index exp_question_set_base_question_set_id_index on experienced_question_set (base_question_set_id);
 create index exp_question_set_persona_id_index on experienced_question_set (persona_id);
-create index exp_question_type_judgment_question_type_id_index on experienced_question_type_judgment (question_type_id);
 create index new_grad_applicant_created_at_index on new_grad_applicant (recruitment_id, created_at);
 create index new_grad_applicant_activity_created_at_index on new_grad_applicant_activity (recruitment_id, created_at);
 create index new_grad_applicant_award_created_at_index on new_grad_applicant_award (recruitment_id, created_at);
@@ -1137,7 +1100,6 @@ create index new_grad_question_set_generation_result_next_attempt_at_index on ne
 create index new_grad_question_set_pre_interview_report_id_index on new_grad_question_set (pre_interview_report_id);
 create index new_grad_question_set_base_question_set_id_index on new_grad_question_set (base_question_set_id);
 create index new_grad_question_set_persona_id_index on new_grad_question_set (persona_id);
-create index new_grad_question_type_judgment_question_type_id_index on new_grad_question_type_judgment (question_type_id);
 create index new_grad_recruitment_status_closed_at_index on new_grad_recruitment (status, closed_at);
 create index permission_assignment_employee_number_index on permission_assignment (employee_number);
 create index permission_assignment_department_code_index on permission_assignment (department_code);

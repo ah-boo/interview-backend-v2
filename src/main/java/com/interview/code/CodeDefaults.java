@@ -16,7 +16,7 @@ import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
 
 /**
- * 서버가 처음 넣는 코드 그룹과 코드: 새 DB 구상(`system-db.sql`)의 시드(그룹 31 · 코드 120)를 리소스 `code/code-defaults.tsv` 에서 읽는다(2026-12-06).
+ * 서버가 처음 넣는 코드 그룹과 코드: 새 DB 구상(`system-db.sql`)의 시드(그룹 30 · 코드 116. 2026-12-11 판단 결과 그룹을 뺐다)를 리소스 `code/code-defaults.tsv` 에서 읽는다(2026-12-06).
  * 없는 그룹만 그 코드와 함께 넣는다(이미 있는 그룹 · 사람이 고친 코드는 건드리지 않는다).
  * 다만 배지 색은 2026-12-06 에 시드에 생겼으므로, 앞 판의 시드로 들어가 아무도 고치지 않은 코드의 빈 배지 색은 채운다({@link CodeService#insertDefaultsIfMissing()}).
  */

@@ -223,9 +223,9 @@ class CodeApiTest extends ApiTestSupport {
     /** 화면이 읽는 코드 전체(GET /codes), 배지 색 고르기와 확인, 프로그램이 보는 그룹 표시(API 명세 16장. 2026-12-06). */
     @Test
     void screenCodesToneAndProgramUsed() throws Exception {
-        // 처음 값: 그룹 31개. 상태 배지 색 여섯, 추천 출처 · 말한 사람을 알아낸 방법이 들어 있고 배지 색이 채워져 있다
+        // 처음 값: 그룹 30개. 상태 배지 색 여섯, 추천 출처 · 말한 사람을 알아낸 방법이 들어 있고 배지 색이 채워져 있다
         JsonNode all = apiGet(login("E1002"), "/api/v1/codes").expect(200).json.get("items");
-        assertThat(all.size()).isGreaterThanOrEqualTo(31);
+        assertThat(all.size()).isGreaterThanOrEqualTo(30);
         JsonNode colors = find(all, "STATUS_COLOR");
         assertThat(colors.get("codes").size()).isEqualTo(6);
         JsonNode red = find(colors.get("codes"), "RED");

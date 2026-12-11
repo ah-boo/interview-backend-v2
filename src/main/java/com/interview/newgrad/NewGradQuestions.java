@@ -517,8 +517,6 @@ class NewGradQuestions {
         }
         set.putState(o);
         o.put("lastAttemptedAt", set.lastAttemptedAt);
-        // 질문 유형별 판단 결과: Agent 가 판단을 돌려주지 않아 아직 늘 비어 있다
-        o.putArray("judgments");
         // 그 에이전트의 기본 페르소나: 만들 때 쓰는 페르소나는 쓰는 것 가운데 맨 앞의 것이다. 여기서는 주지 않는다
         o.putNull("defaultPersona");
         o.putArray("missingAttachments");

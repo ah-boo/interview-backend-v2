@@ -1,4 +1,4 @@
--- 새 구상(docs/20261204/new-grad-generation-db.md)의 신입 사전 리포트 · 질문 묶음 · 질문 · 판단 결과 · 물었음 표시 표 5개. Oracle 19c.
+-- 새 구상(docs/20261204/new-grad-generation-db.md)의 신입 사전 리포트 · 질문 묶음 · 질문 · 물었음 표시 표 4개. Oracle 19c.
 -- tools/db/build-newgrad-generation-20261204.js 가 만든다. 손으로 고치지 않는다.
 -- 시퀀스는 sequences.sql, 채용 시즌(new_grad_recruitment)은 new-grad-db.sql 이 먼저 만든다.
 
@@ -204,49 +204,6 @@ CREATE UNIQUE INDEX new_grad_question_order_unique ON new_grad_question (questio
 CREATE INDEX new_grad_question_parent_question_id_index ON new_grad_question (parent_question_id);
 CREATE INDEX new_grad_question_copied_from_question_id_index ON new_grad_question (copied_from_question_id);
 CREATE INDEX new_grad_question_question_type_id_index ON new_grad_question (question_type_id);
-
--- 질문 유형 판단 결과
-CREATE TABLE new_grad_question_type_judgment (
-  question_set_id    VARCHAR2(20 CHAR) NOT NULL,
-  priority_order     NUMBER(10) NOT NULL,
-  question_type_id   VARCHAR2(20 CHAR) NOT NULL,
-  question_type_name VARCHAR2(100 CHAR) NOT NULL,
-  target_kind        VARCHAR2(10 CHAR) NOT NULL,
-  target_rule        VARCHAR2(1000 CHAR),
-  judgment_result    VARCHAR2(20 CHAR) NOT NULL,
-  judgment_reason    VARCHAR2(1000 CHAR),
-  is_question_made   VARCHAR2(1 CHAR) NOT NULL,
-  is_deleted         VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  created_by         VARCHAR2(30 CHAR) NOT NULL,
-  created_at         TIMESTAMP NOT NULL,
-  updated_by         VARCHAR2(30 CHAR) NOT NULL,
-  updated_at         TIMESTAMP NOT NULL,
-  CONSTRAINT new_grad_question_type_judgment_primary_key PRIMARY KEY (question_set_id, priority_order),
-  CONSTRAINT new_grad_question_type_judgment_check_1 CHECK (is_deleted IN ('Y', 'N')),
-  CONSTRAINT new_grad_question_type_judgment_check_2 CHECK (target_kind IN ('RULE', 'ALL')),
-  CONSTRAINT new_grad_question_type_judgment_check_3 CHECK (judgment_result IN ('HIT', 'MISS', 'UNKNOWN', 'VALUE_MISMATCH')),
-  CONSTRAINT new_grad_question_type_judgment_check_4 CHECK (is_question_made IN ('Y', 'N')),
-  CONSTRAINT new_grad_question_type_judgment_check_5 CHECK (target_kind = 'RULE' OR (judgment_result = 'HIT' AND target_rule IS NULL)),
-  CONSTRAINT new_grad_question_type_judgment_check_6 CHECK (judgment_result IN ('HIT', 'UNKNOWN') OR is_question_made = 'N')
-);
-COMMENT ON TABLE new_grad_question_type_judgment IS '질문 유형 판단 결과';
-COMMENT ON COLUMN new_grad_question_type_judgment.question_set_id IS '어느 질문 묶음을 만들 때의 판단인가 → new_grad_question_set.question_set_id. 기본 묶음만';
-COMMENT ON COLUMN new_grad_question_type_judgment.priority_order IS '판단한 때의 질문 유형 우선순위';
-COMMENT ON COLUMN new_grad_question_type_judgment.question_type_id IS '어느 질문 유형인가 → question_type.question_type_id(agent-db.md). 질문 유형을 지워도(지움 표시) 그대로 가리킨다';
-COMMENT ON COLUMN new_grad_question_type_judgment.question_type_name IS '판단한 때의 질문 유형 이름';
-COMMENT ON COLUMN new_grad_question_type_judgment.target_kind IS '판단한 때의 질문 대상. RULE(조건에 해당하는 지원자) · ALL(모든 지원자). 코드 그룹 QUESTION_TARGET(codes.md 2.11)';
-COMMENT ON COLUMN new_grad_question_type_judgment.target_rule IS '판단한 때의 대상 조건 글. ALL 이면 NULL';
-COMMENT ON COLUMN new_grad_question_type_judgment.judgment_result IS '판단 결과. HIT(해당) · MISS(해당 없음) · UNKNOWN(판단 불가) · VALUE_MISMATCH(값 불일치)';
-COMMENT ON COLUMN new_grad_question_type_judgment.judgment_reason IS '근거. 판단에 쓴 지원자 정보의 실제 값(예: 환산학점 4.48 · 졸업여부 졸업예정). 값 불일치면 두 값을 함께. ALL 이면 NULL';
-COMMENT ON COLUMN new_grad_question_type_judgment.is_question_made IS '이 질문 유형으로 질문을 만들었나(대체 질문도 만든 것으로 본다)';
-COMMENT ON COLUMN new_grad_question_type_judgment.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
-COMMENT ON COLUMN new_grad_question_type_judgment.created_by IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM';
-COMMENT ON COLUMN new_grad_question_type_judgment.created_at IS '등록일. 만들기 시작한 때';
-COMMENT ON COLUMN new_grad_question_type_judgment.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
-COMMENT ON COLUMN new_grad_question_type_judgment.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-ALTER TABLE new_grad_question_type_judgment ADD CONSTRAINT new_grad_question_type_judgment_question_set_id_foreign_key FOREIGN KEY (question_set_id) REFERENCES new_grad_question_set(question_set_id);
-ALTER TABLE new_grad_question_type_judgment ADD CONSTRAINT new_grad_question_type_judgment_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
-CREATE INDEX new_grad_question_type_judgment_question_type_id_index ON new_grad_question_type_judgment (question_type_id);
 
 -- 물었음 표시
 CREATE TABLE new_grad_question_asked_mark (

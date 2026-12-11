@@ -23,11 +23,11 @@
    - 화면 코드 안의 이름표(`lib/labels.js`)는 아래 8번의 대신 쓸 이름으로만 남긴다.
 7. **읽는 때**: 로그인한 뒤 한 번, 사용 중 · 사용 끔을 모두 포함한 코드 전체를 받아 기억해 둔다. 코드 관리에서 저장하면 그 화면이 다시 받는다. 다른 사람이 고친 것은 다음 로그인(또는 새로 고침) 때 보인다.
    - API(제안 값): `GET /codes` → `{ items[{ groupCode, codes[{ code, name, tone(배지 색 코드), sortOrder, enabled, extras(STATUS_COLOR 그룹만: RGB 둘 · 화면 클래스) }] }] }`. 로그인한 사용자면 누구나 읽는다(면접위원 화면도 이름을 쓴다). 지운 그룹 · 코드(`is_deleted = 'Y'`)는 주지 않는다. 설명은 주지 않고, 추가 내용은 상태 배지 색(`STATUS_COLOR`, 2.29) 그룹만 준다. 화면은 코드의 `tone`(예 `RED`)으로 그 그룹을 찾아 점을 칠한다(코드 관리 화면은 따로 `GET /admin/code-groups`). 배지 색 고르기처럼 추가 내용이 필요한 곳은 따로 준다(지금처럼 `GET /admin/personas/badge-colors`).
-   - 그룹 31개 · 코드 120개라 한 번에 받아도 가볍다. 화면마다 그룹을 따로 요청하지 않는다.
+   - 그룹 30개 · 코드 116개라 한 번에 받아도 가볍다. 화면마다 그룹을 따로 요청하지 않는다.
 8. **읽지 못했을 때**: 화면 코드에 적어 둔 지금의 이름 · 색으로 보이고, 그것도 없으면 코드 값 글자를 그대로 보인다. 화면이 비지 않게 한다. 읽기 실패를 따로 알리지 않는다.
 9. **사용을 끈 코드 · 새로 더한 코드**:
    - 사용을 끈 코드는 고르는 칸 · 탭에서 빠진다. 이미 저장된 줄에서는 이름이 그대로 보인다(페르소나 배지 색과 같다. `system-db.md` 3.5).
-   - 코드는 12/03 결정대로 어느 그룹에나 더할 수 있다. 다만 "프로그램이 봄"이 Y인 그룹(1절, 31개 중 27개. N은 반기 · 배지 색 · 질문 은행 분야 · 상태 배지 색 넷)에 더한 코드는 프로그램과 `CHECK` 를 고치기 전에는 쓰이지 않는다(2번). 코드 관리 화면은 그런 그룹을 고르면 안내 한 줄을 보인다: "이 그룹은 프로그램이 값을 보고 동작합니다. 새로 더한 코드는 개발이 반영된 뒤에 쓰입니다." **(임시: 글)** 그래서 `GET /admin/code-groups` 의 그룹마다 "프로그램이 봄"(`programUsed` Y · N, 제안 값)을 준다. 이 값은 코드 그룹 표에 칸으로 두지 않고 서버 코드가 안다(그룹이 프로그램과 함께 생기므로) **(권장)**.
+   - 코드는 12/03 결정대로 어느 그룹에나 더할 수 있다. 다만 "프로그램이 봄"이 Y인 그룹(1절, 30개 중 26개. N은 반기 · 배지 색 · 질문 은행 분야 · 상태 배지 색 넷)에 더한 코드는 프로그램과 `CHECK` 를 고치기 전에는 쓰이지 않는다(2번). 코드 관리 화면은 그런 그룹을 고르면 안내 한 줄을 보인다: "이 그룹은 프로그램이 값을 보고 동작합니다. 새로 더한 코드는 개발이 반영된 뒤에 쓰입니다." **(임시: 글)** 그래서 `GET /admin/code-groups` 의 그룹마다 "프로그램이 봄"(`programUsed` Y · N, 제안 값)을 준다. 이 값은 코드 그룹 표에 칸으로 두지 않고 서버 코드가 안다(그룹이 프로그램과 함께 생기므로) **(권장)**.
 
 ## 1. 그룹 목록
 
@@ -41,9 +41,9 @@
 | 6 | `REPORT_GENERATION_STATUS` | 사전 리포트 상태 | `new_grad_pre_interview_report.generation_status` · 경력 `experienced_pre_interview_report.generation_status` | Y | **(권장)** `new-grad-generation-db.md` 2.1 |
 | 7 | `QUESTION_RESULT` | 질문 생성 결과 | `new_grad_question_set.generation_result` · 경력 `experienced_question_set.generation_result` | Y | **(결정)** 2026-12-04. 목업 코드 관리와 같은 그룹 코드 |
 | 8 | `GENERATION_CAUSE` | 만든 까닭 | 신입 두 표의 `creation_cause` · `needs_regeneration_cause`, 경력 두 표의 `creation_cause` | Y | **(권장)** 같은 곳 2.2 |
-| 9 | `JUDGMENT_RESULT` | 판단 결과 | `new_grad_question_type_judgment.judgment_result` · 경력 `experienced_question_type_judgment.judgment_result` | Y | **(권장)** 같은 곳 3.4 |
+| 9 | ~~`JUDGMENT_RESULT`~~ | ~~판단 결과~~ | (뺌) | - | **(결정)** 2026-12-11 판단 결과 표와 함께 뺐다(2.9). 번호는 비워 둔다 |
 | 10 | `QUESTION_LENGTH` | 질문 길이 | `persona.question_length` | Y | **(권장)** `persona-db.md` 2절 8번 |
-| 11 | `QUESTION_TARGET` | 질문 대상 | `new_grad_question_type_judgment.target_kind` · `question_type.target_kind` · 경력 `experienced_question_type_judgment.target_kind` (질문 유형 표를 다시 정하면 그 표의 칸도) | Y | **(결정)** 2026-12-04. 목업 코드 관리와 같은 그룹 |
+| 11 | `QUESTION_TARGET` | 질문 대상 | `question_type.target_kind` | Y | **(결정)** 2026-12-04. 목업 코드 관리와 같은 그룹 |
 | 12 | `BADGE_COLOR` | 배지 색 | `persona.badge_tone` | N | **(결정)** 2026-12-04 사용자 "배지색을 코드값으로 관리하고 선택하는 화면을 만들자" |
 | 13 | `TRACK` | 구분 | `agent.track` | Y | **(권장)** `agent-db.md` |
 | 14 | `RULE_UNSURE` | 애매할 때 | `question_type.unsure_action` | Y | **(권장)** `agent-db.md`. 목업 코드 관리와 같은 그룹 코드 |
@@ -187,16 +187,9 @@
 - 경력 사전 리포트 · 질문 묶음의 만든 까닭은 `FIRST` · `ATTACHMENT_CHANGED`(다시 추출해 첨부파일이 바뀜, 자동으로 다시 만듦) · `MANUAL` 셋이다(`experienced-db.md` 2절 9번, 2026-12-05).
 - 질문 묶음의 만든 쪽(`DEFAULT` · `INTERVIEWER`)과 범위(`ALL` · `SELECTED`)는 화면에 이름으로 내지 않는 내부 값이라 코드 그룹에 두지 않고 `CHECK` 만 둔다 **(임시)**.
 
-### 2.9 `JUDGMENT_RESULT` — 판단 결과 (권장)
+### 2.9 (뺌) `JUDGMENT_RESULT` — 판단 결과
 
-| 순서 | 코드 | 이름 | 배지 색 |
-|---|---|---|---|
-| 1 | `HIT` | 해당 | `GREEN` |
-| 2 | `MISS` | 해당 없음 | `GRAY` |
-| 3 | `UNKNOWN` | 판단 불가 | `ORANGE` |
-| 4 | `VALUE_MISMATCH` | 값 불일치 | `RED` |
-
-- 뜻은 `../20261201/` 3.30의 4번. 질문 대상(`RULE` · `ALL`)은 2.11.
+- 2026-12-11 사용자 결정으로 판단 결과 표(신입 · 경력)를 설계에서 뺄 때 이 그룹도 뺐다. 이 그룹만 쓰던 표다. 다른 그룹의 번호와 절 번호를 바꾸지 않으려고 9번은 비워 둔다. 처음 값에 넣지 않는다.
 
 ### 2.10 `QUESTION_LENGTH` — 질문 길이 (권장)
 
@@ -216,7 +209,7 @@
 | 2 | `ALL` | 모든 지원자 |
 
 - 목업 코드 관리 · `lib/labels.js` 의 `QUESTION_TARGET` 그대로다(2026-12-04 사용자 "반영해줘").
-- 지금은 판단 결과 표의 `target_kind`(판단한 때의 질문 대상을 옮겨 적은 값)에 쓴다. 질문 유형 표를 다시 정하면 그 표의 질문 대상 칸도 이 그룹을 쓴다. 프로그램이 값을 보므로 `CHECK (target_kind IN ('RULE', 'ALL'))` 도 둔다.
+- 질문 유형 표의 질문 대상 칸(`question_type.target_kind`)에 쓴다(판단 결과 표는 2026-12-11에 뺐다). 프로그램이 값을 보므로 `CHECK (target_kind IN ('RULE', 'ALL'))` 도 둔다.
 
 ### 2.12 `BADGE_COLOR` — 배지 색 (결정: 그룹, 임시: 색 열 가지)
 

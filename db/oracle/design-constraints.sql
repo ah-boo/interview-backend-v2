@@ -11,7 +11,7 @@ ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- CHECK 제약 230개
+-- CHECK 제약 229개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_3 CHECK (sort_order >= 1);
@@ -192,8 +192,7 @@ ALTER TABLE experienced_check_point ADD CONSTRAINT exp_check_point_check_3 CHECK
 ALTER TABLE experienced_check_point ADD CONSTRAINT exp_check_point_check_4 CHECK ((title IS NULL AND content IS NULL) OR (title IS NOT NULL AND content IS NOT NULL));
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_check_2 CHECK (REGEXP_LIKE(question_set_id, '^EQS[0-9]{16}$'));
-ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_check_3 CHECK (creator_kind IN ('DEFAULT', 'INTERVIEWER', 'PERSONA'));
-ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_check_4 CHECK ((creator_kind IN ('DEFAULT', 'PERSONA') AND interviewer_employee_number IS NULL) OR (creator_kind = 'INTERVIEWER' AND interviewer_employee_number IS NOT NULL));
+ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_check_3 CHECK (creator_kind IN ('DEFAULT', 'PERSONA'));
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_check_5 CHECK (regeneration_scope IN ('ALL', 'SELECTED'));
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_check_6 CHECK ((regeneration_scope = 'ALL' AND base_question_set_id IS NULL) OR (regeneration_scope = 'SELECTED' AND base_question_set_id IS NOT NULL));
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_check_7 CHECK (target_question_count BETWEEN 1 AND 10);
@@ -262,7 +261,7 @@ CREATE UNIQUE INDEX exp_applicant_attachment_sequence_unique ON experienced_appl
 CREATE UNIQUE INDEX exp_interview_schedule_matched_unique ON experienced_interview_schedule (CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN agent_id END);
 CREATE UNIQUE INDEX exp_pre_interview_report_current_unique ON experienced_pre_interview_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END);
 CREATE UNIQUE INDEX exp_interview_kind_report_current_unique ON experienced_interview_kind_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END);
-CREATE UNIQUE INDEX exp_question_set_current_unique ON experienced_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN NVL(interviewer_employee_number, '-') END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN creator_kind = 'PERSONA' THEN persona_id ELSE '-' END END);
+CREATE UNIQUE INDEX exp_question_set_current_unique ON experienced_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN creator_kind = 'PERSONA' THEN persona_id ELSE '-' END END);
 CREATE UNIQUE INDEX exp_question_order_unique ON experienced_question (question_set_id, NVL(parent_question_id, '-'), sequence_number);
 CREATE UNIQUE INDEX exp_interview_session_schedule_unique ON experienced_interview_session (CASE WHEN is_deleted = 'N' THEN interview_id END);
 CREATE UNIQUE INDEX exp_follow_up_recommendation_agent_key_unique ON experienced_follow_up_recommendation (CASE WHEN agent_recommendation_key IS NOT NULL THEN interview_session_id END, agent_recommendation_key);

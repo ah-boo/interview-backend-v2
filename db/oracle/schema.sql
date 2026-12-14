@@ -536,7 +536,6 @@ create sequence question_sequence start with 1 increment by  1;
         failure_reason varchar2(1000 char),
         generated_at timestamp,
         generation_result varchar2(20 char) not null,
-        interviewer_employee_number varchar2(30 char),
         kind_report_id varchar2(20 char),
         last_attempted_at timestamp not null,
         next_attempt_at timestamp,

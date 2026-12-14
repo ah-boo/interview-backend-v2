@@ -23,7 +23,8 @@ import lombok.RequiredArgsConstructor;
  * - 필수: 이름(20자까지), 설명(120자까지), 배지 색, 면접 스타일. 이름은 겹칠 수 없다.
  * - 고를 수 있는 배지 색은 코드 관리의 "배지 색"(BADGE_COLOR) 그룹에서 사용 중인 코드다(API 명세 16장).
  * - 지우면 줄을 지우지 않고 지움 표시를 한다. 지운 것은 목록 · 고르기 · 이름 중복 검사에서 모두 빠진다(없는 것과 같다).
- * - 어느 페르소나든 지울 수 있다. 다만 면접위원이 이 페르소나로 경력 질문을 다시 만들었거나(신입은 2026-12-15 에 면접위원 묶음을 없앴다), 이 페르소나를 고른 면접이 시작 · 끝났으면 지우지 못한다(PERSONA_IN_USE).
+ * - 어느 페르소나든 지울 수 있다(2026-12-15 부터. 앞에는 면접위원이 이 페르소나로 질문을 다시 만들었으면 PERSONA_IN_USE 로 막았다. 면접위원 묶음을 신입 · 경력 모두 없앴다).
+ *   지운 페르소나의 페르소나 묶음은 남지만 칩에 나오지 않는다(칩은 사용 중인 페르소나만).
  * - 사용 중인 페르소나를 하나 이상 남길 필요는 없다(PERSONA_LAST_ONE · PERSONA_BUILT_IN 은 없앴다).
  */
 @Service
@@ -124,10 +125,6 @@ public class PersonaService {
     @Transactional
     public void delete(String id, CurrentUser user) {
         Persona p = get(id);
-        // 면접위원이 이 페르소나로 다시 만든 경력 질문이 남아 있으면 어떤 페르소나로 만들었는지가 끊긴다(새 구상 `persona-db.md` 2절 3번).
-        if (repository.countExperiencedInterviewerSetsOf(id) > 0) {
-            throw ApiException.conflict("PERSONA_IN_USE", "면접위원이 이 페르소나로 만든 질문이 있어 삭제할 수 없습니다. 더 쓰지 않으려면 사용을 꺼 주세요.");
-        }
         // 줄을 지우지 않고 지움 표시를 한다. 지운 사람 · 때는 수정아이디 · 수정일에 남는다.
         p.setDeleted(true);
         touch(p, user);

@@ -23,9 +23,9 @@ import lombok.Setter;
 
 /**
  * 경력 지원자 한 명 × 면접 종류(에이전트) 하나의 질문을 한 번 만든 것. 새 DB 구상의 표 `experienced_question_set`
- * (`docs/db-v2/20261204/experienced-db.md` 3.15절. 2026-12-05). 기본 묶음과 면접위원 묶음을 `creator_kind` 로 나눈다.
+ * (`docs/db-v2/20261204/experienced-db.md` 3.15절. 2026-12-05). 기본 묶음과 페르소나 묶음을 `creator_kind` 로 나눈다(면접위원 묶음은 2026-12-15 에 없앴다).
  * 면접 일정이 맞춰진(MATCHED) 면접 종류만 만든다. 다시 만들면 새 줄, 다시 시도하면 같은 줄을 고친다.
- * 지금 쓰는 줄(`is_current` = Y)은 다 만든 줄(OK · SHORT · FALLBACK)만 될 수 있고 (지원자ID, 에이전트, 만든 면접위원)마다 하나다(코드가 지킨다).
+ * 지금 쓰는 줄(`is_current` = Y)은 다 만든 줄(OK · SHORT · FALLBACK)만 될 수 있고 (지원자ID, 에이전트, 만든 쪽, 페르소나)마다 하나다(코드가 지킨다).
  * 질문 줄은 결과가 나올 때 한꺼번에 넣는다. 면접과는 따로 잇지 않는다((지원자ID, 에이전트)로 맞춘 일정에서 찾는다).
  */
 @Entity
@@ -51,7 +51,6 @@ public class ExpQuestionSet extends AuditedRow {
     public static final String FAILED = "FAILED";
 
     public static final String CREATOR_DEFAULT = "DEFAULT";
-    public static final String CREATOR_INTERVIEWER = "INTERVIEWER";
     /** 페르소나 묶음(2026-12-15): 기본 묶음의 말투만 그 페르소나로 바꾼 것. persona_id · default_question_set_id 가 있다. */
     public static final String CREATOR_PERSONA = "PERSONA";
     public static final String SCOPE_ALL = "ALL";
@@ -78,13 +77,9 @@ public class ExpQuestionSet extends AuditedRow {
     @Column(name = "agent_id", nullable = false, length = 20)
     private String agentId;
 
-    /** 만든 쪽 DEFAULT(기본) · INTERVIEWER(면접위원) · PERSONA(페르소나 묶음. 2026-12-15). */
+    /** 만든 쪽 DEFAULT(기본) · PERSONA(페르소나 묶음. 2026-12-15). 면접위원 묶음(INTERVIEWER)과 그 사번 칸은 2026-12-15 에 없앴다(E4-2). */
     @Column(name = "creator_kind", nullable = false, length = 20)
     private String creatorKind = CREATOR_DEFAULT;
-
-    /** 면접위원 묶음을 만든 면접위원의 사번. 기본 묶음은 NULL. */
-    @Column(name = "interviewer_employee_number", length = 30)
-    private String interviewerEmployeeNumber;
 
     /** 만들 때 쓴 페르소나. NULL = 페르소나 없이(2026-12-15 부터 기본 묶음은 늘 NULL). 페르소나 묶음은 반드시. */
     @Column(name = "persona_id", length = 20)

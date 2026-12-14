@@ -783,7 +783,6 @@ class ExpGeneration {
         /** 만들 때 쓴 면접 종류별 리포트(2026-12-15)와 그 확인할 점: 질문 유형 이름 → 확인할 점 ID. */
         String kindReportId;
         Map<String, String> checkPoints = new HashMap<String, String>();
-        String personaId;
         /** 만들 수 없는 까닭(다시 시도해도 같다). */
         String blocked;
     }
@@ -1107,12 +1106,8 @@ class ExpGeneration {
         // (2026-12-09 사용자 결정 "목업대로 늘 만들기". 그전에는 실시간 꼬리 질문 추천이 없는 면접 종류에서만 만들었다)
         request.setPredictedFollowUps(Integer.valueOf(Math.max(0, agent.getMaxFollowUps())));
         request.setQuestionSetting(questionPrepService.findFor(Track.EXPERIENCED, agent.getApplicantType(), agent.getInterviewType()));
-        // 기본 묶음은 페르소나 없이 만든다(2026-12-15. 페르소나마다의 말투는 페르소나 묶음으로). 면접위원 묶음은 고른 페르소나로
-        Persona persona = null;
-        if (!set.isDefaultSet() && set.getPersonaId() != null) {
-            persona = personaService.resolver().resolve(set.getPersonaId(), false);
-        }
-        request.setPersona(PersonaParts.agent(persona));
+        // 기본 묶음은 페르소나 없이 만든다(2026-12-15. 페르소나마다의 말투는 페르소나 묶음으로. 면접위원 묶음은 2026-12-15 에 없앴다)
+        request.setPersona(PersonaParts.agent(null));
         request.setParts(QUESTIONS_ONLY);
         // 확인할 점이 있으면 거기서 만든다(확인할 점 하나에서 질문 하나라 JD · 이력서로 나누지 않는다). 없으면 앞의 방식 그대로
         if (kindCurrent != null) {
@@ -1137,7 +1132,6 @@ class ExpGeneration {
         }
         p.request = request;
         p.agent = agent;
-        p.personaId = persona == null ? null : persona.getId();
         return p;
     }
 
@@ -1353,8 +1347,7 @@ class ExpGeneration {
             LocalDateTime now) {
         for (ExpQuestionSet other : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(set.getApplicantNumber()))) {
             if (other.isCurrent() && !other.getId().equals(set.getId()) && other.getAgentId().equals(set.getAgentId())
-                    && other.getCreatorKind().equals(set.getCreatorKind())
-                    && same(other.getInterviewerEmployeeNumber(), set.getInterviewerEmployeeNumber())) {
+                    && other.getCreatorKind().equals(set.getCreatorKind())) {
                 other.setCurrent(Boolean.FALSE);
                 other.touch(AuditedRow.SYSTEM, now);
                 setRepository.save(other);
@@ -1372,7 +1365,6 @@ class ExpGeneration {
         }
         set.setPreInterviewReportId(prepared.reportId);
         set.setKindReportId(prepared.kindReportId);
-        set.setPersonaId(prepared.personaId);
         set.setAiModelName(cut(response.getModel(), 100));
         set.setPromptVersion(PROMPT_QUESTIONS);
         set.setGeneratedAt(now);
@@ -1756,10 +1748,6 @@ class ExpGeneration {
     private static String message(RuntimeException e) {
         String m = e.getMessage();
         return m == null || m.trim().isEmpty() ? "질문과 사전 리포트를 만들지 못했습니다." : m;
-    }
-
-    private static boolean same(Object a, Object b) {
-        return a == null ? b == null : a.equals(b);
     }
 
     private static String cut(String s, int max) {

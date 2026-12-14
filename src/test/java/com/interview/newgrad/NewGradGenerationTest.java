@@ -334,6 +334,11 @@ class NewGradGenerationTest extends ApiTestSupport {
             assertThat(q.get("checkPoint").get("title").asText()).isEqualTo(item.get("checkPoint").get("title").asText());
             assertThat(q.get("checkPoint").get("detail").asText()).isNotEmpty();
             assertThat(q.get("fallback").asBoolean()).isFalse();
+            // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(2026-12-15): Agent 가 준 값을 저장해 그대로 보인다
+            assertThat(q.get("firstScore").asInt()).isBetween(0, 100);
+            assertThat(q.get("answerTypes").size()).isEqualTo(2);
+            assertThat(q.get("guide").get(0).asText()).isEqualTo("본인이 직접 한 일과 판단 근거를 설명하는가");
+            assertThat(i.get("questions").get(1).get("firstScore").asInt()).as("차례마다 다른 지수").isNotEqualTo(q.get("firstScore").asInt());
             // 같은 순위로 묶은 두 유형의 질문은 "우선순위"가 같다(목록 위치였다면 하나 차이)
             assertThat(i.get("questions").get(1).get("priority").asInt()).isEqualTo(q.get("priority").asInt());
         }

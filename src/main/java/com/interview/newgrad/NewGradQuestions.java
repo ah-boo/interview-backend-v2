@@ -608,6 +608,41 @@ class NewGradQuestions {
         return o;
     }
 
+    /** 줄바꿈으로 이은 글을 줄마다 배열에 넣는다(빈 줄은 뺀다). */
+    private static void putLines(ArrayNode out, String joined) {
+        if (joined == null) {
+            return;
+        }
+        for (String line : joined.split("\n")) {
+            if (!line.trim().isEmpty()) {
+                out.add(line.trim());
+            }
+        }
+    }
+
+    /**
+     * 글 목록을 줄바꿈으로 잇는다(예상 답변 유형 · 평가 가이드. 2026-12-15). 빈 줄은 빼고, 한 줄 안의 줄바꿈은 빈칸으로 바꾼다.
+     * max 자를 넘으면 들어가는 줄까지만 둔다. 남는 줄이 없으면 null.
+     */
+    static String joinLines(List<String> lines, int max) {
+        StringBuilder out = new StringBuilder();
+        for (String line : lines == null ? Collections.<String>emptyList() : lines) {
+            String t = line == null ? "" : line.replaceAll("\\s+", " ").trim();
+            if (t.isEmpty()) {
+                continue;
+            }
+            int add = (out.length() == 0 ? 0 : 1) + t.length();
+            if (out.length() + add > max) {
+                break;
+            }
+            if (out.length() > 0) {
+                out.append('\n');
+            }
+            out.append(t);
+        }
+        return out.length() == 0 ? null : out.toString();
+    }
+
     /** 확인할 점 { title, detail }. 없으면(칸이 없거나 확인할 점을 만들지 못했으면) null 노드. */
     private static JsonNode checkPoint(NewGradCheckPoint row) {
         if (row == null || row.getTitle() == null) {
@@ -699,6 +734,14 @@ class NewGradQuestions {
             }
             item.put("fallback", q.isFallback());
             item.set("checkPoint", checkPoint(q.getCheckPointId() == null ? null : checks.get(q.getCheckPointId())));
+            // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(2026-12-15. 없으면 null · [])
+            if (q.getFirstQuestionScore() == null) {
+                item.putNull("firstScore");
+            } else {
+                item.put("firstScore", q.getFirstQuestionScore().intValue());
+            }
+            putLines(item.putArray("answerTypes"), q.getExpectedAnswerTypes());
+            putLines(item.putArray("guide"), q.getEvaluationGuide());
             item.put("regenerated", partly && q.getCopiedFromQuestionId() == null);
             // 예상 꼬리질문마다 새로 만들었는가(followUps 와 같은 순서 · 같은 수. 고른 질문만 다시 만든 묶음에서만 true 가 있다)
             ArrayNode fr = item.putArray("followRegenerated");

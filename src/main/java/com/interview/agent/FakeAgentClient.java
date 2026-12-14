@@ -174,6 +174,12 @@ public class FakeAgentClient implements AgentClient {
                     for (int n = 1; n <= predictedFollowUps; n++) {
                         q.getFollowUps().add(name + " 질문의 예상 꼬리질문 " + n + ": 그 일에서 어려웠던 점을 말해 주세요.");
                     }
+                    // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(2026-12-15): 차례마다 다른 지수
+                    q.setFirstScore(Integer.valueOf(Math.max(40, 92 - 11 * (response.getQuestions().size() + 1))));
+                    q.getAnswerTypes().add("경험을 구체적으로 설명");
+                    q.getAnswerTypes().add("팀 성과 위주로 설명");
+                    q.getGuide().add("본인이 직접 한 일과 판단 근거를 설명하는가");
+                    q.getGuide().add("결과를 숫자나 사실로 말하는가");
                     response.getQuestions().add(q);
                 }
             }

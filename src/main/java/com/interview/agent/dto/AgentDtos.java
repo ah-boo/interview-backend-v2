@@ -186,6 +186,12 @@ public final class AgentDtos {
         private List<String> followUps = new ArrayList<String>();
         /** 대체 질문인가(선택). AI 가 만들지 못해 질문 유형의 대체 질문을 넣었을 때 true 로 온다. 없으면 false. */
         private boolean fallback;
+        /** 첫 질문 지수 0 ~ 100(선택. 2026-12-15). 신입 확인할 점에서 만든 질문만 온다. */
+        private Integer firstScore;
+        /** 예상 답변 유형(선택. 2026-12-15). */
+        private List<String> answerTypes = new ArrayList<String>();
+        /** 평가 가이드(선택. 2026-12-15). */
+        private List<String> guide = new ArrayList<String>();
 
         public GeneratedQuestion(String source, String category, String text, String intent) {
             this.source = source;

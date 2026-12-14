@@ -81,6 +81,18 @@ public class NewGradQuestion extends AuditedRow {
     @Column(name = "referenced_information", length = 500)
     private String referencedInformation;
 
+    /** 첫 질문 지수 0 ~ 100(2026-12-15. v9 질문 상세). 확인할 점에서 만든 준비된 질문만. */
+    @Column(name = "first_question_score", columnDefinition = "number(3)")
+    private Integer firstQuestionScore;
+
+    /** 예상 답변 유형(줄바꿈으로 이음, 0 ~ 4줄. 2026-12-15). */
+    @Column(name = "expected_answer_types", length = 400)
+    private String expectedAnswerTypes;
+
+    /** 평가 가이드(줄바꿈으로 이음, 0 ~ 4줄. 2026-12-15). */
+    @Column(name = "evaluation_guide", length = 400)
+    private String evaluationGuide;
+
     @Convert(converter = YnConverter.class)
     @Column(name = "is_fallback", nullable = false, length = 1)
     private Boolean fallback = Boolean.FALSE;

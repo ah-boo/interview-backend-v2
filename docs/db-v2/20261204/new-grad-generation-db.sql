@@ -287,6 +287,9 @@ CREATE TABLE new_grad_question (
   question_text           VARCHAR2(1000 CHAR) NOT NULL,
   referenced_information  VARCHAR2(500 CHAR),
   is_fallback             VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
+  first_question_score    NUMBER(3),
+  expected_answer_types   VARCHAR2(400 CHAR),
+  evaluation_guide        VARCHAR2(400 CHAR),
   is_deleted              VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   created_by              VARCHAR2(30 CHAR) NOT NULL,
   created_at              TIMESTAMP NOT NULL,
@@ -298,7 +301,8 @@ CREATE TABLE new_grad_question (
   CONSTRAINT new_grad_question_check_3 CHECK (is_fallback IN ('Y', 'N')),
   CONSTRAINT new_grad_question_check_4 CHECK (sequence_number >= 1),
   CONSTRAINT new_grad_question_check_5 CHECK (parent_question_id IS NULL OR parent_question_id <> question_id),
-  CONSTRAINT new_grad_question_check_6 CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N'))
+  CONSTRAINT new_grad_question_check_6 CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N')),
+  CONSTRAINT new_grad_question_check_7 CHECK (first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100))
 );
 COMMENT ON TABLE new_grad_question IS '면접 질문';
 COMMENT ON COLUMN new_grad_question.question_id IS '질문 ID. NGI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGI2026120400000001. 만들 때 매기고 바꾸지 않는다';
@@ -313,6 +317,9 @@ COMMENT ON COLUMN new_grad_question.sequence_number IS '순서. 준비된 질문
 COMMENT ON COLUMN new_grad_question.question_text IS '질문 글';
 COMMENT ON COLUMN new_grad_question.referenced_information IS '참고한 지원자 정보. AI가 본 정보의 이름을 쉼표로 잇는다(예: 학력, 대내외활동)';
 COMMENT ON COLUMN new_grad_question.is_fallback IS '대체 질문인가(AI가 못 만들어 질문 유형의 대체 질문을 넣음)';
+COMMENT ON COLUMN new_grad_question.first_question_score IS '첫 질문 지수 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. v9 목업의 질문 상세)';
+COMMENT ON COLUMN new_grad_question.expected_answer_types IS '예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15)';
+COMMENT ON COLUMN new_grad_question.evaluation_guide IS '평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15)';
 COMMENT ON COLUMN new_grad_question.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 COMMENT ON COLUMN new_grad_question.created_by IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM';
 COMMENT ON COLUMN new_grad_question.created_at IS '등록일. 만들기 시작한 때';

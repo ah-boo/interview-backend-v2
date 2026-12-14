@@ -317,6 +317,9 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
 | `question_text` | VARCHAR2(1000 CHAR) | N |  | 질문 글 |
 | `referenced_information` | VARCHAR2(500 CHAR) | Y |  | 참고한 지원자 정보. AI가 본 정보의 이름을 쉼표로 잇는다(예: 학력, 대내외활동) |
 | `is_fallback` | VARCHAR2(1 CHAR) | N | `'N'` | 대체 질문인가(AI가 못 만들어 질문 유형의 대체 질문을 넣음) |
+| `first_question_score` | NUMBER(3) | Y |  | 첫 질문 지수 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL (2026-12-15. v9 목업의 질문 상세, 사용자 "2-B 시작") |
+| `expected_answer_types` | VARCHAR2(400 CHAR) | Y |  | 예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만 (2026-12-15. 사용자 "줄바꿈 글 칸") |
+| `evaluation_guide` | VARCHAR2(400 CHAR) | Y |  | 평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만 (2026-12-15) |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
 | `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 `SYSTEM` |
 | `created_at` | TIMESTAMP | N |  | 등록일. 만들기 시작한 때 |
@@ -328,6 +331,7 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
   - `CHECK (is_deleted IN ('Y', 'N'))`
   - `CHECK (REGEXP_LIKE(question_id, '^NGI[0-9]{16}$'))`
   - `CHECK (is_fallback IN ('Y', 'N'))`
+  - `CHECK (first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100))` (2026-12-15)
   - `CHECK (sequence_number >= 1)`
   - `CHECK (parent_question_id IS NULL OR parent_question_id <> question_id)`
   - `CHECK ((copied_from_question_id IS NULL AND generated_question_set_id = question_set_id) OR (copied_from_question_id IS NOT NULL AND generated_question_set_id <> question_set_id))`

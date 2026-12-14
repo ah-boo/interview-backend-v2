@@ -11,7 +11,7 @@ ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- CHECK 제약 218개
+-- CHECK 제약 219개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_3 CHECK (sort_order >= 1);
@@ -139,6 +139,7 @@ ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_3 CHECK (is
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_4 CHECK (sequence_number >= 1);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_5 CHECK (parent_question_id IS NULL OR parent_question_id <> question_id);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_6 CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N'));
+ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_7 CHECK (first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100));
 ALTER TABLE new_grad_question_asked_mark ADD CONSTRAINT new_grad_question_asked_mark_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE experienced_applicant_import ADD CONSTRAINT exp_applicant_import_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE experienced_applicant_import ADD CONSTRAINT exp_applicant_import_check_2 CHECK (REGEXP_LIKE(import_id, '^EXI[0-9]{16}$'));

@@ -207,6 +207,7 @@ class GrantSourceQueryTest extends ApiTestSupport {
         r.setName(name + (System.nanoTime() % 100000L));
         r.setYear(Integer.valueOf(2026));
         r.setHalf("H2");
+        r.setApplicantType("OPEN");
         r.setStatus(status);
         if (NewGradRecruitment.CLOSED.equals(status)) {
             r.setClosedAt(Times.now());

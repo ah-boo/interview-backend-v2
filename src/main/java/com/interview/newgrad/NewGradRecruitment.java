@@ -61,6 +61,14 @@ public class NewGradRecruitment extends AuditedRow {
     @Column(name = "recruitment_half", nullable = false, length = 2)
     private String half;
 
+    /**
+     * 신입 유형(코드 그룹 APPLICANT_TYPE 의 신입 코드: OPEN · INTERN · SCHOLARSHIP). 만들 때 꼭 고르고 바꾸지 않는다
+     * (2026-12-14 사용자 결정 "채용 시즌 등록 팝업에 유형을 등록할 수 있게" · "중복선택이 불가하게". 설계 `docs/20261214/new-grad-applicant.md` 4.1).
+     * 표의 CHECK 는 두지 않고 코드로 검사한다. 지금은 적어 두기만 하고, 지원자의 유형은 아직 지원자 표의 값이다.
+     */
+    @Column(name = "applicant_type", nullable = false, length = 30)
+    private String applicantType;
+
     /** 상태 READY · OPEN · CLOSED. */
     @Column(name = "status", nullable = false, length = 20)
     private String status = READY;

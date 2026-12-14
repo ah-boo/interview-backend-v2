@@ -82,6 +82,7 @@ public class NewGradSeasons {
         season.setName(props.getDefaultSeasonName());
         season.setYear(Integer.valueOf(props.getDefaultSeasonYear()));
         season.setHalf(props.getDefaultSeasonHalf());
+        season.setApplicantType(props.getDefaultSeasonType());
         season.stamp(AuditedRow.SYSTEM, Times.now());
         return repository.save(season);
     }

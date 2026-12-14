@@ -44,6 +44,7 @@ public class NewGradSeasonService {
     private final NewGradSeasons seasons;
     private final NewGradStore store;
     private final NewGradNames names;
+    private final NewGradTypeSource types;
 
     /** 지우지 않은 시즌, 최근에 만든 것부터. 마감하고 30일이 지난 시즌은 빠진다(주소로는 열린다). */
     @Transactional(readOnly = true)
@@ -74,12 +75,13 @@ public class NewGradSeasonService {
         return view(seasons.require(id), names.lookup());
     }
 
-    /** body { name, year, half } → 준비 중인 새 시즌. */
+    /** body { name, year, half, applicantType } → 준비 중인 새 시즌. 유형은 사용 중인 신입 유형 하나(2026-12-14). */
     @Transactional
     public ObjectNode create(JsonNode body, CurrentUser user) {
         String name = body == null ? "" : body.path("name").asText("").trim();
         int year = body == null ? 0 : body.path("year").asInt(0);
         String half = body == null ? "" : body.path("half").asText("").trim();
+        String applicantType = body == null ? "" : body.path("applicantType").asText("").trim();
         if (name.isEmpty()) {
             throw ApiException.badRequest("SEASON_NAME_REQUIRED", "채용 시즌 이름을 적어 주세요.");
         }
@@ -92,6 +94,9 @@ public class NewGradSeasonService {
         if (halfName(half) == null) {
             throw ApiException.badRequest("SEASON_HALF_INVALID", "상반기 · 하반기를 골라 주세요.");
         }
+        if (!types.selectable(applicantType)) {
+            throw ApiException.badRequest("SEASON_TYPE_INVALID", "유형을 골라 주세요.");
+        }
         if (seasons.nameTaken(name)) {
             throw ApiException.conflict("SEASON_NAME_TAKEN", "\"" + name + "\"은 이미 있는 채용 시즌 이름입니다. 다른 이름을 적어 주세요.");
         }
@@ -99,6 +104,7 @@ public class NewGradSeasonService {
         season.setName(name);
         season.setYear(Integer.valueOf(year));
         season.setHalf(half);
+        season.setApplicantType(applicantType);
         season.stamp(NewGradNames.who(user), Times.now());
         return view(repository.save(season), names.lookup());
     }
@@ -185,6 +191,7 @@ public class NewGradSeasonService {
         o.put("year", season.getYear().intValue());
         o.put("half", season.getHalf());
         o.put("halfName", halfName(season.getHalf()));
+        o.put("applicantType", season.getApplicantType());
         o.put("status", season.getStatus());
         o.put("statusName", statusName(season.getStatus()));
         o.put("closedAt", NewGradViews.iso(season.getClosedAt()));

@@ -209,6 +209,7 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
         body.put("name", name);
         body.put("year", 2027);
         body.put("half", "H1");
+        body.put("applicantType", "OPEN");
         String id = api(HttpMethod.POST, admin, SEASONS, body.toString()).expect(201).json.get("id").asText();
         made.add(id);
         uploadTo(admin, SEASONS + "/" + id + "/applicant-files", "기본사항.xlsx",

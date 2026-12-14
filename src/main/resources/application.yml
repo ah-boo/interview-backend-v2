@@ -169,6 +169,7 @@ app:
     default-season-name: 2026년 하반기 신입 채용
     default-season-year: 2026
     default-season-half: H2
+    default-season-type: OPEN
     # 채용 시즌의 마감일 = 마지막 면접일 + close-days. 진행 중인 시즌은 마감일 다음 날부터 저절로 마감된다(auto-close: false 면 손으로만 마감)
     close-days: 3
     auto-close: true

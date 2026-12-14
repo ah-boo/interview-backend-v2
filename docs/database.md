@@ -19,7 +19,7 @@
 | `follow_up_setting` | `agentconfig.FollowUpSetting` | 꼬리 질문 추천 설정. 에이전트마다 한 줄(기본 키 `agent_id`). 기본값으로 채운 줄은 수정아이디가 `SYSTEM`(= 저장한 적 없음) | |
 | `report_setting` | `agentconfig.ReportSetting` | 리포트 작성 설정. 에이전트마다 한 줄(기본 키 `agent_id`) | |
 | `report_item` | `agentconfig.ReportItem` | 리포트 항목. 글자 ID `report_item_id`(`RPI…`). 저장할 때 ID 를 주고받아 있던 줄은 고치고 보내지 않은 줄만 지움 표시한다(평가가 항목 ID 를 가리킬 수 있게) | 지우지 않은 줄에서 `agent_id` + 이름(코드가 검사한다) |
-| `new_grad_recruitment` | `newgrad.NewGradRecruitment` | 채용 시즌(신입 채용 한 번). **새 구상의 표**(`docs/db-v2/20261204/new-grad-db.md` 3.1. 2026-12-05). 기본 키는 글자 ID `recruitment_id`(`NGR` + 만든 날짜 8자리 + 신입용 시퀀스 `new_grad_sequence` 번호 8자리). 상태 `status`(READY · OPEN · CLOSED. 기본사항을 처음 올리면 OPEN, 다시 열기 없음), 반기 `recruitment_half`(H1 · H2), 마감일 `closed_at`(마지막 면접일 + `app.new-grad.close-days`(기본 3)일. 면접 일정이 바뀔 때마다 다시 넣는다. 진행 중인 시즌은 마감일 다음 날부터 저절로 마감된다: `app.new-grad.auto-close`), 다시 만들기 예약 세 칸(`newgrad.NewGradRegenPlanRunner` 가 쓴다). 지우면 `is_deleted` 를 `Y` 로. 기본 시즌 하나는 서버가 뜰 때 넣는다(`SYSTEM`) | 지우지 않은 줄에서 이름(코드가 검사한다) |
+| `new_grad_recruitment` | `newgrad.NewGradRecruitment` | 채용 시즌(신입 채용 한 번). **새 구상의 표**(`docs/db-v2/20261204/new-grad-db.md` 3.1. 2026-12-05). 기본 키는 글자 ID `recruitment_id`(`NGR` + 만든 날짜 8자리 + 신입용 시퀀스 `new_grad_sequence` 번호 8자리). 상태 `status`(READY · OPEN · CLOSED. 기본사항을 처음 올리면 OPEN, 다시 열기 없음), 반기 `recruitment_half`(H1 · H2), 신입 유형 `applicant_type`(2026-12-14. 만들 때 사용 중인 신입 유형 하나를 고르고 바꾸지 않는다. CHECK 없이 코드로 검사. 기본 시즌은 `app.new-grad.default-season-type`(기본 OPEN). 지원자의 유형은 아직 지원자 표의 값), 마감일 `closed_at`(마지막 면접일 + `app.new-grad.close-days`(기본 3)일. 면접 일정이 바뀔 때마다 다시 넣는다. 진행 중인 시즌은 마감일 다음 날부터 저절로 마감된다: `app.new-grad.auto-close`), 다시 만들기 예약 세 칸(`newgrad.NewGradRegenPlanRunner` 가 쓴다). 지우면 `is_deleted` 를 `Y` 로. 기본 시즌 하나는 서버가 뜰 때 넣는다(`SYSTEM`) | 지우지 않은 줄에서 이름(코드가 검사한다) |
 | `new_grad_applicant` | `newgrad.NewGradApplicant` | 신입 지원자(채용 시즌마다 지원자당 한 줄). 기본 키 (`recruitment_id`, `applicant_number`). 이름, 유형 `applicant_type`(OPEN · INTERN · SCHOLARSHIP), 채용 구분 넷, 지원부문 · 그룹직군 · 지원직군. 기본사항을 올릴 때만 만든다. 다시 올리면 줄을 실제로 지우고 새로 넣는다(등록 · 수정 칸은 올린 사람의 사번 · 때) | 기본 키 |
 | `new_grad_applicant_basic` | `newgrad.NewGradApplicantBasic` | 기본사항의 나머지 칸(지원자당 한 줄. 신입 지원자 표와 함께 바뀐다). 병역 여덟 칸과 `school_region` 은 자리만 있고 값은 넣지 않는다(블라인드 열은 읽지 않는다) | 기본 키 |
 | `new_grad_applicant_education` · `_course` · `_certificate` · `_award` · `_activity` · `_career` | `newgrad.NewGradApplicantEducation` 등 | 학력사항 · 입력과목 · 어학및자격사항 · 수상경력 · 대내외활동 · 경력사항(지원자당 여러 줄). 기본 키 (`recruitment_id`, `applicant_number`, `sequence_number`). 순서 번호는 파일의 순서 칸이고, 없거나 겹치면 서버가 매긴다. 년월은 `YYYYMM`, 여부는 `Y` · `N`. 학력사항의 `school_region` · `school_region_code` 는 값을 넣지 않는다 | 기본 키 |
@@ -125,6 +125,8 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 ### 이미 운영 중인 DB 를 바꿀 때
 
 `schema.sql` 은 "처음부터 만드는" 스크립트다. 운영 DB 에는 통째로 실행하지 않는다.
+
+**다시 만들기(2026-12-14 ~)**: 사내 DB 에는 개발 · 시험 데이터뿐이라 지워도 된다(2026-12-14 사용자 결정). 그동안은 DB 모양이 바뀔 때 아래 ALTER 대신 다시 만든다: `db/oracle/reset-app-tables.sql`(앱 표 54개 · 시퀀스 넷을 지움. 사내 사용자 · 부서 표는 건드리지 않음. 개발 DB 는 파일 안의 `prefix` 를 `DEV_` 로) → `schema.sql` → `design-constraints.sql` → 앱을 띄운다(코드 · 에이전트 · 페르소나 · 처음 관리자는 앱이 넣는다). 표를 더하거나 없애면 이 파일의 목록도 고친다(빠지면 `OracleSchemaTest.resetScriptCoversEverySchemaObject` 가 실패한다. 없앤 표는 목록에 남긴다). 실제로 써야 하는 데이터가 생기면 아래 ALTER 방식으로 돌아간다.
 
 1. 엔티티를 고치고 `./gradlew generateOracleSchema`.
 2. `git diff db/oracle/schema.sql` 로 바뀐 부분을 본다.

@@ -61,6 +61,38 @@ class NewGradSeasonTest extends ApiTestSupport {
         NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
     }
 
+    /** 시즌의 유형(2026-12-14): 사용 중인 신입 유형 하나만 받는다. 경력 유형 · 없는 값 · 사용을 끈 유형은 400. */
+    @Test
+    void seasonTakesOneEnabledNewGradType() throws Exception {
+        String admin = login("E1001");
+        assertThat(create(admin, "시즌유형 없음", 2027, "H1", null).expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
+        assertThat(create(admin, "시즌유형 경력", 2027, "H1", "CAREER").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
+        assertThat(create(admin, "시즌유형 모름", 2027, "H1", "NOPE").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
+
+        JsonNode intern = create(admin, "시즌유형 인턴", 2027, "H1", "INTERN").expect(201).json;
+        made.add(intern.get("id").asText());
+        assertThat(intern.get("applicantType").asText()).isEqualTo("INTERN");
+        assertThat(apiGet(admin, SEASONS + "/" + intern.get("id").asText()).expect(200).json.get("applicantType").asText()).isEqualTo("INTERN");
+
+        CommonCode scholarship = null;
+        for (CommonCode c : codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc("APPLICANT_TYPE")) {
+            if ("SCHOLARSHIP".equals(c.getCode())) {
+                scholarship = c;
+            }
+        }
+        assertThat(scholarship).isNotNull();
+        Boolean was = scholarship.getEnabled();
+        scholarship.setEnabled(Boolean.FALSE);
+        codeRepository.save(scholarship);
+        try {
+            assertThat(create(admin, "시즌유형 끈 유형", 2027, "H1", "SCHOLARSHIP").expect(400).json.get("code").asText())
+                    .as("사용을 끈 유형은 고를 수 없다").isEqualTo("SEASON_TYPE_INVALID");
+        } finally {
+            scholarship.setEnabled(was);
+            codeRepository.save(scholarship);
+        }
+    }
+
     @Test
     void seasonIsCreatedListedClosedAndDeleted() throws Exception {
         String admin = login("E1001");
@@ -77,6 +109,7 @@ class NewGradSeasonTest extends ApiTestSupport {
         assertThat(season.get("status").asText()).as("만들면 준비 중").isEqualTo("READY");
         assertThat(season.get("statusName").asText()).isEqualTo("준비 중");
         assertThat(season.get("halfName").asText()).isEqualTo("상반기");
+        assertThat(season.get("applicantType").asText()).isEqualTo("OPEN");
         assertThat(season.get("createdBy").asText()).as("사번으로 찾은 이름").isEqualTo("김서연");
         assertThat(season.get("applicants").asInt()).isZero();
         assertThat(season.get("closedAt").isNull()).isTrue();
@@ -292,10 +325,17 @@ class NewGradSeasonTest extends ApiTestSupport {
     // ---- 도우미 ----
 
     private Result create(String token, String name, int year, String half) throws Exception {
+        return create(token, name, year, half, "OPEN");
+    }
+
+    private Result create(String token, String name, int year, String half, String applicantType) throws Exception {
         ObjectNode body = objectMapper.createObjectNode();
         body.put("name", name);
         body.put("year", year);
         body.put("half", half);
+        if (applicantType != null) {
+            body.put("applicantType", applicantType);
+        }
         return api(HttpMethod.POST, token, SEASONS, body.toString());
     }
 

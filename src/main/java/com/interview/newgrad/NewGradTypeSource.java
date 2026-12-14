@@ -34,4 +34,17 @@ class NewGradTypeSource implements NewGradTypes.Source {
         }
         return list;
     }
+
+    /** 새 채용 시즌에 고를 수 있는 신입 유형인가: 코드 그룹 APPLICANT_TYPE 의 신입 코드이고 사용 중이다. */
+    boolean selectable(String code) {
+        if (code == null) {
+            return false;
+        }
+        for (CommonCode c : codeService.enabledCodes(CodeService.APPLICANT_TYPE)) {
+            if (NEW_GRAD.equals(c.getExtra1()) && c.getCode().equals(code)) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

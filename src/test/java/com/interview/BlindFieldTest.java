@@ -46,7 +46,7 @@ class BlindFieldTest extends ApiTestSupport {
         final String admin = login("E1001");
         String seasonName = "블라인드검증" + (System.nanoTime() % 100000L);
         final String seasonId = api(HttpMethod.POST, admin, "/api/v1/new-grad/seasons",
-                "{\"name\":\"" + seasonName + "\",\"year\":2026,\"half\":\"H2\"}").expect(201).json.get("id").asText();
+                "{\"name\":\"" + seasonName + "\",\"year\":2026,\"half\":\"H2\",\"applicantType\":\"OPEN\"}").expect(201).json.get("id").asText();
         final String base = "/api/v1/new-grad/seasons/" + seasonId;
         try {
             // 열 순서를 일부러 섞고, 블라인드 열(열 표의 blind)과 열 표에 없는 열(성별 · 가족사항 · 주소 · 비고)을 넣는다.

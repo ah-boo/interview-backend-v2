@@ -309,6 +309,7 @@ class NewGradMyApiTest extends ApiTestSupport {
         body.put("name", "면접위원 화면 시험 시즌 " + System.nanoTime());
         body.put("year", 2027);
         body.put("half", "H1");
+        body.put("applicantType", "OPEN");
         final String season = api(HttpMethod.POST, admin, ADMIN_BASE + "/seasons", body.toString()).expect(201).json.get("id").asText();
         try {
             String adminSeason = ADMIN_BASE + "/seasons/" + season;

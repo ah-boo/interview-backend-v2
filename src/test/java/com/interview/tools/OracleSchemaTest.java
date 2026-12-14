@@ -101,6 +101,21 @@ class OracleSchemaTest {
                 .isEqualTo(OracleSchemaGenerator.generate());
     }
 
+    /** 사내 DB 를 다시 만들 때 쓰는 지우기 스크립트(db/oracle/reset-app-tables.sql)가 schema.sql 의 표 · 시퀀스를 모두 담는다. */
+    @Test
+    void resetScriptCoversEverySchemaObject() throws Exception {
+        String schema = new String(Files.readAllBytes(new File("db/oracle/schema.sql").toPath()), StandardCharsets.UTF_8);
+        String reset = new String(Files.readAllBytes(new File("db/oracle/reset-app-tables.sql").toPath()), StandardCharsets.UTF_8);
+        List<String> missing = new ArrayList<String>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("create (table|sequence) ([a-z_0-9]+)").matcher(schema);
+        while (m.find()) {
+            if (!reset.contains("'" + m.group(2).toUpperCase() + "'")) {
+                missing.add(m.group(2));
+            }
+        }
+        assertThat(missing).as("db/oracle/reset-app-tables.sql 의 목록에 더하세요").isEmpty();
+    }
+
     private static void check(List<String> problems, String kind, String name, int max) {
         if (name.length() > max) {
             problems.add(kind + " 이름이 " + max + "자를 넘음: " + name);

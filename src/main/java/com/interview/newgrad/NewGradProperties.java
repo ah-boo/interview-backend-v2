@@ -24,6 +24,9 @@ public class NewGradProperties {
     /** H1(상반기) · H2(하반기). */
     private String defaultSeasonHalf = "H2";
 
+    /** 기본 채용 시즌의 신입 유형(2026-12-14. 시즌마다 유형이 하나다). */
+    private String defaultSeasonType = "OPEN";
+
     /** 채용 시즌의 마감일 = 그 시즌의 마지막 면접일 + 이 날 수. */
     private int closeDays = 3;
 

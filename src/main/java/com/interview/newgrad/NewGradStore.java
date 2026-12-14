@@ -549,6 +549,12 @@ class NewGradStore {
             return interviewDates.get(applicantNo);
         }
 
+        /** 그 면접 종류의 지원자 일정에 적힌 면접일. 다른 면접 종류의 날로 대신하지 않는다. 없으면 null(지원자 목록의 "면접 일정" 칸. 2026-12-14). */
+        String scheduledDate(String applicantNo, String interviewKind) {
+            Map<String, String> of = datesOf(applicantNo);
+            return of == null || interviewKind == null ? null : of.get(interviewKind);
+        }
+
         /** 지원자의 면접일: 면접 종류가 여럿이면 가장 이른 날(그날부터 지원자의 줄을 바꾸지 않는다). 일정이 없으면 null. */
         String interviewDate(String applicantNo) {
             Map<String, String> of = datesOf(applicantNo);

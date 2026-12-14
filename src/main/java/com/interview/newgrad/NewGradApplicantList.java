@@ -29,6 +29,9 @@ import lombok.RequiredArgsConstructor;
  * 2. 화면에 보일 쪽의 지원자: 그 지원자들의 지원자 정보만 읽어 줄을 만든다(NewGradStore.snapshot(season, 접수번호들)).
  *
  * 질문 묶음의 상태 · 잠금 · 확인 필요를 가르는 규칙과 한 줄의 모양은 옛 구현과 같은 코드가 만든다: 옛 구현과 같은 응답이 나온다.
+ *
+ * <p>2026-12-14(목업 f658ab4, 사용자 결정 "지원자 목록은 지원자의 상태를 보여주도록 · 리포트 생성 유무, 질문 생성 유무, 면접 일정 유무"):
+ * 화면에 보일 쪽의 줄에 지원자 상태 briefState · scheduleState · schedules 를 더한다. 사전 리포트는 그 쪽의 지원자 것만 읽는다.
  */
 @Component
 @RequiredArgsConstructor
@@ -106,6 +109,7 @@ public class NewGradApplicantList {
         ArrayNode items = out.putArray("items");
         if (!sliced.getItems().isEmpty()) {
             NewGradStore.Snapshot data = store.snapshot(season, sliced.getItems());
+            NewGradQuestions.Ctx pageCtx = questions.context(data, sliced.getItems());
             for (String no : sliced.getItems()) {
                 List<ObjectNode> rows = data.of(NewGradKinds.APPLICANT, no);
                 if (rows.isEmpty()) {
@@ -118,6 +122,7 @@ public class NewGradApplicantList {
                     qs.add(set.brief());
                 }
                 item.put("questionState", NewGradQuestions.stateOf(sets));
+                putStates(item, pageCtx.reportsOf(no), sets, data, no);
                 items.add(item);
             }
         }
@@ -143,5 +148,40 @@ public class NewGradApplicantList {
             ds.add(d);
         }
         return out;
+    }
+
+    /**
+     * 지원자 상태 두 칸(질문은 questionState 가 있다).
+     * <br>- briefState: 사전 리포트. RUNNING(만드는 중 · 다시 시도 기다림) · READY(지금 쓰는 줄이 있다) · FAILED(만들지 못했고 지금 쓰는 줄이 없다) · NONE(만든 적 없다)
+     * <br>- schedules: 그 지원자의 면접 종류마다 [interviewType, name, date|null]. 그 면접 종류의 지원자 일정에 줄이 있으면 날짜
+     * <br>- scheduleState: ALL(모든 면접 종류에 일정) · PARTIAL(일부만) · NONE(없음)
+     */
+    static void putStates(ObjectNode item, NewGradQuestions.Reports reports, List<NewGradQuestions.QSet> sets, NewGradStore.Snapshot data,
+            String applicantNo) {
+        String brief;
+        if (reports.latest != null && reports.latest.isInFlight()) {
+            brief = "RUNNING";
+        } else if (reports.current != null) {
+            brief = "READY";
+        } else if (reports.latest != null && NewGradPreInterviewReport.FAILED.equals(reports.latest.getGenerationStatus())) {
+            brief = "FAILED";
+        } else {
+            brief = "NONE";
+        }
+        item.put("briefState", brief);
+        ArrayNode schedules = item.putArray("schedules");
+        int have = 0;
+        for (NewGradQuestions.QSet set : sets) {
+            String kind = set.agent.getInterviewType();
+            String date = data.scheduledDate(applicantNo, kind);
+            ObjectNode o = schedules.addObject();
+            o.put("interviewType", kind);
+            o.put("name", set.agent.getName());
+            o.put("date", date);
+            if (date != null) {
+                have++;
+            }
+        }
+        item.put("scheduleState", have == 0 ? "NONE" : have == sets.size() ? "ALL" : "PARTIAL");
     }
 }

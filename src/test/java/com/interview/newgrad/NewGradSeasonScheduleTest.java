@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -98,6 +99,24 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
         assertThat(all.get("interviewType").asText()).isEqualTo("ALL");
         assertThat(all.get("items").size()).isEqualTo(2);
         assertThat(all.get("unassigned").get(0).get("missingKinds").get(0).get("interviewType").asText()).isEqualTo("JOB");
+
+        // 지원자 목록의 상태 칸(2026-12-14): 면접 종류마다 그 일정 파일의 날짜. 다른 면접 종류의 날로 대신하지 않는다
+        JsonNode rows = apiGet(admin, base + "/applicants").expect(200).json.get("items");
+        for (JsonNode row : rows) {
+            Map<String, String> dates = new HashMap<String, String>();
+            for (JsonNode sc : row.get("schedules")) {
+                dates.put(sc.get("interviewType").asText(), sc.get("date").isNull() ? null : sc.get("date").asText());
+            }
+            assertThat(row.get("briefState").asText()).isIn("NONE", "RUNNING", "READY", "FAILED");
+            if ("SX-1001".equals(row.get("applicantNo").asText())) {
+                assertThat(dates).containsEntry("PERSONALITY", day1).containsEntry("JOB", day2);
+                assertThat(row.get("scheduleState").asText()).isEqualTo("ALL");
+            } else {
+                assertThat(dates).containsEntry("PERSONALITY", day1).containsEntry("JOB", null);
+                assertThat(row.get("scheduleState").asText()).as("직무 면접 일정이 없다").isEqualTo("PARTIAL");
+            }
+        }
+        assertThat(rows.size()).isEqualTo(2);
 
         // 일정 파일 칸: 인성(지원자 · 면접위원), 직무(지원자 · 면접위원)
         JsonNode cards = apiGet(admin, base + "/schedule-files").expect(200).json.get("items");

@@ -187,7 +187,6 @@ CREATE TABLE new_grad_question_set (
   agent_id                    VARCHAR2(20 CHAR) NOT NULL,
   applicant_number            VARCHAR2(20 CHAR) NOT NULL,
   creator_kind                VARCHAR2(20 CHAR) NOT NULL,
-  interviewer_employee_number VARCHAR2(30 CHAR),
   persona_id                  VARCHAR2(20 CHAR),
   pre_interview_report_id     VARCHAR2(20 CHAR),
   kind_report_id              VARCHAR2(20 CHAR),
@@ -214,8 +213,7 @@ CREATE TABLE new_grad_question_set (
   CONSTRAINT new_grad_question_set_primary_key PRIMARY KEY (question_set_id),
   CONSTRAINT new_grad_question_set_check_1 CHECK (is_deleted IN ('Y', 'N')),
   CONSTRAINT new_grad_question_set_check_2 CHECK (REGEXP_LIKE(question_set_id, '^NGQ[0-9]{16}$')),
-  CONSTRAINT new_grad_question_set_check_3 CHECK (creator_kind IN ('DEFAULT', 'INTERVIEWER', 'PERSONA')),
-  CONSTRAINT new_grad_question_set_check_4 CHECK ((creator_kind IN ('DEFAULT', 'PERSONA') AND interviewer_employee_number IS NULL) OR (creator_kind = 'INTERVIEWER' AND interviewer_employee_number IS NOT NULL)),
+  CONSTRAINT new_grad_question_set_check_3 CHECK (creator_kind IN ('DEFAULT', 'PERSONA')),
   CONSTRAINT new_grad_question_set_check_5 CHECK (regeneration_scope IN ('ALL', 'SELECTED')),
   CONSTRAINT new_grad_question_set_check_6 CHECK ((regeneration_scope = 'ALL' AND base_question_set_id IS NULL) OR (regeneration_scope = 'SELECTED' AND base_question_set_id IS NOT NULL)),
   CONSTRAINT new_grad_question_set_check_7 CHECK (target_question_count BETWEEN 1 AND 10),
@@ -235,8 +233,7 @@ COMMENT ON COLUMN new_grad_question_set.question_set_id IS '질문 묶음 ID. NG
 COMMENT ON COLUMN new_grad_question_set.recruitment_id IS '채용 시즌 → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1)';
 COMMENT ON COLUMN new_grad_question_set.agent_id IS '어느 에이전트(유형 × 면접 종류)로 만든 질문인가 → agent.agent_id(agent-db.md). 면접 일정과는 agent.interview_kind_code 로 잇는다(2026-12-04 에이전트 설계: 신입에도 새 면접 종류를 더할 수 있어 면접 종류 코드 대신)';
 COMMENT ON COLUMN new_grad_question_set.applicant_number IS '접수번호. 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음, 2.3의 1번)';
-COMMENT ON COLUMN new_grad_question_set.creator_kind IS '만든 쪽. DEFAULT(기본) · INTERVIEWER(면접위원) · PERSONA(페르소나 묶음: 기본 묶음의 말투만 그 페르소나로 바꾼 것. 2026-12-15)';
-COMMENT ON COLUMN new_grad_question_set.interviewer_employee_number IS '면접위원 묶음을 만든 면접위원의 사번(사내 유저 표, 외래 키 없음). 기본 묶음은 NULL';
+COMMENT ON COLUMN new_grad_question_set.creator_kind IS '만든 쪽. DEFAULT(기본) · PERSONA(페르소나 묶음: 기본 묶음의 말투만 그 페르소나로 바꾼 것. 2026-12-15). 면접위원 묶음(INTERVIEWER)은 2026-12-15 에 없앴다';
 COMMENT ON COLUMN new_grad_question_set.persona_id IS '만들 때 쓴 페르소나 → persona.persona_id(persona-db.md). NULL = 페르소나 없이(2026-12-15 부터 기본 묶음은 늘 NULL). 페르소나 묶음은 반드시';
 COMMENT ON COLUMN new_grad_question_set.pre_interview_report_id IS '만들 때 쓴 사전 리포트 → new_grad_pre_interview_report.pre_interview_report_id. 리포트가 실패했으면 NULL';
 COMMENT ON COLUMN new_grad_question_set.kind_report_id IS '만들 때 쓴 면접 종류별 리포트 → new_grad_interview_kind_report.kind_report_id. 없었거나 실패했으면 NULL(확인할 점 없이 만든 묶음)';
@@ -268,7 +265,7 @@ ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_base_ques
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_default_question_set_id_foreign_key FOREIGN KEY (default_question_set_id) REFERENCES new_grad_question_set(question_set_id);
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_persona_id_foreign_key FOREIGN KEY (persona_id) REFERENCES persona(persona_id);
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
-CREATE UNIQUE INDEX new_grad_question_set_current_unique ON new_grad_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN NVL(interviewer_employee_number, '-') END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN creator_kind = 'PERSONA' THEN persona_id ELSE '-' END END);
+CREATE UNIQUE INDEX new_grad_question_set_current_unique ON new_grad_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN creator_kind = 'PERSONA' THEN persona_id ELSE '-' END END);
 CREATE INDEX new_grad_question_set_recruitment_id_agent_id_applicant_number_index ON new_grad_question_set (recruitment_id, agent_id, applicant_number);
 CREATE INDEX new_grad_question_set_agent_id_index ON new_grad_question_set (agent_id);
 CREATE INDEX new_grad_question_set_generation_result_next_attempt_at_index ON new_grad_question_set (generation_result, next_attempt_at);

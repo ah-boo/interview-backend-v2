@@ -58,7 +58,7 @@ public class NewGradAskedMarks {
         }
     }
 
-    /** 그 질문들에 한 그 면접위원의 표시를 지운다(질문을 다시 만들었거나 처음 질문으로 돌아갔을 때). */
+    /** 그 질문들에 한 그 면접위원의 표시를 지운다(표시를 끌 때). */
     @Transactional
     public void drop(String employeeNo, Collection<String> questionIds) {
         if (employeeNo == null) {

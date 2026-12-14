@@ -34,8 +34,7 @@ class NewGradRetryClaimTest extends ApiTestSupport {
         s.setRecruitmentId("CLAIM-TEST");
         s.setApplicantNumber("CLAIM-NONE");
         s.setAgentId("CLAIM-AGENT");
-        s.setCreatorKind(NewGradQuestionSet.CREATOR_INTERVIEWER);
-        s.setInterviewerEmployeeNumber("E1002");
+        s.setCreatorKind(NewGradQuestionSet.CREATOR_DEFAULT);
         s.setTargetQuestionCount(Integer.valueOf(3));
         s.setGenerationResult(NewGradQuestionSet.RETRY);
         s.setLastAttemptedAt(now);

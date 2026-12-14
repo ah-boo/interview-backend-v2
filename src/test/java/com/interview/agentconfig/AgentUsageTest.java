@@ -178,8 +178,7 @@ class AgentUsageTest extends ApiTestSupport {
         s.setRecruitmentId(season);
         s.setAgentId(agentId);
         s.setApplicantNumber(applicantNo);
-        s.setCreatorKind(NewGradQuestionSet.CREATOR_INTERVIEWER);
-        s.setInterviewerEmployeeNumber("E1002");
+        s.setCreatorKind(NewGradQuestionSet.CREATOR_DEFAULT);
         s.setTargetQuestionCount(Integer.valueOf(3));
         s.setGenerationResult(NewGradQuestionSet.OK);
         s.setLastAttemptedAt(now);

@@ -57,19 +57,6 @@ class PersonaDeleteGuardTest extends ApiTestSupport {
     }
 
     @Test
-    void personaUsedForNewGradInterviewerQuestionsCannotBeDeleted() throws Exception {
-        String used = newPersona("지우기검증 신입 다시 만든 질문");
-        NewGradQuestionSet set = withoutForeignKeys(() -> newGradSetRepository.save(newGradSet(used, NewGradQuestionSet.CREATOR_INTERVIEWER)));
-        try {
-            assertThat(personaRepository.countNewGradInterviewerSetsOf(used)).isEqualTo(1L);
-            assertBlocked(used);
-        } finally {
-            newGradSetRepository.delete(set);
-        }
-        api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + used, null).expect(204);
-    }
-
-    @Test
     void personaUsedForExperiencedInterviewerQuestionsCannotBeDeleted() throws Exception {
         String used = newPersona("지우기검증 경력 다시 만든 질문");
         // 채용 시즌 · 에이전트 없이 질문 묶음 줄만 넣는다(페르소나를 쓰는 묶음이 있는가만 본다)
@@ -89,7 +76,7 @@ class PersonaDeleteGuardTest extends ApiTestSupport {
         }
     }
 
-    /** 기본 질문 묶음(DEFAULT)에 적힌 페르소나는 막지 않는다. */
+    /** 기본 질문 묶음(DEFAULT)에 적힌 페르소나는 막지 않는다. 신입은 면접위원 묶음이 없어(2026-12-15) 신입 질문으로는 막지 않는다. */
     @Test
     void defaultQuestionSetsDoNotBlockDelete() throws Exception {
         String persona = newPersona("지우기검증 기본 질문");
@@ -124,7 +111,6 @@ class PersonaDeleteGuardTest extends ApiTestSupport {
         s.setAgentId("PDG-AGENT");
         s.setApplicantNumber(uniqueNumber("PDG"));
         s.setCreatorKind(creatorKind);
-        s.setInterviewerEmployeeNumber(NewGradQuestionSet.CREATOR_INTERVIEWER.equals(creatorKind) ? "E1002" : null);
         s.setPersonaId(personaId);
         s.setTargetQuestionCount(Integer.valueOf(3));
         s.setGenerationResult(NewGradQuestionSet.OK);

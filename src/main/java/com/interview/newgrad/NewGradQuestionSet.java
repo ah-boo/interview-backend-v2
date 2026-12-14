@@ -50,7 +50,6 @@ public class NewGradQuestionSet extends AuditedRow {
     public static final String FAILED = "FAILED";
 
     public static final String CREATOR_DEFAULT = "DEFAULT";
-    public static final String CREATOR_INTERVIEWER = "INTERVIEWER";
     /** 페르소나 묶음(2026-12-15): 기본 묶음의 말투만 그 페르소나로 바꾼 것. 결과는 OK · FAILED 뿐이다. */
     public static final String CREATOR_PERSONA = "PERSONA";
     public static final String SCOPE_ALL = "ALL";
@@ -80,13 +79,9 @@ public class NewGradQuestionSet extends AuditedRow {
     @Column(name = "applicant_number", nullable = false, length = 20)
     private String applicantNumber;
 
-    /** 만든 쪽 DEFAULT(기본) · INTERVIEWER(면접위원). */
+    /** 만든 쪽 DEFAULT(기본) · PERSONA(페르소나 묶음). 면접위원 묶음(INTERVIEWER)과 그 사번 칸은 2026-12-15 에 없앴다. */
     @Column(name = "creator_kind", nullable = false, length = 20)
     private String creatorKind = CREATOR_DEFAULT;
-
-    /** 면접위원 묶음을 만든 면접위원의 사번. 기본 묶음은 NULL. */
-    @Column(name = "interviewer_employee_number", length = 30)
-    private String interviewerEmployeeNumber;
 
     /** 만들 때 쓴 페르소나. NULL = 페르소나 없이. */
     @Column(name = "persona_id", length = 20)

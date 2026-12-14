@@ -48,8 +48,8 @@ public class ExperiencedController {
     }
 
     @GetMapping("/applicants/{applicantId}")
-    public ObjectNode applicant(@PathVariable String applicantId) {
-        return applicantService.detail(applicantId);
+    public ObjectNode applicant(@PathVariable String applicantId, @RequestParam(required = false) String personaId) {
+        return applicantService.detail(applicantId, personaId);
     }
 
     /** 사전 리포트만 다시 만든다(질문은 그대로. 2026-12-09). */

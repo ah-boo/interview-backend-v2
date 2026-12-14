@@ -29,6 +29,7 @@ import lombok.Setter;
         @Index(name = "exp_question_set_index", columnList = "question_set_id, parent_question_id, sequence_number"),
         @Index(name = "exp_question_parent_question_id_index", columnList = "parent_question_id"),
         @Index(name = "exp_question_copied_from_question_id_index", columnList = "copied_from_question_id"),
+        @Index(name = "exp_question_default_question_id_index", columnList = "default_question_id"),
         @Index(name = "exp_question_question_type_id_index", columnList = "question_type_id"),
         @Index(name = "exp_question_check_point_id_index", columnList = "check_point_id") })
 @Getter
@@ -66,6 +67,10 @@ public class ExpQuestion extends AuditedRow {
     /** 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄이면 그 줄. */
     @Column(name = "copied_from_question_id", length = 20)
     private String copiedFromQuestionId;
+
+    /** 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL. */
+    @Column(name = "default_question_id", length = 20)
+    private String defaultQuestionId;
 
     /** 바탕 확인할 점 → experienced_check_point. 확인할 점에서 만든 준비된 질문만(꼬리 질문 · 대체 질문은 NULL. 2026-12-15). */
     @Column(name = "check_point_id", length = 20)

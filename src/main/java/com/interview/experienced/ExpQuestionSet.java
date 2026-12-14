@@ -36,7 +36,8 @@ import lombok.Setter;
         @Index(name = "exp_question_set_pre_interview_report_id_index", columnList = "pre_interview_report_id"),
         @Index(name = "exp_question_set_kind_report_id_index", columnList = "kind_report_id"),
         @Index(name = "exp_question_set_base_question_set_id_index", columnList = "base_question_set_id"),
-        @Index(name = "exp_question_set_persona_id_index", columnList = "persona_id") })
+        @Index(name = "exp_question_set_persona_id_index", columnList = "persona_id"),
+        @Index(name = "exp_question_set_default_question_set_id_index", columnList = "default_question_set_id") })
 @Getter
 @Setter
 @NoArgsConstructor
@@ -51,6 +52,8 @@ public class ExpQuestionSet extends AuditedRow {
 
     public static final String CREATOR_DEFAULT = "DEFAULT";
     public static final String CREATOR_INTERVIEWER = "INTERVIEWER";
+    /** 페르소나 묶음(2026-12-15): 기본 묶음의 말투만 그 페르소나로 바꾼 것. persona_id · default_question_set_id 가 있다. */
+    public static final String CREATOR_PERSONA = "PERSONA";
     public static final String SCOPE_ALL = "ALL";
     public static final String SCOPE_SELECTED = "SELECTED";
 
@@ -75,7 +78,7 @@ public class ExpQuestionSet extends AuditedRow {
     @Column(name = "agent_id", nullable = false, length = 20)
     private String agentId;
 
-    /** 만든 쪽 DEFAULT(기본) · INTERVIEWER(면접위원). */
+    /** 만든 쪽 DEFAULT(기본) · INTERVIEWER(면접위원) · PERSONA(페르소나 묶음. 2026-12-15). */
     @Column(name = "creator_kind", nullable = false, length = 20)
     private String creatorKind = CREATOR_DEFAULT;
 
@@ -83,9 +86,13 @@ public class ExpQuestionSet extends AuditedRow {
     @Column(name = "interviewer_employee_number", length = 30)
     private String interviewerEmployeeNumber;
 
-    /** 만들 때 쓴 페르소나. NULL = 페르소나 없이. */
+    /** 만들 때 쓴 페르소나. NULL = 페르소나 없이(2026-12-15 부터 기본 묶음은 늘 NULL). 페르소나 묶음은 반드시. */
     @Column(name = "persona_id", length = 20)
     private String personaId;
+
+    /** 페르소나 묶음이 말투를 바꾼 기본 묶음(2026-12-15). 페르소나 묶음만 채운다. */
+    @Column(name = "default_question_set_id", length = 20)
+    private String defaultQuestionSetId;
 
     /** 만들 때 쓴 사전 리포트. 리포트가 실패했으면 NULL. */
     @Column(name = "pre_interview_report_id", length = 20)
@@ -147,6 +154,10 @@ public class ExpQuestionSet extends AuditedRow {
 
     public boolean isDefaultSet() {
         return CREATOR_DEFAULT.equals(creatorKind);
+    }
+
+    public boolean isPersonaSet() {
+        return CREATOR_PERSONA.equals(creatorKind);
     }
 
     /** 만드는 중이거나 다시 시도를 기다리는가. */

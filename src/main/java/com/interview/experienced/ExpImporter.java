@@ -202,7 +202,7 @@ class ExpImporter {
         // 사전 리포트(첨부파일이 모두 끝난 지원자)와 기본 질문(일정이 맞춰진 면접 종류)을 시작한다. 받는 중 · 추출 중인 지원자는 추출이 끝날 때 시작한다
         if (props.isGenerateOnSync()) {
             for (ObjectNode row : after.rows(ExpKinds.APPLICANT)) {
-                autoGeneration.ensure(ctx, row, who, includeLocked);
+                autoGeneration.ensure(ctx, row, who, includeLocked, true);
             }
         }
     }

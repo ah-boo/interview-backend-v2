@@ -37,6 +37,7 @@ public class ExperiencedApplicantService {
     private final ExperiencedProperties props;
     private final ExpAttachments attachments;
     private final ExpApplicantList applicantList;
+    private final com.interview.persona.PersonaService personaService;
 
     /**
      * 지원자 목록. q(이름 · 지원자 ID), applicantType(경력유형 코드), questionState=CHECK(질문에 확인이 필요한 지원자만),
@@ -60,9 +61,29 @@ public class ExperiencedApplicantService {
     /** 지원자 팝업: 지원자 한 줄 + 사전 리포트 + 면접 종류마다 질문 + 첨부파일마다 추출 결과. */
     @Transactional(readOnly = true)
     public ObjectNode detail(String applicantId) {
+        return detail(applicantId, null);
+    }
+
+    /** personaId(2026-12-15): 주면 면접 종류마다 그 페르소나의 질문(API 명세 11.2 "페르소나 질문"). 없으면 404, 쓰지 않으면 400 PERSONA_NOT_AVAILABLE. */
+    @Transactional(readOnly = true)
+    public ObjectNode detail(String applicantId, String personaId) {
+        String pid = personaId == null || personaId.trim().isEmpty() ? null : personaId.trim();
+        if (pid != null) {
+            personaService.requireAvailable(pid);
+        }
         // 그 지원자의 줄만 읽는다(2026-12-07. 전체 지원자의 정보를 읽지 않는다)
         ExpStore.Snapshot data = store.one(applicantId);
-        return detail(data, questions.context(data, Collections.singletonList(applicantId)), requireApplicant(data, applicantId));
+        ExpQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantId));
+        ObjectNode row = requireApplicant(data, applicantId);
+        ObjectNode out = detail(data, ctx, row);
+        List<com.interview.persona.Persona> enabled = new java.util.ArrayList<com.interview.persona.Persona>();
+        for (com.interview.persona.Persona p : personaService.list()) {
+            if (p.isEnabled()) {
+                enabled.add(p);
+            }
+        }
+        questions.putPersonas(out, applicantId, ctx.setsOf(row), enabled, pid);
+        return out;
     }
 
     private ObjectNode detail(ExpStore.Snapshot data, ExpQuestions.Ctx ctx, ObjectNode row) {

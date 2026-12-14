@@ -711,7 +711,8 @@ erDiagram
 | `question_set_id` | VARCHAR2(20 CHAR) | N |  | 질문 묶음 ID. `EQS` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `EQS2026120500000001`. 시퀀스 `question_sequence` | - |
 | `applicant_number` | VARCHAR2(20 CHAR) | N |  | 지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) | 지원자ID |
 | `agent_id` | VARCHAR2(20 CHAR) | N |  | 어느 에이전트(유형 × 면접 종류)의 질문인가 → `agent.agent_id`. 면접은 (지원자ID, 에이전트)로 맞춘 일정에서 찾는다 | - |
-| `creator_kind` | VARCHAR2(20 CHAR) | N |  | 만든 쪽 `DEFAULT`(기본) · `INTERVIEWER`(면접위원) | - |
+| `creator_kind` | VARCHAR2(20 CHAR) | N |  | 만든 쪽 `DEFAULT`(기본) · `INTERVIEWER`(면접위원) · `PERSONA`(페르소나 묶음: 기본 묶음의 말투만 그 페르소나로 바꾼 것. 2026-12-15) | - |
+| `default_question_set_id` | VARCHAR2(20 CHAR) | Y |  | 페르소나 묶음이 말투를 바꾼 기본 묶음 → `experienced_question_set.question_set_id`(2026-12-15). 페르소나 묶음만 채운다. `CHECK ((creator_kind = 'PERSONA' AND persona_id IS NOT NULL AND default_question_set_id IS NOT NULL) OR (creator_kind <> 'PERSONA' AND default_question_set_id IS NULL))`, 외래 키 · 찾기용 인덱스 | - |
 | `interviewer_employee_number` | VARCHAR2(30 CHAR) | Y |  | 면접위원 묶음을 만든 면접위원의 사번. 기본 묶음은 NULL | - |
 | `pre_interview_report_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 사전 리포트 → `experienced_pre_interview_report.pre_interview_report_id`. 리포트가 실패했으면 NULL | - |
 | `kind_report_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 면접 종류별 리포트 → `experienced_interview_kind_report.kind_report_id`. 없었거나 실패했으면 NULL(확인할 점 없이 만든 질문. 2026-12-15 더함) | - |
@@ -738,8 +739,8 @@ erDiagram
   - 기본 키 (`question_set_id`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
   - `CHECK (REGEXP_LIKE(question_set_id, '^EQS[0-9]{16}$'))`
-  - `CHECK (creator_kind IN ('DEFAULT', 'INTERVIEWER'))`
-  - `CHECK ((creator_kind = 'DEFAULT' AND interviewer_employee_number IS NULL) OR (creator_kind = 'INTERVIEWER' AND interviewer_employee_number IS NOT NULL))`
+  - `CHECK (creator_kind IN ('DEFAULT', 'INTERVIEWER', 'PERSONA'))`(2026-12-15 PERSONA 더함)
+  - `CHECK ((creator_kind IN ('DEFAULT', 'PERSONA') AND interviewer_employee_number IS NULL) OR (creator_kind = 'INTERVIEWER' AND interviewer_employee_number IS NOT NULL))`
   - `CHECK (regeneration_scope IN ('ALL', 'SELECTED'))`
   - `CHECK ((regeneration_scope = 'ALL' AND base_question_set_id IS NULL) OR (regeneration_scope = 'SELECTED' AND base_question_set_id IS NOT NULL))`
   - `CHECK (target_question_count BETWEEN 1 AND 10)`
@@ -749,10 +750,11 @@ erDiagram
   - `CHECK (attempt_count >= 1)`
   - `CHECK (creation_cause IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
   - `CHECK (is_current IN ('Y', 'N'))`
-  - `CHECK (creator_kind = 'DEFAULT' OR regeneration_scope = 'SELECTED')`
+  - `CHECK (creator_kind <> 'INTERVIEWER' OR regeneration_scope = 'SELECTED')`(면접위원 묶음은 늘 고른 질문만. 설계 SQL 에는 두지 않았다)
 - ID 매기기: `'EQS' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(question_sequence.NEXTVAL, 8, '0')`.
 - 외래 키: `agent_id` → `agent.agent_id`, `pre_interview_report_id` → `experienced_pre_interview_report.pre_interview_report_id`, `kind_report_id` → `experienced_interview_kind_report.kind_report_id`(찾기용 인덱스도 둔다), `base_question_set_id` → `experienced_question_set.question_set_id`.
-- 함수 유니크 인덱스 `current`: 지금 쓰는 묶음은 (지원자ID, 에이전트, 만든 면접위원)마다 하나(기본 묶음은 사번 자리를 `-` 로 센다).
+- 함수 유니크 인덱스 `current`: 지금 쓰는 묶음은 (지원자ID, 에이전트, 만든 면접위원, 페르소나 묶음의 페르소나)마다 하나(기본 묶음은 사번 자리를, 페르소나 묶음이 아니면 페르소나 자리를 `-` 로 센다. 2026-12-15).
+- 페르소나 묶음(2026-12-15. 신입과 같다): 기본 묶음이 지금 쓰는 줄이 되면 사용 중인 페르소나마다 말투만 바꾼 묶음을 만든다. 기본 묶음은 페르소나 없이 만든다. 불러오기 때 빠진 페르소나 묶음을 채운다.
 - 찾기용 인덱스: (`applicant_number`, `agent_id`) 면접의 묶음, `agent_id`(에이전트를 지울 때 쓰였는지), (`generation_result`, `next_attempt_at`) 다시 시도할 줄, 외래 키 칸 둘.
 - 면접위원 묶음은 늘 고른 질문만(`SELECTED`)이다(`CHECK`). 페르소나는 묶음이 아니라 질문 줄(3.16)에 둔다(신입과 같다) (결정, 2026-12-09 사용자 "권장안대로 수정해줘").
 - 면접위원 묶음의 "기본 질문이 새로 만들어졌다" 표시는 저장하지 않는다. 그 면접의 지금 쓰는 기본 묶음이 면접위원 묶음보다 늦게 만들어졌으면 보인다(2절 9번).
@@ -770,6 +772,7 @@ erDiagram
 | `question_type_name` | VARCHAR2(100 CHAR) | Y |  | 만든 때의 질문 유형 이름 | - |
 | `question_type_priority` | NUMBER(10) | Y |  | 만든 때의 질문 유형 우선순위 | - |
 | `copied_from_question_id` | VARCHAR2(20 CHAR) | Y |  | 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 → `experienced_question.question_id` | - |
+| `default_question_id` | VARCHAR2(20 CHAR) | Y |  | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → `experienced_question.question_id`(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. `CHECK (default_question_id IS NULL OR default_question_id <> question_id)`, 외래 키 · 찾기용 인덱스 | - |
 | `check_point_id` | VARCHAR2(20 CHAR) | Y |  | 바탕 확인할 점 → `experienced_check_point.check_point_id`. 확인할 점에서 만든 준비된 질문만 채운다(꼬리 질문 · 대체 질문은 NULL. 옮겨 적은 줄은 바탕 줄의 값. 2026-12-15 더함). `CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N'))`, 외래 키 · 찾기용 인덱스 | - |
 | `persona_id` | VARCHAR2(20 CHAR) | Y |  | 이 줄을 만들 때 쓴 페르소나 → `persona.persona_id`. NULL = 페르소나 없이(기본 묶음의 줄, 페르소나 없이 다시 만든 줄). 옮겨 적은 줄은 바탕 줄의 값을 그대로 옮긴다. 질문과 함께 새로 나온 예상 꼬리 질문에도 같은 페르소나를 적는다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘") | - |
 | `generated_question_set_id` | VARCHAR2(20 CHAR) | N |  | 이 줄을 AI가 실제로 만든 묶음 → `experienced_question_set.question_set_id`. 이 묶음에서 만든 줄은 자기 묶음, 옮겨 적은 줄은 바탕 줄의 값을 그대로 옮긴다. 그 묶음이 면접위원 묶음이면 "다시 만든 줄"이고, 예상 꼬리 질문의 값이 위 질문과 다르면 꼬리 질문만 따로 다시 만든 것이다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘") | - |

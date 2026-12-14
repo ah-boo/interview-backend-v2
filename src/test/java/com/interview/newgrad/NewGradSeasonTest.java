@@ -164,9 +164,8 @@ class NewGradSeasonTest extends ApiTestSupport {
         made.add(a);
         made.add(b);
 
-        // 기본사항을 먼저 올린다
-        assertThat(uploadEducation(admin, a, new String[][] { { "SE-1001", "1", "학사", "2020-03", "2024-02", "한빛대학교", "Y", "4.5", "4.1", "" } })
-                .expect(409).json.get("code").asText()).isEqualTo("APPLICANT_BASIC_FIRST");
+        // 어느 파일이든 먼저 올릴 수 있다(2026-12-14 "기본사항을 먼저 올린다"를 없앴다)
+        uploadEducation(admin, a, new String[][] { { "SE-1001", "1", "학사", "2020-03", "2024-02", "한빛대학교", "Y", "4.5", "4.1", "" } }).expect(200);
 
         // 같은 접수번호가 두 시즌에 따로 들어간다
         uploadBasic(admin, a, new String[][] { { "SE-1001", "에이지원", "공채", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "회로설계", "", "" } })
@@ -215,26 +214,26 @@ class NewGradSeasonTest extends ApiTestSupport {
         assertThat(apiGet(admin, SEASONS + "/" + defaultId + "/applicants?q=SE-10").expect(200).json.get("total").asInt()).isZero();
     }
 
-    /** 신입 유형은 코드 그룹 APPLICANT_TYPE 의 신입 코드다(표의 CHECK 없이 코드로만 관리. 칸은 30자). 코드를 더하면 그 유형으로 올릴 수 있다. */
+    /**
+     * 신입 유형은 코드 그룹 APPLICANT_TYPE 의 신입 코드다(표의 CHECK 없이 코드로만 관리. 칸은 30자). 코드를 더하면 그 유형의 시즌을 만들 수 있고,
+     * 그 시즌의 지원자는 파일의 유형 값과 상관없이 모두 그 유형이다(2026-12-14).
+     */
     @Test
     void applicantTypeFollowsTheCodeGroup() throws Exception {
         String admin = login("E1001");
         String code = "NG_TEST_TYPE_LONGER_THAN_20";
-        String id = create(admin, "시즌검증 유형 코드", 2027, "H1").expect(201).json.get("id").asText();
-        made.add(id);
-        // 코드 그룹에 없는 유형은 거절한다
-        assertThat(uploadBasic(admin, id, new String[][] {
-                { "SE-3001", "유형하나", "시즌검증유형", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "", "" } }).expect(400).json
-                        .get("code").asText()).isEqualTo("APPLICANT_TYPE_INVALID");
+        // 코드 그룹에 없는 유형으로는 시즌을 만들 수 없다
+        assertThat(create(admin, "시즌검증 유형 코드", 2027, "H1", code).expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
         try {
             api(HttpMethod.POST, admin, "/api/v1/admin/code-groups/APPLICANT_TYPE/codes",
                     "{\"code\":\"" + code + "\",\"name\":\"시즌검증 유형\",\"extras\":[\"NEW_GRAD\"]}").expect(200);
-            // 코드 이름(공백은 빼고 견준다)이나 코드 값으로 적을 수 있다
+            String id = create(admin, "시즌검증 유형 코드", 2027, "H1", code).expect(201).json.get("id").asText();
+            made.add(id);
             JsonNode basic = uploadBasic(admin, id, new String[][] {
                     { "SE-3001", "유형하나", "시즌검증유형", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "", "" },
-                    { "SE-3002", "유형둘", code.toLowerCase(), "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "", "" },
-                    { "SE-3003", "유형셋", "인턴 전환", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "", "" } }).expect(200).json;
-            assertThat(basic.get("applicantTypes").toString()).isEqualTo("[\"INTERN\",\"" + code + "\"]");
+                    { "SE-3002", "유형둘", "공채", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "", "" },
+                    { "SE-3003", "유형셋", "모르는 값", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "", "" } }).expect(200).json;
+            assertThat(basic.has("applicantTypes")).isFalse();
             int found = 0;
             for (NewGradApplicantBasic b : basicRepository.findAll()) {
                 if (id.equals(b.getRecruitmentId())) {
@@ -243,9 +242,11 @@ class NewGradSeasonTest extends ApiTestSupport {
             }
             assertThat(found).isEqualTo(3);
             JsonNode season = apiGet(admin, SEASONS + "/" + id).expect(200).json;
-            assertThat(season.get("applicantTypes").toString()).isEqualTo("[\"INTERN\",\"" + code + "\"]");
+            assertThat(season.get("applicantType").asText()).isEqualTo(code);
+            assertThat(season.get("applicantTypes").toString()).isEqualTo("[\"" + code + "\"]");
             JsonNode list = apiGet(admin, SEASONS + "/" + id + "/applicants?applicantType=" + code).expect(200).json;
-            assertThat(list.get("total").asInt()).isEqualTo(2);
+            assertThat(list.get("total").asInt()).isEqualTo(3);
+            assertThat(apiGet(admin, SEASONS + "/" + id + "/applicants?applicantType=OPEN").expect(200).json.get("total").asInt()).isZero();
         } finally {
             for (CommonCode c : codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc("APPLICANT_TYPE")) {
                 if (code.equals(c.getCode())) {
@@ -263,7 +264,7 @@ class NewGradSeasonTest extends ApiTestSupport {
         JsonNode basic = uploadBasic(admin, id, new String[][] {
                 { "SE-2001", "줄하나", "장학생", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "병역값XQ", "지역값XQ" } }).expect(200).json;
         assertThat(basic.get("rows").asInt()).isEqualTo(1);
-        assertThat(basic.get("applicantTypes").toString()).isEqualTo("[\"SCHOLARSHIP\"]");
+        assertThat(basic.has("applicantTypes")).isFalse();
 
         // 순서가 겹치거나 빈 줄은 다음 번호를 받는다. 년월은 YYYYMM 으로 저장하고 YYYY-MM 으로 돌려준다
         JsonNode edu = uploadEducation(admin, id, new String[][] { { "SE-2001", "1", "학사", "2020.3", "2024-02", "한빛대학교", "Y", "4.5", "4.12", "지역값XQ" },

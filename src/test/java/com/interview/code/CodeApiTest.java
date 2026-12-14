@@ -225,7 +225,7 @@ class CodeApiTest extends ApiTestSupport {
     void screenCodesToneAndProgramUsed() throws Exception {
         // 처음 값: 그룹 30개. 상태 배지 색 여섯, 추천 출처 · 말한 사람을 알아낸 방법이 들어 있고 배지 색이 채워져 있다
         JsonNode all = apiGet(login("E1002"), "/api/v1/codes").expect(200).json.get("items");
-        assertThat(all.size()).isGreaterThanOrEqualTo(30);
+        assertThat(all.size()).as("2026-12-14 NEW_GRAD_APPLICANT_TYPE_RULE 을 지워 29개").isGreaterThanOrEqualTo(29);
         JsonNode colors = find(all, "STATUS_COLOR");
         assertThat(colors.get("codes").size()).isEqualTo(6);
         JsonNode red = find(colors.get("codes"), "RED");

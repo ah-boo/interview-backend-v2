@@ -106,7 +106,6 @@ public class NewGradSeed implements ApplicationRunner {
             ObjectNode a = Json.object();
             a.put("applicant_no", no);
             a.put("name", name);
-            a.put("applicant_type", type);
             a.put("apply_division", DIVISIONS[i % DIVISIONS.length]);
             a.put("job_group", job[0]);
             a.put("job_category", job[1]);

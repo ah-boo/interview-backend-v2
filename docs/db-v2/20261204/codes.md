@@ -35,8 +35,8 @@
 |---|---|---|---|---|---|
 | 1 | `RECRUITMENT_HALF` | 채용 시즌 반기 | `new_grad_recruitment.recruitment_half` | N | **(결정)** 2026-12-04 |
 | 2 | `RECRUITMENT_STATUS` | 채용 시즌 상태 | `new_grad_recruitment.status` | Y | **(결정)** 2026-12-04 |
-| 3 | `APPLICANT_TYPE` | 유형 | `new_grad_applicant.applicant_type` · `agent.applicant_type` · `experienced_applicant.applicant_type` | Y | **(결정)** 2026-12-04. 신입 · 경력을 한 그룹으로 합치고 유형 표를 두지 않는다(같은 날 사용자 "그렇게 확정하자") |
-| 4 | `NEW_GRAD_APPLICANT_TYPE_RULE` | 신입 유형 판정 | (칸 없음. 기본사항을 올릴 때 서버가 읽는다) | Y | **(권장)** `new-grad-db.md` 2절 4번 |
+| 3 | `APPLICANT_TYPE` | 유형 | `new_grad_recruitment.applicant_type` · `agent.applicant_type` · `experienced_applicant.applicant_type` | Y | **(결정)** 2026-12-04. 신입 · 경력을 한 그룹으로 합치고 유형 표를 두지 않는다(같은 날 사용자 "그렇게 확정하자") |
+| 4 | ~~`NEW_GRAD_APPLICANT_TYPE_RULE`~~ | ~~신입 유형 판정~~ | (뺌. 2026-12-14 지원자의 유형은 채용 시즌이 정한다) | - | 12/14 설계 `codes.md` 4번 |
 | 5 | `NEW_GRAD_INTERVIEW_KIND` | 신입 면접 종류 | 평가위원조 · 지원자 일정 · 면접위원 일정 · 질문 묶음의 `interview_kind_code` | Y | **(결정)** 2026-12-04 |
 | 6 | `REPORT_GENERATION_STATUS` | 사전 리포트 상태 | `new_grad_pre_interview_report.generation_status` · 경력 `experienced_pre_interview_report.generation_status` | Y | **(권장)** `new-grad-generation-db.md` 2.1 |
 | 7 | `QUESTION_RESULT` | 질문 생성 결과 | `new_grad_question_set.generation_result` · 경력 `experienced_question_set.generation_result` | Y | **(결정)** 2026-12-04. 목업 코드 관리와 같은 그룹 코드 |
@@ -117,7 +117,9 @@
 - 경력 지원자 표의 `applicant_type` 은 불러올 때 서버가 학력 · 근무경력으로 정한다(`experienced-db.md` 2절 3번, 2026-12-05 사용자). 맞는 유형이 없으면 NULL.
 - 추가 내용 1 = 구분 코드(2.13). 코드 그룹 설명에 "추가 내용 1 = 구분"이라고 적는다. 경력 코드 글자(`PHD` 등)는 **(임시)** 다.
 
-### 2.4 `NEW_GRAD_APPLICANT_TYPE_RULE` — 신입 유형 판정 (권장)
+### 2.4 (뺌) `NEW_GRAD_APPLICANT_TYPE_RULE` — 신입 유형 판정
+
+> 2026-12-14 에 그룹을 지웠다(12/14 설계 `docs/20261214/codes.md`). 지원자의 유형은 채용 시즌(`new_grad_recruitment.applicant_type`)이 정하고, 기본사항 파일의 유형 값은 읽지 않는다. 아래는 지우기 전의 기록이다.
 
 기본사항의 값으로 유형(공채 · 인턴 · 장학생)을 정하는 규칙. 어느 항목인지 아직 모르므로 코드는 비워 두고, 정해지면 관리자가 코드 관리 화면에서 더한다.
 

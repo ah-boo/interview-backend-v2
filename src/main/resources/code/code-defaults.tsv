@@ -8,7 +8,7 @@ G	RECRUITMENT_STATUS	채용 시즌 상태	쓰는 칸: new_grad_recruitment.statu
 C	RECRUITMENT_STATUS	READY	준비 중	만들었지만 아직 지원자 파일을 올리지 않은 시즌	\N	\N	\N	GRAY	Y
 C	RECRUITMENT_STATUS	OPEN	진행 중	지원자 · 일정을 올리고 질문을 만들고 면접을 보는 시즌	\N	\N	\N	BLUE	Y
 C	RECRUITMENT_STATUS	CLOSED	마감	보기만 되는 시즌	\N	\N	\N	\N	Y
-G	APPLICANT_TYPE	유형	쓰는 칸: new_grad_applicant.applicant_type · agent.applicant_type · experienced_applicant.applicant_type. 추가 내용 1 = 구분
+G	APPLICANT_TYPE	유형	쓰는 칸: new_grad_recruitment.applicant_type · agent.applicant_type · experienced_applicant.applicant_type. 추가 내용 1 = 구분
 C	APPLICANT_TYPE	OPEN	공채	\N	NEW_GRAD	\N	\N	\N	Y
 C	APPLICANT_TYPE	INTERN	인턴	\N	NEW_GRAD	\N	\N	\N	Y
 C	APPLICANT_TYPE	SCHOLARSHIP	장학생	\N	NEW_GRAD	\N	\N	\N	Y
@@ -16,7 +16,6 @@ C	APPLICANT_TYPE	PHD	신입박사	\N	EXPERIENCED	\N	\N	\N	Y
 C	APPLICANT_TYPE	CAREER	기업경력	\N	EXPERIENCED	\N	\N	\N	Y
 C	APPLICANT_TYPE	CAREER_PHD	기업경력+박사	\N	EXPERIENCED	\N	\N	\N	Y
 C	APPLICANT_TYPE	CAREER_MASTER	기업경력+석사	\N	EXPERIENCED	\N	\N	\N	Y
-G	NEW_GRAD_APPLICANT_TYPE_RULE	신입 유형 판정	칸 없음. 기본사항을 올릴 때 서버가 읽는다
 G	NEW_GRAD_INTERVIEW_KIND	신입 면접 종류	쓰는 칸: 평가위원조 · 지원자 일정 · 면접위원 일정 · 질문 묶음의 interview_kind_code
 C	NEW_GRAD_INTERVIEW_KIND	PERSONALITY	인성 면접	\N	\N	\N	\N	\N	Y
 C	NEW_GRAD_INTERVIEW_KIND	JOB	직무 면접	\N	\N	\N	\N	\N	Y

@@ -44,9 +44,8 @@ public class NewGradController {
 
     @PostMapping(value = "/applicant-files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ObjectNode uploadApplicantFile(@PathVariable(required = false) String seasonId, @RequestPart(value = "file", required = false) MultipartFile file,
-            @RequestParam(value = "table", required = false) String table,
-            @RequestParam(value = "applicantType", required = false) String applicantType, @AuthenticationPrincipal CurrentUser user) {
-        return applicantService.upload(seasonId, table, applicantType, file, user);
+            @RequestParam(value = "table", required = false) String table, @AuthenticationPrincipal CurrentUser user) {
+        return applicantService.upload(seasonId, table, file, user);
     }
 
     @GetMapping("/applicants")
@@ -113,8 +112,8 @@ public class NewGradController {
     @PostMapping(value = "/schedule-files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ObjectNode uploadScheduleFile(@PathVariable(required = false) String seasonId, @RequestPart(value = "file", required = false) MultipartFile file,
             @RequestParam(value = "kind", required = false) String kind, @RequestParam(value = "interviewType", required = false) String interviewType,
-            @RequestParam(value = "applicantType", required = false) String applicantType, @AuthenticationPrincipal CurrentUser user) {
-        return scheduleService.upload(seasonId, kind, interviewType, applicantType, file, user);
+            @AuthenticationPrincipal CurrentUser user) {
+        return scheduleService.upload(seasonId, kind, interviewType, file, user);
     }
 
     @GetMapping("/schedule")

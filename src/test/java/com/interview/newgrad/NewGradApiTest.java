@@ -95,7 +95,7 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(kept.get("lastInterviewDate").asText()).isEqualTo(past);
         assertThat(find(list.get("items"), "applicantNo", "KP-0002")).as("새 파일에 없는 지원자는 빠진다").isNull();
         JsonNode added = find(list.get("items"), "applicantNo", "KP-0003");
-        assertThat(added.get("applicantType").asText()).isEqualTo("INTERN");
+        assertThat(added.get("applicantType").asText()).as("파일의 유형 값이 아니라 시즌의 유형").isEqualTo("OPEN");
         assertThat(added.get("closed").asBoolean()).isFalse();
 
         JsonNode files = apiGet(admin, BASE + "/applicant-files").expect(200).json;
@@ -109,7 +109,7 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(second.get("rows").asInt()).isEqualTo(2);
         assertThat(second.has("edits")).isFalse();
         assertThat(second.get("fileName").asText()).isEqualTo("기본사항2.xlsx");
-        assertThat(second.get("applicantTypes").toString()).as("파일에 든 유형").isEqualTo("[\"OPEN\",\"INTERN\"]");
+        assertThat(second.has("applicantTypes")).as("2026-12-14 없앰").isFalse();
 
         // 엑셀이 아닌 파일, 어느 정보인지 모르는 파일, 꼭 있어야 하는 열이 없는 파일
         assertThat(uploadTable(admin, "applicant", "기본사항.csv", "a,b".getBytes("UTF-8")).expect(400).json.get("code").asText())
@@ -473,11 +473,11 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(apiGet(admin, BASE + "/schedule/export?date=2000-01-01").expect(404).json.get("code").asText())
                 .isEqualTo("SCHEDULE_DAY_NOT_FOUND");
 
-        // 지원자 일정 파일을 다시 올리면 화면에서 고친 내용은 새 파일의 내용으로 바뀐다(파일에 든 지원자 유형의 줄만. 유형을 모르는 접수번호의 줄은 남는다)
+        // 지원자 일정 파일을 다시 올리면 화면에서 고친 내용은 새 파일의 내용으로 바뀐다(2026-12-14: 그 면접 종류의 지원자 일정 전체. 면접일이 지난 조만 남는다)
         uploadSchedule(admin, "APPLICANT", "일정_지원자2.xlsx", scheduleApplicants(new String[] { "SG-0001", "조하나", "SC2", "1", future }))
                 .expect(200);
         JsonNode reset = apiGet(admin, BASE + "/schedule").expect(200).json;
-        assertThat(values(find(reset.get("items"), "groupCode", "SC2").get("applicants"), "applicantNo")).containsExactly("SG-0001", "SG-0003");
+        assertThat(values(find(reset.get("items"), "groupCode", "SC2").get("applicants"), "applicantNo")).containsExactly("SG-0001");
         assertThat(find(reset.get("items"), "groupCode", "SA1").get("applicants").size()).as("면접일이 지난 조는 다시 올려도 남는다").isEqualTo(1);
         assertThat(apiGet(admin, BASE + "/schedule-files").expect(200).json.get("items").get(0).get("upload").get("uploadedAt").asText()).isNotEmpty();
     }
@@ -488,11 +488,11 @@ class NewGradApiTest extends ApiTestSupport {
         com.interview.auth.CurrentUser nameless = new com.interview.auth.CurrentUser("E1001", null, com.interview.user.UserRole.ADMIN);
         byte[] basic = sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category", "final_education" },
                 new String[][] { { "KN-0001", "이름없음", "OPEN", "회로설계", "학사" } });
-        ObjectNode up = applicantService.upload(null, "applicant", null, new org.springframework.mock.web.MockMultipartFile("file", "기본사항.xlsx", XLSX, basic),
+        ObjectNode up = applicantService.upload(null, "applicant", new org.springframework.mock.web.MockMultipartFile("file", "기본사항.xlsx", XLSX, basic),
                 nameless);
         assertThat(up.get("uploadedBy").asText()).isEqualTo("-");
         String future = Times.today().plusDays(5).toString();
-        ObjectNode sched = scheduleService.upload(null, "APPLICANT", null, null, new org.springframework.mock.web.MockMultipartFile("file", "일정.xlsx", XLSX,
+        ObjectNode sched = scheduleService.upload(null, "APPLICANT", null, new org.springframework.mock.web.MockMultipartFile("file", "일정.xlsx", XLSX,
                 scheduleApplicants(new String[] { "KN-0001", "이름없음", "KN1", "1", future })), nameless);
         assertThat(sched.get("uploadedBy").asText()).isEqualTo("-");
     }

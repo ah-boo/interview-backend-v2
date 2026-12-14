@@ -38,8 +38,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * 관리자 > 신입 > 지원자 · 질문: 지원자 정보 파일 8종을 올리고, 지원자마다 만들어진 질문과 사전 리포트를 보고, 필요한 지원자만 다시 만든다.
  * - 지원자 정보는 채용 시즌마다 새 DB 구상의 표 9개에 줄 단위로 둔다(2026-12-05. {@link NewGradStore}).
- * - 같은 정보를 다시 올리면 파일에 든 유형의 지원자 줄을 지우고 새로 넣는다. 다만 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(kept).
- * - 파일에 없는 유형(유형을 골라 올렸으면 고르지 않은 유형)인 지원자의 줄은 그대로 남는다(keptOtherRows).
+ * - 같은 정보를 다시 올리면 그 정보의 줄을 모두 지우고 새로 넣는다(2026-12-14). 다만 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(kept).
+ * - 지원자의 유형은 채용 시즌의 유형이다(2026-12-14. 파일의 "유형" 열은 읽지 않는다).
  * - 지원자 목록은 기본사항의 줄이다.
  * - 질문 만들기 · 예약 · 질문 엑셀도 채용 시즌마다 따로다. 질문 생성 결과는 {@link NewGradQuestions} 가 새 표(사전 리포트 · 질문 묶음 · 질문)에서 읽고,
  *   만들기는 {@link NewGradGeneration} 이 한다.
@@ -82,12 +82,11 @@ public class NewGradApplicantService {
 
     /**
      * 지원자 정보 파일 하나를 그 채용 시즌에 올린다(마감한 시즌이면 409 SEASON_CLOSED).
-     * 그 정보의 표에서 바꿀 유형인 지원자의 줄을 지우고 파일의 줄을 넣는다({@link #replace}).
-     * 기본사항의 "유형" 칸은 코드로 맞춰 저장한다(알 수 없는 값이면 파일을 받지 않는다).
-     * 기본사항이 아닌 파일은 그 시즌에 지원자가 있어야 받는다(409 APPLICANT_BASIC_FIRST).
+     * 그 정보의 표 전체를 파일의 줄로 바꾼다({@link #replace}). 어느 파일이든 먼저 올릴 수 있다(2026-12-14).
+     * 지원자의 유형은 시즌의 유형이다: 파일의 "유형" 열은 읽지 않는다(2026-12-14).
      */
     @Transactional
-    public ObjectNode upload(String seasonId, String table, String applicantType, MultipartFile file, CurrentUser user) {
+    public ObjectNode upload(String seasonId, String table, MultipartFile file, CurrentUser user) {
         NewGradRecruitment season = seasons.writable(seasonId);
         String recruitmentId = season.getId();
         String fileName = NewGradViews.excelName(file);
@@ -96,7 +95,6 @@ public class NewGradApplicantService {
         if (name == null) {
             throw NewGradViews.invalid("어느 정보의 파일인지 골라 주세요.");
         }
-        String chosen = NewGradTypes.chosen(applicantType);
         NewGradFileReader.Result read;
         try {
             read = reader.read(key, file.getInputStream());
@@ -105,14 +103,9 @@ public class NewGradApplicantService {
         }
         boolean basic = NewGradKinds.APPLICANT.equals(key);
         NewGradStore.Snapshot before = store.snapshot(season);
-        if (basic) {
-            NewGradTypes.normalize(read.getRows(), read.getLines(), chosen);
-        } else if (before.rows(NewGradKinds.APPLICANT).isEmpty()) {
-            throw ApiException.conflict("APPLICANT_BASIC_FIRST", "기본사항을 먼저 올려 주세요.");
-        }
         LocalDateTime now = Times.now();
         String who = NewGradNames.who(user);
-        Replaced replaced = replace(before, key, read.getRows(), read.getLines(), chosen, who, now);
+        int kept = replace(before, key, read.getRows(), read.getLines(), who, now);
         // 줄을 지우면서 영속성 컨텍스트가 비워졌다: 시즌을 다시 읽어 고친다(준비 중 → 진행 중, 수정 칸)
         seasons.uploaded(recruitmentId, basic, who, now);
 
@@ -130,85 +123,36 @@ public class NewGradApplicantService {
         out.put("rows", after.rows(key).size());
         out.put("uploadedAt", NewGradViews.iso(now));
         out.put("uploadedBy", user.getName() == null || user.getName().isEmpty() ? NewGradNames.UNKNOWN : user.getName()); // 이름이 없으면 목록(GET)과 같이 "-"
-        out.put("kept", replaced.kept);
-        out.put("applicantType", chosen);
-        ArrayNode types = out.putArray("applicantTypes");
-        for (String t : replaced.types) {
-            types.add(t);
-        }
-        out.put("keptOtherRows", replaced.keptOther);
+        out.put("kept", kept);
         return out;
     }
 
-    /** {@link #replace} 의 결과. */
-    static final class Replaced {
-        /** 면접일이 지나 앞의 줄을 그대로 둔 지원자 수. */
-        int kept;
-        /** 바꿀 유형이 아니라서 건드리지 않은 앞 줄 수. */
-        int keptOther;
-        /** 줄을 바꾼 유형 코드. */
-        List<String> types = new ArrayList<String>();
-    }
-
     /**
-     * 그 시즌 · 그 종류의 줄을 새 줄로 바꾼다: 바꿀 유형인 지원자의 앞 줄을 지우고 새 줄을 넣는다.
-     * - 바꿀 유형: chosen(고른 유형 코드)이 있으면 그 유형, 없으면 파일에 든 유형
-     *   (기본사항은 줄의 유형, 나머지는 파일의 접수번호를 저장된 기본사항에서 찾은 유형).
-     * - 그대로 두는 앞 줄(그 수가 keptOther): 바꿀 유형이 아닌 지원자의 줄, 그리고 기본사항에 없는 접수번호의 줄.
-     *   고르지 않았고 세 유형이 모두 든 파일이면 그대로 두는 줄 없이 전체를 바꾼다.
-     * - 새 파일에 든 접수번호의 앞 줄은 유형과 상관없이 새 줄로 바뀐다(같은 지원자의 줄이 두 벌이 되지 않게).
-     * - 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(새 파일의 그 지원자 줄은 넣지 않는다. 그 수가 kept).
+     * 그 시즌 · 그 종류의 줄을 새 파일의 줄로 통째로 바꾼다(2026-12-14. 그전에는 파일에 든 유형의 지원자 줄만 바꿨다).
+     * 기본사항에 없는 접수번호의 앞 줄도 지운다. 면접일이 지난 지원자는 앞의 줄을 그대로 두고 새 파일의 그 지원자 줄은 넣지 않는다.
+     * 돌려주는 값은 그렇게 그대로 둔 지원자 수(응답의 kept).
      */
-    Replaced replace(NewGradStore.Snapshot data, String kind, List<ObjectNode> fresh, List<Integer> lines, String chosen, String who,
-            LocalDateTime now) {
-        boolean basic = NewGradKinds.APPLICANT.equals(kind);
-        Map<String, String> typeOf = new HashMap<String, String>();
+    int replace(NewGradStore.Snapshot data, String kind, List<ObjectNode> fresh, List<Integer> lines, String who, LocalDateTime now) {
+        if (NewGradKinds.APPLICANT.equals(kind)) {
+            // 표의 이름 칸은 비울 수 없다: 빈 이름은 접수번호
+            for (ObjectNode r : fresh) {
+                if (s(r, "name").isEmpty()) {
+                    r.put("name", s(r, "applicant_no"));
+                }
+            }
+        }
         Set<String> closed = new HashSet<String>();
         for (ObjectNode r : data.rows(NewGradKinds.APPLICANT)) {
             String no = s(r, "applicant_no");
-            typeOf.put(no, NewGradTypes.of(r));
             if (data.closed(no)) {
                 closed.add(no);
             }
         }
-        Set<String> freshNos = new HashSet<String>();
-        Set<String> found = new HashSet<String>();
-        for (ObjectNode r : fresh) {
-            String no = s(r, "applicant_no");
-            freshNos.add(no);
-            if (basic) {
-                // 표의 이름 · 유형 칸은 비울 수 없다: 빈 이름은 접수번호, 빈 유형은 공채
-                if (s(r, "applicant_type").isEmpty()) {
-                    r.put("applicant_type", NewGradCandidates.DEFAULT_TYPE);
-                }
-                if (s(r, "name").isEmpty()) {
-                    r.put("name", no);
-                }
-                found.add(NewGradTypes.of(r));
-            } else if (typeOf.containsKey(no)) {
-                found.add(typeOf.get(no));
-            }
-        }
-        Replaced out = new Replaced();
-        for (String code : NewGradTypes.codes()) {
-            if (chosen != null ? chosen.equals(code) : found.contains(code)) {
-                out.types.add(code);
-            }
-        }
-        boolean everything = chosen == null && out.types.size() == NewGradTypes.codes().size();
         Set<String> remove = new HashSet<String>();
         Set<String> keep = new HashSet<String>();
         for (ObjectNode r : data.rows(kind)) {
             String no = s(r, "applicant_no");
-            String type = basic ? NewGradTypes.of(r) : typeOf.get(no);
-            boolean target = everything || freshNos.contains(no) || (type != null && out.types.contains(type));
-            if (!target) {
-                out.keptOther++;
-            } else if (closed.contains(no)) {
-                keep.add(no);
-            } else {
-                remove.add(no);
-            }
+            (closed.contains(no) ? keep : remove).add(no);
         }
         List<ObjectNode> rows = fresh;
         List<Integer> rowLines = lines;
@@ -222,9 +166,8 @@ public class NewGradApplicantService {
                 }
             }
         }
-        out.kept = keep.size();
-        store.replaceRows(data.recruitmentId(), kind, everything && keep.isEmpty() ? null : remove, rows, rowLines, who, now);
-        return out;
+        store.replaceRows(data.recruitmentId(), kind, keep.isEmpty() ? null : remove, rows, rowLines, who, now);
+        return keep.size();
     }
 
     /**

@@ -115,20 +115,17 @@ public class NewGradScheduleService {
 
     /**
      * 일정 파일 하나를 올린다(그 시즌 · 그 면접 종류의 지원자 일정이나 면접위원 일정).
-     * - 줄을 바꾸는 범위: applicantType(유형 코드)을 주면 그 유형의 줄만, 주지 않으면 파일에 든 유형의 줄만 바꾼다(세 유형이 모두 들었거나
-     *   유형을 알 수 없으면 전체). 유형은 저장된 기본사항에서 읽는다(일정 파일에는 유형 칸이 없다): 지원자 일정은 지원자의 유형, 면접위원은 그 조에 든 지원자의 유형.
+     * - 그 면접 종류 · 그 파일의 줄 전체를 새 파일의 줄로 바꾼다(2026-12-14. 채용 시즌마다 유형이 하나라 유형마다 바꾸기를 없앴다).
      * - 면접일이 지난 조의 줄은 그대로 둔다(파일에 그 조가 있어도 바꾸지 않는다).
      */
     @Transactional
-    public ObjectNode upload(String seasonId, String fileKind, String interviewType, String applicantType, MultipartFile file,
-            CurrentUser user) {
+    public ObjectNode upload(String seasonId, String fileKind, String interviewType, MultipartFile file, CurrentUser user) {
         String fileName = NewGradViews.excelName(file);
         String[] meta = NewGradKinds.scheduleFile(fileKind == null ? "" : fileKind.trim());
         if (meta == null) {
             throw NewGradViews.invalid("지원자 일정 파일인지 면접위원 파일인지 골라 주세요.");
         }
         String kind = kindOf(interviewType);
-        String chosen = NewGradTypes.chosen(applicantType);
         NewGradFileReader.Result read;
         try {
             read = reader.read(meta[2], file.getInputStream());
@@ -141,7 +138,7 @@ public class NewGradScheduleService {
         store.schedule().lock(recruitmentId);
         NewGradStore.Snapshot data = store.snapshot(seasons.require(recruitmentId));
         NewGradScheduleStore.Kind state = NewGradScheduleStore.Kind.of(data.schedule(), recruitmentId, kind);
-        Applied applied = applicantFile ? applySeats(data, state, read, chosen) : applyMembers(data, state, read, chosen);
+        int keptGroups = applicantFile ? applySeats(state, read) : applyMembers(state, read);
         LocalDateTime now = Times.now();
         store.schedule().save(recruitmentId, kind, state, NewGradNames.who(user), now);
         ObjectNode out = Json.object();
@@ -154,35 +151,8 @@ public class NewGradScheduleService {
         out.put("uploadedAt", NewGradViews.iso(now));
         out.put("uploadedBy", user.getName() == null || user.getName().isEmpty() ? NewGradNames.UNKNOWN : user.getName()); // 이름이 없으면 목록(GET)과 같이 "-"
         out.put("kept", 0);
-        out.put("applicantType", chosen);
-        ArrayNode types = out.putArray("applicantTypes");
-        for (String code : NewGradTypes.codes()) {
-            if (applied.types.contains(code)) {
-                types.add(code);
-            }
-        }
-        out.put("keptOtherRows", applied.keptOther);
-        out.put("keptGroups", applied.keptGroups);
+        out.put("keptGroups", keptGroups);
         return out;
-    }
-
-    /** 올리기가 한 일. */
-    private static final class Applied {
-        /** 줄을 바꾼 유형. */
-        Set<String> types = new HashSet<String>();
-        /** 바꾼 유형이 아니라서 그대로 둔 앞 줄 수. */
-        int keptOther;
-        /** 면접일이 지나 그대로 둔 조 수. */
-        int keptGroups;
-    }
-
-    /** 접수번호 → 유형(저장된 기본사항). */
-    private static Map<String, String> typeOf(NewGradStore.Snapshot data) {
-        Map<String, String> typeOf = new HashMap<String, String>();
-        for (ObjectNode r : data.rows(NewGradKinds.APPLICANT)) {
-            typeOf.put(s(r, "applicant_no"), NewGradTypes.of(r));
-        }
-        return typeOf;
     }
 
     /** 면접일이 오늘보다 앞인 조(고칠 수 없다). */
@@ -206,20 +176,16 @@ public class NewGradScheduleService {
     }
 
     /**
-     * 지원자 일정 파일을 지금 일정에 넣는다.
-     * - 고른 유형이 있는데 새 파일에 기본사항에서 다른 유형인 지원자가 있으면 400 APPLICANT_TYPE_MISMATCH(줄 번호와 접수번호).
+     * 지원자 일정 파일로 그 면접 종류의 지원자 일정을 통째로 바꾼다(면접일이 지난 조는 그대로). 돌려주는 값은 그대로 둔 조 수.
      * - 시각이 "오전" · "오후"가 아니면 400 TIME_SLOT_INVALID, 한 조에 다른 면접일이 섞였으면 400 SCHEDULE_GROUP_DATE_MIXED.
      * - 조의 면접일은 파일의 면접일자다. 파일에 든 조에 앞 줄이 남아 순번이 겹치면 그 조의 순번을 1부터 다시 매긴다.
      */
-    private Applied applySeats(NewGradStore.Snapshot data, NewGradScheduleStore.Kind state, NewGradFileReader.Result read, String chosen) {
-        Map<String, String> typeOf = typeOf(data);
+    private int applySeats(NewGradScheduleStore.Kind state, NewGradFileReader.Result read) {
         List<ObjectNode> fresh = read.getRows();
         List<Integer> lines = read.getLines();
         List<String> badSlots = new ArrayList<String>();
-        List<String> mismatched = new ArrayList<String>();
         Map<String, String> dateOf = new LinkedHashMap<String, String>();
         Set<String> mixed = new LinkedHashSet<String>();
-        Set<String> types = new HashSet<String>();
         for (int i = 0; i < fresh.size(); i++) {
             ObjectNode r = fresh.get(i);
             int line = lineOf(lines, i);
@@ -243,13 +209,6 @@ public class NewGradScheduleService {
                 }
                 dateOf.put(code, before == null ? date : before);
             }
-            String type = typeOf.get(no);
-            if (type != null) {
-                types.add(type);
-                if (chosen != null && !chosen.equals(type)) {
-                    mismatched.add(line + "행 " + no + "(" + NewGradTypes.label(type) + ")");
-                }
-            }
         }
         if (!badSlots.isEmpty()) {
             throw ApiException.badRequest("TIME_SLOT_INVALID",
@@ -259,17 +218,6 @@ public class NewGradScheduleService {
             throw ApiException.badRequest("SCHEDULE_GROUP_DATE_MIXED", "한 조의 지원자는 면접일이 같아야 합니다. 면접일이 섞인 조: "
                     + NewGradTypes.listed(new ArrayList<String>(mixed)) + ". 파일을 확인해 주세요.");
         }
-        if (!mismatched.isEmpty()) {
-            throw ApiException.badRequest("APPLICANT_TYPE_MISMATCH", "고른 유형은 " + NewGradTypes.label(chosen)
-                    + "인데 지원자 일정 파일에 다른 유형의 지원자가 있습니다: " + NewGradTypes.listed(mismatched) + ". 유형을 '전체'로 두고 올리거나 파일을 확인해 주세요.");
-        }
-        Applied out = new Applied();
-        boolean full = chosen == null && (types.isEmpty() || types.containsAll(NewGradTypes.codes()));
-        if (chosen != null) {
-            types = new HashSet<String>(Collections.singleton(chosen));
-        }
-        out.types = full ? new HashSet<String>(NewGradTypes.codes()) : types;
-
         // 면접일이 지난 조: 앞 줄을 그대로 두고, 새 파일의 그 조 줄과 그 조에 든 지원자의 줄은 버린다
         Set<String> locked = lockedCodes(state);
         Set<String> keep = new HashSet<String>();
@@ -280,7 +228,6 @@ public class NewGradScheduleService {
                 pastNos.add(seat.applicantNo);
             }
         }
-        out.keptGroups = keep.size();
         Map<String, NewGradScheduleStore.Seat> coming = new LinkedHashMap<String, NewGradScheduleStore.Seat>();
         for (ObjectNode r : fresh) {
             String no = s(r, "applicant_no");
@@ -302,12 +249,8 @@ public class NewGradScheduleService {
             if (keep.contains(seat.groupCode)) {
                 continue;
             }
-            if (coming.containsKey(seat.applicantNo) || full || out.types.contains(typeOf.get(seat.applicantNo))) {
-                lost.add(seat.groupCode);
-                it.remove();
-            } else {
-                out.keptOther++;
-            }
+            lost.add(seat.groupCode);
+            it.remove();
         }
         List<NewGradScheduleStore.Seat> added = new ArrayList<NewGradScheduleStore.Seat>(coming.values());
         state.seats.addAll(added);
@@ -319,9 +262,7 @@ public class NewGradScheduleService {
         // 지원자가 없어진 조: 면접위원도 없으면 조를 없애고, 면접위원만 남았으면 면접일을 비운다(면접일은 지원자 일정 파일에서 온다)
         Set<String> candidates = new HashSet<String>(lost);
         candidates.addAll(freshCodes);
-        if (full) {
-            candidates.addAll(state.groups.keySet());
-        }
+        candidates.addAll(state.groups.keySet());
         for (String code : candidates) {
             if (keep.contains(code) || state.hasSeats(code)) {
                 continue;
@@ -332,7 +273,7 @@ public class NewGradScheduleService {
                 state.groups.remove(code);
             }
         }
-        return out;
+        return keep.size();
     }
 
     /** 그 조의 순번이 1 이상이고 서로 다르면 그대로 두고, 아니면 (순번 → 앞 줄 먼저 → 넣은 순서)로 1부터 다시 매긴다. */
@@ -362,30 +303,12 @@ public class NewGradScheduleService {
     }
 
     /**
-     * 면접위원 파일을 지금 일정에 넣는다. 조의 유형은 저장된 지원자 일정과 기본사항에서 읽는다.
-     * 고른 유형이 있는데 새 파일의 조에 지원자가 있고 고른 유형이 한 명도 없으면 400 APPLICANT_TYPE_MISMATCH.
+     * 면접위원 파일로 그 면접 종류의 면접위원 일정을 통째로 바꾼다(면접일이 지난 조는 그대로). 돌려주는 값은 그대로 둔 조 수.
      * 파일에만 있는 조는 면접일 없이 받는다(지원자 일정이 들어오면 채운다).
      */
-    private Applied applyMembers(NewGradStore.Snapshot data, NewGradScheduleStore.Kind state, NewGradFileReader.Result read, String chosen) {
-        Map<String, String> typeOf = typeOf(data);
-        // 조 → 그 조에 든 지원자의 유형들(기본사항에 없는 지원자는 뺀다)
-        Map<String, Set<String>> groupTypes = new HashMap<String, Set<String>>();
-        for (NewGradScheduleStore.Seat seat : state.seats) {
-            String type = typeOf.get(seat.applicantNo);
-            if (type == null) {
-                continue;
-            }
-            Set<String> set = groupTypes.get(seat.groupCode);
-            if (set == null) {
-                set = new HashSet<String>();
-                groupTypes.put(seat.groupCode, set);
-            }
-            set.add(type);
-        }
+    private int applyMembers(NewGradScheduleStore.Kind state, NewGradFileReader.Result read) {
         List<ObjectNode> fresh = read.getRows();
         List<Integer> lines = read.getLines();
-        Set<String> allFreshCodes = new LinkedHashSet<String>();
-        Set<String> types = new HashSet<String>();
         for (int i = 0; i < fresh.size(); i++) {
             ObjectNode r = fresh.get(i);
             if (s(r, "group_code").length() > 30) {
@@ -394,35 +317,7 @@ public class NewGradScheduleService {
             if (s(r, "employee_no").length() > 30) {
                 throw tooLong(lineOf(lines, i), "사번", 30);
             }
-            allFreshCodes.add(s(r, "group_code"));
         }
-        List<String> mismatched = new ArrayList<String>();
-        for (String code : allFreshCodes) {
-            Set<String> of = groupTypes.get(code);
-            if (of == null) {
-                continue;
-            }
-            types.addAll(of);
-            if (chosen != null && !of.contains(chosen)) {
-                List<String> labels = new ArrayList<String>();
-                for (String t : of) {
-                    labels.add(NewGradTypes.label(t));
-                }
-                Collections.sort(labels);
-                mismatched.add(code + " 조(" + String.join(" · ", labels) + ")");
-            }
-        }
-        if (!mismatched.isEmpty()) {
-            throw ApiException.badRequest("APPLICANT_TYPE_MISMATCH", "고른 유형은 " + NewGradTypes.label(chosen)
-                    + "인데 면접위원 파일에 다른 유형 지원자의 조가 있습니다: " + NewGradTypes.listed(mismatched) + ". 유형을 '전체'로 두고 올리거나 파일을 확인해 주세요.");
-        }
-        Applied out = new Applied();
-        boolean full = chosen == null && (types.isEmpty() || types.containsAll(NewGradTypes.codes()));
-        if (chosen != null) {
-            types = new HashSet<String>(Collections.singleton(chosen));
-        }
-        out.types = full ? new HashSet<String>(NewGradTypes.codes()) : types;
-
         Set<String> locked = lockedCodes(state);
         Set<String> keep = new HashSet<String>();
         for (NewGradScheduleStore.Member m : state.members) {
@@ -430,7 +325,6 @@ public class NewGradScheduleService {
                 keep.add(m.groupCode);
             }
         }
-        out.keptGroups = keep.size();
         Map<String, NewGradScheduleStore.Member> coming = new LinkedHashMap<String, NewGradScheduleStore.Member>();
         Set<String> freshCodes = new LinkedHashSet<String>();
         for (ObjectNode r : fresh) {
@@ -452,19 +346,8 @@ public class NewGradScheduleService {
             if (keep.contains(m.groupCode)) {
                 continue;
             }
-            Set<String> of = groupTypes.get(m.groupCode);
-            boolean mine = false;
-            if (of != null) {
-                for (String t : of) {
-                    mine = mine || out.types.contains(t);
-                }
-            }
-            if (freshCodes.contains(m.groupCode) || full || mine) {
-                lost.add(m.groupCode);
-                it.remove();
-            } else {
-                out.keptOther++;
-            }
+            lost.add(m.groupCode);
+            it.remove();
         }
         state.members.addAll(coming.values());
         for (String code : freshCodes) {
@@ -478,7 +361,7 @@ public class NewGradScheduleService {
                 state.groups.remove(code);
             }
         }
-        return out;
+        return keep.size();
     }
 
     /**

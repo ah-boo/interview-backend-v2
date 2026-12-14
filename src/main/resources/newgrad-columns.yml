@@ -17,8 +17,7 @@ files:
     - { key: applicant_no, names: [접수번호], required: true, column: applicant_number }
     - { key: birth_date, names: [생년월일], blind: birthDate }
     - { key: name, names: [이름, 성명] }
-    # 유형: 공채 · 인턴(인턴 전환) · 장학생 또는 OPEN · INTERN · SCHOLARSHIP. 코드로 맞춰 저장하고 그 밖의 값이면 파일을 받지 않는다(newgrad/NewGradTypes)
-    - { key: applicant_type, names: [유형] }
+    # "유형" 열은 읽지 않는다(2026-12-14. 지원자의 유형은 채용 시즌이 정한다. 올리는 파일이 어느 유형인지 확인할 수 없다)
     - { key: apply_division, names: [지원부문] }
     - { key: job_group, names: [그룹직군] }
     - { key: job_category, names: [지원직군] }

@@ -8,6 +8,7 @@ CREATE TABLE new_grad_recruitment (
   recruitment_name          VARCHAR2(60 CHAR) NOT NULL,
   recruitment_year          NUMBER(4) NOT NULL,
   recruitment_half          VARCHAR2(2 CHAR) NOT NULL,
+  applicant_type            VARCHAR2(30 CHAR) NOT NULL,
   status                    VARCHAR2(20 CHAR) NOT NULL,
   closed_at                 TIMESTAMP,
   regeneration_scheduled_at TIMESTAMP,
@@ -31,6 +32,7 @@ COMMENT ON COLUMN new_grad_recruitment.recruitment_id IS '채용 시즌 ID. NGR 
 COMMENT ON COLUMN new_grad_recruitment.recruitment_name IS '채용 시즌 이름(예 "2026년 하반기 신입 채용"). 지우지 않은 시즌끼리 겹치지 않는다';
 COMMENT ON COLUMN new_grad_recruitment.recruitment_year IS '연도(2000 ~ 2100)';
 COMMENT ON COLUMN new_grad_recruitment.recruitment_half IS '반기 H1(상반기) · H2(하반기). 코드 그룹 RECRUITMENT_HALF(codes.md 2.1)';
+COMMENT ON COLUMN new_grad_recruitment.applicant_type IS '신입 유형 코드. 코드 그룹 APPLICANT_TYPE(codes.md 2.3)의 신입 코드(추가 내용 1 = NEW_GRAD)만 넣는다. 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 코드 그룹에서 확인한다'
 COMMENT ON COLUMN new_grad_recruitment.status IS '상태 READY(준비 중) · OPEN(진행 중) · CLOSED(마감). 코드 그룹 RECRUITMENT_STATUS(codes.md 2.2). 만들 때 READY, 지원자 파일을 처음 올리면 OPEN';
 COMMENT ON COLUMN new_grad_recruitment.closed_at IS '마감일. 이 시즌 면접 일정의 가장 마지막 면접일 다음 날 00:00. 이때 자동 마감한다. 면접 일정을 올리거나 고칠 때마다 서버가 다시 계산해 고친다. 일정이 없으면 NULL';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_scheduled_at IS '예약한 "확인 필요 모두 다시 만들기"를 시작할 때. 예약이 없으면 NULL';
@@ -50,7 +52,6 @@ CREATE TABLE new_grad_applicant (
   recruitment_id       VARCHAR2(20 CHAR) NOT NULL,
   applicant_number     VARCHAR2(20 CHAR) NOT NULL,
   name                 VARCHAR2(50 CHAR) NOT NULL,
-  applicant_type       VARCHAR2(30 CHAR) NOT NULL,
   company_name         VARCHAR2(100 CHAR),
   recruitment_year     NUMBER(4),
   recruitment_category VARCHAR2(50 CHAR),
@@ -70,7 +71,6 @@ COMMENT ON TABLE new_grad_applicant IS '신입 지원자';
 COMMENT ON COLUMN new_grad_applicant.recruitment_id IS '채용 시즌 → new_grad_recruitment.recruitment_id(3.1)';
 COMMENT ON COLUMN new_grad_applicant.applicant_number IS '접수번호';
 COMMENT ON COLUMN new_grad_applicant.name IS '이름';
-COMMENT ON COLUMN new_grad_applicant.applicant_type IS '유형 코드. 코드 그룹 APPLICANT_TYPE(codes.md 2.3)의 신입 코드(추가 내용 1 = NEW_GRAD)만 넣는다. DB의 CHECK 는 두지 않고 서버가 코드 그룹에서 확인한다(2026-12-05 사용자 "코드로 관리하자"). 처음 값: OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 기본사항의 값으로 서버가 정한다(규칙 4)';
 COMMENT ON COLUMN new_grad_applicant.company_name IS '지원회사명';
 COMMENT ON COLUMN new_grad_applicant.recruitment_year IS '채용년도';
 COMMENT ON COLUMN new_grad_applicant.recruitment_category IS '채용구분';

@@ -72,6 +72,12 @@ public final class AgentDtos {
         /** 그 면접에 맞는 에이전트의 질문 유형과 금지 질문(선택). 맞는 에이전트가 없거나 보낼 것이 없으면 보내지 않는다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private QuestionSettingPart questionSetting;
+        /**
+         * 신입 질문을 저장된 확인할 점에서 만들 때 싣는다(선택. 2026-12-14. parts = ["QUESTIONS"]): 앞에서부터 확인할 점 하나에 질문 하나.
+         * 없으면 보내지 않는다(지금까지와 같이 만든다).
+         */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private List<CheckPointPart> checkPoints;
     }
 
     /** 4.1 의 questionSetting: 공통 금지 질문과 사용 중인 질문 유형(우선순위 순). */
@@ -136,6 +142,20 @@ public final class AgentDtos {
         private List<GeneratedQuestion> questions = new ArrayList<GeneratedQuestion>();
         private List<String> excluded = new ArrayList<String>();
         private String model;
+        /** 면접 종류별 요약 { items[{ questionTypeName, summary, sources }] }(parts 에 KIND_SUMMARY 일 때만. 2026-12-14). 아니면 null. */
+        private JsonNode kindSummary;
+        /** 질문 유형마다의 확인할 점(parts 에 CHECK_POINTS 일 때만. 2026-12-14). */
+        private List<CheckPointPart> checkPoints = new ArrayList<CheckPointPart>();
+    }
+
+    /** 4.1 의 checkPoints 한 건: 질문 유형 이름, 제목, 무엇을 물어 확인할지. 질문의 category 와 질문 유형 이름으로 잇는다. */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class CheckPointPart {
+        private String questionTypeName;
+        private String title;
+        private String detail;
     }
 
     @Data

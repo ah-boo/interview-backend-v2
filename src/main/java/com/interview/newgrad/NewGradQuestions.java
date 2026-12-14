@@ -46,6 +46,8 @@ class NewGradQuestions {
     private final AgentConfigService agentConfigService;
     private final NewGradQuestionSetRepository setRepository;
     private final NewGradQuestionRepository questionRepository;
+    private final NewGradKindReportRepository kindRepository;
+    private final NewGradCheckPointRepository checkPointRepository;
     private final NewGradPreInterviewReportRepository reportRepository;
     private final NewGradGeneration generation;
     private final NewGradNames names;
@@ -70,11 +72,21 @@ class NewGradQuestions {
         NewGradPreInterviewReport lastManual;
     }
 
+    /** 한 지원자 × 한 에이전트의 면접 종류별 리포트들(2026-12-14). */
+    private static final class Kinds {
+        NewGradKindReport current;
+        NewGradKindReport latest;
+        /** 화면에서 사전 리포트만 다시 만든(MANUAL) 것 가운데 가장 최근 줄. */
+        NewGradKindReport lastManual;
+    }
+
     /** 요청 하나 동안 한꺼번에 읽어 둔 것. */
     final class Ctx {
         final NewGradStore.Snapshot data;
         private final Map<String, Sets> sets = new HashMap<String, Sets>();
         private final Map<String, Reports> reports = new HashMap<String, Reports>();
+        /** 면접 종류별 리포트(2026-12-14): 접수번호 + "\n" + 에이전트 ID → 그 줄들. */
+        private final Map<String, Kinds> kinds = new HashMap<String, Kinds>();
         private final Map<String, Integer> counts = new HashMap<String, Integer>();
         private final Map<String, List<AgentConfigDtos.AgentDto>> kindsByType = new HashMap<String, List<AgentConfigDtos.AgentDto>>();
         private List<AgentConfigDtos.AgentDto> allKinds;
@@ -98,11 +110,13 @@ class NewGradQuestions {
             this.seasonClosed = season != null && season.isClosed();
             List<NewGradQuestionSet> allSets = new ArrayList<NewGradQuestionSet>();
             List<NewGradPreInterviewReport> allReports = new ArrayList<NewGradPreInterviewReport>();
+            List<NewGradKindReport> allKindReports = new ArrayList<NewGradKindReport>();
             if (rid == null) {
                 // 읽을 것이 없다
             } else if (scope == null) {
                 allSets = setRepository.findByRecruitmentIdAndCreatorKindAndDeletedFalse(rid, NewGradQuestionSet.CREATOR_DEFAULT);
                 allReports = statesOnly ? allReports : reportRepository.findByRecruitmentIdAndDeletedFalse(rid);
+                allKindReports = statesOnly ? allKindReports : kindRepository.findByRecruitmentIdAndDeletedFalse(rid);
             } else {
                 for (List<String> chunk : Chunks.of(new ArrayList<String>(scope))) {
                     for (NewGradQuestionSet set : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(rid, chunk)) {
@@ -112,6 +126,7 @@ class NewGradQuestions {
                     }
                     if (!statesOnly) {
                         allReports.addAll(reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(rid, chunk));
+                        allKindReports.addAll(kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(rid, chunk));
                     }
                 }
             }
@@ -153,6 +168,24 @@ class NewGradQuestions {
                 if (NewGradQuestionSet.CAUSE_MANUAL.equals(r.getCreationCause())
                         && (of.lastManual == null || later(r.getCreatedAt(), r.getId(), of.lastManual.getCreatedAt(), of.lastManual.getId()))) {
                     of.lastManual = r;
+                }
+            }
+            for (NewGradKindReport k : allKindReports) {
+                String key = k.getApplicantNumber() + "\n" + k.getAgentId();
+                Kinds of = kinds.get(key);
+                if (of == null) {
+                    of = new Kinds();
+                    kinds.put(key, of);
+                }
+                if (k.isCurrent()) {
+                    of.current = k;
+                }
+                if (of.latest == null || later(k.getCreatedAt(), k.getId(), of.latest.getCreatedAt(), of.latest.getId())) {
+                    of.latest = k;
+                }
+                if (NewGradQuestionSet.CAUSE_MANUAL.equals(k.getCreationCause())
+                        && (of.lastManual == null || later(k.getCreatedAt(), k.getId(), of.lastManual.getCreatedAt(), of.lastManual.getId()))) {
+                    of.lastManual = k;
                 }
             }
             if (rid != null && scope == null) {
@@ -274,6 +307,12 @@ class NewGradQuestions {
             QSet set = new QSet();
             set.applicantNo = applicantNo;
             set.agent = a;
+            Kinds kind = kinds.get(applicantNo + "\n" + a.getId());
+            if (kind != null) {
+                set.kindCurrent = kind.current;
+                set.kindLatest = kind.latest;
+                set.kindLastManual = kind.lastManual;
+            }
             set.kindOff = !a.isEnabled();
             // 일정은 면접 종류마다 따로다. 그 면접 종류의 일정이 없으면 다른 면접 종류의 면접일을 쓴다
             set.interviewDate = data.interviewDate(applicantNo, a.getInterviewType());
@@ -365,6 +404,10 @@ class NewGradQuestions {
         NewGradQuestionSet current;
         /** 가장 최근 묶음(상태). 없으면 null. */
         NewGradQuestionSet latest;
+        /** 면접 종류별 리포트(2026-12-14): 지금 쓰는 줄 · 가장 최근 줄 · 화면에서 다시 만든 가장 최근 줄. 없으면 null. */
+        NewGradKindReport kindCurrent;
+        NewGradKindReport kindLatest;
+        NewGradKindReport kindLastManual;
         String status;
         String reason = "";
         int count;
@@ -511,6 +554,7 @@ class NewGradQuestions {
         o.put("generatedAt", set.generatedAt);
         o.put("reason", set.reason);
         o.set("questions", set.current == null ? Json.array() : questions(set.current.getId()));
+        o.set("kindSummary", kindSummary(set));
         o.put("status", set.status);
         if (set.kindOff) {
             o.put("kindOff", true);
@@ -523,6 +567,56 @@ class NewGradQuestions {
         o.putArray("changedAttachments");
         o.put("check", set.needsCheck());
         return o;
+    }
+
+    /**
+     * 면접 종류별 리포트(2026-12-14. API 명세 10.2): { status, generatedAt, reason, items[{ questionTypeName, summary, sources, checkPoint }] }.
+     * status 는 가장 최근 줄의 것(없으면 NONE), items 는 지금 쓰는 줄의 칸(질문 유형의 순서).
+     */
+    ObjectNode kindSummary(QSet set) {
+        ObjectNode o = Json.object();
+        NewGradKindReport latest = set.kindLatest;
+        NewGradKindReport current = set.kindCurrent;
+        String status = latest == null ? "NONE" : latest.getGenerationStatus();
+        o.put("status", status);
+        o.put("generatedAt", current == null ? null : NewGradViews.iso(current.getGeneratedAt()));
+        o.put("reason", latest == null || latest.getFailureReason() == null || NewGradPreInterviewReport.SUCCEEDED.equals(status) ? ""
+                : latest.getFailureReason());
+        ArrayNode items = o.putArray("items");
+        if (current != null) {
+            List<NewGradCheckPoint> rows = new ArrayList<NewGradCheckPoint>(
+                    checkPointRepository.findByKindReportIdInAndDeletedFalse(Collections.singletonList(current.getId())));
+            Collections.sort(rows, new Comparator<NewGradCheckPoint>() {
+                @Override
+                public int compare(NewGradCheckPoint x, NewGradCheckPoint y) {
+                    return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
+                }
+            });
+            for (NewGradCheckPoint row : rows) {
+                ObjectNode x = items.addObject();
+                x.put("questionTypeName", row.getQuestionTypeName());
+                x.put("summary", row.getSummary());
+                ArrayNode sources = x.putArray("sources");
+                for (String source : row.getSources() == null ? new String[0] : row.getSources().split(",")) {
+                    if (!source.trim().isEmpty()) {
+                        sources.add(source.trim());
+                    }
+                }
+                x.set("checkPoint", checkPoint(row));
+            }
+        }
+        return o;
+    }
+
+    /** 확인할 점 { title, detail }. 없으면(칸이 없거나 확인할 점을 만들지 못했으면) null 노드. */
+    private static JsonNode checkPoint(NewGradCheckPoint row) {
+        if (row == null || row.getTitle() == null) {
+            return Json.object().nullNode();
+        }
+        ObjectNode c = Json.object();
+        c.put("title", row.getTitle());
+        c.put("detail", row.getContent());
+        return c;
     }
 
     /**
@@ -562,6 +656,19 @@ class NewGradQuestions {
         for (NewGradQuestion q : all) {
             partly = partly || q.getCopiedFromQuestionId() != null;
         }
+        // 질문마다의 바탕 확인할 점(2026-12-14)
+        Set<String> checkIds = new LinkedHashSet<String>();
+        for (NewGradQuestion q : all) {
+            if (q.getParentQuestionId() == null && q.getCheckPointId() != null) {
+                checkIds.add(q.getCheckPointId());
+            }
+        }
+        Map<String, NewGradCheckPoint> checks = new HashMap<String, NewGradCheckPoint>();
+        for (List<String> chunk : Chunks.of(new ArrayList<String>(checkIds))) {
+            for (NewGradCheckPoint c : checkPointRepository.findByIdInAndDeletedFalse(chunk)) {
+                checks.put(c.getId(), c);
+            }
+        }
         ArrayNode out = Json.array();
         int order = 0;
         for (NewGradQuestion q : all) {
@@ -591,6 +698,7 @@ class NewGradQuestions {
                 }
             }
             item.put("fallback", q.isFallback());
+            item.set("checkPoint", checkPoint(q.getCheckPointId() == null ? null : checks.get(q.getCheckPointId())));
             item.put("regenerated", partly && q.getCopiedFromQuestionId() == null);
             // 예상 꼬리질문마다 새로 만들었는가(followUps 와 같은 순서 · 같은 수. 고른 질문만 다시 만든 묶음에서만 true 가 있다)
             ArrayNode fr = item.putArray("followRegenerated");
@@ -657,14 +765,26 @@ class NewGradQuestions {
      * 옮겨 왔으므로(옮겨 적은 줄이 있으면) 바탕 묶음의 것을 따른다. 바탕을 거슬러 올라가며 통째로 만든 묶음의 것을 돌려준다.
      */
     String questionsReportId(NewGradQuestionSet set) {
+        NewGradQuestionSet at = wholeSetOf(set);
+        return at == null ? set.getPreInterviewReportId() : at.getPreInterviewReportId();
+    }
+
+    /** questionsReportId 의 면접 종류별 리포트(2026-12-14). */
+    String questionsKindReportId(NewGradQuestionSet set) {
+        NewGradQuestionSet at = wholeSetOf(set);
+        return at == null ? set.getKindReportId() : at.getKindReportId();
+    }
+
+    /** 바탕을 거슬러 올라가며 통째로 만든 묶음(못 찾으면 null). */
+    private NewGradQuestionSet wholeSetOf(NewGradQuestionSet set) {
         NewGradQuestionSet at = set;
         for (int guard = 0; guard < 50 && at != null; guard++) {
             if (!NewGradQuestionSet.SCOPE_SELECTED.equals(at.getRegenerationScope()) || at.getBaseQuestionSetId() == null || !hasCopied(at.getId())) {
-                return at.getPreInterviewReportId();
+                return at;
             }
             at = setRepository.findById(at.getBaseQuestionSetId()).orElse(null);
         }
-        return at == null ? set.getPreInterviewReportId() : at.getPreInterviewReportId();
+        return null;
     }
 
     private boolean hasCopied(String questionSetId) {

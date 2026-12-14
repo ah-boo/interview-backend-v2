@@ -771,6 +771,50 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (applicant_number, interview_kind_code, recruitment_id)
     );
 
+    create table new_grad_check_point (
+       check_point_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        content varchar2(1000 char),
+        kind_report_id varchar2(20 char) not null,
+        question_type_id varchar2(20 char) not null,
+        question_type_name varchar2(100 char) not null,
+        sequence_number number(3) not null,
+        sources varchar2(500 char),
+        summary varchar2(1000 char) not null,
+        title varchar2(200 char),
+        primary key (check_point_id)
+    );
+
+    create table new_grad_interview_kind_report (
+       kind_report_id varchar2(20 char) not null,
+        created_at timestamp not null,
+        created_by varchar2(30 char) not null,
+        is_deleted varchar2(1 char) not null,
+        updated_at timestamp not null,
+        updated_by varchar2(30 char) not null,
+        agent_id varchar2(20 char) not null,
+        ai_model_name varchar2(100 char),
+        applicant_number varchar2(20 char) not null,
+        attempt_count number(2) not null,
+        creation_cause varchar2(30 char) not null,
+        is_current varchar2(1 char) not null,
+        failure_reason varchar2(1000 char),
+        generated_at timestamp,
+        generation_status varchar2(20 char) not null,
+        last_attempted_at timestamp not null,
+        needs_regeneration varchar2(1 char) not null,
+        needs_regeneration_cause varchar2(30 char),
+        next_attempt_at timestamp,
+        pre_interview_report_id varchar2(20 char),
+        prompt_version varchar2(30 char),
+        recruitment_id varchar2(20 char) not null,
+        primary key (kind_report_id)
+    );
+
     create table new_grad_interviewer_group (
        group_code varchar2(30 char) not null,
         interview_kind_code varchar2(30 char) not null,
@@ -829,6 +873,7 @@ create sequence question_sequence start with 1 increment by  1;
         is_deleted varchar2(1 char) not null,
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
+        check_point_id varchar2(20 char),
         copied_from_question_id varchar2(20 char),
         is_fallback varchar2(1 char) not null,
         parent_question_id varchar2(20 char),
@@ -872,6 +917,7 @@ create sequence question_sequence start with 1 increment by  1;
         generated_at timestamp,
         generation_result varchar2(20 char) not null,
         interviewer_employee_number varchar2(30 char),
+        kind_report_id varchar2(20 char),
         last_attempted_at timestamp not null,
         needs_regeneration varchar2(1 char) not null,
         needs_regeneration_cause varchar2(30 char),
@@ -1087,6 +1133,17 @@ create index new_grad_applicant_essay_created_at_index on new_grad_applicant_ess
 
     alter table new_grad_applicant_schedule 
        add constraint new_grad_applicant_schedule_unique_1 unique (recruitment_id, interview_kind_code, group_code, interview_order);
+create index new_grad_check_point_question_type_id_index on new_grad_check_point (question_type_id);
+
+    alter table new_grad_check_point 
+       add constraint new_grad_check_point_order_unique unique (kind_report_id, sequence_number);
+
+    alter table new_grad_check_point 
+       add constraint new_grad_check_point_type_unique unique (kind_report_id, question_type_id);
+create index new_grad_interview_kind_report_recruitment_id_applicant_number_index on new_grad_interview_kind_report (recruitment_id, applicant_number);
+create index new_grad_interview_kind_report_agent_id_index on new_grad_interview_kind_report (agent_id);
+create index new_grad_interview_kind_report_pre_interview_report_id_index on new_grad_interview_kind_report (pre_interview_report_id);
+create index new_grad_interview_kind_report_generation_status_next_attempt_at_index on new_grad_interview_kind_report (generation_status, next_attempt_at);
 create index new_grad_interviewer_schedule_employee_number_index on new_grad_interviewer_schedule (employee_number);
 create index new_grad_pre_interview_report_recruitment_id_applicant_number_index on new_grad_pre_interview_report (recruitment_id, applicant_number);
 create index new_grad_pre_interview_report_generation_status_next_attempt_at_index on new_grad_pre_interview_report (generation_status, next_attempt_at);
@@ -1094,11 +1151,13 @@ create index new_grad_question_set_index on new_grad_question (question_set_id, 
 create index new_grad_question_parent_question_id_index on new_grad_question (parent_question_id);
 create index new_grad_question_copied_from_question_id_index on new_grad_question (copied_from_question_id);
 create index new_grad_question_question_type_id_index on new_grad_question (question_type_id);
+create index new_grad_question_check_point_id_index on new_grad_question (check_point_id);
 create index new_grad_question_asked_mark_employee_number_index on new_grad_question_asked_mark (employee_number);
 create index new_grad_question_set_recruitment_id_agent_id_applicant_number_index on new_grad_question_set (recruitment_id, agent_id, applicant_number);
 create index new_grad_question_set_agent_id_index on new_grad_question_set (agent_id);
 create index new_grad_question_set_generation_result_next_attempt_at_index on new_grad_question_set (generation_result, next_attempt_at);
 create index new_grad_question_set_pre_interview_report_id_index on new_grad_question_set (pre_interview_report_id);
+create index new_grad_question_set_kind_report_id_index on new_grad_question_set (kind_report_id);
 create index new_grad_question_set_base_question_set_id_index on new_grad_question_set (base_question_set_id);
 create index new_grad_question_set_persona_id_index on new_grad_question_set (persona_id);
 create index new_grad_recruitment_status_closed_at_index on new_grad_recruitment (status, closed_at);

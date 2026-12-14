@@ -413,12 +413,27 @@ public class NewGradApplicantService {
         NewGradQuestions.Reports reports = ctx.reportsOf(no);
         NewGradPreInterviewReport latest = reports.latest;
         NewGradPreInterviewReport current = reports.current;
-        // 사전 리포트만 다시 만든 것(2026-12-09)도 다시 만든 기록이다. 질문을 다시 만든 것과 견줘 늦은 쪽
-        if (reports.lastManual != null && reports.lastManual.getGeneratedAt() != null) {
-            String madeAt = NewGradViews.iso(reports.lastManual.getGeneratedAt());
+        // 사전 리포트만 다시 만든 것(2026-12-09)도 다시 만든 기록이다. 질문을 다시 만든 것과 견줘 늦은 쪽(면접 종류별 리포트도. 2026-12-14)
+        List<com.interview.agentconfig.AuditedRow> manuals = new ArrayList<com.interview.agentconfig.AuditedRow>();
+        List<java.time.LocalDateTime> manualTimes = new ArrayList<java.time.LocalDateTime>();
+        if (reports.lastManual != null) {
+            manuals.add(reports.lastManual);
+            manualTimes.add(reports.lastManual.getGeneratedAt());
+        }
+        for (NewGradQuestions.QSet set : sets) {
+            if (set.kindLastManual != null) {
+                manuals.add(set.kindLastManual);
+                manualTimes.add(set.kindLastManual.getGeneratedAt());
+            }
+        }
+        for (int i = 0; i < manuals.size(); i++) {
+            if (manualTimes.get(i) == null) {
+                continue;
+            }
+            String madeAt = NewGradViews.iso(manualTimes.get(i));
             if (regeneratedAt == null || madeAt.compareTo(regeneratedAt) > 0) {
                 regeneratedAt = madeAt;
-                regeneratedBy = ctx.nameOf(reports.lastManual.getCreatedBy());
+                regeneratedBy = ctx.nameOf(manuals.get(i).getCreatedBy());
             }
         }
         ObjectNode out = Json.object();
@@ -430,7 +445,13 @@ public class NewGradApplicantService {
         info.putArray("changedAttachments");
         info.put("stale", false);
         // 사전 리포트를 만드는 상태: NONE(만들기 전) · RUNNING · RETRY · SUCCEEDED · FAILED(지금 쓰는 줄이 있으면 지난 결과를 보여 준다)
+        // 공통 부분과 면접 종류별 리포트를 묶는다(2026-12-14): 하나라도 만드는 중 · 다시 시도 기다림이면 그 값
         String status = latest == null ? "NONE" : latest.getGenerationStatus();
+        for (NewGradQuestions.QSet set : sets) {
+            if (!(latest != null && latest.isInFlight()) && set.kindLatest != null && set.kindLatest.isInFlight()) {
+                status = set.kindLatest.getGenerationStatus();
+            }
+        }
         info.put("status", status);
         info.put("generatedAt", current == null ? null : NewGradViews.iso(current.getGeneratedAt()));
         info.put("attempts", latest == null ? 0 : latest.getAttemptCount().intValue());
@@ -441,17 +462,23 @@ public class NewGradApplicantService {
         info.put("regenerationCause", current == null ? null : current.getNeedsRegenerationCause());
         info.put("reason", latest == null || latest.getFailureReason() == null || NewGradPreInterviewReport.SUCCEEDED.equals(status) ? ""
                 : latest.getFailureReason());
-        // 사전 리포트만 다시 만들기의 잠금(2026-12-09): 면접일이 된(질문이 잠긴) 면접 종류가 하나라도 있으면. 마감한 시즌도 잠긴다
+        // 사전 리포트만 다시 만들기의 잠금(2026-12-09): 공통 줄은 면접일이 된(질문이 잠긴) 면접 종류가 하나라도 있으면,
+        // 면접 종류 줄은 그 면접 종류가 잠기면(2026-12-14). 모든 줄이 잠겼을 때 잠김이다. 마감한 시즌도 잠긴다
         String lockedDate = briefLockedDate(sets);
-        info.put("locked", ctx.seasonClosed || anyLocked(sets));
+        info.put("locked", ctx.seasonClosed || (anyLocked(sets) && openKinds(sets).isEmpty()));
         info.put("lockedDate", lockedDate);
         ArrayNode interviews = out.putArray("interviews");
         for (NewGradQuestions.QSet set : sets) {
             ObjectNode o = questions.detail(set);
             // 사전 리포트를 따로 다시 만들기 전에 만든 질문인가: 지금 질문이 쓴 리포트가 지금 쓰는 리포트가 아니고, 지금 리포트는 화면에서 다시 만든 것.
             // 고른 질문만 다시 만든 묶음은 바탕 묶음의 리포트를 따른다(2026-12-10. 고르지 않은 질문은 앞의 리포트로 만든 것이다)
-            o.put("briefChanged", current != null && NewGradQuestionSet.CAUSE_MANUAL.equals(current.getCreationCause()) && set.current != null
-                    && questions.questionsReportId(set.current) != null && !current.getId().equals(questions.questionsReportId(set.current)));
+            boolean commonChanged = current != null && NewGradQuestionSet.CAUSE_MANUAL.equals(current.getCreationCause()) && set.current != null
+                    && questions.questionsReportId(set.current) != null && !current.getId().equals(questions.questionsReportId(set.current));
+            // 면접 종류별 리포트도 같다(2026-12-14)
+            NewGradKindReport kind = set.kindCurrent;
+            boolean kindChanged = kind != null && NewGradQuestionSet.CAUSE_MANUAL.equals(kind.getCreationCause()) && set.current != null
+                    && questions.questionsKindReportId(set.current) != null && !kind.getId().equals(questions.questionsKindReportId(set.current));
+            o.put("briefChanged", commonChanged || kindChanged);
             interviews.add(o);
         }
         out.put("questionState", NewGradQuestions.stateOf(sets));
@@ -465,6 +492,17 @@ public class NewGradApplicantService {
             }
         }
         return false;
+    }
+
+    /** 사전 리포트의 면접 종류 줄을 다시 만들 수 있는 면접 종류(잠기지 않았고 쓰는 것)의 에이전트 ID(2026-12-14). */
+    private static List<String> openKinds(List<NewGradQuestions.QSet> sets) {
+        List<String> ids = new ArrayList<String>();
+        for (NewGradQuestions.QSet set : sets) {
+            if (!set.locked && !set.kindOff && set.type != null && set.agent.isEnabled()) {
+                ids.add(set.agent.getId());
+            }
+        }
+        return ids;
     }
 
     /** 잠긴 면접 종류 가운데 가장 이른 면접일(없으면 null). */
@@ -482,7 +520,8 @@ public class NewGradApplicantService {
 
     /**
      * 그 지원자의 사전 리포트만 다시 만든다(2026-12-09. API 명세 10.3). 질문은 그대로 둔다. 응답은 접수한 뒤의 지원자 팝업(briefInfo.status 가 RUNNING).
-     * 마감한 시즌이면 409 SEASON_CLOSED, 면접일이 된 면접 종류가 있으면 409 BRIEF_LOCKED, 이미 만드는 중 · 다시 시도를 기다리는 중이면 409 BRIEF_RUNNING.
+     * 잠기지 않은 줄만 만든다(2026-12-14): 공통 줄은 면접일이 된 면접 종류가 하나도 없을 때, 면접 종류 줄은 그 면접 종류가 잠기지 않았을 때.
+     * 마감한 시즌이면 409 SEASON_CLOSED, 모든 줄이 잠겼으면 409 BRIEF_LOCKED, 이미 만드는 중 · 다시 시도를 기다리는 중인 줄이 있으면 409 BRIEF_RUNNING.
      */
     @Transactional
     public ObjectNode regenerateBrief(String seasonId, String applicantNo, CurrentUser user) {
@@ -490,14 +529,21 @@ public class NewGradApplicantService {
         NewGradStore.Snapshot data = store.snapshot(season, Collections.singletonList(applicantNo));
         ObjectNode row = requireApplicant(data, applicantNo);
         NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
-        if (anyLocked(ctx.setsOf(row))) {
+        List<NewGradQuestions.QSet> sets = ctx.setsOf(row);
+        boolean commonLocked = anyLocked(sets);
+        List<String> kinds = openKinds(sets);
+        if (commonLocked && kinds.isEmpty()) {
             throw ApiException.conflict("BRIEF_LOCKED", "면접일부터는 사전 리포트를 다시 만들 수 없습니다.");
         }
         NewGradPreInterviewReport latest = ctx.reportsOf(applicantNo).latest;
-        if (latest != null && latest.isInFlight()) {
+        boolean running = latest != null && latest.isInFlight();
+        for (NewGradQuestions.QSet set : sets) {
+            running = running || (set.kindLatest != null && set.kindLatest.isInFlight());
+        }
+        if (running) {
             throw ApiException.conflict("BRIEF_RUNNING", "이미 사전 리포트를 만드는 중입니다.");
         }
-        generation.startReport(data.recruitmentId(), applicantNo, NewGradNames.who(user));
+        generation.startReport(data.recruitmentId(), applicantNo, NewGradNames.who(user), !commonLocked, kinds);
         NewGradStore.Snapshot after = store.snapshot(season, Collections.singletonList(applicantNo));
         return detail(after, questions.context(after, Collections.singletonList(applicantNo)), requireApplicant(after, applicantNo));
     }

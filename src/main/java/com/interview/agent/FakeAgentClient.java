@@ -135,6 +135,54 @@ public class FakeAgentClient implements AgentClient {
 
         AgentDtos.BriefingResponse response = new AgentDtos.BriefingResponse();
         response.setSummary(summary);
+        List<String> parts = request.getParts() == null ? new ArrayList<String>() : request.getParts();
+        // 신입 면접 종류별 요약 · 확인할 점에서 만드는 질문(API 명세 4.1. 2026-12-14): 질문 유형마다 한 칸 · 한 건 · 질문 하나
+        List<String> typeNames = new ArrayList<String>();
+        if (request.getQuestionSetting() != null && request.getQuestionSetting().getTypes() != null) {
+            for (AgentDtos.QuestionTypePart t : request.getQuestionSetting().getTypes()) {
+                typeNames.add(t.getName());
+            }
+        }
+        if (parts.contains("KIND_SUMMARY")) {
+            ObjectNode kind = Json.object();
+            ArrayNode items = kind.putArray("items");
+            for (String name : typeNames) {
+                ObjectNode item = items.addObject();
+                item.put("questionTypeName", name);
+                item.put("summary", name + ": " + (major == null ? "" : major + " 전공이고 ") + "지원서에 관련 경험을 적었다.");
+                item.putArray("sources").add("자기소개서.내용");
+            }
+            response.setKindSummary(kind);
+        }
+        if (parts.contains("CHECK_POINTS")) {
+            for (String name : typeNames) {
+                response.getCheckPoints().add(new AgentDtos.CheckPointPart(name, name + "에서 본인이 한 범위",
+                        name + "와 관계있는 경험에서 본인이 직접 맡은 일과 그 결과를 확인한다."));
+            }
+        }
+        if (request.getCheckPoints() != null && (parts.isEmpty() || parts.contains("QUESTIONS"))) {
+            // 저장된 확인할 점에서 질문을 만든다: 앞에서부터 확인할 점 하나에 질문 하나
+            int limit = request.getQuestionCount() == null ? 0 : request.getQuestionCount().getJd() + request.getQuestionCount().getResume();
+            int predictedFollowUps = request.getPredictedFollowUps() == null ? 0 : request.getPredictedFollowUps();
+            for (AgentDtos.CheckPointPart point : request.getCheckPoints()) {
+                String name = point.getQuestionTypeName();
+                if (response.getQuestions().size() < limit) {
+                    String mark = request.getPersona() != null && request.getPersona().getName() != null ? "[" + request.getPersona().getName() + "] " : "";
+                    AgentDtos.GeneratedQuestion q = new AgentDtos.GeneratedQuestion("RESUME", name,
+                            mark + name + "와 관련해 직접 맡았던 일과 그 결과를 구체적으로 말씀해 주세요.", "확인할 점 확인");
+                    for (int n = 1; n <= predictedFollowUps; n++) {
+                        q.getFollowUps().add(name + " 질문의 예상 꼬리질문 " + n + ": 그 일에서 어려웠던 점을 말해 주세요.");
+                    }
+                    response.getQuestions().add(q);
+                }
+            }
+            response.setModel(MODEL);
+            return response;
+        }
+        if (!parts.isEmpty() && !parts.contains("QUESTIONS") && !parts.contains("SUMMARY")) {
+            response.setModel(MODEL);
+            return response;
+        }
         int jd = request.getQuestionCount() == null ? 4 : request.getQuestionCount().getJd();
         int resume = request.getQuestionCount() == null ? 6 : request.getQuestionCount().getResume();
         for (int i = 1; i <= jd; i++) {

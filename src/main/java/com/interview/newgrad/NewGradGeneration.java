@@ -47,6 +47,9 @@ import com.interview.agentconfig.Track;
  * - 결과: 질문 줄을 한꺼번에 넣고 그 줄을 "지금 쓰는 줄"로 바꾼다(앞의 지금 쓰는 줄은 지난 줄이 된다).
  * - 오류(Agent 가 응답하지 않음 · 시간 초과 · 질문을 하나도 못 만듦): 시도 횟수가 남았으면 다시 시도 기다림, 아니면 실패. 다시 시도는 같은 줄을 고친다.
  * Agent 호출은 트랜잭션 밖에서 한다. 저장만 짧은 트랜잭션으로 한다. Agent 로 가는 값에 이름 · 접수번호는 넣지 않는다.
+ * 2026-12-14(사용자 결정): 만드는 순서는 ① 사전 리포트(공통 부분) → ② 면접 종류별 리포트({@link NewGradKindReport}: 그 면접 종류의 질문 유형마다
+ * 요약 한 칸 + 확인할 점 하나) → ③ 질문 묶음(저장된 확인할 점 하나에서 질문 하나)이다. ②는 ①이, ③은 ①과 그 면접 종류의 ②가 끝난 뒤(성공 · 실패) 돈다.
+ * ②가 끝내 실패하면 질문은 확인할 점 없이 앞의 방식으로 만든다.
  */
 @Component
 class NewGradGeneration {
@@ -54,10 +57,16 @@ class NewGradGeneration {
     private static final Logger log = LoggerFactory.getLogger(NewGradGeneration.class);
     private static final List<String> SUMMARY_ONLY = Collections.singletonList("SUMMARY");
     private static final List<String> QUESTIONS_ONLY = Collections.singletonList("QUESTIONS");
+    /** 면접 종류별 리포트(2026-12-14): 질문 유형마다 요약 한 칸 + 확인할 점 하나. */
+    private static final List<String> KIND_PARTS = Arrays.asList("KIND_SUMMARY", "CHECK_POINTS");
+    /** 면접 종류별 리포트의 지시문 판(prompt_version). 서버가 정한 글자다. */
+    static final String PROMPT_KIND = "kind-report-v1";
 
     private final NewGradPreInterviewReportRepository reportRepository;
     private final NewGradQuestionSetRepository setRepository;
     private final NewGradQuestionRepository questionRepository;
+    private final NewGradKindReportRepository kindRepository;
+    private final NewGradCheckPointRepository checkPointRepository;
     private final NewGradRecruitmentRepository seasonRepository;
     private final NewGradStore store;
     private final NewGradSeasons seasons;
@@ -77,13 +86,16 @@ class NewGradGeneration {
     private final Map<String, Map<String, List<String>>> followUpResults = new ConcurrentHashMap<String, Map<String, List<String>>>();
 
     NewGradGeneration(NewGradPreInterviewReportRepository reportRepository, NewGradQuestionSetRepository setRepository,
-            NewGradQuestionRepository questionRepository, NewGradRecruitmentRepository seasonRepository, NewGradStore store,
+            NewGradQuestionRepository questionRepository, NewGradKindReportRepository kindRepository,
+            NewGradCheckPointRepository checkPointRepository, NewGradRecruitmentRepository seasonRepository, NewGradStore store,
             NewGradSeasons seasons, AgentConfigService agentConfigService, QuestionPrepService questionPrepService,
             PersonaService personaService, AgentClient agentClient, NewGradProperties props, BriefingProperties briefingProps,
             @Lazy NewGradGenerationRunner runner, PlatformTransactionManager transactionManager) {
         this.reportRepository = reportRepository;
         this.setRepository = setRepository;
         this.questionRepository = questionRepository;
+        this.kindRepository = kindRepository;
+        this.checkPointRepository = checkPointRepository;
         this.seasonRepository = seasonRepository;
         this.store = store;
         this.seasons = seasons;
@@ -100,7 +112,8 @@ class NewGradGeneration {
     // ---- 시작 ----
 
     /**
-     * 기본 질문 묶음 만들기를 시작한다(부르는 쪽의 트랜잭션 안에서). 그 지원자의 사전 리포트가 없거나 다시 만들 것이면 리포트도 함께 시작한다.
+     * 기본 질문 묶음 만들기를 시작한다(부르는 쪽의 트랜잭션 안에서). 그 지원자의 사전 리포트와 그 면접 종류의 리포트가 없거나 다시 만들 것이면
+     * 그것도 함께 시작한다.
      * 같은 (에이전트, 지원자)에 만드는 중 · 다시 시도 기다림인 묶음이 있는지는 부르는 쪽이 먼저 본다.
      * who: 누른 사람의 사번(저녁 자동 생성 · 견본은 SYSTEM), cause: FIRST · APPLICANT_INFO_CHANGED · MANUAL.
      */
@@ -109,13 +122,19 @@ class NewGradGeneration {
         NewGradQuestionSet set = newSet(recruitmentId, applicantNo, agent, who, cause, now);
         setRepository.save(set);
         NewGradPreInterviewReport report = ensureReport(recruitmentId, applicantNo, who, now);
+        // 공통 부분을 새로 만들면 그것을 보고 만드는 면접 종류별 리포트도 새로 만든다
+        NewGradKindReport kind = ensureKind(recruitmentId, applicantNo, agent.getId(), report != null, who, now);
         final String setId = set.getId();
         final String reportId = report == null ? null : report.getId();
+        final String kindId = kind == null ? null : kind.getId();
         afterCommit(new Runnable() {
             @Override
             public void run() {
                 if (reportId != null) {
                     kickReport(reportId);
+                }
+                if (kindId != null) {
+                    kickKind(kindId);
                 }
                 kickSet(setId);
             }
@@ -126,24 +145,73 @@ class NewGradGeneration {
     /**
      * 사전 리포트만 다시 만들기를 시작한다(부르는 쪽의 트랜잭션 안에서. 2026-12-09 관리자 지원자 팝업의 "사전 리포트 다시 만들기").
      * 질문 묶음은 건드리지 않는다. 만드는 중 · 다시 시도 기다림인 리포트가 있는지는 부르는 쪽이 먼저 본다.
+     * 2026-12-14: 잠기지 않은 것만 만든다. common: 공통 부분도 만드는가, agentIds: 면접 종류별 리포트를 만들 에이전트.
      */
-    NewGradPreInterviewReport startReport(String recruitmentId, String applicantNo, String who) {
+    void startReport(String recruitmentId, String applicantNo, String who, boolean common, List<String> agentIds) {
         LocalDateTime now = Times.now();
-        NewGradPreInterviewReport report = new NewGradPreInterviewReport();
-        report.setRecruitmentId(recruitmentId);
-        report.setApplicantNumber(applicantNo);
-        report.setCreationCause(NewGradQuestionSet.CAUSE_MANUAL);
-        report.setLastAttemptedAt(now);
-        report.stamp(who, now);
-        report = reportRepository.save(report);
-        final String reportId = report.getId();
+        final List<String> reportIds = new ArrayList<String>();
+        final List<String> kindIds = new ArrayList<String>();
+        if (common) {
+            NewGradPreInterviewReport report = new NewGradPreInterviewReport();
+            report.setRecruitmentId(recruitmentId);
+            report.setApplicantNumber(applicantNo);
+            report.setCreationCause(NewGradQuestionSet.CAUSE_MANUAL);
+            report.setLastAttemptedAt(now);
+            report.stamp(who, now);
+            reportIds.add(reportRepository.save(report).getId());
+        }
+        for (String agentId : agentIds) {
+            kindIds.add(newKind(recruitmentId, applicantNo, agentId, NewGradQuestionSet.CAUSE_MANUAL, who, now).getId());
+        }
         afterCommit(new Runnable() {
             @Override
             public void run() {
-                kickReport(reportId);
+                for (String id : reportIds) {
+                    kickReport(id);
+                }
+                for (String id : kindIds) {
+                    kickKind(id);
+                }
             }
         });
-        return report;
+    }
+
+    private NewGradKindReport newKind(String recruitmentId, String applicantNo, String agentId, String cause, String who, LocalDateTime now) {
+        NewGradKindReport kind = new NewGradKindReport();
+        kind.setRecruitmentId(recruitmentId);
+        kind.setApplicantNumber(applicantNo);
+        kind.setAgentId(agentId);
+        kind.setCreationCause(cause);
+        kind.setLastAttemptedAt(now);
+        kind.stamp(who, now);
+        return kindRepository.save(kind);
+    }
+
+    /**
+     * 그 지원자 × 면접 종류의 리포트가 필요하면 만들기를 시작한다: 만드는 중인 것도 지금 쓰는 것도 없거나, 지금 쓰는 것이 "다시 만들 것"이거나,
+     * 공통 부분을 새로 만들 때(commonRenewed). 새로 시작했으면 그 줄, 아니면 null.
+     */
+    private NewGradKindReport ensureKind(String recruitmentId, String applicantNo, String agentId, boolean commonRenewed, String who,
+            LocalDateTime now) {
+        NewGradKindReport current = null;
+        for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId,
+                Collections.singletonList(applicantNo))) {
+            if (!agentId.equals(k.getAgentId())) {
+                continue;
+            }
+            if (k.isInFlight()) {
+                return null;
+            }
+            if (k.isCurrent()) {
+                current = k;
+            }
+        }
+        if (current != null && !current.isNeedsRegeneration() && !commonRenewed) {
+            return null;
+        }
+        String cause = current == null ? NewGradQuestionSet.CAUSE_FIRST
+                : current.getNeedsRegenerationCause() == null ? NewGradQuestionSet.CAUSE_MANUAL : current.getNeedsRegenerationCause();
+        return newKind(recruitmentId, applicantNo, agentId, cause, who, now);
     }
 
     private static NewGradQuestionSet newSet(String recruitmentId, String applicantNo, AgentConfigDtos.AgentDto agent, String who, String cause,
@@ -209,6 +277,18 @@ class NewGradGeneration {
         } catch (RuntimeException e) {
             working.remove(setId);
             log.warn("신입 질문 만들기를 맡기지 못했습니다(대기열이 가득 찼습니다): {}", setId, e);
+        }
+    }
+
+    private void kickKind(String kindId) {
+        if (!working.add(kindId)) {
+            return;
+        }
+        try {
+            runner.runKind(kindId);
+        } catch (RuntimeException e) {
+            working.remove(kindId);
+            log.warn("신입 면접 종류별 리포트 만들기를 맡기지 못했습니다(대기열이 가득 찼습니다): {}", kindId, e);
         }
     }
 
@@ -292,12 +372,273 @@ class NewGradGeneration {
                 return Boolean.TRUE;
             });
             if (Boolean.TRUE.equals(finished)) {
+                kickWaitingKinds(reportId);
                 kickWaitingSets(reportId);
             }
         } catch (RuntimeException e) {
             log.error("신입 사전 리포트 만들기가 실패했습니다: {}", reportId, e);
         } finally {
             working.remove(reportId);
+        }
+    }
+
+    // ---- 면접 종류별 리포트(요약 + 확인할 점) ----
+
+    /**
+     * 면접 종류별 리포트 한 줄을 만든다(다른 스레드에서. 2026-12-14): 그 면접 종류의 질문 유형마다 요약 한 칸과 확인할 점 하나.
+     * 사전 리포트(공통 부분)가 만드는 중 · 다시 시도 기다림이면 기다린다(그쪽이 끝날 때 다시 불린다). 끝나면(성공 · 실패) 기다리던 질문 묶음을 돌린다.
+     */
+    void executeKind(final String kindId) {
+        working.add(kindId);
+        final boolean[] waiting = { false };
+        try {
+            AgentDtos.BriefingRequest request = tx.execute(status -> {
+                NewGradKindReport kind = kindRepository.findById(kindId).orElse(null);
+                if (kind == null || kind.isDeleted() || !NewGradPreInterviewReport.RUNNING.equals(kind.getGenerationStatus())) {
+                    return null;
+                }
+                if (commonInFlight(kind.getRecruitmentId(), kind.getApplicantNumber())) {
+                    waiting[0] = true;
+                    return null;
+                }
+                kind.setLastAttemptedAt(Times.now());
+                kind.setPromptVersion(PROMPT_KIND);
+                AgentDtos.BriefingRequest made = kindRequest(kind);
+                kindRepository.save(kind);
+                return made;
+            });
+            if (request == null) {
+                return;
+            }
+            String error = null;
+            AgentDtos.BriefingResponse response = null;
+            try {
+                response = agentClient.createBriefing(request);
+                if (response == null || response.getKindSummary() == null || response.getKindSummary().isNull()) {
+                    error = "AI가 면접 종류별 요약을 만들지 못했습니다.";
+                }
+            } catch (RuntimeException e) {
+                error = message(e);
+            }
+            final String failed = error;
+            final AgentDtos.BriefingResponse result = response;
+            Boolean finished = tx.execute(status -> {
+                NewGradKindReport kind = kindRepository.findById(kindId).orElse(null);
+                if (kind == null || !NewGradPreInterviewReport.RUNNING.equals(kind.getGenerationStatus())) {
+                    return Boolean.FALSE;
+                }
+                LocalDateTime now = Times.now();
+                if (failed != null) {
+                    return Boolean.valueOf(failKind(kind, failed, now));
+                }
+                saveKindItems(kind, result, now);
+                for (NewGradKindReport other : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(kind.getRecruitmentId(),
+                        Collections.singletonList(kind.getApplicantNumber()))) {
+                    if (other.isCurrent() && !other.getId().equals(kind.getId()) && other.getAgentId().equals(kind.getAgentId())) {
+                        other.setCurrent(Boolean.FALSE);
+                        other.touch(AuditedRow.SYSTEM, now);
+                        kindRepository.save(other);
+                    }
+                }
+                kind.setAiModelName(cut(result.getModel(), 100));
+                kind.setGenerationStatus(NewGradPreInterviewReport.SUCCEEDED);
+                kind.setFailureReason(null);
+                kind.setGeneratedAt(now);
+                kind.setCurrent(Boolean.TRUE);
+                kind.touch(AuditedRow.SYSTEM, now);
+                kindRepository.save(kind);
+                return Boolean.TRUE;
+            });
+            if (Boolean.TRUE.equals(finished)) {
+                kickWaitingSetsOf(kindId);
+            }
+        } catch (RuntimeException e) {
+            log.error("신입 면접 종류별 리포트 만들기가 실패했습니다: {}", kindId, e);
+        } finally {
+            working.remove(kindId);
+        }
+        // 기다리기로 한 사이에 공통 부분이 끝났으면(그쪽의 "기다리던 줄 돌리기"가 이 줄을 건너뛰었다) 바로 다시 돌린다
+        if (waiting[0] && !commonInFlightOfKind(kindId)) {
+            kickKind(kindId);
+        }
+    }
+
+    /** 오류를 적는다. 끝났으면(FAILED) true, 다시 시도를 기다리면 false. */
+    private boolean failKind(NewGradKindReport kind, String reason, LocalDateTime now) {
+        boolean retry = kind.getAttemptCount().intValue() < props.getGeneration().getMaxAttempts();
+        kind.setGenerationStatus(retry ? NewGradPreInterviewReport.RETRY : NewGradPreInterviewReport.FAILED);
+        kind.setNextAttemptAt(retry ? now.plusSeconds(props.getGeneration().getRetrySeconds()) : null);
+        kind.setFailureReason(cut(reason, 1000));
+        kind.touch(AuditedRow.SYSTEM, now);
+        kindRepository.save(kind);
+        return !retry;
+    }
+
+    /**
+     * 요청: 그 에이전트의 질문 유형과 공통 부분의 요약(있으면)으로 질문 유형마다 요약 한 칸과 확인할 점 하나를 만든다.
+     * 쓴 공통 리포트를 줄에 적는다. 그 면접 종류가 없거나 쓰지 않거나 지원자 정보가 없으면 만들 수 없다(오류로 친다).
+     */
+    private AgentDtos.BriefingRequest kindRequest(NewGradKindReport kind) {
+        AgentConfigDtos.AgentDto agent = agentById(kind.getAgentId());
+        InterviewType type = agent == null ? null : NewGradQuestions.interviewType(agent.getInterviewType());
+        if (agent == null || !agent.isEnabled() || type == null) {
+            throw new IllegalStateException("이 면접 종류는 없거나 사용하지 않아 면접 종류별 리포트를 만들 수 없습니다.");
+        }
+        NewGradRecruitment season = seasonRepository.findById(kind.getRecruitmentId()).orElse(null);
+        NewGradStore.Snapshot data = season == null ? null : store.snapshot(season, Collections.singletonList(kind.getApplicantNumber()));
+        List<ObjectNode> rows = data == null ? new ArrayList<ObjectNode>() : data.of(NewGradKinds.APPLICANT, kind.getApplicantNumber());
+        if (rows.isEmpty()) {
+            throw new IllegalStateException("지원자 정보가 없습니다.");
+        }
+        AgentDtos.BriefingRequest request = baseRequest(data, rows.get(0));
+        request.setInterviewType(type);
+        request.setQuestionCount(new AgentDtos.QuestionCount(0, 0));
+        request.setQuestionSetting(questionPrepService.findFor(Track.NEW_GRAD, agent.getApplicantType(), agent.getInterviewType()));
+        request.setParts(KIND_PARTS);
+        kind.setPreInterviewReportId(null);
+        for (NewGradPreInterviewReport r : reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(kind.getRecruitmentId(),
+                Collections.singletonList(kind.getApplicantNumber()))) {
+            if (r.isCurrent() && r.getContent() != null) {
+                ObjectNode summary = r.getContent().deepCopy();
+                summary.remove("excluded");
+                request.setSummary(summary);
+                kind.setPreInterviewReportId(r.getId());
+            }
+        }
+        return request;
+    }
+
+    /**
+     * 결과를 칸으로 넣는다: 그 에이전트의 질문 유형 순서대로, 요약이 온 질문 유형마다 한 줄(요약 + 근거 + 확인할 점).
+     * 질문 유형의 이름이 맞지 않는 것은 뺀다. 확인할 점이 오지 않은 칸은 제목 · 설명을 비운다.
+     */
+    private void saveKindItems(NewGradKindReport kind, AgentDtos.BriefingResponse response, LocalDateTime now) {
+        Map<String, JsonNode> summaries = new HashMap<String, JsonNode>();
+        for (JsonNode item : response.getKindSummary().path("items")) {
+            String name = item.path("questionTypeName").asText("").trim();
+            if (!name.isEmpty() && !item.path("summary").asText("").trim().isEmpty() && !summaries.containsKey(name)) {
+                summaries.put(name, item);
+            }
+        }
+        Map<String, AgentDtos.CheckPointPart> points = new HashMap<String, AgentDtos.CheckPointPart>();
+        for (AgentDtos.CheckPointPart c : response.getCheckPoints() == null ? new ArrayList<AgentDtos.CheckPointPart>() : response.getCheckPoints()) {
+            String name = c == null || c.getQuestionTypeName() == null ? "" : c.getQuestionTypeName().trim();
+            if (!name.isEmpty() && c.getTitle() != null && !c.getTitle().trim().isEmpty() && !points.containsKey(name)) {
+                points.put(name, c);
+            }
+        }
+        int order = 0;
+        for (Map.Entry<String, String> type : typeIdsOf(agentById(kind.getAgentId())).entrySet()) {
+            JsonNode item = summaries.get(type.getKey());
+            if (item == null) {
+                continue;
+            }
+            order++;
+            NewGradCheckPoint row = new NewGradCheckPoint();
+            row.setKindReportId(kind.getId());
+            row.setSequenceNumber(Integer.valueOf(order));
+            row.setQuestionTypeId(type.getValue());
+            row.setQuestionTypeName(cut(type.getKey(), 100));
+            row.setSummary(cut(item.path("summary").asText("").trim(), 1000));
+            StringBuilder sources = new StringBuilder();
+            for (JsonNode x : item.path("sources")) {
+                String source = x.asText("").trim();
+                if (!source.isEmpty()) {
+                    sources.append(sources.length() == 0 ? "" : ", ").append(source);
+                }
+            }
+            row.setSources(sources.length() == 0 ? null : cut(sources.toString(), 500));
+            AgentDtos.CheckPointPart c = points.get(type.getKey());
+            if (c != null) {
+                String detail = c.getDetail() == null ? "" : c.getDetail().trim();
+                row.setTitle(cut(c.getTitle().trim(), 200));
+                row.setContent(cut(detail.isEmpty() ? c.getTitle().trim() : detail, 1000));
+            }
+            row.stamp(kind.getCreatedBy(), now);
+            checkPointRepository.save(row);
+        }
+    }
+
+    private AgentConfigDtos.AgentDto agentById(String agentId) {
+        for (AgentConfigDtos.AgentDto a : agentConfigService.list()) {
+            if (a.getId().equals(agentId)) {
+                return a;
+            }
+        }
+        return null;
+    }
+
+    /** 그 에이전트의 질문 유형 이름 → ID(질문 유형의 순서대로). */
+    private static Map<String, String> typeIdsOf(AgentConfigDtos.AgentDto agent) {
+        Map<String, String> ids = new java.util.LinkedHashMap<String, String>();
+        if (agent != null && agent.getQuestionTypes() != null) {
+            for (AgentConfigDtos.QuestionTypeBrief t : agent.getQuestionTypes()) {
+                if (t.getName() != null && !ids.containsKey(t.getName().trim())) {
+                    ids.put(t.getName().trim(), t.getId());
+                }
+            }
+        }
+        return ids;
+    }
+
+    /** 그 지원자의 사전 리포트(공통 부분)가 만드는 중 · 다시 시도 기다림인가. */
+    private boolean commonInFlight(String recruitmentId, String applicantNo) {
+        for (NewGradPreInterviewReport r : reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId,
+                Collections.singletonList(applicantNo))) {
+            if (r.isInFlight()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean commonInFlightOfKind(final String kindId) {
+        Boolean inFlight = tx.execute(status -> {
+            NewGradKindReport kind = kindRepository.findById(kindId).orElse(null);
+            return Boolean.valueOf(kind != null && commonInFlight(kind.getRecruitmentId(), kind.getApplicantNumber()));
+        });
+        return Boolean.TRUE.equals(inFlight);
+    }
+
+    /** 사전 리포트(공통 부분)가 끝났다: 그 지원자의 만드는 중인 면접 종류별 리포트를 돌린다. */
+    private void kickWaitingKinds(final String reportId) {
+        List<String> ids = tx.execute(status -> {
+            List<String> waiting = new ArrayList<String>();
+            NewGradPreInterviewReport report = reportRepository.findById(reportId).orElse(null);
+            if (report != null) {
+                for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(report.getRecruitmentId(),
+                        Collections.singletonList(report.getApplicantNumber()))) {
+                    if (NewGradPreInterviewReport.RUNNING.equals(k.getGenerationStatus())) {
+                        waiting.add(k.getId());
+                    }
+                }
+            }
+            return waiting;
+        });
+        for (String id : ids) {
+            kickKind(id);
+        }
+    }
+
+    /** 면접 종류별 리포트가 끝났다: 그 지원자 × 면접 종류의 만드는 중인 질문 묶음을 돌린다. */
+    private void kickWaitingSetsOf(final String kindId) {
+        List<String> ids = tx.execute(status -> {
+            List<String> waiting = new ArrayList<String>();
+            NewGradKindReport kind = kindRepository.findById(kindId).orElse(null);
+            if (kind != null) {
+                for (NewGradQuestionSet set : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(kind.getRecruitmentId(),
+                        Collections.singletonList(kind.getApplicantNumber()))) {
+                    if (NewGradQuestionSet.RUNNING.equals(set.getGenerationResult()) && set.isDefaultSet()
+                            && set.getAgentId().equals(kind.getAgentId())
+                            && !NewGradQuestionSet.SCOPE_SELECTED.equals(set.getRegenerationScope())) {
+                        waiting.add(set.getId());
+                    }
+                }
+            }
+            return waiting;
+        });
+        for (String id : ids) {
+            kickSet(id);
         }
     }
 
@@ -369,6 +710,9 @@ class NewGradGeneration {
         AgentDtos.BriefingRequest request;
         AgentConfigDtos.AgentDto agent;
         String reportId;
+        /** 만들 때 쓴 면접 종류별 리포트(2026-12-14)와 그 확인할 점: 질문 유형 이름 → 확인할 점 ID. */
+        String kindReportId;
+        Map<String, String> checkPoints = new HashMap<String, String>();
         String personaId;
         /** 만들 수 없는 까닭(다시 시도해도 같다). */
         String blocked;
@@ -399,10 +743,14 @@ class NewGradGeneration {
         return Boolean.TRUE.equals(inFlight);
     }
 
+    /** 그 묶음이 기다리는 것(사전 리포트의 공통 부분과 그 면접 종류의 리포트)이 만드는 중 · 다시 시도 기다림인가. */
     private boolean reportInFlight(NewGradQuestionSet set) {
-        for (NewGradPreInterviewReport r : reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(set.getRecruitmentId(),
+        if (commonInFlight(set.getRecruitmentId(), set.getApplicantNumber())) {
+            return true;
+        }
+        for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(set.getRecruitmentId(),
                 Collections.singletonList(set.getApplicantNumber()))) {
-            if (r.isInFlight()) {
+            if (k.isInFlight() && set.getAgentId().equals(k.getAgentId())) {
                 return true;
             }
         }
@@ -674,6 +1022,20 @@ class NewGradGeneration {
                 current = r;
             }
         }
+        // 그 면접 종류의 리포트(요약 + 확인할 점)도 기다린다(2026-12-14). 고른 질문만 다시 만들기는 기다리지 않는다
+        NewGradKindReport kindCurrent = null;
+        for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(set.getRecruitmentId(),
+                Collections.singletonList(set.getApplicantNumber()))) {
+            if (!set.getAgentId().equals(k.getAgentId())) {
+                continue;
+            }
+            if (k.isInFlight() && set.isDefaultSet() && !NewGradQuestionSet.SCOPE_SELECTED.equals(set.getRegenerationScope())) {
+                return null;
+            }
+            if (k.isCurrent()) {
+                kindCurrent = k;
+            }
+        }
         Prepared p = new Prepared();
         NewGradRecruitment season = seasonRepository.findById(set.getRecruitmentId()).orElse(null);
         NewGradStore.Snapshot data = season == null ? null : store.snapshot(season, java.util.Collections.singletonList(set.getApplicantNumber()));
@@ -711,6 +1073,21 @@ class NewGradGeneration {
         }
         request.setPersona(PersonaParts.agent(persona));
         request.setParts(QUESTIONS_ONLY);
+        // 확인할 점이 있으면 거기서 만든다(확인할 점 하나에서 질문 하나라 JD · 이력서로 나누지 않는다). 없으면 앞의 방식 그대로
+        if (kindCurrent != null) {
+            List<AgentDtos.CheckPointPart> points = new ArrayList<AgentDtos.CheckPointPart>();
+            for (NewGradCheckPoint c : checkPointsOf(kindCurrent.getId())) {
+                if (c.getTitle() != null) {
+                    points.add(new AgentDtos.CheckPointPart(c.getQuestionTypeName(), c.getTitle(), c.getContent()));
+                    p.checkPoints.put(c.getQuestionTypeName(), c.getId());
+                }
+            }
+            if (!points.isEmpty()) {
+                request.setCheckPoints(points);
+                request.setQuestionCount(new AgentDtos.QuestionCount(0, total));
+                p.kindReportId = kindCurrent.getId();
+            }
+        }
         if (current != null && current.getContent() != null) {
             ObjectNode summary = current.getContent().deepCopy();
             summary.remove("excluded");
@@ -721,6 +1098,19 @@ class NewGradGeneration {
         p.agent = agent;
         p.personaId = persona == null ? null : persona.getId();
         return p;
+    }
+
+    /** 그 면접 종류별 리포트의 칸(순서대로). */
+    private List<NewGradCheckPoint> checkPointsOf(String kindReportId) {
+        List<NewGradCheckPoint> rows = new ArrayList<NewGradCheckPoint>(
+                checkPointRepository.findByKindReportIdInAndDeletedFalse(Collections.singletonList(kindReportId)));
+        Collections.sort(rows, new Comparator<NewGradCheckPoint>() {
+            @Override
+            public int compare(NewGradCheckPoint x, NewGradCheckPoint y) {
+                return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
+            }
+        });
+        return rows;
     }
 
     private void failSet(NewGradQuestionSet set, String reason, boolean retryable, LocalDateTime now) {
@@ -781,6 +1171,10 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
             }
         }
         q.setFallback(Boolean.valueOf(g.isFallback()));
+        // 확인할 점에서 만든 질문은 그 확인할 점과 잇는다(대체 질문은 잇지 않는다. 2026-12-14)
+        if (!g.isFallback()) {
+            q.setCheckPointId(prepared.checkPoints.get(typeName));
+        }
         q.stamp(who, now);
         q = questionRepository.save(q);
         int order = 0;
@@ -902,6 +1296,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         q.setQuestionSetId(setId);
         q.setParentQuestionId(parentId);
         q.setCopiedFromQuestionId(old.getId());
+        q.setCheckPointId(old.getCheckPointId());
         q.setSequenceNumber(Integer.valueOf(sequence));
         q.setQuestionText(old.getQuestionText());
         q.setQuestionTypeId(old.getQuestionTypeId());
@@ -937,6 +1332,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
             set.setFailureReason(null);
         }
         set.setPreInterviewReportId(prepared.reportId);
+        set.setKindReportId(prepared.kindReportId);
         set.setPersonaId(prepared.personaId);
         set.setAiModelName(cut(response.getModel(), 100));
         set.setGeneratedAt(now);
@@ -953,6 +1349,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
      */
     int sweep(final LocalDateTime now) {
         final List<String> reports = new ArrayList<String>();
+        final List<String> kinds = new ArrayList<String>();
         final List<String> sets = new ArrayList<String>();
         tx.execute(status -> {
             LocalDateTime staleBefore = now.minusMinutes(props.getGeneration().getStaleMinutes());
@@ -963,6 +1360,13 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
                     .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(NewGradPreInterviewReport.RUNNING, staleBefore)) {
                 if (!working.contains(r.getId())) {
                     failReport(r, "서버가 멈춰 만들기가 끝나지 않았습니다.", now);
+                }
+            }
+            for (NewGradKindReport k : kindRepository
+                    .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(NewGradPreInterviewReport.RUNNING, staleBefore)) {
+                // 공통 부분을 기다리는 줄은 멈춘 것이 아니다
+                if (!working.contains(k.getId()) && !commonInFlight(k.getRecruitmentId(), k.getApplicantNumber())) {
+                    failKind(k, "서버가 멈춰 만들기가 끝나지 않았습니다.", now);
                 }
             }
             for (NewGradQuestionSet s : setRepository.findByGenerationResultAndLastAttemptedAtLessThanAndDeletedFalse(NewGradQuestionSet.RUNNING,
@@ -993,6 +1397,16 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
                     reports.add(id);
                 }
             }
+            List<String> dueKinds = new ArrayList<String>();
+            for (NewGradKindReport k : kindRepository
+                    .findByGenerationStatusAndNextAttemptAtLessThanEqualAndDeletedFalse(NewGradPreInterviewReport.RETRY, now)) {
+                dueKinds.add(k.getId());
+            }
+            for (String id : dueKinds) {
+                if (kindRepository.claimRetry(id, now) == 1) {
+                    kinds.add(id);
+                }
+            }
             for (String id : dueSets) {
                 if (setRepository.claimRetry(id, now) == 1) {
                     sets.add(id);
@@ -1003,10 +1417,13 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         for (String id : reports) {
             kickReport(id);
         }
+        for (String id : kinds) {
+            kickKind(id);
+        }
         for (String id : sets) {
             kickSet(id);
         }
-        return reports.size() + sets.size();
+        return reports.size() + kinds.size() + sets.size();
     }
 
     // ---- 지원자 정보를 다시 올렸을 때 ----
@@ -1023,6 +1440,14 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
                     r.setNeedsRegenerationCause(NewGradQuestionSet.CAUSE_INFO_CHANGED);
                     r.touch(who, now);
                     reportRepository.save(r);
+                }
+            }
+            for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, chunk)) {
+                if ((k.isCurrent() || k.isInFlight()) && !k.isNeedsRegeneration()) {
+                    k.setNeedsRegeneration(Boolean.TRUE);
+                    k.setNeedsRegenerationCause(NewGradQuestionSet.CAUSE_INFO_CHANGED);
+                    k.touch(who, now);
+                    kindRepository.save(k);
                 }
             }
             for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, chunk)) {
@@ -1042,6 +1467,18 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
             for (NewGradPreInterviewReport r : reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, chunk)) {
                 r.remove(who, now);
                 reportRepository.save(r);
+            }
+            List<String> kindIds = new ArrayList<String>();
+            for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, chunk)) {
+                k.remove(who, now);
+                kindRepository.save(k);
+                kindIds.add(k.getId());
+            }
+            for (List<String> ids : com.interview.common.Chunks.of(kindIds)) {
+                for (NewGradCheckPoint c : checkPointRepository.findByKindReportIdInAndDeletedFalse(ids)) {
+                    c.remove(who, now);
+                    checkPointRepository.save(c);
+                }
             }
             List<String> setIds = new ArrayList<String>();
             for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, chunk)) {

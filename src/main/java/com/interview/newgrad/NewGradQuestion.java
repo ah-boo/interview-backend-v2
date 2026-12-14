@@ -29,7 +29,8 @@ import lombok.Setter;
         @Index(name = "new_grad_question_set_index", columnList = "question_set_id, parent_question_id, sequence_number"),
         @Index(name = "new_grad_question_parent_question_id_index", columnList = "parent_question_id"),
         @Index(name = "new_grad_question_copied_from_question_id_index", columnList = "copied_from_question_id"),
-        @Index(name = "new_grad_question_question_type_id_index", columnList = "question_type_id") })
+        @Index(name = "new_grad_question_question_type_id_index", columnList = "question_type_id"),
+        @Index(name = "new_grad_question_check_point_id_index", columnList = "check_point_id") })
 @Getter
 @Setter
 @NoArgsConstructor
@@ -50,6 +51,10 @@ public class NewGradQuestion extends AuditedRow {
     /** 예상 꼬리 질문이면 위 질문. 준비된 질문은 NULL. */
     @Column(name = "parent_question_id", length = 20)
     private String parentQuestionId;
+
+    /** 바탕 확인할 점 → new_grad_check_point(면접 종류별 리포트의 칸. 2026-12-14). 확인할 점에서 만든 준비된 질문만. 꼬리 질문 · 대체 질문은 NULL. */
+    @Column(name = "check_point_id", length = 20)
+    private String checkPointId;
 
     /** 어느 질문 유형으로 만들었나 → question_type.question_type_id. 모르면 NULL. */
     @Column(name = "question_type_id", length = 20)

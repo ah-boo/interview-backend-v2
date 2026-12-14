@@ -11,7 +11,7 @@ ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- CHECK 제약 201개
+-- CHECK 제약 217개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_3 CHECK (sort_order >= 1);
@@ -101,6 +101,21 @@ ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_
 ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_check_9 CHECK (is_current IN ('Y', 'N'));
 ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_check_10 CHECK (needs_regeneration IN ('Y', 'N'));
 ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_check_11 CHECK (needs_regeneration = 'N' OR needs_regeneration_cause IS NOT NULL);
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_1 CHECK (is_deleted IN ('Y', 'N'));
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_2 CHECK (REGEXP_LIKE(kind_report_id, '^NGK[0-9]{16}$'));
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_3 CHECK (generation_status IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'));
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_4 CHECK ((generation_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (generation_status <> 'RETRY' AND next_attempt_at IS NULL));
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_5 CHECK (is_current = 'N' OR generation_status = 'SUCCEEDED');
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_6 CHECK (attempt_count >= 1);
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_7 CHECK (creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'));
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_8 CHECK (needs_regeneration_cause IS NULL OR needs_regeneration_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'));
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_9 CHECK (is_current IN ('Y', 'N'));
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_10 CHECK (needs_regeneration IN ('Y', 'N'));
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_11 CHECK (needs_regeneration = 'N' OR needs_regeneration_cause IS NOT NULL);
+ALTER TABLE new_grad_check_point ADD CONSTRAINT new_grad_check_point_check_1 CHECK (is_deleted IN ('Y', 'N'));
+ALTER TABLE new_grad_check_point ADD CONSTRAINT new_grad_check_point_check_2 CHECK (REGEXP_LIKE(check_point_id, '^NGC[0-9]{16}$'));
+ALTER TABLE new_grad_check_point ADD CONSTRAINT new_grad_check_point_check_3 CHECK (sequence_number >= 1);
+ALTER TABLE new_grad_check_point ADD CONSTRAINT new_grad_check_point_check_4 CHECK ((title IS NULL AND content IS NULL) OR (title IS NOT NULL AND content IS NOT NULL));
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_2 CHECK (REGEXP_LIKE(question_set_id, '^NGQ[0-9]{16}$'));
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_3 CHECK (creator_kind IN ('DEFAULT', 'INTERVIEWER'));
@@ -122,6 +137,7 @@ ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_2 CHECK (RE
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_3 CHECK (is_fallback IN ('Y', 'N'));
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_4 CHECK (sequence_number >= 1);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_5 CHECK (parent_question_id IS NULL OR parent_question_id <> question_id);
+ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_6 CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N'));
 ALTER TABLE new_grad_question_asked_mark ADD CONSTRAINT new_grad_question_asked_mark_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE experienced_applicant_import ADD CONSTRAINT exp_applicant_import_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE experienced_applicant_import ADD CONSTRAINT exp_applicant_import_check_2 CHECK (REGEXP_LIKE(import_id, '^EXI[0-9]{16}$'));
@@ -214,7 +230,7 @@ ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_2 C
 ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_3 CHECK (attempt_count >= 0);
 ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_4 CHECK ((delivery_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (delivery_status <> 'RETRY' AND next_attempt_at IS NULL));
 
--- 유니크 인덱스(함수 인덱스 포함) 22개
+-- 유니크 인덱스(함수 인덱스 포함) 23개
 CREATE UNIQUE INDEX question_bank_text_unique ON question_bank (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN question_text END);
 CREATE UNIQUE INDEX common_code_group_name_unique ON common_code_group (CASE WHEN is_deleted = 'N' THEN group_name END);
 CREATE UNIQUE INDEX common_code_name_unique ON common_code (CASE WHEN is_deleted = 'N' THEN group_code END, CASE WHEN is_deleted = 'N' THEN code_name END);
@@ -225,6 +241,7 @@ CREATE UNIQUE INDEX question_type_name_unique ON question_type (CASE WHEN is_del
 CREATE UNIQUE INDEX report_item_name_unique ON report_item (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN item_name END);
 CREATE UNIQUE INDEX new_grad_recruitment_recruitment_name_unique ON new_grad_recruitment (CASE WHEN is_deleted = 'N' THEN recruitment_name END);
 CREATE UNIQUE INDEX new_grad_pre_interview_report_current_unique ON new_grad_pre_interview_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END);
+CREATE UNIQUE INDEX new_grad_interview_kind_report_current_unique ON new_grad_interview_kind_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END);
 CREATE UNIQUE INDEX new_grad_question_set_current_unique ON new_grad_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN NVL(interviewer_employee_number, '-') END);
 CREATE UNIQUE INDEX new_grad_question_order_unique ON new_grad_question (question_set_id, NVL(parent_question_id, '-'), sequence_number);
 CREATE UNIQUE INDEX exp_applicant_import_running_unique ON experienced_applicant_import (CASE WHEN import_status = 'RUNNING' THEN 'RUNNING' END);
@@ -245,7 +262,7 @@ CREATE INDEX exp_follow_up_adoption_employee_number_index ON experienced_follow_
 CREATE INDEX exp_question_asked_mark_employee_number_index ON experienced_question_asked_mark (employee_number);
 CREATE INDEX exp_mail_delivery_employee_number_index ON experienced_mail_delivery (employee_number);
 
--- 외래 키 60개
+-- 외래 키 67개
 ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_permission_code_foreign_key FOREIGN KEY (permission_code) REFERENCES permission(permission_code);
 ALTER TABLE question_bank ADD CONSTRAINT question_bank_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
 ALTER TABLE common_code ADD CONSTRAINT common_code_group_code_foreign_key FOREIGN KEY (group_code) REFERENCES common_code_group(group_code);
@@ -267,8 +284,14 @@ ALTER TABLE new_grad_interviewer_group ADD CONSTRAINT new_grad_interviewer_group
 ALTER TABLE new_grad_applicant_schedule ADD CONSTRAINT new_grad_applicant_schedule_recruitment_id_foreign_key FOREIGN KEY (recruitment_id) REFERENCES new_grad_recruitment(recruitment_id);
 ALTER TABLE new_grad_interviewer_schedule ADD CONSTRAINT new_grad_interviewer_schedule_recruitment_id_foreign_key FOREIGN KEY (recruitment_id) REFERENCES new_grad_recruitment(recruitment_id);
 ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_recruitment_id_foreign_key FOREIGN KEY (recruitment_id) REFERENCES new_grad_recruitment(recruitment_id);
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_recruitment_id_foreign_key FOREIGN KEY (recruitment_id) REFERENCES new_grad_recruitment(recruitment_id);
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
+ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_pre_interview_report_id_foreign_key FOREIGN KEY (pre_interview_report_id) REFERENCES new_grad_pre_interview_report(pre_interview_report_id);
+ALTER TABLE new_grad_check_point ADD CONSTRAINT new_grad_check_point_kind_report_id_foreign_key FOREIGN KEY (kind_report_id) REFERENCES new_grad_interview_kind_report(kind_report_id);
+ALTER TABLE new_grad_check_point ADD CONSTRAINT new_grad_check_point_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_recruitment_id_foreign_key FOREIGN KEY (recruitment_id) REFERENCES new_grad_recruitment(recruitment_id);
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_pre_interview_report_id_foreign_key FOREIGN KEY (pre_interview_report_id) REFERENCES new_grad_pre_interview_report(pre_interview_report_id);
+ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_kind_report_id_foreign_key FOREIGN KEY (kind_report_id) REFERENCES new_grad_interview_kind_report(kind_report_id);
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_base_question_set_id_foreign_key FOREIGN KEY (base_question_set_id) REFERENCES new_grad_question_set(question_set_id);
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_persona_id_foreign_key FOREIGN KEY (persona_id) REFERENCES persona(persona_id);
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
@@ -276,6 +299,7 @@ ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_question_set_id_f
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_parent_question_id_foreign_key FOREIGN KEY (parent_question_id) REFERENCES new_grad_question(question_id);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_copied_from_question_id_foreign_key FOREIGN KEY (copied_from_question_id) REFERENCES new_grad_question(question_id);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
+ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_point_id_foreign_key FOREIGN KEY (check_point_id) REFERENCES new_grad_check_point(check_point_id);
 ALTER TABLE new_grad_question_asked_mark ADD CONSTRAINT new_grad_question_asked_mark_question_id_foreign_key FOREIGN KEY (question_id) REFERENCES new_grad_question(question_id);
 ALTER TABLE experienced_applicant ADD CONSTRAINT exp_applicant_import_id_foreign_key FOREIGN KEY (import_id) REFERENCES experienced_applicant_import(import_id);
 ALTER TABLE experienced_applicant_import_result ADD CONSTRAINT exp_applicant_import_result_import_id_foreign_key FOREIGN KEY (import_id) REFERENCES experienced_applicant_import(import_id);

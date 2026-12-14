@@ -258,6 +258,8 @@ public class NewGradMyService {
             o.put("interviewTypeName", set.agent.getName());
             o.set("agent", NewGradQuestions.agentBrief(set.agent));
             o.set("defaultPersona", defaultPersona);
+            // 그 면접 종류의 리포트(요약 + 확인할 점. 2026-12-14. API 명세 12.1)
+            o.set("kindSummary", questions.kindSummary(set));
             NewGradQuestionSet my = null;
             int round = 0;
             for (NewGradQuestionSet s : mySets(data.recruitmentId(), applicantNo, set.agent.getId(), user.getEmployeeNo())) {

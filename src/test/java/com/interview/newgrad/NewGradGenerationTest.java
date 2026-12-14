@@ -45,6 +45,12 @@ class NewGradGenerationTest extends ApiTestSupport {
     private FakeAgentClient fakeAgent;
     @Autowired
     private NewGradQuestionSetRepository setRepository;
+    @Autowired
+    private NewGradPreInterviewReportRepository reportRepository;
+    @Autowired
+    private NewGradCheckPointRepository checkPointRepository;
+    @Autowired
+    private NewGradKindReportRepository kindRepository;
     private Map<String, List<ObjectNode>> rowsBefore;
 
     @BeforeEach
@@ -248,6 +254,124 @@ class NewGradGenerationTest extends ApiTestSupport {
         assertThat(back.get("briefInfo").get("status").asText()).isEqualTo("NONE");
         assertThat(job(apiGet(admin, BASE + "/applicants/GN-0001").json).get("needsRegeneration").asBoolean()).as("같은 내용을 다시 올리면 표시하지 않는다")
                 .isFalse();
+    }
+
+    /**
+     * 만드는 순서(2026-12-14 사용자 결정): 사전 리포트(공통 부분) → 면접 종류별 리포트(질문 유형마다 요약 + 확인할 점) → 질문(확인할 점 하나에서 하나).
+     * 상세의 interviews[].kindSummary 와 questions[].checkPoint 로 보인다. 사전 리포트만 다시 만들면 공통 부분과 면접 종류별 리포트를 모두 새로 만든다.
+     */
+    @Test
+    void kindReportsAndCheckPointsAreMadeAndShown() throws Exception {
+        final String admin = login("E1001");
+        final String url = BASE + "/applicants/GE-0003";
+        // 질문 유형이 있어야 요약 · 확인할 점이 생긴다(견본에는 질문 유형이 없다): 공채의 면접 종류마다 둘씩 넣고 끝나면 지운다
+        List<String[]> addedTypes = new java.util.ArrayList<String[]>();
+        for (JsonNode a : apiGet(admin, "/api/v1/agents").expect(200).json.get("items")) {
+            if ("NEW_GRAD".equals(a.path("track").asText()) && "OPEN".equals(a.path("applicantType").asText()) && a.path("enabled").asBoolean()) {
+                for (String name : new String[] { "확인점 유형 가", "확인점 유형 나" }) {
+                    String id = api(HttpMethod.POST, admin, "/api/v1/agents/" + a.get("id").asText() + "/question-types",
+                            "{\"name\":\"" + name + "\",\"description\":\"확인하려는 것\",\"criteria\":\"직접 한 일을 확인한다.\",\"target\":\"ALL\","
+                                    + "\"examples\":\"직접 맡은 일을 말씀해 주세요.\"}").expect(200).json.get("id").asText();
+                    addedTypes.add(new String[] { a.get("id").asText(), id });
+                }
+            }
+        }
+        try {
+            kindReportsAndCheckPoints(admin, url);
+        } finally {
+            for (String[] t : addedTypes) {
+                api(HttpMethod.DELETE, admin, "/api/v1/agents/" + t[0] + "/question-types/" + t[1], null);
+            }
+        }
+    }
+
+    private void kindReportsAndCheckPoints(final String admin, final String url) throws Exception {
+        uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category" },
+                new String[][] { { "GE-0003", "확인점", "OPEN", "확인점직군" } }), "table", "applicant").expect(200);
+        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{}").expect(200);
+        // 질문 유형이 둘이라 확인할 점도 둘이다: 확인할 점 하나에서 질문 하나라 질문 수(5)를 채우지 못하고 모자람(SHORT)으로 끝난다
+        sweepUntil(admin, url, "질문을 모두 만듦", new Check() {
+            @Override
+            public boolean ok(JsonNode d) {
+                for (JsonNode i : d.get("interviews")) {
+                    if (!"SHORT".equals(i.get("status").asText())) {
+                        return false;
+                    }
+                }
+                return "SUCCEEDED".equals(d.get("briefInfo").get("status").asText());
+            }
+        });
+        JsonNode d = apiGet(admin, url).expect(200).json;
+        for (JsonNode i : d.get("interviews")) {
+            assertThat(i.get("questions").size()).as("확인할 점마다 질문 하나").isEqualTo(2);
+            JsonNode kind = i.get("kindSummary");
+            assertThat(kind.get("status").asText()).as(i.get("interviewType").asText()).isEqualTo("SUCCEEDED");
+            assertThat(kind.get("items").size()).isGreaterThan(0);
+            JsonNode item = kind.get("items").get(0);
+            assertThat(item.get("questionTypeName").asText()).isNotEmpty();
+            assertThat(item.get("summary").asText()).isNotEmpty();
+            assertThat(item.get("sources").size()).isGreaterThan(0);
+            assertThat(item.get("checkPoint").get("title").asText()).isNotEmpty();
+            // 질문 유형 하나 → 요약 한 칸 + 확인할 점 하나 → 질문 하나: 첫 질문은 첫 칸의 확인할 점에서 만든 것이다
+            JsonNode q = i.get("questions").get(0);
+            assertThat(q.get("typeName").asText()).isEqualTo(item.get("questionTypeName").asText());
+            assertThat(q.get("checkPoint").get("title").asText()).isEqualTo(item.get("checkPoint").get("title").asText());
+            assertThat(q.get("checkPoint").get("detail").asText()).isNotEmpty();
+            assertThat(q.get("fallback").asBoolean()).isFalse();
+        }
+        // 줄: 사전 리포트는 지원자마다 하나, 면접 종류별 리포트는 면접 종류마다 하나. 질문 묶음은 둘을 가리킨다
+        String recruitmentId = seasonRepository.findByDeletedFalse().get(0).getId();
+        List<String> one = java.util.Collections.singletonList("GE-0003");
+        int reports = 0;
+        for (NewGradPreInterviewReport r : reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, one)) {
+            reports += r.isCurrent() ? 1 : 0;
+        }
+        assertThat(reports).isEqualTo(1);
+        java.util.Set<String> kindIds = new java.util.HashSet<String>();
+        for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, one)) {
+            if (k.isCurrent()) {
+                kindIds.add(k.getId());
+                assertThat(k.getId()).startsWith("NGK");
+                assertThat(k.getPreInterviewReportId()).isNotNull();
+                assertThat(k.getPromptVersion()).isEqualTo(NewGradGeneration.PROMPT_KIND);
+                List<NewGradCheckPoint> rows = checkPointRepository.findByKindReportIdInAndDeletedFalse(java.util.Collections.singletonList(k.getId()));
+                assertThat(rows).isNotEmpty();
+                assertThat(rows.get(0).getId()).startsWith("NGC");
+                assertThat(rows.get(0).getQuestionTypeId()).startsWith("QTP");
+            }
+        }
+        assertThat(kindIds).hasSize(d.get("interviews").size());
+        for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, one)) {
+            if (s.isCurrent()) {
+                assertThat(s.getPreInterviewReportId()).isNotNull();
+                assertThat(kindIds).contains(s.getKindReportId());
+            }
+        }
+
+        // 사전 리포트만 다시 만들기: 공통 부분과 면접 종류별 리포트 모두. 끝나면 지금 질문은 "다시 만들기 전에 만든 질문"이다
+        JsonNode started = api(HttpMethod.POST, admin, url + "/pre-interview-report/regenerate", "{}").expect(200).json;
+        assertThat(started.get("briefInfo").get("status").asText()).isEqualTo("RUNNING");
+        assertThat(api(HttpMethod.POST, admin, url + "/pre-interview-report/regenerate", "{}").expect(409).json.get("code").asText())
+                .isEqualTo("BRIEF_RUNNING");
+        sweepUntil(admin, url, "사전 리포트를 다시 만듦", new Check() {
+            @Override
+            public boolean ok(JsonNode x) {
+                return "SUCCEEDED".equals(x.get("briefInfo").get("status").asText()) && job(x).get("briefChanged").asBoolean();
+            }
+        });
+        int manual = 0;
+        for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, one)) {
+            if (k.isCurrent()) {
+                assertThat(kindIds).as("새 줄이 지금 쓰는 줄이 된다").doesNotContain(k.getId());
+                assertThat(k.getCreationCause()).isEqualTo(NewGradQuestionSet.CAUSE_MANUAL);
+                manual++;
+            }
+        }
+        assertThat(manual).isEqualTo(d.get("interviews").size());
+        // 질문은 그대로다(앞의 확인할 점을 그대로 가리킨다)
+        JsonNode after = apiGet(admin, url).expect(200).json;
+        assertThat(job(after).get("questions").get(0).get("id").asText()).isEqualTo(job(d).get("questions").get(0).get("id").asText());
+        assertThat(job(after).get("questions").get(0).get("checkPoint").get("title").asText()).isNotEmpty();
     }
 
     private interface Check {

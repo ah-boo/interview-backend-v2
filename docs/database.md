@@ -126,11 +126,14 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 
 `schema.sql` 은 "처음부터 만드는" 스크립트다. 운영 DB 에는 통째로 실행하지 않는다.
 
-**다시 만들기(2026-12-14 ~)**: 사내 DB 에는 개발 · 시험 데이터뿐이라 지워도 된다(2026-12-14 사용자 결정). 그동안은 DB 모양이 바뀔 때 아래 ALTER 대신 다시 만든다: `db/oracle/reset-app-tables.sql`(앱 표 54개 · 시퀀스 넷을 지움. 사내 사용자 · 부서 표는 건드리지 않음. 개발 DB 는 파일 안의 `prefix` 를 `DEV_` 로) → `schema.sql` → `design-constraints.sql` → 앱을 띄운다(코드 · 에이전트 · 페르소나 · 처음 관리자는 앱이 넣는다). 표를 더하거나 없애면 이 파일의 목록도 고친다(빠지면 `OracleSchemaTest.resetScriptCoversEverySchemaObject` 가 실패한다. 없앤 표는 목록에 남긴다). 실제로 써야 하는 데이터가 생기면 아래 ALTER 방식으로 돌아간다.
+**바뀐 것만 적용한다(2026-12-14 사용자 결정 "수정 단계에서 삭제 되고, 추가 된 것 들만 디비에 적용할 수 있게")**: DB 모양을 바꾸는 단계마다 아래 1 ~ 4 의 변경 SQL(`changes/`)을 만든다. 무엇을 더하고 지웠는지는 docs 레포 `porting/DB-CHANGES.md` 에 단계 순서대로 쌓는다.
+
+**비상용 다시 만들기**: DB 가 꼬여 단계별 SQL 로 맞출 수 없을 때만 쓴다(데이터가 모두 사라진다): `db/oracle/reset-app-tables.sql`(앱 표 54개 · 시퀀스 넷을 지움. 사내 사용자 · 부서 표는 건드리지 않음. 개발 DB 는 파일 안의 `prefix` 를 `DEV_` 로) → `schema.sql` → `design-constraints.sql` → 앱을 띄운다(코드 · 에이전트 · 페르소나 · 처음 관리자는 앱이 넣는다). 표를 더하거나 없애면 이 파일의 목록도 고친다(빠지면 `OracleSchemaTest.resetScriptCoversEverySchemaObject` 가 실패한다. 없앤 표는 목록에 남긴다).
 
 1. 엔티티를 고치고 `./gradlew generateOracleSchema`.
 2. `git diff db/oracle/schema.sql` 로 바뀐 부분을 본다.
-3. 그 차이를 `ALTER TABLE ...` 문으로 옮겨 `db/oracle/changes/날짜_설명.sql` 로 저장한다(예: `20261120_add_interview_location.sql`). 지금 있는 것: `20261206_drop_iv_tables.sql`(옛 `IV_` 표 · 시퀀스 지우기), `20261207_drop_permission_code_index.sql`(권한 연결의 남는 인덱스 지우기), `20261209_experienced_report_items.sql` · `20261209_experienced_report_items-dev.sql`(경력 에이전트의 리포트 항목을 새 견본으로. 표는 그대로이고 데이터만 바꾼다).
+3. 그 차이를 `ALTER TABLE ...` 문으로 옮겨 `db/oracle/changes/날짜_설명.sql` 로 저장한다(예: `20261120_add_interview_location.sql`). 지금 있는 것: `20261206_drop_iv_tables.sql`(옛 `IV_` 표 · 시퀀스 지우기), `20261207_drop_permission_code_index.sql`(권한 연결의 남는 인덱스 지우기), `20261209_experienced_report_items.sql` · `20261209_experienced_report_items-dev.sql`(경력 에이전트의 리포트 항목을 새 견본으로. 표는 그대로이고 데이터만 바꾼다), `20261211_drop_question_type_judgment.sql`(판단 결과 표 둘 지우기), `20261214_season_applicant_type.sql`(채용 시즌에 유형 칸. 이미 있는 시즌은 지원자 유형이 하나면 그 값, 아니면 OPEN).
+   - 2026-12-14 부터는 한 파일에 `prefix` 변수를 두어 운영 · 개발 DB 에 같이 쓴다(표 이름을 문자열로 이어 붙여 `EXECUTE IMMEDIATE`). 이미 적용된 DB 에 다시 돌려도 되게 있는지 먼저 본다. 필수 칸은 NULL 허용으로 더하고 → 값을 채우고 → NOT NULL 로 바꾼다.
 4. 배포 순서: ALTER 실행 → 앱 배포. 컬럼 삭제·이름 변경은 두 번에 나눈다(새 컬럼 추가 → 앱 배포 → 옛 컬럼 삭제).
 
 Flyway 같은 마이그레이션 도구는 아직 넣지 않았다([open-questions.md](open-questions.md)).

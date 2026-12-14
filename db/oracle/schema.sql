@@ -873,6 +873,7 @@ create sequence question_sequence start with 1 increment by  1;
         updated_by varchar2(30 char) not null,
         check_point_id varchar2(20 char),
         copied_from_question_id varchar2(20 char),
+        default_question_id varchar2(20 char),
         evaluation_guide varchar2(400 char),
         expected_answer_types varchar2(400 char),
         is_fallback varchar2(1 char) not null,
@@ -914,6 +915,7 @@ create sequence question_sequence start with 1 increment by  1;
         creation_cause varchar2(30 char) not null,
         creator_kind varchar2(20 char) not null,
         is_current varchar2(1 char) not null,
+        default_question_set_id varchar2(20 char),
         failure_reason varchar2(1000 char),
         generated_at timestamp,
         generation_result varchar2(20 char) not null,
@@ -1151,6 +1153,7 @@ create index new_grad_pre_interview_report_generation_status_next_attempt_at_ind
 create index new_grad_question_set_index on new_grad_question (question_set_id, parent_question_id, sequence_number);
 create index new_grad_question_parent_question_id_index on new_grad_question (parent_question_id);
 create index new_grad_question_copied_from_question_id_index on new_grad_question (copied_from_question_id);
+create index new_grad_question_default_question_id_index on new_grad_question (default_question_id);
 create index new_grad_question_question_type_id_index on new_grad_question (question_type_id);
 create index new_grad_question_check_point_id_index on new_grad_question (check_point_id);
 create index new_grad_question_asked_mark_employee_number_index on new_grad_question_asked_mark (employee_number);
@@ -1161,6 +1164,7 @@ create index new_grad_question_set_pre_interview_report_id_index on new_grad_que
 create index new_grad_question_set_kind_report_id_index on new_grad_question_set (kind_report_id);
 create index new_grad_question_set_base_question_set_id_index on new_grad_question_set (base_question_set_id);
 create index new_grad_question_set_persona_id_index on new_grad_question_set (persona_id);
+create index new_grad_question_set_default_question_set_id_index on new_grad_question_set (default_question_set_id);
 create index new_grad_recruitment_status_closed_at_index on new_grad_recruitment (status, closed_at);
 create index permission_assignment_employee_number_index on permission_assignment (employee_number);
 create index permission_assignment_department_code_index on permission_assignment (department_code);

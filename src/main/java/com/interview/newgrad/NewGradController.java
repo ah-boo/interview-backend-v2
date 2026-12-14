@@ -57,8 +57,9 @@ public class NewGradController {
     }
 
     @GetMapping("/applicants/{applicantNo}")
-    public ObjectNode applicant(@PathVariable(required = false) String seasonId, @PathVariable String applicantNo) {
-        return applicantService.detail(seasonId, applicantNo);
+    public ObjectNode applicant(@PathVariable(required = false) String seasonId, @PathVariable String applicantNo,
+            @RequestParam(required = false) String personaId) {
+        return applicantService.detail(seasonId, applicantNo, personaId);
     }
 
     @PostMapping("/applicants/{applicantNo}/questions/regenerate")

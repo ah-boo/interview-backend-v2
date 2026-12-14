@@ -358,6 +358,30 @@ public class FakeAgentClient implements AgentClient {
         return response;
     }
 
+    /** 말투만 바꾸기(가짜. 2026-12-15): 앞의 페르소나 표시를 떼고 이 페르소나 표시를 붙인다. 수 · 순서는 그대로. */
+    @Override
+    public com.interview.agent.dto.RestyleDtos.Response restyle(com.interview.agent.dto.RestyleDtos.Request request) {
+        record(request);
+        String mark = request.getPersona() != null && request.getPersona().getName() != null ? "[" + request.getPersona().getName() + "] " : "";
+        com.interview.agent.dto.RestyleDtos.Response response = new com.interview.agent.dto.RestyleDtos.Response();
+        response.setModel("fake-agent");
+        for (com.interview.agent.dto.RestyleDtos.Question q : request.getQuestions()) {
+            List<String> follows = new ArrayList<String>();
+            for (String f : q.getFollowUps()) {
+                follows.add(mark + unmark(f));
+            }
+            response.getQuestions().add(new com.interview.agent.dto.RestyleDtos.Question(mark + unmark(q.getText()), follows));
+        }
+        return response;
+    }
+
+    private static String unmark(String text) {
+        if (text != null && text.startsWith("[") && text.contains("] ")) {
+            return text.substring(text.indexOf("] ") + 2);
+        }
+        return text;
+    }
+
     @Override
     public FollowUpTestDtos.Response followUpTest(FollowUpTestDtos.Request request) {
         record(request);

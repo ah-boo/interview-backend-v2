@@ -27,6 +27,9 @@ public interface AgentClient {
     /** 고른 예상 꼬리질문만 다시 만든다(Agent 의 POST /internal/v1/briefings/follow-ups. API 명세 4.1.1. 2026-12-09). */
     com.interview.agent.dto.FollowUpRedoDtos.Response regenerateFollowUps(com.interview.agent.dto.FollowUpRedoDtos.Request request);
 
+    /** 만든 질문 · 예상 꼬리질문의 말투만 페르소나에 맞게 바꾼다(Agent 의 POST /internal/v1/briefings/restyle. API 명세 4.1.2. 2026-12-15). */
+    com.interview.agent.dto.RestyleDtos.Response restyle(com.interview.agent.dto.RestyleDtos.Request request);
+
     AgentDtos.EvaluationResponse evaluate(AgentDtos.EvaluationRequest request);
 
     AgentDtos.ReportResponse createReport(AgentDtos.ReportRequest request);

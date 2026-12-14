@@ -734,6 +734,10 @@ class NewGradGeneration {
         working.add(setId);
         boolean waiting = false;
         try {
+            if (isPersonaSet(setId)) {
+                runPersona(setId);
+                return;
+            }
             waiting = run(setId, true);
         } catch (RuntimeException e) {
             log.error("신입 질문 만들기가 실패했습니다: {}", setId, e);
@@ -744,6 +748,10 @@ class NewGradGeneration {
         if (waiting && !reportInFlight(setId)) {
             kickSet(setId);
         }
+    }
+
+    private boolean isPersonaSet(final String setId) {
+        return Boolean.TRUE.equals(tx.execute(status -> Boolean.valueOf(setRepository.findById(setId).map(s -> s.isPersonaSet()).orElse(false))));
     }
 
     private boolean reportInFlight(final String setId) {
@@ -1076,10 +1084,9 @@ class NewGradGeneration {
         // 신입 조 면접에는 실시간 꼬리 질문 추천이 없으므로 예상 꼬리 질문을 함께 만든다
         request.setPredictedFollowUps(Integer.valueOf(Math.max(0, agent.getMaxFollowUps())));
         request.setQuestionSetting(questionPrepService.findFor(Track.NEW_GRAD, agent.getApplicantType(), agent.getInterviewType()));
+        // 2026-12-15: 기본 묶음은 페르소나 없이 만든다(페르소나마다 말투만 바꾼 묶음은 따로 만든다)
         Persona persona = null;
-        if (set.isDefaultSet()) {
-            persona = personaService.resolver().defaultChoice();
-        } else if (set.getPersonaId() != null) {
+        if (!set.isDefaultSet() && set.getPersonaId() != null) {
             persona = personaService.resolver().resolve(set.getPersonaId(), false);
         }
         request.setPersona(PersonaParts.agent(persona));
@@ -1360,9 +1367,301 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         set.setCurrent(Boolean.TRUE);
         set.touch(AuditedRow.SYSTEM, now);
         setRepository.save(set);
+        if (set.isDefaultSet()) {
+            startPersonaSets(set, null, now);
+        }
     }
 
-        // ---- 다시 시도 · 멈춘 줄 ----
+    // ---- 페르소나 묶음(2026-12-15. API 명세 10.3 "페르소나 묶음") ----
+
+    /**
+     * 기본 묶음 base 가 지금 쓰는 줄이 되면(부르는 쪽 트랜잭션 안에서) 페르소나마다 페르소나 묶음을 만드는 중으로 넣고, 커밋 뒤 돌린다.
+     * personaIds 가 null 이면 사용 중인 모든 페르소나. 넣은 묶음 수를 돌려준다.
+     */
+    int startPersonaSets(NewGradQuestionSet base, Collection<String> personaIds, LocalDateTime now) {
+        List<String> targets = new ArrayList<String>();
+        if (personaIds == null) {
+            for (Persona p : personaService.list()) {
+                if (p.isEnabled()) {
+                    targets.add(p.getId());
+                }
+            }
+        } else {
+            targets.addAll(personaIds);
+        }
+        final List<String> ids = new ArrayList<String>();
+        for (String personaId : targets) {
+            NewGradQuestionSet set = new NewGradQuestionSet();
+            set.setRecruitmentId(base.getRecruitmentId());
+            set.setAgentId(base.getAgentId());
+            set.setApplicantNumber(base.getApplicantNumber());
+            set.setCreatorKind(NewGradQuestionSet.CREATOR_PERSONA);
+            set.setPersonaId(personaId);
+            set.setDefaultQuestionSetId(base.getId());
+            set.setPreInterviewReportId(base.getPreInterviewReportId());
+            set.setKindReportId(base.getKindReportId());
+            set.setTargetQuestionCount(base.getTargetQuestionCount());
+            set.setGenerationResult(NewGradQuestionSet.RUNNING);
+            set.setCreationCause(base.getCreationCause());
+            set.setLastAttemptedAt(now);
+            set.stamp(AuditedRow.SYSTEM, now);
+            ids.add(setRepository.save(set).getId());
+        }
+        afterCommit(new Runnable() {
+            @Override
+            public void run() {
+                for (String id : ids) {
+                    kickSet(id);
+                }
+            }
+        });
+        return ids.size();
+    }
+
+    /** 말투를 바꿀 것: 기본 묶음의 준비된 질문마다 그 줄과 꼬리질문, 그리고 앞 페르소나 묶음에서 옮겨 적을 수 있으면 그 줄들. */
+    private static final class PersonaPlan {
+        NewGradQuestionSet base;
+        Persona persona;
+        AgentConfigDtos.AgentDto agent;
+        List<NewGradQuestion> mains = new ArrayList<NewGradQuestion>();
+        Map<String, List<NewGradQuestion>> children = new HashMap<String, List<NewGradQuestion>>();
+        /** 기본 줄 ID → 옮겨 적을 앞 페르소나 줄(그 기본 줄이 앞 기본 묶음에서 옮겨 온 것이고, 앞 페르소나 묶음에 짝이 있을 때). */
+        Map<String, NewGradQuestion> reuse = new HashMap<String, NewGradQuestion>();
+        /** 말투를 바꿀 준비된 질문(기본 줄). */
+        List<NewGradQuestion> restyle = new ArrayList<NewGradQuestion>();
+        String blocked;
+    }
+
+    /** 페르소나 묶음 하나를 만든다(다른 스레드에서). 실패하면 다시 시도 기다림(시도 횟수가 남았으면). */
+    private void runPersona(final String setId) {
+        final PersonaPlan plan = tx.execute(status -> {
+            NewGradQuestionSet set = setRepository.findById(setId).orElse(null);
+            if (set == null || set.isDeleted() || !NewGradQuestionSet.RUNNING.equals(set.getGenerationResult())) {
+                return null;
+            }
+            set.setLastAttemptedAt(Times.now());
+            setRepository.save(set);
+            return personaPlan(set);
+        });
+        if (plan == null) {
+            return;
+        }
+        String error = plan.blocked;
+        com.interview.agent.dto.RestyleDtos.Response response = null;
+        if (error == null && !plan.restyle.isEmpty()) {
+            com.interview.agent.dto.RestyleDtos.Request request = new com.interview.agent.dto.RestyleDtos.Request();
+            request.setTrack(Track.NEW_GRAD);
+            request.setInterviewType(NewGradQuestions.interviewType(plan.agent.getInterviewType()));
+            request.setPersona(PersonaParts.agent(plan.persona));
+            for (NewGradQuestion main : plan.restyle) {
+                List<String> follows = new ArrayList<String>();
+                for (NewGradQuestion child : plan.children.get(main.getId())) {
+                    follows.add(child.getQuestionText());
+                }
+                request.getQuestions().add(new com.interview.agent.dto.RestyleDtos.Question(main.getQuestionText(), follows));
+            }
+            try {
+                response = agentClient.restyle(request);
+                if (!sameShape(request, response)) {
+                    error = "AI가 질문의 수를 맞추지 못했습니다.";
+                }
+            } catch (RuntimeException e) {
+                error = message(e);
+            }
+        }
+        final String failed = error;
+        final com.interview.agent.dto.RestyleDtos.Response result = response;
+        tx.execute(status -> {
+            NewGradQuestionSet set = setRepository.findById(setId).orElse(null);
+            if (set == null || !NewGradQuestionSet.RUNNING.equals(set.getGenerationResult())) {
+                return null;
+            }
+            LocalDateTime now = Times.now();
+            if (failed != null) {
+                failSet(set, failed, plan.blocked == null, now);
+            } else {
+                savePersona(set, plan, result, now);
+            }
+            return null;
+        });
+    }
+
+    private PersonaPlan personaPlan(NewGradQuestionSet set) {
+        PersonaPlan plan = new PersonaPlan();
+        plan.base = setRepository.findById(set.getDefaultQuestionSetId()).orElse(null);
+        plan.agent = agentById(set.getAgentId());
+        for (Persona p : personaService.list()) {
+            if (p.getId().equals(set.getPersonaId())) {
+                plan.persona = p;
+            }
+        }
+        if (plan.base == null || plan.base.isDeleted() || !plan.base.isDone()) {
+            plan.blocked = "바탕이 되는 기본 질문이 없습니다.";
+            return plan;
+        }
+        if (plan.persona == null || !plan.persona.isEnabled()) {
+            plan.blocked = "쓰지 않는 페르소나입니다.";
+            return plan;
+        }
+        if (plan.agent == null || NewGradQuestions.interviewType(plan.agent.getInterviewType()) == null) {
+            plan.blocked = "이 면접 종류는 없어 질문을 만들 수 없습니다.";
+            return plan;
+        }
+        List<NewGradQuestion> rows = questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(plan.base.getId()));
+        Collections.sort(rows, BY_SEQUENCE);
+        for (NewGradQuestion q : rows) {
+            if (q.getParentQuestionId() == null) {
+                plan.mains.add(q);
+                plan.children.put(q.getId(), new ArrayList<NewGradQuestion>());
+            }
+        }
+        for (NewGradQuestion q : rows) {
+            if (q.getParentQuestionId() != null && plan.children.containsKey(q.getParentQuestionId())) {
+                plan.children.get(q.getParentQuestionId()).add(q);
+            }
+        }
+        // 고른 질문만 다시 만든 기본 묶음이면, 옮겨 온 질문은 그 페르소나의 앞 묶음(지금 쓰는 줄)에서 옮겨 적는다
+        Map<String, NewGradQuestion> previous = new HashMap<String, NewGradQuestion>();
+        for (NewGradQuestionSet other : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(set.getRecruitmentId(),
+                Collections.singletonList(set.getApplicantNumber()))) {
+            if (other.isPersonaSet() && other.isCurrent() && other.getAgentId().equals(set.getAgentId())
+                    && other.getPersonaId().equals(set.getPersonaId())) {
+                for (NewGradQuestion q : questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(other.getId()))) {
+                    if (q.getDefaultQuestionId() != null) {
+                        previous.put(q.getDefaultQuestionId(), q);
+                    }
+                }
+            }
+        }
+        for (NewGradQuestion main : plan.mains) {
+            boolean reusable = main.getCopiedFromQuestionId() != null && previous.containsKey(main.getCopiedFromQuestionId());
+            for (NewGradQuestion child : plan.children.get(main.getId())) {
+                reusable = reusable && child.getCopiedFromQuestionId() != null && previous.containsKey(child.getCopiedFromQuestionId());
+            }
+            if (reusable) {
+                plan.reuse.put(main.getId(), previous.get(main.getCopiedFromQuestionId()));
+                for (NewGradQuestion child : plan.children.get(main.getId())) {
+                    plan.reuse.put(child.getId(), previous.get(child.getCopiedFromQuestionId()));
+                }
+            } else {
+                plan.restyle.add(main);
+            }
+        }
+        if (plan.mains.isEmpty()) {
+            plan.blocked = "바탕이 되는 기본 질문이 없습니다.";
+        }
+        return plan;
+    }
+
+    private static boolean sameShape(com.interview.agent.dto.RestyleDtos.Request request, com.interview.agent.dto.RestyleDtos.Response response) {
+        if (response == null || response.getQuestions() == null || response.getQuestions().size() != request.getQuestions().size()) {
+            return false;
+        }
+        for (int i = 0; i < request.getQuestions().size(); i++) {
+            com.interview.agent.dto.RestyleDtos.Question got = response.getQuestions().get(i);
+            if (got == null || got.getFollowUps() == null || got.getFollowUps().size() != request.getQuestions().get(i).getFollowUps().size()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 페르소나 묶음의 줄을 넣고 결과를 OK 로 둔다. 기본 묶음이 아직 지금 쓰는 줄이면 이 묶음을 그 페르소나의 지금 쓰는 줄로 바꾼다. */
+    private void savePersona(NewGradQuestionSet set, PersonaPlan plan, com.interview.agent.dto.RestyleDtos.Response response, LocalDateTime now) {
+        Map<String, com.interview.agent.dto.RestyleDtos.Question> styled = new HashMap<String, com.interview.agent.dto.RestyleDtos.Question>();
+        for (int i = 0; i < plan.restyle.size(); i++) {
+            styled.put(plan.restyle.get(i).getId(), response.getQuestions().get(i));
+        }
+        for (NewGradQuestion main : plan.mains) {
+            com.interview.agent.dto.RestyleDtos.Question mine = styled.get(main.getId());
+            NewGradQuestion copy = personaRow(main, set.getId(), null, mine != null ? mine.getText() : plan.reuse.get(main.getId()).getQuestionText(), now);
+            List<NewGradQuestion> children = plan.children.get(main.getId());
+            for (int i = 0; i < children.size(); i++) {
+                NewGradQuestion child = children.get(i);
+                String text = mine != null ? mine.getFollowUps().get(i) : plan.reuse.get(child.getId()).getQuestionText();
+                personaRow(child, set.getId(), copy.getId(), text, now);
+            }
+        }
+        NewGradQuestionSet base = setRepository.findById(set.getDefaultQuestionSetId()).orElse(null);
+        boolean live = base != null && base.isCurrent() && !base.isDeleted();
+        if (live) {
+            for (NewGradQuestionSet other : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(set.getRecruitmentId(),
+                    Collections.singletonList(set.getApplicantNumber()))) {
+                if (other.isPersonaSet() && other.isCurrent() && !other.getId().equals(set.getId()) && other.getAgentId().equals(set.getAgentId())
+                        && other.getPersonaId().equals(set.getPersonaId())) {
+                    other.setCurrent(Boolean.FALSE);
+                    other.touch(AuditedRow.SYSTEM, now);
+                    setRepository.save(other);
+                }
+            }
+        }
+        set.setGenerationResult(NewGradQuestionSet.OK);
+        // 그사이 기본 질문을 다시 만들었으면 이 묶음은 쓰지 않는다(새 기본 질문의 페르소나 묶음이 따로 만들어진다)
+        set.setFailureReason(live ? null : "기본 질문이 그사이 바뀌어 쓰지 않습니다.");
+        set.setAiModelName(cut(response == null ? "-" : response.getModel(), 100));
+        set.setGeneratedAt(now);
+        set.setCurrent(Boolean.valueOf(live));
+        set.touch(AuditedRow.SYSTEM, now);
+        setRepository.save(set);
+    }
+
+    /** 기본 줄과 같은 순서 · 유형 · 확인할 점 · 지수의 페르소나 줄(글만 다르다). */
+    private NewGradQuestion personaRow(NewGradQuestion base, String setId, String parentId, String text, LocalDateTime now) {
+        NewGradQuestion q = new NewGradQuestion();
+        q.setQuestionSetId(setId);
+        q.setParentQuestionId(parentId);
+        q.setDefaultQuestionId(base.getId());
+        q.setCheckPointId(base.getCheckPointId());
+        q.setSequenceNumber(base.getSequenceNumber());
+        q.setQuestionText(cut(text == null || text.trim().isEmpty() ? base.getQuestionText() : text.trim(), 1000));
+        q.setQuestionTypeId(base.getQuestionTypeId());
+        q.setQuestionTypeName(base.getQuestionTypeName());
+        q.setQuestionTypePriority(base.getQuestionTypePriority());
+        q.setReferencedInformation(base.getReferencedInformation());
+        q.setFallback(Boolean.valueOf(base.isFallback()));
+        q.setFirstQuestionScore(base.getFirstQuestionScore());
+        q.setExpectedAnswerTypes(base.getExpectedAnswerTypes());
+        q.setEvaluationGuide(base.getEvaluationGuide());
+        q.stamp(AuditedRow.SYSTEM, now);
+        return questionRepository.save(q);
+    }
+
+    private static final Comparator<NewGradQuestion> BY_SEQUENCE = new Comparator<NewGradQuestion>() {
+        @Override
+        public int compare(NewGradQuestion x, NewGradQuestion y) {
+            return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
+        }
+    };
+
+    /**
+     * 저녁 자동 생성의 "페르소나 묶음만"(2026-12-15): 그 시즌의 기본 묶음 ID → 이미 있는(만드는 중 · 실패 포함) 페르소나 묶음의 페르소나.
+     * 사용 중인 페르소나 가운데 여기 없는 것이 만들 것이다.
+     */
+    Map<String, Set<String>> personaSetsByBase(String recruitmentId) {
+        Map<String, Set<String>> out = new HashMap<String, Set<String>>();
+        for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndCreatorKindAndDeletedFalse(recruitmentId, NewGradQuestionSet.CREATOR_PERSONA)) {
+            Set<String> of = out.get(s.getDefaultQuestionSetId());
+            if (of == null) {
+                of = new java.util.HashSet<String>();
+                out.put(s.getDefaultQuestionSetId(), of);
+            }
+            of.add(s.getPersonaId());
+        }
+        return out;
+    }
+
+    /** 사용 중인 페르소나 ID(만든 순서). */
+    List<String> enabledPersonaIds() {
+        List<String> ids = new ArrayList<String>();
+        for (Persona p : personaService.list()) {
+            if (p.isEnabled()) {
+                ids.add(p.getId());
+            }
+        }
+        return ids;
+    }
+
+    // ---- 다시 시도 · 멈춘 줄 ----
 
     /**
      * 주기적으로 본다({@link NewGradGenerationRunner#poll}): 다시 시도할 때가 된 줄을 다시 돌리고, 만드는 중인 채 너무 오래된 줄(서버가 멈췄다)은 오류로 친다.
@@ -1397,9 +1696,10 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
                     continue;
                 }
                 // 사전 리포트를 기다리는 묶음은 멈춘 것이 아니다
-                if (!working.contains(s.getId()) && !reportInFlight(s)) {
-                    // 고른 질문만 다시 만들기는 고른 질문 ID 가 메모리에만 있어 다시 시도하지 않는다
-                    failSet(s, "서버가 멈춰 만들기가 끝나지 않았습니다.", s.isDefaultSet() && !NewGradQuestionSet.SCOPE_SELECTED.equals(s.getRegenerationScope()), now);
+                if (!working.contains(s.getId()) && (s.isPersonaSet() || !reportInFlight(s))) {
+                    // 고른 질문만 다시 만들기는 고른 질문 ID 가 메모리에만 있어 다시 시도하지 않는다. 페르소나 묶음은 다시 시도한다(2026-12-15)
+                    failSet(s, "서버가 멈춰 만들기가 끝나지 않았습니다.",
+                            s.isPersonaSet() || (s.isDefaultSet() && !NewGradQuestionSet.SCOPE_SELECTED.equals(s.getRegenerationScope())), now);
                 }
             }
             // 다시 시도할 줄은 읽은 뒤 하나씩 조건부 UPDATE 로 가져간다: 서버가 둘이어도 한 줄은 한 서버만 돌린다
@@ -1520,7 +1820,9 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
 
     /** 만드는 중인 기본 질문 묶음의 수(저녁 자동 생성 · 예약이 한꺼번에 접수하지 않게 센다). */
     long activeCount() {
-        return setRepository.countByGenerationResultAndCreatorKindAndDeletedFalse(NewGradQuestionSet.RUNNING, NewGradQuestionSet.CREATOR_DEFAULT);
+        // 페르소나 묶음도 Agent 를 부르므로 센다(2026-12-15)
+        return setRepository.countByGenerationResultAndCreatorKindAndDeletedFalse(NewGradQuestionSet.RUNNING, NewGradQuestionSet.CREATOR_DEFAULT)
+                + setRepository.countByGenerationResultAndCreatorKindAndDeletedFalse(NewGradQuestionSet.RUNNING, NewGradQuestionSet.CREATOR_PERSONA);
     }
 
     /** 가장 최근에 끝난 기본 질문 묶음이 실패(다시 시도 기다림 포함)였으면 그때, 아니면 null. */

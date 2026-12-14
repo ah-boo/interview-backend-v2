@@ -246,8 +246,6 @@ public class NewGradMyService {
         applicant.put("finalEducation", s(info, "final_education"));
         out.set("applicant", applicant);
         out.set("brief", NewGradBrief.of(data, applicantNo, ctx.reportContent(applicantNo), ctx.blindedOf(applicantNo)));
-        // 따로 고르지 않으면 쓰이는 페르소나: 기본 질문을 만들 때 쓰는 것(쓰는 페르소나 가운데 맨 앞)
-        ObjectNode defaultPersona = PersonaParts.brief(personaService.resolver().defaultChoice());
         ArrayNode interviews = out.putArray("interviews");
         for (NewGradQuestions.QSet set : sets) {
             if (kindOnly && !set.agent.getInterviewType().equals(g.kind)) {
@@ -257,7 +255,8 @@ public class NewGradMyService {
             o.put("interviewType", set.agent.getInterviewType());
             o.put("interviewTypeName", set.agent.getName());
             o.set("agent", NewGradQuestions.agentBrief(set.agent));
-            o.set("defaultPersona", defaultPersona);
+            // 2026-12-15: 기본 질문은 페르소나 없이 만든다(API 명세 12.1)
+            o.putNull("defaultPersona");
             // 그 면접 종류의 리포트(요약 + 확인할 점. 2026-12-14. API 명세 12.1)
             o.set("kindSummary", questions.kindSummary(set));
             NewGradQuestionSet my = null;

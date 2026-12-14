@@ -35,7 +35,8 @@ import lombok.Setter;
         @Index(name = "new_grad_question_set_pre_interview_report_id_index", columnList = "pre_interview_report_id"),
         @Index(name = "new_grad_question_set_kind_report_id_index", columnList = "kind_report_id"),
         @Index(name = "new_grad_question_set_base_question_set_id_index", columnList = "base_question_set_id"),
-        @Index(name = "new_grad_question_set_persona_id_index", columnList = "persona_id") })
+        @Index(name = "new_grad_question_set_persona_id_index", columnList = "persona_id"),
+        @Index(name = "new_grad_question_set_default_question_set_id_index", columnList = "default_question_set_id") })
 @Getter
 @Setter
 @NoArgsConstructor
@@ -50,6 +51,8 @@ public class NewGradQuestionSet extends AuditedRow {
 
     public static final String CREATOR_DEFAULT = "DEFAULT";
     public static final String CREATOR_INTERVIEWER = "INTERVIEWER";
+    /** 페르소나 묶음(2026-12-15): 기본 묶음의 말투만 그 페르소나로 바꾼 것. 결과는 OK · FAILED 뿐이다. */
+    public static final String CREATOR_PERSONA = "PERSONA";
     public static final String SCOPE_ALL = "ALL";
     public static final String SCOPE_SELECTED = "SELECTED";
 
@@ -100,6 +103,10 @@ public class NewGradQuestionSet extends AuditedRow {
     /** 만든 범위 ALL(전체) · SELECTED(고른 질문만). */
     @Column(name = "regeneration_scope", nullable = false, length = 20)
     private String regenerationScope = SCOPE_ALL;
+
+    /** 페르소나 묶음이 말투를 바꾼 기본 묶음(2026-12-15). 페르소나 묶음만 채운다. */
+    @Column(name = "default_question_set_id", length = 20)
+    private String defaultQuestionSetId;
 
     @Column(name = "base_question_set_id", length = 20)
     private String baseQuestionSetId;
@@ -155,6 +162,10 @@ public class NewGradQuestionSet extends AuditedRow {
 
     public boolean isDefaultSet() {
         return CREATOR_DEFAULT.equals(creatorKind);
+    }
+
+    public boolean isPersonaSet() {
+        return CREATOR_PERSONA.equals(creatorKind);
     }
 
     /** 만드는 중이거나 다시 시도를 기다리는가. */

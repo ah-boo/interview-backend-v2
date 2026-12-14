@@ -59,6 +59,7 @@ public class NewGradApplicantService {
     private final NewGradGeneration generation;
     private final NewGradRecruitmentRepository seasonRepository;
     private final NewGradApplicantList applicantList;
+    private final com.interview.persona.PersonaService personaService;
 
     // ---- 파일 ----
 
@@ -243,12 +244,64 @@ public class NewGradApplicantService {
             }
         }
         if (best == null) {
-            return null;
+            return nearestMissingPersonas(submit);
         }
         if (submit) {
             submitOne(bestSeason, best, AuditedRow.SYSTEM, best.nightCause());
         }
         return best.interviewDate == null ? "" : best.interviewDate;
+    }
+
+    /**
+     * 저녁 자동 생성의 "페르소나 묶음만"(2026-12-15. API 명세 10.3): 만들 기본 질문이 없을 때, 잠기지 않은 면접의 지금 쓰는 기본 묶음에
+     * 사용 중인 페르소나의 묶음이 없는 것 가운데 면접일이 가장 가까운 하나. submit 이면 빠진 페르소나 묶음을 모두 시작한다.
+     */
+    private String nearestMissingPersonas(boolean submit) {
+        List<String> enabled = generation.enabledPersonaIds();
+        if (enabled.isEmpty()) {
+            return null;
+        }
+        NewGradQuestions.QSet best = null;
+        List<String> bestMissing = null;
+        for (NewGradRecruitment season : seasons.open()) {
+            NewGradStore.Snapshot data = store.scheduleSnapshot(season);
+            NewGradQuestions.Ctx ctx = questions.stateContext(data);
+            Map<String, Set<String>> made = generation.personaSetsByBase(season.getId());
+            for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
+                for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
+                    List<String> missing = missingPersonas(set, made, enabled);
+                    if (missing.isEmpty()) {
+                        continue;
+                    }
+                    if (best == null || (set.interviewDate != null && (best.interviewDate == null || set.interviewDate.compareTo(best.interviewDate) < 0))) {
+                        best = set;
+                        bestMissing = missing;
+                    }
+                }
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        if (submit) {
+            generation.startPersonaSets(best.current, bestMissing, Times.now());
+        }
+        return best.interviewDate == null ? "" : best.interviewDate;
+    }
+
+    /** 그 면접의 지금 쓰는 기본 묶음에 아직 없는 사용 중인 페르소나. 잠겼거나 · 만드는 중이거나 · 기본 묶음이 없으면 빈 목록. */
+    private static List<String> missingPersonas(NewGradQuestions.QSet set, Map<String, Set<String>> made, List<String> enabled) {
+        List<String> out = new ArrayList<String>();
+        if (set.locked || !set.generatable() || set.inFlight() || set.pendingForNight() || set.current == null || !set.current.isDone()) {
+            return out;
+        }
+        Set<String> have = made.get(set.current.getId());
+        for (String id : enabled) {
+            if (have == null || !have.contains(id)) {
+                out.add(id);
+            }
+        }
+        return out;
     }
 
     /** 좁게 읽어 고른 묶음을 그 지원자만 온전히 읽어 다시 찾아 접수한다(2026-12-07). 그 사이에 없어졌으면 접수하지 않는다. */
@@ -272,13 +325,18 @@ public class NewGradApplicantService {
     @Transactional(readOnly = true)
     public int pendingCount() {
         int count = 0;
+        List<String> enabled = generation.enabledPersonaIds();
         for (NewGradRecruitment season : seasons.open()) {
             // 좁은 칸 · 질문 묶음만 읽는다(2026-12-07)
             NewGradStore.Snapshot data = store.scheduleSnapshot(season);
             NewGradQuestions.Ctx ctx = questions.stateContext(data);
+            Map<String, Set<String>> made = generation.personaSetsByBase(season.getId());
             for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
                 for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
                     if (set.pendingForNight()) {
+                        count++;
+                    } else if (!enabled.isEmpty() && !missingPersonas(set, made, enabled).isEmpty()) {
+                        // 페르소나 묶음만 만들 것(2026-12-15)
                         count++;
                     }
                 }
@@ -343,9 +401,29 @@ public class NewGradApplicantService {
     /** 지원자 팝업: 지원자 한 줄 + 사전 리포트 + 면접 종류마다 질문. */
     @Transactional(readOnly = true)
     public ObjectNode detail(String seasonId, String applicantNo) {
+        return detail(seasonId, applicantNo, null);
+    }
+
+    /** personaId(2026-12-15): 주면 면접 종류마다 그 페르소나의 질문(API 명세 10.2 "페르소나 질문"). 없으면 404, 쓰지 않으면 400 PERSONA_NOT_AVAILABLE. */
+    @Transactional(readOnly = true)
+    public ObjectNode detail(String seasonId, String applicantNo, String personaId) {
+        String pid = personaId == null || personaId.trim().isEmpty() ? null : personaId.trim();
+        if (pid != null) {
+            personaService.requireAvailable(pid);
+        }
         // 그 지원자의 줄만 읽는다(2026-12-07. 시즌 전체의 지원자 정보 8종을 읽지 않는다)
         NewGradStore.Snapshot data = store.snapshot(seasons.resolve(seasonId), Collections.singletonList(applicantNo));
-        return detail(data, questions.context(data, Collections.singletonList(applicantNo)), requireApplicant(data, applicantNo));
+        NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
+        ObjectNode row = requireApplicant(data, applicantNo);
+        ObjectNode out = detail(data, ctx, row);
+        List<com.interview.persona.Persona> enabled = new ArrayList<com.interview.persona.Persona>();
+        for (com.interview.persona.Persona p : personaService.list()) {
+            if (p.isEnabled()) {
+                enabled.add(p);
+            }
+        }
+        questions.putPersonas(out, data.recruitmentId(), applicantNo, ctx.setsOf(row), enabled, pid);
+        return out;
     }
 
     private ObjectNode detail(NewGradStore.Snapshot data, NewGradQuestions.Ctx ctx, ObjectNode row) {

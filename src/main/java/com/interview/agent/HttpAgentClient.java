@@ -118,6 +118,13 @@ public class HttpAgentClient implements AgentClient {
     }
 
     @Override
+    public com.interview.agent.dto.RestyleDtos.Response restyle(com.interview.agent.dto.RestyleDtos.Request request) {
+        // 짧은 일이지만 질문 수만큼 글을 쓰므로 제한 시간은 질문 만들기와 같게 둔다
+        return post("/internal/v1/briefings/restyle", request, com.interview.agent.dto.RestyleDtos.Response.class,
+                props.timeouts(request.getTrack()).getBriefingSeconds());
+    }
+
+    @Override
     public AgentDtos.EvaluationResponse evaluate(AgentDtos.EvaluationRequest request) {
         return post("/internal/v1/evaluations", request, AgentDtos.EvaluationResponse.class,
                 props.timeouts(request.getTrack()).getEvaluationSeconds());

@@ -397,6 +397,115 @@ class NewGradGenerationTest extends ApiTestSupport {
         assertThat(job(after).get("questions").get(0).get("checkPoint").get("title").asText()).isNotEmpty();
     }
 
+    /** 페르소나 묶음(2026-12-15): 기본 질문이 끝나면 페르소나마다 말투만 바꾼 묶음이 생기고, 칩(personaId)으로 본다. 고른 질문만 다시 만들면 나머지는 옮겨 적는다. */
+    @Test
+    void personaSetsRestyleTheBaseAndAreShownByChip() throws Exception {
+        final String admin = login("E1001");
+        final String url = BASE + "/applicants/GE-0003";
+        uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category" },
+                new String[][] { { "GE-0003", "페르소나", "OPEN", "페르소나직군" } }), "table", "applicant").expect(200);
+        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{}").expect(200);
+        sweepUntil(admin, url, "기본 질문과 페르소나 질문을 모두 만듦", PERSONAS_READY);
+        JsonNode d = apiGet(admin, url).expect(200).json;
+        java.util.List<JsonNode> enabled = new java.util.ArrayList<JsonNode>();
+        for (JsonNode p : apiGet(admin, "/api/v1/personas").expect(200).json.get("items")) {
+            if (p.path("enabled").asBoolean()) {
+                enabled.add(p);
+            }
+        }
+        JsonNode base = job(d);
+        assertThat(base.get("personas").size()).isEqualTo(enabled.size());
+        assertThat(base.get("personaId").isNull()).isTrue();
+        // 기본 질문은 페르소나 없이 만든다(가짜 Agent 는 페르소나가 오면 글 앞에 [이름] 을 붙인다)
+        for (JsonNode q : base.get("questions")) {
+            assertThat(q.get("text").asText()).doesNotStartWith("[");
+            assertThat(q.get("defaultQuestionId").isNull()).isTrue();
+        }
+        JsonNode persona = enabled.get(1);
+        String pid = persona.get("id").asText();
+        String mark = "[" + persona.get("name").asText() + "] ";
+        JsonNode styled = job(apiGet(admin, url + "?personaId=" + pid).expect(200).json);
+        assertThat(styled.get("personaId").asText()).isEqualTo(pid);
+        assertThat(styled.get("personaStale").asBoolean()).isFalse();
+        assertThat(styled.get("questions").size()).isEqualTo(base.get("questions").size());
+        for (int k = 0; k < base.get("questions").size(); k++) {
+            JsonNode b = base.get("questions").get(k);
+            JsonNode q = styled.get("questions").get(k);
+            assertThat(q.get("defaultQuestionId").asText()).as("짝인 기본 질문").isEqualTo(b.get("id").asText());
+            assertThat(q.get("id").asText()).isNotEqualTo(b.get("id").asText());
+            assertThat(q.get("text").asText()).isEqualTo(mark + b.get("text").asText());
+            assertThat(q.get("followUps").size()).isEqualTo(b.get("followUps").size());
+            assertThat(q.get("typeName").asText()).isEqualTo(b.get("typeName").asText());
+        }
+        // 페르소나 질문의 id 로는 고르지 못한다. 없는 페르소나는 404
+        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"JOB\",\"questionIds\":[\""
+                + styled.get("questions").get(0).get("id").asText() + "\"]}").expect(409);
+        apiGet(admin, url + "?personaId=PSN0000000000000000").expect(404);
+        String recruitmentId = seasonRepository.findByDeletedFalse().get(0).getId();
+        for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId,
+                java.util.Collections.singletonList("GE-0003"))) {
+            if (s.isDefaultSet()) {
+                assertThat(s.getPersonaId()).as("기본 묶음은 페르소나 없이").isNull();
+            }
+        }
+
+        // 고른 질문만 다시 만들기: 새 기본 묶음의 페르소나 묶음은 고른 질문만 말투를 바꾸고 나머지는 앞 페르소나 묶음에서 옮겨 적는다
+        String picked = base.get("questions").get(0).get("id").asText();
+        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + picked + "\"]}").expect(200);
+        sweepUntil(admin, url, "고른 질문과 그 페르소나 질문을 다시 만듦", new Check() {
+            @Override
+            public boolean ok(JsonNode x) {
+                return !job(x).get("partialRunning").asBoolean() && !job(x).get("questions").get(0).get("id").asText().equals(picked)
+                        && PERSONAS_READY.ok(x);
+            }
+        });
+        JsonNode base2 = job(apiGet(admin, url).expect(200).json);
+        JsonNode styled2 = job(apiGet(admin, url + "?personaId=" + pid).expect(200).json);
+        assertThat(styled2.get("personaStale").asBoolean()).isFalse();
+        assertThat(styled2.get("questions").get(0).get("defaultQuestionId").asText()).isEqualTo(base2.get("questions").get(0).get("id").asText());
+        assertThat(styled2.get("questions").get(0).get("text").asText()).isEqualTo(mark + base2.get("questions").get(0).get("text").asText());
+        assertThat(styled2.get("questions").get(1).get("text").asText()).as("옮겨 적음").isEqualTo(styled.get("questions").get(1).get("text").asText());
+        assertThat(styled2.get("questions").get(1).get("id").asText()).isNotEqualTo(styled.get("questions").get(1).get("id").asText());
+
+        // 새로 켠 페르소나: 저녁 자동 생성이 그 페르소나 묶음만 만든다. 끄면 칩에서 빠진다
+        String added = api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"name\":\"새 페르소나\",\"tone\":\"NAVY\",\"description\":\"사례를 끝까지 확인합니다.\",\"interviewStyle\":\"실제 사례를 묻는다.\"}")
+                .expect(200).json.get("id").asText();
+        try {
+            assertThat(job(apiGet(admin, url).expect(200).json).get("personas").get(enabled.size()).get("state").asText()).isEqualTo("NONE");
+            assertThat(applicantService.pendingCount()).isGreaterThan(0);
+            // 면접 종류마다 하나씩 접수한다(이미 시작한 페르소나 묶음은 다시 고르지 않는다)
+            for (int k = 0; k < 10 && applicantService.nearestPending(true) != null; k++) {
+                assertThat(k).isLessThan(9);
+            }
+            sweepUntil(admin, url, "새 페르소나 묶음", PERSONAS_READY);
+            JsonNode fresh = job(apiGet(admin, url + "?personaId=" + added).expect(200).json);
+            assertThat(fresh.get("questions").get(0).get("text").asText()).startsWith("[새 페르소나] ");
+        } finally {
+            api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + added, null).expect(204);
+        }
+        assertThat(job(apiGet(admin, url).expect(200).json).get("personas").size()).isEqualTo(enabled.size());
+    }
+
+    /** 면접 종류마다 기본 질문이 있고 페르소나 칩이 모두 READY 다. */
+    private static final Check PERSONAS_READY = new Check() {
+        @Override
+        public boolean ok(JsonNode x) {
+            for (JsonNode i : x.get("interviews")) {
+                String status = i.get("status").asText();
+                if (i.get("questions").size() == 0 || i.get("personas").size() == 0 || "RUNNING".equals(status) || "RETRY".equals(status)
+                        || i.get("partialRunning").asBoolean()) {
+                    return false;
+                }
+                for (JsonNode p : i.get("personas")) {
+                    if (!"READY".equals(p.get("state").asText())) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+    };
+
     private interface Check {
         boolean ok(JsonNode detail);
     }

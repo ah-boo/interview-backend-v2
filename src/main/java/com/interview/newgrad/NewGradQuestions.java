@@ -655,6 +655,77 @@ class NewGradQuestions {
     }
 
     /**
+     * 지원자 팝업의 면접 종류마다 페르소나 칩(2026-12-15. API 명세 10.2 "페르소나 질문"): personas[{ id, name, tone, state }],
+     * personaId 를 주면 questions 를 그 페르소나의 지금 쓰는 묶음으로 바꾼다(없으면 빈 배열과 note). personaStale: 지금 기본 질문이 아닌 앞 기본 질문으로 만든 것.
+     */
+    void putPersonas(ObjectNode detail, String recruitmentId, String applicantNo, List<QSet> sets, List<com.interview.persona.Persona> enabled,
+            String personaId) {
+        JsonNode interviews = detail.path("interviews");
+        if (!interviews.isArray()) {
+            return;
+        }
+        List<NewGradQuestionSet> personaSets = new ArrayList<NewGradQuestionSet>();
+        for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId,
+                Collections.singletonList(applicantNo))) {
+            if (s.isPersonaSet()) {
+                personaSets.add(s);
+            }
+        }
+        for (JsonNode node : interviews) {
+            ObjectNode o = (ObjectNode) node;
+            QSet set = null;
+            for (QSet candidate : sets) {
+                if (candidate.agent.getInterviewType().equals(o.path("interviewType").asText())) {
+                    set = candidate;
+                }
+            }
+            NewGradQuestionSet base = set == null || set.kindOff ? null : set.current;
+            ArrayNode chips = o.putArray("personas");
+            o.put("personaId", personaId);
+            o.put("personaStale", false);
+            o.put("note", "");
+            Map<String, String> states = new HashMap<String, String>();
+            Map<String, NewGradQuestionSet> currents = new HashMap<String, NewGradQuestionSet>();
+            if (base != null) {
+                for (com.interview.persona.Persona p : enabled) {
+                    NewGradQuestionSet latest = null;
+                    for (NewGradQuestionSet s : personaSets) {
+                        if (!s.getAgentId().equals(base.getAgentId()) || !s.getPersonaId().equals(p.getId())) {
+                            continue;
+                        }
+                        if (s.isCurrent()) {
+                            currents.put(p.getId(), s);
+                        }
+                        if (base.getId().equals(s.getDefaultQuestionSetId())
+                                && (latest == null || later(s.getCreatedAt(), s.getId(), latest.getCreatedAt(), latest.getId()))) {
+                            latest = s;
+                        }
+                    }
+                    String state = latest == null ? "NONE" : latest.isInFlight() ? "RUNNING"
+                            : NewGradQuestionSet.FAILED.equals(latest.getGenerationResult()) ? "FAILED" : latest.isCurrent() ? "READY" : "NONE";
+                    states.put(p.getId(), state);
+                    ObjectNode chip = com.interview.persona.PersonaParts.brief(p);
+                    chip.put("state", state);
+                    chips.add(chip);
+                }
+            }
+            if (personaId == null) {
+                continue;
+            }
+            NewGradQuestionSet mine = currents.get(personaId);
+            if (mine != null) {
+                o.set("questions", questions(mine.getId()));
+                o.put("personaStale", !mine.getDefaultQuestionSetId().equals(base.getId()));
+            } else {
+                o.set("questions", Json.array());
+                String state = states.get(personaId);
+                o.put("note", base == null ? "아직 기본 질문이 없습니다." : "RUNNING".equals(state) ? "이 페르소나의 질문을 만드는 중입니다."
+                        : "FAILED".equals(state) ? "이 페르소나의 질문을 만들지 못했습니다." : "이 페르소나의 질문은 아직 만들지 않았습니다.");
+            }
+        }
+    }
+
+    /**
      * 그 묶음의 준비된 질문과 질문마다의 예상 꼬리 질문(순서대로).
      * typeName 은 만든 때의 질문 유형 이름, priority 는 그 유형의 우선순위(모르면 순서), basis 는 참고한 지원자 정보다.
      */
@@ -713,6 +784,8 @@ class NewGradQuestions {
             order++;
             ObjectNode item = out.addObject();
             item.put("id", q.getId());
+            // 페르소나 묶음의 줄이면 짝인 기본 질문(2026-12-15). 기본 질문이면 null
+            item.put("defaultQuestionId", q.getDefaultQuestionId());
             item.put("order", order);
             item.put("text", q.getQuestionText());
             ArrayNode fs = item.putArray("followUps");

@@ -3,8 +3,8 @@ package com.interview.newgrad;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,20 +38,8 @@ public class NewGradMyController {
 
     @GetMapping("/seasons/{seasonId}/groups/{type}/{code}/applicants/{applicantNo}")
     public ObjectNode applicant(@PathVariable String seasonId, @PathVariable String type, @PathVariable String code,
-            @PathVariable String applicantNo, @AuthenticationPrincipal CurrentUser user) {
-        return service.applicant(seasonId, type, code, applicantNo, user);
-    }
-
-    @PostMapping("/seasons/{seasonId}/groups/{type}/{code}/applicants/{applicantNo}/questions/regenerate")
-    public ObjectNode regenerate(@PathVariable String seasonId, @PathVariable String type, @PathVariable String code,
-            @PathVariable String applicantNo, @RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
-        return service.regenerate(seasonId, type, code, applicantNo, body, user);
-    }
-
-    @PostMapping("/seasons/{seasonId}/groups/{type}/{code}/applicants/{applicantNo}/questions/reset")
-    public ObjectNode reset(@PathVariable String seasonId, @PathVariable String type, @PathVariable String code,
-            @PathVariable String applicantNo, @RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
-        return service.reset(seasonId, type, code, applicantNo, body, user);
+            @PathVariable String applicantNo, @RequestParam(required = false) String personaId, @AuthenticationPrincipal CurrentUser user) {
+        return service.applicant(seasonId, type, code, applicantNo, personaId, user);
     }
 
     // ---- 물었음 표시(2026-12-05. 면접위원마다 따로) ----

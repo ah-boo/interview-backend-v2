@@ -831,48 +831,6 @@ class ExpGeneration {
     }
 
     /**
-     * 면접위원이 자기 질문을 다시 만든다: 요청 안에서 바로 Agent 를 부르고 결과를 돌려준다(화면이 응답으로 새 질문을 받는다).
-     * 다시 시도하지 않는다: 실패하면 그 줄은 FAILED 로 남고 앞의 지금 쓰는 줄이 그대로 쓰인다. 돌려주는 값: 끝난 뒤의 묶음.
-     * 트랜잭션 밖에서 부른다.
-     */
-    ExpQuestionSet generateForInterviewer(final String applicantId, final AgentConfigDtos.AgentDto agent, final String employeeNo,
-            final String personaId) {
-        final String setId = tx.execute(status -> {
-            LocalDateTime now = Times.now();
-            ExpQuestionSet set = newSet(applicantId, agent, employeeNo, ExpQuestionSet.CAUSE_MANUAL, now);
-            set.setCreatorKind(ExpQuestionSet.CREATOR_INTERVIEWER);
-            set.setInterviewerEmployeeNumber(employeeNo);
-            set.setPersonaId(personaId);
-            return setRepository.save(set).getId();
-        });
-        working.add(setId);
-        try {
-            run(setId, false);
-        } finally {
-            working.remove(setId);
-        }
-        return setRepository.findById(setId).orElse(null);
-    }
-
-    /**
-     * 면접위원이 고른 질문만 다시 만든다(범위 SELECTED. 2026-12-06): 바탕 묶음(baseSetId)의 질문 가운데 selected 만 Agent 가 새로 만든 질문으로 바꾸고
-     * 나머지는 예상 꼬리 질문과 함께 그대로 옮겨 적는다(옮겨 적은 줄은 copied_from_question_id 로 바탕 줄을 가리킨다). 트랜잭션 밖에서 부른다.
-     */
-    ExpQuestionSet generateForInterviewer(final String applicantId, final AgentConfigDtos.AgentDto agent, final String employeeNo,
-            final String personaId, final String baseSetId, final Set<String> selected) {
-        final String setId = tx.execute(status -> {
-            ExpQuestionSet set = newSet(applicantId, agent, employeeNo, ExpQuestionSet.CAUSE_MANUAL, Times.now());
-            set.setCreatorKind(ExpQuestionSet.CREATOR_INTERVIEWER);
-            set.setInterviewerEmployeeNumber(employeeNo);
-            set.setPersonaId(personaId);
-            set.setRegenerationScope(ExpQuestionSet.SCOPE_SELECTED);
-            set.setBaseQuestionSetId(baseSetId);
-            return setRepository.save(set).getId();
-        });
-        return runSelected(setId, selected);
-    }
-
-    /**
      * 관리자가 기본 질문 묶음에서 고른 질문만 다시 만든다(2026-12-06. API 명세 11.3): 만드는 중인 묶음을 돌려준다(2026-12-09 바뀜).
      * 사전 리포트는 그대로다. 지금 쓰는 줄이 되면 우리 면접의 질문으로도 옮겨 적는다. 다시 시도하지 않는다. 트랜잭션 밖에서 부른다.
      */
@@ -1793,25 +1751,6 @@ class ExpGeneration {
             kickSet(id);
         }
         return reports.size() + kinds.size() + sets.size();
-    }
-
-    /**
-     * 면접위원이 다시 만든 묶음을 내려놓는다(처음 질문으로). 지우지 않고 지난 줄(is_current = N)로 남긴다
-     * (설계 experienced-generation-db.md · new-grad-generation-db.md 2절. 2026-12-07): 누가 언제 무엇으로 다시 만들었는지가 남는다.
-     * 지금 쓰는 내 줄이 없어지므로 화면과 면접 방은 기본 질문을 쓴다. 질문 줄은 그대로 둔다.
-     */
-    void retireInterviewerSets(final String applicantId, final String agentId, final String employeeNo) {
-        tx.execute(status -> {
-            LocalDateTime now = Times.now();
-            for (ExpQuestionSet s : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
-                if (!s.isDefaultSet() && s.isCurrent() && s.getAgentId().equals(agentId) && employeeNo.equals(s.getInterviewerEmployeeNumber())) {
-                    s.setCurrent(Boolean.FALSE);
-                    s.touch(employeeNo, now);
-                    setRepository.save(s);
-                }
-            }
-            return null;
-        });
     }
 
     private static String message(RuntimeException e) {

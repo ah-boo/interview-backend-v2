@@ -3,7 +3,6 @@ package com.interview.experienced;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,24 +27,14 @@ public class ExperiencedMyController {
     }
 
     @GetMapping("/interviews/{id}")
-    public ObjectNode interview(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
-        return service.interview(id, user);
-    }
-
-    @PostMapping("/interviews/{id}/questions/regenerate")
-    public ObjectNode regenerate(@PathVariable String id, @RequestBody(required = false) JsonNode body,
+    public ObjectNode interview(@PathVariable String id, @org.springframework.web.bind.annotation.RequestParam(required = false) String personaId,
             @AuthenticationPrincipal CurrentUser user) {
-        return service.regenerate(id, body, user);
+        return service.interview(id, personaId, user);
     }
 
     @org.springframework.web.bind.annotation.PutMapping("/interviews/{id}/evaluation")
     public ObjectNode evaluate(@PathVariable String id, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
         return service.evaluate(id, body, user);
-    }
-
-    @PostMapping("/interviews/{id}/questions/reset")
-    public ObjectNode reset(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
-        return service.reset(id, user);
     }
 }

@@ -276,9 +276,16 @@ public class ExpRoomService {
 
     @Transactional(readOnly = true)
     public List<ObjectNode> questions(String interviewKey, CurrentUser user) {
+        return questions(interviewKey, null, user);
+    }
+
+    /** personaId(2026-12-15): 글만 그 페르소나의 것으로. 없거나 그 페르소나의 질문이 없으면 기본 질문의 글이다(오류로 두지 않는다. 면접 중에 막히지 않게). */
+    @Transactional(readOnly = true)
+    public List<ObjectNode> questions(String interviewKey, String personaId, CurrentUser user) {
         ExpRoomAccess.Interview iv = access.require(interviewKey, user);
         ExpInterviewSession room = sessionRepository.findFirstByInterviewIdAndDeletedFalse(iv.key()).orElse(null);
-        return roomQuestions.list(iv, room, user.getEmployeeNo());
+        String pid = personaId == null || personaId.trim().isEmpty() ? null : personaId.trim();
+        return roomQuestions.list(iv, room, user.getEmployeeNo(), pid);
     }
 
     /**

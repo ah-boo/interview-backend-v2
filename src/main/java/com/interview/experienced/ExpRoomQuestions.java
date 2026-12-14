@@ -15,9 +15,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.json.Json;
 
 /**
- * 면접 방의 질문 목록(2026-12-06). 질문 목록 · 물었음 · 채택한 꼬리 질문은 **면접위원마다 따로다**(2026-11-27 사용자 결정).
+ * 면접 방의 질문 목록(2026-12-06). 물었음 · 채택한 꼬리 질문은 **면접위원마다 따로다**(2026-11-27 사용자 결정).
  * <ul>
- * <li>준비된 질문: 그 면접위원의 지금 쓰는 내 질문 묶음(다시 만든 것), 없으면 그 면접(지원자 × 에이전트)의 지금 쓰는 기본 질문 묶음. id 는 질문 ID(`EQI…`).</li>
+ * <li>준비된 질문: 그 면접(지원자 × 에이전트)의 지금 쓰는 기본 질문 묶음(2026-12-15 부터 모든 면접위원이 같다). id 는 질문 ID(`EQI…`).
+ * 페르소나를 고르면 글만 그 페르소나의 것으로 바꾼다(id 는 그대로).</li>
  * <li>예상 꼬리 질문: 그 질문을 부모로 둔다. 실시간 기능을 쓰는 면접에서는 추천되어 내가 채택하기 전까지 숨긴다(hidden).</li>
  * <li>채택한 꼬리 질문(답변에서 만든 추천): id 는 추천 ID(`EFR…`), 부모 없음.</li>
  * </ul>
@@ -45,25 +46,42 @@ public class ExpRoomQuestions {
         this.markRepository = markRepository;
     }
 
-    /** 그 면접위원이 쓰는 질문 묶음: 지금 쓰는 내 묶음, 없으면 지금 쓰는 기본 묶음. 없으면 null. employeeNo 가 null 이면 기본 묶음. */
+    /**
+     * 그 면접위원이 쓰는 질문 묶음: 지금 쓰는 기본 묶음. 없으면 null.
+     * 2026-12-15 부터 면접위원마다 다르지 않다(면접위원의 다시 만들기를 없앴다. 앞에 만든 면접위원 묶음은 쓰지 않는다). employeeNo 는 보지 않는다.
+     */
     public ExpQuestionSet setOf(ExpRoomAccess.Interview iv, String employeeNo) {
         String agentId = iv.schedule.getAgentId();
         if (agentId == null) {
             return null;
         }
-        ExpQuestionSet mine = null;
-        ExpQuestionSet def = null;
         for (ExpQuestionSet s : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(iv.schedule.getApplicantNumber()))) {
-            if (!agentId.equals(s.getAgentId()) || !s.isCurrent()) {
-                continue;
-            }
-            if (s.isDefaultSet()) {
-                def = s;
-            } else if (employeeNo != null && employeeNo.equals(s.getInterviewerEmployeeNumber())) {
-                mine = s;
+            if (agentId.equals(s.getAgentId()) && s.isCurrent() && s.isDefaultSet()) {
+                return s;
             }
         }
-        return mine != null ? mine : def;
+        return null;
+    }
+
+    /**
+     * 페르소나 칩(2026-12-15. API 명세 17.1): 기본 묶음의 질문 ID → 그 페르소나의 말투로 바꾼 글. 그 기본 묶음으로 만든 지금 쓰는 페르소나 묶음이 없으면 빈 맵
+     * (그러면 기본 질문의 글 그대로다). 면접 방은 질문 ID 를 바꾸지 않고 글만 바꾼다: 물었음 · 채택 · Agent 의 질문 맞추기가 기본 질문 ID 로 그대로 돈다.
+     */
+    Map<String, String> personaTexts(ExpQuestionSet base, String personaId) {
+        Map<String, String> out = new HashMap<String, String>();
+        if (base == null || personaId == null) {
+            return out;
+        }
+        for (ExpQuestionSet s : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(base.getApplicantNumber()))) {
+            if (s.isPersonaSet() && s.isCurrent() && personaId.equals(s.getPersonaId()) && base.getId().equals(s.getDefaultQuestionSetId())) {
+                for (ExpQuestion q : questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(s.getId()))) {
+                    if (q.getDefaultQuestionId() != null) {
+                        out.put(q.getDefaultQuestionId(), q.getQuestionText());
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     /** 묶음의 질문(순번 순). */
@@ -137,7 +155,14 @@ public class ExpRoomQuestions {
 
     /** 그 면접위원의 질문 목록(API 명세의 Question 모양). room 이 없으면 채택 · 물었음 없이. */
     public List<ObjectNode> list(ExpRoomAccess.Interview iv, ExpInterviewSession room, String employeeNo) {
-        List<ExpQuestion> qs = questionsOf(setOf(iv, employeeNo));
+        return list(iv, room, employeeNo, null);
+    }
+
+    /** personaId(2026-12-15): 주면 준비된 질문 · 예상 꼬리 질문의 글을 그 페르소나의 것으로(id 는 그대로. {@link #personaTexts}). */
+    public List<ObjectNode> list(ExpRoomAccess.Interview iv, ExpInterviewSession room, String employeeNo, String personaId) {
+        ExpQuestionSet set = setOf(iv, employeeNo);
+        List<ExpQuestion> qs = questionsOf(set);
+        Map<String, String> styled = personaTexts(set, personaId);
         List<ExpFollowUpRecommendation> recs = recommendations(room);
         Set<String> adopted = adoptedBy(recs, employeeNo);
         Set<String> revealed = new HashSet<String>();
@@ -168,7 +193,7 @@ public class ExpRoomQuestions {
                 o.put("category", q.getQuestionTypeName() == null ? "" : q.getQuestionTypeName());
                 String basis = q.getReferencedInformation() == null ? "" : q.getReferencedInformation().trim();
                 o.put("intent", basis.isEmpty() ? "" : "참고한 지원자 정보: " + basis.replace(",", ", ").replaceAll(" +", " "));
-                o.put("text", q.getQuestionText());
+                o.put("text", styled.containsKey(q.getId()) ? styled.get(q.getId()) : q.getQuestionText());
                 o.put("orderNo", order);
                 o.put("fallback", q.isFallback());
                 o.put("expected", false);
@@ -181,7 +206,7 @@ public class ExpRoomQuestions {
                 o.put("source", SOURCE_FOLLOW_UP);
                 o.put("category", "예상 꼬리 질문");
                 o.put("intent", "");
-                o.put("text", q.getQuestionText());
+                o.put("text", styled.containsKey(q.getId()) ? styled.get(q.getId()) : q.getQuestionText());
                 o.put("orderNo", n.intValue());
                 o.put("fallback", false);
                 o.put("expected", true);

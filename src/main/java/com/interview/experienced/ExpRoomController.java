@@ -73,8 +73,9 @@ public class ExpRoomController {
     }
 
     @GetMapping("/interviews/{id}/questions")
-    public ListResponse<ObjectNode> questions(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
-        List<ObjectNode> items = service.questions(id, user);
+    public ListResponse<ObjectNode> questions(@PathVariable String id, @org.springframework.web.bind.annotation.RequestParam(required = false) String personaId,
+            @AuthenticationPrincipal CurrentUser user) {
+        List<ObjectNode> items = service.questions(id, personaId, user);
         return ListResponse.of(items);
     }
 

@@ -23,9 +23,10 @@ import lombok.Setter;
 
 /**
  * 신입 지원자 한 명 × 면접 종류(에이전트) 하나의 질문을 한 번 만든 것. 새 DB 구상의 표 `new_grad_question_set`
- * (`docs/db-v2/20261204/new-grad-generation-db.md` 3.2절. 2026-12-05). 기본 묶음(관리자 · 저녁 자동 생성)과 면접위원 묶음을 `creator_kind` 로 나눈다.
+ * (`docs/db-v2/20261204/new-grad-generation-db.md` 3.2절. 2026-12-05). 기본 묶음(관리자 · 저녁 자동 생성)과 페르소나 묶음(2026-12-15)은
+ * `default_question_set_id` 로 가른다: NULL 이면 기본 묶음, 값이 있으면 그 기본 묶음의 말투를 바꾼 페르소나 묶음(만든 쪽 칸 `creator_kind` 는 2026-12-15 에 없앴다).
  * 다시 만들면 새 줄, 다시 시도하면 같은 줄을 고친다. 지금 쓰는 줄(`is_current` = Y)은 다 만든 줄(OK · SHORT · FALLBACK)만 될 수 있고
- * (시즌, 에이전트, 접수번호, 만든 면접위원)마다 하나다(코드가 지킨다). 질문 줄은 결과가 나올 때 한꺼번에 넣는다.
+ * (시즌, 에이전트, 접수번호, 페르소나 묶음이면 페르소나)마다 하나다(코드가 지킨다). 질문 줄은 결과가 나올 때 한꺼번에 넣는다.
  */
 @Entity
 @Table(name = "new_grad_question_set", indexes = {
@@ -49,9 +50,6 @@ public class NewGradQuestionSet extends AuditedRow {
     public static final String FALLBACK = "FALLBACK";
     public static final String FAILED = "FAILED";
 
-    public static final String CREATOR_DEFAULT = "DEFAULT";
-    /** 페르소나 묶음(2026-12-15): 기본 묶음의 말투만 그 페르소나로 바꾼 것. 결과는 OK · FAILED 뿐이다. */
-    public static final String CREATOR_PERSONA = "PERSONA";
     public static final String SCOPE_ALL = "ALL";
     public static final String SCOPE_SELECTED = "SELECTED";
 
@@ -78,10 +76,6 @@ public class NewGradQuestionSet extends AuditedRow {
 
     @Column(name = "applicant_number", nullable = false, length = 20)
     private String applicantNumber;
-
-    /** 만든 쪽 DEFAULT(기본) · PERSONA(페르소나 묶음). 면접위원 묶음(INTERVIEWER)과 그 사번 칸은 2026-12-15 에 없앴다. */
-    @Column(name = "creator_kind", nullable = false, length = 20)
-    private String creatorKind = CREATOR_DEFAULT;
 
     /** 만들 때 쓴 페르소나. NULL = 페르소나 없이. */
     @Column(name = "persona_id", length = 20)
@@ -156,11 +150,11 @@ public class NewGradQuestionSet extends AuditedRow {
     }
 
     public boolean isDefaultSet() {
-        return CREATOR_DEFAULT.equals(creatorKind);
+        return defaultQuestionSetId == null;
     }
 
     public boolean isPersonaSet() {
-        return CREATOR_PERSONA.equals(creatorKind);
+        return defaultQuestionSetId != null;
     }
 
     /** 만드는 중이거나 다시 시도를 기다리는가. */

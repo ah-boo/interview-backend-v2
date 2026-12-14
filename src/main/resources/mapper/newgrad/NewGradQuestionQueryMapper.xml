@@ -12,7 +12,7 @@
                                             AND q.parent_question_id IS NULL
                                             AND q.is_deleted = 'N'
      WHERE s.recruitment_id = #{recruitmentId}
-       AND s.creator_kind = 'DEFAULT'
+       AND s.default_question_set_id IS NULL
        AND s.is_current = 'Y'
        AND s.is_deleted = 'N'
      GROUP BY s.question_set_id

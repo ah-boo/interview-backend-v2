@@ -114,7 +114,7 @@ class NewGradQuestions {
             if (rid == null) {
                 // 읽을 것이 없다
             } else if (scope == null) {
-                allSets = setRepository.findByRecruitmentIdAndCreatorKindAndDeletedFalse(rid, NewGradQuestionSet.CREATOR_DEFAULT);
+                allSets = setRepository.findByRecruitmentIdAndDefaultQuestionSetIdIsNullAndDeletedFalse(rid);
                 allReports = statesOnly ? allReports : reportRepository.findByRecruitmentIdAndDeletedFalse(rid);
                 allKindReports = statesOnly ? allKindReports : kindRepository.findByRecruitmentIdAndDeletedFalse(rid);
             } else {

@@ -11,8 +11,11 @@ import org.springframework.data.repository.query.Param;
 
 public interface NewGradQuestionSetRepository extends JpaRepository<NewGradQuestionSet, String> {
 
-    /** 그 시즌의 묶음(만든 쪽마다). */
-    List<NewGradQuestionSet> findByRecruitmentIdAndCreatorKindAndDeletedFalse(String recruitmentId, String creatorKind);
+    /** 그 시즌의 기본 묶음(default_question_set_id 가 NULL. 2026-12-15 creator_kind 를 없앴다). */
+    List<NewGradQuestionSet> findByRecruitmentIdAndDefaultQuestionSetIdIsNullAndDeletedFalse(String recruitmentId);
+
+    /** 그 시즌의 페르소나 묶음(default_question_set_id 가 있다). */
+    List<NewGradQuestionSet> findByRecruitmentIdAndDefaultQuestionSetIdIsNotNullAndDeletedFalse(String recruitmentId);
 
     List<NewGradQuestionSet> findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(String recruitmentId, Collection<String> applicantNumbers);
 
@@ -20,11 +23,11 @@ public interface NewGradQuestionSetRepository extends JpaRepository<NewGradQuest
 
     List<NewGradQuestionSet> findByGenerationResultAndLastAttemptedAtLessThanAndDeletedFalse(String result, LocalDateTime before);
 
-    /** 만드는 중인 기본 묶음의 수(저녁 자동 생성 · 예약이 동시에 도는 수를 셀 때). */
-    long countByGenerationResultAndCreatorKindAndDeletedFalse(String result, String creatorKind);
+    /** 그 결과인 묶음의 수(기본 · 페르소나 묶음 모두. 저녁 자동 생성 · 예약이 동시에 도는 수를 셀 때). */
+    long countByGenerationResultAndDeletedFalse(String result);
 
     /** 가장 최근에 끝난(수정된) 기본 묶음 하나: 실패였는지 본다. */
-    NewGradQuestionSet findFirstByCreatorKindAndGenerationResultInAndDeletedFalseOrderByUpdatedAtDesc(String creatorKind, Collection<String> results);
+    NewGradQuestionSet findFirstByDefaultQuestionSetIdIsNullAndGenerationResultInAndDeletedFalseOrderByUpdatedAtDesc(Collection<String> results);
 
     /** 그 에이전트로 질문 묶음을 만든 지원자 수를 시즌마다(에이전트가 쓰인 곳. 접수번호는 시즌 안에서만 겹치지 않는다). */
     @Query("select count(distinct s.applicantNumber) from NewGradQuestionSet s where s.agentId = :agentId and s.deleted = false"
@@ -36,8 +39,8 @@ public interface NewGradQuestionSetRepository extends JpaRepository<NewGradQuest
             + " group by s.agentId, s.recruitmentId")
     List<Object[]> countApplicantsGroupedByAgentAndSeason();
 
-    /** 그 동안에 접수한 묶음(저녁 자동 생성의 시간대 건수를 셀 때). */
-    List<NewGradQuestionSet> findByCreatorKindAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalse(String creatorKind, LocalDateTime from,
+    /** 그 동안에 접수한 기본 묶음(저녁 자동 생성의 시간대 건수를 셀 때). */
+    List<NewGradQuestionSet> findByDefaultQuestionSetIdIsNullAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalse(LocalDateTime from,
             LocalDateTime to);
 
     /**

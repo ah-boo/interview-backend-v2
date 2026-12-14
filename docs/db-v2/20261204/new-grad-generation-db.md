@@ -54,7 +54,6 @@ erDiagram
         VARCHAR2 recruitment_id FK
         VARCHAR2 agent_id FK "유형 × 면접 종류"
         VARCHAR2 applicant_number "접수번호"
-        VARCHAR2 creator_kind "DEFAULT PERSONA"
         VARCHAR2 generation_result "RUNNING RETRY OK SHORT FALLBACK FAILED"
         NUMBER attempt_count "시도 횟수"
         TIMESTAMP last_attempted_at
@@ -248,7 +247,6 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
 | `recruitment_id` | VARCHAR2(20 CHAR) | N |  | 채용 시즌 → `new_grad_recruitment.recruitment_id`(`new-grad-db.md` 3.1) |
 | `agent_id` | VARCHAR2(20 CHAR) | N |  | 어느 에이전트(유형 × 면접 종류)로 만든 질문인가 → `agent.agent_id`(`agent-db.md`). 면접 일정과는 `agent.interview_kind_code` 로 잇는다(2026-12-04 에이전트 설계: 신입에도 새 면접 종류를 더할 수 있어 면접 종류 코드 대신) |
 | `applicant_number` | VARCHAR2(20 CHAR) | N |  | 접수번호. 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음, 2.3의 1번) |
-| `creator_kind` | VARCHAR2(20 CHAR) | N |  | 만든 쪽. `DEFAULT`(기본) · `PERSONA`(페르소나 묶음: 기본 묶음의 말투만 그 페르소나로 바꾼 것. 2026-12-15) |
 | `pre_interview_report_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 사전 리포트 → `new_grad_pre_interview_report.pre_interview_report_id`. 리포트가 실패했으면 NULL |
 | `regeneration_scope` | VARCHAR2(20 CHAR) | N |  | 만든 범위. `ALL`(전체. 처음 · 저녁 자동 생성도) · `SELECTED`(고른 질문만, `../20261201/` 3.26의 6번) |
 | `base_question_set_id` | VARCHAR2(20 CHAR) | Y |  | 고른 질문만 다시 만들 때 바탕 묶음 → `new_grad_question_set.question_set_id`. `ALL` 이면 NULL |
@@ -290,6 +288,7 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
   - `CHECK (needs_regeneration IN ('Y', 'N'))`
   - `CHECK (needs_regeneration = 'N' OR (creator_kind = 'DEFAULT' AND needs_regeneration_cause IS NOT NULL))`
   - `CHECK (creator_kind = 'DEFAULT' OR regeneration_scope = 'SELECTED')`
+  - **(2026-12-15 셋째) `creator_kind` 칸을 없앴다**(사용자 "creator_kind 관련해서 신입만 수정하자", 가르는 칸은 `default_question_set_id`): `default_question_set_id` 가 NULL 이면 기본 묶음, 값이 있으면 페르소나 묶음. check_3 지움, check_16 은 `default_question_set_id IS NULL`, check_17 은 `default_question_set_id IS NULL OR persona_id IS NOT NULL`, 지금 쓰는 묶음 인덱스 끝은 `CASE WHEN default_question_set_id IS NOT NULL THEN persona_id ELSE '-' END`. 12/15 전 기본 묶음의 `persona_id`(그때 쓴 페르소나)는 지우지 않아, 설계의 "함께 비거나 함께 찬다"는 걸지 않았다. 이 위 · 아래의 `creator_kind` 이야기는 지난 기록이다.
   - **(2026-12-15 둘째) 면접위원 묶음을 없앴다**(사용자 "줄 지우고 칸도 없앰". 12/14 설계 6-4 대로 면접위원의 신입 질문 다시 만들기를 없앤 뒤): `INTERVIEWER` 줄과 그 질문 · 물었음 표시를 지우고, `interviewer_employee_number` 칸과 check_4 를 없앴다. check_3 은 `('DEFAULT', 'PERSONA')`, 지금 쓰는 묶음 인덱스에서 면접위원 사번 칸을 뺐다. 이 위 · 아래의 면접위원 묶음 이야기는 지난 기록이다.
   - (2026-12-15) `creator_kind` 에 `PERSONA` 를 더하고, 면접위원 사번이 비는 쪽을 `DEFAULT` · `PERSONA` 로 넓혔다. `CHECK ((creator_kind = 'PERSONA' AND persona_id IS NOT NULL AND default_question_set_id IS NOT NULL) OR (creator_kind <> 'PERSONA' AND default_question_set_id IS NULL))`(`check_17`)
 - ID 매기기: `'NGQ' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(question_sequence.NEXTVAL, 8, '0')`. 시퀀스(`question_sequence`)는 다른 표와 나눠 쓰고, 날짜가 바뀌어도 이어지며, 99,999,999 다음은 1이다(`sequences.md`).

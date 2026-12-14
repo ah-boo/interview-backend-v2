@@ -80,7 +80,7 @@ class PersonaDeleteGuardTest extends ApiTestSupport {
     @Test
     void defaultQuestionSetsDoNotBlockDelete() throws Exception {
         String persona = newPersona("지우기검증 기본 질문");
-        NewGradQuestionSet ng = withoutForeignKeys(() -> newGradSetRepository.save(newGradSet(persona, NewGradQuestionSet.CREATOR_DEFAULT)));
+        NewGradQuestionSet ng = withoutForeignKeys(() -> newGradSetRepository.save(newGradSet(persona)));
         ExpQuestionSet exp = withoutForeignKeys(() -> expSetRepository.save(expSet(persona, ExpQuestionSet.CREATOR_DEFAULT)));
         try {
             api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + persona, null).expect(204);
@@ -104,13 +104,12 @@ class PersonaDeleteGuardTest extends ApiTestSupport {
         return prefix + (System.nanoTime() % 100000000L);
     }
 
-    private static NewGradQuestionSet newGradSet(String personaId, String creatorKind) {
+    private static NewGradQuestionSet newGradSet(String personaId) {
         LocalDateTime now = Times.now();
         NewGradQuestionSet s = new NewGradQuestionSet();
         s.setRecruitmentId("PDG-TEST");
         s.setAgentId("PDG-AGENT");
         s.setApplicantNumber(uniqueNumber("PDG"));
-        s.setCreatorKind(creatorKind);
         s.setPersonaId(personaId);
         s.setTargetQuestionCount(Integer.valueOf(3));
         s.setGenerationResult(NewGradQuestionSet.OK);

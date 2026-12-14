@@ -1294,7 +1294,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         for (NewGradQuestionSet other : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(set.getRecruitmentId(),
                 Collections.singletonList(set.getApplicantNumber()))) {
             if (other.isCurrent() && !other.getId().equals(set.getId()) && other.getAgentId().equals(set.getAgentId())
-                    && other.getCreatorKind().equals(set.getCreatorKind())) {
+                    && other.isPersonaSet() == set.isPersonaSet()) {
                 other.setCurrent(Boolean.FALSE);
                 other.touch(AuditedRow.SYSTEM, now);
                 setRepository.save(other);
@@ -1345,7 +1345,6 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
             set.setRecruitmentId(base.getRecruitmentId());
             set.setAgentId(base.getAgentId());
             set.setApplicantNumber(base.getApplicantNumber());
-            set.setCreatorKind(NewGradQuestionSet.CREATOR_PERSONA);
             set.setPersonaId(personaId);
             set.setDefaultQuestionSetId(base.getId());
             set.setPreInterviewReportId(base.getPreInterviewReportId());
@@ -1589,7 +1588,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
      */
     Map<String, Set<String>> personaSetsByBase(String recruitmentId) {
         Map<String, Set<String>> out = new HashMap<String, Set<String>>();
-        for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndCreatorKindAndDeletedFalse(recruitmentId, NewGradQuestionSet.CREATOR_PERSONA)) {
+        for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndDefaultQuestionSetIdIsNotNullAndDeletedFalse(recruitmentId)) {
             Set<String> of = out.get(s.getDefaultQuestionSetId());
             if (of == null) {
                 of = new java.util.HashSet<String>();
@@ -1771,14 +1770,13 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
     /** 만드는 중인 기본 질문 묶음의 수(저녁 자동 생성 · 예약이 한꺼번에 접수하지 않게 센다). */
     long activeCount() {
         // 페르소나 묶음도 Agent 를 부르므로 센다(2026-12-15)
-        return setRepository.countByGenerationResultAndCreatorKindAndDeletedFalse(NewGradQuestionSet.RUNNING, NewGradQuestionSet.CREATOR_DEFAULT)
-                + setRepository.countByGenerationResultAndCreatorKindAndDeletedFalse(NewGradQuestionSet.RUNNING, NewGradQuestionSet.CREATOR_PERSONA);
+        return setRepository.countByGenerationResultAndDeletedFalse(NewGradQuestionSet.RUNNING);
     }
 
     /** 가장 최근에 끝난 기본 질문 묶음이 실패(다시 시도 기다림 포함)였으면 그때, 아니면 null. */
     LocalDateTime lastFinishedIfFailed() {
-        NewGradQuestionSet last = setRepository.findFirstByCreatorKindAndGenerationResultInAndDeletedFalseOrderByUpdatedAtDesc(
-                NewGradQuestionSet.CREATOR_DEFAULT, Arrays.asList(NewGradQuestionSet.OK, NewGradQuestionSet.SHORT, NewGradQuestionSet.FALLBACK,
+        NewGradQuestionSet last = setRepository.findFirstByDefaultQuestionSetIdIsNullAndGenerationResultInAndDeletedFalseOrderByUpdatedAtDesc(
+                Arrays.asList(NewGradQuestionSet.OK, NewGradQuestionSet.SHORT, NewGradQuestionSet.FALLBACK,
                         NewGradQuestionSet.FAILED, NewGradQuestionSet.RETRY));
         return last == null || last.isDone() ? null : last.getUpdatedAt();
     }
@@ -1786,8 +1784,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
     /** 그 동안에 접수한 기본 질문 묶음의 수: { 만든 것, 실패한 것, 만드는 중 · 다시 시도 기다림 }. */
     long[] countsCreatedBetween(LocalDateTime from, LocalDateTime to) {
         long[] counts = new long[3];
-        for (NewGradQuestionSet s : setRepository.findByCreatorKindAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalse(
-                NewGradQuestionSet.CREATOR_DEFAULT, from, to)) {
+        for (NewGradQuestionSet s : setRepository.findByDefaultQuestionSetIdIsNullAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalse(from, to)) {
             counts[s.isDone() ? 0 : s.isInFlight() ? 2 : 1]++;
         }
         return counts;
@@ -1796,8 +1793,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
     /** 그 동안에 접수한 기본 질문 묶음 가운데 마지막으로 만들어진 때. 없으면 null. */
     LocalDateTime lastSucceededCreatedBetween(LocalDateTime from, LocalDateTime to) {
         LocalDateTime last = null;
-        for (NewGradQuestionSet s : setRepository.findByCreatorKindAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalse(
-                NewGradQuestionSet.CREATOR_DEFAULT, from, to)) {
+        for (NewGradQuestionSet s : setRepository.findByDefaultQuestionSetIdIsNullAndCreatedAtGreaterThanEqualAndCreatedAtLessThanAndDeletedFalse(from, to)) {
             if (s.isDone() && s.getGeneratedAt() != null && (last == null || s.getGeneratedAt().isAfter(last))) {
                 last = s.getGeneratedAt();
             }

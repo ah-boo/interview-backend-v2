@@ -23,6 +23,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.agentconfig.AgentConfigService;
 import com.interview.common.Chunks;
+import com.interview.common.TextLines;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.agentconfig.InterviewType;
@@ -860,6 +861,20 @@ class ExpQuestions {
             }
             item.put("fallback", q.isFallback());
             item.set("checkPoint", checkPoint(q.getCheckPointId() == null ? null : checks.get(q.getCheckPointId())));
+            // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(2026-12-15. 없으면 null · [])
+            if (q.getFirstQuestionScore() == null) {
+                item.putNull("firstScore");
+            } else {
+                item.put("firstScore", q.getFirstQuestionScore().intValue());
+            }
+            ArrayNode answerTypes = item.putArray("answerTypes");
+            for (String line : TextLines.split(q.getExpectedAnswerTypes())) {
+                answerTypes.add(line);
+            }
+            ArrayNode guide = item.putArray("guide");
+            for (String line : TextLines.split(q.getEvaluationGuide())) {
+                guide.add(line);
+            }
             item.put("regenerated", partly && q.getCopiedFromQuestionId() == null);
             // 예상 꼬리질문마다 새로 만들었는가(followUps 와 같은 순서 · 같은 수. 고른 질문만 다시 만든 묶음에서만 true 가 있다)
             ArrayNode fr = item.putArray("followRegenerated");

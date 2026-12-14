@@ -36,6 +36,7 @@ import com.interview.agentconfig.QuestionPrepService;
 import com.interview.briefing.BriefingProperties;
 import com.interview.persona.PersonaParts;
 import com.interview.common.Chunks;
+import com.interview.common.TextLines;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.agentconfig.InterviewType;
@@ -1241,6 +1242,11 @@ class ExpGeneration {
         // 확인할 점에서 만든 질문은 그 확인할 점과 잇는다(대체 질문은 잇지 않는다. 2026-12-15)
         if (!g.isFallback()) {
             q.setCheckPointId(prepared.checkPoints.get(typeName));
+            // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(2026-12-15. 신입과 같다): 대체 질문에는 두지 않는다
+            Integer score = g.getFirstScore();
+            q.setFirstQuestionScore(score == null ? null : Integer.valueOf(Math.max(0, Math.min(100, score.intValue()))));
+            q.setExpectedAnswerTypes(TextLines.join(g.getAnswerTypes(), 400));
+            q.setEvaluationGuide(TextLines.join(g.getGuide(), 400));
         }
         q.stamp(who, now);
         q = questionRepository.save(q);
@@ -1371,6 +1377,9 @@ class ExpGeneration {
         q.setQuestionTypePriority(old.getQuestionTypePriority());
         q.setReferencedInformation(old.getReferencedInformation());
         q.setFallback(Boolean.valueOf(old.isFallback()));
+        q.setFirstQuestionScore(old.getFirstQuestionScore());
+        q.setExpectedAnswerTypes(old.getExpectedAnswerTypes());
+        q.setEvaluationGuide(old.getEvaluationGuide());
         q.stamp(who, now);
         return questionRepository.save(q);
     }

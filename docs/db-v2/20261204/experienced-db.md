@@ -776,6 +776,9 @@ erDiagram
 | `sequence_number` | NUMBER(3) | N |  | 순서. 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 | - |
 | `question_text` | VARCHAR2(1000 CHAR) | N |  | 질문 글 | - |
 | `referenced_information` | VARCHAR2(500 CHAR) | Y |  | 참고한 지원자 정보(예: 근무경력, 첨부파일 이력서) | - |
+| `first_question_score` | NUMBER(3) | Y |  | 첫 질문 지수 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다). `CHECK (first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100))` | - |
+| `expected_answer_types` | VARCHAR2(400 CHAR) | Y |  | 예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) | - |
+| `evaluation_guide` | VARCHAR2(400 CHAR) | Y |  | 평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) | - |
 | `is_fallback` | VARCHAR2(1 CHAR) | N |  | 대체 질문인가 | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
 | `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |

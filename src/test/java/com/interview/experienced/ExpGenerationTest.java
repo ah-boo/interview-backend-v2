@@ -373,6 +373,10 @@ class ExpGenerationTest extends ApiTestSupport {
             assertThat(q.get("typeName").asText()).isEqualTo(item.get("questionTypeName").asText());
             assertThat(q.get("checkPoint").get("title").asText()).isEqualTo(item.get("checkPoint").get("title").asText());
             assertThat(q.get("fallback").asBoolean()).isFalse();
+            // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(E2. 2026-12-15): 확인할 점에서 만든 질문에 있다
+            assertThat(q.get("firstScore").asInt()).isBetween(0, 100);
+            assertThat(q.get("answerTypes").size()).isGreaterThan(0);
+            assertThat(q.get("guide").size()).isGreaterThan(0);
         }
         for (ExpQuestionSet s : defaultSets()) {
             if (s.isCurrent()) {
@@ -381,6 +385,10 @@ class ExpGenerationTest extends ApiTestSupport {
                 int linked = 0;
                 for (ExpQuestion q : questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(s.getId()))) {
                     linked += q.getCheckPointId() != null ? 1 : 0;
+                    if (q.getCheckPointId() != null) {
+                        assertThat(q.getFirstQuestionScore()).isNotNull();
+                        assertThat(q.getEvaluationGuide()).contains("\n");
+                    }
                     if (q.getParentQuestionId() != null) {
                         assertThat(q.getCheckPointId()).as("꼬리 질문은 확인할 점과 잇지 않는다").isNull();
                     }

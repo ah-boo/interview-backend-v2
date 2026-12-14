@@ -11,7 +11,7 @@ ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- CHECK 제약 227개
+-- CHECK 제약 228개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_3 CHECK (sort_order >= 1);
@@ -209,6 +209,7 @@ ALTER TABLE experienced_question ADD CONSTRAINT exp_question_check_3 CHECK (is_f
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_check_4 CHECK (sequence_number >= 1);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_check_5 CHECK (parent_question_id IS NULL OR parent_question_id <> question_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_check_6 CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N'));
+ALTER TABLE experienced_question ADD CONSTRAINT exp_question_check_7 CHECK (first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100));
 ALTER TABLE experienced_interview_session ADD CONSTRAINT exp_interview_session_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE experienced_interview_session ADD CONSTRAINT exp_interview_session_check_2 CHECK (REGEXP_LIKE(interview_session_id, '^ERM[0-9]{16}$'));
 ALTER TABLE experienced_interview_session ADD CONSTRAINT exp_interview_session_check_3 CHECK (session_status IN ('CREATED', 'LIVE', 'ENDED'));

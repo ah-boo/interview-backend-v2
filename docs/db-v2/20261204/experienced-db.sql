@@ -3,7 +3,7 @@
 -- 시퀀스는 sequences.sql 이, 에이전트 표는 agent-db.sql 이 먼저 만든다(면접 일정이 agent 를 가리킨다).
 -- 2026-12-15 손으로 더함(사용자 결정: 경력도 신입과 같은 구조. 만드는 순서: 공통 사전 리포트 → 면접 종류별 요약 + 확인할 점 → 질문):
 --   면접 종류별 리포트 experienced_interview_kind_report, 그 칸 experienced_check_point, 사전 리포트 · 질문 묶음의 prompt_version,
---   질문 묶음의 kind_report_id, 질문의 check_point_id.
+--   질문 묶음의 kind_report_id, 질문의 check_point_id. 질문의 first_question_score · expected_answer_types · evaluation_guide(E2).
 
 -- 경력 불러오기 기록
 CREATE TABLE experienced_applicant_import (
@@ -745,6 +745,9 @@ CREATE TABLE experienced_question (
   sequence_number         NUMBER(3) NOT NULL,
   question_text           VARCHAR2(1000 CHAR) NOT NULL,
   referenced_information  VARCHAR2(500 CHAR),
+  first_question_score    NUMBER(3),
+  expected_answer_types   VARCHAR2(400 CHAR),
+  evaluation_guide        VARCHAR2(400 CHAR),
   is_fallback             VARCHAR2(1 CHAR) NOT NULL,
   is_deleted              VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   created_by              VARCHAR2(30 CHAR) NOT NULL,
@@ -757,7 +760,8 @@ CREATE TABLE experienced_question (
   CONSTRAINT exp_question_check_3 CHECK (is_fallback IN ('Y', 'N')),
   CONSTRAINT exp_question_check_4 CHECK (sequence_number >= 1),
   CONSTRAINT exp_question_check_5 CHECK (parent_question_id IS NULL OR parent_question_id <> question_id),
-  CONSTRAINT exp_question_check_6 CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N'))
+  CONSTRAINT exp_question_check_6 CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N')),
+  CONSTRAINT exp_question_check_7 CHECK (first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100))
 );
 COMMENT ON TABLE experienced_question IS '경력 면접 질문';
 COMMENT ON COLUMN experienced_question.question_id IS '질문 ID. EQI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQI2026120500000001. 시퀀스 question_sequence';
@@ -771,6 +775,9 @@ COMMENT ON COLUMN experienced_question.check_point_id IS '바탕 확인할 점 �
 COMMENT ON COLUMN experienced_question.sequence_number IS '순서. 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터';
 COMMENT ON COLUMN experienced_question.question_text IS '질문 글';
 COMMENT ON COLUMN experienced_question.referenced_information IS '참고한 지원자 정보(예: 근무경력, 첨부파일 이력서)';
+COMMENT ON COLUMN experienced_question.first_question_score IS '첫 질문 지수 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다)';
+COMMENT ON COLUMN experienced_question.expected_answer_types IS '예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15)';
+COMMENT ON COLUMN experienced_question.evaluation_guide IS '평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15)';
 COMMENT ON COLUMN experienced_question.is_fallback IS '대체 질문인가';
 COMMENT ON COLUMN experienced_question.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON COLUMN experienced_question.created_by IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';

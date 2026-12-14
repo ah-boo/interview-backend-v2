@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.agentconfig.AgentConfigService;
 import com.interview.common.Chunks;
+import com.interview.common.TextLines;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.agentconfig.InterviewType;
@@ -610,37 +611,14 @@ class NewGradQuestions {
 
     /** 줄바꿈으로 이은 글을 줄마다 배열에 넣는다(빈 줄은 뺀다). */
     private static void putLines(ArrayNode out, String joined) {
-        if (joined == null) {
-            return;
-        }
-        for (String line : joined.split("\n")) {
-            if (!line.trim().isEmpty()) {
-                out.add(line.trim());
-            }
+        for (String line : TextLines.split(joined)) {
+            out.add(line);
         }
     }
 
-    /**
-     * 글 목록을 줄바꿈으로 잇는다(예상 답변 유형 · 평가 가이드. 2026-12-15). 빈 줄은 빼고, 한 줄 안의 줄바꿈은 빈칸으로 바꾼다.
-     * max 자를 넘으면 들어가는 줄까지만 둔다. 남는 줄이 없으면 null.
-     */
+    /** 글 목록을 줄바꿈으로 잇는다(예상 답변 유형 · 평가 가이드. 2026-12-15). 규칙은 {@link TextLines#join}. */
     static String joinLines(List<String> lines, int max) {
-        StringBuilder out = new StringBuilder();
-        for (String line : lines == null ? Collections.<String>emptyList() : lines) {
-            String t = line == null ? "" : line.replaceAll("\\s+", " ").trim();
-            if (t.isEmpty()) {
-                continue;
-            }
-            int add = (out.length() == 0 ? 0 : 1) + t.length();
-            if (out.length() + add > max) {
-                break;
-            }
-            if (out.length() > 0) {
-                out.append('\n');
-            }
-            out.append(t);
-        }
-        return out.length() == 0 ? null : out.toString();
+        return TextLines.join(lines, max);
     }
 
     /** 확인할 점 { title, detail }. 없으면(칸이 없거나 확인할 점을 만들지 못했으면) null 노드. */

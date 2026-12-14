@@ -153,7 +153,7 @@ class ExpImporter {
                     own.put(kind, details.get(kind).get(id));
                 }
                 String type = ExpTypes.decide(own.get(ExpKinds.EDUCATION), own.get(ExpKinds.WORK));
-                store.add(importId, row, type, own, who, now);
+                store.add(row, type, own, who, now);
                 result.setResultCode(ExpImportResult.NEW);
                 result.setApplicantType(type);
                 added.add(id);

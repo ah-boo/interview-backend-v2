@@ -21,10 +21,10 @@ import lombok.Setter;
  * 경력 기본사항. 새 DB 구상의 표 `experienced_applicant`(`docs/db-v2/20261204/experienced-db.md` 3.1절. 2026-12-05).
  * 지원자당 한 줄이고 키는 채용 시스템의 지원자ID다. 처음 받은 뒤에는 다시 받지 않는다(새 지원자만 받는다. 2절 2번).
  * 성별 · 국적 · 병역(블라인드)과 경력유형(유형은 서버가 정한다)은 칸이 없다.
+ * 받은 불러오기 칸(import_id)은 2026-12-15 에 없앴다(12/14 설계 7번 2절 2번. 어느 불러오기에서 받았는지는 불러오기 결과의 NEW 줄에 있다).
  */
 @Entity
-@Table(name = "experienced_applicant", indexes = { @Index(name = "exp_applicant_applicant_type_index", columnList = "applicant_type"),
-        @Index(name = "exp_applicant_import_id_index", columnList = "import_id") })
+@Table(name = "experienced_applicant", indexes = { @Index(name = "exp_applicant_applicant_type_index", columnList = "applicant_type") })
 @Getter
 @Setter
 @NoArgsConstructor
@@ -62,10 +62,6 @@ public class ExpApplicant extends AuditedRow implements Persistable<String> {
     /** 유형 코드(코드 그룹 APPLICANT_TYPE 의 경력 넷). 불러올 때 서버가 학력 · 근무경력으로 정한다({@link ExpTypes}). 맞는 유형이 없으면 비어 있다 */
     @Column(name = "applicant_type", length = 30)
     private String applicantType;
-
-    /** 이 지원자를 받은 불러오기 → experienced_applicant_import.import_id */
-    @Column(name = "import_id", nullable = false, length = 20)
-    private String importId;
 
     /** 아직 DB 에 없는 줄인가(불러오기가 만든 줄). DB 에서 읽은 줄은 false. */
     @Transient

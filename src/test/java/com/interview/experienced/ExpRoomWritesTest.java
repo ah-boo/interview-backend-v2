@@ -65,12 +65,15 @@ class ExpRoomWritesTest extends ApiTestSupport {
         assertThat(sessionRepository.findAll().stream().filter(s -> key.equals(s.getInterviewId()) && !s.isDeleted()).count()).isEqualTo(1);
 
         // Agent 가 같은 추천(clientId)을 다시 보내면 새로 저장하지 않는다(같은 묶음 안에서도)
-        String once = "{\"basedOnSeq\":0,\"items\":[{\"clientId\":\"w-1\",\"text\":\"맡은 역할은 무엇이었나요?\",\"origin\":\"ANSWER\"},"
+        String once = "{\"basedOnSeq\":0,\"model\":\"fake-fast\",\"items\":[{\"clientId\":\"w-1\",\"text\":\"맡은 역할은 무엇이었나요?\",\"origin\":\"ANSWER\"},"
                 + "{\"clientId\":\"w-1\",\"text\":\"맡은 역할은 무엇이었나요?\",\"origin\":\"ANSWER\"}]}";
         assertThat(internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups", once).expect(200).json.get("saved").asInt()).isEqualTo(1);
         assertThat(internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups", once).expect(200).json.get("saved").asInt()).isZero();
         assertThat(recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId)).hasSize(1);
         final String recId = recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId).get(0).getId();
+        // 추천에 모델 이름(Agent 가 보낸 model)과 지시문 판을 남긴다(12/14 설계 공통 규칙 B4. 2026-12-15)
+        assertThat(recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId).get(0).getAiModelName()).isEqualTo("fake-fast");
+        assertThat(recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId).get(0).getPromptVersion()).isEqualTo(ExpRoomCallbacks.PROMPT_FOLLOW_UP);
 
         // 같은 채택이 겹쳐 들어와도 500 이 나지 않는다
         for (Result r : together(6, new Call() {

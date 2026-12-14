@@ -63,6 +63,10 @@ public class ExpInterviewReport extends AuditedRow implements Persistable<String
     @Column(name = "ai_model_name", length = 100)
     private String aiModelName;
 
+    /** 만들 때 쓴 지시문 판(서버 글자 {@link ExpReportWork#PROMPT_REPORT}. 12/14 설계 공통 규칙 B4, 2026-12-15) */
+    @Column(name = "prompt_version", length = 30)
+    private String promptVersion;
+
     @Column(name = "attempt_count", nullable = false, columnDefinition = "number(3)")
     private Integer attemptCount = Integer.valueOf(0);
 

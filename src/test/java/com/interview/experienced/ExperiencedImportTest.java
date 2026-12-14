@@ -40,6 +40,13 @@ class ExperiencedImportTest extends ApiTestSupport {
     void onlyNewApplicantsAreStoredAndEveryReceivedApplicantGetsAResult() throws Exception {
         String admin = login("E1001");
         api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        // 받은 불러오기는 지원자 줄에 남기지 않고(2026-12-15 import_id 없앰) 불러오기 결과의 NEW 줄로 찾는다
+        Map<String, ExpImportResult> newRows = new HashMap<String, ExpImportResult>();
+        for (ExpImportResult r : resultRepository.findAll()) {
+            if ("NEW".equals(r.getResultCode()) && !r.isDeleted()) {
+                assertThat(newRows.put(r.getApplicantNumber(), r)).isNull(); // 지원자마다 NEW 는 한 줄
+            }
+        }
         // 한 번 불러온 뒤에는 모두 우리 쪽에 있다. 지원자 정보는 칸마다 저장된다
         List<ExpApplicant> stored = applicantRepository.findByDeletedFalseOrderByApplicantNumberAsc();
         assertThat(stored).hasSize(24);
@@ -53,7 +60,7 @@ class ExperiencedImportTest extends ApiTestSupport {
             // 유형은 서버가 학력 · 근무경력으로 정한다(견본은 넷 가운데 하나가 나오게 지어냈다)
             assertThat(a.getApplicantType()).isIn("PHD", "CAREER", "CAREER_PHD", "CAREER_MASTER");
             // 받은 불러오기의 결과에 새로 받음으로 남아 있다
-            ExpImportResult received = resultRepository.findById(new ExpImportResultKey(a.getImportId(), a.getApplicantNumber())).orElse(null);
+            ExpImportResult received = newRows.get(a.getApplicantNumber());
             assertThat(received).isNotNull();
             assertThat(received.getResultCode()).isEqualTo("NEW");
             assertThat(received.getApplicantType()).isEqualTo(a.getApplicantType());
@@ -71,7 +78,6 @@ class ExperiencedImportTest extends ApiTestSupport {
 
         // 다시 불러온다: 이미 있는 지원자는 건너뛰고 정보를 다시 넣지 않는다
         java.time.LocalDateTime createdAt = next.getCreatedAt();
-        String firstImport = next.getImportId();
         JsonNode again = api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200).json;
         JsonNode last = again.get("lastSync");
         assertThat(last.get("applicants").asInt()).isEqualTo(24);
@@ -95,7 +101,7 @@ class ExperiencedImportTest extends ApiTestSupport {
         }
         ExpApplicant same = applicantRepository.findById("EX-2026-0005").get();
         assertThat(same.getCreatedAt()).isEqualTo(createdAt);
-        assertThat(same.getImportId()).isEqualTo(firstImport);
+        assertThat(resultRepository.findById(new ExpImportResultKey(newRows.get("EX-2026-0005").getImportId(), "EX-2026-0005")).get().getResultCode()).isEqualTo("NEW");
         assertThat(applicantRepository.count()).isEqualTo(24);
 
         // 불러오기 기록: 성공으로 끝났고 수가 채워져 있다. 등록아이디는 누른 관리자의 사번

@@ -45,6 +45,8 @@ public class ExpReportWork {
 
     private static final Logger log = LoggerFactory.getLogger(ExpReportWork.class);
     private static final String SYSTEM = AuditedRow.SYSTEM;
+    /** AI 리포트의 지시문 판. Agent 의 리포트 지시문을 바꾸면 올린다(2026-12-15) */
+    static final String PROMPT_REPORT = "interview-report-v1";
 
     private final ExpInterviewReportRepository reportRepository;
     private final ExpInterviewSessionRepository sessionRepository;
@@ -226,6 +228,7 @@ public class ExpReportWork {
                 r.setReportStatus(ExpInterviewReport.SUCCEEDED);
                 r.setContent(response.getContent() == null ? Json.object() : response.getContent());
                 r.setAiModelName(cut(response.getModel(), 100));
+                r.setPromptVersion(PROMPT_REPORT);
                 r.setGeneratedAt(now);
                 r.setFailureReason(null);
                 r.setNextAttemptAt(null);

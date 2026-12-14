@@ -49,6 +49,8 @@ import lombok.Setter;
 public class ExpRoomCallbacks {
 
     private static final Logger log = LoggerFactory.getLogger(ExpRoomCallbacks.class);
+    /** 실시간 꼬리 질문 추천의 지시문 판. Agent 의 꼬리 질문 지시문을 바꾸면 올린다(2026-12-15) */
+    static final String PROMPT_FOLLOW_UP = "follow-up-v1";
     private static final String SYSTEM = AuditedRow.SYSTEM;
 
     private final ExpRoomAccess access;
@@ -249,7 +251,7 @@ public class ExpRoomCallbacks {
 
     /** 꼬리 질문 추천 저장. 준비된 질문을 추천한 것(PREPARED)은 메인 면접위원 목록의 예상 꼬리 질문을 가리킨다. */
     @Transactional
-    public int saveFollowUps(String roomId, Integer basedOnSeq, List<FollowUpInput> items) {
+    public int saveFollowUps(String roomId, Integer basedOnSeq, List<FollowUpInput> items, String model) {
         ExpInterviewSession room = access.requireRoom(roomId);
         ExpRoomAccess.Interview iv = interviewOf(room);
         access.lock(iv.key()); // 같은 추천을 겹쳐 받아도 한 줄
@@ -297,6 +299,8 @@ public class ExpRoomCallbacks {
             r.setRecommendationText(cut(in.getText(), 1000));
             r.setRationale(in.getRationale() == null ? null : cut(in.getRationale(), 500));
             r.setAgentRecommendationKey(clientKey);
+            r.setAiModelName(model == null || model.trim().isEmpty() ? null : cut(model.trim(), 100));
+            r.setPromptVersion(PROMPT_FOLLOW_UP);
             r.stamp(SYSTEM, now);
             recommendationRepository.saveAndFlush(r); // 같은 묶음 안의 같은 키도 위의 확인에 걸리게
             saved++;
@@ -435,6 +439,8 @@ public class ExpRoomCallbacks {
     @Setter
     public static class FollowUpsRequest {
         private Integer basedOnSeq;
+        /** 추천을 만든 AI 모델 이름(선택. 2026-12-15) */
+        private String model;
         @NotEmpty
         @Valid
         private List<FollowUpInput> items;

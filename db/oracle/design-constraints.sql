@@ -274,7 +274,7 @@ CREATE INDEX exp_follow_up_adoption_employee_number_index ON experienced_follow_
 CREATE INDEX exp_question_asked_mark_employee_number_index ON experienced_question_asked_mark (employee_number);
 CREATE INDEX exp_mail_delivery_employee_number_index ON experienced_mail_delivery (employee_number);
 
--- 외래 키 77개
+-- 외래 키 76개
 ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_permission_code_foreign_key FOREIGN KEY (permission_code) REFERENCES permission(permission_code);
 ALTER TABLE question_bank ADD CONSTRAINT question_bank_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
 ALTER TABLE common_code ADD CONSTRAINT common_code_group_code_foreign_key FOREIGN KEY (group_code) REFERENCES common_code_group(group_code);
@@ -315,7 +315,6 @@ ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_default_question_
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_point_id_foreign_key FOREIGN KEY (check_point_id) REFERENCES new_grad_check_point(check_point_id);
 ALTER TABLE new_grad_question_asked_mark ADD CONSTRAINT new_grad_question_asked_mark_question_id_foreign_key FOREIGN KEY (question_id) REFERENCES new_grad_question(question_id);
-ALTER TABLE experienced_applicant ADD CONSTRAINT exp_applicant_import_id_foreign_key FOREIGN KEY (import_id) REFERENCES experienced_applicant_import(import_id);
 ALTER TABLE experienced_applicant_import_result ADD CONSTRAINT exp_applicant_import_result_import_id_foreign_key FOREIGN KEY (import_id) REFERENCES experienced_applicant_import(import_id);
 ALTER TABLE experienced_interview_schedule ADD CONSTRAINT exp_interview_schedule_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
 ALTER TABLE experienced_interview_schedule_interviewer ADD CONSTRAINT exp_interview_schedule_interviewer_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);

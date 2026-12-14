@@ -169,11 +169,10 @@ class ExpStore {
      * 새 지원자 한 명의 일곱 표 줄을 넣는다. details: 종류({@link ExpKinds#DETAILS}) → 그 지원자의 줄(받은 순서대로).
      * 순번은 줄의 seq 를 쓰고, 없거나 그 지원자 안에서 겹치면 서버가 매긴다. 지원동기는 받은 순서대로 1부터 매긴다.
      */
-    void add(String importId, ObjectNode applicant, String type, Map<String, List<ObjectNode>> details, String who, LocalDateTime now) {
+    void add(ObjectNode applicant, String type, Map<String, List<ObjectNode>> details, String who, LocalDateTime now) {
         ExpApplicant a = ExpRows.applicant(applicant);
         String id = a.getApplicantNumber();
         a.setApplicantType(type);
-        a.setImportId(importId);
         a.setFresh(true);
         a.stamp(who, now);
         applicantRepository.save(a);

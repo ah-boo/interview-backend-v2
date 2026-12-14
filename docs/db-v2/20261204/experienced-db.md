@@ -62,7 +62,6 @@ erDiagram
     experienced_applicant ||..o{ experienced_applicant_attachment : "지원자ID"
     experienced_applicant ||..o{ experienced_interview_schedule : "지원자ID"
     experienced_interview_schedule ||--o{ experienced_interview_schedule_interviewer : "interview_id"
-    experienced_applicant_import ||--o{ experienced_applicant : "import_id"
     experienced_applicant_import ||--o{ experienced_applicant_import_result : "import_id"
     agent |o--o{ experienced_interview_schedule : "agent_id"
 
@@ -73,7 +72,6 @@ erDiagram
         VARCHAR2 apply_department_name
         VARCHAR2 recruiter_code "사번"
         VARCHAR2 applicant_type "코드 APPLICANT_TYPE 서버 판정"
-        VARCHAR2 import_id FK "받은 불러오기"
     }
     experienced_applicant_attachment {
         VARCHAR2 attachment_id PK "EXA + 날짜 + 순번"
@@ -233,7 +231,6 @@ erDiagram
 | `recruiter_code` | VARCHAR2(30 CHAR) | Y |  | 채용담당자 사번. 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 `-`. 2026-12-05 사용자) | 채용담당자 |
 | `data_base_at` | TIMESTAMP | Y |  | 데이터기준일 | 데이터기준일 |
 | `applicant_type` | VARCHAR2(30 CHAR) | Y |  | 유형 코드. 코드 그룹 `APPLICANT_TYPE` 의 경력 넷(`PHD` · `CAREER` · `CAREER_PHD` · `CAREER_MASTER`). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL | - |
-| `import_id` | VARCHAR2(20 CHAR) | N |  | 이 지원자를 받은 불러오기 → `experienced_applicant_import.import_id` | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
 | `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
@@ -243,10 +240,10 @@ erDiagram
 - 제약:
   - 기본 키 (`applicant_number`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
-- 외래 키: `import_id` → `experienced_applicant_import.import_id`.
+- 받은 불러오기 칸(`import_id`)은 2026-12-15 에 없앴다(12/14 설계 7번 2절 2번): 어느 불러오기에서 받았는지는 불러오기 결과의 `NEW` 줄에 있다.
 - 뺀 원본 항목: 성별 · 국적 · 병역구분 · 병역기간(블라인드. `../20261201/db-rules.md` 8절 9번 그대로), 경력유형(유형은 서버가 학력 · 근무경력으로 정하므로 받지 않는다 **(권장)**).
 - 유형 칸에는 `CHECK` 를 두지 않는다(코드 그룹으로만 관리. 2026-12-05 사용자 "코드로 관리하자").
-- 찾기용 인덱스 `applicant_type`: 유형별 지원자 목록 · 질문 만들기. `import_id`: 외래 키 칸.
+- 찾기용 인덱스 `applicant_type`: 유형별 지원자 목록 · 질문 만들기.
 - 받은 때 · 받게 한 사람은 등록일 · 등록아이디에 있다.
 
 ### 3.2 `experienced_applicant_education` — 경력 학력
@@ -890,6 +887,8 @@ erDiagram
 | `recommendation_text` | VARCHAR2(1000 CHAR) | N |  | 추천한 질문 글 | - |
 | `rationale` | VARCHAR2(500 CHAR) | Y |  | 추천한 까닭 | - |
 | `agent_recommendation_key` | VARCHAR2(50 CHAR) | Y |  | Agent가 실시간 이벤트에 붙인 추천 번호(예 `f-3-1-0`). 채택할 때 이 번호로 줄을 찾는다 | - |
+| `ai_model_name` | VARCHAR2(100 CHAR) | Y |  | 추천을 만든 AI 모델 이름(Agent 가 저장 요청에 보낸 `model`. 12/14 설계 공통 규칙 B4, 2026-12-15) | - |
+| `prompt_version` | VARCHAR2(30 CHAR) | Y |  | 추천을 만든 지시문 판(서버 글자 `follow-up-v1`. 2026-12-15) | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
 | `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
@@ -1014,6 +1013,7 @@ erDiagram
 | `content` | CLOB | Y |  | 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용). 만들기 전이면 NULL | - |
 | `referenced_question_count` | NUMBER(5) | Y |  | 참고한 질문 수 | - |
 | `ai_model_name` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 | - |
+| `prompt_version` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 `interview-report-v1`. 12/14 설계 공통 규칙 B4, 2026-12-15) | - |
 | `attempt_count` | NUMBER(3) | N |  | 시도한 횟수. 처음 0 | - |
 | `last_attempted_at` | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(`PENDING`)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번) | - |
 | `next_attempt_at` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |

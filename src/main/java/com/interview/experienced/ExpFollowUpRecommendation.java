@@ -73,4 +73,12 @@ public class ExpFollowUpRecommendation extends AuditedRow {
     /** Agent 가 실시간 이벤트에 붙인 추천 번호 */
     @Column(name = "agent_recommendation_key", length = 50)
     private String agentRecommendationKey;
+
+    /** 추천을 만든 AI 모델 이름(Agent 가 저장 요청에 보낸 model. 보내지 않으면 비어 있다. 12/14 설계 공통 규칙 B4, 2026-12-15) */
+    @Column(name = "ai_model_name", length = 100)
+    private String aiModelName;
+
+    /** 추천을 만든 지시문 판(서버 글자 {@link ExpRoomCallbacks#PROMPT_FOLLOW_UP}. 2026-12-15) */
+    @Column(name = "prompt_version", length = 30)
+    private String promptVersion;
 }

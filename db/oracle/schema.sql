@@ -67,7 +67,6 @@ create sequence question_sequence start with 1 increment by  1;
         apply_department_code varchar2(20 char),
         apply_department_name varchar2(100 char),
         data_base_at timestamp,
-        import_id varchar2(20 char) not null,
         name varchar2(50 char) not null,
         recruiter_code varchar2(30 char),
         sourcing_channel varchar2(50 char),
@@ -276,9 +275,11 @@ create sequence question_sequence start with 1 increment by  1;
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         agent_recommendation_key varchar2(50 char),
+        ai_model_name varchar2(100 char),
         interview_session_id varchar2(20 char) not null,
         origin_kind varchar2(20 char) not null,
         prepared_question_id varchar2(20 char),
+        prompt_version varchar2(30 char),
         question_id varchar2(20 char),
         rationale varchar2(500 char),
         recommendation_text varchar2(1000 char) not null,
@@ -338,6 +339,7 @@ create sequence question_sequence start with 1 increment by  1;
         generated_at timestamp,
         last_attempted_at timestamp,
         next_attempt_at timestamp,
+        prompt_version varchar2(30 char),
         referenced_question_count number(5),
         report_status varchar2(20 char) not null,
         skip_reason varchar2(30 char),
@@ -1129,7 +1131,6 @@ create sequence question_sequence start with 1 increment by  1;
     );
 create index agent_applicant_type_index on agent (applicant_type);
 create index exp_applicant_applicant_type_index on experienced_applicant (applicant_type);
-create index exp_applicant_import_id_index on experienced_applicant (import_id);
 create index exp_applicant_attachment_applicant_number_index on experienced_applicant_attachment (applicant_number, sequence_number);
 create index exp_applicant_import_created_at_index on experienced_applicant_import (created_at);
 create index exp_applicant_import_result_applicant_number_index on experienced_applicant_import_result (applicant_number);

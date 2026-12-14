@@ -39,7 +39,7 @@ public class ExpInternalRoomController {
 
     @PostMapping("/follow-ups")
     public Map<String, Object> followUps(@PathVariable String roomId, @Valid @RequestBody ExpRoomCallbacks.FollowUpsRequest request) {
-        return saved(callbacks.saveFollowUps(roomId, request.getBasedOnSeq(), request.getItems()));
+        return saved(callbacks.saveFollowUps(roomId, request.getBasedOnSeq(), request.getItems(), request.getModel()));
     }
 
     /** 사후 STT 보정 전사 전체. 응답의 jobId 는 다시 만드는 AI 리포트의 면접 키(EIV…)다. */

@@ -7,6 +7,7 @@
 --   페르소나 묶음(E3): 질문 묶음 creator_kind PERSONA · default_question_set_id(check_3 · check_4 바꿈, check_14, current_unique 에 페르소나), 질문 default_question_id · check_8.
 --   면접위원 묶음 없앰(E4-2): 질문 묶음 interviewer_employee_number · check_4 지움, check_3 은 DEFAULT · PERSONA, current_unique 에서 사번 뺌.
 --   만든 쪽 칸 없앰(E4-3): 질문 묶음 creator_kind · check_3 지움. 기본 · 페르소나 묶음은 default_question_set_id 로 가른다(check_14 · current_unique 바꿈).
+--   12/14 설계 맞추기(P036): 기본사항 import_id · 그 외래 키 · 인덱스 지움, 꼬리 질문 추천에 ai_model_name · prompt_version, AI 리포트에 prompt_version.
 
 -- 경력 불러오기 기록
 CREATE TABLE experienced_applicant_import (
@@ -63,7 +64,6 @@ CREATE TABLE experienced_applicant (
   recruiter_code        VARCHAR2(30 CHAR),
   data_base_at          TIMESTAMP,
   applicant_type        VARCHAR2(30 CHAR),
-  import_id             VARCHAR2(20 CHAR) NOT NULL,
   is_deleted            VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   created_by            VARCHAR2(30 CHAR) NOT NULL,
   created_at            TIMESTAMP NOT NULL,
@@ -81,15 +81,12 @@ COMMENT ON COLUMN experienced_applicant.apply_department_name IS '지원부서�
 COMMENT ON COLUMN experienced_applicant.recruiter_code IS '채용담당자 사번. 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 -. 2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_applicant.data_base_at IS '데이터기준일';
 COMMENT ON COLUMN experienced_applicant.applicant_type IS '유형 코드. 코드 그룹 APPLICANT_TYPE 의 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL';
-COMMENT ON COLUMN experienced_applicant.import_id IS '이 지원자를 받은 불러오기 → experienced_applicant_import.import_id';
 COMMENT ON COLUMN experienced_applicant.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON COLUMN experienced_applicant.created_by IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
 COMMENT ON COLUMN experienced_applicant.created_at IS '등록일. 넣은 때';
 COMMENT ON COLUMN experienced_applicant.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN experienced_applicant.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-ALTER TABLE experienced_applicant ADD CONSTRAINT exp_applicant_import_id_foreign_key FOREIGN KEY (import_id) REFERENCES experienced_applicant_import(import_id);
 CREATE INDEX exp_applicant_applicant_type_index ON experienced_applicant (applicant_type);
-CREATE INDEX exp_applicant_import_id_index ON experienced_applicant (import_id);
 
 -- 경력 학력
 CREATE TABLE experienced_applicant_education (
@@ -905,6 +902,8 @@ CREATE TABLE experienced_follow_up_recommendation (
   recommendation_text      VARCHAR2(1000 CHAR) NOT NULL,
   rationale                VARCHAR2(500 CHAR),
   agent_recommendation_key VARCHAR2(50 CHAR),
+  ai_model_name            VARCHAR2(100 CHAR),
+  prompt_version           VARCHAR2(30 CHAR),
   is_deleted               VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   created_by               VARCHAR2(30 CHAR) NOT NULL,
   created_at               TIMESTAMP NOT NULL,
@@ -926,6 +925,8 @@ COMMENT ON COLUMN experienced_follow_up_recommendation.prepared_question_id IS '
 COMMENT ON COLUMN experienced_follow_up_recommendation.recommendation_text IS '추천한 질문 글';
 COMMENT ON COLUMN experienced_follow_up_recommendation.rationale IS '추천한 까닭';
 COMMENT ON COLUMN experienced_follow_up_recommendation.agent_recommendation_key IS 'Agent가 실시간 이벤트에 붙인 추천 번호(예 f-3-1-0). 채택할 때 이 번호로 줄을 찾는다';
+COMMENT ON COLUMN experienced_follow_up_recommendation.ai_model_name IS '추천을 만든 AI 모델 이름(Agent 가 저장 요청에 보낸 model. 12/14 설계 공통 규칙 B4, 2026-12-15)';
+COMMENT ON COLUMN experienced_follow_up_recommendation.prompt_version IS '추천을 만든 지시문 판(서버 글자 follow-up-v1. 2026-12-15)';
 COMMENT ON COLUMN experienced_follow_up_recommendation.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON COLUMN experienced_follow_up_recommendation.created_by IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
 COMMENT ON COLUMN experienced_follow_up_recommendation.created_at IS '등록일. 넣은 때';
@@ -1068,6 +1069,7 @@ CREATE TABLE experienced_interview_report (
   content                   CLOB,
   referenced_question_count NUMBER(5),
   ai_model_name             VARCHAR2(100 CHAR),
+  prompt_version            VARCHAR2(30 CHAR),
   attempt_count             NUMBER(3) NOT NULL,
   last_attempted_at         TIMESTAMP,
   next_attempt_at           TIMESTAMP,
@@ -1092,6 +1094,7 @@ COMMENT ON COLUMN experienced_interview_report.report_status IS '상태 PENDING(
 COMMENT ON COLUMN experienced_interview_report.content IS '리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용). 만들기 전이면 NULL';
 COMMENT ON COLUMN experienced_interview_report.referenced_question_count IS '참고한 질문 수';
 COMMENT ON COLUMN experienced_interview_report.ai_model_name IS '만들 때 쓴 AI 모델 이름';
+COMMENT ON COLUMN experienced_interview_report.prompt_version IS '만들 때 쓴 지시문 판(서버 글자 interview-report-v1. 12/14 설계 공통 규칙 B4, 2026-12-15)';
 COMMENT ON COLUMN experienced_interview_report.attempt_count IS '시도한 횟수. 처음 0';
 COMMENT ON COLUMN experienced_interview_report.last_attempted_at IS '마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번)';
 COMMENT ON COLUMN experienced_interview_report.next_attempt_at IS '다음에 다시 시도할 때. RETRY 일 때만';

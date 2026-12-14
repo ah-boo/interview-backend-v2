@@ -423,7 +423,6 @@ erDiagram
 
 ```mermaid
 erDiagram
-    experienced_applicant_import ||--o{ experienced_applicant : "import_id"
     experienced_applicant_import ||--o{ experienced_applicant_import_result : "import_id"
     experienced_applicant ||..o{ experienced_applicant_education : "applicant_number"
     experienced_applicant ||..o{ experienced_applicant_work_career : "applicant_number"
@@ -456,7 +455,6 @@ erDiagram
         string apply_department_name
         string recruiter_code
         string applicant_type
-        string import_id FK
     }
     experienced_applicant_education {
         string applicant_number PK

@@ -11,7 +11,7 @@ ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- CHECK 제약 217개
+-- CHECK 제약 218개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_3 CHECK (sort_order >= 1);
@@ -38,7 +38,6 @@ ALTER TABLE agent ADD CONSTRAINT agent_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE agent ADD CONSTRAINT agent_check_2 CHECK (REGEXP_LIKE(agent_id, '^AGT[0-9]{16}$'));
 ALTER TABLE agent ADD CONSTRAINT agent_check_3 CHECK (track IN ('NEW_GRAD', 'EXPERIENCED'));
 ALTER TABLE agent ADD CONSTRAINT agent_check_4 CHECK (REGEXP_LIKE(interview_kind_code, '^[A-Z0-9_-]{1,30}$'));
-ALTER TABLE agent ADD CONSTRAINT agent_check_5 CHECK (sort_order >= 1);
 ALTER TABLE agent ADD CONSTRAINT agent_check_6 CHECK (is_ai_enabled IN ('Y', 'N'));
 ALTER TABLE agent ADD CONSTRAINT agent_check_7 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE agent ADD CONSTRAINT agent_check_8 CHECK (has_been_enabled IN ('Y', 'N'));
@@ -51,8 +50,10 @@ ALTER TABLE question_type ADD CONSTRAINT question_type_check_2 CHECK (REGEXP_LIK
 ALTER TABLE question_type ADD CONSTRAINT question_type_check_3 CHECK (target_kind IN ('RULE', 'ALL'));
 ALTER TABLE question_type ADD CONSTRAINT question_type_check_4 CHECK (unsure_action IN ('SKIP', 'ASK'));
 ALTER TABLE question_type ADD CONSTRAINT question_type_check_5 CHECK ((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL AND tested_target_rule IS NULL));
-ALTER TABLE question_type ADD CONSTRAINT question_type_check_6 CHECK (priority_order >= 1);
+ALTER TABLE question_type ADD CONSTRAINT question_type_check_6 CHECK (sort_order >= 1);
 ALTER TABLE question_type ADD CONSTRAINT question_type_check_7 CHECK (is_enabled IN ('Y', 'N'));
+ALTER TABLE question_type ADD CONSTRAINT question_type_check_8 CHECK (priority_rank >= 1);
+ALTER TABLE question_type ADD CONSTRAINT question_type_check_9 CHECK (is_fill_only IN ('Y', 'N'));
 ALTER TABLE follow_up_setting ADD CONSTRAINT follow_up_setting_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE follow_up_setting ADD CONSTRAINT follow_up_setting_check_2 CHECK (recommendation_count BETWEEN 1 AND 3);
 ALTER TABLE follow_up_setting ADD CONSTRAINT follow_up_setting_check_3 CHECK (use_persona_tone IN ('Y', 'N'));

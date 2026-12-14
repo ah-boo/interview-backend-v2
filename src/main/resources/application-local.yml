@@ -33,6 +33,8 @@ app:
   seed:
     # 가짜 데이터(사용자 6명, 질문 은행)를 빈 DB 에 넣는다.
     enabled: true
+    # 질문 유형 견본(참고 목업 v9. resources/seed/question-types.json)을 질문 유형 표가 비어 있을 때 넣는다
+    question-types: true
   new-grad:
     seed:
       # 관리자 > 신입 화면이 바로 보이도록 지어낸 견본(지원자 30명, 면접 일정)을 넣는다. 올린 파일이 있으면 넣지 않는다

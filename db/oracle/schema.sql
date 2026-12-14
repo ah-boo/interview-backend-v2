@@ -20,7 +20,6 @@ create sequence question_sequence start with 1 increment by  1;
         has_been_enabled varchar2(1 char) not null,
         is_ai_enabled varchar2(1 char) not null,
         interview_kind_name varchar2(100 char) not null,
-        sort_order number(10,0) not null,
         track varchar2(20 char) not null,
         primary key (agent_id)
     );
@@ -1019,12 +1018,8 @@ create sequence question_sequence start with 1 increment by  1;
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         banned_question varchar2(1000 char),
-        banned_question_updated_at timestamp not null,
-        banned_question_updated_by varchar2(30 char) not null,
         expected_follow_up_count number(1) not null,
         max_question_count number(2) not null,
-        question_setting_updated_at timestamp not null,
-        question_setting_updated_by varchar2(30 char) not null,
         primary key (agent_id)
     );
 
@@ -1042,9 +1037,13 @@ create sequence question_sequence start with 1 increment by  1;
         is_enabled varchar2(1 char) not null,
         question_examples varchar2(1000 char),
         fallback_question varchar2(500 char),
+        is_fill_only varchar2(1 char) not null,
+        group_name varchar2(50 char),
         question_type_name varchar2(100 char) not null,
-        priority_order number(10,0) not null,
+        purpose varchar2(200 char),
+        priority_rank number(10,0) not null,
         target_rule varchar2(1000 char),
+        sort_order number(10,0) not null,
         target_kind varchar2(10 char) not null,
         tested_target_rule varchar2(1000 char),
         unsure_action varchar2(10 char) not null,
@@ -1079,7 +1078,7 @@ create sequence question_sequence start with 1 increment by  1;
         writing_guide clob not null,
         primary key (agent_id)
     );
-create index agent_applicant_type_sort_order_index on agent (applicant_type, sort_order);
+create index agent_applicant_type_index on agent (applicant_type);
 create index exp_applicant_applicant_type_index on experienced_applicant (applicant_type);
 create index exp_applicant_import_id_index on experienced_applicant (import_id);
 create index exp_applicant_attachment_applicant_number_index on experienced_applicant_attachment (applicant_number, sequence_number);
@@ -1167,5 +1166,5 @@ create index permission_assignment_department_code_index on permission_assignmen
     alter table permission_assignment 
        add constraint permission_assignment_target_unique unique (permission_code, employee_number, department_code, grant_source);
 create index question_bank_agent_id_index on question_bank (agent_id);
-create index question_type_agent_id_priority_order_index on question_type (agent_id, priority_order);
+create index question_type_agent_id_sort_order_index on question_type (agent_id, sort_order);
 create index report_item_agent_id_sort_order_index on report_item (agent_id, sort_order);

@@ -40,7 +40,6 @@ erDiagram
         string applicant_type
         string interview_kind_code
         string interview_kind_name
-        number sort_order
         string is_ai_enabled
         string is_enabled
         string has_been_enabled
@@ -54,11 +53,7 @@ erDiagram
         string agent_id PK
         number max_question_count
         number expected_follow_up_count
-        string question_setting_updated_by
-        datetime question_setting_updated_at
         string banned_question
-        string banned_question_updated_by
-        datetime banned_question_updated_at
         string is_deleted
         string created_by
         datetime created_at
@@ -68,9 +63,12 @@ erDiagram
     question_type {
         string question_type_id PK
         string agent_id FK
-        number priority_order
+        number sort_order
+        number priority_rank
+        string group_name
         string question_type_name
         string description
+        string purpose
         text generation_criteria
         string target_kind
         string target_rule
@@ -79,6 +77,7 @@ erDiagram
         string question_examples
         string fallback_question
         string banned_question
+        string is_fill_only
         string is_enabled
         string is_deleted
         string created_by
@@ -693,9 +692,9 @@ erDiagram
 | `experienced_applicant_import` | 16 | - |
 | `experienced_applicant_import_result` | 10 | `experienced_applicant_import` |
 | `persona` | 14 | - |
-| `agent` | 14 | - |
-| `question_generation_setting` | 13 | `agent` |
-| `question_type` | 19 | `agent` |
+| `agent` | 13 | - |
+| `question_generation_setting` | 9 | `agent` |
+| `question_type` | 23 | `agent` |
 | `follow_up_setting` | 10 | `agent` |
 | `report_setting` | 11 | `agent` |
 | `report_item` | 10 | `agent` |

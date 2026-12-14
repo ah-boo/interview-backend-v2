@@ -61,7 +61,7 @@ public class AgentConfigService {
         List<Agent> all = agents.sorted(agentRepository.findByDeletedFalse());
         // 목록은 표를 통째로 한 번씩 읽어 조립한다(에이전트마다 따로 묻지 않게).
         Settings settings = new Settings();
-        for (QuestionType q : questionTypeRepository.findByDeletedFalseOrderByPriorityAscIdAsc()) {
+        for (QuestionType q : questionTypeRepository.findByDeletedFalseOrderBySortOrderAscIdAsc()) {
             settings.addQuestionType(q);
         }
         for (QuestionGenerationSetting s : questionSettingRepository.findByDeletedFalse()) {
@@ -80,6 +80,8 @@ public class AgentConfigService {
         }
         for (Agent agent : all) {
             increase(settings.kindCount, agent.getApplicantType());
+            // 유형 안의 순서: 에이전트 ID 순(= 더한 순서. 2026-12-14 sort_order 칸을 없앴다). all 이 그 순서다
+            settings.order.put(agent.getId(), settings.kindCount.get(agent.getApplicantType()));
         }
         List<AgentConfigDtos.AgentDto> items = new ArrayList<AgentConfigDtos.AgentDto>();
         for (Agent agent : all) {
@@ -119,16 +121,11 @@ public class AgentConfigService {
             throw ApiException.badRequest("COPY_TRACK_MISMATCH", "신입과 경력은 참고하는 지원자 정보가 달라 서로 복사할 수 없습니다.");
         }
 
-        int sortOrder = 0;
-        for (Agent sibling : siblings) {
-            sortOrder = Math.max(sortOrder, sibling.getSortOrder());
-        }
         Boolean liveEnabled = Inputs.bool(body, "liveEnabled");
         Agent agent = new Agent();
         agent.setTrack(track);
         agent.setApplicantType(typeCode);
         agent.setName(txt(body, "name"));
-        agent.setSortOrder(sortOrder + 1);
         agent.setLiveEnabled(Boolean.valueOf(liveEnabled != null ? liveEnabled.booleanValue() : from != null && from.isLiveEnabled()));
         agent.setEnabled(Boolean.FALSE);
         agent.setEverUsed(Boolean.FALSE);
@@ -265,7 +262,7 @@ public class AgentConfigService {
     /** 에이전트 하나의 응답. 그 에이전트의 설정만 읽는다. */
     private AgentConfigDtos.AgentDto view(Agent agent) {
         Settings settings = new Settings();
-        for (QuestionType q : questionTypeRepository.findByAgentIdAndDeletedFalseOrderByPriorityAscIdAsc(agent.getId())) {
+        for (QuestionType q : questionTypeRepository.findByAgentIdAndDeletedFalseOrderBySortOrderAscIdAsc(agent.getId())) {
             settings.addQuestionType(q);
         }
         settings.question.put(agent.getId(), prepService.setting(agent.getId()));
@@ -278,6 +275,7 @@ public class AgentConfigService {
         settings.interviewCount.put(agent.getId(), Long.valueOf(use.getInterviews()));
         settings.kindCount.put(agent.getApplicantType(),
                 Integer.valueOf((int) agentRepository.countByApplicantTypeAndDeletedFalse(agent.getApplicantType())));
+        settings.order.put(agent.getId(), Integer.valueOf(agents.siblings(agent.getApplicantType()).indexOf(agent) + 1));
         return dto(agent, settings);
     }
 
@@ -294,7 +292,7 @@ public class AgentConfigService {
         Integer reportItemCount = settings.reportItemCount.get(agent.getId());
         Integer kindCount = settings.kindCount.get(agent.getApplicantType());
         return new AgentConfigDtos.AgentDto(agent.getId(), agent.getTrack(), agent.getApplicantType(), agent.getCode(), agent.getName(),
-                agent.getSortOrder(), agent.isLiveEnabled(), agent.isEnabled(), agent.isEverUsed(), briefs,
+                orderOf(settings, agent), agent.isLiveEnabled(), agent.isEnabled(), agent.isEverUsed(), briefs,
                 question == null ? props.getMaxQuestions().getDefaultValue() : question.getMaxQuestions(),
                 question == null ? props.getMaxFollowUps().getDefaultValue() : question.getMaxFollowUps(),
                 followUpCount == null ? props.getFollowUpCount().getDefaultValue() : followUpCount.intValue(),
@@ -369,6 +367,11 @@ public class AgentConfigService {
         counts.put(key, Integer.valueOf(count == null ? 1 : count.intValue() + 1));
     }
 
+    private static int orderOf(Settings settings, Agent agent) {
+        Integer order = settings.order.get(agent.getId());
+        return order == null || order.intValue() < 1 ? 1 : order.intValue();
+    }
+
     /** 응답을 조립할 때 쓰는, 에이전트 ID 로 찾는 설정 묶음. */
     private static class Settings {
         final Map<String, List<QuestionType>> questionTypes = new HashMap<String, List<QuestionType>>();
@@ -377,6 +380,8 @@ public class AgentConfigService {
         final Map<String, Integer> reportItemCount = new HashMap<String, Integer>();
         /** 유형 코드 → 면접 종류 수. */
         final Map<String, Integer> kindCount = new HashMap<String, Integer>();
+        /** 에이전트 ID → 유형 안의 순서(1부터, 에이전트 ID 순). */
+        final Map<String, Integer> order = new HashMap<String, Integer>();
         /** 에이전트 ID → 질문 은행의 질문 수. */
         final Map<String, Long> bankCount = new HashMap<String, Long>();
         /** 에이전트 ID → 질문 묶음을 만든 지원자 수. */

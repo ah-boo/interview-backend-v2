@@ -26,7 +26,7 @@ import lombok.Setter;
  * 지우면 지움 표시만 한다(이미 만든 질문이 이 ID 를 계속 가리킨다). 같은 에이전트의 지우지 않은 것끼리 이름이 겹치지 않는다(서버 검사).
  */
 @Entity
-@Table(name = "question_type", indexes = @Index(name = "question_type_agent_id_priority_order_index", columnList = "agent_id, priority_order"))
+@Table(name = "question_type", indexes = @Index(name = "question_type_agent_id_sort_order_index", columnList = "agent_id, sort_order"))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -49,9 +49,17 @@ public class QuestionType extends AuditedRow {
     @Column(name = "agent_id", nullable = false, length = 20)
     private String agentId;
 
-    /** 우선순위(1부터). 서버가 빈틈없이 다시 매긴다. */
-    @Column(name = "priority_order", nullable = false)
-    private int priority;
+    /** 보이는 순서(1부터). 서버가 빈틈없이 다시 매긴다(2026-12-14. 전에는 priority_order 가 순서와 우선순위를 함께 했다). */
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder;
+
+    /** 순위(1부터). 같은 수면 같은 순위 묶음이고 묶음 안의 차례는 뜻이 없다. sort_order 순으로 줄지 않고 하나씩만 는다(2026-12-14). */
+    @Column(name = "priority_rank", nullable = false)
+    private int rank;
+
+    /** 묶음 이름(예 경험 심층형). 같은 순위의 줄은 같은 값(2026-12-14). */
+    @Column(name = "group_name", length = 50)
+    private String groupName;
 
     @Column(name = "question_type_name", nullable = false, length = 100)
     private String name;
@@ -59,6 +67,10 @@ public class QuestionType extends AuditedRow {
     /** 설명(어떤 지원자에게 맞는 질문인가). */
     @Column(name = "description", nullable = false, length = 500)
     private String description;
+
+    /** 확인하려는 것(예 개인 역할, 협업). 신입은 이 글로 지원자마다 확인할 점을 쓴다(2026-12-14). */
+    @Column(name = "purpose", length = 200)
+    private String purpose;
 
     /** 질문 생성 기준. */
     @Lob
@@ -93,11 +105,20 @@ public class QuestionType extends AuditedRow {
     @Column(name = "banned_question", length = 1000)
     private String ban;
 
+    /** 모자랄 때만: 다른 질문 유형으로 최대 질문 수를 채우지 못할 때만 쓴다(2026-12-14). */
+    @Convert(converter = YnConverter.class)
+    @Column(name = "is_fill_only", nullable = false, length = 1)
+    private Boolean fillOnly = Boolean.FALSE;
+
     @Convert(converter = YnConverter.class)
     @Column(name = "is_enabled", nullable = false, length = 1)
     private Boolean enabled = Boolean.TRUE;
 
     public boolean isEnabled() {
         return Boolean.TRUE.equals(enabled);
+    }
+
+    public boolean isFillOnly() {
+        return Boolean.TRUE.equals(fillOnly);
     }
 }

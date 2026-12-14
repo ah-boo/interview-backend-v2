@@ -48,9 +48,9 @@ class Agents {
         return null;
     }
 
-    /** 한 유형의 면접 종류, 순서대로. */
+    /** 한 유형의 면접 종류, 순서대로(에이전트 ID 순 = 더한 순서. 2026-12-14). */
     List<Agent> siblings(String typeCode) {
-        return agentRepository.findByApplicantTypeAndDeletedFalseOrderBySortOrderAscIdAsc(typeCode);
+        return agentRepository.findByApplicantTypeAndDeletedFalseOrderByIdAsc(typeCode);
     }
 
     /** 유형. 표의 CHECK 대신 코드 그룹 APPLICANT_TYPE 으로만 관리한다(`agent-db.md` 3.1). 쓰지 않는 코드도 읽는다(이미 있는 에이전트를 보여야 한다). */
@@ -68,7 +68,6 @@ class Agents {
                 int c = a.getTrack().compareTo(b.getTrack());
                 c = c != 0 ? c : Integer.compare(types.order(a.getApplicantType()), types.order(b.getApplicantType()));
                 c = c != 0 ? c : a.getApplicantType().compareTo(b.getApplicantType());
-                c = c != 0 ? c : Integer.compare(a.getSortOrder(), b.getSortOrder());
                 return c != 0 ? c : a.getId().compareTo(b.getId());
             }
         });

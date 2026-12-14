@@ -155,7 +155,8 @@ public class FakeAgentClient implements AgentClient {
             response.setKindSummary(kind);
         }
         if (parts.contains("CHECK_POINTS")) {
-            for (String name : typeNames) {
+            // 질문을 고를 차례(API 명세 4.1): 모자랄 때만이 아닌 것을 순위 순으로, 모자랄 때만은 맨 뒤(가짜는 같은 순위 안의 차례를 바꾸지 않는다)
+            for (String name : pickOrder(request, typeNames)) {
                 response.getCheckPoints().add(new AgentDtos.CheckPointPart(name, name + "에서 본인이 한 범위",
                         name + "와 관계있는 경험에서 본인이 직접 맡은 일과 그 결과를 확인한다."));
             }
@@ -390,5 +391,33 @@ public class FakeAgentClient implements AgentClient {
             return "";
         }
         return s.length() <= max ? s : s.substring(0, max) + "…";
+    }
+    /** 가짜의 확인할 점 차례: 모자랄 때만이 아닌 것을 순위 순으로, 모자랄 때만은 맨 뒤(같은 순위 안에서는 질문 유형 순서). */
+    private static List<String> pickOrder(AgentDtos.BriefingRequest request, List<String> names) {
+        final java.util.Map<String, AgentDtos.QuestionTypePart> byName = new java.util.HashMap<String, AgentDtos.QuestionTypePart>();
+        if (request.getQuestionSetting() != null && request.getQuestionSetting().getTypes() != null) {
+            for (AgentDtos.QuestionTypePart t : request.getQuestionSetting().getTypes()) {
+                byName.put(t.getName(), t);
+            }
+        }
+        final List<String> base = new ArrayList<String>(names);
+        List<String> out = new ArrayList<String>(names);
+        java.util.Collections.sort(out, new java.util.Comparator<String>() {
+            @Override
+            public int compare(String a, String b) {
+                int c = Integer.compare(fill(byName.get(a)), fill(byName.get(b)));
+                c = c != 0 ? c : Integer.compare(rank(byName.get(a), base.indexOf(a)), rank(byName.get(b), base.indexOf(b)));
+                return c != 0 ? c : Integer.compare(base.indexOf(a), base.indexOf(b));
+            }
+        });
+        return out;
+    }
+
+    private static int fill(AgentDtos.QuestionTypePart t) {
+        return t != null && Boolean.TRUE.equals(t.getOnlyFill()) ? 1 : 0;
+    }
+
+    private static int rank(AgentDtos.QuestionTypePart t, int index) {
+        return t != null && t.getRank() != null ? t.getRank().intValue() : index + 1;
     }
 }

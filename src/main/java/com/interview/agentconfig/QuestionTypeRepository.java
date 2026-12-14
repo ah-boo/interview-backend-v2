@@ -7,8 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface QuestionTypeRepository extends JpaRepository<QuestionType, String> {
 
     /** 한 에이전트의 질문 유형, 우선순위 순. */
-    List<QuestionType> findByAgentIdAndDeletedFalseOrderByPriorityAscIdAsc(String agentId);
+    List<QuestionType> findByAgentIdAndDeletedFalseOrderBySortOrderAscIdAsc(String agentId);
 
     /** 모든 질문 유형, 우선순위 순(에이전트 목록에 붙일 때). */
-    List<QuestionType> findByDeletedFalseOrderByPriorityAscIdAsc();
+    List<QuestionType> findByDeletedFalseOrderBySortOrderAscIdAsc();
 }

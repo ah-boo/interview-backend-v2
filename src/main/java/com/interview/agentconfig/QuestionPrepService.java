@@ -8,9 +8,14 @@ import static com.interview.agentconfig.Inputs.txt;
 import static com.interview.agentconfig.Inputs.whole;
 
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -40,6 +45,8 @@ public class QuestionPrepService {
     static final int EXAMPLES_MAX = 1000;
     static final int FALLBACK_MAX = 500;
     static final int BAN_MAX = 1000;
+    static final int PURPOSE_MAX = 200;
+    static final int GROUP_MAX = 50;
     /** 긴 글(CLOB)의 상한. DB 는 막지 않으므로 여기서 막는다(끝없이 긴 글이 저장돼 요청마다 Agent 로 가지 않게). */
     static final int GUIDE_MAX = 4000;
 
@@ -72,9 +79,15 @@ public class QuestionPrepService {
         List<AgentDtos.QuestionTypePart> types = new ArrayList<AgentDtos.QuestionTypePart>();
         for (QuestionType type : typesOf(agent.getId())) {
             if (type.isEnabled()) {
-                types.add(new AgentDtos.QuestionTypePart(type.getName(), nullToEmpty(type.getDescription()),
+                AgentDtos.QuestionTypePart part = new AgentDtos.QuestionTypePart(type.getName(), nullToEmpty(type.getDescription()),
                         nullToEmpty(type.getCriteria()), type.getTarget(), nullToEmpty(type.getRule()), type.getUnsure(),
-                        nullToEmpty(type.getExamples()), nullToEmpty(type.getFallback()), nullToEmpty(type.getBan())));
+                        nullToEmpty(type.getExamples()), nullToEmpty(type.getFallback()), nullToEmpty(type.getBan()));
+                // 2026-12-14: 확인하려는 것 · 순위 묶음 · 모자랄 때만(API 명세 4.1)
+                part.setPurpose(nullToEmpty(type.getPurpose()));
+                part.setRank(Integer.valueOf(type.getRank()));
+                part.setGroup(nullToEmpty(type.getGroupName()));
+                part.setOnlyFill(Boolean.valueOf(type.isFillOnly()));
+                types.add(part);
             }
         }
         String ban = nullToEmpty(setting(agent.getId()).getBan());
@@ -91,8 +104,6 @@ public class QuestionPrepService {
         LocalDateTime now = Times.now();
         QuestionGenerationSetting setting = setting(agent.getId());
         setting.setBan(emptyToNull(ban));
-        setting.setBanAt(now);
-        setting.setBanBy(Agents.who(user));
         setting.touch(Agents.who(user), now);
         return view(agent);
     }
@@ -113,13 +124,11 @@ public class QuestionPrepService {
         QuestionGenerationSetting setting = setting(agent.getId());
         setting.setMaxQuestions(maxQuestions.intValue());
         setting.setMaxFollowUps(maxFollowUps.intValue());
-        setting.setSavedAt(now);
-        setting.setSavedBy(Agents.who(user));
         setting.touch(Agents.who(user), now);
         return view(agent);
     }
 
-    /** 질문 유형을 우선순위 맨 아래에 더한다. */
+    /** 질문 유형을 맨 아래, 순위도 맨 아래 하나 더로 더한다(2026-12-14 순위 묶음). */
     @Transactional
     public AgentConfigDtos.QuestionTypeDto addType(String agentId, JsonNode body, CurrentUser user) {
         Agent agent = agents.get(agentId);
@@ -127,11 +136,20 @@ public class QuestionPrepService {
         check(body, others);
         QuestionType type = new QuestionType();
         type.setAgentId(agent.getId());
-        type.setPriority(others.isEmpty() ? 1 : others.get(others.size() - 1).getPriority() + 1);
+        type.setSortOrder(others.isEmpty() ? 1 : others.get(others.size() - 1).getSortOrder() + 1);
+        type.setRank(lastRank(others) + 1);
         apply(type, body);
         type.stamp(Agents.who(user), Times.now());
         typeRepository.save(type);
         return typeDto(type, agents.names());
+    }
+
+    private static int lastRank(List<QuestionType> types) {
+        int rank = 0;
+        for (QuestionType t : types) {
+            rank = Math.max(rank, t.getRank());
+        }
+        return rank;
     }
 
     @Transactional
@@ -146,32 +164,65 @@ public class QuestionPrepService {
         }
         check(body, others);
         apply(type, body);
-        type.touch(Agents.who(user), Times.now());
+        LocalDateTime now = Times.now();
+        type.touch(Agents.who(user), now);
+        // 묶음 이름은 같은 순위의 줄이 같은 값이다: 고친 줄의 이름을 같은 순위의 다른 줄에도 적는다
+        for (QuestionType other : others) {
+            if (other.getRank() == type.getRank() && !equalsText(other.getGroupName(), type.getGroupName())) {
+                other.setGroupName(type.getGroupName());
+                other.touch(Agents.who(user), now);
+            }
+        }
         return typeDto(type, agents.names());
     }
 
-    /** 지움 표시한다(이미 만든 질문이 이 ID 를 계속 가리킨다). 남은 것의 우선순위는 1부터 다시 매긴다. */
+    /** 지움 표시한다(이미 만든 질문이 이 ID 를 계속 가리킨다). 남은 것의 순서와 순위를 1부터 빈틈없이 다시 매긴다(묶음은 그대로). */
     @Transactional
     public void deleteType(String agentId, String typeId, CurrentUser user) {
         Agent agent = agents.get(agentId);
         QuestionType type = type(agent.getId(), typeId);
         LocalDateTime now = Times.now();
         type.remove(Agents.who(user), now);
-        int priority = 0;
+        List<QuestionType> rest = new ArrayList<QuestionType>();
         for (QuestionType other : typesOf(agent.getId())) {
-            if (!other.getId().equals(type.getId()) && other.getPriority() != ++priority) {
-                other.setPriority(priority);
-                other.touch(Agents.who(user), now);
+            if (!other.getId().equals(type.getId())) {
+                rest.add(other);
+            }
+        }
+        renumber(rest, Agents.who(user), now);
+    }
+
+    /** 순서를 1부터 다시 매기고, 순위를 차례는 그대로 둔 채 빈틈없이(1, 2, …) 다시 매긴다. */
+    private static void renumber(List<QuestionType> types, String who, LocalDateTime now) {
+        int order = 0;
+        int rank = 0;
+        int prev = Integer.MIN_VALUE;
+        for (QuestionType t : types) {
+            if (t.getRank() != prev) {
+                rank++;
+                prev = t.getRank();
+            }
+            if (t.getSortOrder() != ++order || t.getRank() != rank) {
+                t.setSortOrder(order);
+                t.setRank(rank);
+                t.touch(who, now);
             }
         }
     }
 
-    /** 우선순위 저장. ids 는 그 에이전트의 질문 유형 전체를 새 순서로 적은 것이어야 한다. */
+    private static boolean equalsText(String a, String b) {
+        return nullToEmpty(a).equals(nullToEmpty(b));
+    }
+
+    /**
+     * 순서 · 순위 저장. ids 는 그 에이전트의 질문 유형 전체를 새 순서로 적은 것이어야 한다. ranks({ id: 순위 })는 첫 줄 1, 다음 줄은 앞과 같거나 하나 크게.
+     * 보내지 않으면 한 줄에 한 순위. 같은 순위의 묶음 이름은 묶음의 첫(비어 있지 않은) 값으로 맞춘다(2026-12-14).
+     */
     @Transactional
     public AgentConfigDtos.PrepDto order(String agentId, JsonNode body, CurrentUser user) {
         Agent agent = agents.get(agentId);
         List<QuestionType> types = typesOf(agent.getId());
-        List<String> ids = new ArrayList<String>();
+        final List<String> ids = new ArrayList<String>();
         JsonNode idsNode = Inputs.get(body, "ids");
         if (idsNode != null && idsNode.isArray()) {
             for (JsonNode node : idsNode) {
@@ -185,14 +236,49 @@ public class QuestionPrepService {
         if (!same) {
             throw invalid("질문 유형 순서를 다시 확인해 주세요.");
         }
+        JsonNode ranksNode = Inputs.get(body, "ranks");
+        int[] ranks = new int[ids.size()];
+        for (int i = 0; i < ids.size(); i++) {
+            if (ranksNode == null || ranksNode.isNull()) {
+                ranks[i] = i + 1;
+                continue;
+            }
+            JsonNode r = ranksNode.isObject() ? ranksNode.get(ids.get(i)) : null;
+            Long v = r == null ? null : whole(r);
+            int prev = i == 0 ? 0 : ranks[i - 1];
+            if (v == null || (i == 0 && v.longValue() != 1) || (i > 0 && (v.longValue() < prev || v.longValue() > prev + 1))) {
+                throw invalid("질문 유형의 순위를 다시 확인해 주세요.");
+            }
+            ranks[i] = v.intValue();
+        }
         LocalDateTime now = Times.now();
-        for (QuestionType type : types) {
-            int priority = ids.indexOf(type.getId()) + 1;
-            if (type.getPriority() != priority) {
-                type.setPriority(priority);
-                type.touch(Agents.who(user), now);
+        String who = Agents.who(user);
+        List<QuestionType> ordered = new ArrayList<QuestionType>(types);
+        Collections.sort(ordered, new Comparator<QuestionType>() {
+            @Override
+            public int compare(QuestionType a, QuestionType b) {
+                return Integer.compare(ids.indexOf(a.getId()), ids.indexOf(b.getId()));
+            }
+        });
+        Map<Integer, String> groupOfRank = new HashMap<Integer, String>();
+        for (int i = 0; i < ordered.size(); i++) {
+            String g = nullToEmpty(ordered.get(i).getGroupName());
+            if (!g.isEmpty() && !groupOfRank.containsKey(Integer.valueOf(ranks[i]))) {
+                groupOfRank.put(Integer.valueOf(ranks[i]), g);
             }
         }
+        for (int i = 0; i < ordered.size(); i++) {
+            QuestionType type = ordered.get(i);
+            String group = groupOfRank.get(Integer.valueOf(ranks[i]));
+            if (type.getSortOrder() != i + 1 || type.getRank() != ranks[i] || !equalsText(type.getGroupName(), group)) {
+                type.setSortOrder(i + 1);
+                type.setRank(ranks[i]);
+                type.setGroupName(group);
+                type.touch(who, now);
+            }
+        }
+        // 순서 저장끼리 부딪침을 생성 설정 줄로 가린다(12/14 DB 설계 agent.md 3절 10)
+        setting(agent.getId()).touch(who, now);
         typeRepository.flush();
         return view(agent);
     }
@@ -247,7 +333,8 @@ public class QuestionPrepService {
         for (QuestionType q : mine) {
             names.add(q.getName());
         }
-        int priority = mine.isEmpty() ? 0 : mine.get(mine.size() - 1).getPriority();
+        int order = mine.isEmpty() ? 0 : mine.get(mine.size() - 1).getSortOrder();
+        int rank = lastRank(mine);
         LocalDateTime now = Times.now();
         for (QuestionType item : found) {
             String base = item.getName().replaceAll(IMPORTED_TAIL, "");
@@ -257,9 +344,10 @@ public class QuestionPrepService {
                 name = base.substring(0, Math.min(base.length(), NAME_MAX - tag.length())) + tag;
             }
             names.add(name);
-            QuestionType copy = copyOf(item, agent.getId(), ++priority);
+            QuestionType copy = copyOf(item, agent.getId(), ++order, ++rank);
             copy.setName(name);
             copy.setTestedRule(null);
+            copy.setGroupName(null);
             copy.stamp(Agents.who(user), now);
             typeRepository.save(copy);
         }
@@ -279,10 +367,6 @@ public class QuestionPrepService {
         if (from == null) {
             target.setMaxQuestions(props.getMaxQuestions().getDefaultValue());
             target.setMaxFollowUps(props.getMaxFollowUps().getDefaultValue());
-            target.setSavedBy(AuditedRow.SYSTEM);
-            target.setSavedAt(now);
-            target.setBanBy(AuditedRow.SYSTEM);
-            target.setBanAt(now);
             target.stamp(AuditedRow.SYSTEM, now);
             settingRepository.save(target);
             return;
@@ -292,16 +376,13 @@ public class QuestionPrepService {
         target.setMaxQuestions(source.getMaxQuestions());
         target.setMaxFollowUps(source.getMaxFollowUps());
         target.setBan(source.getBan());
-        target.setSavedAt(now);
-        target.setSavedBy(who);
-        // 복사해 온 공통 금지 질문이 없으면 그 칸은 저장한 적 없음(SYSTEM)으로 둔다.
-        target.setBanAt(now);
-        target.setBanBy(target.getBan() == null ? AuditedRow.SYSTEM : who);
         target.stamp(who, now);
         settingRepository.save(target);
-        int priority = 0;
+        int order = 0;
         for (QuestionType t : typesOf(from.getId())) {
-            QuestionType copy = copyOf(t, to.getId(), ++priority);
+            // 복사하면 순위 묶음 · 묶음 이름도 그대로 옮긴다
+            QuestionType copy = copyOf(t, to.getId(), ++order, t.getRank());
+            copy.setGroupName(t.getGroupName());
             copy.stamp(who, now);
             typeRepository.save(copy);
         }
@@ -323,13 +404,15 @@ public class QuestionPrepService {
         for (QuestionType type : typesOf(agent.getId())) {
             items.add(typeDto(type, names));
         }
+        // 생성 설정 · 공통 금지 질문의 마지막 저장은 줄 하나의 수정아이디 · 수정일이다(2026-12-14)
+        OffsetDateTime savedAt = setting.isUntouched() ? null : Times.toOffset(setting.getUpdatedAt());
+        String savedBy = setting.isUntouched() ? null : names.of(setting.getUpdatedBy());
         AgentConfigDtos.PrepSetting settingDto = new AgentConfigDtos.PrepSetting(setting.getMaxQuestions(), setting.getMaxFollowUps(),
-                setting.isSettingUntouched() ? null : Times.toOffset(setting.getSavedAt()), names.of(setting.getSavedBy()));
+                savedAt, savedBy);
         AgentConfigDtos.Limits limits = new AgentConfigDtos.Limits(
                 new AgentConfigDtos.Limit(props.getMaxQuestions().getMin(), props.getMaxQuestions().getMax()),
                 new AgentConfigDtos.Limit(props.getMaxFollowUps().getMin(), props.getMaxFollowUps().getMax()));
-        return new AgentConfigDtos.PrepDto(nullToEmpty(setting.getBan()), setting.isBanUntouched() ? null : Times.toOffset(setting.getBanAt()),
-                names.of(setting.getBanBy()), items, settingDto, limits);
+        return new AgentConfigDtos.PrepDto(nullToEmpty(setting.getBan()), savedAt, savedBy, items, settingDto, limits);
     }
 
     /** 그 에이전트의 질문 준비 줄. 에이전트를 만들 때 함께 만들므로 반드시 있다. */
@@ -342,7 +425,7 @@ public class QuestionPrepService {
     }
 
     private List<QuestionType> typesOf(String agentId) {
-        return typeRepository.findByAgentIdAndDeletedFalseOrderByPriorityAscIdAsc(agentId);
+        return typeRepository.findByAgentIdAndDeletedFalseOrderBySortOrderAscIdAsc(agentId);
     }
 
     /** 같은 구분의 다른 에이전트, 목록 순서대로(유형, 유형 안의 순서). */
@@ -376,6 +459,8 @@ public class QuestionPrepService {
         }
         maxLen(name, NAME_MAX, "질문 유형 이름은");
         maxLen(txt(body, "description"), DESCRIPTION_MAX, "설명은");
+        maxLen(txt(body, "purpose"), PURPOSE_MAX, "확인하려는 것은");
+        maxLen(txt(body, "group"), GROUP_MAX, "묶음 이름은");
         maxLen(txt(body, "criteria"), GUIDE_MAX, "질문 생성 기준은");
         if (!all) {
             maxLen(txt(body, "rule"), RULE_MAX, "대상 조건은");
@@ -396,6 +481,9 @@ public class QuestionPrepService {
         type.setName(txt(body, "name"));
         type.setDescription(txt(body, "description"));
         type.setCriteria(txt(body, "criteria"));
+        type.setPurpose(emptyToNull(txt(body, "purpose")));
+        type.setGroupName(emptyToNull(txt(body, "group")));
+        type.setFillOnly(Boolean.valueOf(Boolean.TRUE.equals(Inputs.bool(body, "onlyFill"))));
         type.setTarget(all ? QuestionType.TARGET_ALL : QuestionType.TARGET_RULE);
         type.setRule(all ? null : txt(body, "rule"));
         type.setUnsure(QuestionType.UNSURE_ASK.equals(txt(body, "unsure")) ? QuestionType.UNSURE_ASK : QuestionType.UNSURE_SKIP);
@@ -407,12 +495,15 @@ public class QuestionPrepService {
     }
 
     /** 질문 유형을 다른 에이전트로 옮겨 적은 새 줄(ID 는 저장할 때 새로 받는다). 마지막으로 테스트한 글도 옮긴다. */
-    private static QuestionType copyOf(QuestionType t, String agentId, int priority) {
+    private static QuestionType copyOf(QuestionType t, String agentId, int sortOrder, int rank) {
         QuestionType copy = new QuestionType();
         copy.setAgentId(agentId);
-        copy.setPriority(priority);
+        copy.setSortOrder(sortOrder);
+        copy.setRank(rank);
         copy.setName(t.getName());
         copy.setDescription(t.getDescription());
+        copy.setPurpose(t.getPurpose());
+        copy.setFillOnly(Boolean.valueOf(t.isFillOnly()));
         copy.setCriteria(t.getCriteria());
         copy.setTarget(t.getTarget());
         copy.setRule(t.getRule());
@@ -427,7 +518,8 @@ public class QuestionPrepService {
 
     private static AgentConfigDtos.QuestionTypeDto typeDto(QuestionType type, Agents.Names names) {
         return new AgentConfigDtos.QuestionTypeDto(type.getId(), type.getName(), nullToEmpty(type.getDescription()),
-                nullToEmpty(type.getCriteria()), type.getTarget(), nullToEmpty(type.getRule()), type.getUnsure(),
+                nullToEmpty(type.getCriteria()), nullToEmpty(type.getPurpose()), type.getRank(), nullToEmpty(type.getGroupName()),
+                type.isFillOnly(), type.getTarget(), nullToEmpty(type.getRule()), type.getUnsure(),
                 nullToEmpty(type.getTestedRule()), nullToEmpty(type.getExamples()), nullToEmpty(type.getFallback()),
                 nullToEmpty(type.getBan()), type.isEnabled(), Times.toOffset(type.getUpdatedAt()), names.of(type.getUpdatedBy()));
     }

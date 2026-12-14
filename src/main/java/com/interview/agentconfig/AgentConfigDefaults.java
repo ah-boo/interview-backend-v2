@@ -70,20 +70,20 @@ final class AgentConfigDefaults {
         for (String typeCode : types.codes()) {
             Track track = types.trackOf(typeCode);
             if (track != null) {
-                list.add(agent(track, typeCode, KIND_PERSONALITY, "인성 면접", 1));
-                list.add(agent(track, typeCode, KIND_JOB, "직무 면접", 2));
+                list.add(agent(track, typeCode, KIND_PERSONALITY, "인성 면접"));
+                list.add(agent(track, typeCode, KIND_JOB, "직무 면접"));
             }
         }
         return list;
     }
 
-    private static Agent agent(Track track, String typeCode, String code, String name, int sortOrder) {
+    /** 넣는 차례(인성 → 직무)가 유형 안의 순서다(에이전트 ID 순). */
+    private static Agent agent(Track track, String typeCode, String code, String name) {
         Agent a = new Agent();
         a.setTrack(track);
         a.setApplicantType(typeCode);
         a.setCode(code);
         a.setName(name);
-        a.setSortOrder(sortOrder);
         a.setLiveEnabled(Boolean.valueOf(track == Track.EXPERIENCED));
         a.setEnabled(Boolean.TRUE);
         a.setEverUsed(Boolean.TRUE);

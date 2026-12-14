@@ -509,8 +509,9 @@ class NewGradGeneration {
     }
 
     /**
-     * 결과를 칸으로 넣는다: 그 에이전트의 질문 유형 순서대로, 요약이 온 질문 유형마다 한 줄(요약 + 근거 + 확인할 점).
-     * 질문 유형의 이름이 맞지 않는 것은 뺀다. 확인할 점이 오지 않은 칸은 제목 · 설명을 비운다.
+     * 결과를 칸으로 넣는다: 요약이 온 질문 유형마다 한 줄(요약 + 근거 + 확인할 점). 질문 유형의 이름이 맞지 않는 것은 뺀다.
+     * 순서(sequence_number)는 질문을 고를 차례다(2026-12-14): Agent 가 준 확인할 점의 차례(순위 → 같은 순위 안에서 관련이 큰 것 → 모자랄 때만)대로 두고,
+     * 확인할 점이 오지 않은 칸(제목 · 설명을 비움)은 그 뒤에 질문 유형 순서로 둔다.
      */
     private void saveKindItems(NewGradKindReport kind, AgentDtos.BriefingResponse response, LocalDateTime now) {
         Map<String, JsonNode> summaries = new HashMap<String, JsonNode>();
@@ -520,19 +521,29 @@ class NewGradGeneration {
                 summaries.put(name, item);
             }
         }
-        Map<String, AgentDtos.CheckPointPart> points = new HashMap<String, AgentDtos.CheckPointPart>();
+        Map<String, AgentDtos.CheckPointPart> points = new java.util.LinkedHashMap<String, AgentDtos.CheckPointPart>();
         for (AgentDtos.CheckPointPart c : response.getCheckPoints() == null ? new ArrayList<AgentDtos.CheckPointPart>() : response.getCheckPoints()) {
             String name = c == null || c.getQuestionTypeName() == null ? "" : c.getQuestionTypeName().trim();
             if (!name.isEmpty() && c.getTitle() != null && !c.getTitle().trim().isEmpty() && !points.containsKey(name)) {
                 points.put(name, c);
             }
         }
-        int order = 0;
-        for (Map.Entry<String, String> type : typeIdsOf(agentById(kind.getAgentId())).entrySet()) {
-            JsonNode item = summaries.get(type.getKey());
-            if (item == null) {
-                continue;
+        Map<String, String> typeIds = typeIdsOf(agentById(kind.getAgentId()));
+        List<String> names = new ArrayList<String>();
+        for (String name : points.keySet()) {
+            if (typeIds.containsKey(name) && summaries.containsKey(name)) {
+                names.add(name);
             }
+        }
+        for (String name : typeIds.keySet()) {
+            if (summaries.containsKey(name) && !names.contains(name)) {
+                names.add(name);
+            }
+        }
+        int order = 0;
+        for (String name : names) {
+            Map.Entry<String, String> type = new java.util.AbstractMap.SimpleEntry<String, String>(name, typeIds.get(name));
+            JsonNode item = summaries.get(name);
             order++;
             NewGradCheckPoint row = new NewGradCheckPoint();
             row.setKindReportId(kind.getId());

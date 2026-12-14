@@ -30,7 +30,7 @@ import lombok.Setter;
  * 서버 검사({@link AgentConfigService})만 있다.
  */
 @Entity
-@Table(name = "agent", indexes = @Index(name = "agent_applicant_type_sort_order_index", columnList = "applicant_type, sort_order"))
+@Table(name = "agent", indexes = @Index(name = "agent_applicant_type_index", columnList = "applicant_type"))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -59,10 +59,6 @@ public class Agent extends AuditedRow {
 
     @Column(name = "interview_kind_name", nullable = false, length = 100)
     private String name;
-
-    /** 유형 안의 순서(1부터). 더하면 맨 뒤. */
-    @Column(name = "sort_order", nullable = false)
-    private int sortOrder;
 
     /** 면접 AI 사용 여부(녹음 · 실시간 꼬리 질문 · AI 리포트). */
     @Convert(converter = YnConverter.class)

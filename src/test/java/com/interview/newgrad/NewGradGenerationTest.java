@@ -271,6 +271,7 @@ class NewGradGenerationTest extends ApiTestSupport {
                 for (String name : new String[] { "확인점 유형 가", "확인점 유형 나" }) {
                     String id = api(HttpMethod.POST, admin, "/api/v1/agents/" + a.get("id").asText() + "/question-types",
                             "{\"name\":\"" + name + "\",\"description\":\"확인하려는 것\",\"criteria\":\"직접 한 일을 확인한다.\",\"target\":\"ALL\","
+                                    + "\"purpose\":\"본인 역할\",\"onlyFill\":" + name.endsWith("가") + ","
                                     + "\"examples\":\"직접 맡은 일을 말씀해 주세요.\"}").expect(200).json.get("id").asText();
                     addedTypes.add(new String[] { a.get("id").asText(), id });
                 }
@@ -304,6 +305,9 @@ class NewGradGenerationTest extends ApiTestSupport {
         JsonNode d = apiGet(admin, url).expect(200).json;
         for (JsonNode i : d.get("interviews")) {
             assertThat(i.get("questions").size()).as("확인할 점마다 질문 하나").isEqualTo(2);
+            // 확인할 점은 질문을 고를 차례로 둔다: "모자랄 때만"인 가 유형이 맨 뒤(2026-12-14 순위 묶음 · 모자랄 때만)
+            assertThat(i.get("kindSummary").get("items").get(0).get("questionTypeName").asText()).isEqualTo("확인점 유형 나");
+            assertThat(i.get("kindSummary").get("items").get(1).get("questionTypeName").asText()).isEqualTo("확인점 유형 가");
             JsonNode kind = i.get("kindSummary");
             assertThat(kind.get("status").asText()).as(i.get("interviewType").asText()).isEqualTo("SUCCEEDED");
             assertThat(kind.get("items").size()).isGreaterThan(0);

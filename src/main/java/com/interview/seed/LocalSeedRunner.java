@@ -1,12 +1,17 @@
 package com.interview.seed;
 
 
+import java.io.IOException;
+import java.io.InputStream;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -14,7 +19,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.interview.agentconfig.Agent;
 import com.interview.agentconfig.AgentRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.QuestionPrepService;
+import com.interview.agentconfig.QuestionTypeRepository;
+import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.questionbank.QuestionBankEntry;
 import com.interview.questionbank.QuestionBankEntryRepository;
@@ -41,6 +53,14 @@ public class LocalSeedRunner implements ApplicationRunner {
     private final PlatformTransactionManager transactionManager;
     private final QuestionBankEntryRepository questionBankRepository;
     private final AgentRepository agentRepository;
+    private final QuestionTypeRepository questionTypeRepository;
+    private final QuestionPrepService prepService;
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    /** 질문 유형 견본을 넣을지(로컬 true, 테스트 false). */
+    @Value("${app.seed.question-types:false}")
+    private boolean seedQuestionTypes;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -50,6 +70,13 @@ public class LocalSeedRunner implements ApplicationRunner {
             }
             return null;
         });
+        if (seedQuestionTypes && questionTypeRepository.count() == 0) {
+            JsonNode root = readQuestionTypes();
+            if (root != null) {
+                int n = seedQuestionTypes(root);
+                log.info("질문 유형 견본 {}개를 넣었습니다(참고 목업 v9).", n);
+            }
+        }
     }
 
     /** 질문 은행 견본. 분야는 코드 그룹 QUESTION_BANK_FIELD 의 처음 값(SW · AI · HW). 넣을 에이전트가 없으면 넣지 않는다. */
@@ -80,9 +107,61 @@ public class LocalSeedRunner implements ApplicationRunner {
         return true;
     }
 
+    /** 질문 유형 견본 파일(resources/seed/question-types.json). 읽지 못하면 null. */
+    private JsonNode readQuestionTypes() {
+        try (InputStream in = new ClassPathResource("seed/question-types.json").getInputStream()) {
+            return new ObjectMapper().readTree(in);
+        } catch (IOException e) {
+            log.warn("질문 유형 견본 파일을 읽지 못해 넣지 않았습니다: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 질문 유형 견본(2026-12-14 "샘플 데이터를 v9 기준으로 만들자"): 참고 목업 v9 의 질문 유형 데이터를 에이전트마다(유형 코드:면접 종류 코드) 넣는다.
+     * 표에 바로 쓰지 않고 화면과 같은 길(QuestionPrepService.addType → order)로 넣어 API 와 같은 검사를 받는다:
+     * 필수 칸 · 대상 조건 · 글 길이 · 이름 중복(addType), 순위 규칙과 묶음 이름 맞추기(order).
+     * 에이전트마다 따로 저장한다. 한 줄이라도 검사에 걸리면 그 에이전트는 넣지 않고 까닭을 경고로 남긴다(서버는 그대로 뜬다).
+     *
+     * @return 넣은 질문 유형 수
+     */
+    int seedQuestionTypes(JsonNode root) {
+        int count = 0;
+        for (Agent agent : agentRepository.findByDeletedFalse()) {
+            JsonNode setName = root.path("agents").path(agent.getApplicantType() + ":" + agent.getCode());
+            final JsonNode list = root.path("sets").path(setName.asText());
+            if (setName.isMissingNode() || !list.isArray() || list.size() == 0) {
+                continue;
+            }
+            final String agentId = agent.getId();
+            final String[] at = { "" };
+            try {
+                Integer added = new TransactionTemplate(transactionManager).execute(status -> {
+                    ObjectNode order = JSON.createObjectNode();
+                    ArrayNode ids = order.putArray("ids");
+                    ObjectNode ranks = order.putObject("ranks");
+                    for (JsonNode t : list) {
+                        at[0] = t.path("name").asText();
+                        String id = prepService.addType(agentId, t, null).getId();
+                        ids.add(id);
+                        ranks.set(id, t.path("rank"));
+                    }
+                    at[0] = "(순위)";
+                    prepService.order(agentId, order, null);
+                    return Integer.valueOf(ids.size());
+                });
+                count += added == null ? 0 : added.intValue();
+            } catch (ApiException e) {
+                log.warn("질문 유형 견본을 넣지 않았습니다: 에이전트 {}({}:{}) · 질문 유형 \"{}\" — {} {}", agentId, agent.getApplicantType(),
+                        agent.getCode(), at[0], e.getCode(), e.getMessage());
+            }
+        }
+        return count;
+    }
+
     /** 그 유형 · 면접 종류 코드의 첫 에이전트(지우지 않은 것) id. 없으면 null. */
     private String agentOf(String applicantType, String kindCode) {
-        for (Agent a : agentRepository.findByApplicantTypeAndDeletedFalseOrderBySortOrderAscIdAsc(applicantType)) {
+        for (Agent a : agentRepository.findByApplicantTypeAndDeletedFalseOrderByIdAsc(applicantType)) {
             if (kindCode.equals(a.getCode())) {
                 return a.getId();
             }

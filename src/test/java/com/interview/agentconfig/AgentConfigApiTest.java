@@ -13,6 +13,7 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.FakeAgentClient;
+import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.FollowUpTestDtos;
 import com.interview.agent.dto.RuleTestDtos;
 import com.interview.support.ApiTestSupport;
@@ -36,6 +37,8 @@ class AgentConfigApiTest extends ApiTestSupport {
 
     @Autowired
     private QuestionTypeRepository questionTypeRepository;
+    @Autowired
+    private QuestionPrepService questionPrepService;
 
     @Autowired
     private ReportItemRepository reportItemRepository;
@@ -516,10 +519,78 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(left.get(0).get("id").asText()).isEqualTo(firstId);
         assertCode(api(HttpMethod.DELETE, admin, url + "/" + secondId, null), 404, "QUESTION_TYPE_NOT_FOUND");
         assertThat(questionTypeRepository.findById(secondId).get().isDeleted()).isTrue();
-        assertThat(questionTypeRepository.findById(firstId).get().getPriority()).isEqualTo(1);
-        assertThat(questionTypeRepository.findById(thirdId).get().getPriority()).isEqualTo(2);
+        assertThat(questionTypeRepository.findById(firstId).get().getSortOrder()).isEqualTo(1);
+        assertThat(questionTypeRepository.findById(thirdId).get().getSortOrder()).isEqualTo(2);
         // 지운 유형의 이름은 다시 쓸 수 있다.
         api(HttpMethod.POST, admin, url, questionType("둘째 유형", null)).expect(200);
+    }
+
+    /** 2026-12-14(참고 목업 v4 · v9, 12/14 DB 설계 agent.md): 확인하려는 것 · 순위 묶음 · 묶음 이름 · 모자랄 때만. */
+    @Test
+    void questionTypesHaveRankGroupsPurposeAndFillOnly() throws Exception {
+        String id = newKind("NEW_GRAD", "OPEN", "순위묶음 면접", null, null);
+        String url = AGENTS + "/" + id + "/question-types";
+        String a = api(HttpMethod.POST, admin, url, withExtra(questionType("가 유형", null), "\"purpose\":\"개인 역할, 협업\"")).expect(200).json.get("id").asText();
+        JsonNode bNode = api(HttpMethod.POST, admin, url, withExtra(questionType("나 유형", null), "\"onlyFill\":true")).expect(200).json;
+        String b = bNode.get("id").asText();
+        String c = api(HttpMethod.POST, admin, url, questionType("다 유형", null)).expect(200).json.get("id").asText();
+        // 새 질문 유형은 맨 아래 새 순위
+        assertThat(bNode.get("rank").asInt()).isEqualTo(2);
+        assertThat(bNode.get("onlyFill").asBoolean()).isTrue();
+        assertThat(apiGet(admin, url).expect(200).json.get("items").get(0).get("purpose").asText()).isEqualTo("개인 역할, 협업");
+
+        // 순위 묶음: 나 · 다 를 같은 2순위로 묶는다. 순위가 줄거나 둘 이상 뛰면 400
+        assertCode(api(HttpMethod.POST, admin, url + "/order", order(new String[] { a, b, c }, 1, 3, 3)), 400, "VALIDATION");
+        assertCode(api(HttpMethod.POST, admin, url + "/order", order(new String[] { a, b, c }, 2, 2, 2)), 400, "VALIDATION");
+        JsonNode grouped = api(HttpMethod.POST, admin, url + "/order", order(new String[] { a, b, c }, 1, 2, 2)).expect(200).json.get("items");
+        assertThat(grouped.get(1).get("rank").asInt()).isEqualTo(2);
+        assertThat(grouped.get(2).get("rank").asInt()).isEqualTo(2);
+
+        // 묶음 이름을 한 줄에 적으면 같은 순위의 줄도 같은 이름이 된다
+        api(HttpMethod.PUT, admin, url + "/" + c, withExtra(questionType("다 유형", null), "\"group\":\"경험 심층형\"")).expect(200);
+        JsonNode named = apiGet(admin, url).expect(200).json.get("items");
+        assertThat(named.get(1).get("group").asText()).isEqualTo("경험 심층형");
+        assertThat(named.get(2).get("group").asText()).isEqualTo("경험 심층형");
+        assertThat(named.get(0).get("group").asText()).isEmpty();
+        assertCode(api(HttpMethod.PUT, admin, url + "/" + c, withExtra(questionType("다 유형", null), "\"group\":\"" + repeat("가", 51) + "\"")), 400,
+                "TEXT_TOO_LONG");
+
+        // 지우면 순서 · 순위를 빈틈없이 다시 매긴다(가를 지우면 나 · 다 가 1순위 묶음)
+        api(HttpMethod.DELETE, admin, url + "/" + a, null).expect(204);
+        JsonNode left = apiGet(admin, url).expect(200).json.get("items");
+        assertThat(left.get(0).get("rank").asInt()).isEqualTo(1);
+        assertThat(left.get(1).get("rank").asInt()).isEqualTo(1);
+        assertThat(questionTypeRepository.findById(c).get().getSortOrder()).isEqualTo(2);
+
+        // 사전 리포트 요청(4.1)의 questionSetting 에 실린다
+        AgentDtos.QuestionSettingPart part = questionPrepService.findFor(Track.NEW_GRAD, "OPEN", apiGet(admin, AGENTS + "/" + id).json.get("interviewType").asText());
+        assertThat(part.getTypes().get(0).getRank()).isEqualTo(1);
+        assertThat(part.getTypes().get(0).getOnlyFill()).isTrue();
+        assertThat(part.getTypes().get(1).getGroup()).isEqualTo("경험 심층형");
+    }
+
+    private static String withExtra(String json, String extra) {
+        return "{" + extra + "," + json.substring(1);
+    }
+
+    private static String order(String[] ids, int... ranks) {
+        StringBuilder sb = new StringBuilder("{\"ids\":[");
+        for (int i = 0; i < ids.length; i++) {
+            sb.append(i == 0 ? "" : ",").append('"').append(ids[i]).append('"');
+        }
+        sb.append("],\"ranks\":{");
+        for (int i = 0; i < ids.length; i++) {
+            sb.append(i == 0 ? "" : ",").append('"').append(ids[i]).append("\":").append(ranks[i]);
+        }
+        return sb.append("}}").toString();
+    }
+
+    private static String repeat(String s, int n) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            sb.append(s);
+        }
+        return sb.toString();
     }
 
     @Test
@@ -694,7 +765,8 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(saved.get("setting").get("savedBy").asText()).isEqualTo(ADMIN_NAME);
         assertThat(saved.get("setting").get("savedAt").asText()).isNotEmpty();
         assertThat(saved.has("items")).isTrue();
-        assertThat(saved.get("banAt").isNull()).isTrue();
+        // 2026-12-14: 생성 설정과 공통 금지 질문의 마지막 저장은 줄 하나의 값이다(따로 남기던 칸을 없앴다)
+        assertThat(saved.get("banAt").asText()).isEqualTo(saved.get("setting").get("savedAt").asText());
         JsonNode agent = apiGet(admin, AGENTS + "/" + id).expect(200).json;
         assertThat(agent.get("maxQuestions").asInt()).isEqualTo(10);
         assertThat(agent.get("maxFollowUps").asInt()).isZero();
@@ -714,12 +786,14 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(cleared.get("ban").asText()).isEmpty();
         assertThat(cleared.get("banBy").asText()).isEqualTo(ADMIN_NAME);
 
-        // 금지 질문만 저장한 면접 종류는 질문 생성 설정이 처음 값이고 저장한 적이 없는 것으로 보인다.
+        // 저장한 적 없는 면접 종류는 마지막 저장이 없다. 금지 질문만 저장해도 생성 설정 탭 전체의 마지막 저장이 된다(2026-12-14 한 탭 저장)
         String banOnly = newKind("EXPERIENCED", "PHD", "금지질문만 면접", "T_BAN", false);
+        JsonNode fresh = apiGet(admin, AGENTS + "/" + banOnly + "/question-types").expect(200).json;
+        assertThat(fresh.get("setting").get("savedAt").isNull()).isTrue();
+        assertThat(fresh.get("banBy").isNull()).isTrue();
         JsonNode banOnlyPrep = api(HttpMethod.PUT, admin, AGENTS + "/" + banOnly + "/question-ban", "{\"ban\":\"금지\"}").expect(200).json;
         assertThat(banOnlyPrep.get("setting").get("maxQuestions").asInt()).isEqualTo(5);
-        assertThat(banOnlyPrep.get("setting").get("savedAt").isNull()).isTrue();
-        assertThat(banOnlyPrep.get("setting").get("savedBy").isNull()).isTrue();
+        assertThat(banOnlyPrep.get("setting").get("savedBy").asText()).isEqualTo(ADMIN_NAME);
     }
 
     @Test

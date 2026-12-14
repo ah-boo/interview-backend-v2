@@ -39,27 +39,11 @@ public class QuestionGenerationSetting extends AuditedRow {
     @Column(name = "banned_question", length = 1000)
     private String ban;
 
-    /** 질문 생성 설정을 마지막으로 저장한 사람(사번)과 때. */
-    @Column(name = "question_setting_updated_by", nullable = false, length = 30)
-    private String savedBy;
-
-    @Column(name = "question_setting_updated_at", nullable = false)
-    private LocalDateTime savedAt;
-
-    /** 공통 금지 질문을 마지막으로 저장한 사람(사번)과 때. */
-    @Column(name = "banned_question_updated_by", nullable = false, length = 30)
-    private String banBy;
-
-    @Column(name = "banned_question_updated_at", nullable = false)
-    private LocalDateTime banAt;
-
-    /** 질문 생성 설정을 관리자가 저장한 적이 없는가(화면은 "기본값"). */
-    public boolean isSettingUntouched() {
-        return SYSTEM.equals(savedBy);
-    }
-
-    /** 공통 금지 질문을 관리자가 저장한 적이 없는가. */
-    public boolean isBanUntouched() {
-        return SYSTEM.equals(banBy);
+    /**
+     * 관리자가 저장한 적이 없는가(화면은 "기본값"). 2026-12-14 생성 설정 · 공통 금지 질문을 한 탭에서 저장하므로 따로 남기던 칸 넷을 없애고
+     * 끝 다섯 칸(수정아이디 · 수정일)으로 본다(12/14 DB 설계 agent.md 2절 3).
+     */
+    public boolean isUntouched() {
+        return SYSTEM.equals(getUpdatedBy());
     }
 }

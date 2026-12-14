@@ -195,6 +195,14 @@ public final class AgentConfigDtos {
         private final String name;
         private final String description;
         private final String criteria;
+        /** 확인하려는 것(2026-12-14). */
+        private final String purpose;
+        /** 순위(1부터). 같은 수면 같은 순위 묶음. */
+        private final int rank;
+        /** 묶음 이름. */
+        private final String group;
+        /** 모자랄 때만. */
+        private final boolean onlyFill;
         /** RULE(조건에 해당하는 지원자) | ALL(모든 지원자) */
         private final String target;
         /** 「지원자 정보.항목」을 넣은 대상 조건 글. ALL 이면 "". */

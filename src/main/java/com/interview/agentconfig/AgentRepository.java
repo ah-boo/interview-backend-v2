@@ -13,7 +13,7 @@ public interface AgentRepository extends JpaRepository<Agent, String> {
     Optional<Agent> findByIdAndDeletedFalse(String id);
 
     /** 한 유형의 면접 종류, 순서대로. */
-    List<Agent> findByApplicantTypeAndDeletedFalseOrderBySortOrderAscIdAsc(String applicantType);
+    List<Agent> findByApplicantTypeAndDeletedFalseOrderByIdAsc(String applicantType);
 
     long countByApplicantTypeAndDeletedFalse(String applicantType);
 }

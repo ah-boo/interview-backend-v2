@@ -91,7 +91,6 @@ public final class AgentDtos {
 
     @Data
     @NoArgsConstructor
-    @AllArgsConstructor
     public static class QuestionTypePart {
         private String name;
         private String description;
@@ -105,6 +104,24 @@ public final class AgentDtos {
         private String examples;
         private String fallback;
         private String ban;
+        /** 확인하려는 것 · 순위(같은 수면 같은 순위 묶음) · 묶음 이름 · 모자랄 때만(2026-12-14. API 명세 4.1). */
+        private String purpose = "";
+        private Integer rank;
+        private String group = "";
+        private Boolean onlyFill = Boolean.FALSE;
+
+        public QuestionTypePart(String name, String description, String criteria, String target, String rule, String unsure, String examples,
+                String fallback, String ban) {
+            this.name = name;
+            this.description = description;
+            this.criteria = criteria;
+            this.target = target;
+            this.rule = rule;
+            this.unsure = unsure;
+            this.examples = examples;
+            this.fallback = fallback;
+            this.ban = ban;
+        }
     }
 
     /** 페르소나 가운데 Agent 가 질문의 표현에 쓰는 부분(4.1 의 persona, 5장 context 의 persona). 배지 색 · 사용 여부는 보내지 않는다. */

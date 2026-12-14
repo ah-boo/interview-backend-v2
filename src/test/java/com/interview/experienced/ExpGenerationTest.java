@@ -497,6 +497,13 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(styled2.get("questions").get(0).get("text").asText()).isEqualTo(mark + base2.get("questions").get(0).get("text").asText());
         assertThat(styled2.get("questions").get(1).get("text").asText()).as("옮겨 적음").isEqualTo(styled.get("questions").get(1).get("text").asText());
         assertThat(styled2.get("questions").get(1).get("id").asText()).isNotEqualTo(styled.get("questions").get(1).get("id").asText());
+        // AI 가 실제로 만든 묶음(2026-12-15): 새로 만든 줄은 자기 묶음, 옮겨 적은 줄은 바탕 줄의 묶음
+        ExpQuestion made = questionRepository.findById(base2.get("questions").get(0).get("id").asText()).get();
+        ExpQuestion copied = questionRepository.findById(base2.get("questions").get(1).get("id").asText()).get();
+        ExpQuestion origin = questionRepository.findById(base.get("questions").get(1).get("id").asText()).get();
+        assertThat(made.getGeneratedQuestionSetId()).isEqualTo(made.getQuestionSetId());
+        assertThat(copied.getCopiedFromQuestionId()).isEqualTo(origin.getId());
+        assertThat(copied.getGeneratedQuestionSetId()).isEqualTo(origin.getQuestionSetId()).isNotEqualTo(copied.getQuestionSetId());
 
         // 새로 켠 페르소나: 불러오기 때 그 페르소나 묶음만 만든다. 지우면 칩에서 빠진다
         final String added = api(HttpMethod.POST, admin, "/api/v1/admin/personas",

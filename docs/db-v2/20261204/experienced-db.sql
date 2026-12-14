@@ -8,6 +8,7 @@
 --   면접위원 묶음 없앰(E4-2): 질문 묶음 interviewer_employee_number · check_4 지움, check_3 은 DEFAULT · PERSONA, current_unique 에서 사번 뺌.
 --   만든 쪽 칸 없앰(E4-3): 질문 묶음 creator_kind · check_3 지움. 기본 · 페르소나 묶음은 default_question_set_id 로 가른다(check_14 · current_unique 바꿈).
 --   12/14 설계 맞추기(P036): 기본사항 import_id · 그 외래 키 · 인덱스 지움, 꼬리 질문 추천에 ai_model_name · prompt_version, AI 리포트에 prompt_version.
+--   질문의 generated_question_set_id(P037): AI가 실제로 만든 묶음. 외래 키 · 인덱스 · check_9.
 
 -- 경력 불러오기 기록
 CREATE TABLE experienced_applicant_import (
@@ -740,6 +741,7 @@ CREATE TABLE experienced_question (
   question_type_name      VARCHAR2(100 CHAR),
   question_type_priority  NUMBER(10),
   copied_from_question_id VARCHAR2(20 CHAR),
+  generated_question_set_id VARCHAR2(20 CHAR) NOT NULL,
   default_question_id     VARCHAR2(20 CHAR),
   check_point_id          VARCHAR2(20 CHAR),
   sequence_number         NUMBER(3) NOT NULL,
@@ -762,7 +764,8 @@ CREATE TABLE experienced_question (
   CONSTRAINT exp_question_check_5 CHECK (parent_question_id IS NULL OR parent_question_id <> question_id),
   CONSTRAINT exp_question_check_6 CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N')),
   CONSTRAINT exp_question_check_7 CHECK (first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100)),
-  CONSTRAINT exp_question_check_8 CHECK (default_question_id IS NULL OR default_question_id <> question_id)
+  CONSTRAINT exp_question_check_8 CHECK (default_question_id IS NULL OR default_question_id <> question_id),
+  CONSTRAINT exp_question_check_9 CHECK ((copied_from_question_id IS NULL AND generated_question_set_id = question_set_id) OR (copied_from_question_id IS NOT NULL AND generated_question_set_id <> question_set_id))
 );
 COMMENT ON TABLE experienced_question IS '경력 면접 질문';
 COMMENT ON COLUMN experienced_question.question_id IS '질문 ID. EQI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQI2026120500000001. 시퀀스 question_sequence';
@@ -772,6 +775,7 @@ COMMENT ON COLUMN experienced_question.question_type_id IS '어느 질문 유형
 COMMENT ON COLUMN experienced_question.question_type_name IS '만든 때의 질문 유형 이름';
 COMMENT ON COLUMN experienced_question.question_type_priority IS '만든 때의 질문 유형 우선순위';
 COMMENT ON COLUMN experienced_question.copied_from_question_id IS '고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 → experienced_question.question_id';
+COMMENT ON COLUMN experienced_question.generated_question_set_id IS '이 줄을 AI가 실제로 만든 묶음 → experienced_question_set.question_set_id(2026-12-15). 옮겨 적지 않은 줄은 자기 묶음, 옮겨 적은 줄은 바탕 줄의 값. 페르소나 묶음의 줄은 그 페르소나 묶음';
 COMMENT ON COLUMN experienced_question.default_question_id IS '페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → experienced_question.question_id(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL';
 COMMENT ON COLUMN experienced_question.check_point_id IS '바탕 확인할 점 → experienced_check_point.check_point_id. 확인할 점에서 만든 준비된 질문만 채운다(꼬리 질문 · 대체 질문은 NULL. 2026-12-15). 옮겨 적은 줄은 바탕 줄의 값';
 COMMENT ON COLUMN experienced_question.sequence_number IS '순서. 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터';
@@ -790,12 +794,14 @@ COMMENT ON COLUMN experienced_question.updated_at IS '수정일. 마지막으로
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_question_set_id_foreign_key FOREIGN KEY (question_set_id) REFERENCES experienced_question_set(question_set_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_parent_question_id_foreign_key FOREIGN KEY (parent_question_id) REFERENCES experienced_question(question_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_copied_from_question_id_foreign_key FOREIGN KEY (copied_from_question_id) REFERENCES experienced_question(question_id);
+ALTER TABLE experienced_question ADD CONSTRAINT exp_question_generated_question_set_id_foreign_key FOREIGN KEY (generated_question_set_id) REFERENCES experienced_question_set(question_set_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_check_point_id_foreign_key FOREIGN KEY (check_point_id) REFERENCES experienced_check_point(check_point_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_default_question_id_foreign_key FOREIGN KEY (default_question_id) REFERENCES experienced_question(question_id);
 CREATE UNIQUE INDEX exp_question_order_unique ON experienced_question (question_set_id, NVL(parent_question_id, '-'), sequence_number);
 CREATE INDEX exp_question_parent_question_id_index ON experienced_question (parent_question_id);
 CREATE INDEX exp_question_copied_from_question_id_index ON experienced_question (copied_from_question_id);
+CREATE INDEX exp_question_generated_question_set_id_index ON experienced_question (generated_question_set_id);
 CREATE INDEX exp_question_question_type_id_index ON experienced_question (question_type_id);
 CREATE INDEX exp_question_check_point_id_index ON experienced_question (check_point_id);
 CREATE INDEX exp_question_default_question_id_index ON experienced_question (default_question_id);

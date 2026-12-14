@@ -2,6 +2,7 @@
 -- tools/db/build-newgrad-generation-20261204.js 가 만든다. 손으로 고치지 않는다.
 -- 2026-12-14 손으로 더함(사용자 결정. 만드는 순서: 공통 사전 리포트 → 면접 종류별 요약 + 확인할 점 → 질문):
 --   면접 종류별 리포트 new_grad_interview_kind_report, 그 칸 new_grad_check_point, 질문 묶음의 kind_report_id, 질문의 check_point_id.
+-- 2026-12-15 손으로 더함(P037): 질문의 generated_question_set_id(AI가 실제로 만든 묶음) · 외래 키 · 인덱스 · check_9.
 -- 시퀀스는 sequences.sql, 채용 시즌(new_grad_recruitment)은 new-grad-db.sql 이 먼저 만든다.
 
 -- 사전 리포트
@@ -275,6 +276,7 @@ CREATE TABLE new_grad_question (
   question_type_name      VARCHAR2(100 CHAR),
   question_type_priority  NUMBER(10),
   copied_from_question_id VARCHAR2(20 CHAR),
+  generated_question_set_id VARCHAR2(20 CHAR) NOT NULL,
   default_question_id     VARCHAR2(20 CHAR),
   sequence_number         NUMBER(3) NOT NULL,
   question_text           VARCHAR2(1000 CHAR) NOT NULL,
@@ -296,7 +298,8 @@ CREATE TABLE new_grad_question (
   CONSTRAINT new_grad_question_check_5 CHECK (parent_question_id IS NULL OR parent_question_id <> question_id),
   CONSTRAINT new_grad_question_check_6 CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N')),
   CONSTRAINT new_grad_question_check_7 CHECK (first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100)),
-  CONSTRAINT new_grad_question_check_8 CHECK (default_question_id IS NULL OR default_question_id <> question_id)
+  CONSTRAINT new_grad_question_check_8 CHECK (default_question_id IS NULL OR default_question_id <> question_id),
+  CONSTRAINT new_grad_question_check_9 CHECK ((copied_from_question_id IS NULL AND generated_question_set_id = question_set_id) OR (copied_from_question_id IS NOT NULL AND generated_question_set_id <> question_set_id))
 );
 COMMENT ON TABLE new_grad_question IS '면접 질문';
 COMMENT ON COLUMN new_grad_question.question_id IS '질문 ID. NGI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGI2026120400000001. 만들 때 매기고 바꾸지 않는다';
@@ -307,6 +310,7 @@ COMMENT ON COLUMN new_grad_question.question_type_id IS '어느 질문 유형으
 COMMENT ON COLUMN new_grad_question.question_type_name IS '만든 때의 질문 유형 이름. 질문 유형을 고치거나 지워도 남는다';
 COMMENT ON COLUMN new_grad_question.question_type_priority IS '만든 때의 질문 유형 우선순위(화면의 "우선순위 n"). 예상 꼬리 질문이거나 질문 유형 없이 만들었으면 NULL';
 COMMENT ON COLUMN new_grad_question.copied_from_question_id IS '고른 질문만 다시 만들 때 바탕 묶음에서 그대로 옮겨 적은 줄이면 그 줄 → new_grad_question.question_id. NULL = 이 묶음에서 AI가 만든 줄';
+COMMENT ON COLUMN new_grad_question.generated_question_set_id IS '이 줄을 AI가 실제로 만든 묶음 → new_grad_question_set.question_set_id(2026-12-15). 옮겨 적지 않은 줄은 자기 묶음, 옮겨 적은 줄은 바탕 줄의 값. 페르소나 묶음의 줄은 그 페르소나 묶음';
 COMMENT ON COLUMN new_grad_question.default_question_id IS '페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → new_grad_question.question_id(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL';
 COMMENT ON COLUMN new_grad_question.sequence_number IS '순서. 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터';
 COMMENT ON COLUMN new_grad_question.question_text IS '질문 글';
@@ -324,12 +328,14 @@ COMMENT ON COLUMN new_grad_question.updated_at IS '수정일. 마지막으로 �
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_question_set_id_foreign_key FOREIGN KEY (question_set_id) REFERENCES new_grad_question_set(question_set_id);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_parent_question_id_foreign_key FOREIGN KEY (parent_question_id) REFERENCES new_grad_question(question_id);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_copied_from_question_id_foreign_key FOREIGN KEY (copied_from_question_id) REFERENCES new_grad_question(question_id);
+ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_generated_question_set_id_foreign_key FOREIGN KEY (generated_question_set_id) REFERENCES new_grad_question_set(question_set_id);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_default_question_id_foreign_key FOREIGN KEY (default_question_id) REFERENCES new_grad_question(question_id);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_point_id_foreign_key FOREIGN KEY (check_point_id) REFERENCES new_grad_check_point(check_point_id);
 CREATE UNIQUE INDEX new_grad_question_order_unique ON new_grad_question (question_set_id, NVL(parent_question_id, '-'), sequence_number);
 CREATE INDEX new_grad_question_parent_question_id_index ON new_grad_question (parent_question_id);
 CREATE INDEX new_grad_question_copied_from_question_id_index ON new_grad_question (copied_from_question_id);
+CREATE INDEX new_grad_question_generated_question_set_id_index ON new_grad_question (generated_question_set_id);
 CREATE INDEX new_grad_question_default_question_id_index ON new_grad_question (default_question_id);
 CREATE INDEX new_grad_question_question_type_id_index ON new_grad_question (question_type_id);
 CREATE INDEX new_grad_question_check_point_id_index ON new_grad_question (check_point_id);

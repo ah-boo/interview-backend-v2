@@ -6,6 +6,7 @@ import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
 import javax.persistence.Index;
+import javax.persistence.PrePersist;
 import javax.persistence.Table;
 
 import org.hibernate.annotations.GenericGenerator;
@@ -31,7 +32,8 @@ import lombok.Setter;
         @Index(name = "new_grad_question_copied_from_question_id_index", columnList = "copied_from_question_id"),
         @Index(name = "new_grad_question_default_question_id_index", columnList = "default_question_id"),
         @Index(name = "new_grad_question_question_type_id_index", columnList = "question_type_id"),
-        @Index(name = "new_grad_question_check_point_id_index", columnList = "check_point_id") })
+        @Index(name = "new_grad_question_check_point_id_index", columnList = "check_point_id"),
+        @Index(name = "new_grad_question_generated_question_set_id_index", columnList = "generated_question_set_id") })
 @Getter
 @Setter
 @NoArgsConstructor
@@ -71,6 +73,20 @@ public class NewGradQuestion extends AuditedRow {
     /** 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄이면 그 줄. */
     @Column(name = "copied_from_question_id", length = 20)
     private String copiedFromQuestionId;
+
+    /**
+     * 이 줄을 AI 가 실제로 만든 묶음 → new_grad_question_set(12/14 설계, 2026-12-15). 옮겨 적은 줄은 바탕 줄의 값을 그대로 가져가고,
+     * 옮겨 적지 않은 줄은 자기 묶음이다(넣을 때 비어 있으면 자기 묶음으로 채운다). 그 묶음의 모델 · 지시문 판이 이 줄을 만든 것이다.
+     */
+    @Column(name = "generated_question_set_id", nullable = false, length = 20)
+    private String generatedQuestionSetId;
+
+    @PrePersist
+    void fillGeneratedQuestionSet() {
+        if (generatedQuestionSetId == null) {
+            generatedQuestionSetId = questionSetId;
+        }
+    }
 
     /** 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄(2026-12-15). */
     @Column(name = "default_question_id", length = 20)

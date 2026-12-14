@@ -1278,6 +1278,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         q.setQuestionSetId(setId);
         q.setParentQuestionId(parentId);
         q.setCopiedFromQuestionId(old.getId());
+        q.setGeneratedQuestionSetId(old.getGeneratedQuestionSetId() == null ? old.getQuestionSetId() : old.getGeneratedQuestionSetId());
         q.setCheckPointId(old.getCheckPointId());
         q.setSequenceNumber(Integer.valueOf(sequence));
         q.setQuestionText(old.getQuestionText());

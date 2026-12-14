@@ -494,6 +494,7 @@ create sequence question_sequence start with 1 increment by  1;
         expected_answer_types varchar2(400 char),
         is_fallback varchar2(1 char) not null,
         first_question_score number(3),
+        generated_question_set_id varchar2(20 char) not null,
         parent_question_id varchar2(20 char),
         question_set_id varchar2(20 char) not null,
         question_text varchar2(1000 char) not null,
@@ -927,6 +928,7 @@ create sequence question_sequence start with 1 increment by  1;
         expected_answer_types varchar2(400 char),
         is_fallback varchar2(1 char) not null,
         first_question_score number(3),
+        generated_question_set_id varchar2(20 char) not null,
         parent_question_id varchar2(20 char),
         question_set_id varchar2(20 char) not null,
         question_text varchar2(1000 char) not null,
@@ -1173,6 +1175,7 @@ create index exp_question_copied_from_question_id_index on experienced_question 
 create index exp_question_default_question_id_index on experienced_question (default_question_id);
 create index exp_question_question_type_id_index on experienced_question (question_type_id);
 create index exp_question_check_point_id_index on experienced_question (check_point_id);
+create index exp_question_generated_question_set_id_index on experienced_question (generated_question_set_id);
 create index exp_question_asked_mark_question_index on experienced_question_asked_mark (employee_number, question_id);
 create index exp_question_asked_mark_recommendation_index on experienced_question_asked_mark (employee_number, recommendation_id);
 create index exp_question_asked_mark_question_id_index on experienced_question_asked_mark (question_id);
@@ -1217,6 +1220,7 @@ create index new_grad_question_copied_from_question_id_index on new_grad_questio
 create index new_grad_question_default_question_id_index on new_grad_question (default_question_id);
 create index new_grad_question_question_type_id_index on new_grad_question (question_type_id);
 create index new_grad_question_check_point_id_index on new_grad_question (check_point_id);
+create index new_grad_question_generated_question_set_id_index on new_grad_question (generated_question_set_id);
 create index new_grad_question_asked_mark_employee_number_index on new_grad_question_asked_mark (employee_number);
 create index new_grad_question_set_recruitment_id_agent_id_applicant_number_index on new_grad_question_set (recruitment_id, agent_id, applicant_number);
 create index new_grad_question_set_agent_id_index on new_grad_question_set (agent_id);

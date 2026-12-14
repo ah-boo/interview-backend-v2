@@ -6,6 +6,7 @@
 - **개발 사본 메모(2026-12-11)**: 이 폴더는 설계 레포 `db-review-20261204` 의 `docs/20261204/` 를 옮긴 사본이다. 설명 문서(`.md`)는 2026-12-11 원본과 같다.
   - **`.sql` 은 지금 코드에 맞춘 판이다.** 2026-12-09 "질문마다 페르소나"(질문 줄의 `persona_id` · `generated_question_set_id`, 묶음의 `persona_id` 없앰)는 아직 코드 · `db/oracle/schema.sql` 에 넣지 않아, `experienced-db.sql` · `new-grad-generation-db.sql` 은 그 전 모양이다. `tools/DesignConstraintsGenerator` 가 이 폴더의 `.sql` 을 `schema.sql` 과 견주어 `db/oracle/design-constraints.sql` 을 만들기 때문이다. 코드에 넣을 때 원본 `.sql` 로 바꾼다.
   - 그래서 `experienced-db.md` · `new-grad-generation-db.md` · `persona-db.md` · `tables.md` 가 말하는 질문 줄의 페르소나 칸은 아직 코드에 없다.
+  - **2026-12-15**: 그 가운데 질문 줄의 `generated_question_set_id`(AI가 실제로 만든 묶음)는 코드 · `.sql` 에 넣었다(이식 P037. `check_9`). 질문 줄의 `persona_id` 는 넣지 않는다: 2026-12-15 에 면접위원 묶음을 없애고 페르소나를 페르소나 묶음(`persona_id` · `default_question_set_id`)으로 남기기로 해, 질문마다의 페르소나가 필요 없다. 페르소나 묶음의 줄은 `generated_question_set_id` 가 그 페르소나 묶음이다.
   - 원본에만 있는 `alter-20261209-question-persona*.sql` · `comments*.sql` 은 옮기지 않았다(이 폴더의 `.sql` 은 모두 위 도구가 읽는다).
 - 지금까지의 설계(`../20261201/`)는 참고용이다. 이 폴더에서 새로 정한 것이 그와 다르면 이 폴더의 것을 따른다. `../20261201/` 의 문서는 사용자가 말할 때만 고친다.
 

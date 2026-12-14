@@ -34,6 +34,7 @@ import lombok.Setter;
         @Index(name = "exp_question_set_agent_id_index", columnList = "agent_id"),
         @Index(name = "exp_question_set_generation_result_next_attempt_at_index", columnList = "generation_result, next_attempt_at"),
         @Index(name = "exp_question_set_pre_interview_report_id_index", columnList = "pre_interview_report_id"),
+        @Index(name = "exp_question_set_kind_report_id_index", columnList = "kind_report_id"),
         @Index(name = "exp_question_set_base_question_set_id_index", columnList = "base_question_set_id"),
         @Index(name = "exp_question_set_persona_id_index", columnList = "persona_id") })
 @Getter
@@ -90,6 +91,10 @@ public class ExpQuestionSet extends AuditedRow {
     @Column(name = "pre_interview_report_id", length = 20)
     private String preInterviewReportId;
 
+    /** 만들 때 쓴 면접 종류별 리포트(2026-12-15). 없었거나 실패했으면 NULL(확인할 점 없이 만든 질문). */
+    @Column(name = "kind_report_id", length = 20)
+    private String kindReportId;
+
     /** 만든 범위 ALL(전체) · SELECTED(고른 질문만). */
     @Column(name = "regeneration_scope", nullable = false, length = 20)
     private String regenerationScope = SCOPE_ALL;
@@ -120,6 +125,10 @@ public class ExpQuestionSet extends AuditedRow {
 
     @Column(name = "ai_model_name", length = 100)
     private String aiModelName;
+
+    /** 만들 때 쓴 지시문 판(서버가 정한 글자, questions-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. */
+    @Column(name = "prompt_version", length = 30)
+    private String promptVersion;
 
     /** 만든 까닭 FIRST · ATTACHMENT_CHANGED · MANUAL. */
     @Column(name = "creation_cause", nullable = false, length = 30)

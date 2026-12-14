@@ -28,6 +28,12 @@ class ExpGenerationRunner {
         generation.executeReport(reportId);
     }
 
+    /** 면접 종류별 리포트(요약 + 확인할 점. 2026-12-15). */
+    @Async(JobConfig.EXECUTOR)
+    public void runKind(String kindId) {
+        generation.executeKind(kindId);
+    }
+
     @Async(JobConfig.EXECUTOR)
     public void runSet(String setId) {
         generation.executeSet(setId);

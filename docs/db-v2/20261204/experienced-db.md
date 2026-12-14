@@ -589,6 +589,7 @@ erDiagram
 | `content` | CLOB | Y |  | 사전 리포트 전체(JSON 하나. 모양은 신입과 같다). 다 만들기 전 · 실패는 NULL | - |
 | `failure_reason` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭. 질문 묶음은 개수 부족의 까닭도 적는다 | - |
 | `ai_model_name` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 | - |
+| `prompt_version` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, `common-report-v1`. 2026-12-15 더함). 그 전에 만든 줄은 NULL | - |
 | `creation_cause` | VARCHAR2(30 CHAR) | N |  | 만든 까닭 `FIRST`(처음) · `ATTACHMENT_CHANGED`(다시 추출해 첨부파일이 바뀜, 자동) · `MANUAL`(사람이 다시 만들기를 누름) | - |
 | `is_current` | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 `Y` | - |
 | `generated_at` | TIMESTAMP | Y |  | 다 만든 때 | - |
@@ -639,6 +640,68 @@ erDiagram
 - 찾기용 인덱스 `attachment_id`: 외래 키 칸. 기본 키가 사전 리포트로 시작하므로 리포트로 찾는 인덱스는 따로 두지 않는다.
 - `../20261201/` 3.44는 첨부파일이 실제로 지워져 NULL이 될 수 있어 번호 키를 두었다. 새 구상은 지움 표시만 하므로 (리포트, 첨부파일)을 기본 키로 쓴다.
 
+### 3.14.1 `experienced_interview_kind_report` — 경력 면접 종류별 리포트 (2026-12-15 더함)
+
+경력 지원자 한 명 × 면접 종류(에이전트) 하나의 면접 종류별 리포트를 한 번 만든 것(사용자 결정: 경력도 신입과 같은 구조. 신입 `new_grad_interview_kind_report` 와 같다).
+만드는 순서는 공통 사전 리포트(3.13) → 이 리포트(질문 유형마다 요약 한 칸 + 확인할 점 하나, 3.14.2) → 질문 묶음(확인할 점 하나에서 질문 하나)이다.
+기본 질문을 만들 때 함께 만든다: 그 면접 종류의 것이 없거나, 공통 사전 리포트를 새로 만드는 중일 때(처음 · 다시 추출 · 사전 리포트만 다시 만들기). 질문만 다시 만들 때는 지금 것을 그대로 쓴다.
+다시 만들면 새 줄, 다시 시도하면 같은 줄을 고친다. 끝내 실패하면 질문은 확인할 점 없이 앞의 방식으로 만든다.
+
+| 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
+|---|---|---|---|---|---|
+| `kind_report_id` | VARCHAR2(20 CHAR) | N |  | 면접 종류별 리포트 ID. `EKR` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `EKR2026121500000001`. 시퀀스 `experienced_sequence` | - |
+| `applicant_number` | VARCHAR2(20 CHAR) | N |  | 지원자ID | 지원자ID |
+| `agent_id` | VARCHAR2(20 CHAR) | N |  | 면접 종류 → `agent.agent_id` | - |
+| `pre_interview_report_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 사전 리포트(공통 부분) → `experienced_pre_interview_report.pre_interview_report_id`. 없었거나 실패했으면 NULL | - |
+| `generation_status` | VARCHAR2(20 CHAR) | N |  | 상태(3.13 과 같다). 요약과 확인할 점이 모두 끝나야 `SUCCEEDED` | - |
+| `attempt_count` | NUMBER(2) | N | `1` | 시도 횟수(3.13 과 같다) | - |
+| `last_attempted_at` | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 | - |
+| `next_attempt_at` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |
+| `failure_reason` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭 | - |
+| `ai_model_name` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 | - |
+| `prompt_version` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, `kind-report-v1`) | - |
+| `creation_cause` | VARCHAR2(30 CHAR) | N |  | 만든 까닭 `FIRST` · `ATTACHMENT_CHANGED` · `MANUAL`(질문 묶음과 같은 값. 처음 만들면 늘 `FIRST`) | - |
+| `is_current` | VARCHAR2(1 CHAR) | N | `'N'` | 지금 쓰는 줄인가. 다 만든 줄만 `Y`. (지원자ID, 에이전트)마다 하나 | - |
+| `generated_at` | TIMESTAMP | Y |  | 다 만든 때 | - |
+| `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
+| `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
+
+- 제약: 기본 키 (`kind_report_id`), `CHECK` 는 3.13 과 같은 것(ID 모양 `^EKR[0-9]{16}$`).
+- ID 매기기: `'EKR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')`.
+- 외래 키: `agent_id` → `agent.agent_id`, `pre_interview_report_id` → `experienced_pre_interview_report.pre_interview_report_id`.
+- 함수 유니크 인덱스 `current`: 지금 쓰는 줄은 (지원자ID, 에이전트)마다 하나.
+- 찾기용 인덱스: `applicant_number`, `agent_id`, `pre_interview_report_id`, (`generation_status`, `next_attempt_at`).
+- 신입과 다른 점: 채용 시즌 칸이 없고, "다시 만들 것"(`needs_regeneration`) 칸이 없다(경력은 첨부파일이 바뀌면 바로 다시 만든다).
+
+### 3.14.2 `experienced_check_point` — 경력 면접 종류별 요약과 확인할 점 (2026-12-15 더함)
+
+면접 종류별 리포트(3.14.1)의 한 칸: 질문 유형 하나의 요약(지원자 정보에 적힌 사실)과 확인할 점(면접에서 물어 확인할 것). 신입 `new_grad_check_point` 와 같다.
+리포트가 다 만들어질 때 한꺼번에 넣는다. 질문은 확인할 점 하나에서 하나를 만들고 이 줄을 가리킨다(`experienced_question.check_point_id`).
+
+| 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
+|---|---|---|---|---|---|
+| `check_point_id` | VARCHAR2(20 CHAR) | N |  | 확인할 점 ID. `ECP` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 시퀀스 `question_sequence` | - |
+| `kind_report_id` | VARCHAR2(20 CHAR) | N |  | 어느 면접 종류별 리포트의 칸인가 → `experienced_interview_kind_report.kind_report_id` | - |
+| `sequence_number` | NUMBER(3) | N |  | 리포트 안의 순서(질문 유형의 순서, 1부터) | - |
+| `question_type_id` | VARCHAR2(20 CHAR) | N |  | 어느 질문 유형의 칸인가 → `question_type.question_type_id`. 리포트마다 질문 유형 하나에 하나 | - |
+| `question_type_name` | VARCHAR2(100 CHAR) | N |  | 만든 때의 질문 유형 이름 | - |
+| `summary` | VARCHAR2(1000 CHAR) | N |  | 요약: 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장 | - |
+| `sources` | VARCHAR2(500 CHAR) | Y |  | 요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것 | - |
+| `title` | VARCHAR2(200 CHAR) | Y |  | 확인할 점의 제목. 만들지 못했으면 NULL | - |
+| `content` | VARCHAR2(1000 CHAR) | Y |  | 확인할 점의 설명: 무엇을 물어 확인할지. 제목과 함께 차거나 함께 빈다 | - |
+| `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
+| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
+| `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
+
+- 제약: 기본 키 (`check_point_id`), `CHECK (REGEXP_LIKE(check_point_id, '^ECP[0-9]{16}$'))`, `CHECK (sequence_number >= 1)`, `CHECK ((title IS NULL AND content IS NULL) OR (title IS NOT NULL AND content IS NOT NULL))`, 유니크 (`kind_report_id`, `sequence_number`) · (`kind_report_id`, `question_type_id`).
+- 외래 키: `kind_report_id` → `experienced_interview_kind_report.kind_report_id`, `question_type_id` → `question_type.question_type_id`.
+- 찾기용 인덱스: `question_type_id`.
+
 ### 3.15 `experienced_question_set` — 경력 질문 묶음
 
 경력 지원자 한 명 × 면접 종류(에이전트) 하나의 질문을 한 번 만든 것. 기본 묶음과 면접위원 묶음을 `creator_kind` 로 나눈다. 면접 일정이 맞춰진 면접 종류만 만든다(2026-12-05 사용자).
@@ -651,6 +714,7 @@ erDiagram
 | `creator_kind` | VARCHAR2(20 CHAR) | N |  | 만든 쪽 `DEFAULT`(기본) · `INTERVIEWER`(면접위원) | - |
 | `interviewer_employee_number` | VARCHAR2(30 CHAR) | Y |  | 면접위원 묶음을 만든 면접위원의 사번. 기본 묶음은 NULL | - |
 | `pre_interview_report_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 사전 리포트 → `experienced_pre_interview_report.pre_interview_report_id`. 리포트가 실패했으면 NULL | - |
+| `kind_report_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 면접 종류별 리포트 → `experienced_interview_kind_report.kind_report_id`. 없었거나 실패했으면 NULL(확인할 점 없이 만든 질문. 2026-12-15 더함) | - |
 | `regeneration_scope` | VARCHAR2(20 CHAR) | N |  | 만든 범위 `ALL`(전체) · `SELECTED`(고른 질문만) | - |
 | `base_question_set_id` | VARCHAR2(20 CHAR) | Y |  | 고른 질문만 다시 만들 때 바탕 묶음 → `experienced_question_set.question_set_id`. `ALL` 이면 NULL | - |
 | `target_question_count` | NUMBER(2) | N |  | 목표 질문 수(1~10). 질문 준비의 최대 질문 수를 옮겨 적는다 | - |
@@ -660,6 +724,7 @@ erDiagram
 | `next_attempt_at` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |
 | `failure_reason` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭. 질문 묶음은 개수 부족의 까닭도 적는다 | - |
 | `ai_model_name` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 | - |
+| `prompt_version` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, `questions-v1`. 2026-12-15 더함). 그 전에 만든 줄은 NULL | - |
 | `creation_cause` | VARCHAR2(30 CHAR) | N |  | 만든 까닭 `FIRST`(처음) · `ATTACHMENT_CHANGED`(다시 추출해 첨부파일이 바뀜, 자동) · `MANUAL`(사람이 다시 만들기를 누름) | - |
 | `is_current` | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 `Y` | - |
 | `generated_at` | TIMESTAMP | Y |  | 다 만든 때 | - |
@@ -686,7 +751,7 @@ erDiagram
   - `CHECK (is_current IN ('Y', 'N'))`
   - `CHECK (creator_kind = 'DEFAULT' OR regeneration_scope = 'SELECTED')`
 - ID 매기기: `'EQS' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(question_sequence.NEXTVAL, 8, '0')`.
-- 외래 키: `agent_id` → `agent.agent_id`, `pre_interview_report_id` → `experienced_pre_interview_report.pre_interview_report_id`, `base_question_set_id` → `experienced_question_set.question_set_id`.
+- 외래 키: `agent_id` → `agent.agent_id`, `pre_interview_report_id` → `experienced_pre_interview_report.pre_interview_report_id`, `kind_report_id` → `experienced_interview_kind_report.kind_report_id`(찾기용 인덱스도 둔다), `base_question_set_id` → `experienced_question_set.question_set_id`.
 - 함수 유니크 인덱스 `current`: 지금 쓰는 묶음은 (지원자ID, 에이전트, 만든 면접위원)마다 하나(기본 묶음은 사번 자리를 `-` 로 센다).
 - 찾기용 인덱스: (`applicant_number`, `agent_id`) 면접의 묶음, `agent_id`(에이전트를 지울 때 쓰였는지), (`generation_result`, `next_attempt_at`) 다시 시도할 줄, 외래 키 칸 둘.
 - 면접위원 묶음은 늘 고른 질문만(`SELECTED`)이다(`CHECK`). 페르소나는 묶음이 아니라 질문 줄(3.16)에 둔다(신입과 같다) (결정, 2026-12-09 사용자 "권장안대로 수정해줘").
@@ -705,6 +770,7 @@ erDiagram
 | `question_type_name` | VARCHAR2(100 CHAR) | Y |  | 만든 때의 질문 유형 이름 | - |
 | `question_type_priority` | NUMBER(10) | Y |  | 만든 때의 질문 유형 우선순위 | - |
 | `copied_from_question_id` | VARCHAR2(20 CHAR) | Y |  | 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 → `experienced_question.question_id` | - |
+| `check_point_id` | VARCHAR2(20 CHAR) | Y |  | 바탕 확인할 점 → `experienced_check_point.check_point_id`. 확인할 점에서 만든 준비된 질문만 채운다(꼬리 질문 · 대체 질문은 NULL. 옮겨 적은 줄은 바탕 줄의 값. 2026-12-15 더함). `CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N'))`, 외래 키 · 찾기용 인덱스 | - |
 | `persona_id` | VARCHAR2(20 CHAR) | Y |  | 이 줄을 만들 때 쓴 페르소나 → `persona.persona_id`. NULL = 페르소나 없이(기본 묶음의 줄, 페르소나 없이 다시 만든 줄). 옮겨 적은 줄은 바탕 줄의 값을 그대로 옮긴다. 질문과 함께 새로 나온 예상 꼬리 질문에도 같은 페르소나를 적는다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘") | - |
 | `generated_question_set_id` | VARCHAR2(20 CHAR) | N |  | 이 줄을 AI가 실제로 만든 묶음 → `experienced_question_set.question_set_id`. 이 묶음에서 만든 줄은 자기 묶음, 옮겨 적은 줄은 바탕 줄의 값을 그대로 옮긴다. 그 묶음이 면접위원 묶음이면 "다시 만든 줄"이고, 예상 꼬리 질문의 값이 위 질문과 다르면 꼬리 질문만 따로 다시 만든 것이다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘") | - |
 | `sequence_number` | NUMBER(3) | N |  | 순서. 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 | - |

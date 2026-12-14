@@ -1,6 +1,9 @@
--- 새 구상(docs/20261204/experienced-db.md)의 경력 표 26개. Oracle 19c. 불러오기 기록을 먼저 만든다(기본사항 · 결과가 가리킨다).
+-- 새 구상(docs/20261204/experienced-db.md)의 경력 표 28개(2026-12-15 둘 더함). Oracle 19c. 불러오기 기록을 먼저 만든다(기본사항 · 결과가 가리킨다).
 -- tools/db/build-experienced-20261204.js 가 만든다. 손으로 고치지 않는다.
 -- 시퀀스는 sequences.sql 이, 에이전트 표는 agent-db.sql 이 먼저 만든다(면접 일정이 agent 를 가리킨다).
+-- 2026-12-15 손으로 더함(사용자 결정: 경력도 신입과 같은 구조. 만드는 순서: 공통 사전 리포트 → 면접 종류별 요약 + 확인할 점 → 질문):
+--   면접 종류별 리포트 experienced_interview_kind_report, 그 칸 experienced_check_point, 사전 리포트 · 질문 묶음의 prompt_version,
+--   질문 묶음의 kind_report_id, 질문의 check_point_id.
 
 -- 경력 불러오기 기록
 CREATE TABLE experienced_applicant_import (
@@ -465,6 +468,7 @@ CREATE TABLE experienced_pre_interview_report (
   content                 CLOB,
   failure_reason          VARCHAR2(1000 CHAR),
   ai_model_name           VARCHAR2(100 CHAR),
+  prompt_version          VARCHAR2(30 CHAR),
   creation_cause          VARCHAR2(30 CHAR) NOT NULL,
   is_current              VARCHAR2(1 CHAR) NOT NULL,
   generated_at            TIMESTAMP,
@@ -493,6 +497,7 @@ COMMENT ON COLUMN experienced_pre_interview_report.next_attempt_at IS '다음에
 COMMENT ON COLUMN experienced_pre_interview_report.content IS '사전 리포트 전체(JSON 하나. 모양은 신입과 같다). 다 만들기 전 · 실패는 NULL';
 COMMENT ON COLUMN experienced_pre_interview_report.failure_reason IS '실패 까닭. 질문 묶음은 개수 부족의 까닭도 적는다';
 COMMENT ON COLUMN experienced_pre_interview_report.ai_model_name IS '만들 때 쓴 AI 모델 이름';
+COMMENT ON COLUMN experienced_pre_interview_report.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자, common-report-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL';
 COMMENT ON COLUMN experienced_pre_interview_report.creation_cause IS '만든 까닭 FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름)';
 COMMENT ON COLUMN experienced_pre_interview_report.is_current IS '지금 쓰는 줄인가. 다 만든 줄만 Y';
 COMMENT ON COLUMN experienced_pre_interview_report.generated_at IS '다 만든 때';
@@ -538,6 +543,110 @@ ALTER TABLE experienced_pre_interview_report_attachment ADD CONSTRAINT exp_pre_i
 ALTER TABLE experienced_pre_interview_report_attachment ADD CONSTRAINT exp_pre_interview_report_attachment_attachment_id_foreign_key FOREIGN KEY (attachment_id) REFERENCES experienced_applicant_attachment(attachment_id);
 CREATE INDEX exp_pre_interview_report_attachment_attachment_id_index ON experienced_pre_interview_report_attachment (attachment_id);
 
+-- 경력 면접 종류별 리포트(2026-12-15)
+CREATE TABLE experienced_interview_kind_report (
+  kind_report_id           VARCHAR2(20 CHAR) NOT NULL,
+  applicant_number         VARCHAR2(20 CHAR) NOT NULL,
+  agent_id                 VARCHAR2(20 CHAR) NOT NULL,
+  pre_interview_report_id  VARCHAR2(20 CHAR),
+  generation_status        VARCHAR2(20 CHAR) NOT NULL,
+  attempt_count            NUMBER(2) DEFAULT 1 NOT NULL,
+  last_attempted_at        TIMESTAMP NOT NULL,
+  next_attempt_at          TIMESTAMP,
+  failure_reason           VARCHAR2(1000 CHAR),
+  ai_model_name            VARCHAR2(100 CHAR),
+  prompt_version           VARCHAR2(30 CHAR),
+  creation_cause           VARCHAR2(30 CHAR) NOT NULL,
+  is_current               VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
+  generated_at             TIMESTAMP,
+  is_deleted               VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
+  created_by               VARCHAR2(30 CHAR) NOT NULL,
+  created_at               TIMESTAMP NOT NULL,
+  updated_by               VARCHAR2(30 CHAR) NOT NULL,
+  updated_at               TIMESTAMP NOT NULL,
+  CONSTRAINT exp_interview_kind_report_primary_key PRIMARY KEY (kind_report_id),
+  CONSTRAINT exp_interview_kind_report_check_1 CHECK (is_deleted IN ('Y', 'N')),
+  CONSTRAINT exp_interview_kind_report_check_2 CHECK (REGEXP_LIKE(kind_report_id, '^EKR[0-9]{16}$')),
+  CONSTRAINT exp_interview_kind_report_check_3 CHECK (generation_status IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED')),
+  CONSTRAINT exp_interview_kind_report_check_4 CHECK ((generation_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (generation_status <> 'RETRY' AND next_attempt_at IS NULL)),
+  CONSTRAINT exp_interview_kind_report_check_5 CHECK (is_current = 'N' OR generation_status = 'SUCCEEDED'),
+  CONSTRAINT exp_interview_kind_report_check_6 CHECK (attempt_count >= 1),
+  CONSTRAINT exp_interview_kind_report_check_7 CHECK (creation_cause IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL')),
+  CONSTRAINT exp_interview_kind_report_check_8 CHECK (is_current IN ('Y', 'N'))
+);
+COMMENT ON TABLE experienced_interview_kind_report IS '경력 면접 종류별 리포트';
+COMMENT ON COLUMN experienced_interview_kind_report.kind_report_id IS '면접 종류별 리포트 ID. EKR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 EKR2026121500000001. 시퀀스 experienced_sequence';
+COMMENT ON COLUMN experienced_interview_kind_report.applicant_number IS '지원자ID. 경력 지원자 표와 글자로 잇는다(외래 키 없음)';
+COMMENT ON COLUMN experienced_interview_kind_report.agent_id IS '면접 종류 → agent.agent_id. 지원자 × 면접 종류마다 따로 만든다';
+COMMENT ON COLUMN experienced_interview_kind_report.pre_interview_report_id IS '만들 때 쓴 사전 리포트(공통 부분) → experienced_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL';
+COMMENT ON COLUMN experienced_interview_kind_report.generation_status IS '상태. RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED';
+COMMENT ON COLUMN experienced_interview_kind_report.attempt_count IS '이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다';
+COMMENT ON COLUMN experienced_interview_kind_report.last_attempted_at IS '마지막으로 시도를 시작한 때';
+COMMENT ON COLUMN experienced_interview_kind_report.next_attempt_at IS '다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';
+COMMENT ON COLUMN experienced_interview_kind_report.failure_reason IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류';
+COMMENT ON COLUMN experienced_interview_kind_report.ai_model_name IS '만들 때 쓴 AI 모델 이름. 시작하기 전에 실패했으면 NULL';
+COMMENT ON COLUMN experienced_interview_kind_report.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL';
+COMMENT ON COLUMN experienced_interview_kind_report.creation_cause IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름)';
+COMMENT ON COLUMN experienced_interview_kind_report.is_current IS '지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다. (지원자ID, 에이전트)마다 하나';
+COMMENT ON COLUMN experienced_interview_kind_report.generated_at IS '다 만든 때. 결과가 나오면 채운다';
+COMMENT ON COLUMN experienced_interview_kind_report.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
+COMMENT ON COLUMN experienced_interview_kind_report.created_by IS '등록아이디. 만들기를 누른 사람의 사번. 작업이 만들었으면 SYSTEM';
+COMMENT ON COLUMN experienced_interview_kind_report.created_at IS '등록일. 만들기 시작한 때';
+COMMENT ON COLUMN experienced_interview_kind_report.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
+COMMENT ON COLUMN experienced_interview_kind_report.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
+-- ID: 'EKR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
+ALTER TABLE experienced_interview_kind_report ADD CONSTRAINT exp_interview_kind_report_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
+ALTER TABLE experienced_interview_kind_report ADD CONSTRAINT exp_interview_kind_report_pre_interview_report_id_foreign_key FOREIGN KEY (pre_interview_report_id) REFERENCES experienced_pre_interview_report(pre_interview_report_id);
+CREATE UNIQUE INDEX exp_interview_kind_report_current_unique ON experienced_interview_kind_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END);
+CREATE INDEX exp_interview_kind_report_applicant_number_index ON experienced_interview_kind_report (applicant_number);
+CREATE INDEX exp_interview_kind_report_agent_id_index ON experienced_interview_kind_report (agent_id);
+CREATE INDEX exp_interview_kind_report_pre_interview_report_id_index ON experienced_interview_kind_report (pre_interview_report_id);
+CREATE INDEX exp_interview_kind_report_generation_status_next_attempt_at_index ON experienced_interview_kind_report (generation_status, next_attempt_at);
+
+-- 경력 면접 종류별 리포트의 칸: 질문 유형마다 요약 + 확인할 점(2026-12-15)
+CREATE TABLE experienced_check_point (
+  check_point_id     VARCHAR2(20 CHAR) NOT NULL,
+  kind_report_id     VARCHAR2(20 CHAR) NOT NULL,
+  sequence_number    NUMBER(3) NOT NULL,
+  question_type_id   VARCHAR2(20 CHAR) NOT NULL,
+  question_type_name VARCHAR2(100 CHAR) NOT NULL,
+  summary            VARCHAR2(1000 CHAR) NOT NULL,
+  sources            VARCHAR2(500 CHAR),
+  title              VARCHAR2(200 CHAR),
+  content            VARCHAR2(1000 CHAR),
+  is_deleted         VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
+  created_by         VARCHAR2(30 CHAR) NOT NULL,
+  created_at         TIMESTAMP NOT NULL,
+  updated_by         VARCHAR2(30 CHAR) NOT NULL,
+  updated_at         TIMESTAMP NOT NULL,
+  CONSTRAINT exp_check_point_primary_key PRIMARY KEY (check_point_id),
+  CONSTRAINT exp_check_point_check_1 CHECK (is_deleted IN ('Y', 'N')),
+  CONSTRAINT exp_check_point_check_2 CHECK (REGEXP_LIKE(check_point_id, '^ECP[0-9]{16}$')),
+  CONSTRAINT exp_check_point_check_3 CHECK (sequence_number >= 1),
+  CONSTRAINT exp_check_point_check_4 CHECK ((title IS NULL AND content IS NULL) OR (title IS NOT NULL AND content IS NOT NULL)),
+  CONSTRAINT exp_check_point_order_unique UNIQUE (kind_report_id, sequence_number),
+  CONSTRAINT exp_check_point_type_unique UNIQUE (kind_report_id, question_type_id)
+);
+COMMENT ON TABLE experienced_check_point IS '경력 면접 종류별 요약과 확인할 점';
+COMMENT ON COLUMN experienced_check_point.check_point_id IS '확인할 점 ID. ECP + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 ECP2026121500000001. 시퀀스 question_sequence';
+COMMENT ON COLUMN experienced_check_point.kind_report_id IS '어느 면접 종류별 리포트의 칸인가 → experienced_interview_kind_report.kind_report_id';
+COMMENT ON COLUMN experienced_check_point.sequence_number IS '리포트 안의 순서(질문 유형의 순서, 1부터)';
+COMMENT ON COLUMN experienced_check_point.question_type_id IS '어느 질문 유형의 칸인가 → question_type.question_type_id. 리포트마다 질문 유형 하나에 하나';
+COMMENT ON COLUMN experienced_check_point.question_type_name IS '만든 때의 질문 유형 이름(화면의 배지)';
+COMMENT ON COLUMN experienced_check_point.summary IS '요약: 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장';
+COMMENT ON COLUMN experienced_check_point.sources IS '요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것(예 근무경력.담당업무)';
+COMMENT ON COLUMN experienced_check_point.title IS '확인할 점의 제목(예 이직 사유). 만들지 못했으면 NULL';
+COMMENT ON COLUMN experienced_check_point.content IS '확인할 점의 설명: 무엇을 물어 확인할지. 제목과 함께 차거나 함께 빈다';
+COMMENT ON COLUMN experienced_check_point.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
+COMMENT ON COLUMN experienced_check_point.created_by IS '등록아이디. 만들기를 누른 사람의 사번. 작업이 만들었으면 SYSTEM';
+COMMENT ON COLUMN experienced_check_point.created_at IS '등록일. 만들기 시작한 때';
+COMMENT ON COLUMN experienced_check_point.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
+COMMENT ON COLUMN experienced_check_point.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
+-- ID: 'ECP' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(question_sequence.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
+ALTER TABLE experienced_check_point ADD CONSTRAINT exp_check_point_kind_report_id_foreign_key FOREIGN KEY (kind_report_id) REFERENCES experienced_interview_kind_report(kind_report_id);
+ALTER TABLE experienced_check_point ADD CONSTRAINT exp_check_point_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
+CREATE INDEX exp_check_point_question_type_id_index ON experienced_check_point (question_type_id);
+
 -- 경력 질문 묶음
 CREATE TABLE experienced_question_set (
   question_set_id             VARCHAR2(20 CHAR) NOT NULL,
@@ -547,6 +656,7 @@ CREATE TABLE experienced_question_set (
   interviewer_employee_number VARCHAR2(30 CHAR),
   persona_id                  VARCHAR2(20 CHAR),
   pre_interview_report_id     VARCHAR2(20 CHAR),
+  kind_report_id              VARCHAR2(20 CHAR),
   regeneration_scope          VARCHAR2(20 CHAR) NOT NULL,
   base_question_set_id        VARCHAR2(20 CHAR),
   target_question_count       NUMBER(2) NOT NULL,
@@ -556,6 +666,7 @@ CREATE TABLE experienced_question_set (
   next_attempt_at             TIMESTAMP,
   failure_reason              VARCHAR2(1000 CHAR),
   ai_model_name               VARCHAR2(100 CHAR),
+  prompt_version              VARCHAR2(30 CHAR),
   creation_cause              VARCHAR2(30 CHAR) NOT NULL,
   is_current                  VARCHAR2(1 CHAR) NOT NULL,
   generated_at                TIMESTAMP,
@@ -587,6 +698,7 @@ COMMENT ON COLUMN experienced_question_set.creator_kind IS '만든 쪽 DEFAULT(�
 COMMENT ON COLUMN experienced_question_set.interviewer_employee_number IS '면접위원 묶음을 만든 면접위원의 사번. 기본 묶음은 NULL';
 COMMENT ON COLUMN experienced_question_set.persona_id IS '만들 때 쓴 페르소나 → persona.persona_id. NULL = 페르소나 없이';
 COMMENT ON COLUMN experienced_question_set.pre_interview_report_id IS '만들 때 쓴 사전 리포트 → experienced_pre_interview_report.pre_interview_report_id. 리포트가 실패했으면 NULL';
+COMMENT ON COLUMN experienced_question_set.kind_report_id IS '만들 때 쓴 면접 종류별 리포트 → experienced_interview_kind_report.kind_report_id. 없었거나 실패했으면 NULL(확인할 점 없이 만든 질문. 2026-12-15)';
 COMMENT ON COLUMN experienced_question_set.regeneration_scope IS '만든 범위 ALL(전체) · SELECTED(고른 질문만)';
 COMMENT ON COLUMN experienced_question_set.base_question_set_id IS '고른 질문만 다시 만들 때 바탕 묶음 → experienced_question_set.question_set_id. ALL 이면 NULL';
 COMMENT ON COLUMN experienced_question_set.target_question_count IS '목표 질문 수(1~10). 질문 준비의 최대 질문 수를 옮겨 적는다';
@@ -596,6 +708,7 @@ COMMENT ON COLUMN experienced_question_set.last_attempted_at IS '마지막으로
 COMMENT ON COLUMN experienced_question_set.next_attempt_at IS '다음에 다시 시도할 때. RETRY 일 때만';
 COMMENT ON COLUMN experienced_question_set.failure_reason IS '실패 까닭. 질문 묶음은 개수 부족의 까닭도 적는다';
 COMMENT ON COLUMN experienced_question_set.ai_model_name IS '만들 때 쓴 AI 모델 이름';
+COMMENT ON COLUMN experienced_question_set.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자, questions-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL';
 COMMENT ON COLUMN experienced_question_set.creation_cause IS '만든 까닭 FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름)';
 COMMENT ON COLUMN experienced_question_set.is_current IS '지금 쓰는 줄인가. 다 만든 줄만 Y';
 COMMENT ON COLUMN experienced_question_set.generated_at IS '다 만든 때';
@@ -608,12 +721,14 @@ COMMENT ON COLUMN experienced_question_set.updated_at IS '수정일. 마지막�
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_persona_id_foreign_key FOREIGN KEY (persona_id) REFERENCES persona(persona_id);
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_pre_interview_report_id_foreign_key FOREIGN KEY (pre_interview_report_id) REFERENCES experienced_pre_interview_report(pre_interview_report_id);
+ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_kind_report_id_foreign_key FOREIGN KEY (kind_report_id) REFERENCES experienced_interview_kind_report(kind_report_id);
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_base_question_set_id_foreign_key FOREIGN KEY (base_question_set_id) REFERENCES experienced_question_set(question_set_id);
 CREATE UNIQUE INDEX exp_question_set_current_unique ON experienced_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN NVL(interviewer_employee_number, '-') END);
 CREATE INDEX exp_question_set_applicant_number_agent_id_index ON experienced_question_set (applicant_number, agent_id);
 CREATE INDEX exp_question_set_agent_id_index ON experienced_question_set (agent_id);
 CREATE INDEX exp_question_set_generation_result_next_attempt_at_index ON experienced_question_set (generation_result, next_attempt_at);
 CREATE INDEX exp_question_set_pre_interview_report_id_index ON experienced_question_set (pre_interview_report_id);
+CREATE INDEX exp_question_set_kind_report_id_index ON experienced_question_set (kind_report_id);
 CREATE INDEX exp_question_set_base_question_set_id_index ON experienced_question_set (base_question_set_id);
 CREATE INDEX exp_question_set_persona_id_index ON experienced_question_set (persona_id);
 
@@ -626,6 +741,7 @@ CREATE TABLE experienced_question (
   question_type_name      VARCHAR2(100 CHAR),
   question_type_priority  NUMBER(10),
   copied_from_question_id VARCHAR2(20 CHAR),
+  check_point_id          VARCHAR2(20 CHAR),
   sequence_number         NUMBER(3) NOT NULL,
   question_text           VARCHAR2(1000 CHAR) NOT NULL,
   referenced_information  VARCHAR2(500 CHAR),
@@ -640,7 +756,8 @@ CREATE TABLE experienced_question (
   CONSTRAINT exp_question_check_2 CHECK (REGEXP_LIKE(question_id, '^EQI[0-9]{16}$')),
   CONSTRAINT exp_question_check_3 CHECK (is_fallback IN ('Y', 'N')),
   CONSTRAINT exp_question_check_4 CHECK (sequence_number >= 1),
-  CONSTRAINT exp_question_check_5 CHECK (parent_question_id IS NULL OR parent_question_id <> question_id)
+  CONSTRAINT exp_question_check_5 CHECK (parent_question_id IS NULL OR parent_question_id <> question_id),
+  CONSTRAINT exp_question_check_6 CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N'))
 );
 COMMENT ON TABLE experienced_question IS '경력 면접 질문';
 COMMENT ON COLUMN experienced_question.question_id IS '질문 ID. EQI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQI2026120500000001. 시퀀스 question_sequence';
@@ -650,6 +767,7 @@ COMMENT ON COLUMN experienced_question.question_type_id IS '어느 질문 유형
 COMMENT ON COLUMN experienced_question.question_type_name IS '만든 때의 질문 유형 이름';
 COMMENT ON COLUMN experienced_question.question_type_priority IS '만든 때의 질문 유형 우선순위';
 COMMENT ON COLUMN experienced_question.copied_from_question_id IS '고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 → experienced_question.question_id';
+COMMENT ON COLUMN experienced_question.check_point_id IS '바탕 확인할 점 → experienced_check_point.check_point_id. 확인할 점에서 만든 준비된 질문만 채운다(꼬리 질문 · 대체 질문은 NULL. 2026-12-15). 옮겨 적은 줄은 바탕 줄의 값';
 COMMENT ON COLUMN experienced_question.sequence_number IS '순서. 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터';
 COMMENT ON COLUMN experienced_question.question_text IS '질문 글';
 COMMENT ON COLUMN experienced_question.referenced_information IS '참고한 지원자 정보(예: 근무경력, 첨부파일 이력서)';
@@ -664,10 +782,12 @@ ALTER TABLE experienced_question ADD CONSTRAINT exp_question_question_set_id_for
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_parent_question_id_foreign_key FOREIGN KEY (parent_question_id) REFERENCES experienced_question(question_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_copied_from_question_id_foreign_key FOREIGN KEY (copied_from_question_id) REFERENCES experienced_question(question_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
+ALTER TABLE experienced_question ADD CONSTRAINT exp_question_check_point_id_foreign_key FOREIGN KEY (check_point_id) REFERENCES experienced_check_point(check_point_id);
 CREATE UNIQUE INDEX exp_question_order_unique ON experienced_question (question_set_id, NVL(parent_question_id, '-'), sequence_number);
 CREATE INDEX exp_question_parent_question_id_index ON experienced_question (parent_question_id);
 CREATE INDEX exp_question_copied_from_question_id_index ON experienced_question (copied_from_question_id);
 CREATE INDEX exp_question_question_type_id_index ON experienced_question (question_type_id);
+CREATE INDEX exp_question_check_point_id_index ON experienced_question (check_point_id);
 
 -- 경력 면접 방
 CREATE TABLE experienced_interview_session (

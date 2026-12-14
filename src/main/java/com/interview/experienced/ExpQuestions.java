@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,6 +51,8 @@ class ExpQuestions {
     private final ExpQuestionSetRepository setRepository;
     private final ExpQuestionRepository questionRepository;
     private final ExpPreInterviewReportRepository reportRepository;
+    private final ExpKindReportRepository kindRepository;
+    private final ExpCheckPointRepository checkPointRepository;
     private final ExpPreInterviewReportAttachmentRepository reportFileRepository;
     private final ExpAttachmentRepository attachmentRepository;
     private final ExpGeneration generation;
@@ -73,6 +76,14 @@ class ExpQuestions {
         ExpPreInterviewReport lastManual;
     }
 
+    /** 한 지원자 × 한 에이전트의 면접 종류별 리포트들(2026-12-15). */
+    private static final class Kinds {
+        ExpKindReport current;
+        ExpKindReport latest;
+        /** 화면에서 사전 리포트만 다시 만든(MANUAL) 것 가운데 가장 최근 줄. */
+        ExpKindReport lastManual;
+    }
+
     /** 요청 하나 동안 한꺼번에 읽어 둔 것. */
     final class Ctx {
         final ExpStore.Snapshot data;
@@ -80,6 +91,8 @@ class ExpQuestions {
         final Map<String, ExpInterviewSession> roomByKey = new HashMap<String, ExpInterviewSession>();
         private final Map<String, Sets> sets = new HashMap<String, Sets>();
         private final Map<String, Reports> reports = new HashMap<String, Reports>();
+        /** 면접 종류별 리포트(2026-12-15): 지원자 ID + "\n" + 에이전트 ID → 그 줄들. */
+        private final Map<String, Kinds> kinds = new HashMap<String, Kinds>();
         private final Map<String, Integer> counts = new HashMap<String, Integer>();
         /** 사전 리포트 ID → 그 리포트를 만들 때 남긴 첨부파일 줄. */
         private final Map<String, List<ExpPreInterviewReportAttachment>> reportFiles = new HashMap<String, List<ExpPreInterviewReportAttachment>>();
@@ -140,6 +153,7 @@ class ExpQuestions {
         private void readGenerated() {
             List<ExpQuestionSet> allSets = new ArrayList<ExpQuestionSet>();
             List<ExpPreInterviewReport> allReports = new ArrayList<ExpPreInterviewReport>();
+            List<ExpKindReport> allKinds = new ArrayList<ExpKindReport>();
             List<ExpAttachment> allFiles = new ArrayList<ExpAttachment>();
             // 지원자가 많으면(목록의 상태) 묶음을 한 번에 읽어 거르고 질문 수도 한 번에 센다(2026-12-07)
             boolean wide = scope == null || scope.size() > Chunks.IN_LIMIT;
@@ -152,6 +166,7 @@ class ExpQuestions {
             } else if (scope == null) {
                 allSets = setRepository.findByCreatorKindAndDeletedFalse(ExpQuestionSet.CREATOR_DEFAULT);
                 allReports = reportRepository.findByDeletedFalse();
+                allKinds = kindRepository.findByDeletedFalse();
                 allFiles = attachmentRepository.findByDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc();
             } else {
                 for (List<String> chunk : Chunks.of(new ArrayList<String>(scope))) {
@@ -162,6 +177,7 @@ class ExpQuestions {
                     }
                     if (!statesOnly) {
                         allReports.addAll(reportRepository.findByApplicantNumberInAndDeletedFalse(chunk));
+                        allKinds.addAll(kindRepository.findByApplicantNumberInAndDeletedFalse(chunk));
                     }
                 }
                 if (!statesOnly) {
@@ -211,6 +227,24 @@ class ExpQuestions {
                     of.lastManual = report;
                 }
                 reportIds.add(report.getId());
+            }
+            for (ExpKindReport k : allKinds) {
+                String key = k.getApplicantNumber() + "\n" + k.getAgentId();
+                Kinds of = kinds.get(key);
+                if (of == null) {
+                    of = new Kinds();
+                    kinds.put(key, of);
+                }
+                if (k.isCurrent()) {
+                    of.current = k;
+                }
+                if (of.latest == null || later(k.getCreatedAt(), k.getId(), of.latest.getCreatedAt(), of.latest.getId())) {
+                    of.latest = k;
+                }
+                if (ExpQuestionSet.CAUSE_MANUAL.equals(k.getCreationCause())
+                        && (of.lastManual == null || later(k.getCreatedAt(), k.getId(), of.lastManual.getCreatedAt(), of.lastManual.getId()))) {
+                    of.lastManual = k;
+                }
             }
             if (wide) {
                 for (ExpSetCountRow row : applicantQueryMapper.countMainsOfCurrentSets()) {
@@ -427,6 +461,12 @@ class ExpQuestions {
                 set.locked = closed || started || (set.interviewDate != null && set.interviewDate.compareTo(today) <= 0);
                 set.lockedByDateOnly = !closed && !started;
             }
+            Kinds kind = kinds.get(applicantId + "\n" + a.getId());
+            if (kind != null) {
+                set.kindCurrent = kind.current;
+                set.kindLatest = kind.latest;
+                set.kindLastManual = kind.lastManual;
+            }
             if (set.type == null) {
                 set.status = "FAILED";
                 set.reason = "맞는 면접 종류가 없습니다(면접 종류 코드 " + a.getInterviewType()
@@ -535,6 +575,10 @@ class ExpQuestions {
         boolean showingPrevious;
         /** 고른 질문만 다시 만드는 중(2026-12-09): 지금 쓰는 질문은 그대로 보이고 status 도 그 질문의 결과다. */
         boolean partialRunning;
+        /** 면접 종류별 리포트(2026-12-15): 지금 쓰는 줄 · 가장 최근 줄 · 화면에서 다시 만든 가장 최근 줄. 없으면 null. */
+        ExpKindReport kindCurrent;
+        ExpKindReport kindLatest;
+        ExpKindReport kindLastManual;
         /** 질문에 쓴 사전 리포트가 못 쓴 첨부파일의 이름. */
         List<String> missing = new ArrayList<String>();
         /** 질문에 쓴 사전 리포트를 만든 뒤에 추출 결과가 바뀐 첨부파일의 이름. */
@@ -671,6 +715,8 @@ class ExpQuestions {
         o.put("regeneratedBy", set.regeneratedBy);
         o.put("generatedAt", set.generatedAt);
         o.put("reason", set.reason);
+        // 그 면접 종류의 리포트(요약 + 확인할 점. 2026-12-15. API 명세 11.2)
+        o.set("kindSummary", kindSummary(set));
         o.set("questions", set.current == null ? Json.array() : questions(set.current.getId()));
         o.put("status", set.status);
         if (set.kindOff) {
@@ -682,6 +728,56 @@ class ExpQuestions {
         o.putNull("defaultPersona");
         o.put("check", set.needsCheck());
         return o;
+    }
+
+    /**
+     * 면접 종류별 리포트(2026-12-15. API 명세 11.2 · 10.2): { status, generatedAt, reason, items[{ questionTypeName, summary, sources, checkPoint }] }.
+     * status 는 가장 최근 줄의 것(없으면 NONE), items 는 지금 쓰는 줄의 칸(질문 유형의 순서).
+     */
+    ObjectNode kindSummary(QSet set) {
+        ObjectNode o = Json.object();
+        ExpKindReport latest = set.kindLatest;
+        ExpKindReport current = set.kindCurrent;
+        String status = latest == null ? "NONE" : latest.getGenerationStatus();
+        o.put("status", status);
+        o.put("generatedAt", current == null ? null : ExpViews.iso(current.getGeneratedAt()));
+        o.put("reason", latest == null || latest.getFailureReason() == null || ExpPreInterviewReport.SUCCEEDED.equals(status) ? ""
+                : latest.getFailureReason());
+        ArrayNode items = o.putArray("items");
+        if (current != null) {
+            List<ExpCheckPoint> rows = new ArrayList<ExpCheckPoint>(
+                    checkPointRepository.findByKindReportIdInAndDeletedFalse(Collections.singletonList(current.getId())));
+            Collections.sort(rows, new Comparator<ExpCheckPoint>() {
+                @Override
+                public int compare(ExpCheckPoint x, ExpCheckPoint y) {
+                    return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
+                }
+            });
+            for (ExpCheckPoint row : rows) {
+                ObjectNode x = items.addObject();
+                x.put("questionTypeName", row.getQuestionTypeName());
+                x.put("summary", row.getSummary());
+                ArrayNode sources = x.putArray("sources");
+                for (String source : row.getSources() == null ? new String[0] : row.getSources().split(",")) {
+                    if (!source.trim().isEmpty()) {
+                        sources.add(source.trim());
+                    }
+                }
+                x.set("checkPoint", checkPoint(row));
+            }
+        }
+        return o;
+    }
+
+    /** 확인할 점 { title, detail }. 없으면(칸이 없거나 확인할 점을 만들지 못했으면) null 노드. */
+    private static JsonNode checkPoint(ExpCheckPoint row) {
+        if (row == null || row.getTitle() == null) {
+            return Json.object().nullNode();
+        }
+        ObjectNode c = Json.object();
+        c.put("title", row.getTitle());
+        c.put("detail", row.getContent());
+        return c;
     }
 
     /**
@@ -721,6 +817,19 @@ class ExpQuestions {
                 flags.add(Boolean.valueOf(q.getCopiedFromQuestionId() == null));
             }
         }
+        // 질문마다의 바탕 확인할 점(2026-12-15)
+        Set<String> checkIds = new LinkedHashSet<String>();
+        for (ExpQuestion q : all) {
+            if (q.getParentQuestionId() == null && q.getCheckPointId() != null) {
+                checkIds.add(q.getCheckPointId());
+            }
+        }
+        Map<String, ExpCheckPoint> checks = new HashMap<String, ExpCheckPoint>();
+        for (List<String> chunk : Chunks.of(new ArrayList<String>(checkIds))) {
+            for (ExpCheckPoint c : checkPointRepository.findByIdInAndDeletedFalse(chunk)) {
+                checks.put(c.getId(), c);
+            }
+        }
         ArrayNode out = Json.array();
         int order = 0;
         for (ExpQuestion q : all) {
@@ -750,6 +859,7 @@ class ExpQuestions {
                 }
             }
             item.put("fallback", q.isFallback());
+            item.set("checkPoint", checkPoint(q.getCheckPointId() == null ? null : checks.get(q.getCheckPointId())));
             item.put("regenerated", partly && q.getCopiedFromQuestionId() == null);
             // 예상 꼬리질문마다 새로 만들었는가(followUps 와 같은 순서 · 같은 수. 고른 질문만 다시 만든 묶음에서만 true 가 있다)
             ArrayNode fr = item.putArray("followRegenerated");
@@ -811,8 +921,8 @@ class ExpQuestions {
      * 만드는 중 · 다시 시도 기다림인지, 맞춘 일정이 있는지는 부르는 쪽이 먼저 본다({@link QSet#inFlight}, {@link QSet#generatable}).
      */
     /** 사전 리포트만 다시 만들기를 시작한다(2026-12-09. 질문은 그대로). */
-    void submitReport(String applicantId, String who) {
-        generation.startReport(applicantId, who, ExpQuestionSet.CAUSE_MANUAL);
+    void submitReport(String applicantId, String who, List<String> agentIds) {
+        generation.startReport(applicantId, who, ExpQuestionSet.CAUSE_MANUAL, agentIds);
     }
 
     void submit(QSet set, String who, String cause) {
@@ -825,14 +935,26 @@ class ExpQuestions {
      * 옮겨 왔으므로(옮겨 적은 줄이 있으면) 바탕 묶음의 것을 따른다. 바탕을 거슬러 올라가며 통째로 만든 묶음의 것을 돌려준다.
      */
     String questionsReportId(ExpQuestionSet set) {
+        ExpQuestionSet at = wholeSetOf(set);
+        return at == null ? set.getPreInterviewReportId() : at.getPreInterviewReportId();
+    }
+
+    /** questionsReportId 의 면접 종류별 리포트(2026-12-15). */
+    String questionsKindReportId(ExpQuestionSet set) {
+        ExpQuestionSet at = wholeSetOf(set);
+        return at == null ? set.getKindReportId() : at.getKindReportId();
+    }
+
+    /** 바탕을 거슬러 올라가며 통째로 만든 묶음(못 찾으면 null). */
+    private ExpQuestionSet wholeSetOf(ExpQuestionSet set) {
         ExpQuestionSet at = set;
         for (int guard = 0; guard < 50 && at != null; guard++) {
             if (!ExpQuestionSet.SCOPE_SELECTED.equals(at.getRegenerationScope()) || at.getBaseQuestionSetId() == null || !hasCopied(at.getId())) {
-                return at.getPreInterviewReportId();
+                return at;
             }
             at = setRepository.findById(at.getBaseQuestionSetId()).orElse(null);
         }
-        return at == null ? set.getPreInterviewReportId() : at.getPreInterviewReportId();
+        return null;
     }
 
     private boolean hasCopied(String questionSetId) {

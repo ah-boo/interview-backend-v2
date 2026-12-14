@@ -25,6 +25,11 @@ class ExpGenerationTest extends ApiTestSupport {
 
     private static final String BASE = "/api/v1/experienced";
     private static final String NEXT = "EX-2026-0005";
+    /** 면접 종류별 리포트 테스트의 지원자(면접이 앞으로 평일 3일 뒤. 다른 테스트가 보는 NEXT 의 다시 만든 횟수를 건드리지 않는다). */
+    private static final String KIND_APPLICANT = "EX-2026-0007";
+
+    /** 아래 도우미가 보는 지원자. 테스트마다 새 인스턴스라 다른 테스트에 번지지 않는다. */
+    private String applicant = NEXT;
 
     @Autowired
     private ExpPreInterviewReportRepository reportRepository;
@@ -38,14 +43,18 @@ class ExpGenerationTest extends ApiTestSupport {
     private ExpAttachmentRepository attachmentRepository;
     @Autowired
     private ExpGeneration generation;
+    @Autowired
+    private ExpKindReportRepository kindRepository;
+    @Autowired
+    private ExpCheckPointRepository checkPointRepository;
 
     private List<ExpPreInterviewReport> reports() {
-        return reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(NEXT));
+        return reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicant));
     }
 
     private List<ExpQuestionSet> defaultSets() {
         List<ExpQuestionSet> out = new ArrayList<ExpQuestionSet>();
-        for (ExpQuestionSet s : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(NEXT))) {
+        for (ExpQuestionSet s : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicant))) {
             if (s.isDefaultSet()) {
                 out.add(s);
             }
@@ -65,6 +74,11 @@ class ExpGenerationTest extends ApiTestSupport {
     private boolean anyInFlight() {
         for (ExpPreInterviewReport r : reports()) {
             if (r.isInFlight()) {
+                return true;
+            }
+        }
+        for (ExpKindReport k : kindRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicant))) {
+            if (k.isInFlight()) {
                 return true;
             }
         }
@@ -260,5 +274,119 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(done.getAttemptCount()).isEqualTo(2);
         assertThat(done.isCurrent()).isTrue();
         assertThat(setRepository.findById(current.getId()).get().isCurrent()).isFalse();
+    }
+
+    /**
+     * 경력도 신입과 같은 순서로 만든다(2026-12-15 사용자 결정): 사전 리포트(공통 부분) → 면접 종류별 리포트(질문 유형마다 요약 + 확인할 점) → 질문.
+     * 사전 리포트만 다시 만들면 공통 부분과 면접 종류별 리포트를 모두 새로 만들고, 그 뒤에 질문을 다시 만들면 확인할 점 하나에서 질문 하나를 만든다.
+     */
+    @Test
+    void kindReportsAndCheckPointsAreMadeAndShown() throws Exception {
+        applicant = KIND_APPLICANT;
+        final String admin = login("E1001");
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        await("사전 리포트와 질문", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return currentReport() != null && !anyInFlight() && !defaultSets().isEmpty();
+            }
+        });
+        // 질문 유형이 있어야 요약 · 확인할 점이 생긴다(견본에는 질문 유형이 없다): 이 지원자의 면접 종류마다 둘씩 넣고 끝나면 지운다
+        final String url = BASE + "/applicants/" + applicant;
+        List<String[]> addedTypes = new ArrayList<String[]>();
+        for (JsonNode i : apiGet(admin, url).expect(200).json.get("interviews")) {
+            String agentId = i.get("agent").get("id").asText();
+            for (String name : new String[] { "확인점 유형 가", "확인점 유형 나" }) {
+                String id = api(HttpMethod.POST, admin, "/api/v1/agents/" + agentId + "/question-types",
+                        "{\"name\":\"" + name + "\",\"description\":\"확인하려는 것\",\"criteria\":\"직접 한 일을 확인한다.\",\"target\":\"ALL\","
+                                + "\"examples\":\"직접 맡은 일을 말씀해 주세요.\"}").expect(200).json.get("id").asText();
+                addedTypes.add(new String[] { agentId, id });
+            }
+        }
+        try {
+            kindReportsAndCheckPoints(admin, url);
+        } finally {
+            for (String[] t : addedTypes) {
+                api(HttpMethod.DELETE, admin, "/api/v1/agents/" + t[0] + "/question-types/" + t[1], null);
+            }
+        }
+    }
+
+    private void kindReportsAndCheckPoints(final String admin, final String url) throws Exception {
+        // 사전 리포트만 다시 만들기: 공통 부분과 면접 종류마다의 리포트를 함께 만든다
+        JsonNode started = api(HttpMethod.POST, admin, url + "/pre-interview-report/regenerate", "{}").expect(200).json;
+        assertThat(started.get("briefInfo").get("status").asText()).isEqualTo("RUNNING");
+        assertThat(api(HttpMethod.POST, admin, url + "/pre-interview-report/regenerate", "{}").expect(409).json.get("code").asText())
+                .isEqualTo("BRIEF_RUNNING");
+        await("사전 리포트와 면접 종류별 리포트", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return !anyInFlight();
+            }
+        });
+        JsonNode brief = apiGet(admin, url).expect(200).json;
+        assertThat(brief.get("briefInfo").get("status").asText()).isEqualTo("SUCCEEDED");
+        java.util.Set<String> kindIds = new java.util.HashSet<String>();
+        for (ExpKindReport k : kindRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicant))) {
+            if (k.isCurrent()) {
+                kindIds.add(k.getId());
+                assertThat(k.getId()).matches("EKR[0-9]{16}");
+                assertThat(k.getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_MANUAL);
+                assertThat(k.getPreInterviewReportId()).isEqualTo(currentReport().getId());
+                assertThat(k.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_KIND);
+                List<ExpCheckPoint> rows = checkPointRepository.findByKindReportIdInAndDeletedFalse(Collections.singletonList(k.getId()));
+                assertThat(rows).hasSize(2);
+                assertThat(rows.get(0).getId()).matches("ECP[0-9]{16}");
+                assertThat(rows.get(0).getQuestionTypeId()).startsWith("QTP");
+            }
+        }
+        assertThat(kindIds).hasSize(brief.get("interviews").size());
+        assertThat(currentReport().getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_COMMON);
+        for (JsonNode i : brief.get("interviews")) {
+            JsonNode kind = i.get("kindSummary");
+            assertThat(kind.get("status").asText()).isEqualTo("SUCCEEDED");
+            assertThat(kind.get("items").size()).isEqualTo(2);
+            assertThat(kind.get("items").get(0).get("summary").asText()).isNotEmpty();
+            assertThat(kind.get("items").get(0).get("checkPoint").get("title").asText()).isNotEmpty();
+            // 질문은 그대로다: 앞의 리포트로 만든 질문이라 확인할 점이 없고, 사전 리포트를 따로 다시 만든 뒤의 질문이 아니다
+            assertThat(i.get("briefChanged").asBoolean()).isTrue();
+            assertThat(i.get("questions").get(0).get("checkPoint").isNull()).isTrue();
+        }
+
+        // 질문을 다시 만들면 지금 면접 종류별 리포트의 확인할 점 하나에서 질문 하나를 만든다(질문 유형이 둘이라 모자람)
+        for (JsonNode i : brief.get("interviews")) {
+            api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"" + i.get("interviewType").asText() + "\"}").expect(200);
+        }
+        await("확인할 점에서 만든 질문", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return !anyInFlight();
+            }
+        });
+        JsonNode d = apiGet(admin, url).expect(200).json;
+        for (JsonNode i : d.get("interviews")) {
+            assertThat(i.get("status").asText()).isEqualTo("SHORT");
+            assertThat(i.get("questions").size()).as("확인할 점마다 질문 하나").isEqualTo(2);
+            assertThat(i.get("briefChanged").asBoolean()).isFalse();
+            JsonNode item = i.get("kindSummary").get("items").get(0);
+            JsonNode q = i.get("questions").get(0);
+            assertThat(q.get("typeName").asText()).isEqualTo(item.get("questionTypeName").asText());
+            assertThat(q.get("checkPoint").get("title").asText()).isEqualTo(item.get("checkPoint").get("title").asText());
+            assertThat(q.get("fallback").asBoolean()).isFalse();
+        }
+        for (ExpQuestionSet s : defaultSets()) {
+            if (s.isCurrent()) {
+                assertThat(kindIds).contains(s.getKindReportId());
+                assertThat(s.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_QUESTIONS);
+                int linked = 0;
+                for (ExpQuestion q : questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(s.getId()))) {
+                    linked += q.getCheckPointId() != null ? 1 : 0;
+                    if (q.getParentQuestionId() != null) {
+                        assertThat(q.getCheckPointId()).as("꼬리 질문은 확인할 점과 잇지 않는다").isNull();
+                    }
+                }
+                assertThat(linked).isEqualTo(2);
+            }
+        }
     }
 }

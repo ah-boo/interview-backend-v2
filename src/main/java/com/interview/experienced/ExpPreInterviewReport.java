@@ -83,6 +83,10 @@ public class ExpPreInterviewReport extends AuditedRow {
     @Column(name = "ai_model_name", length = 100)
     private String aiModelName;
 
+    /** 만들 때 쓴 지시문 판(서버가 정한 글자, common-report-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. */
+    @Column(name = "prompt_version", length = 30)
+    private String promptVersion;
+
     /** 만든 까닭 FIRST · ATTACHMENT_CHANGED · MANUAL. */
     @Column(name = "creation_cause", nullable = false, length = 30)
     private String creationCause;

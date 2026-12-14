@@ -322,7 +322,14 @@ public class NewGradApplicantService {
     @Transactional(readOnly = true)
     public ObjectNode list(String seasonId, String q, String applicantType, String applyDivision, String questionState, Integer page,
             Integer size) {
-        return applicantList.list(seasons.resolve(seasonId), q, applicantType, applyDivision, questionState, page, size);
+        return list(seasonId, q, applicantType, applyDivision, questionState, null, page, size);
+    }
+
+    /** interviewType(2026-12-14): 질문 탭의 면접 종류. 주면 CHECK 거르기가 그 면접 종류의 것이다. 응답에 interviewKinds(면접 종류마다의 요약). */
+    @Transactional(readOnly = true)
+    public ObjectNode list(String seasonId, String q, String applicantType, String applyDivision, String questionState, String interviewType,
+            Integer page, Integer size) {
+        return applicantList.list(seasons.resolve(seasonId), q, applicantType, applyDivision, questionState, interviewType, page, size);
     }
 
     private static ObjectNode requireApplicant(NewGradStore.Snapshot data, String applicantNo) {

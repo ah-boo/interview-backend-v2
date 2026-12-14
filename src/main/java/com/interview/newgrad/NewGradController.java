@@ -51,8 +51,9 @@ public class NewGradController {
     @GetMapping("/applicants")
     public ObjectNode applicants(@PathVariable(required = false) String seasonId, @RequestParam(required = false) String q, @RequestParam(required = false) String applicantType,
             @RequestParam(required = false) String applyDivision, @RequestParam(required = false) String questionState,
-            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        return applicantService.list(seasonId, q, applicantType, applyDivision, questionState, page, size);
+            @RequestParam(required = false) String interviewType, @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return applicantService.list(seasonId, q, applicantType, applyDivision, questionState, interviewType, page, size);
     }
 
     @GetMapping("/applicants/{applicantNo}")

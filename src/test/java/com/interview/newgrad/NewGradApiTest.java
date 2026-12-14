@@ -206,6 +206,22 @@ class NewGradApiTest extends ApiTestSupport {
         JsonNode todayJob = find(apiGet(admin, BASE + "/applicants/QG-0002").json.get("interviews"), "interviewType", "JOB");
         assertThat(todayJob.get("status").asText()).isEqualTo("OK");
         assertThat(todayJob.get("locked").asBoolean()).isTrue();
+        // 질문 탭의 면접 종류 탭(2026-12-14): interviewKinds 는 면접 종류마다의 요약, interviewType 은 "확인 필요만"을 그 면접 종류로 거른다
+        JsonNode kindList = apiGet(admin, BASE + "/applicants?q=QG-&interviewType=JOB").expect(200).json;
+        assertThat(kindList.get("questionSummary").get("generated").asInt()).as("요약은 시즌 전체: 지원자 × 면접 종류").isGreaterThanOrEqualTo(2);
+        assertThat(kindList.get("items").get(0).get("questions").size()).as("줄은 늘 모든 면접 종류").isEqualTo(2);
+        JsonNode kinds = kindList.get("interviewKinds");
+        assertThat(kinds.size()).isEqualTo(2);
+        assertThat(kinds.get(0).get("interviewType").asText()).isEqualTo("PERSONALITY");
+        assertThat(kinds.get(0).get("name").asText()).isNotEmpty();
+        JsonNode jobKind = find(kinds, "interviewType", "JOB");
+        assertThat(jobKind.get("total").asInt()).isEqualTo(jobKind.get("ok").asInt() + jobKind.get("check").asInt() + jobKind.get("running").asInt());
+        assertThat(jobKind.get("generated").asInt()).as("QG-0002 의 직무 질문").isGreaterThanOrEqualTo(1);
+        assertThat(jobKind.get("byStatus").get("OK").asInt()).isGreaterThanOrEqualTo(1);
+        assertThat(jobKind.get("check").asInt()).isGreaterThanOrEqualTo(2);
+        assertThat(apiGet(admin, BASE + "/applicants?q=QG-&interviewType=JOB&questionState=CHECK").expect(200).json.get("total").asInt())
+                .as("QG-0001 · QG-0003(QG-0002 는 직무가 정상)").isEqualTo(2);
+        assertThat(apiGet(admin, BASE + "/applicants?q=QG-&interviewType=NOPE&questionState=CHECK").expect(200).json.get("total").asInt()).isZero();
         // 잠긴 지원자, 없는 면접 종류, 없는 지원자
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0002/questions/regenerate", "{\"interviewType\":\"JOB\"}")
                 .expect(409).json.get("code").asText()).isEqualTo("QUESTION_LOCKED");

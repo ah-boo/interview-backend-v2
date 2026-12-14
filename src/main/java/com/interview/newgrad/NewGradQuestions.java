@@ -360,8 +360,8 @@ class NewGradQuestions {
             }
             set.needsRegeneration = (current != null && current.isNeedsRegeneration()) || (latest.isInFlight() && latest.isNeedsRegeneration());
             if (set.needsRegeneration) {
-                NewGradQuestionSet flagged = current != null && current.isNeedsRegeneration() ? current : latest;
-                set.regenerationCause = flagged.getNeedsRegenerationCause();
+                // 다시 만들 것이 켜지는 까닭은 지원자 정보가 바뀐 것 하나뿐이다(2026-12-15 needs_regeneration_cause 칸을 뺌)
+                set.regenerationCause = NewGradQuestionSet.CAUSE_INFO_CHANGED;
             }
             String result = latest.getGenerationResult();
             if (NewGradQuestionSet.RUNNING.equals(result) && NewGradQuestionSet.SCOPE_SELECTED.equals(latest.getRegenerationScope()) && current != null) {

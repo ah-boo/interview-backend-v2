@@ -124,6 +124,10 @@ public class NewGradQuestionSet extends AuditedRow {
     @Column(name = "ai_model_name", length = 100)
     private String aiModelName;
 
+    /** 만들 때 쓴 지시문 판(서버가 정한 글자, 기본 묶음 questions-v1, 페르소나 묶음 restyle-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. */
+    @Column(name = "prompt_version", length = 30)
+    private String promptVersion;
+
     @Column(name = "creation_cause", nullable = false, length = 30)
     private String creationCause;
 
@@ -135,8 +139,6 @@ public class NewGradQuestionSet extends AuditedRow {
     @Column(name = "needs_regeneration", nullable = false, length = 1)
     private Boolean needsRegeneration = Boolean.FALSE;
 
-    @Column(name = "needs_regeneration_cause", length = 30)
-    private String needsRegenerationCause;
 
     @Column(name = "generated_at")
     private LocalDateTime generatedAt;

@@ -61,6 +61,10 @@ class NewGradGeneration {
     private static final List<String> KIND_PARTS = Arrays.asList("KIND_SUMMARY", "CHECK_POINTS");
     /** 면접 종류별 리포트의 지시문 판(prompt_version). 서버가 정한 글자다. */
     static final String PROMPT_KIND = "kind-report-v1";
+    /** 공통 사전 리포트 · 기본 질문 묶음 · 페르소나 묶음의 지시문 판(prompt_version, 2026-12-15). 서버가 정한 글자다. */
+    static final String PROMPT_COMMON = "common-report-v1";
+    static final String PROMPT_QUESTIONS = "questions-v1";
+    static final String PROMPT_RESTYLE = "restyle-v1";
 
     private final NewGradPreInterviewReportRepository reportRepository;
     private final NewGradQuestionSetRepository setRepository;
@@ -210,7 +214,7 @@ class NewGradGeneration {
             return null;
         }
         String cause = current == null ? NewGradQuestionSet.CAUSE_FIRST
-                : current.getNeedsRegenerationCause() == null ? NewGradQuestionSet.CAUSE_MANUAL : current.getNeedsRegenerationCause();
+                : current.isNeedsRegeneration() ? NewGradQuestionSet.CAUSE_INFO_CHANGED : NewGradQuestionSet.CAUSE_MANUAL;
         return newKind(recruitmentId, applicantNo, agentId, cause, who, now);
     }
 
@@ -249,7 +253,7 @@ class NewGradGeneration {
         report.setRecruitmentId(recruitmentId);
         report.setApplicantNumber(applicantNo);
         report.setCreationCause(current == null ? NewGradQuestionSet.CAUSE_FIRST
-                : current.getNeedsRegenerationCause() == null ? NewGradQuestionSet.CAUSE_MANUAL : current.getNeedsRegenerationCause());
+                : current.isNeedsRegeneration() ? NewGradQuestionSet.CAUSE_INFO_CHANGED : NewGradQuestionSet.CAUSE_MANUAL);
         report.setLastAttemptedAt(now);
         report.stamp(who, now);
         return reportRepository.save(report);
@@ -363,6 +367,7 @@ class NewGradGeneration {
                 }
                 report.setContent(content);
                 report.setAiModelName(cut(result.getModel(), 100));
+                report.setPromptVersion(PROMPT_COMMON);
                 report.setGenerationStatus(NewGradPreInterviewReport.SUCCEEDED);
                 report.setFailureReason(null);
                 report.setGeneratedAt(now);
@@ -1313,6 +1318,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         set.setPreInterviewReportId(prepared.reportId);
         set.setKindReportId(prepared.kindReportId);
         set.setAiModelName(cut(response.getModel(), 100));
+        set.setPromptVersion(PROMPT_QUESTIONS);
         set.setGeneratedAt(now);
         set.setCurrent(Boolean.TRUE);
         set.touch(AuditedRow.SYSTEM, now);
@@ -1548,6 +1554,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         // 그사이 기본 질문을 다시 만들었으면 이 묶음은 쓰지 않는다(새 기본 질문의 페르소나 묶음이 따로 만들어진다)
         set.setFailureReason(live ? null : "기본 질문이 그사이 바뀌어 쓰지 않습니다.");
         set.setAiModelName(cut(response == null ? "-" : response.getModel(), 100));
+        set.setPromptVersion(PROMPT_RESTYLE);
         set.setGeneratedAt(now);
         set.setCurrent(Boolean.valueOf(live));
         set.touch(AuditedRow.SYSTEM, now);
@@ -1707,7 +1714,6 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
             for (NewGradPreInterviewReport r : reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, chunk)) {
                 if ((r.isCurrent() || r.isInFlight()) && !r.isNeedsRegeneration()) {
                     r.setNeedsRegeneration(Boolean.TRUE);
-                    r.setNeedsRegenerationCause(NewGradQuestionSet.CAUSE_INFO_CHANGED);
                     r.touch(who, now);
                     reportRepository.save(r);
                 }
@@ -1715,7 +1721,6 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
             for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, chunk)) {
                 if ((k.isCurrent() || k.isInFlight()) && !k.isNeedsRegeneration()) {
                     k.setNeedsRegeneration(Boolean.TRUE);
-                    k.setNeedsRegenerationCause(NewGradQuestionSet.CAUSE_INFO_CHANGED);
                     k.touch(who, now);
                     kindRepository.save(k);
                 }
@@ -1723,7 +1728,6 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
             for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, chunk)) {
                 if (s.isDefaultSet() && (s.isCurrent() || s.isInFlight()) && !s.isNeedsRegeneration()) {
                     s.setNeedsRegeneration(Boolean.TRUE);
-                    s.setNeedsRegenerationCause(NewGradQuestionSet.CAUSE_INFO_CHANGED);
                     s.touch(who, now);
                     setRepository.save(s);
                 }

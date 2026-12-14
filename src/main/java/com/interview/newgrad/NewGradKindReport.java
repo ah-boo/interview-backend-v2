@@ -99,8 +99,6 @@ public class NewGradKindReport extends AuditedRow {
     @Column(name = "needs_regeneration", nullable = false, length = 1)
     private Boolean needsRegeneration = Boolean.FALSE;
 
-    @Column(name = "needs_regeneration_cause", length = 30)
-    private String needsRegenerationCause;
 
     @Column(name = "generated_at")
     private LocalDateTime generatedAt;

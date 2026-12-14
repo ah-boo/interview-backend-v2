@@ -16,10 +16,10 @@ CREATE TABLE new_grad_pre_interview_report (
   content                  CLOB,
   failure_reason           VARCHAR2(1000 CHAR),
   ai_model_name            VARCHAR2(100 CHAR),
+  prompt_version           VARCHAR2(30 CHAR),
   creation_cause           VARCHAR2(30 CHAR) NOT NULL,
   is_current               VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   needs_regeneration       VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  needs_regeneration_cause VARCHAR2(30 CHAR),
   generated_at             TIMESTAMP,
   is_deleted               VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   created_by               VARCHAR2(30 CHAR) NOT NULL,
@@ -34,10 +34,8 @@ CREATE TABLE new_grad_pre_interview_report (
   CONSTRAINT new_grad_pre_interview_report_check_5 CHECK (is_current = 'N' OR generation_status = 'SUCCEEDED'),
   CONSTRAINT new_grad_pre_interview_report_check_6 CHECK (attempt_count >= 1),
   CONSTRAINT new_grad_pre_interview_report_check_7 CHECK (creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL')),
-  CONSTRAINT new_grad_pre_interview_report_check_8 CHECK (needs_regeneration_cause IS NULL OR needs_regeneration_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL')),
   CONSTRAINT new_grad_pre_interview_report_check_9 CHECK (is_current IN ('Y', 'N')),
-  CONSTRAINT new_grad_pre_interview_report_check_10 CHECK (needs_regeneration IN ('Y', 'N')),
-  CONSTRAINT new_grad_pre_interview_report_check_11 CHECK (needs_regeneration = 'N' OR needs_regeneration_cause IS NOT NULL)
+  CONSTRAINT new_grad_pre_interview_report_check_10 CHECK (needs_regeneration IN ('Y', 'N'))
 );
 COMMENT ON TABLE new_grad_pre_interview_report IS '사전 리포트';
 COMMENT ON COLUMN new_grad_pre_interview_report.pre_interview_report_id IS '사전 리포트 ID. NGP + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGP2026120400000001. 만들 때 매기고 바꾸지 않는다';
@@ -50,10 +48,10 @@ COMMENT ON COLUMN new_grad_pre_interview_report.next_attempt_at IS '다음에 �
 COMMENT ON COLUMN new_grad_pre_interview_report.content IS '사전 리포트 전체(JSON 하나). 모양은 ../20261201/ 3.27과 같다. 다 만들기 전 · 실패는 NULL';
 COMMENT ON COLUMN new_grad_pre_interview_report.failure_reason IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류. 질문 묶음은 개수 부족의 까닭도 적는다';
 COMMENT ON COLUMN new_grad_pre_interview_report.ai_model_name IS '만들 때 쓴 AI 모델 이름. 시작하기 전에 실패했으면 NULL';
+COMMENT ON COLUMN new_grad_pre_interview_report.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자, 예 common-report-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL';
 COMMENT ON COLUMN new_grad_pre_interview_report.creation_cause IS '만든 까닭. FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름)';
 COMMENT ON COLUMN new_grad_pre_interview_report.is_current IS '지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다(2.2의 1번)';
 COMMENT ON COLUMN new_grad_pre_interview_report.needs_regeneration IS '다시 만들 것인가(2.3의 2번)';
-COMMENT ON COLUMN new_grad_pre_interview_report.needs_regeneration_cause IS '다시 만들 까닭. 만든 까닭과 같은 값';
 COMMENT ON COLUMN new_grad_pre_interview_report.generated_at IS '다 만든 때. 결과가 나오면 채운다';
 COMMENT ON COLUMN new_grad_pre_interview_report.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 COMMENT ON COLUMN new_grad_pre_interview_report.created_by IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM';
@@ -83,7 +81,6 @@ CREATE TABLE new_grad_interview_kind_report (
   creation_cause           VARCHAR2(30 CHAR) NOT NULL,
   is_current               VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   needs_regeneration       VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  needs_regeneration_cause VARCHAR2(30 CHAR),
   generated_at             TIMESTAMP,
   is_deleted               VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   created_by               VARCHAR2(30 CHAR) NOT NULL,
@@ -98,10 +95,8 @@ CREATE TABLE new_grad_interview_kind_report (
   CONSTRAINT new_grad_interview_kind_report_check_5 CHECK (is_current = 'N' OR generation_status = 'SUCCEEDED'),
   CONSTRAINT new_grad_interview_kind_report_check_6 CHECK (attempt_count >= 1),
   CONSTRAINT new_grad_interview_kind_report_check_7 CHECK (creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL')),
-  CONSTRAINT new_grad_interview_kind_report_check_8 CHECK (needs_regeneration_cause IS NULL OR needs_regeneration_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL')),
   CONSTRAINT new_grad_interview_kind_report_check_9 CHECK (is_current IN ('Y', 'N')),
-  CONSTRAINT new_grad_interview_kind_report_check_10 CHECK (needs_regeneration IN ('Y', 'N')),
-  CONSTRAINT new_grad_interview_kind_report_check_11 CHECK (needs_regeneration = 'N' OR needs_regeneration_cause IS NOT NULL)
+  CONSTRAINT new_grad_interview_kind_report_check_10 CHECK (needs_regeneration IN ('Y', 'N'))
 );
 COMMENT ON TABLE new_grad_interview_kind_report IS '면접 종류별 리포트';
 COMMENT ON COLUMN new_grad_interview_kind_report.kind_report_id IS '면접 종류별 리포트 ID. NGK + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGK2026121400000001';
@@ -119,7 +114,6 @@ COMMENT ON COLUMN new_grad_interview_kind_report.prompt_version IS '만들 때 �
 COMMENT ON COLUMN new_grad_interview_kind_report.creation_cause IS '만든 까닭. FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름)';
 COMMENT ON COLUMN new_grad_interview_kind_report.is_current IS '지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다. (시즌, 접수번호, 에이전트)마다 하나';
 COMMENT ON COLUMN new_grad_interview_kind_report.needs_regeneration IS '다시 만들 것인가(지원자 정보가 바뀜)';
-COMMENT ON COLUMN new_grad_interview_kind_report.needs_regeneration_cause IS '다시 만들 까닭. 만든 까닭과 같은 값';
 COMMENT ON COLUMN new_grad_interview_kind_report.generated_at IS '다 만든 때. 결과가 나오면 채운다';
 COMMENT ON COLUMN new_grad_interview_kind_report.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 COMMENT ON COLUMN new_grad_interview_kind_report.created_by IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM';
@@ -199,10 +193,10 @@ CREATE TABLE new_grad_question_set (
   next_attempt_at             TIMESTAMP,
   failure_reason              VARCHAR2(1000 CHAR),
   ai_model_name               VARCHAR2(100 CHAR),
+  prompt_version              VARCHAR2(30 CHAR),
   creation_cause              VARCHAR2(30 CHAR) NOT NULL,
   is_current                  VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   needs_regeneration          VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  needs_regeneration_cause    VARCHAR2(30 CHAR),
   generated_at                TIMESTAMP,
   is_deleted                  VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   created_by                  VARCHAR2(30 CHAR) NOT NULL,
@@ -220,10 +214,9 @@ CREATE TABLE new_grad_question_set (
   CONSTRAINT new_grad_question_set_check_10 CHECK (is_current = 'N' OR generation_result IN ('OK', 'SHORT', 'FALLBACK')),
   CONSTRAINT new_grad_question_set_check_11 CHECK (attempt_count >= 1),
   CONSTRAINT new_grad_question_set_check_12 CHECK (creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL')),
-  CONSTRAINT new_grad_question_set_check_13 CHECK (needs_regeneration_cause IS NULL OR needs_regeneration_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL')),
   CONSTRAINT new_grad_question_set_check_14 CHECK (is_current IN ('Y', 'N')),
   CONSTRAINT new_grad_question_set_check_15 CHECK (needs_regeneration IN ('Y', 'N')),
-  CONSTRAINT new_grad_question_set_check_16 CHECK (needs_regeneration = 'N' OR (default_question_set_id IS NULL AND needs_regeneration_cause IS NOT NULL)),
+  CONSTRAINT new_grad_question_set_check_16 CHECK (needs_regeneration = 'N' OR default_question_set_id IS NULL),
   CONSTRAINT new_grad_question_set_check_17 CHECK (default_question_set_id IS NULL OR persona_id IS NOT NULL)
 );
 COMMENT ON TABLE new_grad_question_set IS '질문 묶음';
@@ -244,10 +237,10 @@ COMMENT ON COLUMN new_grad_question_set.last_attempted_at IS '마지막으로 �
 COMMENT ON COLUMN new_grad_question_set.next_attempt_at IS '다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';
 COMMENT ON COLUMN new_grad_question_set.failure_reason IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류. 질문 묶음은 개수 부족의 까닭도 적는다';
 COMMENT ON COLUMN new_grad_question_set.ai_model_name IS '만들 때 쓴 AI 모델 이름. 시작하기 전에 실패했으면 NULL';
+COMMENT ON COLUMN new_grad_question_set.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자. 기본 묶음 questions-v1, 페르소나 묶음 restyle-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL';
 COMMENT ON COLUMN new_grad_question_set.creation_cause IS '만든 까닭. FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름)';
 COMMENT ON COLUMN new_grad_question_set.is_current IS '지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다(2.2의 1번)';
 COMMENT ON COLUMN new_grad_question_set.needs_regeneration IS '다시 만들 것인가(2.3의 2번)';
-COMMENT ON COLUMN new_grad_question_set.needs_regeneration_cause IS '다시 만들 까닭. 만든 까닭과 같은 값';
 COMMENT ON COLUMN new_grad_question_set.generated_at IS '다 만든 때. 결과가 나오면 채운다';
 COMMENT ON COLUMN new_grad_question_set.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 COMMENT ON COLUMN new_grad_question_set.created_by IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM';

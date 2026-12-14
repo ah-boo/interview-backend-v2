@@ -487,7 +487,7 @@ public class NewGradApplicantService {
         info.put("nextRetryAt", latest == null ? null : NewGradViews.iso(latest.getNextAttemptAt()));
         info.put("showingPrevious", NewGradPreInterviewReport.FAILED.equals(status) && current != null);
         info.put("needsRegeneration", current != null && current.isNeedsRegeneration());
-        info.put("regenerationCause", current == null ? null : current.getNeedsRegenerationCause());
+        info.put("regenerationCause", current != null && current.isNeedsRegeneration() ? NewGradQuestionSet.CAUSE_INFO_CHANGED : null);
         info.put("reason", latest == null || latest.getFailureReason() == null || NewGradPreInterviewReport.SUCCEEDED.equals(status) ? ""
                 : latest.getFailureReason());
         // 사전 리포트만 다시 만들기의 잠금(2026-12-09): 공통 줄은 면접일이 된(질문이 잠긴) 면접 종류가 하나라도 있으면,

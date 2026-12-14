@@ -208,10 +208,10 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
 | `content` | CLOB | Y |  | 사전 리포트 전체(JSON 하나). 모양은 `../20261201/` 3.27과 같다. 다 만들기 전 · 실패는 NULL |
 | `failure_reason` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류. 질문 묶음은 개수 부족의 까닭도 적는다 |
 | `ai_model_name` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름. 시작하기 전에 실패했으면 NULL |
+| `prompt_version` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 `common-report-v1`. 2026-12-15) |
 | `creation_cause` | VARCHAR2(30 CHAR) | N |  | 만든 까닭. `FIRST`(처음) · `APPLICANT_INFO_CHANGED`(지원자 정보가 바뀜) · `MANUAL`(사람이 다시 만들기를 누름) |
 | `is_current` | VARCHAR2(1 CHAR) | N | `'N'` | 지금 쓰는 줄인가. 다 만든 줄만 `Y` 가 될 수 있다(2.2의 1번) |
 | `needs_regeneration` | VARCHAR2(1 CHAR) | N | `'N'` | 다시 만들 것인가(2.3의 2번) |
-| `needs_regeneration_cause` | VARCHAR2(30 CHAR) | Y |  | 다시 만들 까닭. 만든 까닭과 같은 값 |
 | `generated_at` | TIMESTAMP | Y |  | 다 만든 때. 결과가 나오면 채운다 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
 | `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 `SYSTEM` |
@@ -228,10 +228,8 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
   - `CHECK (is_current = 'N' OR generation_status = 'SUCCEEDED')`
   - `CHECK (attempt_count >= 1)`
   - `CHECK (creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
-  - `CHECK (needs_regeneration_cause IS NULL OR needs_regeneration_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
   - `CHECK (is_current IN ('Y', 'N'))`
   - `CHECK (needs_regeneration IN ('Y', 'N'))`
-  - `CHECK (needs_regeneration = 'N' OR needs_regeneration_cause IS NOT NULL)`
 - ID 매기기: `'NGP' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(new_grad_sequence.NEXTVAL, 8, '0')`. 시퀀스(`new_grad_sequence`)는 다른 표와 나눠 쓰고, 날짜가 바뀌어도 이어지며, 99,999,999 다음은 1이다(`sequences.md`).
 - 외래 키: `recruitment_id` → `new_grad_recruitment.recruitment_id`.
 - 함수 유니크 인덱스 `current`: 지금 쓰는 줄은 (시즌, 접수번호)마다 하나(지운 줄은 세지 않는다).
@@ -258,10 +256,10 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
 | `next_attempt_at` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(`RETRY`)일 때만 채운다 |
 | `failure_reason` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류. 질문 묶음은 개수 부족의 까닭도 적는다 |
 | `ai_model_name` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름. 시작하기 전에 실패했으면 NULL |
+| `prompt_version` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자. 기본 묶음 `questions-v1`, 페르소나 묶음 `restyle-v1`. 2026-12-15) |
 | `creation_cause` | VARCHAR2(30 CHAR) | N |  | 만든 까닭. `FIRST`(처음) · `APPLICANT_INFO_CHANGED`(지원자 정보가 바뀜) · `MANUAL`(사람이 다시 만들기를 누름) |
 | `is_current` | VARCHAR2(1 CHAR) | N | `'N'` | 지금 쓰는 줄인가. 다 만든 줄만 `Y` 가 될 수 있다(2.2의 1번) |
 | `needs_regeneration` | VARCHAR2(1 CHAR) | N | `'N'` | 다시 만들 것인가(2.3의 2번) |
-| `needs_regeneration_cause` | VARCHAR2(30 CHAR) | Y |  | 다시 만들 까닭. 만든 까닭과 같은 값 |
 | `generated_at` | TIMESTAMP | Y |  | 다 만든 때. 결과가 나오면 채운다 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
 | `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 `SYSTEM` |
@@ -283,11 +281,11 @@ SELECT MAX(created_at), MAX(created_by) KEEP (DENSE_RANK LAST ORDER BY created_a
   - `CHECK (is_current = 'N' OR generation_result IN ('OK', 'SHORT', 'FALLBACK'))`
   - `CHECK (attempt_count >= 1)`
   - `CHECK (creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
-  - `CHECK (needs_regeneration_cause IS NULL OR needs_regeneration_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
   - `CHECK (is_current IN ('Y', 'N'))`
   - `CHECK (needs_regeneration IN ('Y', 'N'))`
-  - `CHECK (needs_regeneration = 'N' OR (creator_kind = 'DEFAULT' AND needs_regeneration_cause IS NOT NULL))`
+  - `CHECK (needs_regeneration = 'N' OR default_question_set_id IS NULL)`
   - `CHECK (creator_kind = 'DEFAULT' OR regeneration_scope = 'SELECTED')`
+  - **(2026-12-15 넷째) 12/14 설계에 맞춤**: 사전 리포트 · 질문 묶음에 `prompt_version` 을 더했다(면접 종류별 리포트에는 이미 있었다). 세 표(사전 리포트 · 면접 종류별 리포트 · 질문 묶음)의 `needs_regeneration_cause` 와 그 CHECK 를 뺐다: 다시 만들 것이 켜지는 까닭이 "지원자 정보가 바뀜" 하나뿐이라, 다시 만들 때의 까닭은 `APPLICANT_INFO_CHANGED` 로 정한다.
   - **(2026-12-15 셋째) `creator_kind` 칸을 없앴다**(사용자 "creator_kind 관련해서 신입만 수정하자", 가르는 칸은 `default_question_set_id`): `default_question_set_id` 가 NULL 이면 기본 묶음, 값이 있으면 페르소나 묶음. check_3 지움, check_16 은 `default_question_set_id IS NULL`, check_17 은 `default_question_set_id IS NULL OR persona_id IS NOT NULL`, 지금 쓰는 묶음 인덱스 끝은 `CASE WHEN default_question_set_id IS NOT NULL THEN persona_id ELSE '-' END`. 12/15 전 기본 묶음의 `persona_id`(그때 쓴 페르소나)는 지우지 않아, 설계의 "함께 비거나 함께 찬다"는 걸지 않았다. 이 위 · 아래의 `creator_kind` 이야기는 지난 기록이다.
   - **(2026-12-15 둘째) 면접위원 묶음을 없앴다**(사용자 "줄 지우고 칸도 없앰". 12/14 설계 6-4 대로 면접위원의 신입 질문 다시 만들기를 없앤 뒤): `INTERVIEWER` 줄과 그 질문 · 물었음 표시를 지우고, `interviewer_employee_number` 칸과 check_4 를 없앴다. check_3 은 `('DEFAULT', 'PERSONA')`, 지금 쓰는 묶음 인덱스에서 면접위원 사번 칸을 뺐다. 이 위 · 아래의 면접위원 묶음 이야기는 지난 기록이다.
   - (2026-12-15) `creator_kind` 에 `PERSONA` 를 더하고, 면접위원 사번이 비는 쪽을 `DEFAULT` · `PERSONA` 로 넓혔다. `CHECK ((creator_kind = 'PERSONA' AND persona_id IS NOT NULL AND default_question_set_id IS NOT NULL) OR (creator_kind <> 'PERSONA' AND default_question_set_id IS NULL))`(`check_17`)

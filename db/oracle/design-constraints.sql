@@ -11,7 +11,7 @@ ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- CHECK 제약 219개
+-- CHECK 제약 214개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_3 CHECK (sort_order >= 1);
@@ -98,10 +98,8 @@ ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_
 ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_check_5 CHECK (is_current = 'N' OR generation_status = 'SUCCEEDED');
 ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_check_6 CHECK (attempt_count >= 1);
 ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_check_7 CHECK (creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'));
-ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_check_8 CHECK (needs_regeneration_cause IS NULL OR needs_regeneration_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'));
 ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_check_9 CHECK (is_current IN ('Y', 'N'));
 ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_check_10 CHECK (needs_regeneration IN ('Y', 'N'));
-ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_check_11 CHECK (needs_regeneration = 'N' OR needs_regeneration_cause IS NOT NULL);
 ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_2 CHECK (REGEXP_LIKE(kind_report_id, '^NGK[0-9]{16}$'));
 ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_3 CHECK (generation_status IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'));
@@ -109,10 +107,8 @@ ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kin
 ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_5 CHECK (is_current = 'N' OR generation_status = 'SUCCEEDED');
 ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_6 CHECK (attempt_count >= 1);
 ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_7 CHECK (creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'));
-ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_8 CHECK (needs_regeneration_cause IS NULL OR needs_regeneration_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'));
 ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_9 CHECK (is_current IN ('Y', 'N'));
 ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_10 CHECK (needs_regeneration IN ('Y', 'N'));
-ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_check_11 CHECK (needs_regeneration = 'N' OR needs_regeneration_cause IS NOT NULL);
 ALTER TABLE new_grad_check_point ADD CONSTRAINT new_grad_check_point_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE new_grad_check_point ADD CONSTRAINT new_grad_check_point_check_2 CHECK (REGEXP_LIKE(check_point_id, '^NGC[0-9]{16}$'));
 ALTER TABLE new_grad_check_point ADD CONSTRAINT new_grad_check_point_check_3 CHECK (sequence_number >= 1);
@@ -127,10 +123,9 @@ ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_9 C
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_10 CHECK (is_current = 'N' OR generation_result IN ('OK', 'SHORT', 'FALLBACK'));
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_11 CHECK (attempt_count >= 1);
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_12 CHECK (creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'));
-ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_13 CHECK (needs_regeneration_cause IS NULL OR needs_regeneration_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'));
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_14 CHECK (is_current IN ('Y', 'N'));
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_15 CHECK (needs_regeneration IN ('Y', 'N'));
-ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_16 CHECK (needs_regeneration = 'N' OR (default_question_set_id IS NULL AND needs_regeneration_cause IS NOT NULL));
+ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_16 CHECK (needs_regeneration = 'N' OR default_question_set_id IS NULL);
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_check_17 CHECK (default_question_set_id IS NULL OR persona_id IS NOT NULL);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_check_2 CHECK (REGEXP_LIKE(question_id, '^NGI[0-9]{16}$'));

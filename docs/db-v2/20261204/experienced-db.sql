@@ -6,6 +6,7 @@
 --   질문 묶음의 kind_report_id, 질문의 check_point_id. 질문의 first_question_score · expected_answer_types · evaluation_guide(E2).
 --   페르소나 묶음(E3): 질문 묶음 creator_kind PERSONA · default_question_set_id(check_3 · check_4 바꿈, check_14, current_unique 에 페르소나), 질문 default_question_id · check_8.
 --   면접위원 묶음 없앰(E4-2): 질문 묶음 interviewer_employee_number · check_4 지움, check_3 은 DEFAULT · PERSONA, current_unique 에서 사번 뺌.
+--   만든 쪽 칸 없앰(E4-3): 질문 묶음 creator_kind · check_3 지움. 기본 · 페르소나 묶음은 default_question_set_id 로 가른다(check_14 · current_unique 바꿈).
 
 -- 경력 불러오기 기록
 CREATE TABLE experienced_applicant_import (
@@ -654,7 +655,6 @@ CREATE TABLE experienced_question_set (
   question_set_id             VARCHAR2(20 CHAR) NOT NULL,
   applicant_number            VARCHAR2(20 CHAR) NOT NULL,
   agent_id                    VARCHAR2(20 CHAR) NOT NULL,
-  creator_kind                VARCHAR2(20 CHAR) NOT NULL,
   persona_id                  VARCHAR2(20 CHAR),
   default_question_set_id     VARCHAR2(20 CHAR),
   pre_interview_report_id     VARCHAR2(20 CHAR),
@@ -680,7 +680,6 @@ CREATE TABLE experienced_question_set (
   CONSTRAINT exp_question_set_primary_key PRIMARY KEY (question_set_id),
   CONSTRAINT exp_question_set_check_1 CHECK (is_deleted IN ('Y', 'N')),
   CONSTRAINT exp_question_set_check_2 CHECK (REGEXP_LIKE(question_set_id, '^EQS[0-9]{16}$')),
-  CONSTRAINT exp_question_set_check_3 CHECK (creator_kind IN ('DEFAULT', 'PERSONA')),
   CONSTRAINT exp_question_set_check_5 CHECK (regeneration_scope IN ('ALL', 'SELECTED')),
   CONSTRAINT exp_question_set_check_6 CHECK ((regeneration_scope = 'ALL' AND base_question_set_id IS NULL) OR (regeneration_scope = 'SELECTED' AND base_question_set_id IS NOT NULL)),
   CONSTRAINT exp_question_set_check_7 CHECK (target_question_count BETWEEN 1 AND 10),
@@ -690,15 +689,14 @@ CREATE TABLE experienced_question_set (
   CONSTRAINT exp_question_set_check_11 CHECK (attempt_count >= 1),
   CONSTRAINT exp_question_set_check_12 CHECK (creation_cause IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL')),
   CONSTRAINT exp_question_set_check_13 CHECK (is_current IN ('Y', 'N')),
-  CONSTRAINT exp_question_set_check_14 CHECK ((creator_kind = 'PERSONA' AND persona_id IS NOT NULL AND default_question_set_id IS NOT NULL) OR (creator_kind <> 'PERSONA' AND default_question_set_id IS NULL))
+  CONSTRAINT exp_question_set_check_14 CHECK (default_question_set_id IS NULL OR persona_id IS NOT NULL)
 );
 COMMENT ON TABLE experienced_question_set IS '경력 질문 묶음';
 COMMENT ON COLUMN experienced_question_set.question_set_id IS '질문 묶음 ID. EQS + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQS2026120500000001. 시퀀스 question_sequence';
 COMMENT ON COLUMN experienced_question_set.applicant_number IS '지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_question_set.agent_id IS '어느 에이전트(유형 × 면접 종류)의 질문인가 → agent.agent_id. 면접은 (지원자ID, 에이전트)로 맞춘 일정에서 찾는다';
-COMMENT ON COLUMN experienced_question_set.creator_kind IS '만든 쪽 DEFAULT(기본) · PERSONA(페르소나 묶음: 기본 묶음의 말투만 그 페르소나로 바꾼 것. 2026-12-15). 면접위원 묶음(INTERVIEWER)은 2026-12-15 에 없앴다';
 COMMENT ON COLUMN experienced_question_set.persona_id IS '만들 때 쓴 페르소나 → persona.persona_id. NULL = 페르소나 없이(2026-12-15 부터 기본 묶음은 늘 NULL). 페르소나 묶음은 반드시';
-COMMENT ON COLUMN experienced_question_set.default_question_set_id IS '페르소나 묶음이 말투를 바꾼 기본 묶음 → experienced_question_set.question_set_id(2026-12-15). 페르소나 묶음만 채운다';
+COMMENT ON COLUMN experienced_question_set.default_question_set_id IS '페르소나 묶음이 말투를 바꾼 기본 묶음 → experienced_question_set.question_set_id(2026-12-15). 페르소나 묶음만 채운다. NULL = 기본 묶음, 값이 있으면 페르소나 묶음(만든 쪽 칸 creator_kind 는 2026-12-15 에 없앴다)';
 COMMENT ON COLUMN experienced_question_set.pre_interview_report_id IS '만들 때 쓴 사전 리포트 → experienced_pre_interview_report.pre_interview_report_id. 리포트가 실패했으면 NULL';
 COMMENT ON COLUMN experienced_question_set.kind_report_id IS '만들 때 쓴 면접 종류별 리포트 → experienced_interview_kind_report.kind_report_id. 없었거나 실패했으면 NULL(확인할 점 없이 만든 질문. 2026-12-15)';
 COMMENT ON COLUMN experienced_question_set.regeneration_scope IS '만든 범위 ALL(전체) · SELECTED(고른 질문만)';
@@ -726,7 +724,7 @@ ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_pre_intervi
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_kind_report_id_foreign_key FOREIGN KEY (kind_report_id) REFERENCES experienced_interview_kind_report(kind_report_id);
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_base_question_set_id_foreign_key FOREIGN KEY (base_question_set_id) REFERENCES experienced_question_set(question_set_id);
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_default_question_set_id_foreign_key FOREIGN KEY (default_question_set_id) REFERENCES experienced_question_set(question_set_id);
-CREATE UNIQUE INDEX exp_question_set_current_unique ON experienced_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN creator_kind = 'PERSONA' THEN persona_id ELSE '-' END END);
+CREATE UNIQUE INDEX exp_question_set_current_unique ON experienced_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN default_question_set_id IS NOT NULL THEN persona_id ELSE '-' END END);
 CREATE INDEX exp_question_set_applicant_number_agent_id_index ON experienced_question_set (applicant_number, agent_id);
 CREATE INDEX exp_question_set_agent_id_index ON experienced_question_set (agent_id);
 CREATE INDEX exp_question_set_generation_result_next_attempt_at_index ON experienced_question_set (generation_result, next_attempt_at);

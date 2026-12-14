@@ -158,7 +158,6 @@ class AgentUsageTest extends ApiTestSupport {
         ExpQuestionSet s = new ExpQuestionSet();
         s.setAgentId(agentId);
         s.setApplicantNumber(applicantNo);
-        s.setCreatorKind(ExpQuestionSet.CREATOR_DEFAULT);
         s.setTargetQuestionCount(Integer.valueOf(3));
         s.setGenerationResult(ExpQuestionSet.OK);
         s.setLastAttemptedAt(now);

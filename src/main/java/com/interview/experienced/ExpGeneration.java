@@ -1347,7 +1347,7 @@ class ExpGeneration {
             LocalDateTime now) {
         for (ExpQuestionSet other : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(set.getApplicantNumber()))) {
             if (other.isCurrent() && !other.getId().equals(set.getId()) && other.getAgentId().equals(set.getAgentId())
-                    && other.getCreatorKind().equals(set.getCreatorKind())) {
+                    && other.isDefaultSet() == set.isDefaultSet()) {
                 other.setCurrent(Boolean.FALSE);
                 other.touch(AuditedRow.SYSTEM, now);
                 setRepository.save(other);
@@ -1390,7 +1390,6 @@ class ExpGeneration {
             ExpQuestionSet set = new ExpQuestionSet();
             set.setApplicantNumber(base.getApplicantNumber());
             set.setAgentId(base.getAgentId());
-            set.setCreatorKind(ExpQuestionSet.CREATOR_PERSONA);
             set.setPersonaId(personaId);
             set.setDefaultQuestionSetId(base.getId());
             set.setPreInterviewReportId(base.getPreInterviewReportId());

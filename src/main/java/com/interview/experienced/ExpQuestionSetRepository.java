@@ -11,8 +11,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface ExpQuestionSetRepository extends JpaRepository<ExpQuestionSet, String> {
 
-    /** 만든 쪽마다의 묶음 전부. */
-    List<ExpQuestionSet> findByCreatorKindAndDeletedFalse(String creatorKind);
+    /** 기본 묶음 전부(default_question_set_id 가 NULL. 2026-12-15 creator_kind 를 없앴다). */
+    List<ExpQuestionSet> findByDefaultQuestionSetIdIsNullAndDeletedFalse();
 
     List<ExpQuestionSet> findByApplicantNumberInAndDeletedFalse(Collection<String> applicantNumbers);
 

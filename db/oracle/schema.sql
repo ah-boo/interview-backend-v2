@@ -530,7 +530,6 @@ create sequence question_sequence start with 1 increment by  1;
         attempt_count number(2) not null,
         base_question_set_id varchar2(20 char),
         creation_cause varchar2(30 char) not null,
-        creator_kind varchar2(20 char) not null,
         is_current varchar2(1 char) not null,
         default_question_set_id varchar2(20 char),
         failure_reason varchar2(1000 char),

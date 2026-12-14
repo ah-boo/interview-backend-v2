@@ -159,13 +159,13 @@ class ExpQuestions {
             // 지원자가 많으면(목록의 상태) 묶음을 한 번에 읽어 거르고 질문 수도 한 번에 센다(2026-12-07)
             boolean wide = scope == null || scope.size() > Chunks.IN_LIMIT;
             if (scope != null && wide && statesOnly) {
-                for (ExpQuestionSet set : setRepository.findByCreatorKindAndDeletedFalse(ExpQuestionSet.CREATOR_DEFAULT)) {
+                for (ExpQuestionSet set : setRepository.findByDefaultQuestionSetIdIsNullAndDeletedFalse()) {
                     if (scope.contains(set.getApplicantNumber())) {
                         allSets.add(set);
                     }
                 }
             } else if (scope == null) {
-                allSets = setRepository.findByCreatorKindAndDeletedFalse(ExpQuestionSet.CREATOR_DEFAULT);
+                allSets = setRepository.findByDefaultQuestionSetIdIsNullAndDeletedFalse();
                 allReports = reportRepository.findByDeletedFalse();
                 allKinds = kindRepository.findByDeletedFalse();
                 allFiles = attachmentRepository.findByDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc();

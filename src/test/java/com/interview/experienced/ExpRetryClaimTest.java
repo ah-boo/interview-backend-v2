@@ -34,7 +34,6 @@ class ExpRetryClaimTest extends ApiTestSupport {
         ExpQuestionSet s = new ExpQuestionSet();
         s.setApplicantNumber("CLAIM-NONE");
         s.setAgentId("CLAIM-AGENT");
-        s.setCreatorKind(ExpQuestionSet.CREATOR_DEFAULT);
         s.setTargetQuestionCount(Integer.valueOf(3));
         s.setGenerationResult(ExpQuestionSet.RETRY);
         s.setLastAttemptedAt(now);

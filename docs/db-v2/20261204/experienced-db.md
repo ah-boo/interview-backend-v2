@@ -704,7 +704,9 @@ erDiagram
 
 ### 3.15 `experienced_question_set` — 경력 질문 묶음
 
-경력 지원자 한 명 × 면접 종류(에이전트) 하나의 질문을 한 번 만든 것. 기본 묶음과 페르소나 묶음을 `creator_kind` 로 나눈다. 면접 일정이 맞춰진 면접 종류만 만든다(2026-12-05 사용자).
+경력 지원자 한 명 × 면접 종류(에이전트) 하나의 질문을 한 번 만든 것. 기본 묶음과 페르소나 묶음은 `default_question_set_id` 로 가른다(NULL = 기본 묶음, 값이 있으면 페르소나 묶음). 면접 일정이 맞춰진 면접 종류만 만든다(2026-12-05 사용자).
+
+- **(2026-12-15 E4-3) 만든 쪽 칸 `creator_kind` 를 없앴다**(신입과 같다): 면접위원 묶음을 없애 기본 · 페르소나 묶음만 남아 `default_question_set_id` 로 가를 수 있다. check_3 을 지우고, check_14 는 `default_question_set_id IS NULL OR persona_id IS NOT NULL`, 지금 쓰는 묶음 인덱스의 끝은 (`default_question_set_id` 가 있으면 `persona_id`, 아니면 `-`)다. 이 아래의 `creator_kind` 이야기는 지난 기록이다.
 
 - **(2026-12-15 E4-2) 면접위원 묶음을 없앴다**(사용자 "줄 지우고 칸도 없앰". 신입과 같다. 면접위원의 경력 질문 다시 만들기를 E4-1 에서 없앤 뒤): `INTERVIEWER` 줄과 그 질문 · 물었음 표시를 지우고, `interviewer_employee_number` 칸과 check_4 를 없앴다. 그 질문을 가리키던 면접 방 기록(받아 적은 말 · 꼬리 질문 추천)은 옮겨 적은 원래 질문으로 다시 잇고, 이을 곳이 없으면 비운다(추천한 예상 꼬리 질문이면 그 추천과 채택 · 물었음을 지운다). check_3 은 `('DEFAULT', 'PERSONA')`, 지금 쓰는 묶음 인덱스에서 면접위원 사번 칸을 뺐다. 이 아래 · 2절의 면접위원 묶음 이야기는 지난 기록이다.
 
@@ -713,8 +715,7 @@ erDiagram
 | `question_set_id` | VARCHAR2(20 CHAR) | N |  | 질문 묶음 ID. `EQS` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `EQS2026120500000001`. 시퀀스 `question_sequence` | - |
 | `applicant_number` | VARCHAR2(20 CHAR) | N |  | 지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) | 지원자ID |
 | `agent_id` | VARCHAR2(20 CHAR) | N |  | 어느 에이전트(유형 × 면접 종류)의 질문인가 → `agent.agent_id`. 면접은 (지원자ID, 에이전트)로 맞춘 일정에서 찾는다 | - |
-| `creator_kind` | VARCHAR2(20 CHAR) | N |  | 만든 쪽 `DEFAULT`(기본) · `PERSONA`(페르소나 묶음: 기본 묶음의 말투만 그 페르소나로 바꾼 것. 2026-12-15). 면접위원 묶음(`INTERVIEWER`)은 2026-12-15 에 없앴다 | - |
-| `default_question_set_id` | VARCHAR2(20 CHAR) | Y |  | 페르소나 묶음이 말투를 바꾼 기본 묶음 → `experienced_question_set.question_set_id`(2026-12-15). 페르소나 묶음만 채운다. `CHECK ((creator_kind = 'PERSONA' AND persona_id IS NOT NULL AND default_question_set_id IS NOT NULL) OR (creator_kind <> 'PERSONA' AND default_question_set_id IS NULL))`, 외래 키 · 찾기용 인덱스 | - |
+| `default_question_set_id` | VARCHAR2(20 CHAR) | Y |  | 페르소나 묶음이 말투를 바꾼 기본 묶음 → `experienced_question_set.question_set_id`(2026-12-15). 페르소나 묶음만 채운다. `CHECK (default_question_set_id IS NULL OR persona_id IS NOT NULL)`, 외래 키 · 찾기용 인덱스 | - |
 | `pre_interview_report_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 사전 리포트 → `experienced_pre_interview_report.pre_interview_report_id`. 리포트가 실패했으면 NULL | - |
 | `kind_report_id` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 면접 종류별 리포트 → `experienced_interview_kind_report.kind_report_id`. 없었거나 실패했으면 NULL(확인할 점 없이 만든 질문. 2026-12-15 더함) | - |
 | `regeneration_scope` | VARCHAR2(20 CHAR) | N |  | 만든 범위 `ALL`(전체) · `SELECTED`(고른 질문만) | - |
@@ -740,7 +741,6 @@ erDiagram
   - 기본 키 (`question_set_id`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
   - `CHECK (REGEXP_LIKE(question_set_id, '^EQS[0-9]{16}$'))`
-  - `CHECK (creator_kind IN ('DEFAULT', 'PERSONA'))`(2026-12-15 PERSONA 더함, 같은 날 INTERVIEWER 와 사번 규칙 check_4 를 없앰)
   - `CHECK (regeneration_scope IN ('ALL', 'SELECTED'))`
   - `CHECK ((regeneration_scope = 'ALL' AND base_question_set_id IS NULL) OR (regeneration_scope = 'SELECTED' AND base_question_set_id IS NOT NULL))`
   - `CHECK (target_question_count BETWEEN 1 AND 10)`

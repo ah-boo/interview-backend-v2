@@ -275,6 +275,18 @@ class NewGradGenerationTest extends ApiTestSupport {
                                     + "\"examples\":\"직접 맡은 일을 말씀해 주세요.\"}").expect(200).json.get("id").asText();
                     addedTypes.add(new String[] { a.get("id").asText(), id });
                 }
+                // 둘을 같은 순위로 묶는다(맨 끝 두 줄). 질문의 "우선순위 n"은 목록 위치가 아니라 이 순위다
+                String typesUrl = "/api/v1/agents/" + a.get("id").asText() + "/question-types";
+                JsonNode items = apiGet(admin, typesUrl).expect(200).json.get("items");
+                StringBuilder ids = new StringBuilder();
+                StringBuilder ranks = new StringBuilder();
+                for (int k = 0; k < items.size(); k++) {
+                    String tid = items.get(k).get("id").asText();
+                    int rank = k == items.size() - 1 ? k : k + 1;
+                    ids.append(k == 0 ? "" : ",").append('"').append(tid).append('"');
+                    ranks.append(k == 0 ? "" : ",").append('"').append(tid).append("\":").append(rank);
+                }
+                api(HttpMethod.POST, admin, typesUrl + "/order", "{\"ids\":[" + ids + "],\"ranks\":{" + ranks + "}}").expect(200);
             }
         }
         try {
@@ -322,6 +334,8 @@ class NewGradGenerationTest extends ApiTestSupport {
             assertThat(q.get("checkPoint").get("title").asText()).isEqualTo(item.get("checkPoint").get("title").asText());
             assertThat(q.get("checkPoint").get("detail").asText()).isNotEmpty();
             assertThat(q.get("fallback").asBoolean()).isFalse();
+            // 같은 순위로 묶은 두 유형의 질문은 "우선순위"가 같다(목록 위치였다면 하나 차이)
+            assertThat(i.get("questions").get(1).get("priority").asInt()).isEqualTo(q.get("priority").asInt());
         }
         // 줄: 사전 리포트는 지원자마다 하나, 면접 종류별 리포트는 면접 종류마다 하나. 질문 묶음은 둘을 가리킨다
         String recruitmentId = seasonRepository.findByDeletedFalse().get(0).getId();

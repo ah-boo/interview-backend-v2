@@ -70,6 +70,19 @@ public class QuestionPrepService {
      * 구분 · 유형 코드 · 면접 종류 코드로 에이전트를 찾는다(꼬리 질문 설정을 찾는 것과 같다).
      * 맞는 에이전트가 없거나, 사용 중인 질문 유형도 공통 금지 질문도 없으면 null(요청에 싣지 않는다).
      */
+    /**
+     * 그 에이전트의 질문 유형 ID → 순위(priority_rank). 만든 질문에 "우선순위 n"으로 남길 값이다(2026-12-14 순위 묶음:
+     * 같은 순위의 유형은 같은 수. 목록 위치가 아니다).
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Integer> ranksOf(String agentId) {
+        Map<String, Integer> ranks = new HashMap<String, Integer>();
+        for (QuestionType t : typesOf(agentId)) {
+            ranks.put(t.getId(), Integer.valueOf(t.getRank()));
+        }
+        return ranks;
+    }
+
     @Transactional(readOnly = true)
     public AgentDtos.QuestionSettingPart findFor(Track track, String typeCode, String kindCode) {
         Agent agent = agents.find(track, typeCode, kindCode);

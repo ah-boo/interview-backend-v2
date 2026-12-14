@@ -1173,11 +1173,13 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         String typeName = g.getCategory() == null ? "" : g.getCategory().trim();
         q.setQuestionTypeName(typeName.isEmpty() ? null : cut(typeName, 100));
         // Agent 는 질문 유형의 이름만 돌려준다: 그 에이전트의 질문 유형 가운데 이름이 같은 것을 찾아 잇는다(없으면 비운다)
+        // "우선순위 n"은 그 유형의 순위다(같은 순위 묶음은 같은 수. 2026-12-14). 순위를 못 찾으면 목록 위치
         List<AgentConfigDtos.QuestionTypeBrief> types = prepared.agent.getQuestionTypes();
         for (int i = 0; types != null && i < types.size(); i++) {
             if (types.get(i).getName().equals(typeName)) {
                 q.setQuestionTypeId(types.get(i).getId());
-                q.setQuestionTypePriority(Integer.valueOf(i + 1));
+                Integer rank = questionPrepService.ranksOf(prepared.agent.getId()).get(types.get(i).getId());
+                q.setQuestionTypePriority(rank != null ? rank : Integer.valueOf(i + 1));
                 break;
             }
         }

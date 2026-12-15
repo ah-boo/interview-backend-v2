@@ -76,16 +76,6 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(started.get("startedBy").asText()).isEqualTo(firstName);
         assertThat(started.get("endedBy").isNull()).isTrue();
 
-        // 내 메모: 자르지 않고 그대로 저장한다
-        StringBuilder longMemo = new StringBuilder(" 앞뒤 공백 ");
-        while (longMemo.length() < 5000) {
-            longMemo.append("메모입니다. ");
-        }
-        String memoBody = com.interview.common.json.Json.object().put("memo", longMemo.toString()).toString();
-        assertThat(api(HttpMethod.PUT, first, "/api/v1/interviews/" + key + "/my-memo", memoBody).expect(200).json.get("memo").asText())
-                .isEqualTo(longMemo.toString());
-        assertThat(apiGet(first, "/api/v1/interviews/" + key + "/my-memo").expect(200).json.get("memo").asText()).isEqualTo(longMemo.toString());
-        assertThat(apiGet(second, "/api/v1/interviews/" + key + "/my-memo").expect(200).json.get("memo").asText()).isEmpty();
         assertThat(api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/start", null).expect(409).json.get("code").asText())
                 .isEqualTo("ROOM_ALREADY_LIVE");
         assertThat(apiGet(admin, "/api/v1/experienced/schedule?q=" + row.get("applicant").get("applicantId").asText()).expect(200).text).contains("IN_PROGRESS");
@@ -216,6 +206,11 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(mine.get("status").asText()).isEqualTo("DONE");
         assertThat(mine.get("myMail").get("status").asText()).isEqualTo("SKIPPED");
         assertThat(mine.get("myMail").get("skipReason").asText()).isEqualTo("MAIL_OFF");
+        // 면접 후 대화 전체(2026-12-16): 지금 쓰는 받아 적은 말(보정 전사)을 순서대로
+        JsonNode transcript = mine.get("transcript");
+        assertThat(transcript.size()).isEqualTo(apiGet(first, "/api/v1/rooms/" + roomId + "/utterances").expect(200).json.get("items").size()).isGreaterThan(0);
+        assertThat(transcript.get(0).get("seq").asInt()).isEqualTo(1);
+        assertThat(transcript.get(0).has("speaker")).isTrue();
 
         // 메일을 켜면: 보낼 때 사내 사람 정보(PersonDirectory)에서 주소를 읽어 그 주소로 보내고 발송 줄에 남긴다(새 DB 구상 3.26).
         // 주소가 없는 사람은 그 까닭으로 실패로 남는다. 메일 설정은 이 테스트 안에서만 켠다(공용 설정을 바꾸지 않는다)

@@ -973,61 +973,9 @@ CREATE INDEX exp_question_asked_mark_question_id_index ON experienced_question_a
 CREATE INDEX exp_question_asked_mark_recommendation_id_index ON experienced_question_asked_mark (recommendation_id);
 CREATE INDEX exp_question_asked_mark_employee_number_index ON experienced_question_asked_mark (employee_number);
 
--- 경력 면접위원 메모
-CREATE TABLE experienced_interviewer_memo (
-  interview_id    VARCHAR2(20 CHAR) NOT NULL,
-  employee_number VARCHAR2(30 CHAR) NOT NULL,
-  memo_text       CLOB,
-  is_deleted      VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  created_by      VARCHAR2(30 CHAR) NOT NULL,
-  created_at      TIMESTAMP NOT NULL,
-  updated_by      VARCHAR2(30 CHAR) NOT NULL,
-  updated_at      TIMESTAMP NOT NULL,
-  CONSTRAINT exp_interviewer_memo_primary_key PRIMARY KEY (interview_id, employee_number),
-  CONSTRAINT exp_interviewer_memo_check_1 CHECK (is_deleted IN ('Y', 'N'))
-);
-COMMENT ON TABLE experienced_interviewer_memo IS '경력 면접위원 메모';
-COMMENT ON COLUMN experienced_interviewer_memo.interview_id IS '어느 면접의 메모인가 → experienced_interview_schedule.interview_id';
-COMMENT ON COLUMN experienced_interviewer_memo.employee_number IS '쓴 면접위원의 사번. 그 면접의 면접위원만';
-COMMENT ON COLUMN experienced_interviewer_memo.memo_text IS '메모. 다 지우면 NULL';
-COMMENT ON COLUMN experienced_interviewer_memo.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
-COMMENT ON COLUMN experienced_interviewer_memo.created_by IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
-COMMENT ON COLUMN experienced_interviewer_memo.created_at IS '등록일. 넣은 때';
-COMMENT ON COLUMN experienced_interviewer_memo.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
-COMMENT ON COLUMN experienced_interviewer_memo.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-ALTER TABLE experienced_interviewer_memo ADD CONSTRAINT exp_interviewer_memo_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
+-- 경력 면접위원 메모(experienced_interviewer_memo)는 2026-12-16 에 없앴다(면접 방 · 면접 후 화면의 내 메모를 없앰)
 
--- 경력 면접 평가
-CREATE TABLE experienced_interview_evaluation (
-  interview_id           VARCHAR2(20 CHAR) NOT NULL,
-  employee_number        VARCHAR2(30 CHAR) NOT NULL,
-  report_item_id         VARCHAR2(20 CHAR) NOT NULL,
-  report_item_name       VARCHAR2(100 CHAR) NOT NULL,
-  report_item_sort_order NUMBER(10) NOT NULL,
-  evaluation_text        VARCHAR2(1000 CHAR) NOT NULL,
-  is_deleted             VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  created_by             VARCHAR2(30 CHAR) NOT NULL,
-  created_at             TIMESTAMP NOT NULL,
-  updated_by             VARCHAR2(30 CHAR) NOT NULL,
-  updated_at             TIMESTAMP NOT NULL,
-  CONSTRAINT exp_interview_evaluation_primary_key PRIMARY KEY (interview_id, employee_number, report_item_id),
-  CONSTRAINT exp_interview_evaluation_check_1 CHECK (is_deleted IN ('Y', 'N'))
-);
-COMMENT ON TABLE experienced_interview_evaluation IS '경력 면접 평가';
-COMMENT ON COLUMN experienced_interview_evaluation.interview_id IS '어느 면접의 평가인가 → experienced_interview_schedule.interview_id';
-COMMENT ON COLUMN experienced_interview_evaluation.employee_number IS '적은 면접위원의 사번';
-COMMENT ON COLUMN experienced_interview_evaluation.report_item_id IS '어느 리포트 항목의 평가인가 → report_item.report_item_id. 리포트 항목은 지움 표시만 하므로 비지 않는다';
-COMMENT ON COLUMN experienced_interview_evaluation.report_item_name IS '처음 적은 때의 리포트 항목 이름(항목을 지워도 이 이름으로 보인다)';
-COMMENT ON COLUMN experienced_interview_evaluation.report_item_sort_order IS '처음 적은 때의 리포트 항목 순서';
-COMMENT ON COLUMN experienced_interview_evaluation.evaluation_text IS '평가 글(1,000자까지)';
-COMMENT ON COLUMN experienced_interview_evaluation.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
-COMMENT ON COLUMN experienced_interview_evaluation.created_by IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
-COMMENT ON COLUMN experienced_interview_evaluation.created_at IS '등록일. 넣은 때';
-COMMENT ON COLUMN experienced_interview_evaluation.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
-COMMENT ON COLUMN experienced_interview_evaluation.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-ALTER TABLE experienced_interview_evaluation ADD CONSTRAINT exp_interview_evaluation_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
-ALTER TABLE experienced_interview_evaluation ADD CONSTRAINT exp_interview_evaluation_report_item_id_foreign_key FOREIGN KEY (report_item_id) REFERENCES report_item(report_item_id);
-CREATE INDEX exp_interview_evaluation_report_item_id_index ON experienced_interview_evaluation (report_item_id);
+-- 경력 면접 평가(experienced_interview_evaluation)는 2026-12-16 에 없앴다(면접위원의 면접 후 평가 입력을 없앰)
 
 -- 경력 AI 리포트
 CREATE TABLE experienced_interview_report (

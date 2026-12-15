@@ -238,21 +238,6 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (recommendation_id)
     );
 
-    create table experienced_interview_evaluation (
-       employee_number varchar2(30 char) not null,
-        interview_id varchar2(20 char) not null,
-        report_item_id varchar2(20 char) not null,
-        created_at timestamp not null,
-        created_by varchar2(30 char) not null,
-        is_deleted varchar2(1 char) not null,
-        updated_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        evaluation_text varchar2(1000 char) not null,
-        report_item_name varchar2(100 char) not null,
-        report_item_sort_order number(10,0) not null,
-        primary key (employee_number, interview_id, report_item_id)
-    );
-
     create table experienced_interview_kind_report (
        kind_report_id varchar2(20 char) not null,
         created_at timestamp not null,
@@ -366,18 +351,6 @@ create sequence question_sequence start with 1 increment by  1;
         start_offset_milliseconds number(10),
         transcript_source varchar2(10 char) not null,
         primary key (utterance_id)
-    );
-
-    create table experienced_interviewer_memo (
-       employee_number varchar2(30 char) not null,
-        interview_id varchar2(20 char) not null,
-        created_at timestamp not null,
-        created_by varchar2(30 char) not null,
-        is_deleted varchar2(1 char) not null,
-        updated_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        memo_text clob,
-        primary key (employee_number, interview_id)
     );
 
     create table experienced_mail_delivery (
@@ -1056,7 +1029,6 @@ create index exp_follow_up_recommendation_agent_key_index on experienced_follow_
 create index exp_follow_up_recommendation_utterance_id_index on experienced_follow_up_recommendation (utterance_id);
 create index exp_follow_up_recommendation_question_id_index on experienced_follow_up_recommendation (question_id);
 create index exp_follow_up_recommendation_prepared_question_id_index on experienced_follow_up_recommendation (prepared_question_id);
-create index exp_interview_evaluation_report_item_id_index on experienced_interview_evaluation (report_item_id);
 create index exp_interview_kind_report_applicant_number_index on experienced_interview_kind_report (applicant_number);
 create index exp_interview_kind_report_agent_id_index on experienced_interview_kind_report (agent_id);
 create index exp_interview_kind_report_pre_interview_report_id_index on experienced_interview_kind_report (pre_interview_report_id);

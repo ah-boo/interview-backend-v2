@@ -41,7 +41,6 @@ public class ExperiencedMyService {
     private final ExpAttachments attachments;
     private final ExperiencedScheduleService scheduleService;
     private final ExperiencedProperties props;
-    private final ExpEvaluations evaluations;
     private final ExpRoomService roomService;
     private final ExpMyInterviewList myInterviewList;
     private final PersonaService personaService;
@@ -91,7 +90,7 @@ public class ExperiencedMyService {
         throw ApiException.notFound("MY_INTERVIEW_NOT_FOUND", "내가 면접위원인 면접이 아닙니다.");
     }
 
-    /** 면접 하나: 일정 줄 + agent, brief, myPersona, defaultPersona, regen(늘 null), personas, personaId, personaStale, durationMinutes, followUp, myMemo, regenLocked, questions, questionNote, report, myMail, myEvaluation */
+    /** 면접 하나: 일정 줄 + agent, brief, myPersona, defaultPersona, regen(늘 null), personas, personaId, personaStale, durationMinutes, followUp, regenLocked, questions, questionNote, report, myMail, transcript */
     public ObjectNode interview(String id, CurrentUser user) {
         return interview(id, null, user);
     }
@@ -198,7 +197,6 @@ public class ExperiencedMyService {
         ObjectNode followUp = out.putObject("followUp");
         followUp.put("pick", row.agent == null ? 0 : row.agent.getFollowUpCount());
         followUp.put("max", props.getFollowUpMax());
-        out.put("myMemo", roomService.memoText(ExpSchedule.keyOf(row), user.getEmployeeNo()));
         // 면접이 시작됐다(진행 중 · 완료). 면접위원의 다시 만들기를 없애(2026-12-15) 화면은 쓰지 않는다
         out.put("regenLocked", !"SCHEDULED".equals(row.status));
         // 날짜 규칙으로 지금 면접을 시작할 수 있는가(화면의 "면접 시작" 단추. 방을 시작할 때의 확인과 같은 규칙)
@@ -237,30 +235,13 @@ public class ExperiencedMyService {
                 }
             }
             out.set("myMail", myMail != null ? myMail : ExperiencedScheduleService.jobView("SKIPPED", 0, null, "", ExperiencedScheduleService.MAIL_OFF));
-            // 내 평가: 리포트 항목마다 내가 적은 글(나만 본다)
-            out.set("myEvaluation", evaluations.view(ExpSchedule.keyOf(row), row.agent == null ? null : row.agent.getId(), user.getEmployeeNo()));
+            // 대화 전체(2026-12-16. 면접 후 화면): 지금 쓰는 받아 적은 말
+            out.set("transcript", roomService.transcriptOf(ExpSchedule.keyOf(row)));
         } else {
             out.putNull("report");
             out.putNull("myMail");
-            out.putNull("myEvaluation");
+            out.putNull("transcript");
         }
-        return out;
-    }
-
-    /**
-     * 끝난 면접에 내 평가를 적는다. body: { items: [{ itemId, result }] } → 면접 하나(위와 같은 모양).
-     * 끝나지 않은 면접이면 409 EVAL_NOT_DONE, 글이 1,000자를 넘으면 400 EVAL_TOO_LONG.
-     */
-    public ObjectNode evaluate(String id, JsonNode body, CurrentUser user) {
-        ExpStore.Snapshot data = store.forInterview(id);
-        ExperiencedScheduleService.One one = myOne(data, id);
-        ExpSchedule.Row row = myRow(one, user);
-        if (!"DONE".equals(row.status)) {
-            throw ApiException.conflict("EVAL_NOT_DONE", "면접이 끝난 뒤에 평가를 적을 수 있습니다.");
-        }
-        evaluations.save(ExpSchedule.keyOf(row), row.agent == null ? null : row.agent.getId(), user.getEmployeeNo(), body);
-        ObjectNode out = view(data, one.ctx, row, user);
-        putPersonas(out, data, one.ctx, row, null);
         return out;
     }
 }

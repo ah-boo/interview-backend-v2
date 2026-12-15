@@ -1,8 +1,8 @@
 # DB 구조 그림 (ERD)
 
-> 다루는 것: 표와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30. 2026-12-06 에 옛 `IV_` 표를 걷어낸 것을, 2026-12-15 에 12/14 ~ 15 의 바뀜(면접 종류별 리포트 · 확인할 점, 페르소나 묶음, 면접위원 묶음 · 만든 쪽 칸 없앰, 경력 기본사항 `import_id` 없앰, 질문 은행 표 · `agent.has_been_enabled` · `follow_up_setting.use_persona_tone` 없앰)을 반영했다). 표와 칸의 설명은 [database.md](database.md).
+> 다루는 것: 표와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30. 2026-12-06 에 옛 `IV_` 표를 걷어낸 것을, 2026-12-15 에 12/14 ~ 15 의 바뀜(면접 종류별 리포트 · 확인할 점, 페르소나 묶음, 면접위원 묶음 · 만든 쪽 칸 없앰, 경력 기본사항 `import_id` 없앰, 질문 은행 표 · `agent.has_been_enabled` · `follow_up_setting.use_persona_tone` 없앰)을, 2026-12-16 에 경력 면접 평가 표 `experienced_interview_evaluation` · 면접위원 메모 표 `experienced_interviewer_memo` 없앰을 반영했다). 표와 칸의 설명은 [database.md](database.md).
 >
-> **`schema.sql` 에는 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계다. 설계의 외래 키 64개는 `db/oracle/design-constraints.sql` 이 건다(그 밖의 관계는 코드가 지킨다).
+> **`schema.sql` 에는 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계다. 설계의 외래 키 65개는 `db/oracle/design-constraints.sql` 이 건다(그 밖의 관계는 코드가 지킨다).
 >
 > 선 읽는 법: `||--o{` 는 "하나에 여러 개", `||--o|` 는 "하나에 많아야 하나", 왼쪽이 `|o` 면 그 번호가 비어 있을 수 있다. 칸의 `PK` 는 기본 키, `FK` 는 다른 표의 번호를 담는 칸이다.
 >
@@ -479,8 +479,6 @@ erDiagram
     experienced_interview_session ||..o{ experienced_follow_up_recommendation : "interview_session_id"
     experienced_follow_up_recommendation ||..o{ experienced_follow_up_adoption : "recommendation_id"
     experienced_question |o..o{ experienced_question_asked_mark : "question_id"
-    experienced_interview_schedule ||..o{ experienced_interviewer_memo : "interview_id"
-    experienced_interview_schedule ||..o{ experienced_interview_evaluation : "interview_id"
     experienced_interview_schedule ||..o| experienced_interview_report : "interview_id"
     experienced_interview_report ||..o{ experienced_mail_delivery : "interview_id"
     experienced_applicant {
@@ -668,17 +666,6 @@ erDiagram
         string question_id
         string recommendation_id
     }
-    experienced_interviewer_memo {
-        string interview_id PK
-        string employee_number PK
-        clob memo_text
-    }
-    experienced_interview_evaluation {
-        string interview_id PK
-        string employee_number PK
-        string report_item_id PK
-        string evaluation_text
-    }
     experienced_interview_report {
         string interview_id PK
         string report_status
@@ -719,7 +706,7 @@ erDiagram
 | `new_grad_applicant_schedule.applicant_number`, `new_grad_interviewer_schedule.employee_number` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사내 `USERS` 의 사번과 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
 | `new_grad_applicant_*.applicant_number` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 채용 시즌으로만 외래 키를 걸고 지원자 표끼리는 걸지 않는다 |
 | `new_grad_applicant_schedule.group_code`, `new_grad_interviewer_schedule.group_code` | 같은 시즌 · 같은 면접 종류의 평가위원조(`new_grad_interviewer_group`) |
-| `experienced_interview_schedule_interviewer.employee_number`, `experienced_follow_up_adoption.employee_number`, `experienced_question_asked_mark.employee_number`, `experienced_interviewer_memo.employee_number`, `experienced_interview_evaluation.employee_number`, `experienced_mail_delivery.employee_number` | 사내 `USERS` 의 사번과 글자로 이어진다 |
+| `experienced_interview_schedule_interviewer.employee_number`, `experienced_follow_up_adoption.employee_number`, `experienced_question_asked_mark.employee_number`, `experienced_mail_delivery.employee_number` | 사내 `USERS` 의 사번과 글자로 이어진다 |
 | `agent.applicant_type`, `agent.interview_kind_code` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
 | `created_by` · `updated_by` 칸(`regeneration_requested_by` 같은 `…_by` 칸 포함) | 사람의 사번을 글자로 적어 둔 것이다(서버가 넣은 줄은 `SYSTEM`). 사내 `USERS` 의 사번과 글자로 이어진다 |
 
@@ -747,8 +734,6 @@ erDiagram
 | `experienced_follow_up_recommendation` | 16 | - |
 | `experienced_follow_up_adoption` | 8 | - |
 | `experienced_question_asked_mark` | 10 | - |
-| `experienced_interviewer_memo` | 8 | - |
-| `experienced_interview_evaluation` | 11 | - |
 | `experienced_interview_report` | 17 | - |
 | `experienced_mail_delivery` | 14 | - |
 | `experienced_applicant_import` | 16 | - |

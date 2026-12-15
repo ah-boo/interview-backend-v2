@@ -21,13 +21,13 @@
 
 | 항목 | 수 |
 |---|---|
-| 표 | 53 |
-| 칸 | 829 |
-| 기본 키 | 53 |
-| 외래 키 | 68 |
+| 표 | 51 |
+| 칸 | 810 |
+| 기본 키 | 51 |
+| 외래 키 | 65 |
 | 유니크 제약 | 4 |
-| CHECK 제약 | 206 |
-| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 103 |
+| CHECK 제약 | 204 |
+| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 102 |
 | 시퀀스 | 4 |
 
 ## 2. 공통 규칙
@@ -414,7 +414,7 @@ erDiagram
 
 ### 3.7 경력 면접 일정 · 면접 방 · 면접 후
 
-표 11개: `experienced_follow_up_adoption`, `experienced_follow_up_recommendation`, `experienced_interview_evaluation`, `experienced_interview_report`, `experienced_interview_schedule`, `experienced_interview_schedule_interviewer`, `experienced_interview_session`, `experienced_interview_utterance`, `experienced_interviewer_memo`, `experienced_mail_delivery`, `experienced_question_asked_mark`
+표 9개: `experienced_follow_up_adoption`, `experienced_follow_up_recommendation`, `experienced_interview_report`, `experienced_interview_schedule`, `experienced_interview_schedule_interviewer`, `experienced_interview_session`, `experienced_interview_utterance`, `experienced_mail_delivery`, `experienced_question_asked_mark`
 
 ```mermaid
 erDiagram
@@ -430,12 +430,6 @@ erDiagram
         VARCHAR2 question_id FK
         VARCHAR2 utterance_id FK
         _ etc "그 밖의 칸 11개"
-    }
-    experienced_interview_evaluation {
-        VARCHAR2 employee_number PK
-        VARCHAR2 interview_id PK, FK
-        VARCHAR2 report_item_id PK, FK
-        _ etc "그 밖의 칸 8개"
     }
     experienced_interview_report {
         VARCHAR2 interview_id PK, FK
@@ -465,11 +459,6 @@ erDiagram
         VARCHAR2 transcript_source UK
         _ etc "그 밖의 칸 11개"
     }
-    experienced_interviewer_memo {
-        VARCHAR2 employee_number PK
-        VARCHAR2 interview_id PK, FK
-        _ etc "그 밖의 칸 6개"
-    }
     experienced_mail_delivery {
         VARCHAR2 employee_number PK
         VARCHAR2 interview_id PK, FK
@@ -484,9 +473,6 @@ erDiagram
     experienced_question {
         VARCHAR2 question_id PK
     }
-    report_item {
-        VARCHAR2 report_item_id PK
-    }
     agent {
         VARCHAR2 agent_id PK
     }
@@ -495,15 +481,12 @@ erDiagram
     experienced_interview_utterance |o--o{ experienced_follow_up_recommendation : "utterance_id"
     experienced_question |o--o{ experienced_follow_up_recommendation : "question_id"
     experienced_question |o--o{ experienced_follow_up_recommendation : "prepared_question_id"
-    experienced_interview_schedule ||--o{ experienced_interview_evaluation : "interview_id"
-    report_item ||--o{ experienced_interview_evaluation : "report_item_id"
     experienced_interview_schedule ||--o{ experienced_interview_report : "interview_id"
     agent |o--o{ experienced_interview_schedule : "agent_id"
     experienced_interview_schedule ||--o{ experienced_interview_schedule_interviewer : "interview_id"
     experienced_interview_schedule ||--o{ experienced_interview_session : "interview_id"
     experienced_interview_session ||--o{ experienced_interview_utterance : "interview_session_id"
     experienced_question |o--o{ experienced_interview_utterance : "question_id"
-    experienced_interview_schedule ||--o{ experienced_interviewer_memo : "interview_id"
     experienced_interview_report ||--o{ experienced_mail_delivery : "interview_id"
     experienced_question |o--o{ experienced_question_asked_mark : "question_id"
     experienced_follow_up_recommendation |o--o{ experienced_question_asked_mark : "recommendation_id"
@@ -526,14 +509,12 @@ erDiagram
 | 경력 지원자 · 가져오기 | [`experienced_applicant_work_career`](#experienced_applicant_work_career) | 경력 근무경력 | 16 | applicant_number, sequence_number | 0 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_follow_up_adoption`](#experienced_follow_up_adoption) | 경력 꼬리 질문 채택 | 8 | employee_number, recommendation_id | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_follow_up_recommendation`](#experienced_follow_up_recommendation) | 경력 실시간 꼬리 질문 추천 | 16 | recommendation_id | 4 | 2 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_evaluation`](#experienced_interview_evaluation) | 경력 면접 평가 | 11 | employee_number, interview_id, report_item_id | 2 | 0 |
 | 경력 리포트 · 질문 | [`experienced_interview_kind_report`](#experienced_interview_kind_report) | 경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 22 | kind_report_id | 2 | 1 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_report`](#experienced_interview_report) | 경력 AI 리포트 | 17 | interview_id | 1 | 1 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule`](#experienced_interview_schedule) | 경력 면접 일정 | 14 | interview_id | 1 | 5 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule`](#experienced_interview_schedule) | 경력 면접 일정 | 14 | interview_id | 1 | 3 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule_interviewer`](#experienced_interview_schedule_interviewer) | 경력 면접 일정 × 면접위원 | 8 | employee_number, interview_id | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_session`](#experienced_interview_session) | 경력 면접 방 | 14 | interview_session_id | 1 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_utterance`](#experienced_interview_utterance) | 경력 받아 적은 말 | 16 | utterance_id | 2 | 1 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interviewer_memo`](#experienced_interviewer_memo) | 경력 면접위원 메모 | 8 | employee_number, interview_id | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_mail_delivery`](#experienced_mail_delivery) | 경력 메일 발송 | 14 | employee_number, interview_id | 1 | 0 |
 | 경력 리포트 · 질문 | [`experienced_pre_interview_report`](#experienced_pre_interview_report) | 경력 사전 리포트 | 18 | pre_interview_report_id | 0 | 3 |
 | 경력 리포트 · 질문 | [`experienced_pre_interview_report_attachment`](#experienced_pre_interview_report_attachment) | 경력 사전 리포트 × 첨부파일 | 10 | attachment_id, pre_interview_report_id | 2 | 0 |
@@ -564,7 +545,7 @@ erDiagram
 | 에이전트 · 질문 설정 · 페르소나 | [`persona`](#persona) | 페르소나 | 14 | persona_id | 0 | 2 |
 | 에이전트 · 질문 설정 · 페르소나 | [`question_generation_setting`](#question_generation_setting) | 질문 준비 | 9 | agent_id | 1 | 1 |
 | 에이전트 · 질문 설정 · 페르소나 | [`question_type`](#question_type) | 질문 유형 | 22 | question_type_id | 1 | 2 |
-| 에이전트 · 질문 설정 · 페르소나 | [`report_item`](#report_item) | 리포트 항목 | 10 | report_item_id | 1 | 1 |
+| 에이전트 · 질문 설정 · 페르소나 | [`report_item`](#report_item) | 리포트 항목 | 10 | report_item_id | 1 | 0 |
 | 에이전트 · 질문 설정 · 페르소나 | [`report_setting`](#report_setting) | 리포트 작성 | 11 | agent_id | 1 | 1 |
 
 ## 5. 테이블 명세
@@ -2102,32 +2083,6 @@ erDiagram
 - CHECK `exp_follow_up_recommendation_check_3`: `(origin_kind IN ('PREPARED', 'ANSWER'))`
 - CHECK `exp_follow_up_recommendation_check_4`: `((origin_kind = 'PREPARED' AND prepared_question_id IS NOT NULL) OR (origin_kind = 'ANSWER' AND prepared_question_id IS NULL))`
 
-<a id="experienced_interview_evaluation"></a>
-
-#### `experienced_interview_evaluation`
-
-경력 면접 평가
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `employee_number` | 적은 면접위원의 사번 | VARCHAR2(30 CHAR) | N | PK |  |
-| 2 | `interview_id` | 어느 면접의 평가인가 | VARCHAR2(20 CHAR) | N | PK, FK | → experienced_interview_schedule.interview_id |
-| 3 | `report_item_id` | 어느 리포트 항목의 평가인가 | VARCHAR2(20 CHAR) | N | PK, FK | → report_item.report_item_id. 리포트 항목은 지움 표시만 하므로 비지 않는다 |
-| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-| 7 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 9 | `evaluation_text` | 평가 글(1,000자까지) | VARCHAR2(1000 CHAR) | N |  |  |
-| 10 | `report_item_name` | 처음 적은 때의 리포트 항목 이름(항목을 지워도 이 이름으로 보인다) | VARCHAR2(100 CHAR) | N |  |  |
-| 11 | `report_item_sort_order` | 처음 적은 때의 리포트 항목 순서 | NUMBER(10,0) | N |  |  |
-
-- 기본 키: (`employee_number`, `interview_id`, `report_item_id`)
-- FK `exp_interview_evaluation_interview_id_foreign_key`: (interview_id) → `experienced_interview_schedule`(interview_id)
-- FK `exp_interview_evaluation_report_item_id_foreign_key`: (report_item_id) → `report_item`(report_item_id)
-- 인덱스 `exp_interview_evaluation_report_item_id_index`: (report_item_id)
-- CHECK `exp_interview_evaluation_check_1`: `(is_deleted IN ('Y', 'N'))`
-
 <a id="experienced_interview_report"></a>
 
 #### `experienced_interview_report`
@@ -2289,27 +2244,6 @@ erDiagram
 - CHECK `exp_interview_utterance_check_3`: `(transcript_source IN ('LIVE', 'POST'))`
 - CHECK `exp_interview_utterance_check_4`: `(speaker IN ('INTERVIEWER', 'CANDIDATE', 'UNKNOWN'))`
 - CHECK `exp_interview_utterance_check_5`: `(speaker_method IS NULL OR speaker_method IN ('MANUAL', 'QUESTION_MATCH', 'RULE', 'LLM', 'CHANNEL'))`
-
-<a id="experienced_interviewer_memo"></a>
-
-#### `experienced_interviewer_memo`
-
-경력 면접위원 메모
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `employee_number` | 쓴 면접위원의 사번 | VARCHAR2(30 CHAR) | N | PK | 그 면접의 면접위원만 |
-| 2 | `interview_id` | 어느 면접의 메모인가 | VARCHAR2(20 CHAR) | N | PK, FK | → experienced_interview_schedule.interview_id |
-| 3 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 5 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-| 6 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 8 | `memo_text` | 메모 | CLOB | Y |  | 다 지우면 NULL |
-
-- 기본 키: (`employee_number`, `interview_id`)
-- FK `exp_interviewer_memo_interview_id_foreign_key`: (interview_id) → `experienced_interview_schedule`(interview_id)
-- CHECK `exp_interviewer_memo_check_1`: `(is_deleted IN ('Y', 'N'))`
 
 <a id="experienced_mail_delivery"></a>
 

@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -82,15 +81,5 @@ public class ExpRoomController {
     @PatchMapping("/questions/{id}")
     public ObjectNode patchQuestion(@PathVariable String id, @RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
         return service.patchQuestion(id, body, user);
-    }
-
-    @GetMapping("/interviews/{id}/my-memo")
-    public ObjectNode memo(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
-        return service.memo(id, user);
-    }
-
-    @PutMapping("/interviews/{id}/my-memo")
-    public ObjectNode saveMemo(@PathVariable String id, @RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
-        return service.saveMemo(id, body, user);
     }
 }

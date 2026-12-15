@@ -19,7 +19,7 @@
 | `agentconfig` | `Agent`, `AgentConfigService`, `AgentConfigController`, `Track`, `InterviewType`, `ApplicantType` | 7 |
 | `briefing` | `BriefingNightBatch`, `BriefingNightController`, `NightBatchSource`, `BriefingProperties` | 14 |
 | `newgrad` | `NewGradController`, `NewGradSeasonController`, `NewGradMyController`, `NewGradGeneration`, `NewGradNightBatch`, `NewGradGrantSource` | 10, 12 |
-| `experienced` | 관리자: `ExperiencedController`, `ExpImporter`, `ExpAttachments`, `ExpInterviewSchedules`, `ExpGeneration` · `ExpGenerationRunner`(고른 질문만 다시 만들기를 다른 스레드에서). 채용 시스템의 뷰(2026-12-09. [experienced-view.md](experienced-view.md)): `ExperiencedSyncService`, `ViewExperiencedSource`, `ExperiencedViewDb`, `ExperiencedFileApiClient`. 면접위원: `ExperiencedMyController`, `ExpEvaluations`. 면접 방: `ExpRoomController`, `ExpRoomService`, `ExpRoomAccess`, `ExpRoomQuestions`. Agent 콜백: `ExpInternalRoomController`, `ExpRoomCallbacks`. 면접 뒤: `ExpReportWork`, `ExpMailWork`. 그 밖: `ExperiencedGrantSource`, `ExperiencedStatusService`, `ExpExtractRecovery`(멈춘 첨부파일 받기 · 추출 되돌리기), `ExperiencedSourceGuard`(prod 에서 견본 연동 막기) | 5, 11, 12, 17 |
+| `experienced` | 관리자: `ExperiencedController`, `ExpImporter`, `ExpAttachments`, `ExpInterviewSchedules`, `ExpGeneration` · `ExpGenerationRunner`(고른 질문만 다시 만들기를 다른 스레드에서). 채용 시스템의 뷰(2026-12-09. [experienced-view.md](experienced-view.md)): `ExperiencedSyncService`, `ViewExperiencedSource`, `ExperiencedViewDb`, `ExperiencedFileApiClient`. 면접위원: `ExperiencedMyController`. 면접 방: `ExpRoomController`, `ExpRoomService`, `ExpRoomAccess`, `ExpRoomQuestions`. Agent 콜백: `ExpInternalRoomController`, `ExpRoomCallbacks`. 면접 뒤: `ExpReportWork`, `ExpMailWork`. 그 밖: `ExperiencedGrantSource`, `ExperiencedStatusService`, `ExpExtractRecovery`(멈춘 첨부파일 받기 · 추출 되돌리기), `ExperiencedSourceGuard`(prod 에서 견본 연동 막기) | 5, 11, 12, 17 |
 | `mail` | `MailSender`, `LogMailSender`, `KnoxMailSender`, `MailMessage`, `MailProperties` | - |
 | `internal` | `InternalKeyFilter` | 5 |
 | `agent` | `AgentClient`, `HttpAgentClient`, `FakeAgentClient`, `dto.AgentDtos`, `dto.FollowUpRedoDtos`(고른 예상 꼬리 질문만 다시 만들기. 4.1.1) | 4 |
@@ -60,7 +60,7 @@ POST /rooms/{ERM}/start           CREATED → LIVE(면접일에만, app.room.sta
 (Agent) GET  /internal/v1/rooms/{ERM}/context         방을 열 때 한 번. 질문은 메인 면접위원의 목록
 (Agent) POST /internal/v1/rooms/{ERM}/utterances      확정 전사. (방, 순번) 같으면 덮어씀
 (Agent) POST /internal/v1/rooms/{ERM}/follow-ups      꼬리질문 추천
-POST /follow-ups/{EFR}/use        나의 채택. PATCH /questions/{id} 나의 물었음. PUT /interviews/{EIV}/my-memo 내 메모
+POST /follow-ups/{EFR}/use        나의 채택. PATCH /questions/{id} 나의 물었음.
 ```
 
 - 권한은 `ExpRoomAccess`: 그 면접(일정)의 면접위원만. 질문 목록 · 물었음 · 채택은 면접위원마다 따로다(`ExpRoomQuestions`). Agent 의 `matchedQuestionId` 와 `QUESTION_ASKED` 는 메인 면접위원의 물었음으로 남는다(`ExpRoomCallbacks`).
@@ -76,7 +76,6 @@ POST /rooms/{ERM}/end             LIVE → ENDED. experienced_interview_report �
 (Agent) PUT /internal/v1/rooms/{ERM}/refined-transcript
   ExpRoomCallbacks.replaceRefined() 전사 전체 교체, source=POST. 리포트 줄을 다시 PENDING → basis REFINED 로 다시 만든다
   REFINED 리포트가 저장되면        ExpMailWork 가 면접위원마다 experienced_mail_delivery 줄을 넣고 보낸다(app.mail 이 켜져 있을 때)
-PUT /me/experienced/interviews/{EIV}/evaluation   면접위원의 면접 평가(ExpEvaluations)
 ```
 
 - RUNNING 인 채 `app.experienced.report.stale-minutes` 가 지난 줄은 멈춘 것으로 보고 다시 시도하거나 실패로 둔다.
@@ -101,7 +100,7 @@ PUT /me/experienced/interviews/{EIV}/evaluation   면접위원의 면접 평가(
 | `/api/v1/health`, `/api/v1/auth/**`, 켜져 있을 때의 API 문서 화면(`/swagger-ui.html`, `/v3/api-docs/**`) | 인증 없음 | `SecurityConfig` |
 | 그 밖의 `/api/v1/**` | access 토큰(JWT) | `JwtAuthenticationFilter` |
 | API 명세 표의 (ADMIN) | ADMIN 만 | 컨트롤러의 `@PreAuthorize("hasRole('ADMIN')")` |
-| 경력 면접 방 · 질문 · 물었음 · 채택 · 내 메모 | 그 면접(일정)의 면접위원만(관리자도 면접위원이 아니면 403) | `ExpRoomAccess` |
+| 경력 면접 방 · 질문 · 물었음 · 채택 | 그 면접(일정)의 면접위원만(관리자도 면접위원이 아니면 403) | `ExpRoomAccess` |
 | 내 면접(`/me/new-grad/…`, `/me/experienced/…`) | 그 조 · 면접의 면접위원 | `NewGradMyService`, `ExperiencedMyService` |
 | 그 밖의 조회(시스템 상태, 페르소나) | 로그인한 사용자 모두 | - |
 | `/internal/v1/**` | `X-Internal-Key` | `InternalKeyFilter` |

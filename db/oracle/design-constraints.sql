@@ -11,7 +11,7 @@ ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- CHECK 제약 206개
+-- CHECK 제약 204개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_3 CHECK (sort_order >= 1);
@@ -207,8 +207,6 @@ ALTER TABLE experienced_follow_up_adoption ADD CONSTRAINT exp_follow_up_adoption
 ALTER TABLE experienced_question_asked_mark ADD CONSTRAINT exp_question_asked_mark_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE experienced_question_asked_mark ADD CONSTRAINT exp_question_asked_mark_check_2 CHECK (REGEXP_LIKE(asked_mark_id, '^EAM[0-9]{16}$'));
 ALTER TABLE experienced_question_asked_mark ADD CONSTRAINT exp_question_asked_mark_check_3 CHECK ((question_id IS NOT NULL AND recommendation_id IS NULL) OR (question_id IS NULL AND recommendation_id IS NOT NULL));
-ALTER TABLE experienced_interviewer_memo ADD CONSTRAINT exp_interviewer_memo_check_1 CHECK (is_deleted IN ('Y', 'N'));
-ALTER TABLE experienced_interview_evaluation ADD CONSTRAINT exp_interview_evaluation_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE experienced_interview_report ADD CONSTRAINT exp_interview_report_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE experienced_interview_report ADD CONSTRAINT exp_interview_report_check_2 CHECK (report_status IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED'));
 ALTER TABLE experienced_interview_report ADD CONSTRAINT exp_interview_report_check_3 CHECK (attempt_count >= 0);
@@ -249,7 +247,7 @@ CREATE INDEX exp_follow_up_adoption_employee_number_index ON experienced_follow_
 CREATE INDEX exp_question_asked_mark_employee_number_index ON experienced_question_asked_mark (employee_number);
 CREATE INDEX exp_mail_delivery_employee_number_index ON experienced_mail_delivery (employee_number);
 
--- 외래 키 68개
+-- 외래 키 65개
 ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_permission_code_foreign_key FOREIGN KEY (permission_code) REFERENCES permission(permission_code);
 ALTER TABLE question_generation_setting ADD CONSTRAINT question_generation_setting_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
 ALTER TABLE question_type ADD CONSTRAINT question_type_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES question_generation_setting(agent_id);
@@ -313,9 +311,6 @@ ALTER TABLE experienced_follow_up_recommendation ADD CONSTRAINT exp_follow_up_re
 ALTER TABLE experienced_follow_up_adoption ADD CONSTRAINT exp_follow_up_adoption_recommendation_id_foreign_key FOREIGN KEY (recommendation_id) REFERENCES experienced_follow_up_recommendation(recommendation_id);
 ALTER TABLE experienced_question_asked_mark ADD CONSTRAINT exp_question_asked_mark_question_id_foreign_key FOREIGN KEY (question_id) REFERENCES experienced_question(question_id);
 ALTER TABLE experienced_question_asked_mark ADD CONSTRAINT exp_question_asked_mark_recommendation_id_foreign_key FOREIGN KEY (recommendation_id) REFERENCES experienced_follow_up_recommendation(recommendation_id);
-ALTER TABLE experienced_interviewer_memo ADD CONSTRAINT exp_interviewer_memo_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
-ALTER TABLE experienced_interview_evaluation ADD CONSTRAINT exp_interview_evaluation_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
-ALTER TABLE experienced_interview_evaluation ADD CONSTRAINT exp_interview_evaluation_report_item_id_foreign_key FOREIGN KEY (report_item_id) REFERENCES report_item(report_item_id);
 ALTER TABLE experienced_interview_report ADD CONSTRAINT exp_interview_report_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
 ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_report(interview_id);
 

@@ -39,7 +39,7 @@ import lombok.RequiredArgsConstructor;
  * 관리자 > 신입 > 면접 일정: 채용 시즌 · 면접 종류(인성 · 직무)마다 일정 파일 두 개(지원자 일정, 면접위원)를 올리고,
  * 평가위원조마다 지원자와 면접위원을 보고 고친다. 줄은 새 DB 구상의 표 셋에 둔다({@link NewGradScheduleStore}).
  * - 면접 종류는 파일 안의 열이 아니라 파일을 넣은 칸(요청의 interviewType)이 정한다. 주지 않으면 인성 면접이다(앞 판의 화면).
- * - 일정이 바뀌면 시즌의 마감일(마지막 면접일 + 3일)을 다시 넣는다.
+ * - 일정이 바뀌면 시즌의 마감일(마지막 면접일. 2026-12-15)을 다시 넣는다.
  */
 @Service
 @RequiredArgsConstructor

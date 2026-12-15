@@ -11,7 +11,7 @@ ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- CHECK 제약 218개
+-- CHECK 제약 216개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_3 CHECK (sort_order >= 1);
@@ -56,8 +56,6 @@ ALTER TABLE report_item ADD CONSTRAINT report_item_check_2 CHECK (REGEXP_LIKE(re
 ALTER TABLE report_item ADD CONSTRAINT report_item_check_3 CHECK (sort_order >= 1);
 ALTER TABLE new_grad_recruitment ADD CONSTRAINT new_grad_recruitment_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE new_grad_recruitment ADD CONSTRAINT new_grad_recruitment_check_2 CHECK (REGEXP_LIKE(recruitment_id, '^NGR[0-9]{16}$'));
-ALTER TABLE new_grad_recruitment ADD CONSTRAINT new_grad_recruitment_check_3 CHECK (recruitment_year BETWEEN 2000 AND 2100);
-ALTER TABLE new_grad_recruitment ADD CONSTRAINT new_grad_recruitment_check_4 CHECK (recruitment_half IN ('H1', 'H2'));
 ALTER TABLE new_grad_recruitment ADD CONSTRAINT new_grad_recruitment_check_5 CHECK (status IN ('READY', 'OPEN', 'CLOSED'));
 ALTER TABLE new_grad_recruitment ADD CONSTRAINT new_grad_recruitment_check_6 CHECK ((regeneration_scheduled_at IS NULL AND regeneration_requested_at IS NULL AND regeneration_requested_by IS NULL) OR (regeneration_scheduled_at IS NOT NULL AND regeneration_requested_at IS NOT NULL AND regeneration_requested_by IS NOT NULL));
 ALTER TABLE new_grad_applicant ADD CONSTRAINT new_grad_applicant_check_1 CHECK (is_deleted IN ('Y', 'N'));

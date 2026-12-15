@@ -141,8 +141,6 @@ erDiagram
     new_grad_recruitment {
         string recruitment_id PK
         string recruitment_name
-        number recruitment_year
-        string recruitment_half
         string status
         datetime closed_at
         datetime regeneration_scheduled_at

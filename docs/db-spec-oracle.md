@@ -22,11 +22,11 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 55 |
-| 칸 | 856 |
+| 칸 | 854 |
 | 기본 키 | 55 |
 | 외래 키 | 76 |
 | 유니크 제약 | 8 |
-| CHECK 제약 | 218 |
+| CHECK 제약 | 216 |
 | 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 109 |
 | 시퀀스 | 4 |
 
@@ -197,7 +197,7 @@ erDiagram
     }
     new_grad_recruitment {
         VARCHAR2 recruitment_id PK
-        _ etc "그 밖의 칸 14개"
+        _ etc "그 밖의 칸 12개"
     }
     new_grad_recruitment ||--o{ new_grad_applicant : "recruitment_id"
     new_grad_recruitment ||--o{ new_grad_applicant_activity : "recruitment_id"
@@ -586,7 +586,7 @@ erDiagram
 | 신입 리포트 · 질문 | [`new_grad_question`](#new_grad_question) | 면접 질문 | 22 | question_id | 7 | 4 |
 | 신입 리포트 · 질문 | [`new_grad_question_asked_mark`](#new_grad_question_asked_mark) | 물었음 표시 | 7 | employee_number, question_id | 1 | 0 |
 | 신입 리포트 · 질문 | [`new_grad_question_set`](#new_grad_question_set) | 질문 묶음 | 27 | question_set_id | 7 | 4 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_recruitment`](#new_grad_recruitment) | 채용 시즌 | 15 | recruitment_id | 0 | 15 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_recruitment`](#new_grad_recruitment) | 채용 시즌 | 13 | recruitment_id | 0 | 15 |
 | 공통 · 시스템 | [`permission`](#permission) | 권한 | 10 | permission_code | 0 | 1 |
 | 공통 · 시스템 | [`permission_assignment`](#permission_assignment) | 권한 연결 | 12 | permission_assignment_id | 1 | 0 |
 | 에이전트 · 질문 설정 · 페르소나 | [`persona`](#persona) | 페르소나 | 14 | persona_id | 0 | 2 |
@@ -1291,26 +1291,22 @@ erDiagram
 | 1 | `recruitment_id` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK | NGR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGR2026120400000001. 만들 때 매기고 바꾸지 않는다 |
 | 2 | `created_at` | 등록일 | TIMESTAMP | N |  | 만든 때 |
 | 3 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만든 관리자의 사번 |
-| 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다(지운 시즌은 더 고치지 않는다) |
+| 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 관리자가 지우거나, 마감한 시즌의 마감일 + 30일이 지나면 서버가 Y 로 바꾼다(수정아이디 SYSTEM. 2026-12-15). 지운 사람 · 때는 수정아이디 · 수정일에 남는다(지운 시즌은 더 고치지 않는다). 그 아래 지원자 · 일정 · 질문 줄은 바꾸지 않는다 |
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 만들 때는 등록일과 같다 |
-| 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번(마감 · 지우기 · 이 시즌의 올리기 · 조 고치기 · 다시 만들기). 만들 때는 등록아이디와 같다. 자동 마감처럼 시스템이 고치면 SYSTEM |
+| 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번(마감 · 지우기 · 이 시즌의 올리기 · 조 고치기 · 다시 만들기). 만들 때는 등록아이디와 같다. 자동 마감 · 자동 삭제처럼 시스템이 고치면 SYSTEM |
 | 7 | `applicant_type` |  | VARCHAR2(30 CHAR) | N |  | 신입 유형 코드 OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다 |
-| 8 | `closed_at` | 마감일 | TIMESTAMP | Y |  | 이 시즌 면접 일정의 가장 마지막 면접일 다음 날 00:00. 이때 자동 마감한다. 면접 일정을 올리거나 고칠 때마다 서버가 다시 계산해 고친다. 일정이 없으면 NULL |
-| 9 | `recruitment_half` | 반기 H1(상반기) · H2(하반기) | VARCHAR2(2 CHAR) | N |  |  |
-| 10 | `recruitment_name` | 채용 시즌 이름(예 "2026년 하반기 신입 채용") | VARCHAR2(60 CHAR) | N |  | 지우지 않은 시즌끼리 겹치지 않는다 |
-| 11 | `regeneration_requested_at` | 그 예약을 한 때 | TIMESTAMP | Y |  |  |
-| 12 | `regeneration_requested_by` | 그 예약을 한 관리자의 사번 | VARCHAR2(30 CHAR) | Y |  |  |
-| 13 | `regeneration_scheduled_at` | 예약한 "확인 필요 모두 다시 만들기"를 시작할 때 | TIMESTAMP | Y |  | 예약이 없으면 NULL |
-| 14 | `status` | 상태 READY(준비 중) · OPEN(진행 중) · CLOSED(마감) | VARCHAR2(20 CHAR) | N |  | 만들 때 READY, 지원자 파일을 처음 올리면 OPEN |
-| 15 | `recruitment_year` | 연도(2000 ~ 2100) | NUMBER(4) | N |  |  |
+| 8 | `closed_at` | 마감일 | TIMESTAMP | Y |  | 이 시즌 면접 일정의 가장 마지막 면접일(00:00). 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 관리자가 직접 마감하면 그날로 바꾼다. 다음 날 자동 마감하고, 이날 + 30일이 지나면 자동으로 지운다. 일정이 없으면 NULL(2026-12-15) |
+| 9 | `recruitment_name` | 채용 시즌 이름(예 "2026년 하반기 신입 채용") | VARCHAR2(60 CHAR) | N |  | 지우지 않은 시즌끼리 겹치지 않는다 |
+| 10 | `regeneration_requested_at` | 그 예약을 한 때 | TIMESTAMP | Y |  |  |
+| 11 | `regeneration_requested_by` | 그 예약을 한 관리자의 사번 | VARCHAR2(30 CHAR) | Y |  |  |
+| 12 | `regeneration_scheduled_at` | 예약한 "확인 필요 모두 다시 만들기"를 시작할 때 | TIMESTAMP | Y |  | 예약이 없으면 NULL |
+| 13 | `status` | 상태 READY(준비 중) · OPEN(진행 중) · CLOSED(마감) | VARCHAR2(20 CHAR) | N |  | 만들 때 READY, 지원자 파일을 처음 올리면 OPEN |
 
 - 기본 키: (`recruitment_id`)
 - 인덱스 `new_grad_recruitment_status_closed_at_index`: (status, closed_at)
 - 유니크 인덱스 `new_grad_recruitment_recruitment_name_unique`: (CASE WHEN is_deleted = 'N' THEN recruitment_name END)
 - CHECK `new_grad_recruitment_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `new_grad_recruitment_check_2`: `(REGEXP_LIKE(recruitment_id, '^NGR[0-9]{16}$'))`
-- CHECK `new_grad_recruitment_check_3`: `(recruitment_year BETWEEN 2000 AND 2100)`
-- CHECK `new_grad_recruitment_check_4`: `(recruitment_half IN ('H1', 'H2'))`
 - CHECK `new_grad_recruitment_check_5`: `(status IN ('READY', 'OPEN', 'CLOSED'))`
 - CHECK `new_grad_recruitment_check_6`: `((regeneration_scheduled_at IS NULL AND regeneration_requested_at IS NULL AND regeneration_requested_by IS NULL) OR (regeneration_scheduled_at IS NOT NULL AND regeneration_requested_at IS NOT NULL AND regeneration_requested_by IS NOT NULL))`
 

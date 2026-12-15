@@ -32,7 +32,6 @@ class NewGradScheduleStore {
     private final NewGradApplicantScheduleRepository applicantRepository;
     private final NewGradInterviewerScheduleRepository memberRepository;
     private final NewGradRecruitmentRepository seasonRepository;
-    private final NewGradProperties props;
 
 
     /** 읽은 줄(지우지 않은 것). 시즌 하나나 여럿의 것. */
@@ -333,7 +332,7 @@ class NewGradScheduleStore {
     }
 
     /**
-     * 시즌의 마감일(closed_at)을 다시 넣는다: 그 시즌 조 가운데 가장 늦은 면접일 + app.new-grad.close-days(기본 3)일. 면접일이 있는 조가 없으면 비운다.
+     * 시즌의 마감일(closed_at)을 다시 넣는다: 그 시즌 조 가운데 가장 늦은 면접일(2026-12-15 사용자 결정. 그전에는 + 3일). 면접일이 있는 조가 없으면 비운다.
      * 일정을 고친 사람 · 때를 시즌의 수정 칸에도 남긴다.
      */
     void refreshClosedAt(String recruitmentId, String who, LocalDateTime now) {
@@ -347,7 +346,7 @@ class NewGradScheduleStore {
                 last = g.getInterviewAt();
             }
         }
-        season.setClosedAt(last == null ? null : last.toLocalDate().plusDays(props.getCloseDays()).atStartOfDay());
+        season.setClosedAt(last == null ? null : last.toLocalDate().atStartOfDay());
         season.touch(who, now);
         seasonRepository.save(season);
     }

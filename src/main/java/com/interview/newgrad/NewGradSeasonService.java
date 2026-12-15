@@ -29,15 +29,17 @@ import lombok.RequiredArgsConstructor;
  * 관리자 > 신입 > 채용 시즌(API 명세 10.4): 목록 · 만들기 · 하나 보기 · 마감 · 지우기.
  * - 마감한 시즌은 보기만 된다. 다시 열기는 없다(`docs/db-v2/20261204/new-grad-db.md` 3.1절).
  * - 지우기는 시즌에 지움 표시만 한다. 그 아래의 지원자 · 일정 · 질문 줄은 그대로 두고, 지운 시즌은 어느 경로로도 열리지 않는다.
- * - 마감일(`closed_at` = 마지막 면접일 + 3일)은 면접 일정이 바뀔 때마다 다시 넣는다({@link NewGradScheduleStore#refreshClosedAt}).
- *   진행 중인 시즌은 마감일 다음 날 00:00 부터 저절로 마감된다({@link #autoClose}. 수정아이디 SYSTEM).
+ * - 마감일(`closed_at`)은 그 시즌의 마지막 면접일이다. 면접 일정이 바뀔 때마다 다시 넣는다({@link NewGradScheduleStore#refreshClosedAt}).
+ *   관리자가 직접 마감하면 그날로 바꾼다(2026-12-15 사용자 결정).
+ *   진행 중인 시즌은 마감일 다음 날 00:00 부터 저절로 마감되고({@link #autoClose}), 마감일 + 30일이 지나면 저절로 지워진다
+ *   ({@link #autoDelete}. 시즌 줄의 지움 표시만. 둘 다 수정아이디 SYSTEM).
  */
 @Service
 @RequiredArgsConstructor
 public class NewGradSeasonService {
 
     static final int NAME_MAX = 60;
-    /** 마감한 시즌이 목록에 보이는 날 수(마감일, 없으면 마감한 때부터). */
+    /** 마감한 시즌이 보이는 날 수: 마감일 + 이 날 수까지 보이고, 그 다음 날 저절로 지운다(2026-12-15). */
     static final int LIST_DAYS_AFTER_CLOSE = 30;
 
     private final NewGradRecruitmentRepository repository;
@@ -46,7 +48,7 @@ public class NewGradSeasonService {
     private final NewGradNames names;
     private final NewGradTypeSource types;
 
-    /** 지우지 않은 시즌, 최근에 만든 것부터. 마감하고 30일이 지난 시즌은 빠진다(주소로는 열린다). */
+    /** 지우지 않은 시즌, 최근에 만든 것부터. 마감일 + 30일이 지난 시즌은 빠진다(자동 삭제가 돌기 전이라도). */
     @Transactional(readOnly = true)
     public ObjectNode list() {
         List<NewGradRecruitment> all = new ArrayList<NewGradRecruitment>(repository.findByDeletedFalse());
@@ -75,24 +77,16 @@ public class NewGradSeasonService {
         return view(seasons.require(id), names.lookup());
     }
 
-    /** body { name, year, half, applicantType } → 준비 중인 새 시즌. 유형은 사용 중인 신입 유형 하나(2026-12-14). */
+    /** body { name, applicantType } → 준비 중인 새 시즌(연도 · 반기는 2026-12-15 에 없앴다). 유형은 사용 중인 신입 유형 하나(2026-12-14). */
     @Transactional
     public ObjectNode create(JsonNode body, CurrentUser user) {
         String name = body == null ? "" : body.path("name").asText("").trim();
-        int year = body == null ? 0 : body.path("year").asInt(0);
-        String half = body == null ? "" : body.path("half").asText("").trim();
         String applicantType = body == null ? "" : body.path("applicantType").asText("").trim();
         if (name.isEmpty()) {
             throw ApiException.badRequest("SEASON_NAME_REQUIRED", "채용 시즌 이름을 적어 주세요.");
         }
         if (name.length() > NAME_MAX) {
             throw ApiException.badRequest("SEASON_NAME_TOO_LONG", "채용 시즌 이름은 " + NAME_MAX + "자까지 적을 수 있습니다.");
-        }
-        if (year < 2000 || year > 2100) {
-            throw ApiException.badRequest("SEASON_YEAR_INVALID", "연도를 골라 주세요.");
-        }
-        if (halfName(half) == null) {
-            throw ApiException.badRequest("SEASON_HALF_INVALID", "상반기 · 하반기를 골라 주세요.");
         }
         if (!types.selectable(applicantType)) {
             throw ApiException.badRequest("SEASON_TYPE_INVALID", "유형을 골라 주세요.");
@@ -102,14 +96,12 @@ public class NewGradSeasonService {
         }
         NewGradRecruitment season = new NewGradRecruitment();
         season.setName(name);
-        season.setYear(Integer.valueOf(year));
-        season.setHalf(half);
         season.setApplicantType(applicantType);
         season.stamp(NewGradNames.who(user), Times.now());
         return view(repository.save(season), names.lookup());
     }
 
-    /** 마감: 그 시즌의 올리기 · 고치기 · 질문 다시 만들기를 막는다. 예약해 둔 "모두 다시 만들기"는 없앤다. 마감일(closed_at)은 바꾸지 않는다. */
+    /** 마감: 그 시즌의 올리기 · 고치기 · 질문 다시 만들기를 막는다. 예약해 둔 "모두 다시 만들기"는 없앤다. 마감일(closed_at)을 마감한 날로 바꾼다(2026-12-15). */
     @Transactional
     public ObjectNode close(String id, CurrentUser user) {
         NewGradRecruitment season = seasons.require(id);
@@ -117,6 +109,7 @@ public class NewGradSeasonService {
             throw ApiException.conflict("SEASON_ALREADY_CLOSED", "이미 마감한 채용 시즌입니다. 화면을 새로 읽어 주세요.");
         }
         season.setStatus(NewGradRecruitment.CLOSED);
+        season.setClosedAt(Times.today().atStartOfDay());
         season.touch(NewGradNames.who(user), Times.now());
         clearPlan(season);
         return view(repository.save(season), names.lookup());
@@ -144,6 +137,27 @@ public class NewGradSeasonService {
         return closed;
     }
 
+    /**
+     * 자동 삭제(2026-12-15 사용자 결정): 마감한 시즌 가운데 마감일 + 30일이 지난 것을 지운다(시즌 줄의 지움 표시만. 관리자의 지우기와 같다).
+     * 그 아래의 지원자 · 일정 · 질문 줄은 그대로 두고, 지운 시즌을 거쳐 읽지 않으므로 함께 보이지 않는다. 수정아이디는 SYSTEM. 돌려주는 값: 지운 시즌 수.
+     */
+    @Transactional
+    public int autoDelete() {
+        LocalDate today = Times.today();
+        int deleted = 0;
+        for (NewGradRecruitment season : repository.findByDeletedFalse()) {
+            LocalDate until = listUntil(season);
+            if (until == null || !until.isBefore(today)) {
+                continue;
+            }
+            season.remove(AuditedRow.SYSTEM, Times.now());
+            clearPlan(season);
+            repository.save(season);
+            deleted++;
+        }
+        return deleted;
+    }
+
     /** 예약해 둔 "모두 다시 만들기"를 없앤다(마감 · 지우기). */
     private static void clearPlan(NewGradRecruitment season) {
         season.setRegenerationScheduledAt(null);
@@ -164,19 +178,15 @@ public class NewGradSeasonService {
     }
 
     /**
-     * 마감한 시즌이 목록에 보이는 마지막 날. 마감하지 않았으면 null.
-     * 마감일(closed_at)이 아니라 마감한 때부터 센다(설계 new-grad-db.md 3.1. 2026-12-07): 관리자가 일찍 마감하면 그날부터 30일이다.
-     * 마감한 때는 마감으로 바꾼 줄의 수정일이다(마감한 시즌은 올리기 · 고치기가 막혀 그 뒤로 수정일이 바뀌지 않는다).
+     * 마감한 시즌이 보이는 마지막 날 = 마감일 + 30일(2026-12-15 사용자 결정. 그전에는 마감한 때 + 30일). 그 다음 날 저절로 지운다.
+     * 마감하지 않았으면 null. 마감일이 없는 마감 시즌(옛 줄)은 마감한 때(수정일)부터 센다.
      */
     private static LocalDate listUntil(NewGradRecruitment season) {
         if (!season.isClosed()) {
             return null;
         }
-        return season.getUpdatedAt().toLocalDate().plusDays(LIST_DAYS_AFTER_CLOSE);
-    }
-
-    static String halfName(String half) {
-        return "H1".equals(half) ? "상반기" : "H2".equals(half) ? "하반기" : null;
+        LocalDate from = season.getClosedAt() != null ? season.getClosedAt().toLocalDate() : season.getUpdatedAt().toLocalDate();
+        return from.plusDays(LIST_DAYS_AFTER_CLOSE);
     }
 
     static String statusName(String status) {
@@ -188,9 +198,6 @@ public class NewGradSeasonService {
         ObjectNode o = Json.object();
         o.put("id", season.getId());
         o.put("name", season.getName());
-        o.put("year", season.getYear().intValue());
-        o.put("half", season.getHalf());
-        o.put("halfName", halfName(season.getHalf()));
         o.put("applicantType", season.getApplicantType());
         o.put("status", season.getStatus());
         o.put("statusName", statusName(season.getStatus()));

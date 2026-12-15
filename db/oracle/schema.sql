@@ -957,13 +957,11 @@ create sequence question_sequence start with 1 increment by  1;
         updated_by varchar2(30 char) not null,
         applicant_type varchar2(30 char) not null,
         closed_at timestamp,
-        recruitment_half varchar2(2 char) not null,
         recruitment_name varchar2(60 char) not null,
         regeneration_requested_at timestamp,
         regeneration_requested_by varchar2(30 char),
         regeneration_scheduled_at timestamp,
         status varchar2(20 char) not null,
-        recruitment_year number(4) not null,
         primary key (recruitment_id)
     );
 

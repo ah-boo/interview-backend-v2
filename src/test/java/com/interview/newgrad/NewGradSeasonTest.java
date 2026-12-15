@@ -61,11 +61,11 @@ class NewGradSeasonTest extends ApiTestSupport {
     @Test
     void seasonTakesOneNewGradType() throws Exception {
         String admin = login("E1001");
-        assertThat(create(admin, "시즌유형 없음", 2027, "H1", null).expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
-        assertThat(create(admin, "시즌유형 경력", 2027, "H1", "CAREER").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
-        assertThat(create(admin, "시즌유형 모름", 2027, "H1", "NOPE").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
+        assertThat(create(admin, "시즌유형 없음", null).expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
+        assertThat(create(admin, "시즌유형 경력", "CAREER").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
+        assertThat(create(admin, "시즌유형 모름", "NOPE").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
 
-        JsonNode intern = create(admin, "시즌유형 인턴", 2027, "H1", "INTERN").expect(201).json;
+        JsonNode intern = create(admin, "시즌유형 인턴", "INTERN").expect(201).json;
         made.add(intern.get("id").asText());
         assertThat(intern.get("applicantType").asText()).isEqualTo("INTERN");
         assertThat(apiGet(admin, SEASONS + "/" + intern.get("id").asText()).expect(200).json.get("applicantType").asText()).isEqualTo("INTERN");
@@ -75,25 +75,23 @@ class NewGradSeasonTest extends ApiTestSupport {
     void seasonIsCreatedListedClosedAndDeleted() throws Exception {
         String admin = login("E1001");
         // 입력 검사
-        assertThat(create(admin, "", 2027, "H1").expect(400).json.get("code").asText()).isEqualTo("SEASON_NAME_REQUIRED");
-        assertThat(create(admin, repeat("가", 61), 2027, "H1").expect(400).json.get("code").asText()).isEqualTo("SEASON_NAME_TOO_LONG");
-        assertThat(create(admin, "시즌검증 연도", 1999, "H1").expect(400).json.get("code").asText()).isEqualTo("SEASON_YEAR_INVALID");
-        assertThat(create(admin, "시즌검증 반기", 2027, "H3").expect(400).json.get("code").asText()).isEqualTo("SEASON_HALF_INVALID");
+        assertThat(create(admin, "").expect(400).json.get("code").asText()).isEqualTo("SEASON_NAME_REQUIRED");
+        assertThat(create(admin, repeat("가", 61)).expect(400).json.get("code").asText()).isEqualTo("SEASON_NAME_TOO_LONG");
 
-        JsonNode season = create(admin, "시즌검증 2027 상반기", 2027, "H1").expect(201).json;
+        JsonNode season = create(admin, "시즌검증 2027 상반기").expect(201).json;
         String id = season.get("id").asText();
         made.add(id);
         assertThat(id).matches("NGR[0-9]{16}");
         assertThat(season.get("status").asText()).as("만들면 준비 중").isEqualTo("READY");
         assertThat(season.get("statusName").asText()).isEqualTo("준비 중");
-        assertThat(season.get("halfName").asText()).isEqualTo("상반기");
+        assertThat(season.has("year") || season.has("half")).as("연도 · 반기는 2026-12-15 에 없앴다").isFalse();
         assertThat(season.get("applicantType").asText()).isEqualTo("OPEN");
         assertThat(season.get("createdBy").asText()).as("사번으로 찾은 이름").isEqualTo("김서연");
         assertThat(season.get("applicants").asInt()).isZero();
         assertThat(season.get("closedAt").isNull()).isTrue();
         assertThat(season.get("listUntil").isNull()).isTrue();
         // 같은 이름은 받지 않는다
-        assertThat(create(admin, "시즌검증 2027 상반기", 2027, "H2").expect(409).json.get("code").asText()).isEqualTo("SEASON_NAME_TAKEN");
+        assertThat(create(admin, "시즌검증 2027 상반기").expect(409).json.get("code").asText()).isEqualTo("SEASON_NAME_TAKEN");
 
         JsonNode items = apiGet(admin, SEASONS).expect(200).json.get("items");
         assertThat(find(items, "id", id)).isNotNull();
@@ -113,7 +111,9 @@ class NewGradSeasonTest extends ApiTestSupport {
         JsonNode closed = api(HttpMethod.POST, admin, SEASONS + "/" + id + "/close", null).expect(200).json;
         assertThat(closed.get("status").asText()).isEqualTo("CLOSED");
         assertThat(closed.get("autoClosed").asBoolean()).isFalse();
-        assertThat(closed.get("listUntil").asText()).as("마감한 때 + 30일(마감일 closedAt 이 아니다)")
+        assertThat(closed.get("closedAt").asText()).as("직접 마감하면 마감일이 그날이 된다(2026-12-15)")
+                .startsWith(com.interview.common.Times.today().toString());
+        assertThat(closed.get("listUntil").asText()).as("마감일 + 30일")
                 .isEqualTo(com.interview.common.Times.today().plusDays(30).toString());
         assertThat(api(HttpMethod.POST, admin, SEASONS + "/" + id + "/close", null).expect(409).json.get("code").asText())
                 .isEqualTo("SEASON_ALREADY_CLOSED");
@@ -127,7 +127,7 @@ class NewGradSeasonTest extends ApiTestSupport {
         apiGet(admin, SEASONS + "/" + id).expect(404);
         apiGet(admin, SEASONS + "/" + id + "/applicants").expect(404);
         assertThat(find(apiGet(admin, SEASONS).expect(200).json.get("items"), "id", id)).isNull();
-        JsonNode again = create(admin, "시즌검증 2027 상반기", 2027, "H1").expect(201).json;
+        JsonNode again = create(admin, "시즌검증 2027 상반기").expect(201).json;
         made.add(again.get("id").asText());
 
         // 관리자만 쓴다
@@ -137,8 +137,8 @@ class NewGradSeasonTest extends ApiTestSupport {
     @Test
     void applicantsBelongToOneSeasonAndOtherPartsWaitForTheDefaultSeason() throws Exception {
         final String admin = login("E1001");
-        String a = create(admin, "시즌검증 A", 2027, "H1").expect(201).json.get("id").asText();
-        String b = create(admin, "시즌검증 B", 2027, "H2").expect(201).json.get("id").asText();
+        String a = create(admin, "시즌검증 A").expect(201).json.get("id").asText();
+        String b = create(admin, "시즌검증 B").expect(201).json.get("id").asText();
         made.add(a);
         made.add(b);
 
@@ -201,9 +201,9 @@ class NewGradSeasonTest extends ApiTestSupport {
         String admin = login("E1001");
         String code = "SCHOLARSHIP";
         // 경력 유형으로는 신입 시즌을 만들 수 없다
-        assertThat(create(admin, "시즌검증 경력 유형", 2027, "H1", "CAREER").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
+        assertThat(create(admin, "시즌검증 경력 유형", "CAREER").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
         {
-            String id = create(admin, "시즌검증 유형 코드", 2027, "H1", code).expect(201).json.get("id").asText();
+            String id = create(admin, "시즌검증 유형 코드", code).expect(201).json.get("id").asText();
             made.add(id);
             JsonNode basic = uploadBasic(admin, id, new String[][] {
                     { "SE-3001", "유형하나", "시즌검증유형", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "", "" },
@@ -229,7 +229,7 @@ class NewGradSeasonTest extends ApiTestSupport {
     @Test
     void rowsAreStoredPerColumnWithSequenceYearMonthAndBlindValuesLeftOut() throws Exception {
         String admin = login("E1001");
-        String id = create(admin, "시즌검증 줄", 2027, "H1").expect(201).json.get("id").asText();
+        String id = create(admin, "시즌검증 줄").expect(201).json.get("id").asText();
         made.add(id);
         JsonNode basic = uploadBasic(admin, id, new String[][] {
                 { "SE-2001", "줄하나", "장학생", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "병역값XQ", "지역값XQ" } }).expect(200).json;
@@ -295,15 +295,13 @@ class NewGradSeasonTest extends ApiTestSupport {
 
     // ---- 도우미 ----
 
-    private Result create(String token, String name, int year, String half) throws Exception {
-        return create(token, name, year, half, "OPEN");
+    private Result create(String token, String name) throws Exception {
+        return create(token, name, "OPEN");
     }
 
-    private Result create(String token, String name, int year, String half, String applicantType) throws Exception {
+    private Result create(String token, String name, String applicantType) throws Exception {
         ObjectNode body = objectMapper.createObjectNode();
         body.put("name", name);
-        body.put("year", year);
-        body.put("half", half);
         if (applicantType != null) {
             body.put("applicantType", applicantType);
         }

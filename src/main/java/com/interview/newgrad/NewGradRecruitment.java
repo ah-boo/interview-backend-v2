@@ -25,8 +25,8 @@ import lombok.Setter;
  *
  * <p>- ID 는 글자다: NGR + 만든 날짜 8자리 + 신입용 시퀀스 번호 8자리({@link DatedIdGenerator}).
  * <br>- 상태: READY(준비 중) → OPEN(진행 중. 기본사항을 처음 올릴 때) → CLOSED(마감). 다시 열기는 없다.
- * <br>- 마감일 `closed_at` 은 마감한 때가 아니라 "마지막 면접일 + 3일"이다(면접 일정을 새 표로 옮길 때부터 채운다).
- * <br>- 지우면 줄을 지우지 않고 `is_deleted` 를 Y 로 바꾼다. 지우지 않은 시즌끼리 이름이 겹치지 않는다
+ * <br>- 마감일 `closed_at` 은 마지막 면접일이다(직접 마감하면 그날. 2026-12-15. 그전에는 + 3일). 다음 날 자동 마감, 마감일 + 30일 뒤 자동 삭제.
+ * <br>- 지우면(관리자 또는 자동 삭제) 줄을 지우지 않고 `is_deleted` 를 Y 로 바꾼다. 지우지 않은 시즌끼리 이름이 겹치지 않는다
  * (설계는 함수 유니크 인덱스로 막는데 JPA 와 H2 로는 적을 수 없어 서버 검사만 있다. {@link NewGradSeasonService}).
  */
 @Entity
@@ -53,13 +53,7 @@ public class NewGradRecruitment extends AuditedRow {
     @Column(name = "recruitment_name", nullable = false, length = 60)
     private String name;
 
-    /** 연도(2000 ~ 2100). */
-    @Column(name = "recruitment_year", nullable = false, columnDefinition = "number(4)")
-    private Integer year;
-
-    /** 반기 H1(상반기) · H2(하반기). */
-    @Column(name = "recruitment_half", nullable = false, length = 2)
-    private String half;
+    // 연도 recruitment_year · 반기 recruitment_half 는 2026-12-15 에 없앴다(사용자 결정: 등록 팝업에서 연도 · 반기를 뺐다. 목록의 작은 글씨에만 쓰였다).
 
     /**
      * 신입 유형(ApplicantType 의 신입: OPEN · INTERN · SCHOLARSHIP). 만들 때 꼭 고르고 바꾸지 않는다
@@ -73,7 +67,7 @@ public class NewGradRecruitment extends AuditedRow {
     @Column(name = "status", nullable = false, length = 20)
     private String status = READY;
 
-    /** 마감일: 이 시즌의 마지막 면접일 + 3일. 면접 일정이 없으면 비어 있다. */
+    /** 마감일: 이 시즌의 마지막 면접일(직접 마감하면 그날. 2026-12-15). 면접 일정이 없으면 비어 있다. */
     @Column(name = "closed_at")
     private LocalDateTime closedAt;
 

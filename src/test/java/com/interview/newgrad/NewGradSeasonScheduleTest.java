@@ -40,6 +40,8 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
     private NewGradSeasons rowSeasons;
     @Autowired
     private NewGradSeasonService seasonService;
+    @Autowired
+    private NewGradRecruitmentRepository seasonRepository;
     private Map<String, List<ObjectNode>> rowsBefore;
     private final List<String> made = new ArrayList<String>();
 
@@ -178,10 +180,10 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
 
         upload(admin, base, "APPLICANT", null, APPLICANTS,
                 new String[][] { { "SX-1001", "일정하나", "PC1", "1", past, "오전" }, { "SX-1002", "일정둘", "PC2", "1", day1, "오전" } }).expect(200);
-        assertThat(apiGet(admin, base).expect(200).json.get("closedAt").asText()).as("마지막 면접일 + 3일").startsWith(Times.today().plusDays(8).toString());
+        assertThat(apiGet(admin, base).expect(200).json.get("closedAt").asText()).as("마감일 = 마지막 면접일(2026-12-15)").startsWith(day1);
         // 직무 면접이 더 늦으면 마감일도 늦어진다(두 면접 종류를 합쳐서 본다)
         upload(admin, base, "APPLICANT", "JOB", APPLICANTS, new String[][] { { "SX-1002", "일정둘", "PC9", "1", day2, "오후" } }).expect(200);
-        assertThat(apiGet(admin, base).expect(200).json.get("closedAt").asText()).startsWith(Times.today().plusDays(11).toString());
+        assertThat(apiGet(admin, base).expect(200).json.get("closedAt").asText()).startsWith(day2);
 
         // 인성 일정을 다시 올린다: 면접일이 지난 조(PC1)는 새 파일에 없어도 남고, 그 조의 지원자를 다른 조로 옮긴 줄은 버린다
         JsonNode again = upload(admin, base, "APPLICANT", null, APPLICANTS,
@@ -202,7 +204,7 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
         String admin = login("E1001");
         String season = season(admin, "일정검증 시즌 넷");
         String base = SEASONS + "/" + season;
-        // 마지막 면접일이 열흘 전: 마감일(+3일)이 지났다
+        // 마지막 면접일(= 마감일)이 열흘 전: 마감일이 지났다
         upload(admin, base, "APPLICANT", null, APPLICANTS,
                 new String[][] { { "SX-1001", "일정하나", "PD1", "1", Times.today().minusDays(10).toString(), "오전" } }).expect(200);
         assertThat(apiGet(admin, base).expect(200).json.get("status").asText()).isEqualTo("OPEN");
@@ -218,6 +220,30 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
                         .isEqualTo("SEASON_CLOSED");
         assertThat(api(HttpMethod.PUT, admin, base + "/schedule/groups/PERSONALITY/PD1", "{}").expect(409).json.get("code").asText())
                 .isEqualTo("SEASON_CLOSED");
+        // 마감일 + 30일까지는 남는다
+        assertThat(closed.get("listUntil").asText()).isEqualTo(Times.today().minusDays(10).plusDays(30).toString());
+        seasonService.autoDelete();
+        apiGet(admin, base).expect(200);
+    }
+
+    @Test
+    void closedSeasonIsDeletedAutomaticallyThirtyDaysAfterItsClosingDay() throws Exception {
+        String admin = login("E1001");
+        String season = season(admin, "일정검증 시즌 다섯");
+        String base = SEASONS + "/" + season;
+        // 마지막 면접일(= 마감일)이 31일 전: 마감일 + 30일이 어제였다
+        upload(admin, base, "APPLICANT", null, APPLICANTS,
+                new String[][] { { "SX-1001", "일정하나", "PE1", "1", Times.today().minusDays(31).toString(), "오전" } }).expect(200);
+        seasonService.autoClose();
+        assertThat(apiGet(admin, base).expect(200).json.get("status").asText()).isEqualTo("CLOSED");
+        assertThat(seasonService.autoDelete()).isGreaterThanOrEqualTo(1);
+        // 시즌 줄만 지움 표시: 어느 경로로도 열리지 않고 목록에도 없다
+        apiGet(admin, base).expect(404);
+        apiGet(admin, base + "/schedule").expect(404);
+        assertThat(find(apiGet(admin, SEASONS).expect(200).json.get("items"), "id", season)).isNull();
+        NewGradRecruitment row = seasonRepository.findById(season).orElseThrow(IllegalStateException::new);
+        assertThat(row.isDeleted()).isTrue();
+        assertThat(row.getUpdatedBy()).isEqualTo("SYSTEM");
     }
 
     // ---- 도우미 ----
@@ -226,8 +252,6 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
     private String season(String admin, String name) throws Exception {
         ObjectNode body = objectMapper.createObjectNode();
         body.put("name", name);
-        body.put("year", 2027);
-        body.put("half", "H1");
         body.put("applicantType", "OPEN");
         String id = api(HttpMethod.POST, admin, SEASONS, body.toString()).expect(201).json.get("id").asText();
         made.add(id);

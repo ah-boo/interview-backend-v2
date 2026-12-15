@@ -1,13 +1,12 @@
 -- 새 구상(docs/20261204/new-grad-db.md)의 채용 시즌 표와 신입 지원자 표 9개. Oracle 19c.
--- tools/db/build-newgrad-20261204.js 가 만든다. 손으로 고치지 않는다.
+-- 처음에는 도구(tools/db/build-newgrad-20261204.js. 레포에 없다)로 만들었고, 지금은 이 파일을 손으로 고친다(2026-12-15).
 -- 지원자 파일을 올린 기록 표(new_grad_applicant_upload)는 두지 않는다(2026-12-04).
+-- 채용 시즌의 연도 recruitment_year · 반기 recruitment_half 칸과 그 CHECK(check_3 · check_4)는 2026-12-15 에 없앴다(등록 팝업에서 뺐다. 제약 이름은 다시 매기지 않았다).
 
 -- 채용 시즌
 CREATE TABLE new_grad_recruitment (
   recruitment_id            VARCHAR2(20 CHAR) NOT NULL,
   recruitment_name          VARCHAR2(60 CHAR) NOT NULL,
-  recruitment_year          NUMBER(4) NOT NULL,
-  recruitment_half          VARCHAR2(2 CHAR) NOT NULL,
   applicant_type            VARCHAR2(30 CHAR) NOT NULL,
   status                    VARCHAR2(20 CHAR) NOT NULL,
   closed_at                 TIMESTAMP,
@@ -22,26 +21,22 @@ CREATE TABLE new_grad_recruitment (
   CONSTRAINT new_grad_recruitment_primary_key PRIMARY KEY (recruitment_id),
   CONSTRAINT new_grad_recruitment_check_1 CHECK (is_deleted IN ('Y', 'N')),
   CONSTRAINT new_grad_recruitment_check_2 CHECK (REGEXP_LIKE(recruitment_id, '^NGR[0-9]{16}$')),
-  CONSTRAINT new_grad_recruitment_check_3 CHECK (recruitment_year BETWEEN 2000 AND 2100),
-  CONSTRAINT new_grad_recruitment_check_4 CHECK (recruitment_half IN ('H1', 'H2')),
   CONSTRAINT new_grad_recruitment_check_5 CHECK (status IN ('READY', 'OPEN', 'CLOSED')),
   CONSTRAINT new_grad_recruitment_check_6 CHECK ((regeneration_scheduled_at IS NULL AND regeneration_requested_at IS NULL AND regeneration_requested_by IS NULL) OR (regeneration_scheduled_at IS NOT NULL AND regeneration_requested_at IS NOT NULL AND regeneration_requested_by IS NOT NULL))
 );
 COMMENT ON TABLE new_grad_recruitment IS '채용 시즌';
 COMMENT ON COLUMN new_grad_recruitment.recruitment_id IS '채용 시즌 ID. NGR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGR2026120400000001. 만들 때 매기고 바꾸지 않는다';
 COMMENT ON COLUMN new_grad_recruitment.recruitment_name IS '채용 시즌 이름(예 "2026년 하반기 신입 채용"). 지우지 않은 시즌끼리 겹치지 않는다';
-COMMENT ON COLUMN new_grad_recruitment.recruitment_year IS '연도(2000 ~ 2100)';
-COMMENT ON COLUMN new_grad_recruitment.recruitment_half IS '반기 H1(상반기) · H2(하반기)';
 COMMENT ON COLUMN new_grad_recruitment.applicant_type IS '신입 유형 코드 OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다'
 COMMENT ON COLUMN new_grad_recruitment.status IS '상태 READY(준비 중) · OPEN(진행 중) · CLOSED(마감). 만들 때 READY, 지원자 파일을 처음 올리면 OPEN';
-COMMENT ON COLUMN new_grad_recruitment.closed_at IS '마감일. 이 시즌 면접 일정의 가장 마지막 면접일 다음 날 00:00. 이때 자동 마감한다. 면접 일정을 올리거나 고칠 때마다 서버가 다시 계산해 고친다. 일정이 없으면 NULL';
+COMMENT ON COLUMN new_grad_recruitment.closed_at IS '마감일. 이 시즌 면접 일정의 가장 마지막 면접일(00:00). 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 관리자가 직접 마감하면 그날로 바꾼다. 다음 날 자동 마감하고, 이날 + 30일이 지나면 자동으로 지운다. 일정이 없으면 NULL(2026-12-15)';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_scheduled_at IS '예약한 "확인 필요 모두 다시 만들기"를 시작할 때. 예약이 없으면 NULL';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_requested_at IS '그 예약을 한 때';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_requested_by IS '그 예약을 한 관리자의 사번';
-COMMENT ON COLUMN new_grad_recruitment.is_deleted IS '삭제 유무. N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다(지운 시즌은 더 고치지 않는다)';
+COMMENT ON COLUMN new_grad_recruitment.is_deleted IS '삭제 유무. N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 관리자가 지우거나, 마감한 시즌의 마감일 + 30일이 지나면 서버가 Y 로 바꾼다(수정아이디 SYSTEM. 2026-12-15). 지운 사람 · 때는 수정아이디 · 수정일에 남는다(지운 시즌은 더 고치지 않는다). 그 아래 지원자 · 일정 · 질문 줄은 바꾸지 않는다';
 COMMENT ON COLUMN new_grad_recruitment.created_by IS '등록아이디. 만든 관리자의 사번';
 COMMENT ON COLUMN new_grad_recruitment.created_at IS '등록일. 만든 때';
-COMMENT ON COLUMN new_grad_recruitment.updated_by IS '수정아이디. 마지막으로 고친 관리자의 사번(마감 · 지우기 · 이 시즌의 올리기 · 조 고치기 · 다시 만들기). 만들 때는 등록아이디와 같다. 자동 마감처럼 시스템이 고치면 SYSTEM';
+COMMENT ON COLUMN new_grad_recruitment.updated_by IS '수정아이디. 마지막으로 고친 관리자의 사번(마감 · 지우기 · 이 시즌의 올리기 · 조 고치기 · 다시 만들기). 만들 때는 등록아이디와 같다. 자동 마감 · 자동 삭제처럼 시스템이 고치면 SYSTEM';
 COMMENT ON COLUMN new_grad_recruitment.updated_at IS '수정일. 마지막으로 고친 때. 만들 때는 등록일과 같다';
 CREATE UNIQUE INDEX new_grad_recruitment_recruitment_name_unique ON new_grad_recruitment (CASE WHEN is_deleted = 'N' THEN recruitment_name END);
 CREATE INDEX new_grad_recruitment_status_closed_at_index ON new_grad_recruitment (status, closed_at);

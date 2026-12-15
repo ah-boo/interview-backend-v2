@@ -29,9 +29,9 @@ import lombok.RequiredArgsConstructor;
  * 관리자 > 신입 > 채용 시즌(API 명세 10.4): 목록 · 만들기 · 하나 보기 · 마감 · 지우기.
  * - 마감한 시즌은 보기만 된다. 다시 열기는 없다(`docs/db-v2/20261204/new-grad-db.md` 3.1절).
  * - 지우기는 시즌에 지움 표시만 한다. 그 아래의 지원자 · 일정 · 질문 줄은 그대로 두고, 지운 시즌은 어느 경로로도 열리지 않는다.
- * - 마감일(`closed_at`)은 그 시즌의 마지막 면접일이다. 면접 일정이 바뀔 때마다 다시 넣는다({@link NewGradScheduleStore#refreshClosedAt}).
- *   관리자가 직접 마감하면 그날로 바꾼다(2026-12-15 사용자 결정).
- *   진행 중인 시즌은 마감일 다음 날 00:00 부터 저절로 마감되고({@link #autoClose}), 마감일 + 30일이 지나면 저절로 지워진다
+ * - 상태는 면접 날짜로 바뀐다(2026-12-15 사용자 결정): 면접 준비(READY) → 면접 진행(OPEN. 오늘이 면접 시작일 ~ 종료일) → 마감(CLOSED. 종료일 다음 날).
+ *   면접 시작일 · 종료일은 면접 일정이 바뀔 때마다 다시 넣는다({@link NewGradScheduleStore#refreshInterviewDates}). 관리자가 직접 마감하면 종료일을 그날로 바꾼다.
+ *   날짜가 바뀌면 하루 한 번 상태를 맞추고({@link #autoClose}), 종료일 + 30일이 지나면 저절로 지워진다
  *   ({@link #autoDelete}. 시즌 줄의 지움 표시만. 둘 다 수정아이디 SYSTEM).
  */
 @Service
@@ -39,7 +39,7 @@ import lombok.RequiredArgsConstructor;
 public class NewGradSeasonService {
 
     static final int NAME_MAX = 60;
-    /** 마감한 시즌이 보이는 날 수: 마감일 + 이 날 수까지 보이고, 그 다음 날 저절로 지운다(2026-12-15). */
+    /** 마감한 시즌이 보이는 날 수: 면접 종료일 + 이 날 수까지 보이고, 그 다음 날 저절로 지운다(2026-12-15). */
     static final int LIST_DAYS_AFTER_CLOSE = 30;
 
     private final NewGradRecruitmentRepository repository;
@@ -48,7 +48,7 @@ public class NewGradSeasonService {
     private final NewGradNames names;
     private final NewGradTypeSource types;
 
-    /** 지우지 않은 시즌, 최근에 만든 것부터. 마감일 + 30일이 지난 시즌은 빠진다(자동 삭제가 돌기 전이라도). */
+    /** 지우지 않은 시즌, 최근에 만든 것부터. 면접 종료일 + 30일이 지난 마감 시즌은 빠진다(자동 삭제가 돌기 전이라도). */
     @Transactional(readOnly = true)
     public ObjectNode list() {
         List<NewGradRecruitment> all = new ArrayList<NewGradRecruitment>(repository.findByDeletedFalse());
@@ -101,7 +101,7 @@ public class NewGradSeasonService {
         return view(repository.save(season), names.lookup());
     }
 
-    /** 마감: 그 시즌의 올리기 · 고치기 · 질문 다시 만들기를 막는다. 예약해 둔 "모두 다시 만들기"는 없앤다. 마감일(closed_at)을 마감한 날로 바꾼다(2026-12-15). */
+    /** 마감: 그 시즌의 올리기 · 고치기 · 질문 다시 만들기를 막는다. 예약해 둔 "모두 다시 만들기"는 없앤다. 면접 종료일을 마감한 날로 바꾼다(2026-12-15). */
     @Transactional
     public ObjectNode close(String id, CurrentUser user) {
         NewGradRecruitment season = seasons.require(id);
@@ -109,36 +109,55 @@ public class NewGradSeasonService {
             throw ApiException.conflict("SEASON_ALREADY_CLOSED", "이미 마감한 채용 시즌입니다. 화면을 새로 읽어 주세요.");
         }
         season.setStatus(NewGradRecruitment.CLOSED);
-        season.setClosedAt(Times.today().atStartOfDay());
+        season.setInterviewEndDate(Times.today());
         season.touch(NewGradNames.who(user), Times.now());
         clearPlan(season);
         return view(repository.save(season), names.lookup());
     }
 
     /**
-     * 자동 마감: 진행 중이고 마감일이 어제이거나 그 앞인 시즌을 마감으로 바꾼다(마감일 하루까지는 진행 중). 수정아이디는 SYSTEM.
-     * 준비 중인 시즌(지원자를 올린 적이 없다)은 건드리지 않는다. 돌려주는 값: 마감한 시즌 수.
+     * 날짜로 정하는 상태(마감하지 않은 시즌. 2026-12-15 사용자 결정): 면접 종료일이 지났으면 마감, 오늘이 면접 시작일과 같거나 뒤면 면접 진행,
+     * 면접 시작일 전이거나 일정이 없으면 면접 준비.
+     */
+    static String statusByDate(NewGradRecruitment season, LocalDate today) {
+        if (season.getInterviewEndDate() != null && season.getInterviewEndDate().isBefore(today)) {
+            return NewGradRecruitment.CLOSED;
+        }
+        if (season.getInterviewStartDate() != null && !season.getInterviewStartDate().isAfter(today)) {
+            return NewGradRecruitment.OPEN;
+        }
+        return NewGradRecruitment.READY;
+    }
+
+    /**
+     * 자동 상태 바꾸기(하루 한 번 00:10): 마감하지 않은 시즌의 상태를 날짜로 맞춘다. 면접 시작일이 되면 면접 진행, 면접 종료일 다음 날이면 마감
+     * (마감할 때는 예약해 둔 "모두 다시 만들기"를 없앤다). 수정아이디는 SYSTEM. 돌려주는 값: 상태를 바꾼 시즌 수.
      */
     @Transactional
     public int autoClose() {
         LocalDate today = Times.today();
-        int closed = 0;
+        int changed = 0;
         for (NewGradRecruitment season : repository.findByDeletedFalse()) {
-            if (!NewGradRecruitment.OPEN.equals(season.getStatus()) || season.getClosedAt() == null
-                    || !season.getClosedAt().toLocalDate().isBefore(today)) {
+            if (season.isClosed()) {
                 continue;
             }
-            season.setStatus(NewGradRecruitment.CLOSED);
+            String next = statusByDate(season, today);
+            if (next.equals(season.getStatus())) {
+                continue;
+            }
+            season.setStatus(next);
             season.touch(AuditedRow.SYSTEM, Times.now());
-            clearPlan(season);
+            if (season.isClosed()) {
+                clearPlan(season);
+            }
             repository.save(season);
-            closed++;
+            changed++;
         }
-        return closed;
+        return changed;
     }
 
     /**
-     * 자동 삭제(2026-12-15 사용자 결정): 마감한 시즌 가운데 마감일 + 30일이 지난 것을 지운다(시즌 줄의 지움 표시만. 관리자의 지우기와 같다).
+     * 자동 삭제(2026-12-15 사용자 결정): 마감한 시즌 가운데 면접 종료일 + 30일이 지난 것을 지운다(시즌 줄의 지움 표시만. 관리자의 지우기와 같다).
      * 그 아래의 지원자 · 일정 · 질문 줄은 그대로 두고, 지운 시즌을 거쳐 읽지 않으므로 함께 보이지 않는다. 수정아이디는 SYSTEM. 돌려주는 값: 지운 시즌 수.
      */
     @Transactional
@@ -178,19 +197,19 @@ public class NewGradSeasonService {
     }
 
     /**
-     * 마감한 시즌이 보이는 마지막 날 = 마감일 + 30일(2026-12-15 사용자 결정. 그전에는 마감한 때 + 30일). 그 다음 날 저절로 지운다.
-     * 마감하지 않았으면 null. 마감일이 없는 마감 시즌(옛 줄)은 마감한 때(수정일)부터 센다.
+     * 마감한 시즌이 보이는 마지막 날 = 면접 종료일 + 30일(2026-12-15 사용자 결정. 그전에는 마감한 때 + 30일). 그 다음 날 저절로 지운다.
+     * 마감하지 않았으면 null. 종료일이 없는 마감 시즌은 마감한 때(수정일)부터 센다.
      */
     private static LocalDate listUntil(NewGradRecruitment season) {
         if (!season.isClosed()) {
             return null;
         }
-        LocalDate from = season.getClosedAt() != null ? season.getClosedAt().toLocalDate() : season.getUpdatedAt().toLocalDate();
+        LocalDate from = season.getInterviewEndDate() != null ? season.getInterviewEndDate() : season.getUpdatedAt().toLocalDate();
         return from.plusDays(LIST_DAYS_AFTER_CLOSE);
     }
 
     static String statusName(String status) {
-        return NewGradRecruitment.READY.equals(status) ? "준비 중" : NewGradRecruitment.OPEN.equals(status) ? "진행 중" : "마감";
+        return NewGradRecruitment.READY.equals(status) ? "면접 준비" : NewGradRecruitment.OPEN.equals(status) ? "면접 진행" : "마감";
     }
 
     /** 시즌 한 줄: 시즌의 칸 + 지원자 수(유형) + 면접 일정에서 센 것(조 · 면접위원 수, 면접 기간, 면접이 남은 지원자 수). */
@@ -201,7 +220,8 @@ public class NewGradSeasonService {
         o.put("applicantType", season.getApplicantType());
         o.put("status", season.getStatus());
         o.put("statusName", statusName(season.getStatus()));
-        o.put("closedAt", NewGradViews.iso(season.getClosedAt()));
+        o.put("interviewStartDate", season.getInterviewStartDate() == null ? null : season.getInterviewStartDate().toString());
+        o.put("interviewEndDate", season.getInterviewEndDate() == null ? null : season.getInterviewEndDate().toString());
         o.put("autoClosed", season.isClosed() && AuditedRow.SYSTEM.equals(season.getUpdatedBy()));
         LocalDate until = listUntil(season);
         o.put("listUntil", until == null ? null : until.toString());

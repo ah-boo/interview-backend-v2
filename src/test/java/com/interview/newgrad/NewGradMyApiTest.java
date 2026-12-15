@@ -238,9 +238,7 @@ class NewGradMyApiTest extends ApiTestSupport {
 
             String me = login("E1003");
             String mine = BASE + "/seasons/" + season + "/groups/JOB/SG1";
-            // 준비 중인 시즌(지원자 파일을 올리기 전)의 조는 보이지 않는다
-            assertThat(find(apiGet(me, BASE + "/groups").expect(200).json.get("items"), "seasonId", season)).isNull();
-            assertThat(apiGet(me, mine).expect(404).json.get("code").asText()).isEqualTo("SEASON_NOT_OPEN");
+            // 2026-12-15: 면접 준비인 시즌의 조도 보인다(마감한 시즌만 보이지 않는다). 상태는 면접 날짜로만 바뀐다
             uploadTo(admin, adminSeason + "/applicant-files", "기본사항.xlsx", sheet(
                     new String[] { "applicant_no", "name", "applicant_type", "apply_division", "job_category", "major_field", "final_education" },
                     new String[][] { { "SG-0001", "시즌하나", "OPEN", "가상사업부", "회로설계", "전기전자", "학사" } }), "table", "applicant").expect(200);

@@ -176,14 +176,17 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
         String past = Times.today().minusDays(2).toString();
         String day1 = Times.today().plusDays(5).toString();
         String day2 = Times.today().plusDays(8).toString();
-        assertThat(apiGet(admin, base).expect(200).json.get("closedAt").isNull()).as("일정이 없으면 마감일도 없다").isTrue();
+        assertThat(apiGet(admin, base).expect(200).json.get("interviewEndDate").isNull()).as("일정이 없으면 면접 기간도 없다").isTrue();
 
         upload(admin, base, "APPLICANT", null, APPLICANTS,
                 new String[][] { { "SX-1001", "일정하나", "PC1", "1", past, "오전" }, { "SX-1002", "일정둘", "PC2", "1", day1, "오전" } }).expect(200);
-        assertThat(apiGet(admin, base).expect(200).json.get("closedAt").asText()).as("마감일 = 마지막 면접일(2026-12-15)").startsWith(day1);
+        JsonNode dated = apiGet(admin, base).expect(200).json;
+        assertThat(dated.get("interviewStartDate").asText()).as("면접 시작일 = 가장 이른 면접일(2026-12-15)").isEqualTo(past);
+        assertThat(dated.get("interviewEndDate").asText()).as("면접 종료일 = 가장 늦은 면접일").isEqualTo(day1);
+        assertThat(dated.get("status").asText()).as("오늘이 면접 기간 안이면 면접 진행").isEqualTo("OPEN");
         // 직무 면접이 더 늦으면 마감일도 늦어진다(두 면접 종류를 합쳐서 본다)
         upload(admin, base, "APPLICANT", "JOB", APPLICANTS, new String[][] { { "SX-1002", "일정둘", "PC9", "1", day2, "오후" } }).expect(200);
-        assertThat(apiGet(admin, base).expect(200).json.get("closedAt").asText()).startsWith(day2);
+        assertThat(apiGet(admin, base).expect(200).json.get("interviewEndDate").asText()).isEqualTo(day2);
 
         // 인성 일정을 다시 올린다: 면접일이 지난 조(PC1)는 새 파일에 없어도 남고, 그 조의 지원자를 다른 조로 옮긴 줄은 버린다
         JsonNode again = upload(admin, base, "APPLICANT", null, APPLICANTS,

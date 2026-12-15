@@ -208,7 +208,7 @@ class GrantSourceQueryTest extends ApiTestSupport {
         r.setApplicantType("OPEN");
         r.setStatus(status);
         if (NewGradRecruitment.CLOSED.equals(status)) {
-            r.setClosedAt(Times.now());
+            r.setInterviewEndDate(Times.today());
         }
         r.stamp(AuditedRow.SYSTEM, Times.now());
         if (deleted) {

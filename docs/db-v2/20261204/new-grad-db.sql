@@ -2,6 +2,7 @@
 -- 처음에는 도구(tools/db/build-newgrad-20261204.js. 레포에 없다)로 만들었고, 지금은 이 파일을 손으로 고친다(2026-12-15).
 -- 지원자 파일을 올린 기록 표(new_grad_applicant_upload)는 두지 않는다(2026-12-04).
 -- 채용 시즌의 연도 recruitment_year · 반기 recruitment_half 칸과 그 CHECK(check_3 · check_4)는 2026-12-15 에 없앴다(등록 팝업에서 뺐다. 제약 이름은 다시 매기지 않았다).
+-- 같은 날 마감일 closed_at 을 면접 시작일 interview_start_date · 면접 종료일 interview_end_date 로 바꿨다(상태를 면접 날짜로 정한다).
 
 -- 채용 시즌
 CREATE TABLE new_grad_recruitment (
@@ -9,7 +10,8 @@ CREATE TABLE new_grad_recruitment (
   recruitment_name          VARCHAR2(60 CHAR) NOT NULL,
   applicant_type            VARCHAR2(30 CHAR) NOT NULL,
   status                    VARCHAR2(20 CHAR) NOT NULL,
-  closed_at                 TIMESTAMP,
+  interview_start_date      DATE,
+  interview_end_date        DATE,
   regeneration_scheduled_at TIMESTAMP,
   regeneration_requested_at TIMESTAMP,
   regeneration_requested_by VARCHAR2(30 CHAR),
@@ -28,8 +30,9 @@ COMMENT ON TABLE new_grad_recruitment IS '채용 시즌';
 COMMENT ON COLUMN new_grad_recruitment.recruitment_id IS '채용 시즌 ID. NGR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGR2026120400000001. 만들 때 매기고 바꾸지 않는다';
 COMMENT ON COLUMN new_grad_recruitment.recruitment_name IS '채용 시즌 이름(예 "2026년 하반기 신입 채용"). 지우지 않은 시즌끼리 겹치지 않는다';
 COMMENT ON COLUMN new_grad_recruitment.applicant_type IS '신입 유형 코드 OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다'
-COMMENT ON COLUMN new_grad_recruitment.status IS '상태 READY(준비 중) · OPEN(진행 중) · CLOSED(마감). 만들 때 READY, 지원자 파일을 처음 올리면 OPEN';
-COMMENT ON COLUMN new_grad_recruitment.closed_at IS '마감일. 이 시즌 면접 일정의 가장 마지막 면접일(00:00). 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 관리자가 직접 마감하면 그날로 바꾼다. 다음 날 자동 마감하고, 이날 + 30일이 지나면 자동으로 지운다. 일정이 없으면 NULL(2026-12-15)';
+COMMENT ON COLUMN new_grad_recruitment.status IS '상태 READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). 면접 날짜로만 바뀐다: 면접 시작일 전이거나 일정이 없으면 READY, 오늘이 면접 시작일 ~ 종료일이면 OPEN, 종료일 다음 날 CLOSED(하루 한 번 00:10 작업. 수정아이디 SYSTEM). 관리자가 직접 CLOSED 로 바꿀 수 있고 다시 열지 않는다(2026-12-15)';
+COMMENT ON COLUMN new_grad_recruitment.interview_start_date IS '면접 시작일. 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL(2026-12-15). 일정 없이 직접 마감하면 종료일만 찰 수 있다';
+COMMENT ON COLUMN new_grad_recruitment.interview_end_date IS '면접 종료일. 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣고, 관리자가 직접 마감하면 그날로 바꾼다. 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다. 일정이 없으면 NULL(2026-12-15. 마감일 closed_at 을 대신한다)';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_scheduled_at IS '예약한 "확인 필요 모두 다시 만들기"를 시작할 때. 예약이 없으면 NULL';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_requested_at IS '그 예약을 한 때';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_requested_by IS '그 예약을 한 관리자의 사번';
@@ -39,7 +42,7 @@ COMMENT ON COLUMN new_grad_recruitment.created_at IS '등록일. 만든 때';
 COMMENT ON COLUMN new_grad_recruitment.updated_by IS '수정아이디. 마지막으로 고친 관리자의 사번(마감 · 지우기 · 이 시즌의 올리기 · 조 고치기 · 다시 만들기). 만들 때는 등록아이디와 같다. 자동 마감 · 자동 삭제처럼 시스템이 고치면 SYSTEM';
 COMMENT ON COLUMN new_grad_recruitment.updated_at IS '수정일. 마지막으로 고친 때. 만들 때는 등록일과 같다';
 CREATE UNIQUE INDEX new_grad_recruitment_recruitment_name_unique ON new_grad_recruitment (CASE WHEN is_deleted = 'N' THEN recruitment_name END);
-CREATE INDEX new_grad_recruitment_status_closed_at_index ON new_grad_recruitment (status, closed_at);
+CREATE INDEX new_grad_recruitment_status_interview_end_date_index ON new_grad_recruitment (status, interview_end_date);
 -- ID: 'NGR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(new_grad_sequence.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
 
 -- 신입 지원자

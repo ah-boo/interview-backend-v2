@@ -142,7 +142,8 @@ erDiagram
         string recruitment_id PK
         string recruitment_name
         string status
-        datetime closed_at
+        date interview_start_date
+        date interview_end_date
         datetime regeneration_scheduled_at
         datetime regeneration_requested_at
         string regeneration_requested_by

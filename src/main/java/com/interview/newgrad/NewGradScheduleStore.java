@@ -15,6 +15,7 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 import com.interview.common.Chunks;
+import com.interview.common.Times;
 
 import lombok.RequiredArgsConstructor;
 
@@ -328,25 +329,36 @@ class NewGradScheduleStore {
         memberRepository.flush();
         groupRepository.saveAll(groupsNew);
         groupRepository.flush();
-        refreshClosedAt(recruitmentId, who, now);
+        refreshInterviewDates(recruitmentId, who, now);
     }
 
     /**
-     * 시즌의 마감일(closed_at)을 다시 넣는다: 그 시즌 조 가운데 가장 늦은 면접일(2026-12-15 사용자 결정. 그전에는 + 3일). 면접일이 있는 조가 없으면 비운다.
+     * 시즌의 면접 시작일 · 종료일을 다시 넣는다: 그 시즌 조 가운데 가장 이른 · 늦은 면접일(2026-12-15 사용자 결정). 면접일이 있는 조가 없으면 비운다.
+     * 마감하지 않은 시즌이면 상태도 새 날짜로 맞춘다(면접 시작일 전이거나 일정이 없으면 면접 준비, 아니면 면접 진행. 종료일이 지났으면 다음 자동 마감이 마감한다).
      * 일정을 고친 사람 · 때를 시즌의 수정 칸에도 남긴다.
      */
-    void refreshClosedAt(String recruitmentId, String who, LocalDateTime now) {
+    void refreshInterviewDates(String recruitmentId, String who, LocalDateTime now) {
         NewGradRecruitment season = seasonRepository.findById(recruitmentId).orElse(null);
         if (season == null) {
             return;
         }
+        LocalDateTime first = null;
         LocalDateTime last = null;
         for (NewGradInterviewerGroup g : groupRepository.findByRecruitmentIdAndDeletedFalse(recruitmentId)) {
             if (g.getInterviewAt() != null && (last == null || g.getInterviewAt().isAfter(last))) {
                 last = g.getInterviewAt();
             }
+            if (g.getInterviewAt() != null && (first == null || g.getInterviewAt().isBefore(first))) {
+                first = g.getInterviewAt();
+            }
         }
-        season.setClosedAt(last == null ? null : last.toLocalDate().atStartOfDay());
+        season.setInterviewStartDate(first == null ? null : first.toLocalDate());
+        season.setInterviewEndDate(last == null ? null : last.toLocalDate());
+        if (!season.isClosed()) {
+            // 종료일이 이미 지났어도 여기서는 마감하지 않는다(마감은 자동 작업 · 관리자만. 예약 정리도 거기서 한다)
+            String next = NewGradSeasonService.statusByDate(season, Times.today());
+            season.setStatus(NewGradRecruitment.CLOSED.equals(next) ? NewGradRecruitment.OPEN : next);
+        }
         season.touch(who, now);
         seasonRepository.save(season);
     }

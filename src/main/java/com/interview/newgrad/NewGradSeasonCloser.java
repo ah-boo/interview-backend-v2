@@ -10,8 +10,8 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 채용 시즌의 자동 마감 · 자동 삭제를 돌린다: 마감일(마지막 면접일)이 지난 진행 중인 시즌을 마감으로 바꾸고({@link NewGradSeasonService#autoClose}),
- * 마감일 + 30일이 지난 마감 시즌을 지운다({@link NewGradSeasonService#autoDelete}. 2026-12-15).
+ * 채용 시즌의 상태를 면접 날짜로 맞추고(면접 시작일에 면접 진행, 종료일 다음 날 마감. {@link NewGradSeasonService#autoClose}),
+ * 면접 종료일 + 30일이 지난 마감 시즌을 지운다({@link NewGradSeasonService#autoDelete}. 2026-12-15).
  * 하루에 한 번 돈다(2026-12-15 사용자 결정 "밤 12시 10분쯤": 업무 시간대 00:10. app.new-grad.auto-close-cron). 그 시각에 서버가 꺼져 있었으면
  * 놓친 것을 채우도록 서버가 뜬 직후에도 한 번 돈다. app.new-grad.auto-close=false 면 돌지 않는다.
  */
@@ -32,11 +32,11 @@ class NewGradSeasonCloser {
         try {
             int closed = seasonService.autoClose();
             if (closed > 0) {
-                log.info("마감일이 지난 채용 시즌 {}개를 마감했습니다.", closed);
+                log.info("채용 시즌 {}개의 상태를 면접 날짜에 맞춰 바꿨습니다.", closed);
             }
             int deleted = seasonService.autoDelete();
             if (deleted > 0) {
-                log.info("마감일 + 30일이 지난 채용 시즌 {}개를 지웠습니다.", deleted);
+                log.info("면접 종료일 + 30일이 지난 채용 시즌 {}개를 지웠습니다.", deleted);
             }
         } catch (RuntimeException e) {
             log.warn("채용 시즌 자동 마감 · 삭제에 실패했습니다. 다음 차례에 다시 봅니다.", e);

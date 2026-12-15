@@ -85,7 +85,7 @@ public class NewGradSeasons {
         return repository.save(season);
     }
 
-    /** 마감하지 않은(준비 중 · 진행 중) 시즌들. 면접위원 권한의 근거는 이 시즌들의 일정에서만 읽는다. */
+    /** 마감하지 않은(면접 준비 · 면접 진행) 시즌들. 면접위원 권한의 근거는 이 시즌들의 일정에서만 읽는다. */
     List<NewGradRecruitment> open() {
         List<NewGradRecruitment> open = new java.util.ArrayList<NewGradRecruitment>();
         for (NewGradRecruitment season : repository.findByDeletedFalse()) {
@@ -96,11 +96,14 @@ public class NewGradSeasons {
         return open;
     }
 
-    /** 진행 중(OPEN)인 시즌들, 만든 순서(ID 순). 면접위원 화면은 이 시즌들의 조만 본다. */
+    /**
+     * 마감하지 않은(면접 준비 · 면접 진행) 시즌들, 만든 순서(ID 순). 면접위원 화면은 이 시즌들의 조만 본다
+     * (2026-12-15: 상태가 면접 날짜로 바뀌어, 면접 시작일 전에도 조를 미리 볼 수 있게 면접 준비도 넣었다).
+     */
     List<NewGradRecruitment> inProgress() {
         List<NewGradRecruitment> found = new java.util.ArrayList<NewGradRecruitment>();
         for (NewGradRecruitment season : repository.findByDeletedFalse()) {
-            if (NewGradRecruitment.OPEN.equals(season.getStatus())) {
+            if (!season.isClosed()) {
                 found.add(season);
             }
         }
@@ -118,12 +121,9 @@ public class NewGradSeasons {
         return !repository.findByNameAndDeletedFalse(name).isEmpty();
     }
 
-    /** 그 시즌에 지원자 파일을 올렸다: 준비 중이면 진행 중으로 바꾸고(기본사항일 때) 수정 칸을 맞춘다. */
+    /** 그 시즌에 지원자 파일을 올렸다: 수정 칸을 맞춘다(상태는 면접 날짜로만 바뀐다. 2026-12-15). */
     void uploaded(String id, boolean basic, String who, LocalDateTime now) {
         NewGradRecruitment season = require(id);
-        if (basic && NewGradRecruitment.READY.equals(season.getStatus())) {
-            season.setStatus(NewGradRecruitment.OPEN);
-        }
         season.touch(who, now);
         repository.save(season);
     }

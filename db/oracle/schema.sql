@@ -956,7 +956,8 @@ create sequence question_sequence start with 1 increment by  1;
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         applicant_type varchar2(30 char) not null,
-        closed_at timestamp,
+        interview_end_date date,
+        interview_start_date date,
         recruitment_name varchar2(60 char) not null,
         regeneration_requested_at timestamp,
         regeneration_requested_by varchar2(30 char),
@@ -1179,7 +1180,7 @@ create index new_grad_question_set_kind_report_id_index on new_grad_question_set
 create index new_grad_question_set_base_question_set_id_index on new_grad_question_set (base_question_set_id);
 create index new_grad_question_set_persona_id_index on new_grad_question_set (persona_id);
 create index new_grad_question_set_default_question_set_id_index on new_grad_question_set (default_question_set_id);
-create index new_grad_recruitment_status_closed_at_index on new_grad_recruitment (status, closed_at);
+create index new_grad_recruitment_status_interview_end_date_index on new_grad_recruitment (status, interview_end_date);
 create index permission_assignment_employee_number_index on permission_assignment (employee_number);
 create index permission_assignment_department_code_index on permission_assignment (department_code);
 

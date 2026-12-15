@@ -83,12 +83,13 @@ class NewGradSeasonTest extends ApiTestSupport {
         made.add(id);
         assertThat(id).matches("NGR[0-9]{16}");
         assertThat(season.get("status").asText()).as("만들면 준비 중").isEqualTo("READY");
-        assertThat(season.get("statusName").asText()).isEqualTo("준비 중");
+        assertThat(season.get("statusName").asText()).isEqualTo("면접 준비");
         assertThat(season.has("year") || season.has("half")).as("연도 · 반기는 2026-12-15 에 없앴다").isFalse();
         assertThat(season.get("applicantType").asText()).isEqualTo("OPEN");
         assertThat(season.get("createdBy").asText()).as("사번으로 찾은 이름").isEqualTo("김서연");
         assertThat(season.get("applicants").asInt()).isZero();
-        assertThat(season.get("closedAt").isNull()).isTrue();
+        assertThat(season.get("interviewStartDate").isNull()).isTrue();
+        assertThat(season.get("interviewEndDate").isNull()).isTrue();
         assertThat(season.get("listUntil").isNull()).isTrue();
         // 같은 이름은 받지 않는다
         assertThat(create(admin, "시즌검증 2027 상반기").expect(409).json.get("code").asText()).isEqualTo("SEASON_NAME_TAKEN");
@@ -99,11 +100,12 @@ class NewGradSeasonTest extends ApiTestSupport {
         assertThat(apiGet(admin, SEASONS + "/" + id).expect(200).json.get("name").asText()).isEqualTo("시즌검증 2027 상반기");
         assertThat(apiGet(admin, SEASONS + "/NGR2000010100000000").expect(404).json.get("code").asText()).isEqualTo("SEASON_NOT_FOUND");
 
-        // 기본사항을 처음 올리면 진행 중이 된다
+        // 지원자 파일을 올려도 상태는 그대로다(상태는 면접 날짜로만 바뀐다. 2026-12-15)
         uploadBasic(admin, id, new String[][] { { "SE-0001", "시즌하나", "공채", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "회로설계", "", "" } })
                 .expect(200);
         JsonNode open = apiGet(admin, SEASONS + "/" + id).expect(200).json;
-        assertThat(open.get("status").asText()).isEqualTo("OPEN");
+        assertThat(open.get("status").asText()).as("지원자 파일을 올려도 면접 일정이 없으면 면접 준비(2026-12-15)").isEqualTo("READY");
+        assertThat(open.get("statusName").asText()).isEqualTo("면접 준비");
         assertThat(open.get("applicants").asInt()).isEqualTo(1);
         assertThat(open.get("applicantTypes").toString()).isEqualTo("[\"OPEN\"]");
 
@@ -111,8 +113,8 @@ class NewGradSeasonTest extends ApiTestSupport {
         JsonNode closed = api(HttpMethod.POST, admin, SEASONS + "/" + id + "/close", null).expect(200).json;
         assertThat(closed.get("status").asText()).isEqualTo("CLOSED");
         assertThat(closed.get("autoClosed").asBoolean()).isFalse();
-        assertThat(closed.get("closedAt").asText()).as("직접 마감하면 마감일이 그날이 된다(2026-12-15)")
-                .startsWith(com.interview.common.Times.today().toString());
+        assertThat(closed.get("interviewEndDate").asText()).as("직접 마감하면 면접 종료일이 그날이 된다(2026-12-15)")
+                .isEqualTo(com.interview.common.Times.today().toString());
         assertThat(closed.get("listUntil").asText()).as("마감일 + 30일")
                 .isEqualTo(com.interview.common.Times.today().plusDays(30).toString());
         assertThat(api(HttpMethod.POST, admin, SEASONS + "/" + id + "/close", null).expect(409).json.get("code").asText())

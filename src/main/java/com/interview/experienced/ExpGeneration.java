@@ -67,9 +67,9 @@ class ExpGeneration {
     /** 면접 종류별 리포트(2026-12-15): 질문 유형마다 요약 한 칸 + 확인할 점 하나. */
     private static final List<String> KIND_PARTS = Arrays.asList("KIND_SUMMARY", "CHECK_POINTS");
     /** 지시문 판(prompt_version, 2026-12-15). 서버가 정한 글자다(Agent 가 돌려주지 않는다). 신입과 같은 글자. */
-    static final String PROMPT_COMMON = "common-report-v1";
-    static final String PROMPT_KIND = "kind-report-v2"; // v2(2026-12-15): 학력 · 경력 요약(career)
-    static final String PROMPT_QUESTIONS = "questions-v1";
+    static final String PROMPT_COMMON = "common-report-v2"; // v2(2026-12-16): 지원자 프로필을 대상 조건과 같은 이름으로
+    static final String PROMPT_KIND = "kind-report-v3"; // v3(2026-12-16): 지원자 프로필 이름표 · 시스템 계산. v2(2026-12-15): 학력 · 경력 요약(career)
+    static final String PROMPT_QUESTIONS = "questions-v2"; // v2(2026-12-16): 지원자 프로필 이름표 · 시스템 계산
     /** 페르소나 묶음(말투만 바꾸기, 2026-12-15). */
     static final String PROMPT_RESTYLE = "restyle-v1";
 

@@ -149,9 +149,15 @@ class NewGradApiTest extends ApiTestSupport {
 
         // Agent 로 보내는 프로필에도 값이 없다(지원자 표의 줄로 만든다)
         NewGradStore.Snapshot stored = rowStore.snapshot();
-        com.interview.agent.dto.CandidateProfile profile = NewGradCandidates.profile(stored, stored.of(NewGradKinds.APPLICANT, "BL-0001").get(0));
+        java.util.Map<String, Object> profile = NewGradCandidates.profile(stored, stored.of(NewGradKinds.APPLICANT, "BL-0001").get(0));
         assertNoBlind(Json.write(profile));
-        assertThat(profile.getEducation().get(0).getMajor()).isEqualTo("전자공학");
+        JsonNode sent = objectMapper.readTree(Json.write(profile));
+        assertThat(sent.get("학력사항").get(0).get("전공명").asText()).isEqualTo("전자공학");
+        assertThat(sent.get("학력사항").get(0).get("지원학력여부").asText()).isEqualTo("Y");
+        assertThat(sent.get("기본사항").get("주요활동사항").asText()).isEqualTo("캡스톤 팀장");
+        assertThat(Json.write(profile)).doesNotContain("BL-0001").doesNotContain("병역").doesNotContain("블라인드");
+        // 입학 · 졸업년월이 없는 학력이라 계산할 수 없다: 틀린 값 대신 싣지 않는다
+        assertThat(sent.has("시스템 계산")).isFalse();
 
         // 면접위원 파일의 생년월일도 읽지 않고, 내려받으면 그 칸은 빈칸이다
         uploadSchedule(admin, "INTERVIEWER", "위원.xlsx", sheet(

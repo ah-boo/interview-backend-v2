@@ -131,7 +131,8 @@ public final class AgentDtos {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class CandidatePart {
-        private CandidateProfile profile;
+        /** 지원자 정보 이름 → 항목 이름 → 값(API 명세 4.1. 대상 조건의 「지원자 정보.항목」과 같은 이름). 만드는 곳은 agentconfig.ApplicantSources.profile. */
+        private java.util.Map<String, Object> profile;
     }
 
     @Data

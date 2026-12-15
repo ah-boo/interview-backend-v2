@@ -19,7 +19,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.auth.AppSecurityProperties;
-import com.interview.agent.dto.CandidateProfile;
 import com.interview.agentconfig.InterviewType;
 import com.interview.agentconfig.Track;
 import com.interview.agent.dto.ReportBasis;
@@ -86,7 +85,8 @@ class HttpAgentClientTest {
         request.setInterviewType(InterviewType.JOB);
         request.setJobTitle("SW개발");
         request.setJdText("JD");
-        request.setCandidate(new AgentDtos.CandidatePart(new CandidateProfile()));
+        request.setCandidate(new AgentDtos.CandidatePart(java.util.Collections.<String, Object>singletonMap("학력사항",
+                java.util.Collections.singletonList(java.util.Collections.singletonMap("전공명", "전자공학")))));
         request.setQuestionCount(new AgentDtos.QuestionCount(4, 6));
         AgentDtos.BriefingResponse response = client.createBriefing(request);
 
@@ -106,7 +106,7 @@ class HttpAgentClientTest {
         // /health 에 llmStatus·sttStatus 가 없으면 null 이다.
         assertThat(client.health().isUp()).isTrue();
         assertThat(client.health().getLlmStatus()).isNull();
-        assertThat(sent.get("candidate").get("profile").has("essays")).isTrue();
+        assertThat(sent.get("candidate").get("profile").get("학력사항").get(0).get("전공명").asText()).isEqualTo("전자공학");
         assertThat(sent.has("questionBank")).isFalse();
         assertThat(sent.get("questionCount").get("resume").asInt()).isEqualTo(6);
 
@@ -123,7 +123,7 @@ class HttpAgentClientTest {
         AgentDtos.BriefingRequest request = new AgentDtos.BriefingRequest();
         request.setTrack(Track.NEW_GRAD);
         request.setInterviewType(InterviewType.JOB);
-        request.setCandidate(new AgentDtos.CandidatePart(new CandidateProfile()));
+        request.setCandidate(new AgentDtos.CandidatePart(new java.util.LinkedHashMap<String, Object>()));
         request.setApplicantType("CAREER_PHD");
         request.setApplicantTypeName("기업경력+박사");
         request.setPersona(new AgentDtos.PersonaPart("행동 탐색형", "설명", "실제 사례를 묻는다.", "LONG", "빠진 단계를 다시 묻는다.", "지킬 것"));

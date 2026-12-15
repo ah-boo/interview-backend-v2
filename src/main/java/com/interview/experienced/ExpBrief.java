@@ -165,8 +165,19 @@ final class ExpBrief {
         if (works.isEmpty()) {
             return "없음";
         }
+        Integer total = careerMonths(works, today);
+        if (total == null) {
+            return works.size() + "건";
+        }
+        int y = total.intValue() / 12;
+        int m = total.intValue() % 12;
+        return y > 0 ? y + "년" + (m > 0 ? " " + m + "개월" : "") : m + "개월";
+    }
+
+    /** {@link #totalCareer} 의 달 수(대상 조건의 「시스템 계산.총 경력(개월)」과 같은 값). 줄이 없으면 0, 날짜가 없어 셀 수 없으면 null. */
+    static Integer careerMonths(List<ObjectNode> works, java.time.LocalDate today) {
         int months = 0;
-        boolean counted = false;
+        boolean counted = works.isEmpty();
         for (ObjectNode w : works) {
             Integer from = yearMonth(s(w, "join_date"));
             if (from == null) {
@@ -177,12 +188,7 @@ final class ExpBrief {
             months += Math.max(0, end - from.intValue() + 1);
             counted = true;
         }
-        if (!counted) {
-            return works.size() + "건";
-        }
-        int y = months / 12;
-        int m = months % 12;
-        return y > 0 ? y + "년" + (m > 0 ? " " + m + "개월" : "") : m + "개월";
+        return counted ? Integer.valueOf(months) : null;
     }
 
     /** "2024-03-01" · "2024-03" · "202403" 을 달 수(연 * 12 + 월 - 1)로. 알 수 없으면 null. */

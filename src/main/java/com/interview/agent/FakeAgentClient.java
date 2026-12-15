@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.FollowUpTestDtos;
-import com.interview.agent.dto.CandidateProfile;
 import com.interview.common.json.Json;
 import com.interview.agent.dto.ReportDetail;
 
@@ -107,9 +106,12 @@ public class FakeAgentClient implements AgentClient {
                 Thread.currentThread().interrupt();
             }
         }
-        CandidateProfile profile = request.getCandidate() == null || request.getCandidate().getProfile() == null
-                ? new CandidateProfile() : request.getCandidate().getProfile();
-        String major = profile.getEducation().isEmpty() ? null : profile.getEducation().get(0).getMajor();
+        // 프로필은 대상 조건과 같은 이름이다(API 명세 4.1. 2026-12-16): 신입 「학력사항.전공명」, 경력 「학력.전공」
+        java.util.Map<String, Object> profile = request.getCandidate() == null || request.getCandidate().getProfile() == null
+                ? new java.util.LinkedHashMap<String, Object>() : request.getCandidate().getProfile();
+        List<String> majors = values(profile, "학력사항", "전공명");
+        majors.addAll(values(profile, "학력", "전공"));
+        String major = majors.isEmpty() ? null : majors.get(0);
 
         ObjectNode summary = Json.object();
         summary.put("headline", (major == null ? "" : major + " 전공의 ") + request.getJobTitle() + " 지원자");
@@ -117,19 +119,28 @@ public class FakeAgentClient implements AgentClient {
         if (major != null) {
             keyPoints.add("전공: " + major);
         }
-        for (CandidateProfile.TitledText p : profile.getProjects()) {
-            keyPoints.add("프로젝트: " + cut(p.getText(), 60));
+        List<String> projects = values(profile, "대내외활동", "활동상세설명");
+        projects.addAll(values(profile, "연구경력", "연구내용"));
+        for (String p : projects) {
+            keyPoints.add("프로젝트: " + cut(p, 60));
         }
-        if (!profile.getCertificates().isEmpty()) {
-            keyPoints.add("자격증: " + profile.getCertificates());
+        List<String> certificates = values(profile, "어학및자격사항", "자격종류");
+        certificates.addAll(values(profile, "어학자격", "종류"));
+        if (!certificates.isEmpty()) {
+            keyPoints.add("자격증: " + certificates);
         }
         summary.putArray("strengths").add("직무와 관련된 프로젝트 경험이 있습니다.");
         summary.putArray("checkPoints").add("프로젝트에서 본인이 직접 한 일의 범위");
         ArrayNode timeline = summary.putArray("timeline");
-        for (CandidateProfile.Career c : profile.getCareers()) {
+        for (java.util.Map<?, ?> c : rows(profile, "근무경력")) {
             ObjectNode item = timeline.addObject();
-            item.put("period", c.getPeriod() == null ? "" : c.getPeriod());
-            item.put("text", cut(c.getText(), 60));
+            item.put("period", text(c, "입사일") + " ~ " + (text(c, "퇴사일").isEmpty() ? "재직 중" : text(c, "퇴사일")));
+            item.put("text", cut(text(c, "담당업무"), 60));
+        }
+        for (java.util.Map<?, ?> c : rows(profile, "경력사항")) {
+            ObjectNode item = timeline.addObject();
+            item.put("period", "");
+            item.put("text", cut(text(c, "경력상세설명"), 60));
         }
 
         AgentDtos.BriefingResponse response = new AgentDtos.BriefingResponse();
@@ -153,8 +164,8 @@ public class FakeAgentClient implements AgentClient {
                 ObjectNode item = items.addObject();
                 item.put("questionTypeName", name);
                 item.put("summary", name + ": " + (major == null ? "" : major + " 전공이고 ") + "지원서에 관련 경험을 적었다.");
-                // 근거는 「지원자 정보.항목」 이름(ApplicantSources. API 명세 4.1): 신입은 에세이, 경력은 첨부파일
-                item.putArray("sources").add(request.getTrack() == com.interview.agentconfig.Track.EXPERIENCED ? "첨부파일.내용" : "에세이.에세이1");
+                // 근거는 「지원자 정보.항목」 이름(ApplicantSources. API 명세 4.1): 신입은 에세이, 경력은 근무경력
+                item.putArray("sources").add(request.getTrack() == com.interview.agentconfig.Track.EXPERIENCED ? "근무경력.담당업무" : "에세이.에세이1");
             }
             response.setKindSummary(kind);
         }
@@ -200,10 +211,17 @@ public class FakeAgentClient implements AgentClient {
             response.getQuestions().add(new AgentDtos.GeneratedQuestion("JD", "직무",
                     request.getJobTitle() + " 직무에서 중요하다고 보는 역량 " + i + "번은 무엇이고, 어떻게 길러 왔습니까?", "직무 이해도 확인"));
         }
+        List<String> essayTopics = new ArrayList<String>();
+        for (int n = 1; n <= 4; n++) {
+            if (!values(profile, "에세이", "에세이" + n).isEmpty()) {
+                List<String> topic = values(profile, "에세이", "에세이주제" + n);
+                essayTopics.add(topic.isEmpty() ? "" : topic.get(0));
+            }
+        }
         for (int i = 1; i <= resume; i++) {
             String basis;
-            if (!profile.getEssays().isEmpty()) {
-                basis = "자기소개서의 '" + profile.getEssays().get((i - 1) % profile.getEssays().size()).getTitle() + "'";
+            if (!essayTopics.isEmpty()) {
+                basis = "자기소개서의 '" + essayTopics.get((i - 1) % essayTopics.size()) + "'";
             } else {
                 basis = "이력서";
             }
@@ -449,5 +467,33 @@ public class FakeAgentClient implements AgentClient {
 
     private static int rank(AgentDtos.QuestionTypePart t, int index) {
         return t != null && t.getRank() != null ? t.getRank().intValue() : index + 1;
+    }
+
+    /** 프로필의 지원자 정보 하나의 줄(한 줄짜리도 목록으로). */
+    private static List<java.util.Map<?, ?>> rows(java.util.Map<String, Object> profile, String source) {
+        List<java.util.Map<?, ?>> out = new ArrayList<java.util.Map<?, ?>>();
+        Object v = profile.get(source);
+        if (v instanceof java.util.Map) {
+            out.add((java.util.Map<?, ?>) v);
+        } else if (v instanceof List) {
+            for (Object r : (List<?>) v) {
+                out.add((java.util.Map<?, ?>) r);
+            }
+        }
+        return out;
+    }
+
+    private static List<String> values(java.util.Map<String, Object> profile, String source, String field) {
+        List<String> out = new ArrayList<String>();
+        for (java.util.Map<?, ?> r : rows(profile, source)) {
+            if (!text(r, field).isEmpty()) {
+                out.add(text(r, field));
+            }
+        }
+        return out;
+    }
+
+    private static String text(java.util.Map<?, ?> row, String field) {
+        return row.get(field) == null ? "" : String.valueOf(row.get(field));
     }
 }

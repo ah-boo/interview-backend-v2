@@ -10,7 +10,6 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agent.dto.CandidateProfile;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.support.ApiTestSupport;
@@ -149,10 +148,13 @@ class ExperiencedApiTest extends ApiTestSupport {
         // Agent 로 가는 프로필(가져온 줄로 만든다)에도 블라인드 값 · 이름 · 지원자 ID가 없다
         ExpStore.Snapshot snapshot = store.snapshot();
         assertThat(ExpCandidates.blinded(snapshot)).contains("gender", "nationality").doesNotContain("military");
-        CandidateProfile profile = ExpCandidates.profile(snapshot, snapshot.applicant(NEXT));
+        java.util.Map<String, Object> profile = ExpCandidates.profile(snapshot, snapshot.applicant(NEXT));
         assertThat(row.path("name").asText()).isNotEmpty();
         assertThat(Json.write(profile)).doesNotContain("군필").doesNotContain(row.path("name").asText()).doesNotContain(NEXT);
-        assertThat(profile.getCareers()).isNotEmpty();
+        // 대상 조건과 같은 이름으로 간다(API 명세 4.1. 2026-12-16). 첨부파일 · 학교 소재지는 가지 않고, 군 복무 기간은 공백 계산에만 쓴다
+        assertThat(profile).containsKeys("지원자 기본", "학력", "근무경력", "시스템 계산").doesNotContainKeys("첨부파일", "지원동기");
+        assertThat(Json.write(profile)).contains("\"대표경력\"").contains("\"총 경력(개월)\"").contains("\"졸업 후 경과(개월)\"")
+                .doesNotContain("소재지").doesNotContain("병역").doesNotContain("2010-03").doesNotContain("2011-12");
         // 첨부파일의 줄에는 원문이 없다(뽑은 글은 추출 결과에만 있다)
         assertThat(store.snapshot().of(ExpKinds.ATTACHMENT, NEXT).get(0).has("content")).isFalse();
 

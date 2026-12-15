@@ -17,6 +17,7 @@
 -- 2026-12-15 손으로 더함(신입과 같다): 면접 종류별 리포트의 career_summary.
 -- 2026-12-16 손으로 바꿈(DB 재점검): 읽는 곳이 없는 칸 둘(첨부파일의 뽑힌 글자 수, AI 리포트의 참고한 질문 수)과 쓰이지 않거나 겹치는 인덱스 셋
 --   (기본사항의 유형, 꼬리 질문 추천의 방, 물었음 표시의 사번)을 지우고, raw_text 의 NOT NULL 을 뺐다(엔티티와 같게).
+-- 2026-12-16 손으로 바꿈(사용자 결정): 첨부파일의 file_fingerprint(내용 지문)를 지웠다. 읽는 곳이 없었다.
 
 -- 경력 불러오기 기록
 CREATE TABLE experienced_applicant_import (
@@ -316,7 +317,6 @@ CREATE TABLE experienced_applicant_attachment (
   source_file_key           VARCHAR2(200 CHAR) NOT NULL,
   file_name                 VARCHAR2(255 CHAR) NOT NULL,
   file_size                 NUMBER(19),
-  file_fingerprint          VARCHAR2(64 CHAR),
   storage_path              VARCHAR2(500 CHAR),
   extracted_text            CLOB,
   failure_reason            VARCHAR2(1000 CHAR),
@@ -348,7 +348,6 @@ COMMENT ON COLUMN experienced_applicant_attachment.extraction_method IS '추출 
 COMMENT ON COLUMN experienced_applicant_attachment.source_file_key IS '원본 파일 키. API로 그 파일을 받을 때 쓰는 뷰의 값 (임시: 칸 이름 · 길이는 뷰를 받고 맞춘다)';
 COMMENT ON COLUMN experienced_applicant_attachment.file_name IS '파일명';
 COMMENT ON COLUMN experienced_applicant_attachment.file_size IS '파일크기(byte). 뷰가 준 값';
-COMMENT ON COLUMN experienced_applicant_attachment.file_fingerprint IS '받은 파일 내용의 SHA-256 64자. 기록으로만 남긴다. 받기 전 · 받기 실패면 NULL';
 COMMENT ON COLUMN experienced_applicant_attachment.storage_path IS '파일 저장소 안의 원본 위치. 받기 전 · 받기 실패면 NULL';
 COMMENT ON COLUMN experienced_applicant_attachment.extracted_text IS '뽑힌 글. 사람이 고치지 않는다(2026-11-27 사용자 결정)';
 COMMENT ON COLUMN experienced_applicant_attachment.failure_reason IS '받기 실패 · 추출 실패 · 글자 적음의 까닭';

@@ -80,10 +80,6 @@ public class ExpAttachment extends AuditedRow {
     @Column(name = "file_kind", nullable = false, length = 20)
     private String fileKind;
 
-    /** 받은 파일 내용의 SHA-256 64자. 기록으로만 남긴다. 받기 전 · 받기 실패면 비어 있다 */
-    @Column(name = "file_fingerprint", length = 64)
-    private String fileFingerprint;
-
     /** 파일 저장소 안의 원본 위치. 받기 전 · 받기 실패면 비어 있다 */
     @Column(name = "storage_path", length = 500)
     private String storagePath;

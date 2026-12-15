@@ -312,7 +312,7 @@ ALTER TABLE experienced_question_asked_mark ADD CONSTRAINT exp_question_asked_ma
 ALTER TABLE experienced_interview_report ADD CONSTRAINT exp_interview_report_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
 ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_report(interview_id);
 
--- 표 · 칸 설명 856개
+-- 표 · 칸 설명 855개
 COMMENT ON TABLE permission IS '권한';
 COMMENT ON COLUMN permission.permission_code IS '권한 코드. 기본 키. 프로그램이 이 값으로 권한을 판단한다(ADMIN · INTERVIEWER)';
 COMMENT ON COLUMN permission.is_enabled IS '사용 여부';
@@ -922,7 +922,6 @@ COMMENT ON COLUMN experienced_applicant_attachment.extraction_method IS '추출 
 COMMENT ON COLUMN experienced_applicant_attachment.source_file_key IS '원본 파일 키. API로 그 파일을 받을 때 쓰는 뷰의 값 (임시: 칸 이름 · 길이는 뷰를 받고 맞춘다)';
 COMMENT ON COLUMN experienced_applicant_attachment.file_name IS '파일명';
 COMMENT ON COLUMN experienced_applicant_attachment.file_size IS '파일크기(byte). 뷰가 준 값';
-COMMENT ON COLUMN experienced_applicant_attachment.file_fingerprint IS '받은 파일 내용의 SHA-256 64자. 기록으로만 남긴다. 받기 전 · 받기 실패면 NULL';
 COMMENT ON COLUMN experienced_applicant_attachment.storage_path IS '파일 저장소 안의 원본 위치. 받기 전 · 받기 실패면 NULL';
 COMMENT ON COLUMN experienced_applicant_attachment.extracted_text IS '뽑힌 글. 사람이 고치지 않는다(2026-11-27 사용자 결정)';
 COMMENT ON COLUMN experienced_applicant_attachment.failure_reason IS '받기 실패 · 추출 실패 · 글자 적음의 까닭';

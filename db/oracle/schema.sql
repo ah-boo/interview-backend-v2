@@ -69,7 +69,6 @@ create sequence question_sequence start with 1 increment by  1;
         source_file_key varchar2(200 char) not null,
         file_name varchar2(255 char) not null,
         file_size number(19,0),
-        file_fingerprint varchar2(64 char),
         storage_path varchar2(500 char),
         extracted_text clob,
         failure_reason varchar2(1000 char),

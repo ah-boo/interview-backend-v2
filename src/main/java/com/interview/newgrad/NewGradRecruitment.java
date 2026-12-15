@@ -62,7 +62,7 @@ public class NewGradRecruitment extends AuditedRow {
     private String half;
 
     /**
-     * 신입 유형(코드 그룹 APPLICANT_TYPE 의 신입 코드: OPEN · INTERN · SCHOLARSHIP). 만들 때 꼭 고르고 바꾸지 않는다
+     * 신입 유형(ApplicantType 의 신입: OPEN · INTERN · SCHOLARSHIP). 만들 때 꼭 고르고 바꾸지 않는다
      * (2026-12-14 사용자 결정 "채용 시즌 등록 팝업에 유형을 등록할 수 있게" · "중복선택이 불가하게". 설계 `docs/20261214/new-grad-applicant.md` 4.1).
      * 표의 CHECK 는 두지 않고 코드로 검사한다. 그 시즌 지원자 모두의 유형이다(지원자 표의 유형 칸은 없앴다. 2026-12-14).
      */

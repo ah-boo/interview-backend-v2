@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.interview.auth.CurrentUser;
-import com.interview.code.CommonCode;
 import com.interview.common.web.ListResponse;
 
 import lombok.RequiredArgsConstructor;
@@ -45,14 +44,14 @@ public class QuestionBankController {
         return ListResponse.of(items);
     }
 
-    /** 분야로 고를 수 있는 값 { items: [{ code, name }] }(코드 그룹 QUESTION_BANK_FIELD). 로그인한 사용자 모두. */
+    /** 분야로 고를 수 있는 값 { items: [{ code, name }] }({@link QuestionBankField}). 로그인한 사용자 모두. */
     @GetMapping("/fields")
     public ListResponse<Map<String, String>> fields() {
         List<Map<String, String>> items = new ArrayList<Map<String, String>>();
-        for (CommonCode c : service.fields()) {
+        for (QuestionBankField c : service.fields()) {
             Map<String, String> o = new LinkedHashMap<String, String>();
             o.put("code", c.getCode());
-            o.put("name", c.getName());
+            o.put("name", c.getLabel());
             items.add(o);
         }
         return ListResponse.of(items);

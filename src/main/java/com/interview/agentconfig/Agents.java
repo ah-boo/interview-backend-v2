@@ -10,21 +10,18 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 import com.interview.auth.CurrentUser;
-import com.interview.code.CodeService;
-import com.interview.code.CommonCode;
 import com.interview.common.ApiException;
 import com.interview.user.PersonDirectory;
 
 import lombok.RequiredArgsConstructor;
 
-/** 에이전트를 찾고, 유형(코드 그룹 APPLICANT_TYPE)을 읽고, 등록 · 수정 칸에 적을 사번과 화면에 보일 이름을 정한다. 이 패키지의 서비스들이 함께 쓴다. */
+/** 에이전트를 찾고, 유형({@link ApplicantType})을 읽고, 등록 · 수정 칸에 적을 사번과 화면에 보일 이름을 정한다. 이 패키지의 서비스들이 함께 쓴다. */
 @Component
 @RequiredArgsConstructor
 class Agents {
 
     private final AgentRepository agentRepository;
     private final PersonDirectory people;
-    private final CodeService codeService;
 
     /** 지우지 않은 에이전트. 없거나 지웠으면 404. */
     Agent get(String id) {
@@ -53,12 +50,12 @@ class Agents {
         return agentRepository.findByApplicantTypeAndDeletedFalseOrderByIdAsc(typeCode);
     }
 
-    /** 유형. 표의 CHECK 대신 코드 그룹 APPLICANT_TYPE 으로만 관리한다(`agent-db.md` 3.1). 쓰지 않는 코드도 읽는다(이미 있는 에이전트를 보여야 한다). */
+    /** 유형. 표의 CHECK 대신 enum {@link ApplicantType} 으로 관리한다(2026-12-15). */
     Types types() {
-        return new Types(codeService.codesOrEmpty(CodeService.APPLICANT_TYPE));
+        return new Types();
     }
 
-    /** 구분(신입 → 경력), 유형(코드 그룹의 순서), 유형 안의 순서대로. */
+    /** 구분(신입 → 경력), 유형(enum 의 순서), 유형 안의 순서대로. */
     List<Agent> sorted(List<Agent> list) {
         final Types types = types();
         List<Agent> all = new ArrayList<Agent>(list);
@@ -84,60 +81,39 @@ class Agents {
         return new Names(people);
     }
 
-    /** 코드 그룹 APPLICANT_TYPE 을 한 번 읽은 것. 추가 내용 1 이 구분이다. */
+    /** 유형 목록({@link ApplicantType}). 저장된 값은 글자라 모르는 값이 올 수 있어 글자로 묻는다. */
     static final class Types {
-        private final List<CommonCode> codes;
 
-        private Types(List<CommonCode> codes) {
-            this.codes = codes;
-        }
-
-        /** 유형 코드, 코드 그룹의 순서대로. */
+        /** 유형 코드, enum 의 순서대로. */
         List<String> codes() {
             List<String> list = new ArrayList<String>();
-            for (CommonCode c : codes) {
-                list.add(c.getCode());
+            for (ApplicantType t : ApplicantType.values()) {
+                list.add(t.getCode());
             }
             return list;
         }
 
-        /** 그 유형의 구분. 코드 그룹에 없거나 추가 내용 1 이 구분이 아니면 null. */
+        /** 그 유형의 구분. 모르는 유형이면 null. */
         Track trackOf(String typeCode) {
-            for (CommonCode c : codes) {
-                if (c.getCode().equals(typeCode)) {
-                    for (Track track : Track.values()) {
-                        if (track.name().equals(c.getExtra1())) {
-                            return track;
-                        }
-                    }
-                }
-            }
-            return null;
+            ApplicantType t = ApplicantType.of(typeCode);
+            return t == null ? null : t.getTrack();
         }
 
-        /** 코드 그룹에 있는 유형이고 그 구분의 것인가. */
+        /** 아는 유형이고 그 구분의 것인가. */
         boolean is(Track track, String typeCode) {
             return track != null && track == trackOf(typeCode);
         }
 
         /** 유형의 순서(0부터). 모르는 유형은 맨 뒤. */
         int order(String typeCode) {
-            for (int i = 0; i < codes.size(); i++) {
-                if (codes.get(i).getCode().equals(typeCode)) {
-                    return i;
-                }
-            }
-            return codes.size();
+            ApplicantType t = ApplicantType.of(typeCode);
+            return t == null ? ApplicantType.values().length : t.ordinal();
         }
 
         /** 유형의 화면 이름. 모르는 유형은 코드 그대로. */
         String name(String typeCode) {
-            for (CommonCode c : codes) {
-                if (c.getCode().equals(typeCode)) {
-                    return c.getName();
-                }
-            }
-            return typeCode;
+            ApplicantType t = ApplicantType.of(typeCode);
+            return t == null ? typeCode : t.getLabel();
         }
     }
 

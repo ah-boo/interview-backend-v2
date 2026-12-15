@@ -59,7 +59,7 @@ public class ExpApplicant extends AuditedRow implements Persistable<String> {
     @Column(name = "data_base_at")
     private LocalDateTime dataBaseAt;
 
-    /** 유형 코드(코드 그룹 APPLICANT_TYPE 의 경력 넷). 불러올 때 서버가 학력 · 근무경력으로 정한다({@link ExpTypes}). 맞는 유형이 없으면 비어 있다 */
+    /** 유형 코드(ApplicantType 의 경력 넷). 불러올 때 서버가 학력 · 근무경력으로 정한다({@link ExpTypes}). 맞는 유형이 없으면 비어 있다 */
     @Column(name = "applicant_type", length = 30)
     private String applicantType;
 

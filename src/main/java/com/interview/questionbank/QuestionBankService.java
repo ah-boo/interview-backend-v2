@@ -2,6 +2,7 @@ package com.interview.questionbank;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,8 +15,6 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.interview.code.CodeService;
-import com.interview.code.CommonCode;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 
@@ -32,22 +31,18 @@ public class QuestionBankService {
 
     private final QuestionBankEntryRepository repository;
     private final BankAgentSource agentSource;
-    private final CodeService codeService;
-
-    /** 질문 은행의 분야를 고르는 코드 그룹(API 명세 9.5). */
-    public static final String FIELD_GROUP = "QUESTION_BANK_FIELD";
     private static final int CATEGORY_MAX = 50;
 
-    /** 분야로 고를 수 있는 값: 코드 그룹 QUESTION_BANK_FIELD 의 쓰는 코드(순서대로). */
-    public List<CommonCode> fields() {
-        return codeService.enabledCodes(FIELD_GROUP);
+    /** 분야로 고를 수 있는 값, 순서대로({@link QuestionBankField}). */
+    public List<QuestionBankField> fields() {
+        return Arrays.asList(QuestionBankField.values());
     }
 
-    /** 분야 코드 → 이름(끈 코드도 이미 저장된 질문의 이름으로 쓴다). */
+    /** 분야 코드 → 이름. */
     public Map<String, String> fieldNames() {
         Map<String, String> names = new HashMap<String, String>();
-        for (CommonCode c : codeService.codesOrEmpty(FIELD_GROUP)) {
-            names.put(c.getCode(), c.getName());
+        for (QuestionBankField c : fields()) {
+            names.put(c.getCode(), c.getLabel());
         }
         return names;
     }
@@ -115,7 +110,7 @@ public class QuestionBankService {
         }
         String field = request.getJobCode() == null ? "" : request.getJobCode().trim();
         boolean known = false;
-        for (CommonCode c : fields()) {
+        for (QuestionBankField c : fields()) {
             known = known || c.getCode().equals(field);
         }
         if (!known) {

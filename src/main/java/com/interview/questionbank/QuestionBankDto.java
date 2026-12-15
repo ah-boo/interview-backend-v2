@@ -19,7 +19,7 @@ public class QuestionBankDto {
     /** 이 질문을 쓰는 에이전트(면접 종류)의 id. */
     private String agentId;
 
-    /** 분야 코드(코드 그룹 QUESTION_BANK_FIELD). */
+    /** 분야 코드({@link QuestionBankField}). */
     @Size(max = 30)
     private String jobCode;
 

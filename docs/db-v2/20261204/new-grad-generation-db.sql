@@ -232,7 +232,7 @@ COMMENT ON COLUMN new_grad_question_set.regeneration_scope IS '만든 범위. AL
 COMMENT ON COLUMN new_grad_question_set.base_question_set_id IS '고른 질문만 다시 만들 때 바탕 묶음 → new_grad_question_set.question_set_id. ALL 이면 NULL';
 COMMENT ON COLUMN new_grad_question_set.default_question_set_id IS '페르소나 묶음이 말투를 바꾼 기본 묶음 → new_grad_question_set.question_set_id(2026-12-15). 페르소나 묶음만 채운다. NULL = 기본 묶음, 값이 있으면 페르소나 묶음(만든 쪽 칸 creator_kind 는 2026-12-15 에 없앴다)';
 COMMENT ON COLUMN new_grad_question_set.target_question_count IS '목표 질문 수(1~10). 만들기 시작할 때 질문 준비의 최대 질문 수를 옮겨 적는다';
-COMMENT ON COLUMN new_grad_question_set.generation_result IS '상태 · 결과. RUNNING(만드는 중) · RETRY(다시 시도 기다림) · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 들어감) · FAILED(실패). 코드 그룹 QUESTION_RESULT(codes.md 2.7)';
+COMMENT ON COLUMN new_grad_question_set.generation_result IS '상태 · 결과. RUNNING(만드는 중) · RETRY(다시 시도 기다림) · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 들어감) · FAILED(실패)';
 COMMENT ON COLUMN new_grad_question_set.attempt_count IS '이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번)';
 COMMENT ON COLUMN new_grad_question_set.last_attempted_at IS '마지막으로 시도를 시작한 때. 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다';
 COMMENT ON COLUMN new_grad_question_set.next_attempt_at IS '다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';

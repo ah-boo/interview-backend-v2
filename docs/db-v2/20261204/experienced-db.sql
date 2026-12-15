@@ -81,7 +81,7 @@ COMMENT ON COLUMN experienced_applicant.apply_department_code IS '지원부서�
 COMMENT ON COLUMN experienced_applicant.apply_department_name IS '지원부서명. 화면에 보이는 값';
 COMMENT ON COLUMN experienced_applicant.recruiter_code IS '채용담당자 사번. 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 -. 2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_applicant.data_base_at IS '데이터기준일';
-COMMENT ON COLUMN experienced_applicant.applicant_type IS '유형 코드. 코드 그룹 APPLICANT_TYPE 의 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL';
+COMMENT ON COLUMN experienced_applicant.applicant_type IS '유형 코드. 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL';
 COMMENT ON COLUMN experienced_applicant.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON COLUMN experienced_applicant.created_by IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
 COMMENT ON COLUMN experienced_applicant.created_at IS '등록일. 넣은 때';
@@ -700,7 +700,7 @@ COMMENT ON COLUMN experienced_question_set.kind_report_id IS '만들 때 쓴 면
 COMMENT ON COLUMN experienced_question_set.regeneration_scope IS '만든 범위 ALL(전체) · SELECTED(고른 질문만)';
 COMMENT ON COLUMN experienced_question_set.base_question_set_id IS '고른 질문만 다시 만들 때 바탕 묶음 → experienced_question_set.question_set_id. ALL 이면 NULL';
 COMMENT ON COLUMN experienced_question_set.target_question_count IS '목표 질문 수(1~10). 질문 준비의 최대 질문 수를 옮겨 적는다';
-COMMENT ON COLUMN experienced_question_set.generation_result IS '상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED. 코드 그룹 QUESTION_RESULT';
+COMMENT ON COLUMN experienced_question_set.generation_result IS '상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED';
 COMMENT ON COLUMN experienced_question_set.attempt_count IS '이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번)';
 COMMENT ON COLUMN experienced_question_set.last_attempted_at IS '마지막으로 시도를 시작한 때';
 COMMENT ON COLUMN experienced_question_set.next_attempt_at IS '다음에 다시 시도할 때. RETRY 일 때만';
@@ -880,7 +880,7 @@ COMMENT ON COLUMN experienced_interview_utterance.interview_session_id IS '어�
 COMMENT ON COLUMN experienced_interview_utterance.transcript_source IS '어느 받아 적기의 결과인가. LIVE(면접 중 실시간) · POST(면접 뒤 전체 음성을 다시 받아 적음) (결정, 2026-12-05 사용자 "권장대로 하자")';
 COMMENT ON COLUMN experienced_interview_utterance.sequence_number IS '방 · 출처 안의 순번(1부터)';
 COMMENT ON COLUMN experienced_interview_utterance.speaker IS '말한 사람 INTERVIEWER(면접위원) · CANDIDATE(지원자) · UNKNOWN(미확인)';
-COMMENT ON COLUMN experienced_interview_utterance.speaker_method IS '말한 사람을 어떻게 알아냈나 MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL. 코드 그룹 SPEAKER_METHOD(codes.md 2.31, 2026-12-06)';
+COMMENT ON COLUMN experienced_interview_utterance.speaker_method IS '말한 사람을 어떻게 알아냈나 MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL';
 COMMENT ON COLUMN experienced_interview_utterance.raw_text IS '받아 적은 그대로의 글. 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다';
 COMMENT ON COLUMN experienced_interview_utterance.refined_text IS '다듬은 글. 다듬기 전이면 NULL';
 COMMENT ON COLUMN experienced_interview_utterance.start_offset_milliseconds IS '방을 시작한 때부터 말이 시작된 때까지(1/1000초)';
@@ -926,7 +926,7 @@ COMMENT ON COLUMN experienced_follow_up_recommendation.recommendation_id IS '추
 COMMENT ON COLUMN experienced_follow_up_recommendation.interview_session_id IS '어느 방의 추천인가 → experienced_interview_session.interview_session_id';
 COMMENT ON COLUMN experienced_follow_up_recommendation.utterance_id IS '보고 만든 말 → experienced_interview_utterance.utterance_id';
 COMMENT ON COLUMN experienced_follow_up_recommendation.question_id IS '이어 묻는 질문 → experienced_question.question_id. 모르면 NULL';
-COMMENT ON COLUMN experienced_follow_up_recommendation.origin_kind IS '출처 PREPARED(예상 꼬리 질문을 추천) · ANSWER(답변에서 새로 만듦). 코드 그룹 FOLLOW_UP_ORIGIN(codes.md 2.30, 2026-12-06)';
+COMMENT ON COLUMN experienced_follow_up_recommendation.origin_kind IS '출처 PREPARED(예상 꼬리 질문을 추천) · ANSWER(답변에서 새로 만듦)';
 COMMENT ON COLUMN experienced_follow_up_recommendation.prepared_question_id IS '추천한 예상 꼬리 질문 → experienced_question.question_id. PREPARED 일 때만';
 COMMENT ON COLUMN experienced_follow_up_recommendation.recommendation_text IS '추천한 질문 글';
 COMMENT ON COLUMN experienced_follow_up_recommendation.rationale IS '추천한 까닭';

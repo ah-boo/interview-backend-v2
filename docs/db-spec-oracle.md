@@ -21,13 +21,13 @@
 
 | 항목 | 수 |
 |---|---|
-| 표 | 58 |
-| 칸 | 893 |
-| 기본 키 | 58 |
-| 외래 키 | 78 |
+| 표 | 56 |
+| 칸 | 869 |
+| 기본 키 | 56 |
+| 외래 키 | 77 |
 | 유니크 제약 | 8 |
-| CHECK 제약 | 230 |
-| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 113 |
+| CHECK 제약 | 223 |
+| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 111 |
 | 시퀀스 | 4 |
 
 ## 2. 공통 규칙
@@ -55,19 +55,10 @@
 
 ### 3.1 공통 · 시스템
 
-표 4개: `common_code`, `common_code_group`, `permission`, `permission_assignment`
+표 2개: `permission`, `permission_assignment`
 
 ```mermaid
 erDiagram
-    common_code {
-        VARCHAR2 code PK
-        VARCHAR2 group_code PK, FK
-        _ etc "그 밖의 칸 13개"
-    }
-    common_code_group {
-        VARCHAR2 group_code PK
-        _ etc "그 밖의 칸 8개"
-    }
     permission {
         VARCHAR2 permission_code PK
         _ etc "그 밖의 칸 9개"
@@ -80,7 +71,6 @@ erDiagram
         VARCHAR2 permission_code FK, UK
         _ etc "그 밖의 칸 7개"
     }
-    common_code_group ||--o{ common_code : "group_code"
     permission ||--o{ permission_assignment : "permission_code"
 ```
 
@@ -556,8 +546,6 @@ erDiagram
 | 영역 | 표 | 논리명 | 칸 | 기본 키 | FK | 참조됨 |
 |---|---|---|---|---|---|---|
 | 에이전트 · 질문 설정 · 페르소나 | [`agent`](#agent) | 에이전트(면접 종류) | 13 | agent_id | 0 | 9 |
-| 공통 · 시스템 | [`common_code`](#common_code) | 코드 | 15 | code, group_code | 1 | 0 |
-| 공통 · 시스템 | [`common_code_group`](#common_code_group) | 코드 그룹 | 9 | group_code | 0 | 1 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant`](#experienced_applicant) | 경력 기본사항 | 13 | applicant_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_activity`](#experienced_applicant_activity) | 경력 면담지원활동 | 12 | applicant_number, sequence_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_attachment`](#experienced_applicant_attachment) | 경력 첨부파일 | 23 | attachment_id | 0 | 1 |
@@ -618,62 +606,6 @@ erDiagram
 
 ### 5.1 공통 · 시스템
 
-<a id="common_code"></a>
-
-#### `common_code`
-
-코드
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `code` | 코드 값 | VARCHAR2(30 CHAR) | N | PK | 다른 표에 저장되는 값(예 FALLBACK). 영문 대문자나 숫자로 시작하고 영문 대문자 · 숫자 · 밑줄만. 관리자가 더할 때 적고 바꾸지 않는다 |
-| 2 | `group_code` | 어느 그룹인가 | VARCHAR2(30 CHAR) | N | PK, FK | → common_code_group.group_code |
-| 3 | `created_at` | 등록일 | TIMESTAMP | N |  |  |
-| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 SYSTEM |
-| 5 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-| 6 | `updated_at` | 수정일 | TIMESTAMP | N |  | 처음 넣을 때는 등록일과 같다 |
-| 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 처음 넣을 때는 등록아이디와 같다 |
-| 8 | `description` | 어떤 때 쓰는지 | VARCHAR2(1000 CHAR) | Y |  |  |
-| 9 | `is_enabled` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 새로 고를 수 없다. 이미 저장된 값의 이름은 그대로 보인다 |
-| 10 | `extra_value_1` | 추가 내용 1 | VARCHAR2(1000 CHAR) | Y |  | 무엇을 적는지는 그룹의 설명을 따른다. 쓰지 않으면 NULL |
-| 11 | `extra_value_2` | 추가 내용 2 | VARCHAR2(1000 CHAR) | Y |  |  |
-| 12 | `extra_value_3` | 추가 내용 3 | VARCHAR2(1000 CHAR) | Y |  |  |
-| 13 | `code_name` | 화면에 보이는 이름(예: 대체 질문) | VARCHAR2(100 CHAR) | N |  | 그룹 안에서 겹치지 않는다 |
-| 14 | `sort_order` | 그룹 안의 순서 | NUMBER(10,0) | N |  | 1부터 |
-| 15 | `badge_tone` | 상태 배지의 점 색 | VARCHAR2(30 CHAR) | Y |  | 코드 그룹 STATUS_COLOR(상태 배지 색)의 코드(예 RED). 화면은 그 코드의 추가 내용 1 · 2(RGB)로 점을 칠한다. NULL이면 점 없이 글자만 보인다 (결정, 2026-12-06 사용자 "권장쪽으로 수정하자"). 이름 배지 색(페르소나)은 이 칸이 아니라 코드 그룹 BADGE_COLOR 다 |
-
-- 기본 키: (`code`, `group_code`)
-- FK `common_code_group_code_foreign_key`: (group_code) → `common_code_group`(group_code)
-- 유니크 인덱스 `common_code_name_unique`: (CASE WHEN is_deleted = 'N' THEN group_code END, CASE WHEN is_deleted = 'N' THEN code_name END)
-- CHECK `common_code_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `common_code_check_2`: `(REGEXP_LIKE(code, '^[A-Z0-9][A-Z0-9_]*$'))`
-- CHECK `common_code_check_3`: `(sort_order >= 1)`
-- CHECK `common_code_check_4`: `(is_enabled IN ('Y', 'N'))`
-
-<a id="common_code_group"></a>
-
-#### `common_code_group`
-
-코드 그룹
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `group_code` | 그룹 코드 | VARCHAR2(30 CHAR) | N | PK | 기본 키. 영문 대문자로 시작하고 영문 대문자 · 숫자 · 밑줄만(예 QUESTION_RESULT). 관리자가 더할 때 적고 바꾸지 않는다(코드가 이 값으로 그룹을 가리킨다) |
-| 2 | `created_at` | 등록일 | TIMESTAMP | N |  |  |
-| 3 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 SYSTEM |
-| 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-| 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 처음 넣을 때는 등록일과 같다 |
-| 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 처음 넣을 때는 등록아이디와 같다 |
-| 7 | `description` | 어디에 쓰는지 | VARCHAR2(1000 CHAR) | Y |  | 추가 내용 칸을 쓰는 그룹은 칸마다 무엇을 적는지도 적는다(예 "추가 내용 1 = 구분") |
-| 8 | `group_name` | 그룹 이름(예: 질문 생성 결과) | VARCHAR2(100 CHAR) | N |  | 지우지 않은 그룹끼리 겹치지 않는다 |
-| 9 | `sort_order` | 목록 순서 | NUMBER(10,0) | N |  | 화면에서 더한 그룹은 맨 아래 |
-
-- 기본 키: (`group_code`)
-- 유니크 인덱스 `common_code_group_name_unique`: (CASE WHEN is_deleted = 'N' THEN group_name END)
-- CHECK `common_code_group_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `common_code_group_check_2`: `(REGEXP_LIKE(group_code, '^[A-Z][A-Z0-9_]*$'))`
-- CHECK `common_code_group_check_3`: `(sort_order >= 1)`
-
 <a id="permission"></a>
 
 #### `permission`
@@ -715,7 +647,7 @@ erDiagram
 | 7 | `department_code` | 받은 부서의 코드 | VARCHAR2(30 CHAR) | Y | UK | → 사내 DEPARTMENT.DEPT_CODE(외래 키 없음). 부서에 줄 때만 |
 | 8 | `employee_number` | 받은 사람의 사번 | VARCHAR2(30 CHAR) | Y | UK | → 사내 USERS.EMP_NO(외래 키 없음). 개인에게 줄 때만 |
 | 9 | `end_at` | 이때부터 못 쓴다(이 시각은 포함하지 않음) | TIMESTAMP | Y |  | 만료일이 12/18이면 12/19 00:00:00. NULL = 기한 없음 |
-| 10 | `grant_source` | 받은 곳 | VARCHAR2(30 CHAR) | N | UK | 받은 곳 MANUAL(관리자가 줌) · NEW_GRAD_SCHEDULE(신입 일정) · EXPERIENCED_SCHEDULE(경력 일정). 코드 그룹 GRANT_SOURCE |
+| 10 | `grant_source` | 받은 곳 | VARCHAR2(30 CHAR) | N | UK | 받은 곳 MANUAL(관리자가 줌) · NEW_GRAD_SCHEDULE(신입 일정) · EXPERIENCED_SCHEDULE(경력 일정) |
 | 11 | `permission_code` | 준 권한 | VARCHAR2(30 CHAR) | N | FK, UK | → permission.permission_code |
 | 12 | `start_at` | 쓰기 시작하는 때 | TIMESTAMP | N |  |  |
 
@@ -747,13 +679,13 @@ erDiagram
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
-| 7 | `applicant_type` | 유형 코드 | VARCHAR2(30 CHAR) | N |  | 코드 그룹 APPLICANT_TYPE(codes.md 2.3)의 코드만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 코드 그룹에서 확인한다. 구분은 그 코드의 추가 내용 1과 같아야 한다). 처음 값: 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER |
+| 7 | `applicant_type` | 유형 코드 | VARCHAR2(30 CHAR) | N |  | 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER |
 | 8 | `interview_kind_code` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N |  | 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 붙인다(2절 3번) |
 | 9 | `is_enabled` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 새 질문을 만들지 않는다. 새로 더하면 N |
 | 10 | `has_been_enabled` | 사용 여부를 켠 적이 있는가(목업 everUsed) | VARCHAR2(1 CHAR) | N |  | 켜면 Y 가 되고 다시 N 이 되지 않는다 |
 | 11 | `is_ai_enabled` | 면접 AI 사용 여부 | VARCHAR2(1 CHAR) | N |  | Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다 |
 | 12 | `interview_kind_name` | 면접 종류 이름(예 인성 면접) | VARCHAR2(100 CHAR) | N |  | 화면은 20자까지 받는다 |
-| 13 | `track` | 구분 NEW_GRAD(신입) · EXPERIENCED(경력) | VARCHAR2(20 CHAR) | N |  | 코드 그룹 TRACK(codes.md 2.13) |
+| 13 | `track` | 구분 NEW_GRAD(신입) · EXPERIENCED(경력) | VARCHAR2(20 CHAR) | N |  |  |
 
 - 기본 키: (`agent_id`)
 - 인덱스 `agent_applicant_type_index`: (applicant_type)
@@ -811,8 +743,8 @@ erDiagram
 | 8 | `guard_rule` | 이 페르소나만의 지침(예: 모든 지원자에게 같은 표현으로 묻는다) | VARCHAR2(1000 CHAR) | Y |  |  |
 | 9 | `interview_style` | 면접 스타일 | VARCHAR2(1000 CHAR) | N |  | AI에게 그대로 주는 지시문("~를 묻고, ~하면 ~를 다시 묻는다") |
 | 10 | `persona_name` | 페르소나 이름 | VARCHAR2(100 CHAR) | N |  | 지우지 않은 페르소나끼리 겹치지 않는다. 화면은 20자까지 받는다 |
-| 11 | `question_length` | 질문 길이 SHORT(짧게) · MEDIUM(보통) · LONG(자세히) | VARCHAR2(10 CHAR) | N |  | 코드 그룹 QUESTION_LENGTH(codes.md 2.10) |
-| 12 | `badge_tone` | 이름 배지의 색 | VARCHAR2(30 CHAR) | N |  | 코드 그룹 BADGE_COLOR(codes.md 2.12)의 코드(예 NAVY). 관리자가 페르소나를 더하거나 고칠 때 고른다. 처음 값은 사용 중인 색 가운데 다음 차례(persona-db.md 2절 7번) |
+| 11 | `question_length` | 질문 길이 SHORT(짧게) · MEDIUM(보통) · LONG(자세히) | VARCHAR2(10 CHAR) | N |  |  |
+| 12 | `badge_tone` |  | VARCHAR2(30 CHAR) | N |  | 이름 배지의 색 NAVY · GREEN · GRAY · TEAL · SKY · VIOLET · PLUM · OLIVE · BROWN · SLATE(서버 enum BadgeColor). 관리자가 페르소나를 더하거나 고칠 때 고른다. 처음 값은 다음 차례 색(persona-db.md 2절 7번) |
 | 13 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 14 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친(끄기 · 지우기 포함) 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
 
@@ -839,7 +771,7 @@ erDiagram
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 처음 넣을 때는 등록아이디와 같다 |
 | 7 | `agent_id` | 어느 에이전트의 면접에서 쓰는가 | VARCHAR2(20 CHAR) | N | FK | → agent.agent_id. 고를 때는 사용 여부 · 면접 AI 사용 여부가 모두 Y 인 에이전트만 |
 | 8 | `category` | 분류(예 CS기초) | VARCHAR2(50 CHAR) | Y |  | 관리자가 자유롭게 적는다 |
-| 9 | `job_field` | 분야(예 SW · AI · HW) | VARCHAR2(30 CHAR) | N |  | 코드 그룹 QUESTION_BANK_FIELD. 관리자가 코드 관리에서 더한다 |
+| 9 | `job_field` |  | VARCHAR2(30 CHAR) | N |  | 분야 SW · AI · HW(서버 enum QuestionBankField) |
 | 10 | `question_text` | 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
 
 - 기본 키: (`question_bank_id`)
@@ -901,9 +833,9 @@ erDiagram
 | 18 | `priority_rank` | 순위(1부터) | NUMBER(10,0) | N |  | 같은 수면 같은 순위 묶음 |
 | 19 | `target_rule` | 대상 조건 | VARCHAR2(1000 CHAR) | Y |  | 「지원자 정보.항목」을 넣은 글 그대로. ALL 이면 NULL |
 | 20 | `sort_order` | 보이는 순서(1부터) | NUMBER(10,0) | N |  | 서버가 빈틈없이 다시 매긴다 |
-| 21 | `target_kind` | 질문 대상 RULE(조건에 해당하는 지원자) · ALL(모든 지원자) | VARCHAR2(10 CHAR) | N |  | 코드 그룹 QUESTION_TARGET |
+| 21 | `target_kind` | 질문 대상 RULE(조건에 해당하는 지원자) · ALL(모든 지원자) | VARCHAR2(10 CHAR) | N |  |  |
 | 22 | `tested_target_rule` | 마지막으로 실제 지원자로 테스트한 대상 조건 글 | VARCHAR2(1000 CHAR) | Y |  | 지금 글과 다르면 화면이 "테스트 안 함". 테스트한 적이 없거나 ALL 이면 NULL |
-| 23 | `unsure_action` | 판단이 애매하면 SKIP(질문 만들지 않음) · ASK(질문 만들기) | VARCHAR2(10 CHAR) | N |  | 코드 그룹 RULE_UNSURE |
+| 23 | `unsure_action` | 판단이 애매하면 SKIP(질문 만들지 않음) · ASK(질문 만들기) | VARCHAR2(10 CHAR) | N |  |  |
 
 - 기본 키: (`question_type_id`)
 - FK `question_type_agent_id_foreign_key`: (agent_id) → `question_generation_setting`(agent_id)
@@ -1320,7 +1252,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK | 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(지원자는 면접 종류마다 한 조) |
-| 2 | `interview_kind_code` | 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접) | VARCHAR2(30 CHAR) | N | PK, UK | 코드 그룹 NEW_GRAD_INTERVIEW_KIND(codes.md 2.5). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 2 | `interview_kind_code` | 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접) | VARCHAR2(30 CHAR) | N | PK, UK | 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
 | 3 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK, UK | → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1) |
 | 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
 | 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
@@ -1348,7 +1280,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `group_code` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK | 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(인성 A1과 직무 A1은 다른 조) |
-| 2 | `interview_kind_code` | 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접) | VARCHAR2(30 CHAR) | N | PK | 코드 그룹 NEW_GRAD_INTERVIEW_KIND(codes.md 2.5). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 2 | `interview_kind_code` | 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접) | VARCHAR2(30 CHAR) | N | PK | 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
 | 3 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1) |
 | 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
 | 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
@@ -1372,7 +1304,7 @@ erDiagram
 |---|---|---|---|---|---|---|
 | 1 | `employee_number` | 사번 | VARCHAR2(30 CHAR) | N | PK | → 사내 유저 표(외래 키 없음) |
 | 2 | `group_code` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK |  |
-| 3 | `interview_kind_code` | 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접) | VARCHAR2(30 CHAR) | N | PK | 코드 그룹 NEW_GRAD_INTERVIEW_KIND(codes.md 2.5). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 3 | `interview_kind_code` | 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접) | VARCHAR2(30 CHAR) | N | PK | 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
 | 4 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1) |
 | 5 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
 | 6 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
@@ -1401,14 +1333,14 @@ erDiagram
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다(지운 시즌은 더 고치지 않는다) |
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 만들 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번(마감 · 지우기 · 이 시즌의 올리기 · 조 고치기 · 다시 만들기). 만들 때는 등록아이디와 같다. 자동 마감처럼 시스템이 고치면 SYSTEM |
-| 7 | `applicant_type` | 신입 유형 코드 | VARCHAR2(30 CHAR) | N |  | 코드 그룹 APPLICANT_TYPE(codes.md 2.3)의 신입 코드(추가 내용 1 = NEW_GRAD)만 넣는다. 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 코드 그룹에서 확인한다 |
+| 7 | `applicant_type` |  | VARCHAR2(30 CHAR) | N |  | 신입 유형 코드 OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다 |
 | 8 | `closed_at` | 마감일 | TIMESTAMP | Y |  | 이 시즌 면접 일정의 가장 마지막 면접일 다음 날 00:00. 이때 자동 마감한다. 면접 일정을 올리거나 고칠 때마다 서버가 다시 계산해 고친다. 일정이 없으면 NULL |
-| 9 | `recruitment_half` | 반기 H1(상반기) · H2(하반기) | VARCHAR2(2 CHAR) | N |  | 코드 그룹 RECRUITMENT_HALF(codes.md 2.1) |
+| 9 | `recruitment_half` | 반기 H1(상반기) · H2(하반기) | VARCHAR2(2 CHAR) | N |  |  |
 | 10 | `recruitment_name` | 채용 시즌 이름(예 "2026년 하반기 신입 채용") | VARCHAR2(60 CHAR) | N |  | 지우지 않은 시즌끼리 겹치지 않는다 |
 | 11 | `regeneration_requested_at` | 그 예약을 한 때 | TIMESTAMP | Y |  |  |
 | 12 | `regeneration_requested_by` | 그 예약을 한 관리자의 사번 | VARCHAR2(30 CHAR) | Y |  |  |
 | 13 | `regeneration_scheduled_at` | 예약한 "확인 필요 모두 다시 만들기"를 시작할 때 | TIMESTAMP | Y |  | 예약이 없으면 NULL |
-| 14 | `status` | 상태 READY(준비 중) · OPEN(진행 중) · CLOSED(마감) | VARCHAR2(20 CHAR) | N |  | 코드 그룹 RECRUITMENT_STATUS(codes.md 2.2). 만들 때 READY, 지원자 파일을 처음 올리면 OPEN |
+| 14 | `status` | 상태 READY(준비 중) · OPEN(진행 중) · CLOSED(마감) | VARCHAR2(20 CHAR) | N |  | 만들 때 READY, 지원자 파일을 처음 올리면 OPEN |
 | 15 | `recruitment_year` | 연도(2000 ~ 2100) | NUMBER(4) | N |  |  |
 
 - 기본 키: (`recruitment_id`)
@@ -1652,7 +1584,7 @@ erDiagram
 | 14 | `default_question_set_id` | 페르소나 묶음이 말투를 바꾼 기본 묶음 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question_set.question_set_id(2026-12-15). 페르소나 묶음만 채운다 |
 | 15 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류. 질문 묶음은 개수 부족의 까닭도 적는다 |
 | 16 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
-| 17 | `generation_result` | 상태 · 결과 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 들어감) · FAILED(실패). 코드 그룹 QUESTION_RESULT(codes.md 2.7) |
+| 17 | `generation_result` | 상태 · 결과 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 들어감) · FAILED(실패) |
 | 18 | `kind_report_id` | 만들 때 쓴 면접 종류별 리포트 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_interview_kind_report.kind_report_id. 없었거나 실패했으면 NULL |
 | 19 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  | 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
 | 20 | `needs_regeneration` | 다시 만들 것인가(2.3의 2번) | VARCHAR2(1 CHAR) | N |  |  |
@@ -1712,7 +1644,7 @@ erDiagram
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 7 | `applicant_type` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | 코드 그룹 APPLICANT_TYPE 의 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL |
+| 7 | `applicant_type` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL |
 | 8 | `apply_department_code` | 지원부서코드 | VARCHAR2(20 CHAR) | Y |  | DB 뷰라 코드도 받는다(2026-12-05 사용자) |
 | 9 | `apply_department_name` | 지원부서명 | VARCHAR2(100 CHAR) | Y |  | 화면에 보이는 값 |
 | 10 | `data_base_at` | 데이터기준일 | TIMESTAMP | Y |  |  |
@@ -2211,7 +2143,7 @@ erDiagram
 | 14 | `default_question_set_id` | 페르소나 묶음이 말투를 바꾼 기본 묶음 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question_set.question_set_id(2026-12-15). 페르소나 묶음만 채운다 |
 | 15 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 질문 묶음은 개수 부족의 까닭도 적는다 |
 | 16 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  |  |
-| 17 | `generation_result` | 상태 · 결과 | VARCHAR2(20 CHAR) | N |  | 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED. 코드 그룹 QUESTION_RESULT |
+| 17 | `generation_result` | 상태 · 결과 | VARCHAR2(20 CHAR) | N |  | 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED |
 | 18 | `kind_report_id` | 만들 때 쓴 면접 종류별 리포트 | VARCHAR2(20 CHAR) | Y | FK | → experienced_interview_kind_report.kind_report_id. 없었거나 실패했으면 NULL |
 | 19 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
 | 20 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
@@ -2292,7 +2224,7 @@ erDiagram
 | 7 | `agent_recommendation_key` | Agent가 실시간 이벤트에 붙인 추천 번호(예 f-3-1-0) | VARCHAR2(50 CHAR) | Y |  | 채택할 때 이 번호로 줄을 찾는다 |
 | 8 | `ai_model_name` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 추천을 만든 AI 모델 이름(Agent 가 저장 요청에 보낸 model. 12/14 설계 공통 규칙 B4, 2026-12-15) |
 | 9 | `interview_session_id` | 어느 방의 추천인가 | VARCHAR2(20 CHAR) | N | FK | → experienced_interview_session.interview_session_id |
-| 10 | `origin_kind` | 출처 | VARCHAR2(20 CHAR) | N |  | 출처 PREPARED(예상 꼬리 질문을 추천) · ANSWER(답변에서 새로 만듦). 코드 그룹 FOLLOW_UP_ORIGIN(codes.md 2.30, 2026-12-06) |
+| 10 | `origin_kind` | 출처 | VARCHAR2(20 CHAR) | N |  | 출처 PREPARED(예상 꼬리 질문을 추천) · ANSWER(답변에서 새로 만듦) |
 | 11 | `prepared_question_id` | 추천한 예상 꼬리 질문 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id. PREPARED 일 때만 |
 | 12 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 추천을 만든 지시문 판(서버 글자 follow-up-v1. 2026-12-15) |
 | 13 | `question_id` | 이어 묻는 질문 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id. 모르면 NULL |
@@ -2489,7 +2421,7 @@ erDiagram
 | 11 | `refined_text` | 다듬은 글 | VARCHAR2(1000 CHAR) | Y |  | 다듬기 전이면 NULL |
 | 12 | `sequence_number` | 방 · 출처 안의 순번(1부터) | NUMBER(10,0) | N | UK |  |
 | 13 | `speaker` | 말한 사람 | VARCHAR2(20 CHAR) | N |  | 말한 사람 INTERVIEWER(면접위원) · CANDIDATE(지원자) · UNKNOWN(미확인) |
-| 14 | `speaker_method` | 말한 사람 판정 방법 | VARCHAR2(20 CHAR) | Y |  | 말한 사람을 어떻게 알아냈나 MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL. 코드 그룹 SPEAKER_METHOD(codes.md 2.31, 2026-12-06) |
+| 14 | `speaker_method` | 말한 사람 판정 방법 | VARCHAR2(20 CHAR) | Y |  | 말한 사람을 어떻게 알아냈나 MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL |
 | 15 | `start_offset_milliseconds` | 방을 시작한 때부터 말이 시작된 때까지(1/1000초) | NUMBER(10) | Y |  |  |
 | 16 | `transcript_source` | 어느 받아 적기의 결과인가 | VARCHAR2(10 CHAR) | N | UK | LIVE(면접 중 실시간) · POST(면접 뒤 전체 음성을 다시 받아 적음) (결정, 2026-12-05 사용자 "권장대로 하자") |
 

@@ -18,8 +18,6 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.code.CommonCode;
-import com.interview.code.CommonCodeRepository;
 import com.interview.support.ApiTestSupport;
 
 /**
@@ -41,8 +39,6 @@ class NewGradSeasonTest extends ApiTestSupport {
     private NewGradApplicantBasicRepository basicRepository;
     @Autowired
     private NewGradApplicantEducationRepository educationRepository;
-    @Autowired
-    private CommonCodeRepository codeRepository;
     private Map<String, List<ObjectNode>> rowsBefore;
     private final List<String> made = new ArrayList<String>();
 
@@ -61,9 +57,9 @@ class NewGradSeasonTest extends ApiTestSupport {
         NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
     }
 
-    /** 시즌의 유형(2026-12-14): 사용 중인 신입 유형 하나만 받는다. 경력 유형 · 없는 값 · 사용을 끈 유형은 400. */
+    /** 시즌의 유형(2026-12-14): 신입 유형 하나만 받는다. 경력 유형 · 없는 값은 400. */
     @Test
-    void seasonTakesOneEnabledNewGradType() throws Exception {
+    void seasonTakesOneNewGradType() throws Exception {
         String admin = login("E1001");
         assertThat(create(admin, "시즌유형 없음", 2027, "H1", null).expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
         assertThat(create(admin, "시즌유형 경력", 2027, "H1", "CAREER").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
@@ -73,24 +69,6 @@ class NewGradSeasonTest extends ApiTestSupport {
         made.add(intern.get("id").asText());
         assertThat(intern.get("applicantType").asText()).isEqualTo("INTERN");
         assertThat(apiGet(admin, SEASONS + "/" + intern.get("id").asText()).expect(200).json.get("applicantType").asText()).isEqualTo("INTERN");
-
-        CommonCode scholarship = null;
-        for (CommonCode c : codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc("APPLICANT_TYPE")) {
-            if ("SCHOLARSHIP".equals(c.getCode())) {
-                scholarship = c;
-            }
-        }
-        assertThat(scholarship).isNotNull();
-        Boolean was = scholarship.getEnabled();
-        scholarship.setEnabled(Boolean.FALSE);
-        codeRepository.save(scholarship);
-        try {
-            assertThat(create(admin, "시즌유형 끈 유형", 2027, "H1", "SCHOLARSHIP").expect(400).json.get("code").asText())
-                    .as("사용을 끈 유형은 고를 수 없다").isEqualTo("SEASON_TYPE_INVALID");
-        } finally {
-            scholarship.setEnabled(was);
-            codeRepository.save(scholarship);
-        }
     }
 
     @Test
@@ -215,18 +193,16 @@ class NewGradSeasonTest extends ApiTestSupport {
     }
 
     /**
-     * 신입 유형은 코드 그룹 APPLICANT_TYPE 의 신입 코드다(표의 CHECK 없이 코드로만 관리. 칸은 30자). 코드를 더하면 그 유형의 시즌을 만들 수 있고,
-     * 그 시즌의 지원자는 파일의 유형 값과 상관없이 모두 그 유형이다(2026-12-14).
+     * 신입 유형은 ApplicantType 의 신입 셋이다(2026-12-15. 표의 CHECK 없이 enum 으로 관리). 경력 유형으로는 시즌을 만들 수 없고,
+     * 시즌의 지원자는 파일의 유형 값과 상관없이 모두 그 유형이다(2026-12-14).
      */
     @Test
-    void applicantTypeFollowsTheCodeGroup() throws Exception {
+    void applicantTypeFollowsTheSeason() throws Exception {
         String admin = login("E1001");
-        String code = "NG_TEST_TYPE_LONGER_THAN_20";
-        // 코드 그룹에 없는 유형으로는 시즌을 만들 수 없다
-        assertThat(create(admin, "시즌검증 유형 코드", 2027, "H1", code).expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
-        try {
-            api(HttpMethod.POST, admin, "/api/v1/admin/code-groups/APPLICANT_TYPE/codes",
-                    "{\"code\":\"" + code + "\",\"name\":\"시즌검증 유형\",\"extras\":[\"NEW_GRAD\"]}").expect(200);
+        String code = "SCHOLARSHIP";
+        // 경력 유형으로는 신입 시즌을 만들 수 없다
+        assertThat(create(admin, "시즌검증 경력 유형", 2027, "H1", "CAREER").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
+        {
             String id = create(admin, "시즌검증 유형 코드", 2027, "H1", code).expect(201).json.get("id").asText();
             made.add(id);
             JsonNode basic = uploadBasic(admin, id, new String[][] {
@@ -247,12 +223,6 @@ class NewGradSeasonTest extends ApiTestSupport {
             JsonNode list = apiGet(admin, SEASONS + "/" + id + "/applicants?applicantType=" + code).expect(200).json;
             assertThat(list.get("total").asInt()).isEqualTo(3);
             assertThat(apiGet(admin, SEASONS + "/" + id + "/applicants?applicantType=OPEN").expect(200).json.get("total").asInt()).isZero();
-        } finally {
-            for (CommonCode c : codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc("APPLICANT_TYPE")) {
-                if (code.equals(c.getCode())) {
-                    codeRepository.delete(c);
-                }
-            }
         }
     }
 

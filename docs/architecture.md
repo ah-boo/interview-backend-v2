@@ -15,11 +15,10 @@
 | `common` | `ApiException`, `GlobalExceptionHandler`, `PageResponse`, `ListResponse`, `Times`, `Chunks`, `JsonNodeConverter`, `YnConverter`, `DatedIdGenerator`, `H2OracleModeDialect`, `TablePrefixConfig` · `TablePrefixNamingStrategy`(표 접두사. [database.md](database.md) 3장), `HealthController`, `JobConfig`(AI 호출 스레드풀 `aiJobExecutor`, `app.jobs.*`. 이 밖에 경력 첨부파일 추출 전용 스레드풀 `app.experienced.extract-threads` 와 채용 시스템 뷰 전용 연결 풀 `app.experienced.view.max-pool-size` 가 따로 있다) | 1, 2.9 |
 | `auth` | `SecurityConfig`, `JwtTokenService`, `AuthService`, `TokenStore`, `AuthProvider`, `SecretsGuard` | 2.1 |
 | `user` | `PersonDirectory`, `PermissionService`, `GrantService`, `GrantSource`, `AdminUserController`, `AdminDepartmentController` | 2.4, 8 |
-| `persona` | `Persona`, `PersonaService`, `PersonaController`, `PersonaInitializer`, `PersonaDefaults` | 2.12 |
-| `code` | `CodeGroup`, `CommonCode`, `CodeService`, `CodeController`, `CodeInitializer`, `CodeDefaults` | 16 |
+| `persona` | `Persona`, `PersonaService`, `PersonaController`, `PersonaInitializer`, `PersonaDefaults`, `BadgeColor` | 2.12 |
 | `agentconfig` | `Agent`, `AgentConfigService`, `AgentConfigController`, `RuleTestService`, `Track`, `InterviewType`, `ApplicantType` | 7 |
 | `briefing` | `BriefingNightBatch`, `BriefingNightController`, `NightBatchSource`, `BriefingProperties` | 14 |
-| `questionbank` | `QuestionBankEntry`, `QuestionBankService`, `QuestionBankController` | 2.9 |
+| `questionbank` | `QuestionBankEntry`, `QuestionBankService`, `QuestionBankController`, `QuestionBankField` | 2.9 |
 | `newgrad` | `NewGradController`, `NewGradSeasonController`, `NewGradMyController`, `NewGradGeneration`, `NewGradNightBatch`, `NewGradGrantSource` | 10, 12 |
 | `experienced` | 관리자: `ExperiencedController`, `ExpImporter`, `ExpAttachments`, `ExpInterviewSchedules`, `ExpGeneration` · `ExpGenerationRunner`(고른 질문만 다시 만들기를 다른 스레드에서). 채용 시스템의 뷰(2026-12-09. [experienced-view.md](experienced-view.md)): `ExperiencedSyncService`, `ViewExperiencedSource`, `ExperiencedViewDb`, `ExperiencedFileApiClient`. 면접위원: `ExperiencedMyController`, `ExpEvaluations`. 면접 방: `ExpRoomController`, `ExpRoomService`, `ExpRoomAccess`, `ExpRoomQuestions`. Agent 콜백: `ExpInternalRoomController`, `ExpRoomCallbacks`. 면접 뒤: `ExpReportWork`, `ExpMailWork`. 그 밖: `ExperiencedGrantSource`, `ExperiencedStatusService`, `ExpExtractRecovery`(멈춘 첨부파일 받기 · 추출 되돌리기), `ExperiencedSourceGuard`(prod 에서 견본 연동 막기) | 5, 11, 12, 17 |
 | `mail` | `MailSender`, `LogMailSender`, `KnoxMailSender`, `MailMessage`, `MailProperties` | - |

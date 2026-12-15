@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.interview.auth.CurrentUser;
-import com.interview.code.CommonCode;
 import com.interview.common.web.ListResponse;
 
 import lombok.RequiredArgsConstructor;
@@ -42,8 +41,8 @@ public class PersonaController {
     @PreAuthorize("hasRole('ADMIN')")
     public PersonaDtos.BadgeColors badgeColors() {
         List<PersonaDtos.BadgeColor> items = new ArrayList<PersonaDtos.BadgeColor>();
-        for (CommonCode c : personaService.badgeColors()) {
-            items.add(new PersonaDtos.BadgeColor(c.getCode(), c.getName(), c.getExtra1(), c.getExtra2()));
+        for (BadgeColor c : personaService.badgeColors()) {
+            items.add(new PersonaDtos.BadgeColor(c.getCode(), c.getLabel(), c.getLight(), c.getDark()));
         }
         return new PersonaDtos.BadgeColors(items, personaService.nextTone());
     }

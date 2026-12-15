@@ -32,8 +32,8 @@ CREATE TABLE agent (
 );
 COMMENT ON TABLE agent IS '에이전트(면접 종류)';
 COMMENT ON COLUMN agent.agent_id IS '에이전트 ID. AGT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 AGT2026120400000001. 공용 시퀀스 common_sequence';
-COMMENT ON COLUMN agent.track IS '구분 NEW_GRAD(신입) · EXPERIENCED(경력). 코드 그룹 TRACK(codes.md 2.13)';
-COMMENT ON COLUMN agent.applicant_type IS '유형 코드. 코드 그룹 APPLICANT_TYPE(codes.md 2.3)의 코드만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 코드 그룹에서 확인한다. 구분은 그 코드의 추가 내용 1과 같아야 한다). 처음 값: 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER';
+COMMENT ON COLUMN agent.track IS '구분 NEW_GRAD(신입) · EXPERIENCED(경력)';
+COMMENT ON COLUMN agent.applicant_type IS '유형 코드. 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER';
 COMMENT ON COLUMN agent.interview_kind_code IS '면접 종류 코드. 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 붙인다(2절 3번)';
 COMMENT ON COLUMN agent.interview_kind_name IS '면접 종류 이름(예 인성 면접). 화면은 20자까지 받는다';
 COMMENT ON COLUMN agent.is_ai_enabled IS '면접 AI 사용 여부. Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다';
@@ -123,9 +123,9 @@ COMMENT ON COLUMN question_type.question_type_name IS '질문 유형 이름. 지
 COMMENT ON COLUMN question_type.description IS '설명(어떤 지원자에게 맞는 질문인가)';
 COMMENT ON COLUMN question_type.purpose IS '확인하려는 것(예 개인 역할, 협업). 신입은 이 글로 지원자마다 확인할 점을 쓴다';
 COMMENT ON COLUMN question_type.generation_criteria IS '질문 생성 기준("이렇게 물어라")';
-COMMENT ON COLUMN question_type.target_kind IS '질문 대상 RULE(조건에 해당하는 지원자) · ALL(모든 지원자). 코드 그룹 QUESTION_TARGET';
+COMMENT ON COLUMN question_type.target_kind IS '질문 대상 RULE(조건에 해당하는 지원자) · ALL(모든 지원자)';
 COMMENT ON COLUMN question_type.target_rule IS '대상 조건. 「지원자 정보.항목」을 넣은 글 그대로. ALL 이면 NULL';
-COMMENT ON COLUMN question_type.unsure_action IS '판단이 애매하면 SKIP(질문 만들지 않음) · ASK(질문 만들기). 코드 그룹 RULE_UNSURE';
+COMMENT ON COLUMN question_type.unsure_action IS '판단이 애매하면 SKIP(질문 만들지 않음) · ASK(질문 만들기)';
 COMMENT ON COLUMN question_type.tested_target_rule IS '마지막으로 실제 지원자로 테스트한 대상 조건 글. 지금 글과 다르면 화면이 "테스트 안 함". 테스트한 적이 없거나 ALL 이면 NULL';
 COMMENT ON COLUMN question_type.question_examples IS '질문 예시. 한 줄에 하나';
 COMMENT ON COLUMN question_type.fallback_question IS '대체 질문. AI가 질문을 못 만들 때 넣는다';

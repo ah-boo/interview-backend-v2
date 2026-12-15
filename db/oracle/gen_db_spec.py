@@ -212,7 +212,7 @@ def short_table_doc(t):
 
 # ---------- 영역 ----------
 AREAS = [
-    ('공통 · 시스템', 'common', lambda t: t.startswith('common_code') or t.startswith('permission')),
+    ('공통 · 시스템', 'common', lambda t: t.startswith('permission')),
     ('에이전트 · 질문 설정 · 페르소나', 'agent', lambda t: t in ('agent', 'question_type', 'question_generation_setting', 'question_bank',
                                                        'report_setting', 'report_item', 'follow_up_setting', 'persona')),
     ('신입 채용 시즌 · 지원자 · 일정', 'newgrad-applicant', lambda t: t.startswith('new_grad_recruitment') or t.startswith('new_grad_applicant')

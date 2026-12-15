@@ -68,7 +68,7 @@ class QuestionBankAgentTest extends ApiTestSupport {
         assertThat(id).matches("^QBK[0-9]{16}$");
         assertThat(added.get("agentId").asText()).isEqualTo(seededJob);
         assertThat(added.get("jobCode").asText()).isEqualTo("SW");
-        assertThat(added.get("jobName").asText()).as("분야 이름(코드 그룹 QUESTION_BANK_FIELD)").isEqualTo("SW");
+        assertThat(added.get("jobName").asText()).as("분야 이름(QuestionBankField)").isEqualTo("SW");
         assertThat(added.get("category").asText()).isEqualTo("CS기초");
         assertThat(added.get("text").asText()).isEqualTo("에이전트에 단 질문 하나");
         // 새 표에 없는 값은 오지 않는다
@@ -87,7 +87,7 @@ class QuestionBankAgentTest extends ApiTestSupport {
         assertThat(noCategory.get("category").isNull()).isTrue();
     }
 
-    /** 분야는 코드 그룹 QUESTION_BANK_FIELD 에서 꼭 고르고, 분류는 50자까지. */
+    /** 분야는 QuestionBankField 에서 꼭 고르고, 분류는 50자까지. */
     @Test
     void fieldComesFromCodesAndCategoryIsShort() throws Exception {
         JsonNode fields = apiGet(login("E1002"), BANK + "/fields").expect(200).json.get("items");

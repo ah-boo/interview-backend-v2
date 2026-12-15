@@ -345,9 +345,9 @@ public class ExpRoomCallbacks {
         }
     }
 
-    /** 설계의 CHECK 가 받는 화자 값(코드 그룹 SPEAKER). */
+    /** 설계의 CHECK 가 받는 화자 값(SPEAKER 값). */
     private static final Set<String> SPEAKERS = new HashSet<String>(java.util.Arrays.asList("INTERVIEWER", "CANDIDATE", "UNKNOWN"));
-    /** 설계의 CHECK 가 받는 화자 판정 방법(코드 그룹 SPEAKER_METHOD). 판정하지 못함(NONE)은 비운다. */
+    /** 설계의 CHECK 가 받는 화자 판정 방법(SPEAKER_METHOD 값). 판정하지 못함(NONE)은 비운다. */
     private static final Set<String> SPEAKER_METHODS = new HashSet<String>(
             java.util.Arrays.asList("MANUAL", "QUESTION_MATCH", "RULE", "LLM", "CHANNEL"));
 

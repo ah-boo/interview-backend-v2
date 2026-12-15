@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * 에이전트 관리의 정해 둔 값: 처음 넣는 면접 종류, 새 면접 종류의 설정을 채우는 꼬리 질문 · 리포트 기본값의 글.
- * 유형은 여기에 두지 않고 코드 그룹 `APPLICANT_TYPE` 에서 읽는다({@link Agents#types()}).
+ * 유형은 여기에 두지 않고 enum `ApplicantType` 에서 읽는다({@link Agents#types()}).
  * 기본값은 DB 에 두지 않고 여기에 둔다(`agent-db.md` 2절 11번). 설치할 때 넣는 처음 값도 같은 값이다.
  * 글은 프런트엔드 모의 데이터(src/mocks/data.js 의 agents, followUpDefault, reportDefault)와 같다.
  */

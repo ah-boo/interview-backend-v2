@@ -691,7 +691,7 @@ class NewGradGeneration {
         String job = s(row, "job_category");
         request.setJobTitle(job.isEmpty() ? null : job);
         request.setCandidate(new AgentDtos.CandidatePart(NewGradCandidates.profile(data, row)));
-        // 유형 코드를 그대로 보내고 이름을 함께 싣는다(API 명세 4.1. 관리자가 코드 관리에서 더한 유형도 간다)
+        // 유형 코드를 그대로 보내고 이름을 함께 싣는다(API 명세 4.1)
         String type = NewGradCandidates.typeCode(row);
         request.setApplicantType(type);
         request.setApplicantTypeName(agentConfigService.applicantTypeName(type));

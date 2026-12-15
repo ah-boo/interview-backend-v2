@@ -24,38 +24,6 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (agent_id)
     );
 
-    create table common_code (
-       code varchar2(30 char) not null,
-        group_code varchar2(30 char) not null,
-        created_at timestamp not null,
-        created_by varchar2(30 char) not null,
-        is_deleted varchar2(1 char) not null,
-        updated_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        description varchar2(1000 char),
-        is_enabled varchar2(1 char) not null,
-        extra_value_1 varchar2(1000 char),
-        extra_value_2 varchar2(1000 char),
-        extra_value_3 varchar2(1000 char),
-        code_name varchar2(100 char) not null,
-        sort_order number(10,0) not null,
-        badge_tone varchar2(30 char),
-        primary key (code, group_code)
-    );
-
-    create table common_code_group (
-       group_code varchar2(30 char) not null,
-        created_at timestamp not null,
-        created_by varchar2(30 char) not null,
-        is_deleted varchar2(1 char) not null,
-        updated_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        description varchar2(1000 char),
-        group_name varchar2(100 char) not null,
-        sort_order number(10,0) not null,
-        primary key (group_code)
-    );
-
     create table experienced_applicant (
        applicant_number varchar2(20 char) not null,
         created_at timestamp not null,

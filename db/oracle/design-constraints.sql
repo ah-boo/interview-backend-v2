@@ -11,7 +11,7 @@ ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- CHECK 제약 230개
+-- CHECK 제약 223개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_3 CHECK (sort_order >= 1);
@@ -23,13 +23,6 @@ ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_check_5 C
 ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_check_6 CHECK (end_at IS NULL OR end_at > start_at);
 ALTER TABLE question_bank ADD CONSTRAINT question_bank_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE question_bank ADD CONSTRAINT question_bank_check_2 CHECK (REGEXP_LIKE(question_bank_id, '^QBK[0-9]{16}$'));
-ALTER TABLE common_code_group ADD CONSTRAINT common_code_group_check_1 CHECK (is_deleted IN ('Y', 'N'));
-ALTER TABLE common_code_group ADD CONSTRAINT common_code_group_check_2 CHECK (REGEXP_LIKE(group_code, '^[A-Z][A-Z0-9_]*$'));
-ALTER TABLE common_code_group ADD CONSTRAINT common_code_group_check_3 CHECK (sort_order >= 1);
-ALTER TABLE common_code ADD CONSTRAINT common_code_check_1 CHECK (is_deleted IN ('Y', 'N'));
-ALTER TABLE common_code ADD CONSTRAINT common_code_check_2 CHECK (REGEXP_LIKE(code, '^[A-Z0-9][A-Z0-9_]*$'));
-ALTER TABLE common_code ADD CONSTRAINT common_code_check_3 CHECK (sort_order >= 1);
-ALTER TABLE common_code ADD CONSTRAINT common_code_check_4 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE persona ADD CONSTRAINT persona_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE persona ADD CONSTRAINT persona_check_2 CHECK (REGEXP_LIKE(persona_id, '^PSN[0-9]{16}$'));
 ALTER TABLE persona ADD CONSTRAINT persona_check_3 CHECK (question_length IN ('SHORT', 'MEDIUM', 'LONG'));
@@ -243,10 +236,8 @@ ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_2 C
 ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_3 CHECK (attempt_count >= 0);
 ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_4 CHECK ((delivery_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (delivery_status <> 'RETRY' AND next_attempt_at IS NULL));
 
--- 유니크 인덱스(함수 인덱스 포함) 24개
+-- 유니크 인덱스(함수 인덱스 포함) 22개
 CREATE UNIQUE INDEX question_bank_text_unique ON question_bank (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN question_text END);
-CREATE UNIQUE INDEX common_code_group_name_unique ON common_code_group (CASE WHEN is_deleted = 'N' THEN group_name END);
-CREATE UNIQUE INDEX common_code_name_unique ON common_code (CASE WHEN is_deleted = 'N' THEN group_code END, CASE WHEN is_deleted = 'N' THEN code_name END);
 CREATE UNIQUE INDEX persona_persona_name_unique ON persona (CASE WHEN is_deleted = 'N' THEN persona_name END);
 CREATE UNIQUE INDEX agent_code_unique ON agent (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_code END);
 CREATE UNIQUE INDEX agent_name_unique ON agent (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_name END);
@@ -276,10 +267,9 @@ CREATE INDEX exp_follow_up_adoption_employee_number_index ON experienced_follow_
 CREATE INDEX exp_question_asked_mark_employee_number_index ON experienced_question_asked_mark (employee_number);
 CREATE INDEX exp_mail_delivery_employee_number_index ON experienced_mail_delivery (employee_number);
 
--- 외래 키 78개
+-- 외래 키 77개
 ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_permission_code_foreign_key FOREIGN KEY (permission_code) REFERENCES permission(permission_code);
 ALTER TABLE question_bank ADD CONSTRAINT question_bank_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
-ALTER TABLE common_code ADD CONSTRAINT common_code_group_code_foreign_key FOREIGN KEY (group_code) REFERENCES common_code_group(group_code);
 ALTER TABLE question_generation_setting ADD CONSTRAINT question_generation_setting_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
 ALTER TABLE question_type ADD CONSTRAINT question_type_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES question_generation_setting(agent_id);
 ALTER TABLE follow_up_setting ADD CONSTRAINT follow_up_setting_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);

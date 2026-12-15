@@ -108,7 +108,6 @@ mybatis:
 | `common` | ApiException, 오류·목록 응답, `Times`(시각), `Chunks`, JSON 변환기, 표 접두사(`TablePrefixConfig` · `TablePrefixNamingStrategy`). **여기에 기능 코드를 넣지 않는다** |
 | `auth` `user` | JWT·보안 설정·TokenStore·AuthProvider / 사용자 |
 | `persona` | 면접 페르소나(목록·관리, 기본 다섯 가지 넣기, 면접에 적용되는 페르소나 고르는 규칙) |
-| `code` | 코드 관리(코드 그룹과 코드. 그룹 · 코드 더하기, 이름 · 추가 내용 · 순서 · 사용 고치기). 다른 기능은 `CodeService` 로 코드를 읽는다(지금은 페르소나의 배지 색 `BADGE_COLOR`, 에이전트 관리 · 신입 지원자의 유형 `APPLICANT_TYPE`, 질문 은행의 분야 `QUESTION_BANK_FIELD`) |
 | `briefing` `questionbank` | 신입 질문 · 사전 리포트의 저녁 자동 생성(`BriefingNightBatch`) / 질문 은행 |
 | `internal` | Agent 콜백의 인증(`InternalKeyFilter`, X-Internal-Key). 콜백 컨트롤러는 `experienced.ExpInternalRoomController` |
 | `agent` | Agent 클라이언트(`AgentClient`: HTTP, Fake) |

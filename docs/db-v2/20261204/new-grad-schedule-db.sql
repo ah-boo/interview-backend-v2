@@ -19,7 +19,7 @@ CREATE TABLE new_grad_interviewer_group (
 );
 COMMENT ON TABLE new_grad_interviewer_group IS '평가위원조';
 COMMENT ON COLUMN new_grad_interviewer_group.recruitment_id IS '채용 시즌 → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1)';
-COMMENT ON COLUMN new_grad_interviewer_group.interview_kind_code IS '면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접). 코드 그룹 NEW_GRAD_INTERVIEW_KIND(codes.md 2.5). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN new_grad_interviewer_group.interview_kind_code IS '면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN new_grad_interviewer_group.group_code IS '평가위원조 코드. 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(인성 A1과 직무 A1은 다른 조)';
 COMMENT ON COLUMN new_grad_interviewer_group.interview_at IS '면접일(그날 00:00). 지원자 일정 파일의 면접일자에서 정한다. 면접위원 파일만 들어와 아직 모르면 NULL';
 COMMENT ON COLUMN new_grad_interviewer_group.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
@@ -51,7 +51,7 @@ CREATE TABLE new_grad_applicant_schedule (
 );
 COMMENT ON TABLE new_grad_applicant_schedule IS '지원자 일정';
 COMMENT ON COLUMN new_grad_applicant_schedule.recruitment_id IS '채용 시즌 → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1)';
-COMMENT ON COLUMN new_grad_applicant_schedule.interview_kind_code IS '면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접). 코드 그룹 NEW_GRAD_INTERVIEW_KIND(codes.md 2.5). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN new_grad_applicant_schedule.interview_kind_code IS '면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN new_grad_applicant_schedule.applicant_number IS '접수번호. 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(지원자는 면접 종류마다 한 조)';
 COMMENT ON COLUMN new_grad_applicant_schedule.group_code IS '평가위원조 코드';
 COMMENT ON COLUMN new_grad_applicant_schedule.interview_order IS '조 안의 순번(1부터). 파일의 "평가조"로 본다 (확인 필요)';
@@ -82,7 +82,7 @@ CREATE TABLE new_grad_interviewer_schedule (
 );
 COMMENT ON TABLE new_grad_interviewer_schedule IS '면접위원 일정';
 COMMENT ON COLUMN new_grad_interviewer_schedule.recruitment_id IS '채용 시즌 → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1)';
-COMMENT ON COLUMN new_grad_interviewer_schedule.interview_kind_code IS '면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접). 코드 그룹 NEW_GRAD_INTERVIEW_KIND(codes.md 2.5). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN new_grad_interviewer_schedule.interview_kind_code IS '면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN new_grad_interviewer_schedule.group_code IS '평가위원조 코드';
 COMMENT ON COLUMN new_grad_interviewer_schedule.employee_number IS '사번 → 사내 유저 표(외래 키 없음)';
 COMMENT ON COLUMN new_grad_interviewer_schedule.knox_id IS '녹스아이디';

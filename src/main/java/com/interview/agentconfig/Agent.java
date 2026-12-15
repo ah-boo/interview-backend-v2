@@ -25,7 +25,7 @@ import lombok.Setter;
  * 구분 → 유형 → 면접 종류 여러 개. 질문 준비 · 꼬리 질문 추천 · 리포트 작성 설정을 한 줄씩 가진다(같은 `agent_id`).
  *
  * <p>- ID 는 글자다: AGT + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리({@link DatedIdGenerator}).
- * <br>- 유형은 표가 아니라 코드다(코드 그룹 `APPLICANT_TYPE`). 유형이 구분을 정하므로 `track` 은 겹친 값이고 목록을 나누는 데 쓴다.
+ * <br>- 유형은 표가 아니라 코드다(enum `ApplicantType`). 유형이 구분을 정하므로 `track` 은 겹친 값이고 목록을 나누는 데 쓴다.
  * <br>- 같은 유형의 지우지 않은 면접 종류끼리 코드와 이름이 겹치지 않는다. 설계는 함수 유니크 인덱스로 막는데 JPA 와 H2 로는 적을 수 없어
  * 서버 검사({@link AgentConfigService})만 있다.
  */

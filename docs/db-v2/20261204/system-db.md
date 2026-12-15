@@ -2,6 +2,8 @@
 
 > 작성: 2026-12-05 · 브랜치 `db-review-20261204` · 개발 세션 요청(옛 `IV_` 표 걷어내기)의 4번 "공용 표의 자리"를 사용자와 정한 것.
 >
+> **2026-12-15 없앰**: 코드 관리 메뉴와 코드 그룹 · 코드 표(`common_code_group` · `common_code`)를 없앴다(API 명세 16장). 이 문서는 그 전의 설계 기록이다. 코드 값은 그대로 쓰고, 지원자 유형 · 배지 색 · 질문 은행 분야는 백엔드 enum(`ApplicantType` · `BadgeColor` · `QuestionBankField`), 화면 이름 · 색은 frontend `lib/labels.js` 가 정본이다.
+>
 > 기준: 2026-12-05 사용자 결정(0절), `../20261201/db-design.md` 3.1 · 3.2, 목업 시스템 관리 > 사용자(`frontend/src/features/admin/UsersTab.vue`) · 질문 은행(`QuestionBankTab.vue`) · 코드 관리. 코드 그룹 · 코드는 `../20261201/db-design.md` 3.59 · 3.60.
 >
 > 표별 칸(3절)과 생성 스크립트(`system-db.sql`)는 `tools/db/build-system-20261204.js` 가 한 곳에서 만든다.

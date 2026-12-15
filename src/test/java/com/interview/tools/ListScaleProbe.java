@@ -115,7 +115,6 @@ class ListScaleProbe extends ApiTestSupport {
                 screens.put("내 신입 조 물었음", new String[] { interviewer, group + "/asked" });
             }
         }
-        screens.put("코드 전체", new String[] { admin, "/api/v1/codes" });
         screens.put("에이전트 목록", new String[] { admin, "/api/v1/agents" });
         screens.put("에이전트 대상 조건 견본", new String[] { admin, "/api/v1/agents/" + agentId + "/applicant-sources" });
         screens.put("페르소나", new String[] { admin, "/api/v1/personas" });

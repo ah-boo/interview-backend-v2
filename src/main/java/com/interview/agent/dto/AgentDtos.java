@@ -51,10 +51,10 @@ public final class AgentDtos {
         /** 만들 질문 수. 요약만 만들 때는 없다(보내지 않는다). */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private QuestionCount questionCount;
-        /** 지원자의 유형 코드(선택. 코드 그룹 APPLICANT_TYPE 의 코드 그대로. 예 OPEN · CAREER_PHD). 모르면 보내지 않는다. */
+        /** 지원자의 유형 코드(선택. ApplicantType 의 이름 그대로. 예 OPEN · CAREER_PHD). 모르면 보내지 않는다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String applicantType;
-        /** 그 유형의 이름(선택. 코드 관리의 코드 이름. 예 공채 · 기업경력+박사). Agent 가 요약 · 질문의 참고 정보로 쓴다. 모르면 보내지 않는다. */
+        /** 그 유형의 이름(선택. ApplicantType 의 이름. 예 공채 · 기업경력+박사). Agent 가 요약 · 질문의 참고 정보로 쓴다. 모르면 보내지 않는다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String applicantTypeName;
         /** 이 면접에 적용할 페르소나(선택). 없으면 보내지 않는다. */

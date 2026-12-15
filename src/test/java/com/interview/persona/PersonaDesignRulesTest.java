@@ -12,31 +12,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.code.CommonCode;
-import com.interview.code.CommonCodeRepository;
 import com.interview.support.ApiTestSupport;
 
 /**
  * 새 DB 구상의 `persona` 표(`docs/db-v2/20261204/persona-db.md`)가 정한 것: 글자 ID, 지움 표시, 등록 · 수정 칸, 칸 길이, 배지 색 규칙.
  * - ID 는 PSN + 날짜 8자리 + 번호 8자리다. 지우면 줄이 남고 삭제 유무만 Y 가 된다. 지운 이름은 다시 쓸 수 있다.
  * - 등록 · 수정 네 칸은 비지 않는다. 서버가 넣은 견본의 등록아이디는 SYSTEM 이다.
- * - 배지 색 칸은 코드 값과 같은 30자다. 가장 긴 코드 값을 고른 페르소나도 저장된다.
- * - 새로 고른 색은 사용 중이어야 한다. 지금 색과 같으면 그 색의 사용이 꺼졌어도 저장된다.
+ * - 배지 색은 enum BadgeColor 의 색만 고를 수 있다(2026-12-15).
  * - 글 칸은 화면 길이(이름 20 · 설명 120)와 DB 길이(1000)를 넘지 못한다. 질문 길이는 세 값만 저장된다.
- * 테스트가 만든 페르소나와 배지 색 코드(코드 값이 PSN_TEST 로 시작)는 끝나면 지운다.
+ * 테스트가 만든 페르소나는 끝나면 지운다.
  */
 class PersonaDesignRulesTest extends ApiTestSupport {
 
     private static final String PERSONAS = "/api/v1/admin/personas";
-    private static final String COLORS = "/api/v1/admin/code-groups/BADGE_COLOR/codes";
-    /** 30자: 코드 값이 가질 수 있는 가장 긴 길이. */
-    private static final String LONGEST = "PSN_TEST_COLOR_OF_THIRTY_CHARS";
-
     @Autowired
     private PersonaRepository personaRepository;
-
-    @Autowired
-    private CommonCodeRepository codeRepository;
 
     private String admin;
     private final Set<String> before = new HashSet<String>();
@@ -57,50 +47,18 @@ class PersonaDesignRulesTest extends ApiTestSupport {
                 personaRepository.delete(p);
             }
         }
-        for (CommonCode c : codeRepository.findAll()) {
-            if (c.getCode().startsWith("PSN_TEST")) {
-                codeRepository.delete(c);
-            }
-        }
     }
 
     @Test
-    void longestColorCodeFitsThePersonaColumn() throws Exception {
-        assertThat(LONGEST).hasSize(30);
-        // 31자 코드 값은 받지 않는다.
-        assertCode(api(HttpMethod.POST, admin, COLORS, color(LONGEST + "X", "설계검증 서른한 자")), 400, "CODE_INVALID");
-        api(HttpMethod.POST, admin, COLORS, color(LONGEST, "설계검증 서른 자")).expect(200);
-
-        JsonNode created = api(HttpMethod.POST, admin, PERSONAS, PersonaApiTest.body("설계검증 긴 색", LONGEST)).expect(200).json;
-        assertThat(created.get("tone").asText()).isEqualTo(LONGEST);
-        assertThat(personaRepository.findById(created.get("id").asText()).get().getTone()).isEqualTo(LONGEST);
-    }
-
-    @Test
-    void disabledColorStaysOnThePersonaButCannotBeNewlyChosen() throws Exception {
-        String code = "PSN_TEST_OFF";
-        api(HttpMethod.POST, admin, COLORS, color(code, "설계검증 끌 색")).expect(200);
-        String mine = api(HttpMethod.POST, admin, PERSONAS, PersonaApiTest.body("설계검증 끈 색", code)).expect(200).json.get("id").asText();
-        String other = api(HttpMethod.POST, admin, PERSONAS, PersonaApiTest.body("설계검증 다른 것", "NAVY")).expect(200).json.get("id").asText();
-        api(HttpMethod.PATCH, admin, COLORS + "/" + code, "{\"enabled\":false}").expect(200);
-
-        // 지금 색 그대로면 꺼져 있어도 다른 칸을 고쳐 저장할 수 있다.
-        JsonNode kept = api(HttpMethod.PATCH, admin, PERSONAS + "/" + mine,
-                "{\"name\":\"설계검증 끈 색\",\"tone\":\"" + code + "\",\"description\":\"고친 설명\",\"interviewStyle\":\"고친 스타일\"}").expect(200).json;
-        assertThat(kept.get("tone").asText()).isEqualTo(code);
-        assertThat(kept.get("description").asText()).isEqualTo("고친 설명");
-        // 사용만 바꾸는 것도 된다.
-        api(HttpMethod.PATCH, admin, PERSONAS + "/" + mine, "{\"enabled\":false}").expect(200);
-
-        // 다른 페르소나가 새로 고르지는 못한다. 없는 코드도 마찬가지다.
-        assertCode(api(HttpMethod.PATCH, admin, PERSONAS + "/" + other, PersonaApiTest.body("설계검증 다른 것", code)), 400, "BADGE_COLOR_INVALID");
-        assertCode(api(HttpMethod.PATCH, admin, PERSONAS + "/" + other, PersonaApiTest.body("설계검증 다른 것", "PSN_TEST_NONE")), 400,
-                "BADGE_COLOR_INVALID");
-        assertThat(personaRepository.findById(other).get().getTone()).isEqualTo("NAVY");
-
-        // 다른 색으로 바꾼 뒤에는 끈 색으로 돌아가지 못한다.
-        api(HttpMethod.PATCH, admin, PERSONAS + "/" + mine, PersonaApiTest.body("설계검증 끈 색", "GREEN")).expect(200);
-        assertCode(api(HttpMethod.PATCH, admin, PERSONAS + "/" + mine, PersonaApiTest.body("설계검증 끈 색", code)), 400, "BADGE_COLOR_INVALID");
+    void onlyFixedBadgeColorsCanBeChosen() throws Exception {
+        assertCode(api(HttpMethod.POST, admin, PERSONAS, PersonaApiTest.body("설계검증 없는 색", "PSN_TEST_NONE")), 400, "BADGE_COLOR_INVALID");
+        JsonNode colors = apiGet(admin, PERSONAS + "/badge-colors").expect(200).json;
+        assertThat(colors.get("items")).hasSize(10);
+        assertThat(colors.get("items").get(0).get("code").asText()).isEqualTo("NAVY");
+        assertThat(colors.get("items").get(0).get("light").asText()).isEqualTo("20 40 160");
+        String last = "SLATE";
+        JsonNode created = api(HttpMethod.POST, admin, PERSONAS, PersonaApiTest.body("설계검증 고정 색", last)).expect(200).json;
+        assertThat(created.get("tone").asText()).isEqualTo(last);
     }
 
     @Test
@@ -198,10 +156,6 @@ class PersonaDesignRulesTest extends ApiTestSupport {
         assertThat(again).isNotEqualTo(id);
         assertCode(api(HttpMethod.POST, admin, PERSONAS, PersonaApiTest.body(name, "GREEN")), 409, "PERSONA_NAME_TAKEN");
         assertThat(personaRepository.findById(id).get().isDeleted()).isTrue();
-    }
-
-    private static String color(String code, String name) {
-        return "{\"code\":\"" + code + "\",\"name\":\"" + name + "\",\"extras\":[\"219 39 119\",\"244 114 182\",\"\"]}";
     }
 
     private static String save(String name, String description, String style, String guide, String guard, String length) {

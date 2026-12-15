@@ -66,39 +66,13 @@ class AgentConfigApiTest extends ApiTestSupport {
         createdKinds.clear();
     }
 
-    /** 유형은 표의 CHECK 가 아니라 코드 그룹 APPLICANT_TYPE 으로 관리한다: 코드를 더하면 그 구분의 면접 종류를 만들 수 있다. */
+    /** 유형은 표의 CHECK 가 아니라 enum ApplicantType 으로 관리한다(2026-12-15): 목록에 없거나 구분이 다르면 만들 수 없다. */
     @Test
-    void applicantTypesComeFromTheCodeGroup() throws Exception {
-        String codes = "/api/v1/code-groups/APPLICANT_TYPE/codes";
-        JsonNode seeded = apiGet(admin, codes).expect(200).json.get("items");
-        assertThat(seeded.get(0).get("code").asText()).isEqualTo("OPEN");
-        assertThat(seeded.get(0).get("extras").get(0).asText()).isEqualTo("NEW_GRAD");
-        assertThat(seeded.get(6).get("code").asText()).isEqualTo("CAREER_MASTER");
-        assertThat(seeded.get(6).get("extras").get(0).asText()).isEqualTo("EXPERIENCED");
-        // 구분(추가 내용 1)이 없는 유형은 더할 수 없다.
-        assertCode(api(HttpMethod.POST, admin, "/api/v1/admin/code-groups/APPLICANT_TYPE/codes", "{\"code\":\"AGENT_TEST_BAD\",\"name\":\"에이전트검증 구분없음\"}"), 400, "CODE_EXTRA_INVALID");
-        if (!hasCode(apiGet(admin, codes).expect(200).json.get("items"), "AGENT_TEST_TYPE")) {
-            api(HttpMethod.POST, admin, "/api/v1/admin/code-groups/APPLICANT_TYPE/codes", "{\"code\":\"AGENT_TEST_TYPE\",\"name\":\"에이전트검증 유형\",\"extras\":[\"EXPERIENCED\"]}").expect(200);
-        }
-        // 구분이 코드의 추가 내용 1 과 다르면 400, 같으면 만들어진다.
-        assertCode(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"NEW_GRAD\",\"applicantType\":\"AGENT_TEST_TYPE\",\"name\":\"코드유형 면접\"}"), 400,
+    void applicantTypesComeFromTheFixedList() throws Exception {
+        assertCode(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"AGENT_TEST_TYPE\",\"name\":\"없는유형 면접\",\"code\":\"NO_TYPE\"}"),
+                400, "VALIDATION");
+        assertCode(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"NEW_GRAD\",\"applicantType\":\"CAREER\",\"name\":\"다른구분 면접\"}"), 400,
                 "VALIDATION");
-        JsonNode added = api(HttpMethod.POST, admin, AGENTS,
-                "{\"track\":\"EXPERIENCED\",\"applicantType\":\"AGENT_TEST_TYPE\",\"name\":\"코드유형 면접\",\"code\":\"CODE_TYPE\"}").expect(200).json;
-        assertThat(added.get("applicantType").asText()).isEqualTo("AGENT_TEST_TYPE");
-        // 그 유형의 하나뿐인 면접 종류는 화면에서 지울 수 없어 표에서 지움 표시한다.
-        Agent agent = agentRepository.findById(added.get("id").asText()).get();
-        agent.remove("SYSTEM", agent.getUpdatedAt());
-        agentRepository.save(agent);
-    }
-
-    private static boolean hasCode(JsonNode items, String code) {
-        for (JsonNode item : items) {
-            if (code.equals(item.get("code").asText())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     @Test

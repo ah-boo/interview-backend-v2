@@ -42,7 +42,7 @@ public class QuestionBankEntry extends AuditedRow {
     @Column(name = "agent_id", nullable = false, length = 20)
     private String agentId;
 
-    /** 분야(예 SW · AI · HW). 코드 그룹 QUESTION_BANK_FIELD */
+    /** 분야(예 SW · AI · HW). QuestionBankField */
     @Column(name = "job_field", nullable = false, length = 30)
     private String jobField;
 

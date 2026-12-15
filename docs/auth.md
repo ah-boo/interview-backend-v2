@@ -63,7 +63,7 @@
 ## 5. 권한
 
 - **ADMIN 전용**: API 명세 표에 (ADMIN) 이 붙은 엔드포인트. 컨트롤러 메서드의 `@PreAuthorize("hasRole('ADMIN')")`.
-  관리자 > 신입(`/new-grad/**`), 관리자 > 경력(`/experienced/**`), 에이전트 관리, 코드 관리, 사용자 · 부서 권한(`/admin/users`, `/admin/departments`), 질문 은행 등록 · 삭제,
+  관리자 > 신입(`/new-grad/**`), 관리자 > 경력(`/experienced/**`), 에이전트 관리, 사용자 · 부서 권한(`/admin/users`, `/admin/departments`), 질문 은행 등록 · 삭제,
   페르소나 관리(`POST /admin/personas`, `PATCH /admin/personas/{id}`, `DELETE /admin/personas/{id}`).
 - **경력 면접 방**(API 명세 17장): 그 면접(경력 면접 일정 한 줄, 면접 키 `EIV…`)의 면접위원(일정의 면접위원 사번)만. 관리자도 면접위원이 아니면 `403 FORBIDDEN`. `experienced.ExpRoomAccess.require(interviewKey, user)`.
   방 생성 · 조회 · 시작 · 종료 · 입장권, 전사 · 꼬리질문 추천 조회, 채택, 질문 목록, 물었음 표시, 내 메모. 방은 그것이 속한 면접으로 본다(`ExpRoomAccess.interviewOfRoom`).

@@ -103,7 +103,7 @@ public class AgentConfigService {
     public AgentConfigDtos.AgentDto create(JsonNode body, CurrentUser user) {
         Track track = track(txt(body, "track"));
         String typeCode = txt(body, "applicantType");
-        // 유형은 코드 그룹 APPLICANT_TYPE 에 있어야 하고 그 구분(추가 내용 1)의 것이어야 한다(표에 CHECK 가 없다).
+        // 유형은 ApplicantType 이어야 하고 그 구분의 것이어야 한다(표에 CHECK 가 없다).
         if (!agents.types().is(track, typeCode)) {
             throw invalid("구분과 유형을 확인해 주세요.");
         }
@@ -400,7 +400,7 @@ public class AgentConfigService {
     }
 
     /**
-     * 표가 비어 있으면(지움 표시한 줄도 없으면) 코드 그룹 APPLICANT_TYPE 의 유형마다 인성 면접 · 직무 면접(처음 값이면 열넷)과 그 설정을 넣는다. 넣었으면 true.
+     * 표가 비어 있으면(지움 표시한 줄도 없으면) ApplicantType 의 유형마다 인성 면접 · 직무 면접(처음 값이면 열넷)과 그 설정을 넣는다. 넣었으면 true.
      * 서버가 넣은 줄의 등록아이디는 SYSTEM 이다. 질문 유형은 넣지 않는다(빈 채로 시작한다).
      */
     @Transactional
@@ -418,7 +418,7 @@ public class AgentConfigService {
         }
         return true;
     }
-    /** 유형 코드의 이름(코드 그룹 APPLICANT_TYPE 의 코드 이름). 코드 그룹에 없는 코드면 코드 그대로, 비어 있으면 null. Agent 요청의 applicantTypeName 에 쓴다. */
+    /** 유형 코드의 이름(ApplicantType 의 이름). 모르는 코드면 코드 그대로, 비어 있으면 null. Agent 요청의 applicantTypeName 에 쓴다. */
     @Transactional(readOnly = true)
     public String applicantTypeName(String typeCode) {
         if (typeCode == null || typeCode.trim().isEmpty()) {

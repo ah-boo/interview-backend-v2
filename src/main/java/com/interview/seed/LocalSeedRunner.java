@@ -79,7 +79,7 @@ public class LocalSeedRunner implements ApplicationRunner {
         }
     }
 
-    /** 질문 은행 견본. 분야는 코드 그룹 QUESTION_BANK_FIELD 의 처음 값(SW · AI · HW). 넣을 에이전트가 없으면 넣지 않는다. */
+    /** 질문 은행 견본. 분야는 QuestionBankField(SW · AI · HW). 넣을 에이전트가 없으면 넣지 않는다. */
     private boolean seedQuestionBank() {
         String job = agentOf("CAREER", "JOB");
         String personality = agentOf("CAREER", "PERSONALITY");

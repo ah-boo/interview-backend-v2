@@ -66,7 +66,7 @@ public class PermissionAssignment extends AuditedRow {
     @Column(name = "department_code", length = 30)
     private String departmentCode;
 
-    /** 받은 곳 MANUAL · NEW_GRAD_SCHEDULE · EXPERIENCED_SCHEDULE. 코드 그룹 GRANT_SOURCE */
+    /** 받은 곳 MANUAL · NEW_GRAD_SCHEDULE · EXPERIENCED_SCHEDULE */
     @Column(name = "grant_source", nullable = false, length = 30)
     private String grantSource;
 

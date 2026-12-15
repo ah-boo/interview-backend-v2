@@ -104,12 +104,6 @@ public class AgentConfigController {
         return prepService.importable(id);
     }
 
-    @PostMapping("/{id}/question-types/import")
-    public AgentConfigDtos.ImportDto importQuestionTypes(@PathVariable String id, @RequestBody(required = false) JsonNode body,
-            @AuthenticationPrincipal CurrentUser user) {
-        return prepService.importTypes(id, body, user);
-    }
-
     @PutMapping("/{id}/question-types/{questionTypeId}")
     public AgentConfigDtos.QuestionTypeDto saveQuestionType(@PathVariable String id, @PathVariable String questionTypeId,
             @RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {

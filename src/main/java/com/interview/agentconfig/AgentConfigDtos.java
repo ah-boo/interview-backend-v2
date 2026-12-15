@@ -92,17 +92,6 @@ public final class AgentConfigDtos {
         }
     }
 
-    /** 다른 면접 종류에서 가져온 뒤의 질문 준비 탭과 가져온 수(POST question-types/import). */
-    @Getter
-    public static class ImportDto extends PrepDto {
-        private final int added;
-
-        public ImportDto(PrepDto prep, int added) {
-            super(prep.getBan(), prep.getBanAt(), prep.getBanBy(), prep.getItems(), prep.getSetting(), prep.getLimits());
-            this.added = added;
-        }
-    }
-
     /** 가져올 수 있는 질문 유형의 묶음(같은 구분의 다른 면접 종류 하나). */
     @Getter
     @AllArgsConstructor
@@ -110,17 +99,8 @@ public final class AgentConfigDtos {
         private final String agentId;
         /** "유형 이름 · 면접 종류 이름". */
         private final String label;
-        private final List<ImportItem> items;
-    }
-
-    @Getter
-    @AllArgsConstructor
-    public static class ImportItem {
-        private final String id;
-        private final String name;
-        private final String description;
-        private final String target;
-        private final String rule;
+        /** 그 면접 종류의 질문 유형(고칠 칸 모두. 2026-12-15). */
+        private final List<QuestionTypeDto> items;
     }
 
     /** GET question-types/importable 의 응답. */

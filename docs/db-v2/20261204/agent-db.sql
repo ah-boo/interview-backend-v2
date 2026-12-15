@@ -33,7 +33,7 @@ COMMENT ON COLUMN agent.track IS '구분 NEW_GRAD(신입) · EXPERIENCED(경력)
 COMMENT ON COLUMN agent.applicant_type IS '유형 코드. 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER';
 COMMENT ON COLUMN agent.interview_kind_code IS '면접 종류 코드. 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 붙인다(2절 3번)';
 COMMENT ON COLUMN agent.interview_kind_name IS '면접 종류 이름(예 인성 면접). 화면은 20자까지 받는다';
-COMMENT ON COLUMN agent.is_ai_enabled IS '면접 AI 사용 여부. Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다';
+COMMENT ON COLUMN agent.is_ai_enabled IS '면접 AI 사용 여부. Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다. 신입은 면접 방이 없어 늘 N(서버가 막는다. 2026-12-15)';
 COMMENT ON COLUMN agent.is_enabled IS '사용 여부. N 이면 새 질문을 만들지 않는다(이미 만든 질문은 계속 보인다). 새로 더하면 N';
 COMMENT ON COLUMN agent.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON COLUMN agent.created_by IS '등록아이디. 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM';

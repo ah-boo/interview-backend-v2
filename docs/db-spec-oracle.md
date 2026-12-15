@@ -675,7 +675,7 @@ erDiagram
 | 7 | `applicant_type` | 유형 코드 | VARCHAR2(30 CHAR) | N |  | 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER |
 | 8 | `interview_kind_code` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N |  | 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 붙인다(2절 3번) |
 | 9 | `is_enabled` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 새 질문을 만들지 않는다(이미 만든 질문은 계속 보인다). 새로 더하면 N |
-| 10 | `is_ai_enabled` | 면접 AI 사용 여부 | VARCHAR2(1 CHAR) | N |  | Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다 |
+| 10 | `is_ai_enabled` | 면접 AI 사용 여부 | VARCHAR2(1 CHAR) | N |  | Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다. 신입은 면접 방이 없어 늘 N(서버가 막는다. 2026-12-15) |
 | 11 | `interview_kind_name` | 면접 종류 이름(예 인성 면접) | VARCHAR2(100 CHAR) | N |  | 화면은 20자까지 받는다 |
 | 12 | `track` | 구분 NEW_GRAD(신입) · EXPERIENCED(경력) | VARCHAR2(20 CHAR) | N |  |  |
 

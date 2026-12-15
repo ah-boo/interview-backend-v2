@@ -148,6 +148,8 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(added.get("enabled").asBoolean()).isFalse();
         assertThat(added.get("liveEnabled").asBoolean()).isFalse();
         assertThat(added.get("questionTypes")).isEmpty();
+        assertCode(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"NEW_GRAD\",\"applicantType\":\"INTERN\",\"name\":\"AI검증 면접\",\"liveEnabled\":true}"), 400,
+                "VALIDATION");
         assertThat(added.get("last").asBoolean()).isFalse();
         // 에이전트 줄은 만든 관리자의 사번, 기본값으로 채운 설정 줄은 SYSTEM.
         assertThat(agentRepository.findById(id).get().getCreatedBy()).isEqualTo("E1001");
@@ -300,9 +302,11 @@ class AgentConfigApiTest extends ApiTestSupport {
         JsonNode on = api(HttpMethod.PATCH, admin, url, "{\"enabled\":true}").expect(200).json;
         assertThat(on.get("enabled").asBoolean()).isTrue();
         assertThat(on.has("everUsed")).isFalse();
-        JsonNode off = api(HttpMethod.PATCH, admin, url, "{\"enabled\":false,\"liveEnabled\":true}").expect(200).json;
+        // 신입은 면접 AI 를 켜지 못한다(2026-12-15. 면접 방이 없다). 끄는 것은 된다.
+        assertCode(api(HttpMethod.PATCH, admin, url, "{\"enabled\":false,\"liveEnabled\":true}"), 400, "VALIDATION");
+        JsonNode off = api(HttpMethod.PATCH, admin, url, "{\"enabled\":false,\"liveEnabled\":false}").expect(200).json;
         assertThat(off.get("enabled").asBoolean()).isFalse();
-        assertThat(off.get("liveEnabled").asBoolean()).isTrue();
+        assertThat(off.get("liveEnabled").asBoolean()).isFalse();
         assertThat(off.get("name").asText()).isEqualTo("이름바꿈 면접");
 
         // 경력: 코드를 바꿀 수 있다(쓰인 곳이 없을 때). 형식과 중복을 본다.
@@ -562,7 +566,7 @@ class AgentConfigApiTest extends ApiTestSupport {
     }
 
     @Test
-    void questionTypesAreImportedFromOtherKindsOfTheSameTrack() throws Exception {
+    void importableQuestionTypesComeFromOtherKindsOfTheSameTrack() throws Exception {
         String from = newKind("EXPERIENCED", "CAREER", "가져오기원본 면접", "T_IMP_SRC", false);
         String to = newKind("EXPERIENCED", "CAREER_PHD", "가져오기대상 면접", "T_IMP_DST", false);
         String newGrad = newKind("NEW_GRAD", "OPEN", "가져오기신입 면접", null, null);
@@ -592,33 +596,11 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(group.get("items").get(0).get("rule").asText()).isEqualTo(RULE);
         assertThat(group.get("items").get(1).get("target").asText()).isEqualTo("ALL");
 
-        // 검사
-        assertCode(api(HttpMethod.POST, admin, url + "/import", "{\"items\":[]}"), 400, "VALIDATION");
-        assertCode(api(HttpMethod.POST, admin, url + "/import", "{\"items\":[{\"agentId\":\"" + from + "\",\"id\":\"" + NO_TYPE + "\"}]}"), 404,
-                "QUESTION_TYPE_NOT_FOUND");
-        // 다른 구분의 것, 면접 종류와 맞지 않는 것은 가져올 수 없다.
-        assertCode(api(HttpMethod.POST, admin, url + "/import", "{\"items\":[{\"agentId\":\"" + newGrad + "\",\"id\":\"" + ng + "\"}]}"), 404,
-                "QUESTION_TYPE_NOT_FOUND");
-        assertCode(api(HttpMethod.POST, admin, url + "/import", "{\"items\":[{\"agentId\":\"" + to + "\",\"id\":\"" + a + "\"}]}"), 404,
-                "QUESTION_TYPE_NOT_FOUND");
-
-        // 가져오기: 새 ID 로 맨 아래에. 같은 이름이면 " (가져옴)", 또 있으면 " (가져옴 2)". 테스트한 글은 비운다.
-        String picks = "{\"items\":[{\"agentId\":\"" + from + "\",\"id\":\"" + a + "\"},{\"agentId\":\"" + from + "\",\"id\":\"" + b + "\"}]}";
-        JsonNode imported = api(HttpMethod.POST, admin, url + "/import", picks).expect(200).json;
-        assertThat(imported.get("added").asInt()).isEqualTo(2);
-        assertThat(imported.has("setting")).isTrue();
-        JsonNode items = imported.get("items");
-        assertThat(items).hasSize(3);
-        assertThat(items.get(1).get("name").asText()).isEqualTo("잦은 이동 (가져옴)");
-        assertThat(items.get(1).get("id").asText()).isNotEqualTo(a);
-        assertThat(items.get(1).get("unsure").asText()).isEqualTo("ASK");
-        assertThat(items.get(1).get("rule").asText()).isEqualTo(RULE);
-        assertThat(items.get(1).get("updatedBy").asText()).isEqualTo(ADMIN_NAME);
-        assertThat(items.get(2).get("name").asText()).isEqualTo("공통 질문");
-        JsonNode again = api(HttpMethod.POST, admin, url + "/import", picks).expect(200).json.get("items");
-        assertThat(again).hasSize(5);
-        assertThat(again.get(3).get("name").asText()).isEqualTo("잦은 이동 (가져옴 2)");
-        assertThat(again.get(4).get("name").asText()).isEqualTo("공통 질문 (가져옴)");
+        // 고칠 칸을 모두 내려 준다(2026-12-15. 화면이 "새로 추가"로 붙였다가 저장할 때 POST question-types 로 만든다. POST import 는 없앴다).
+        assertThat(group.get("items").get(0).get("unsure").asText()).isEqualTo("ASK");
+        assertThat(group.get("items").get(0).get("criteria").asText()).isNotEmpty();
+        assertThat(group.get("items").get(0).has("examples")).isTrue();
+        assertThat(group.get("items").get(0).has("onlyFill")).isTrue();
         // 원본은 그대로다.
         assertThat(apiGet(admin, AGENTS + "/" + from + "/question-types").expect(200).json.get("items")).hasSize(2);
     }
@@ -935,7 +917,6 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertCode(api(HttpMethod.POST, interviewer, AGENTS + "/" + id + "/question-types/order", "{\"ids\":[]}"), 403, "FORBIDDEN");
         assertCode(apiGet(interviewer, AGENTS + "/" + id + "/applicant-sources"), 403, "FORBIDDEN");
         assertCode(apiGet(interviewer, AGENTS + "/" + id + "/question-types/importable"), 403, "FORBIDDEN");
-        assertCode(api(HttpMethod.POST, interviewer, AGENTS + "/" + id + "/question-types/import", "{\"items\":[]}"), 403, "FORBIDDEN");
         assertCode(apiGet(interviewer, AGENTS + "/" + id + "/follow-up"), 403, "FORBIDDEN");
         assertCode(apiGet(interviewer, AGENTS + "/" + id + "/follow-up/default"), 403, "FORBIDDEN");
         assertCode(api(HttpMethod.PUT, interviewer, AGENTS + "/" + id + "/follow-up", "{\"prompt\":\"x\"}"), 403, "FORBIDDEN");

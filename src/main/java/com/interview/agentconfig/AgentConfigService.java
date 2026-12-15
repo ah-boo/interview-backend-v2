@@ -34,6 +34,8 @@ import lombok.RequiredArgsConstructor;
 public class AgentConfigService {
 
     private static final Pattern CODE = Pattern.compile("^[A-Z0-9_-]{1,30}$");
+    /** 신입은 면접 방이 없어 면접 AI 를 켜지 못한다(2026-12-15). */
+    private static final String NEW_GRAD_NO_LIVE = "신입 면접 종류는 면접 AI를 쓰지 않습니다.";
     private static final String PART_QUESTION = "QUESTION";
     private static final String PART_FOLLOW_UP = "FOLLOW_UP";
     private static final String PART_REPORT = "REPORT";
@@ -119,11 +121,15 @@ public class AgentConfigService {
         }
 
         Boolean liveEnabled = Inputs.bool(body, "liveEnabled");
+        if (!experienced && Boolean.TRUE.equals(liveEnabled)) {
+            throw invalid(NEW_GRAD_NO_LIVE);
+        }
         Agent agent = new Agent();
         agent.setTrack(track);
         agent.setApplicantType(typeCode);
         agent.setName(txt(body, "name"));
-        agent.setLiveEnabled(Boolean.valueOf(liveEnabled != null ? liveEnabled.booleanValue() : from != null && from.isLiveEnabled()));
+        // 신입은 면접 방이 없어 면접 AI 를 쓰지 않는다(2026-12-15)
+        agent.setLiveEnabled(Boolean.valueOf(experienced && (liveEnabled != null ? liveEnabled.booleanValue() : from != null && from.isLiveEnabled())));
         agent.setEnabled(Boolean.FALSE);
         // 신입은 일정 파일에 면접 종류 칸이 없어 코드를 시스템이 붙인다(ID 를 받은 뒤에). 경력은 관리자가 적은 코드를 쓴다.
         agent.setCode(experienced ? code(body) : NEW_GRAD_CODE_PREFIX);
@@ -177,6 +183,9 @@ public class AgentConfigService {
         }
         Boolean liveEnabled = Inputs.bool(body, "liveEnabled");
         if (liveEnabled != null) {
+            if (liveEnabled && agent.getTrack() != Track.EXPERIENCED) {
+                throw invalid(NEW_GRAD_NO_LIVE);
+            }
             agent.setLiveEnabled(liveEnabled);
         }
         Boolean enabled = Inputs.bool(body, "enabled");

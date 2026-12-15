@@ -106,6 +106,16 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(one.get("mainCareer").get("employed").asBoolean()).isTrue();
         assertThat(one.get("counts").get("work").asInt()).isGreaterThan(0);
         assertThat(one.get("counts").get("attachment").asInt()).isEqualTo(2);
+        // 지원자 상태(2026-12-15. 신입과 같은 구성): 사전 리포트 · 면접 일정, 면접 종류마다의 요약
+        assertThat(one.get("briefState").asText()).isIn("NONE", "RUNNING", "READY", "FAILED");
+        assertThat(one.get("schedules").size()).isEqualTo(one.get("questions").size());
+        assertThat(one.get("scheduleState").asText()).isIn("ALL", "PARTIAL");
+        assertThat(find(list.get("items"), "applicantId", NO_SCHEDULE).get("scheduleState").asText()).isEqualTo("NONE");
+        assertThat(list.get("interviewKinds").size()).isGreaterThan(0);
+        JsonNode firstKind = list.get("interviewKinds").get(0);
+        assertThat(firstKind.get("total").asInt()).isEqualTo(firstKind.get("ok").asInt() + firstKind.get("check").asInt() + firstKind.get("running").asInt());
+        JsonNode kindCheck = apiGet(admin, BASE + "/applicants?questionState=CHECK&interviewType=" + firstKind.get("interviewType").asText() + "&size=50").expect(200).json;
+        assertThat(kindCheck.get("total").asInt()).isEqualTo(firstKind.get("check").asInt());
         // 유형이 없는 지원자만(applicantType=NONE)
         JsonNode none = apiGet(admin, BASE + "/applicants?applicantType=NONE&size=50").expect(200).json;
         assertThat(none.get("total").asInt()).isEqualTo(second.get("untypedCount").asInt());
@@ -133,6 +143,9 @@ class ExperiencedApiTest extends ApiTestSupport {
         JsonNode brief = objectMapper.readTree(detail).get("brief");
         assertThat(Json.write(brief.get("excluded"))).contains("성별").contains("국적").doesNotContain("병역");
         assertThat(brief.get("history").get(0).get("label").asText()).isEqualTo("학력");
+        // 최종학력 · 총경력(2026-12-15): NEXT 는 근무경력이 있는 지원자다
+        assertThat(brief.get("finalEducation").asText()).isNotEmpty();
+        assertThat(brief.get("totalCareer").asText()).isNotEqualTo("없음");
         // Agent 로 가는 프로필(가져온 줄로 만든다)에도 블라인드 값 · 이름 · 지원자 ID가 없다
         ExpStore.Snapshot snapshot = store.snapshot();
         assertThat(ExpCandidates.blinded(snapshot)).contains("gender", "nationality").doesNotContain("military");

@@ -180,6 +180,12 @@ public class ExperiencedMyService {
         }
         // 사전 리포트: 그 지원자의 지금 쓰는 사전 리포트
         out.set("brief", ExpBrief.of(data, applicantId, ctx.reportContent(applicantId), failed));
+        // 그 면접 종류의 면접 종류별 요약(2026-12-15. API 명세 12.2. 신입 12.1 과 같다): 관리자 지원자 상세와 같은 사전 리포트를 그린다
+        if (mySet == null) {
+            out.putNull("kindSummary");
+        } else {
+            out.set("kindSummary", questions.kindSummary(mySet));
+        }
 
         // 기본 질문 묶음을 만들 때 쓴 페르소나(2026-12-15 부터 새로 만든 기본 질문은 페르소나 없이라 null). 면접위원의 다시 만들기가 없어 내 페르소나도 같다
         Persona base = mySet == null || mySet.current == null ? null : personaOf(mySet.current);

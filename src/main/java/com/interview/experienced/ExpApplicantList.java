@@ -46,11 +46,16 @@ public class ExpApplicantList {
     /**
      * 지원자 목록. q(이름 · 지원자 ID), applicantType(경력유형 코드. NONE 은 유형이 없는 지원자), questionState=CHECK(질문에 확인이 필요한 지원자만),
      * needsCheck=Y(질문이나 첨부파일에 확인이 필요한 지원자만)로 거른다. 요약 셋은 거르기 전 전체의 것이다.
+     * 2026-12-15(신입과 같은 구성. API 명세 11.2): interviewType(질문 탭의 면접 종류)을 주면 CHECK 거르기가 그 면접 종류의 것이다.
+     * interviewKinds 는 면접 종류마다의 요약이고, 화면에 보일 쪽의 줄에 지원자 상태 briefState · schedules · scheduleState 를 더한다.
      */
     @Transactional(readOnly = true)
-    public ObjectNode list(String q, String applicantType, String questionState, String needsCheck, Integer page, Integer size) {
+    public ObjectNode list(String q, String applicantType, String questionState, String needsCheck, String interviewType, Integer page, Integer size) {
         String k = q == null ? "" : q.trim().toLowerCase();
         String type = applicantType == null ? "" : applicantType.trim();
+        String kind = interviewType == null ? "" : interviewType.trim();
+        // 면접 종류 탭 · 요약 카드: 면접 종류마다의 요약. 처음 나온 차례(= 에이전트 순서)
+        Map<String, KindSummary> kindSummaries = new LinkedHashMap<String, KindSummary>();
 
         // 1. 전체 지원자의 상태(좁은 칸만)
         ExpStore.Snapshot states = store.stateSnapshot();
@@ -98,9 +103,18 @@ public class ExpApplicantList {
             String id = s(r, "applicant_id");
             List<ExpQuestions.QSet> sets = ctx.setsOf(r);
             boolean anyLocked = false;
+            boolean kindCheck = false;
             for (ExpQuestions.QSet set : sets) {
                 byStatus.put(set.status, Integer.valueOf(byStatus.get(set.status).intValue() + 1));
                 anyLocked = anyLocked || set.locked;
+                String t = set.agent.getInterviewType();
+                KindSummary ks = kindSummaries.get(t);
+                if (ks == null) {
+                    ks = new KindSummary(set.agent.getName());
+                    kindSummaries.put(t, ks);
+                }
+                ks.add(set);
+                kindCheck = kindCheck || (t.equals(kind) && !set.inFlight() && set.needsCheck());
             }
             if (anyLocked) {
                 locked++;
@@ -153,7 +167,7 @@ public class ExpApplicantList {
             if ("Y".equals(needsCheck) && !anyCheck) {
                 continue;
             }
-            if ("CHECK".equals(questionState) && !"CHECK".equals(state)) {
+            if ("CHECK".equals(questionState) && !(kind.isEmpty() ? "CHECK".equals(state) : kindCheck)) {
                 continue;
             }
             picked.add(id);
@@ -181,6 +195,7 @@ public class ExpApplicantList {
                     qs.add(set.brief());
                 }
                 item.put("questionState", ExpQuestions.stateOf(sets));
+                putStates(item, pageCtx.reportsOf(id), sets);
                 items.add(item);
             }
         }
@@ -219,6 +234,102 @@ public class ExpApplicantList {
         ExpImport last = store.lastImport();
         fs.put("lastExtractAt", last == null ? null : ExpViews.iso(last.getFinishedAt()));
         out.put("checkCount", checkCount);
+        ArrayNode ks = out.putArray("interviewKinds");
+        for (Map.Entry<String, KindSummary> e : kindSummaries.entrySet()) {
+            ObjectNode o = ks.addObject();
+            o.put("interviewType", e.getKey());
+            e.getValue().write(o);
+        }
         return out;
+    }
+
+    /** 상태마다 0 으로 시작하는 수(byStatus 의 차례). */
+    private static Map<String, Integer> statusCounts() {
+        Map<String, Integer> byStatus = new LinkedHashMap<String, Integer>();
+        for (String st : new String[] { "OK", "SHORT", "FALLBACK", "FAILED", "NONE", "RUNNING", "RETRY", "SKIPPED" }) {
+            byStatus.put(st, Integer.valueOf(0));
+        }
+        return byStatus;
+    }
+
+    /** 면접 종류 하나의 요약(interviewKinds 의 한 줄. 지원자 한 명에 묶음 하나. 신입 NewGradApplicantList 와 같은 모양). */
+    private static final class KindSummary {
+        final String name;
+        int total;
+        int ok;
+        int check;
+        int running;
+        int generated;
+        int locked;
+        final Map<String, Integer> byStatus = statusCounts();
+
+        KindSummary(String name) {
+            this.name = name;
+        }
+
+        void add(ExpQuestions.QSet set) {
+            total++;
+            byStatus.put(set.status, Integer.valueOf(byStatus.get(set.status).intValue() + 1));
+            if (set.inFlight()) {
+                running++;
+            } else if (set.needsCheck()) {
+                check++;
+            } else {
+                ok++;
+            }
+            if (set.current != null) {
+                generated++;
+            }
+            if (set.locked) {
+                locked++;
+            }
+        }
+
+        void write(ObjectNode o) {
+            o.put("name", name);
+            o.put("total", total);
+            o.put("ok", ok);
+            o.put("check", check);
+            o.put("running", running);
+            o.put("generated", generated);
+            ObjectNode by = o.putObject("byStatus");
+            for (Map.Entry<String, Integer> e : byStatus.entrySet()) {
+                by.put(e.getKey(), e.getValue().intValue());
+            }
+            o.put("locked", locked);
+        }
+    }
+
+    /**
+     * 지원자 상태(2026-12-15. 신입 10.2 와 같은 모양).
+     * <br>- briefState: 사전 리포트. RUNNING(만드는 중 · 다시 시도 기다림) · READY(지금 쓰는 줄이 있다) · FAILED(만들지 못했고 지금 쓰는 줄이 없다) · NONE(만든 적 없다)
+     * <br>- schedules: 그 지원자의 면접 종류마다 { interviewType, name, date|null }. date 는 그 면접 종류에 맞춰진(MATCHED) 일정의 날짜
+     * <br>- scheduleState: ALL(모든 면접 종류에 일정) · PARTIAL(일부만) · NONE(없음)
+     */
+    static void putStates(ObjectNode item, ExpQuestions.Reports reports, List<ExpQuestions.QSet> sets) {
+        String brief;
+        if (reports.latest != null && reports.latest.isInFlight()) {
+            brief = "RUNNING";
+        } else if (reports.current != null) {
+            brief = "READY";
+        } else if (reports.latest != null && ExpPreInterviewReport.FAILED.equals(reports.latest.getGenerationStatus())) {
+            brief = "FAILED";
+        } else {
+            brief = "NONE";
+        }
+        item.put("briefState", brief);
+        ArrayNode schedules = item.putArray("schedules");
+        int have = 0;
+        for (ExpQuestions.QSet set : sets) {
+            String date = set.matched ? set.interviewDate : null;
+            ObjectNode o = schedules.addObject();
+            o.put("interviewType", set.agent.getInterviewType());
+            o.put("name", set.agent.getName());
+            o.put("date", date);
+            if (date != null) {
+                have++;
+            }
+        }
+        item.put("scheduleState", have == 0 ? "NONE" : have == sets.size() ? "ALL" : "PARTIAL");
     }
 }

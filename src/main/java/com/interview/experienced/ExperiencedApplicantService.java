@@ -43,11 +43,12 @@ public class ExperiencedApplicantService {
      * 지원자 목록. q(이름 · 지원자 ID), applicantType(경력유형 코드), questionState=CHECK(질문에 확인이 필요한 지원자만),
      * needsCheck=Y(질문이나 첨부파일에 확인이 필요한 지원자만)로 거른다.
      * 응답: { items[지원자 한 줄 + attachments(요약) + questions[] + questionState], page, size, total,
-     *         questionSummary, attachmentSummary, checkCount } (요약 셋은 거르기 전 전체의 것)
+     *         questionSummary, attachmentSummary, checkCount, interviewKinds } (요약은 거르기 전 전체의 것)
+     * interviewType(2026-12-15. 질문 탭의 면접 종류): 주면 questionState=CHECK 거르기가 그 면접 종류의 것이다.
      */
     @Transactional(readOnly = true)
-    public ObjectNode list(String q, String applicantType, String questionState, String needsCheck, Integer page, Integer size) {
-        return applicantList.list(q, applicantType, questionState, needsCheck, page, size);
+    public ObjectNode list(String q, String applicantType, String questionState, String needsCheck, String interviewType, Integer page, Integer size) {
+        return applicantList.list(q, applicantType, questionState, needsCheck, interviewType, page, size);
     }
 
     private static ObjectNode requireApplicant(ExpStore.Snapshot data, String applicantId) {

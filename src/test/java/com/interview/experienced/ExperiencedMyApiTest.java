@@ -69,6 +69,10 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         assertThat(one.get("status").asText()).isEqualTo("SCHEDULED");
         assertThat(one.get("agent").get("track").asText()).isEqualTo("EXPERIENCED");
         assertThat(one.get("brief").get("history").size()).isGreaterThan(0);
+        // 면접 종류별 요약(2026-12-15. API 명세 12.2): 그 면접의 면접 종류의 것
+        assertThat(one.get("kindSummary").isObject()).isTrue();
+        assertThat(one.get("kindSummary").has("status")).isTrue();
+        assertThat(one.get("brief").has("finalEducation")).isTrue();
         assertThat(one.get("regen").isNull()).isTrue();
         assertThat(one.get("regenLocked").asBoolean()).isFalse();
         // 날짜 규칙으로 지금 시작할 수 있는가: 면접일에만 시작하는 규칙이 켜져 있으면(기본) 면접일이 오늘일 때만(API 명세 12장)

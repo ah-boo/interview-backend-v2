@@ -23,6 +23,7 @@ import com.interview.common.json.Json;
  *   (새 표 `experienced_pre_interview_report` 의 내용. 2026-12-05)
  *   아직 만들지 않았으면 headline 은 가져온 줄로 만들고(최종 학력 · 대표 경력) points 와 checks 는 비운다.
  * - excluded 는 저장하지 않은 블라인드 항목의 이름이다.
+ * - finalEducation · totalCareer(2026-12-15. API 명세 11.2): 가져온 학력 · 근무경력 줄에서 만든 글. 사전 리포트 칸 맨 위에 보인다(신입과 같은 자리).
  */
 final class ExpBrief {
 
@@ -114,6 +115,8 @@ final class ExpBrief {
         if (!docs.isEmpty()) {
             add(history, "첨부파일", join(", ", docs.toArray(new String[0])));
         }
+        out.put("finalEducation", finalEducation(edus));
+        out.put("totalCareer", totalCareer(works, com.interview.common.Times.today()));
         // 빠진 항목: 받았지만 저장하지 않은 블라인드 항목 + AI 가 글에서 걸러 낸 항목
         Set<String> excluded = new LinkedHashSet<String>(ExpCandidates.blinded(data));
         if (made) {
@@ -131,6 +134,65 @@ final class ExpBrief {
             }
         }
         return out;
+    }
+
+    private static final List<String> LEVELS = java.util.Arrays.asList("박사", "석사", "학사", "전문학사");
+
+    /** 가장 높은 학위의 "학위 졸업여부"(예 박사 졸업). 석박사통합은 박사로 본다. 학력 줄이 없으면 "". */
+    static String finalEducation(List<ObjectNode> edus) {
+        ObjectNode best = null;
+        int rank = Integer.MAX_VALUE;
+        for (ObjectNode e : edus) {
+            int r = "Y".equalsIgnoreCase(s(e, "is_integrated_phd")) ? 0 : LEVELS.indexOf(s(e, "edu_level").replace(" ", ""));
+            r = r < 0 ? LEVELS.size() : r;
+            if (best == null || r < rank) {
+                best = e;
+                rank = r;
+            }
+        }
+        if (best == null) {
+            return "";
+        }
+        String level = "Y".equalsIgnoreCase(s(best, "is_integrated_phd")) ? "박사" : s(best, "edu_level");
+        return join(" ", level, s(best, "graduation_status"));
+    }
+
+    /**
+     * 근무경력 줄의 입사일 ~ 퇴사일(재직 중이거나 퇴사일이 없으면 이번 달까지)을 더한 기간 "n년 m개월" · "m개월".
+     * 날짜가 없어 셀 수 없으면 "n건", 줄이 없으면 "없음". 연구경력은 세지 않는다.
+     */
+    static String totalCareer(List<ObjectNode> works, java.time.LocalDate today) {
+        if (works.isEmpty()) {
+            return "없음";
+        }
+        int months = 0;
+        boolean counted = false;
+        for (ObjectNode w : works) {
+            Integer from = yearMonth(s(w, "join_date"));
+            if (from == null) {
+                continue;
+            }
+            Integer to = "Y".equalsIgnoreCase(s(w, "is_employed")) ? null : yearMonth(s(w, "leave_date"));
+            int end = to != null ? to.intValue() : today.getYear() * 12 + today.getMonthValue() - 1;
+            months += Math.max(0, end - from.intValue() + 1);
+            counted = true;
+        }
+        if (!counted) {
+            return works.size() + "건";
+        }
+        int y = months / 12;
+        int m = months % 12;
+        return y > 0 ? y + "년" + (m > 0 ? " " + m + "개월" : "") : m + "개월";
+    }
+
+    /** "2024-03-01" · "2024-03" · "202403" 을 달 수(연 * 12 + 월 - 1)로. 알 수 없으면 null. */
+    private static Integer yearMonth(String date) {
+        String d = date == null ? "" : date.replaceAll("[^0-9]", "");
+        if (d.length() < 6) {
+            return null;
+        }
+        int month = Integer.parseInt(d.substring(4, 6));
+        return month < 1 || month > 12 ? null : Integer.valueOf(Integer.parseInt(d.substring(0, 4)) * 12 + month - 1);
     }
 
     private static void add(ArrayNode history, String label, String text) {

@@ -234,6 +234,15 @@ public class ExpMailWork {
         if (!content.path("overallComment").asText("").isEmpty()) {
             sb.append("[전체 의견]\n").append(content.path("overallComment").asText("")).append("\n\n");
         }
+        if (content.path("checkResults").size() > 0) {
+            sb.append("[핵심 검증사항 확인 결과]\n");
+            for (JsonNode r : content.path("checkResults")) {
+                String status = r.path("status").asText("");
+                sb.append("- ").append("CONFIRMED".equals(status) ? "확인됨" : "PARTIAL".equals(status) ? "일부 확인" : "확인 안 됨")
+                        .append(" · ").append(r.path("title").asText("")).append(": ").append(r.path("finding").asText("")).append('\n');
+            }
+            sb.append('\n');
+        }
         for (JsonNode comp : content.path("competencies")) {
             sb.append("[").append(comp.path("name").asText("")).append("]\n").append(comp.path("assessment").asText("")).append('\n');
             JsonNode evidence = comp.path("evidence");

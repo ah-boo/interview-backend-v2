@@ -33,6 +33,12 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
     @Autowired
     private ExpInterviewReportRepository reportRepository;
     @Autowired
+    private ExpKindReportRepository kindReportRepository;
+    @Autowired
+    private ExpRoomAccess roomAccess;
+    @Autowired
+    private com.interview.agentconfig.AgentConfigService agentConfigService;
+    @Autowired
     private ExpInterviewScheduleInterviewerRepository interviewerRepository;
     @Autowired
     private ExpInterviewScheduleRepository scheduleRepository;
@@ -40,6 +46,29 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
     private ExpApplicantRepository applicantRepository;
     @Autowired
     private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    private void kindReport(String applicantId, String agentId, boolean current, String... titles) {
+        ExpKindReport k = new ExpKindReport();
+        k.setApplicantNumber(applicantId);
+        k.setAgentId(agentId);
+        k.setGenerationStatus(ExpPreInterviewReport.SUCCEEDED);
+        k.setCreationCause(ExpQuestionSet.CAUSE_FIRST);
+        k.setLastAttemptedAt(com.interview.common.Times.now());
+        k.setGeneratedAt(com.interview.common.Times.now());
+        k.setCurrent(Boolean.valueOf(current));
+        java.util.List<ExpCheckPoint> points = new java.util.ArrayList<ExpCheckPoint>();
+        for (String title : titles) {
+            ExpCheckPoint c = new ExpCheckPoint();
+            c.setQuestionTypeId("QTP-" + title);
+            c.setQuestionTypeName("유형 " + title);
+            c.setTitle(title);
+            c.setContent(title + "을 물어 확인한다");
+            points.add(c);
+        }
+        ExpCheckPoint.write(k, points);
+        k.stamp("SYSTEM", com.interview.common.Times.now());
+        kindReportRepository.save(k);
+    }
 
     @Test
     void roomFlowOnNewTables() throws Exception {
@@ -167,6 +196,22 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
             }
         }
 
+        // 테스트의 견본에는 질문 유형이 없어 확인할 점이 생기지 않는다: 확인할 점 둘을 넣고, 쓰지 않는 줄(지금 것이 아닌 것 · 다른 면접 종류)은 섞이지 않는지 본다
+        ExpRoomAccess.Interview interview = roomAccess.find(key);
+        String applicantId = interview.schedule.getApplicantNumber();
+        for (ExpKindReport k : kindReportRepository.findByApplicantNumberInAndDeletedFalse(java.util.Collections.singletonList(applicantId))) {
+            k.setCurrent(Boolean.FALSE);
+            kindReportRepository.save(k);
+        }
+        kindReport(applicantId, interview.agent.getId(), false, "앞의 리포트");
+        for (com.interview.agentconfig.AgentConfigDtos.AgentDto a : agentConfigService.list()) {
+            if (!a.getId().equals(interview.agent.getId())) {
+                kindReport(applicantId, a.getId(), true, "다른 면접 종류");
+                break;
+            }
+        }
+        kindReport(applicantId, interview.agent.getId(), true, "맡은 범위", "이직 사유");
+
         // 끝내기 → AI 리포트(Agent finalize 뒤 LIVE 전사로)
         JsonNode ended = api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/end", null).expect(200).json;
         assertThat(ended.get("status").asText()).isEqualTo("ENDED");
@@ -186,6 +231,24 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(basis.get("questions").asInt()).as("준비된 질문 + 채택한 꼬리 질문 하나").isEqualTo(prepared.size() + 1);
         assertThat(basis.get("asked").asInt()).as("맞춘 질문(두 사람이 표시해도 하나) + 둘째가 물은 꼬리 질문").isEqualTo((matched == null ? 0 : 1) + 1);
         assertThat(((FakeAgentClient) agentClient).getFinalizedRooms()).contains(roomId);
+        // 면접 전에 만든 확인할 점을 리포트 요청에 싣고, 점마다 확인됐는지를 같은 차례로 돌려준다(2026-12-16)
+        com.interview.agent.dto.AgentDtos.ReportRequest sentRequest = null;
+        for (Object o : ((FakeAgentClient) agentClient).getRecorded()) {
+            if (o instanceof com.interview.agent.dto.AgentDtos.ReportRequest) {
+                sentRequest = (com.interview.agent.dto.AgentDtos.ReportRequest) o;
+            }
+        }
+        assertThat(sentRequest).isNotNull();
+        assertThat(sentRequest.getCheckPoints()).extracting("title").containsExactly("맡은 범위", "이직 사유");
+        JsonNode checks = report.get("report").get("content").get("checks");
+        assertThat(checks.size()).isEqualTo(sentRequest.getCheckPoints().size());
+        for (int i = 0; i < checks.size(); i++) {
+            assertThat(checks.get(i).get("title").asText()).isEqualTo(sentRequest.getCheckPoints().get(i).getTitle());
+            assertThat(checks.get(i).get("typeName").asText()).isEqualTo(sentRequest.getCheckPoints().get(i).getQuestionTypeName());
+            assertThat(checks.get(i).get("status").asText()).isIn("CONFIRMED", "PARTIAL", "NOT_CONFIRMED");
+        }
+        assertThat(checks.get(0).get("status").asText()).isEqualTo("CONFIRMED");
+        assertThat(checks.get(0).get("quote").asText()).isEqualTo("답입니다.");
 
         // 보정 전사가 오면 방에 표시하고 리포트를 다시 만든다
         assertThat(internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript",
@@ -211,6 +274,11 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(transcript.size()).isEqualTo(apiGet(first, "/api/v1/rooms/" + roomId + "/utterances").expect(200).json.get("items").size()).isGreaterThan(0);
         assertThat(transcript.get(0).get("seq").asInt()).isEqualTo(1);
         assertThat(transcript.get(0).has("speaker")).isTrue();
+
+        // 메일 본문에도 확인 결과를 글로 싣는다
+        assertThat(ExpMailWork.body("지원자", new ExpInterviewSchedule(), com.interview.common.json.Json.object().set("checkResults",
+                com.interview.common.json.Json.array().add(com.interview.common.json.Json.object().put("title", "이직 사유").put("status", "PARTIAL")
+                        .put("finding", "일부만 답함"))))).contains("- 일부 확인 · 이직 사유: 일부만 답함");
 
         // 메일을 켜면: 보낼 때 사내 사람 정보(PersonDirectory)에서 주소를 읽어 그 주소로 보내고 발송 줄에 남긴다(새 DB 구상 3.26).
         // 주소가 없는 사람은 그 까닭으로 실패로 남는다. 메일 설정은 이 테스트 안에서만 켠다(공용 설정을 바꾸지 않는다)

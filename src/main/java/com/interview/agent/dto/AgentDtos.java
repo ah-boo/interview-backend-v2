@@ -305,6 +305,8 @@ public final class AgentDtos {
         private JsonNode briefingSummary;
         private AiEvaluationPart aiEvaluation = new AiEvaluationPart();
         private List<PreviousRound> previousRounds = new ArrayList<PreviousRound>();
+        /** 면접 전에 만든 그 면접 종류의 확인할 점. 응답의 content.checkResults 가 같은 차례로 온다(2026-12-16). */
+        private List<CheckPointPart> checkPoints = new ArrayList<CheckPointPart>();
     }
 
     @Data

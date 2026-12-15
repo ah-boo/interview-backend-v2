@@ -294,10 +294,37 @@ public class FakeAgentClient implements AgentClient {
             }
             risks.add("이직 사유에 대한 설명이 짧았음");
         }
+        content.set("checkResults", detailed ? checkResults(request) : Json.array());
         AgentDtos.ReportResponse response = new AgentDtos.ReportResponse();
         response.setContent(content);
         response.setModel(MODEL);
         return response;
+    }
+
+    /** 확인할 점마다 하나: 지원자의 말이 있으면 확인됨 · 일부 확인 · 확인 안 됨을 차례로, 없으면 모두 확인 안 됨. */
+    private static ArrayNode checkResults(AgentDtos.ReportRequest request) {
+        AgentDtos.TranscriptLine answer = null;
+        for (AgentDtos.TranscriptLine line : request.getTranscript()) {
+            if ("CANDIDATE".equals(line.getSpeaker())) {
+                answer = line;
+            }
+        }
+        ArrayNode out = Json.array();
+        for (AgentDtos.CheckPointPart point : request.getCheckPoints()) {
+            int turn = answer == null ? 2 : out.size() % 3;
+            ObjectNode o = out.addObject();
+            o.put("questionTypeName", point.getQuestionTypeName());
+            o.put("title", point.getTitle());
+            o.put("status", turn == 0 ? "CONFIRMED" : turn == 1 ? "PARTIAL" : "NOT_CONFIRMED");
+            o.put("finding", turn == 0 ? "맡은 범위를 사례로 설명했습니다. (가짜 모델)"
+                    : turn == 1 ? "일부만 답했고 근거는 설명하지 않았습니다. (가짜 모델)" : "면접에서 이 점을 확인할 답변이 없었습니다.");
+            o.put("quote", turn == 2 ? "" : cut(answer.getText(), 80));
+            ArrayNode seqs = o.putArray("seqs");
+            if (turn != 2) {
+                seqs.add(answer.getSeq());
+            }
+        }
+        return out;
     }
 
     @Override

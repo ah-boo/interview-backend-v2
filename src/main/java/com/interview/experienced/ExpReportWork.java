@@ -45,13 +45,14 @@ public class ExpReportWork {
 
     private static final Logger log = LoggerFactory.getLogger(ExpReportWork.class);
     private static final String SYSTEM = AuditedRow.SYSTEM;
-    /** AI 리포트의 지시문 판. Agent 의 리포트 지시문을 바꾸면 올린다(2026-12-15) */
-    static final String PROMPT_REPORT = "interview-report-v1";
+    /** AI 리포트의 지시문 판. Agent 의 리포트 지시문을 바꾸면 올린다(2026-12-15. v2: 확인할 점이 확인됐는지도 쓴다, 2026-12-16) */
+    static final String PROMPT_REPORT = "interview-report-v2";
 
     private final ExpInterviewReportRepository reportRepository;
     private final ExpInterviewSessionRepository sessionRepository;
     private final ExpInterviewUtteranceRepository utteranceRepository;
     private final ExpPreInterviewReportRepository preReportRepository;
+    private final ExpKindReportRepository kindReportRepository;
     private final ExpRoomAccess access;
     private final ExpMailWork mailWork;
     private final AgentClient agentClient;
@@ -62,7 +63,8 @@ public class ExpReportWork {
     private final int staleMinutes;
 
     public ExpReportWork(ExpInterviewReportRepository reportRepository, ExpInterviewSessionRepository sessionRepository,
-            ExpInterviewUtteranceRepository utteranceRepository, ExpPreInterviewReportRepository preReportRepository, ExpRoomAccess access,
+            ExpInterviewUtteranceRepository utteranceRepository, ExpPreInterviewReportRepository preReportRepository,
+            ExpKindReportRepository kindReportRepository, ExpRoomAccess access,
             ExpMailWork mailWork, AgentClient agentClient, @Qualifier(JobConfig.EXECUTOR) Executor executor,
             PlatformTransactionManager transactionManager,
             @Value("${app.experienced.report.max-attempts:3}") int maxAttempts,
@@ -72,6 +74,7 @@ public class ExpReportWork {
         this.sessionRepository = sessionRepository;
         this.utteranceRepository = utteranceRepository;
         this.preReportRepository = preReportRepository;
+        this.kindReportRepository = kindReportRepository;
         this.access = access;
         this.mailWork = mailWork;
         this.agentClient = agentClient;
@@ -288,6 +291,7 @@ public class ExpReportWork {
         }
         request.setTranscript(lines);
         request.setBriefingSummary(summaryOf(iv.schedule.getApplicantNumber()));
+        request.setCheckPoints(checkPointsOf(iv));
         return request;
     }
 
@@ -299,6 +303,25 @@ public class ExpReportWork {
             }
         }
         return Json.object();
+    }
+
+    /** 면접 전에 만든 그 면접 종류의 확인할 점(지금 쓰는 면접 종류별 리포트의 것. 없으면 빈 목록). */
+    private List<AgentDtos.CheckPointPart> checkPointsOf(ExpRoomAccess.Interview iv) {
+        List<AgentDtos.CheckPointPart> out = new ArrayList<AgentDtos.CheckPointPart>();
+        if (iv.agent == null) {
+            return out;
+        }
+        for (ExpKindReport k : kindReportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(iv.schedule.getApplicantNumber()))) {
+            if (!k.isCurrent() || !iv.agent.getId().equals(k.getAgentId())) {
+                continue;
+            }
+            for (ExpCheckPoint c : ExpCheckPoint.of(k)) {
+                if (c.getTitle() != null) {
+                    out.add(new AgentDtos.CheckPointPart(c.getQuestionTypeName(), c.getTitle(), c.getContent()));
+                }
+            }
+        }
+        return out;
     }
 
     private static String cut(String s, int max) {

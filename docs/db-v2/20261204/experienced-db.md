@@ -1016,10 +1016,10 @@ erDiagram
 |---|---|---|---|---|---|
 | `interview_id` | VARCHAR2(20 CHAR) | N |  | 기본 키. 어느 면접의 리포트인가 → `experienced_interview_schedule.interview_id`(1 : 0..1) | - |
 | `report_status` | VARCHAR2(20 CHAR) | N |  | 상태 `PENDING`(대기) · `RUNNING`(하는 중) · `RETRY`(다시 시도 기다림) · `SUCCEEDED`(됨) · `FAILED`(실패) · `SKIPPED`(하지 않음) | - |
-| `content` | CLOB | Y |  | 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용). 만들기 전이면 NULL | - |
+| `content` | CLOB | Y |  | 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용, 확인할 점마다 확인됐는지). 만들기 전이면 NULL | - |
 | `referenced_question_count` | NUMBER(5) | Y |  | 참고한 질문 수 | - |
 | `ai_model_name` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 | - |
-| `prompt_version` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 `interview-report-v1`. 12/14 설계 공통 규칙 B4, 2026-12-15) | - |
+| `prompt_version` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 `interview-report-v2`. 12/14 설계 공통 규칙 B4, 2026-12-15) | - |
 | `attempt_count` | NUMBER(3) | N |  | 시도한 횟수. 처음 0 | - |
 | `last_attempted_at` | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(`PENDING`)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번) | - |
 | `next_attempt_at` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |

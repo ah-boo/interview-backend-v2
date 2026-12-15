@@ -2093,12 +2093,12 @@ erDiagram
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
 | 7 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  |  |
 | 8 | `attempt_count` | 시도한 횟수 | NUMBER(3) | N |  | 처음 0 |
-| 9 | `content` | 내용 | CLOB | Y |  | 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용). 만들기 전이면 NULL |
+| 9 | `content` | 내용 | CLOB | Y |  | 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용, 확인할 점마다 확인됐는지). 만들기 전이면 NULL |
 | 10 | `failure_reason` | 마지막 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  |  |
 | 11 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  |  |
 | 12 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | Y |  | 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번) |
 | 13 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
-| 14 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 interview-report-v1. 12/14 설계 공통 규칙 B4, 2026-12-15) |
+| 14 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 interview-report-v2. 12/14 설계 공통 규칙 B4, 2026-12-15) |
 | 15 | `report_status` | 상태 | VARCHAR2(20 CHAR) | N |  | 상태 PENDING(대기) · RUNNING(하는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(됨) · FAILED(실패) · SKIPPED(하지 않음) |
 | 16 | `skip_reason` | 만들지 않은 까닭 | VARCHAR2(30 CHAR) | Y |  | 만들지 않은 까닭 NO_AGENT(맞는 에이전트 없음) · AGENT_OFF(사용 여부 N) · LIVE_OFF(면접 AI 사용 여부 N). SKIPPED 일 때만 |
 

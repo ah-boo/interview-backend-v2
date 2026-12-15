@@ -361,6 +361,17 @@ public class ExperiencedScheduleService {
             }
             item.putNull("unknown");
         }
+        // 면접 전에 만든 확인할 점이 면접에서 확인됐는가(2026-12-16. Agent 의 checkResults). 이 기능 전에 만든 리포트에는 없어 빈 배열이다
+        ArrayNode checks = o.putArray("checks");
+        for (JsonNode r : c.path("checkResults")) {
+            ObjectNode check = checks.addObject();
+            check.put("title", r.path("title").asText(""));
+            check.put("typeName", r.path("questionTypeName").asText(""));
+            check.put("status", r.path("status").asText(""));
+            check.put("finding", r.path("finding").asText(""));
+            String quote = r.path("quote").asText("");
+            check.put("quote", quote.isEmpty() ? null : quote);
+        }
         int total = 0;
         int asked = 0;
         ExpRoomAccess.Interview iv = roomAccess.find(ExpSchedule.keyOf(w.row));

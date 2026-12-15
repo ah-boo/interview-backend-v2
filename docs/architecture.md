@@ -72,7 +72,7 @@ POST /rooms/{ERM}/end             LIVE → ENDED. experienced_interview_report �
   ExpReportWork                   커밋 뒤 aiJobExecutor 에서, 또는 @Scheduled 주기(app.experienced.report.poll-millis)로
                                   조건을 단 JPQL 고치기로 줄을 가져간다(PENDING · 때가 된 RETRY → RUNNING)
     AgentClient.finalizeRoom()      처음 시도에서. 실패해도 지금까지의 전사로 진행
-    AgentClient.createReport()      detail DETAILED, basis LIVE. 실패하면 RETRY(app.experienced.report.max-attempts · retry-seconds), 다 실패하면 FAILED
+    AgentClient.createReport()      detail DETAILED, basis LIVE. 사전 리포트의 확인할 점(experienced_interview_kind_report.check_points)도 싣는다. 실패하면 RETRY(app.experienced.report.max-attempts · retry-seconds), 다 실패하면 FAILED
 (Agent) PUT /internal/v1/rooms/{ERM}/refined-transcript
   ExpRoomCallbacks.replaceRefined() 전사 전체 교체, source=POST. 리포트 줄을 다시 PENDING → basis REFINED 로 다시 만든다
   REFINED 리포트가 저장되면        ExpMailWork 가 면접위원마다 experienced_mail_delivery 줄을 넣고 보낸다(app.mail 이 켜져 있을 때)

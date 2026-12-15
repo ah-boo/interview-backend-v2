@@ -34,6 +34,8 @@ create sequence question_sequence start with 1 increment by  1;
         apply_department_code varchar2(20 char),
         apply_department_name varchar2(100 char),
         data_base_at timestamp,
+        military_period varchar2(50 char),
+        military_service_status varchar2(20 char),
         name varchar2(50 char) not null,
         recruiter_code varchar2(30 char),
         sourcing_channel varchar2(50 char),

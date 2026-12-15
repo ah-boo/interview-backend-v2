@@ -42,7 +42,7 @@
 - 예 · 아니오(`is_…`)는 `Y` · `N`. 다른 값이면 조회 XML 에서 `CASE` 로 바꿔 준다.
 - 학력 구분(`edu_level`)의 글자("학사" · "석사" · "박사" …)는 유형 판정이 읽는다. 실제 글자가 다르면 `experienced/ExpTypes` 를 고친다(`docs/open-questions.md` 55번).
 - 실제 뷰에 없는 칸은 조회 XML 에서 그 줄을 지운다(빈 값으로 저장된다). 있어야 하는 칸: `applicant_id`, 각 뷰의 `seq`, 첨부파일의 `file_key` · `file_name`, 면접 일정의 `interview_id` · `interview_date` · `start_time`.
-- **블라인드 칸(성별 · 국적 · 병역)은 읽지 않는다.** 실제 뷰에 있어도 조회 XML 에 적지 않는다(혹시 읽어 와도 `ExpImporter` 가 저장하기 전에 버린다. `app.experienced.blind-columns`).
+- **블라인드 칸(성별 · 국적)은 읽지 않는다.** 병역(`military_status` · `military_period`)은 2026-12-15 부터 읽어 저장만 한다(화면 · AI 에는 주지 않는다. 실제 뷰에 없으면 조회 XML 에서 그 줄을 지운다). 실제 뷰에 있어도 조회 XML 에 적지 않는다(혹시 읽어 와도 `ExpImporter` 가 저장하기 전에 버린다. `app.experienced.blind-columns`).
 - 뷰에 파일 내용이나 뽑아 둔 글이 있어도 읽지 않는다(우리가 뽑은 글만 쓴다).
 - 면접위원이 면접 일정 뷰에 함께 들어 있다면(면접 × 면접위원이 한 줄) 조회 XML 의 `interviewers` 의 `FROM` 을 그 뷰로 바꾸고 `names.interviewer` 에 같은 뷰 이름을 넣는다.
 

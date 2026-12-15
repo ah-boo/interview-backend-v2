@@ -34,6 +34,9 @@ final class ExpRows {
         a.setApplyDepartmentName(cut(s(r, "apply_dept_name"), 100));
         a.setRecruiterCode(cut(s(r, "recruiter_code"), 30));
         a.setDataBaseAt(day(s(r, "data_base_date")));
+        // 병역은 저장만 한다(2026-12-15). 아래 row(ExpApplicant) 에는 넣지 않아 화면 · AI 로 가지 않는다
+        a.setMilitaryServiceStatus(cut(s(r, "military_status"), 20));
+        a.setMilitaryPeriod(cut(s(r, "military_period"), 50));
         return a;
     }
 

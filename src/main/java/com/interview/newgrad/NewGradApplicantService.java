@@ -107,7 +107,7 @@ public class NewGradApplicantService {
         LocalDateTime now = Times.now();
         String who = NewGradNames.who(user);
         int kept = replace(before, key, read.getRows(), read.getLines(), who, now);
-        // 줄을 지우면서 영속성 컨텍스트가 비워졌다: 시즌을 다시 읽어 고친다(준비 중 → 진행 중, 수정 칸)
+        // 줄을 지우면서 영속성 컨텍스트가 비워졌다: 시즌을 다시 읽어 수정 칸을 고친다(상태는 면접 날짜로만 바뀐다. 2026-12-15)
         seasons.uploaded(recruitmentId, basic, who, now);
 
         // 내용이 바뀐 지원자의 사전 리포트 · 질문은 "다시 만들 것"으로, 기본사항에서 빠진 지원자의 것은 지움으로 표시한다.

@@ -143,7 +143,8 @@ class NewGradApiTest extends ApiTestSupport {
         JsonNode brief = objectMapper.readTree(detail).get("brief");
         assertThat(brief.get("headline").asText()).contains("전자공학").contains("회로설계");
         assertThat(brief.get("history").get(0).get("label").asText()).isEqualTo("학력");
-        assertThat(Json.write(brief.get("excluded"))).contains("생년월일").contains("국적").contains("병역").contains("학교지역");
+        assertThat(Json.write(brief.get("excluded"))).contains("생년월일").contains("국적").contains("학교지역")
+                .as("병역은 블라인드가 아니다(저장만 한다. 2026-12-15)").doesNotContain("병역");
         assertNoBlind(apiGet(admin, BASE + "/applicants?q=BL-0001").expect(200).text);
 
         // Agent 로 보내는 프로필에도 값이 없다(지원자 표의 줄로 만든다)

@@ -265,12 +265,12 @@ class NewGradSeasonTest extends ApiTestSupport {
         assertThat(bySequence(stored, 2).getGraduationYearMonth()).isEqualTo("202602");
 
         NewGradApplicantBasic row = basicRepository.findByRecruitmentIdAndDeletedFalse(id).get(0);
-        assertThat(row.getMilitaryServiceStatus()).as("병역은 읽지 않는다").isNull();
+        assertThat(row.getMilitaryServiceStatus()).as("병역은 저장만 한다(2026-12-15 블라인드에서 뺐다)").isEqualTo("병역값XQ");
         assertThat(row.getSchoolRegion()).isNull();
         assertThat(row.getDesiredJob1()).as("새 구상이 더 저장하기로 한 항목").isEqualTo("공정설계");
         assertThat(row.getMajorField()).isEqualTo("전기전자");
 
-        // 팝업의 사전 리포트에는 저장한 년월이 YYYY-MM 으로 나오고, 블라인드 값은 어디에도 없다
+        // 팝업의 사전 리포트에는 저장한 년월이 YYYY-MM 으로 나오고, 블라인드 값과 병역(저장만 한다)은 어디에도 없다
         String detail = apiGet(admin, SEASONS + "/" + id + "/applicants/SE-2001").expect(200).text;
         assertThat(detail).contains("2020-03").doesNotContain("병역값XQ").doesNotContain("지역값XQ");
         assertThat(apiGet(admin, SEASONS + "/" + id + "/applicants/SE-2001").expect(200).json.get("applicant").get("counts").get("education")

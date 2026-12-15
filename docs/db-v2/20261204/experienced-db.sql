@@ -9,6 +9,7 @@
 --   만든 쪽 칸 없앰(E4-3): 질문 묶음 creator_kind · check_3 지움. 기본 · 페르소나 묶음은 default_question_set_id 로 가른다(check_14 · current_unique 바꿈).
 --   12/14 설계 맞추기(P036): 기본사항 import_id · 그 외래 키 · 인덱스 지움, 꼬리 질문 추천에 ai_model_name · prompt_version, AI 리포트에 prompt_version.
 --   질문의 generated_question_set_id(P037): AI가 실제로 만든 묶음. 외래 키 · 인덱스 · check_9.
+-- 2026-12-15 손으로 더함: experienced_applicant 에 병역 칸 둘(military_service_status · military_period). 블라인드에서 빼 저장만 한다(사용자 결정).
 
 -- 경력 불러오기 기록
 CREATE TABLE experienced_applicant_import (
@@ -64,6 +65,8 @@ CREATE TABLE experienced_applicant (
   apply_department_name VARCHAR2(100 CHAR),
   recruiter_code        VARCHAR2(30 CHAR),
   data_base_at          TIMESTAMP,
+  military_service_status VARCHAR2(20 CHAR),
+  military_period       VARCHAR2(50 CHAR),
   applicant_type        VARCHAR2(30 CHAR),
   is_deleted            VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   created_by            VARCHAR2(30 CHAR) NOT NULL,
@@ -81,6 +84,8 @@ COMMENT ON COLUMN experienced_applicant.apply_department_code IS '지원부서�
 COMMENT ON COLUMN experienced_applicant.apply_department_name IS '지원부서명. 화면에 보이는 값';
 COMMENT ON COLUMN experienced_applicant.recruiter_code IS '채용담당자 사번. 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 -. 2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_applicant.data_base_at IS '데이터기준일';
+COMMENT ON COLUMN experienced_applicant.military_service_status IS '병역구분(채용 시스템 뷰의 military_status). 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다';
+COMMENT ON COLUMN experienced_applicant.military_period IS '병역기간(채용 시스템 뷰의 military_period. 글자 그대로). 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다';
 COMMENT ON COLUMN experienced_applicant.applicant_type IS '유형 코드. 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL';
 COMMENT ON COLUMN experienced_applicant.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON COLUMN experienced_applicant.created_by IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';

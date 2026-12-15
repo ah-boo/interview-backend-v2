@@ -36,6 +36,8 @@ class ExperiencedApiTest extends ApiTestSupport {
     @Autowired
     private ExpAttachmentRepository attachmentRepository;
     @Autowired
+    private ExpApplicantRepository applicantRepository;
+    @Autowired
     private AttachmentStore attachmentStore;
     @Autowired
     private ExpReportWork reportWork;
@@ -119,19 +121,21 @@ class ExperiencedApiTest extends ApiTestSupport {
         }
         assertThat(apiGet(admin, BASE + "/applicants?q=" + NEXT.toLowerCase()).expect(200).json.get("total").asInt()).isEqualTo(1);
 
-        // 블라인드 칸(성별 · 국적 · 병역)은 저장하지 않는다. 무엇을 버렸는지만 남는다
+        // 블라인드 칸(성별 · 국적)은 저장하지 않는다. 무엇을 버렸는지만 남는다.
+        // 병역은 2026-12-15 부터 저장만 한다: 표에는 있고, 화면 · AI 로 가는 줄에는 없다
         ObjectNode row = store.snapshot().applicant(NEXT);
         assertThat(row.has("gender") || row.has("nationality") || row.has("military_status") || row.has("military_period")).isFalse();
         assertThat(row.has("applicant_type")).isTrue();
-        assertThat(store.blindedFields()).contains("gender", "nationality", "military");
+        assertThat(store.blindedFields()).contains("gender", "nationality").doesNotContain("military");
+        assertThat(applicantRepository.findById(NEXT).orElseThrow(IllegalStateException::new).getMilitaryServiceStatus()).isNotNull();
         String detail = apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).text;
         assertThat(detail).doesNotContain("군필").doesNotContain("비대상").doesNotContain("military").doesNotContain("gender");
         JsonNode brief = objectMapper.readTree(detail).get("brief");
-        assertThat(Json.write(brief.get("excluded"))).contains("성별").contains("국적").contains("병역");
+        assertThat(Json.write(brief.get("excluded"))).contains("성별").contains("국적").doesNotContain("병역");
         assertThat(brief.get("history").get(0).get("label").asText()).isEqualTo("학력");
         // Agent 로 가는 프로필(가져온 줄로 만든다)에도 블라인드 값 · 이름 · 지원자 ID가 없다
         ExpStore.Snapshot snapshot = store.snapshot();
-        assertThat(ExpCandidates.blinded(snapshot)).contains("gender", "nationality", "military");
+        assertThat(ExpCandidates.blinded(snapshot)).contains("gender", "nationality").doesNotContain("military");
         CandidateProfile profile = ExpCandidates.profile(snapshot, snapshot.applicant(NEXT));
         assertThat(row.path("name").asText()).isNotEmpty();
         assertThat(Json.write(profile)).doesNotContain("군필").doesNotContain(row.path("name").asText()).doesNotContain(NEXT);

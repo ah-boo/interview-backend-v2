@@ -31,7 +31,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * 엑셀(첫 시트, 첫 행 = 열 이름)을 읽는다. 열 표({@link NewGradColumns})에 있는 열만 읽고, 블라인드 열은 값을 읽지 않는다.
  * 꼭 있어야 하는 열(접수번호, 평가위원조, 사번)이 없으면 받지 않고, 그 값이 빈 줄은 건너뛴다.
- * 지원자 일정의 면접일자가 날짜로 읽히지 않거나, 기본사항 · 지원자 일정에 같은 접수번호가 두 번 나오면 파일을 받지 않는다.
+ * 지원자 일정의 면접일자가 날짜로 읽히지 않거나, 기본사항 · 지원자 일정 · 에세이에 같은 접수번호가 두 번 나오거나, 접수번호가 20자보다 길면 파일을 받지 않는다.
  */
 @Component
 @RequiredArgsConstructor
@@ -39,6 +39,8 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
 
     /** 오류 글에 늘어놓는 건수. 넘는 것은 "외 N건"으로 줄인다. */
     private static final int MESSAGE_ITEMS = 5;
+    /** 접수번호 칸(applicant_number)의 길이. */
+    static final int APPLICANT_NO_LENGTH = 20;
 
     private final NewGradColumns columns;
     private final NewGradProperties props;
@@ -100,7 +102,10 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
             // 지원자 일정의 날짜 칸은 YYYY-MM-DD 로 맞춰지지 않으면 파일을 받지 않는다(빈칸은 지금처럼 그대로 둔다).
             boolean strictDates = NewGradKinds.SCHEDULE_APPLICANT.equals(kind);
             // 2026-11-29 검토: 지원자 한 명이 한 줄이어야 하는 파일에 같은 접수번호가 두 번 나오면 목록과 합계가 부풀고 두 조에 다 보인다.
-            boolean onePerApplicant = NewGradKinds.APPLICANT.equals(kind) || NewGradKinds.SCHEDULE_APPLICANT.equals(kind);
+            // 2026-12-15: 에세이도 한 명이 한 줄이다(전에는 마지막 줄만 남기고 알리지 않았다)
+            boolean onePerApplicant = NewGradKinds.APPLICANT.equals(kind) || NewGradKinds.SCHEDULE_APPLICANT.equals(kind)
+                    || NewGradKinds.ESSAY.equals(kind);
+            List<String> longNumbers = new ArrayList<String>();
             List<String> badDates = new ArrayList<String>();
             Map<String, List<Integer>> linesByNo = new LinkedHashMap<String, List<Integer>>();
 
@@ -136,6 +141,10 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
                         }
                     }
                 }
+                // 접수번호가 칸(20자)보다 길면 잘리면서 다른 지원자와 겹칠 수 있어 받지 않는다(2026-12-15)
+                if (out.path("applicant_no").asText("").length() > APPLICANT_NO_LENGTH) {
+                    longNumbers.add((r + 1) + "행 \"" + out.path("applicant_no").asText("") + "\"");
+                }
                 if (onePerApplicant) {
                     String no = out.path("applicant_no").asText("");
                     List<Integer> lines = linesByNo.get(no);
@@ -153,6 +162,10 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
             }
             if (rows.isEmpty()) {
                 throw ApiException.badRequest("FILE_EMPTY", "읽을 줄이 없습니다. 첫 행은 열 이름이고 둘째 행부터 내용이어야 합니다.");
+            }
+            if (!longNumbers.isEmpty()) {
+                throw ApiException.badRequest("APPLICANT_NO_TOO_LONG", fileLabel(kind) + " 파일에 " + APPLICANT_NO_LENGTH + "자보다 긴 접수번호가 있습니다: "
+                        + listed(longNumbers) + ". 접수번호를 확인해 주세요.");
             }
             if (!badDates.isEmpty()) {
                 throw ApiException.badRequest("INTERVIEW_DATE_INVALID", fileLabel(kind) + " 파일에 날짜로 읽을 수 없는 값이 있습니다: "

@@ -22,7 +22,7 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 55 |
-| 칸 | 855 |
+| 칸 | 857 |
 | 기본 키 | 55 |
 | 외래 키 | 76 |
 | 유니크 제약 | 8 |
@@ -308,7 +308,7 @@ erDiagram
 erDiagram
     experienced_applicant {
         VARCHAR2 applicant_number PK
-        _ etc "그 밖의 칸 12개"
+        _ etc "그 밖의 칸 14개"
     }
     experienced_applicant_activity {
         VARCHAR2 applicant_number PK
@@ -540,7 +540,7 @@ erDiagram
 | 영역 | 표 | 논리명 | 칸 | 기본 키 | FK | 참조됨 |
 |---|---|---|---|---|---|---|
 | 에이전트 · 질문 설정 · 페르소나 | [`agent`](#agent) | 에이전트(면접 종류) | 12 | agent_id | 0 | 8 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant`](#experienced_applicant) | 경력 기본사항 | 13 | applicant_number | 0 | 0 |
+| 경력 지원자 · 가져오기 | [`experienced_applicant`](#experienced_applicant) | 경력 기본사항 | 15 | applicant_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_activity`](#experienced_applicant_activity) | 경력 면담지원활동 | 12 | applicant_number, sequence_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_attachment`](#experienced_applicant_attachment) | 경력 첨부파일 | 23 | attachment_id | 0 | 1 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_education`](#experienced_applicant_education) | 경력 학력 | 19 | applicant_number, sequence_number | 0 | 0 |
@@ -880,9 +880,9 @@ erDiagram
 |---|---|---|---|---|---|---|
 | 1 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 3 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(올린 때) |
-| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 SYSTEM |
-| 5 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 3 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
+| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
+| 5 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 | 6 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
 | 8 | `apply_division` | 지원부문 | VARCHAR2(50 CHAR) | Y |  |  |
@@ -910,9 +910,9 @@ erDiagram
 | 1 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
 | 3 | `sequence_number` | 순번(파일의 "입력순서") | NUMBER(10,0) | N | PK |  |
-| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(올린 때) |
-| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 SYSTEM |
-| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
+| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
+| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 | 7 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
 | 9 | `activity_detail` | 활동상세설명 | CLOB | Y |  |  |
@@ -939,9 +939,9 @@ erDiagram
 | 1 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
 | 3 | `sequence_number` | 순번(파일의 "입력순서") | NUMBER(10,0) | N | PK |  |
-| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(올린 때) |
-| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 SYSTEM |
-| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
+| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
+| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 | 7 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
 | 9 | `award_detail` | 수상상세설명 | CLOB | Y |  |  |
@@ -966,9 +966,9 @@ erDiagram
 |---|---|---|---|---|---|---|
 | 1 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 3 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(올린 때) |
-| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 SYSTEM |
-| 5 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 3 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
+| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
+| 5 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 | 6 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
 | 8 | `academic_note` | 학업과정중특기사항 | CLOB | Y |  |  |
@@ -1005,14 +1005,14 @@ erDiagram
 | 39 | `major_grade_point_converted` | 전공환산학점 | NUMBER(5,2) | Y |  |  |
 | 40 | `major_grade_point_maximum` | 전공만점 | NUMBER(5,2) | Y |  |  |
 | 41 | `major_name` | 전공명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 42 | `military_branch` | 군별 | VARCHAR2(20 CHAR) | Y |  |  |
-| 43 | `military_discharge_rank` | 전역계급 | VARCHAR2(20 CHAR) | Y |  |  |
-| 44 | `military_discharge_type` | 전역구분 | VARCHAR2(20 CHAR) | Y |  |  |
-| 45 | `military_discharged_at` | 전역일 | TIMESTAMP | Y |  |  |
-| 46 | `military_enlisted_at` | 입대일 | TIMESTAMP | Y |  |  |
-| 47 | `military_exemption_reason` | 면제세부사유 | VARCHAR2(200 CHAR) | Y |  |  |
-| 48 | `military_exemption_type` | 비대상면제구분 | VARCHAR2(20 CHAR) | Y |  |  |
-| 49 | `military_service_status` | 병역사항(군필 · 미필 · 면제 · 비대상) | VARCHAR2(20 CHAR) | Y |  |  |
+| 42 | `military_branch` | 군별 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
+| 43 | `military_discharge_rank` | 전역계급 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
+| 44 | `military_discharge_type` | 전역구분 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
+| 45 | `military_discharged_at` | 전역일 | TIMESTAMP | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
+| 46 | `military_enlisted_at` | 입대일 | TIMESTAMP | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
+| 47 | `military_exemption_reason` | 면제세부사유 | VARCHAR2(200 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
+| 48 | `military_exemption_type` | 비대상면제구분 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
+| 49 | `military_service_status` | 병역사항(군필 · 미필 · 면제 · 비대상) | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
 | 50 | `pass_status` | 합불상태 | VARCHAR2(50 CHAR) | Y |  |  |
 | 51 | `progress_stage` | 진행단계 | VARCHAR2(50 CHAR) | Y |  |  |
 | 52 | `required_language` | 필수어학 | VARCHAR2(100 CHAR) | Y |  |  |
@@ -1023,7 +1023,7 @@ erDiagram
 | 57 | `respected_person` | 존경인물 | VARCHAR2(100 CHAR) | Y |  |  |
 | 58 | `respected_reason` | 존경이유 | CLOB | Y |  |  |
 | 59 | `school_name` | 학교명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 60 | `school_region` | 학교지역 | VARCHAR2(50 CHAR) | Y |  |  |
+| 60 | `school_region` | 학교지역 | VARCHAR2(50 CHAR) | Y |  | 블라인드라 넣지 않는다(파일에 있어도 읽지 않는다. newgrad-columns.yml. 2026-12-15) |
 | 61 | `test_type` | 검사유형 | VARCHAR2(50 CHAR) | Y |  |  |
 | 62 | `total_credit` | 전체이수학점 | NUMBER(5,1) | Y |  |  |
 | 63 | `total_grade_point_average` | 전체평균평점 | NUMBER(5,2) | Y |  |  |
@@ -1046,9 +1046,9 @@ erDiagram
 | 1 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
 | 3 | `sequence_number` | 순번(파일의 "경력입력순서") | NUMBER(10,0) | N | PK |  |
-| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(올린 때) |
-| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 SYSTEM |
-| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
+| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
+| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 | 7 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
 | 9 | `career_detail` | 경력상세설명 | CLOB | Y |  |  |
@@ -1080,9 +1080,9 @@ erDiagram
 | 1 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
 | 3 | `sequence_number` | 순번(올릴 때 파일의 줄 순서대로 매김) | NUMBER(10,0) | N | PK |  |
-| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(올린 때) |
-| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 SYSTEM |
-| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
+| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
+| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 | 7 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
 | 9 | `acquired_at` | 취득일자 | TIMESTAMP | Y |  |  |
@@ -1110,9 +1110,9 @@ erDiagram
 | 1 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
 | 3 | `sequence_number` | 순번(올릴 때 파일의 줄 순서대로 매김) | NUMBER(10,0) | N | PK |  |
-| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(올린 때) |
-| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 SYSTEM |
-| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
+| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
+| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 | 7 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
 | 9 | `course_name` | 전공과목명 | VARCHAR2(100 CHAR) | Y |  |  |
@@ -1143,9 +1143,9 @@ erDiagram
 | 1 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
 | 3 | `sequence_number` | 순번(파일의 "순서") | NUMBER(10,0) | N | PK |  |
-| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(올린 때) |
-| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 SYSTEM |
-| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
+| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
+| 6 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 | 7 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
 | 9 | `academic_note` | 학업과정중특기사항 | CLOB | Y |  |  |
@@ -1165,8 +1165,8 @@ erDiagram
 | 23 | `major_name` | 전공명 | VARCHAR2(100 CHAR) | Y |  |  |
 | 24 | `school_code` | 학교코드 | VARCHAR2(20 CHAR) | Y |  |  |
 | 25 | `school_name` | 학교명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 26 | `school_region` | 학교지역 | VARCHAR2(50 CHAR) | Y |  |  |
-| 27 | `school_region_code` | 학교지역코드 | VARCHAR2(20 CHAR) | Y |  |  |
+| 26 | `school_region` | 학교지역 | VARCHAR2(50 CHAR) | Y |  | 블라인드라 넣지 않는다(파일에 있어도 읽지 않는다. newgrad-columns.yml. 2026-12-15) |
+| 27 | `school_region_code` | 학교지역코드 | VARCHAR2(20 CHAR) | Y |  | 블라인드라 넣지 않는다(파일에 있어도 읽지 않는다. newgrad-columns.yml. 2026-12-15) |
 
 - 기본 키: (`applicant_number`, `recruitment_id`, `sequence_number`)
 - FK `new_grad_applicant_education_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
@@ -1184,9 +1184,9 @@ erDiagram
 |---|---|---|---|---|---|---|
 | 1 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 3 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(올린 때) |
-| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 SYSTEM |
-| 5 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 3 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
+| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
+| 5 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 | 6 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
 | 8 | `essay_1` | 에세이1 | CLOB | Y |  |  |
@@ -1606,9 +1606,11 @@ erDiagram
 | 8 | `apply_department_code` | 지원부서코드 | VARCHAR2(20 CHAR) | Y |  | DB 뷰라 코드도 받는다(2026-12-05 사용자) |
 | 9 | `apply_department_name` | 지원부서명 | VARCHAR2(100 CHAR) | Y |  | 화면에 보이는 값 |
 | 10 | `data_base_at` | 데이터기준일 | TIMESTAMP | Y |  |  |
-| 11 | `name` | 이름 | VARCHAR2(50 CHAR) | N |  |  |
-| 12 | `recruiter_code` | 채용담당자 사번 | VARCHAR2(30 CHAR) | Y |  | 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 -. 2026-12-05 사용자) |
-| 13 | `sourcing_channel` | 발굴경로(헤드헌터 · 추천 · 직접지원 등) | VARCHAR2(50 CHAR) | Y |  |  |
+| 11 | `military_period` | 병역기간(채용 시스템 뷰의 military_period. 글자 그대로) | VARCHAR2(50 CHAR) | Y |  | 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다 |
+| 12 | `military_service_status` | 병역구분(채용 시스템 뷰의 military_status) | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다 |
+| 13 | `name` | 이름 | VARCHAR2(50 CHAR) | N |  |  |
+| 14 | `recruiter_code` | 채용담당자 사번 | VARCHAR2(30 CHAR) | Y |  | 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 -. 2026-12-05 사용자) |
+| 15 | `sourcing_channel` | 발굴경로(헤드헌터 · 추천 · 직접지원 등) | VARCHAR2(50 CHAR) | Y |  |  |
 
 - 기본 키: (`applicant_number`)
 - 인덱스 `exp_applicant_applicant_type_index`: (applicant_type)

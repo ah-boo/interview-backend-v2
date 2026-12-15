@@ -15,7 +15,7 @@
 | `common` | `ApiException`, `GlobalExceptionHandler`, `PageResponse`, `ListResponse`, `Times`, `Chunks`, `JsonNodeConverter`, `YnConverter`, `DatedIdGenerator`, `H2OracleModeDialect`, `TablePrefixConfig` · `TablePrefixNamingStrategy`(표 접두사. [database.md](database.md) 3장), `HealthController`, `JobConfig`(AI 호출 스레드풀 `aiJobExecutor`, `app.jobs.*`. 이 밖에 경력 첨부파일 추출 전용 스레드풀 `app.experienced.extract-threads` 와 채용 시스템 뷰 전용 연결 풀 `app.experienced.view.max-pool-size` 가 따로 있다) | 1, 2.9 |
 | `auth` | `SecurityConfig`, `JwtTokenService`, `AuthService`, `TokenStore`, `AuthProvider`, `SecretsGuard` | 2.1 |
 | `user` | `PersonDirectory`, `PermissionService`, `GrantService`, `GrantSource`, `AdminUserController`, `AdminDepartmentController` | 2.4, 8 |
-| `persona` | `Persona`, `PersonaService`, `PersonaController`, `PersonaInitializer`, `PersonaDefaults`, `BadgeColor` | 2.12 |
+| `persona` | `Persona`, `PersonaService`(사용 중 다섯 개 한도, `updatedAt` 으로 동시 수정 막기. 2026-12-15), `PersonaController`, `PersonaInitializer`, `PersonaDefaults`, `BadgeColor` | 2.12 |
 | `agentconfig` | `Agent`, `AgentConfigService`, `AgentConfigController`, `Track`, `InterviewType`, `ApplicantType` | 7 |
 | `briefing` | `BriefingNightBatch`, `BriefingNightController`, `NightBatchSource`, `BriefingProperties` | 14 |
 | `newgrad` | `NewGradController`, `NewGradSeasonController`, `NewGradMyController`, `NewGradGeneration`, `NewGradNightBatch`, `NewGradGrantSource` | 10, 12 |

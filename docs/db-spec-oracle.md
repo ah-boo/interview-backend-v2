@@ -726,7 +726,7 @@ erDiagram
 | 3 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만든 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 페르소나, Y = 지운 페르소나. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 | 5 | `description` | 설명 | VARCHAR2(1000 CHAR) | N |  | 면접위원이 페르소나를 고를 때 보는 문장. 화면은 120자까지 받는다 |
-| 6 | `is_enabled` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 면접위원이 고를 수 없다 |
+| 6 | `is_enabled` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 칩에 보이지 않고 페르소나 묶음을 만들지 않는다. Y 인 것은 다섯까지(서버가 검사. 2026-12-15) |
 | 7 | `follow_up_guide` | 꼬리 질문 가이드 | VARCHAR2(1000 CHAR) | Y |  | 경우별(답변이 모호하면 · 성과가 과해 보이면 · 답변이 충분하면) 여러 줄 |
 | 8 | `guard_rule` | 이 페르소나만의 지침(예: 모든 지원자에게 같은 표현으로 묻는다) | VARCHAR2(1000 CHAR) | Y |  |  |
 | 9 | `interview_style` | 면접 스타일 | VARCHAR2(1000 CHAR) | N |  | AI에게 그대로 주는 지시문("~를 묻고, ~하면 ~를 다시 묻는다") |

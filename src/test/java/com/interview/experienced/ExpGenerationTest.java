@@ -506,11 +506,22 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(copied.getGeneratedQuestionSetId()).isEqualTo(origin.getQuestionSetId()).isNotEqualTo(copied.getQuestionSetId());
 
         // 새로 켠 페르소나: 불러오기 때 그 페르소나 묶음만 만든다. 지우면 칩에서 빠진다
+        // 사용 중인 페르소나는 다섯까지다(2026-12-15). 다섯이 켜져 있으면 하나(pid 가 아닌 마지막 것)를 잠시 꺼 자리를 낸다
+        String off = null;
+        if (enabled.size() >= 5) {
+            for (JsonNode e : enabled) {
+                if (!e.get("id").asText().equals(pid)) {
+                    off = e.get("id").asText();
+                }
+            }
+            api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + off, "{\"enabled\":false}").expect(200);
+        }
+        final int addedAt = off == null ? enabled.size() : enabled.size() - 1;
         final String added = api(HttpMethod.POST, admin, "/api/v1/admin/personas",
                 "{\"name\":\"새 경력 페르소나\",\"tone\":\"NAVY\",\"description\":\"사례를 끝까지 확인합니다.\",\"interviewStyle\":\"실제 사례를 묻는다.\"}")
                 .expect(200).json.get("id").asText();
         try {
-            assertThat(jobOf(apiGet(admin, url).expect(200).json).get("personas").get(enabled.size()).get("state").asText()).isEqualTo("NONE");
+            assertThat(jobOf(apiGet(admin, url).expect(200).json).get("personas").get(addedAt).get("state").asText()).isEqualTo("NONE");
             api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
             await("새 페르소나 묶음", new Callable<Boolean>() {
                 @Override
@@ -522,6 +533,9 @@ class ExpGenerationTest extends ApiTestSupport {
             assertThat(fresh.get("questions").get(0).get("text").asText()).startsWith("[새 경력 페르소나] ");
         } finally {
             api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + added, null).expect(204);
+            if (off != null) {
+                api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + off, "{\"enabled\":true}").expect(200);
+            }
         }
         assertThat(jobOf(apiGet(admin, url).expect(200).json).get("personas").size()).isEqualTo(enabled.size());
     }

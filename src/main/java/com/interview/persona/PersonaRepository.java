@@ -14,4 +14,7 @@ public interface PersonaRepository extends JpaRepository<Persona, String> {
 
     /** 지우지 않은 것의 수. */
     long countByDeletedFalse();
+
+    /** 사용 중인(지우지 않고 켠) 페르소나 수. 다섯까지다(API 명세 2.12). */
+    long countByDeletedFalseAndEnabledTrue();
 }

@@ -1,6 +1,9 @@
 package com.interview.persona;
 
+import java.time.OffsetDateTime;
 import java.util.List;
+
+import com.interview.common.Times;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -23,6 +26,8 @@ public final class PersonaDtos {
         private final String followUpGuide;
         private final String guard;
         private final boolean enabled;
+        /** 마지막으로 고친 때(초 단위). 고칠 때 돌려보내면 그 사이 다른 사람이 고쳤는지 본다(2026-12-15). */
+        private final OffsetDateTime updatedAt;
 
         public PersonaDto(Persona p) {
             this.id = p.getId();
@@ -34,6 +39,7 @@ public final class PersonaDtos {
             this.followUpGuide = p.getFollowUpGuide();
             this.guard = p.getGuard();
             this.enabled = p.isEnabled();
+            this.updatedAt = Times.toOffset(p.getUpdatedAt());
         }
     }
 
@@ -91,5 +97,7 @@ public final class PersonaDtos {
         private String followUpGuide;
         private String guard;
         private Boolean enabled;
+        /** PATCH 에 name 과 함께 보내면 지금 수정일과 견준다. 다르면 409 PERSONA_CHANGED(2026-12-15). */
+        private OffsetDateTime updatedAt;
     }
 }

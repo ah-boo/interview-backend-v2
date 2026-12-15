@@ -1,6 +1,6 @@
 # 데이터베이스
 
-표 사이의 관계를 그린 그림은 [erd.md](erd.md)에 있다(`db/oracle/schema.sql` 에서 뽑았다).
+표 사이의 관계를 그린 그림은 [erd.md](erd.md)에 있다(`db/oracle/schema.sql` 에서 뽑았다). Oracle 기준의 칸 전체 명세(타입 · NULL · 키 · 제약 · 인덱스 · 칸 주석)와 영역별 ERD 는 [db-spec-oracle.md](db-spec-oracle.md).
 
 ## 1. 테이블
 

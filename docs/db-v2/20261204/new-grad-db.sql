@@ -30,9 +30,9 @@ COMMENT ON TABLE new_grad_recruitment IS '채용 시즌';
 COMMENT ON COLUMN new_grad_recruitment.recruitment_id IS '채용 시즌 ID. NGR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGR2026120400000001. 만들 때 매기고 바꾸지 않는다';
 COMMENT ON COLUMN new_grad_recruitment.recruitment_name IS '채용 시즌 이름(예 "2026년 하반기 신입 채용"). 지우지 않은 시즌끼리 겹치지 않는다';
 COMMENT ON COLUMN new_grad_recruitment.applicant_type IS '신입 유형 코드 OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다'
-COMMENT ON COLUMN new_grad_recruitment.status IS '상태 READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). 면접 날짜로만 바뀐다: 면접 시작일 전이거나 일정이 없으면 READY, 오늘이 면접 시작일 ~ 종료일이면 OPEN, 종료일 다음 날 CLOSED(하루 한 번 00:10 작업. 수정아이디 SYSTEM). 관리자가 직접 CLOSED 로 바꿀 수 있고 다시 열지 않는다(2026-12-15)';
-COMMENT ON COLUMN new_grad_recruitment.interview_start_date IS '면접 시작일. 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL(2026-12-15). 일정 없이 직접 마감하면 종료일만 찰 수 있다';
-COMMENT ON COLUMN new_grad_recruitment.interview_end_date IS '면접 종료일. 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣고, 관리자가 직접 마감하면 그날로 바꾼다. 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다. 일정이 없으면 NULL(2026-12-15. 마감일 closed_at 을 대신한다)';
+COMMENT ON COLUMN new_grad_recruitment.status IS '상태 READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). 면접 날짜로만 바뀐다: 면접 시작일 전이거나 일정이 없으면 READY, 오늘이 면접 시작일 ~ 종료일이면 OPEN, 종료일 다음 날 CLOSED(하루 한 번 00:10 작업. 수정아이디 SYSTEM). 관리자가 직접 CLOSED 로 바꿀 수 있고(날짜는 그대로. 마감한 시즌은 자동 작업이 건드리지 않는다) 다시 열지 않는다(2026-12-15)';
+COMMENT ON COLUMN new_grad_recruitment.interview_start_date IS '면접 시작일. 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL. 관리자가 직접 마감해도 바꾸지 않는다(2026-12-15)';
+COMMENT ON COLUMN new_grad_recruitment.interview_end_date IS '면접 종료일. 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣는다(관리자가 직접 마감해도 바꾸지 않는다). 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다(일정 없이 마감했으면 마감한 날 + 30일). 일정이 없으면 NULL(2026-12-15. 마감일 closed_at 을 대신한다)';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_scheduled_at IS '예약한 "확인 필요 모두 다시 만들기"를 시작할 때. 예약이 없으면 NULL';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_requested_at IS '그 예약을 한 때';
 COMMENT ON COLUMN new_grad_recruitment.regeneration_requested_by IS '그 예약을 한 관리자의 사번';

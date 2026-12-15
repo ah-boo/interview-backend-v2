@@ -1295,13 +1295,13 @@ erDiagram
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 만들 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번(마감 · 지우기 · 이 시즌의 올리기 · 조 고치기 · 다시 만들기). 만들 때는 등록아이디와 같다. 자동 마감 · 자동 삭제처럼 시스템이 고치면 SYSTEM |
 | 7 | `applicant_type` |  | VARCHAR2(30 CHAR) | N |  | 신입 유형 코드 OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다 |
-| 8 | `interview_end_date` | 면접 종료일 | DATE | Y |  | 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣고, 관리자가 직접 마감하면 그날로 바꾼다. 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다. 일정이 없으면 NULL(2026-12-15. 마감일 closed_at 을 대신한다) |
-| 9 | `interview_start_date` | 면접 시작일 | DATE | Y |  | 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL(2026-12-15). 일정 없이 직접 마감하면 종료일만 찰 수 있다 |
+| 8 | `interview_end_date` | 면접 종료일 | DATE | Y |  | 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣는다(관리자가 직접 마감해도 바꾸지 않는다). 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다(일정 없이 마감했으면 마감한 날 + 30일). 일정이 없으면 NULL(2026-12-15. 마감일 closed_at 을 대신한다) |
+| 9 | `interview_start_date` | 면접 시작일 | DATE | Y |  | 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL. 관리자가 직접 마감해도 바꾸지 않는다(2026-12-15) |
 | 10 | `recruitment_name` | 채용 시즌 이름(예 "2026년 하반기 신입 채용") | VARCHAR2(60 CHAR) | N |  | 지우지 않은 시즌끼리 겹치지 않는다 |
 | 11 | `regeneration_requested_at` | 그 예약을 한 때 | TIMESTAMP | Y |  |  |
 | 12 | `regeneration_requested_by` | 그 예약을 한 관리자의 사번 | VARCHAR2(30 CHAR) | Y |  |  |
 | 13 | `regeneration_scheduled_at` | 예약한 "확인 필요 모두 다시 만들기"를 시작할 때 | TIMESTAMP | Y |  | 예약이 없으면 NULL |
-| 14 | `status` |  | VARCHAR2(20 CHAR) | N |  | 상태 READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). 면접 날짜로만 바뀐다: 면접 시작일 전이거나 일정이 없으면 READY, 오늘이 면접 시작일 ~ 종료일이면 OPEN, 종료일 다음 날 CLOSED(하루 한 번 00:10 작업. 수정아이디 SYSTEM). 관리자가 직접 CLOSED 로 바꿀 수 있고 다시 열지 않는다(2026-12-15) |
+| 14 | `status` |  | VARCHAR2(20 CHAR) | N |  | 상태 READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). 면접 날짜로만 바뀐다: 면접 시작일 전이거나 일정이 없으면 READY, 오늘이 면접 시작일 ~ 종료일이면 OPEN, 종료일 다음 날 CLOSED(하루 한 번 00:10 작업. 수정아이디 SYSTEM). 관리자가 직접 CLOSED 로 바꿀 수 있고(날짜는 그대로. 마감한 시즌은 자동 작업이 건드리지 않는다) 다시 열지 않는다(2026-12-15) |
 
 - 기본 키: (`recruitment_id`)
 - 인덱스 `new_grad_recruitment_status_interview_end_date_index`: (status, interview_end_date)

@@ -28,7 +28,7 @@ import lombok.Setter;
  * <br>- 상태(2026-12-15 사용자 결정. 날짜로만 바뀐다): READY(면접 준비. 면접 시작일 전이거나 일정이 없다) → OPEN(면접 진행. 오늘이 면접 기간 안)
  *   → CLOSED(마감. 면접 종료일 다음 날, 또는 관리자가 직접). 다시 열기는 없다.
  * <br>- 면접 시작일 · 종료일(`interview_start_date` · `interview_end_date`)은 그 시즌 조의 가장 이른 · 늦은 면접일이다(일정이 바뀔 때마다 다시 넣는다).
- *   직접 마감하면 종료일을 그날로 바꾼다. 종료일 + 30일 뒤 자동 삭제. 2026-12-15 에 마감일 `closed_at` 을 이 두 칸으로 바꿨다.
+ *   직접 마감하면 상태만 바꾸고 날짜는 그대로 둔다. 종료일 + 30일 뒤 자동 삭제(일정 없이 마감했으면 마감한 날 + 30일). 2026-12-15 에 마감일 `closed_at` 을 이 두 칸으로 바꿨다.
  * <br>- 지우면(관리자 또는 자동 삭제) 줄을 지우지 않고 `is_deleted` 를 Y 로 바꾼다. 지우지 않은 시즌끼리 이름이 겹치지 않는다
  * (설계는 함수 유니크 인덱스로 막는데 JPA 와 H2 로는 적을 수 없어 서버 검사만 있다. {@link NewGradSeasonService}).
  */
@@ -74,7 +74,7 @@ public class NewGradRecruitment extends AuditedRow {
     @Column(name = "interview_start_date")
     private LocalDate interviewStartDate;
 
-    /** 면접 종료일: 이 시즌 조 가운데 가장 늦은 면접일. 직접 마감하면 그날. 다음 날 자동 마감, + 30일 뒤 자동 삭제(2026-12-15). */
+    /** 면접 종료일: 이 시즌 조 가운데 가장 늦은 면접일. 다음 날 자동 마감, + 30일 뒤 자동 삭제(2026-12-15). 직접 마감해도 바꾸지 않는다. */
     @Column(name = "interview_end_date")
     private LocalDate interviewEndDate;
 

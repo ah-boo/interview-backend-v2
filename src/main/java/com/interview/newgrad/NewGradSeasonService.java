@@ -30,7 +30,7 @@ import lombok.RequiredArgsConstructor;
  * - 마감한 시즌은 보기만 된다. 다시 열기는 없다(`docs/db-v2/20261204/new-grad-db.md` 3.1절).
  * - 지우기는 시즌에 지움 표시만 한다. 그 아래의 지원자 · 일정 · 질문 줄은 그대로 두고, 지운 시즌은 어느 경로로도 열리지 않는다.
  * - 상태는 면접 날짜로 바뀐다(2026-12-15 사용자 결정): 면접 준비(READY) → 면접 진행(OPEN. 오늘이 면접 시작일 ~ 종료일) → 마감(CLOSED. 종료일 다음 날).
- *   면접 시작일 · 종료일은 면접 일정이 바뀔 때마다 다시 넣는다({@link NewGradScheduleStore#refreshInterviewDates}). 관리자가 직접 마감하면 종료일을 그날로 바꾼다.
+ *   면접 시작일 · 종료일은 면접 일정이 바뀔 때마다 다시 넣는다({@link NewGradScheduleStore#refreshInterviewDates}). 관리자가 직접 마감하면 상태만 마감으로 바꾸고 날짜는 그대로 둔다(2026-12-15 사용자 결정).
  *   날짜가 바뀌면 하루 한 번 상태를 맞추고({@link #autoClose}), 종료일 + 30일이 지나면 저절로 지워진다
  *   ({@link #autoDelete}. 시즌 줄의 지움 표시만. 둘 다 수정아이디 SYSTEM).
  */
@@ -101,7 +101,8 @@ public class NewGradSeasonService {
         return view(repository.save(season), names.lookup());
     }
 
-    /** 마감: 그 시즌의 올리기 · 고치기 · 질문 다시 만들기를 막는다. 예약해 둔 "모두 다시 만들기"는 없앤다. 면접 종료일을 마감한 날로 바꾼다(2026-12-15). */
+    /** 마감: 그 시즌의 올리기 · 고치기 · 질문 다시 만들기를 막는다. 예약해 둔 "모두 다시 만들기"는 없앤다.
+     * 면접 시작일 · 종료일은 바꾸지 않고 상태만 바꾼다(2026-12-15 사용자 결정). 마감한 시즌은 자동 작업이 상태를 건드리지 않는다. */
     @Transactional
     public ObjectNode close(String id, CurrentUser user) {
         NewGradRecruitment season = seasons.require(id);
@@ -109,7 +110,6 @@ public class NewGradSeasonService {
             throw ApiException.conflict("SEASON_ALREADY_CLOSED", "이미 마감한 채용 시즌입니다. 화면을 새로 읽어 주세요.");
         }
         season.setStatus(NewGradRecruitment.CLOSED);
-        season.setInterviewEndDate(Times.today());
         season.touch(NewGradNames.who(user), Times.now());
         clearPlan(season);
         return view(repository.save(season), names.lookup());

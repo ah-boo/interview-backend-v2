@@ -100,7 +100,8 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 ```
 
 - `src/test/java/com/interview/tools/OracleSchemaGenerator` 가 엔티티를 스캔해 Hibernate 의 스키마 생성 결과를 Oracle 방언으로 출력한다. DB 연결이 필요 없다.
-- 복합 기본 키의 칸은 설계 SQL 의 순서로 적는다(2026-12-16). Hibernate 는 알파벳순으로 적어, 그대로 두면 앞 칸(면접 키 · 채용 시즌 등)으로 찾는 조회와 외래 키가 인덱스를 타지 못한다. 로컬 · 테스트 H2 는 Hibernate 가 만든 순서 그대로다.
+- **칸 순서**(2026-12-16 사용자 결정): 설계 SQL 의 순서를 그대로 따른다. 기본 키 → 외래 키(지원자 · 면접위원 번호 포함) → 구분자(유형 · 종류 · 상태 · 사용 여부 등) → 나머지 → 등록아이디 · 등록일 · 수정아이디 · 수정일 · 삭제 유무. 새 칸은 설계 SQL 의 맞는 자리에 넣는다(`OracleSchemaTest.columnsFollowTheAgreedOrder`). 엔티티의 필드 순서와는 상관없다.
+- 복합 기본 키의 칸도 설계 SQL 의 순서로 적는다(2026-12-16). Hibernate 는 알파벳순으로 적어, 그대로 두면 앞 칸(면접 키 · 채용 시즌 등)으로 찾는 조회와 외래 키가 인덱스를 타지 못한다. 로컬 · 테스트 H2 는 Hibernate 가 만든 순서 그대로다.
 - 엔티티를 바꾸고 다시 만들지 않으면 `OracleSchemaTest.schemaFileIsUpToDate` 가 실패한다.
 - 이 파일에는 표 접두사가 없다(운영용). 개발 DB 에는 `./gradlew generatePrefixedSchema` 로 만든 판을 돌린다(아래 "운영과 개발이 DB 를 같이 쓴다").
 

@@ -197,6 +197,26 @@ public final class DesignConstraintsGenerator {
         return keys;
     }
 
+    /** 설계의 칸 순서: 표 이름(소문자) → 칸 이름. schema.sql 의 표도 이 순서로 적는다(OracleSchemaGenerator). */
+    static Map<String, List<String>> columns(File projectDir) throws IOException {
+        Map<String, List<String>> columns = new HashMap<String, List<String>>();
+        for (String name : FILES) {
+            List<String> current = null;
+            for (String line : read(new File(projectDir, DESIGN_DIR + "/" + name)).split("\n")) {
+                Matcher create = CREATE_TABLE.matcher(line);
+                if (create.matches()) {
+                    current = new ArrayList<String>();
+                    columns.put(create.group(1).toLowerCase(Locale.ROOT), current);
+                } else if (line.startsWith(");")) {
+                    current = null;
+                } else if (current != null && !line.trim().startsWith("CONSTRAINT ")) {
+                    current.add(line.trim().split("\\s+")[0].toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        return columns;
+    }
+
     private static void section(StringBuilder sql, String title, List<String> statements) {
         sql.append("-- ").append(title).append(" ").append(statements.size()).append("개\n");
         for (String statement : statements) {

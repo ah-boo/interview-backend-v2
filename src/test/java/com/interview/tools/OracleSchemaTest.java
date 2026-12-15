@@ -109,6 +109,37 @@ class OracleSchemaTest {
         assertThat(schema).contains("primary key (recruitment_id, interview_kind_code, group_code, employee_number)");
     }
 
+    /**
+     * 설계의 칸 순서 규칙(2026-12-16 사용자 결정): 기본 키 → 외래 키(지원자 · 면접위원 번호와 섞일 수 있다) → 구분자 → 나머지 → 공통 다섯 칸.
+     * 구분자를 어디까지로 볼지는 사람이 정하므로 여기서는 기본 키 · 외래 키 · 공통 칸의 자리만 본다.
+     */
+    @Test
+    void columnsFollowTheAgreedOrder() throws Exception {
+        java.util.Map<String, List<String>> keys = DesignConstraintsGenerator.primaryKeys(new File("."));
+        java.util.Map<String, Set<String>> foreignKeys = new java.util.HashMap<String, Set<String>>();
+        for (String statement : DesignConstraintsGenerator.generate(new File(".")).foreignKeys) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("ALTER TABLE (\\w+) .* FOREIGN KEY \\((\\w+)\\)").matcher(statement);
+            assertThat(m.find()).isTrue();
+            foreignKeys.computeIfAbsent(m.group(1), k -> new HashSet<String>()).add(m.group(2));
+        }
+        java.util.Map<String, List<String>> tables = DesignConstraintsGenerator.columns(new File("."));
+        assertThat(tables).hasSizeGreaterThan(40);
+        for (java.util.Map.Entry<String, List<String>> table : tables.entrySet()) {
+            List<String> columns = table.getValue();
+            List<String> key = keys.get(table.getKey());
+            int tail = columns.size() - 5;
+            assertThat(columns.subList(0, key.size())).as(table.getKey() + " 의 기본 키는 맨 위").isEqualTo(key);
+            assertThat(columns.subList(tail, columns.size())).as(table.getKey() + " 의 공통 칸은 맨 아래")
+                    .containsExactly("created_by", "created_at", "updated_by", "updated_at", "is_deleted");
+            boolean keysEnded = false;
+            for (String column : columns.subList(key.size(), tail)) {
+                boolean foreign = foreignKeys.getOrDefault(table.getKey(), new HashSet<String>()).contains(column);
+                assertThat(foreign && keysEnded).as(table.getKey() + "." + column + " 은 외래 키라 다른 칸보다 위").isFalse();
+                keysEnded = keysEnded || !(foreign || "applicant_number".equals(column) || "employee_number".equals(column));
+            }
+        }
+    }
+
     /** 사내 DB 를 다시 만들 때 쓰는 지우기 스크립트(db/oracle/reset-app-tables.sql)가 schema.sql 의 표 · 시퀀스를 모두 담는다. */
     @Test
     void resetScriptCoversEverySchemaObject() throws Exception {

@@ -98,7 +98,7 @@ public class Something extends AuditedRow {         // is_deleted 와 등록 · 
 2026-12-15 부터 사내 DB 는 지운 뒤 통째로 다시 만든다(`docs/database.md` 3장). ALTER 문이나 변경 SQL(`db/oracle/changes/`)을 만들지 않는다.
 
 1. `./gradlew generateOracleSchema generateDesignConstraints` 로 `schema.sql` · `design-constraints.sql` 을 다시 만든다.
-2. 표 · 칸 · 제약 · 칸 설명이 바뀌었으면 설계 SQL(`docs/db-v2/20261204/*.sql`)도 같이 고친다(제약은 여기서 나오고, 명세서의 칸 설명도 여기 `COMMENT` 에서 읽는다).
+2. 표 · 칸 · 제약 · 칸 설명이 바뀌었으면 설계 SQL(`docs/db-v2/20261204/*.sql`)도 같이 고친다(제약은 여기서 나오고, 명세서의 칸 설명도 여기 `COMMENT` 에서 읽는다). 새 칸은 순서에 맞는 자리에 넣는다: 기본 키 → 외래 키 → 구분자 → 나머지 → 공통 다섯 칸(`created_by` · `created_at` · `updated_by` · `updated_at` · `is_deleted`).
 3. 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 `docs/db-spec-oracle.md` 를 다시 만든다.
 4. 표를 더하거나 없앴으면 `db/oracle/reset-app-tables.sql` 의 목록을 고친다(없앤 표는 목록에 남긴다).
 5. 사내에서 `reset-app-tables.sql` → `schema.sql` → `design-constraints.sql` 순으로 돌린다(데이터가 모두 사라진다).

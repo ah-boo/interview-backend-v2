@@ -62,7 +62,7 @@ class ExpApplicantListMixedDataTest extends ExpMixedDataSupport {
         // 숨기는 지원자(사본 2)의 잘못 추출된 파일은 건수에 들어가지 않는다
         jdbc.update("UPDATE EXPERIENCED_APPLICANT_ATTACHMENT SET EXTRACTION_STATUS = 'FAILED', FAILURE_REASON = '지난 면접' WHERE APPLICANT_NUMBER LIKE '%~2'");
 
-        JsonNode whole = applicantService.list(null, null, null, null, Integer.valueOf(0), Integer.valueOf(100000));
+        JsonNode whole = applicantService.list(null, null, null, null, null, Integer.valueOf(0), Integer.valueOf(100000));
         assertThat(whole.get("total").asInt()).isGreaterThan(50);
         // 여러 상태가 실제로 들어 있다
         JsonNode qs = whole.get("questionSummary");
@@ -130,7 +130,7 @@ class ExpApplicantListMixedDataTest extends ExpMixedDataSupport {
         for (Object[] c : cases) {
             String what = "경력 지원자 목록 q=[" + c[0] + "] type=[" + c[1] + "] questionState=[" + c[2] + "] needsCheck=[" + c[3] + "] page=" + c[4] + " size="
                     + c[5];
-            JsonNode now = applicantService.list((String) c[0], (String) c[1], (String) c[2], (String) c[3], (Integer) c[4], (Integer) c[5]);
+            JsonNode now = applicantService.list((String) c[0], (String) c[1], (String) c[2], (String) c[3], null, (Integer) c[4], (Integer) c[5]);
             withRows += now.get("items").size() > 0 ? 1 : 0;
             // 거른 건수는 전체를 넘지 않고, 한 쪽의 줄 수는 건수와 쪽 크기를 넘지 않는다
             assertThat(now.get("total").asInt()).as(what).isLessThanOrEqualTo(whole.get("total").asInt());
@@ -148,7 +148,7 @@ class ExpApplicantListMixedDataTest extends ExpMixedDataSupport {
         // 화면 경로도 같은 것을 준다
         String admin = login("E1001");
         final String pickedType = type;
-        ListParity.assertSameStable("화면 경로", () -> applicantService.list(null, pickedType, null, "Y", Integer.valueOf(0), Integer.valueOf(10)),
+        ListParity.assertSameStable("화면 경로", () -> applicantService.list(null, pickedType, null, "Y", null, Integer.valueOf(0), Integer.valueOf(10)),
                 () -> apiGet(admin, ADMIN_BASE + "/applicants?applicantType=" + pickedType + "&needsCheck=Y&page=0&size=10").expect(200).json);
     }
 }

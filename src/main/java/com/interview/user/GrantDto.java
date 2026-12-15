@@ -14,7 +14,7 @@ import lombok.Getter;
 /**
  * 면접위원의 권한(응답의 grant). 관리자에게는 만들지 않는다(null).
  * 지금 쓸 수 있는 면접위원 권한 줄이 없으면 { state: "NONE", sources: [] } 만 나간다.
- * sources 는 쓸 수 있는 줄의 받은 곳(코드 그룹 GRANT_SOURCE): 신입 일정 NEW_GRAD_SCHEDULE, 경력 일정 EXPERIENCED_SCHEDULE.
+ * sources 는 쓸 수 있는 줄의 받은 곳: 신입 일정 NEW_GRAD_SCHEDULE, 경력 일정 EXPERIENCED_SCHEDULE.
  * 마지막 면접일은 줄의 끝(end_at = 마지막 면접일 + app.grant.days 의 다음 날 0시)에서 거꾸로 센다.
  */
 @Getter

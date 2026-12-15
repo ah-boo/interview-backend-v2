@@ -27,7 +27,7 @@ import lombok.Setter;
  * <br>- 지우면 줄을 지우지 않고 삭제 유무를 Y 로 바꾼다. 지운 것은 어느 목록에도 나오지 않는다.
  * <br>- 이름은 지우지 않은 것끼리만 겹치지 않는다. 설계는 이것을 함수 유니크 인덱스로 막는데(`persona_persona_name_unique`),
  * JPA 와 H2 로는 그 인덱스를 적을 수 없어 엔티티에는 유니크 제약이 없다. 서버 검사({@link PersonaService})가 먼저 막는다.
- * <br>- `badge_tone` 은 배지 색 코드(NAVY 등. 코드 관리의 "배지 색" 그룹 {@link com.interview.code.CodeService#BADGE_COLOR} 의 코드 값)다.
+ * <br>- `badge_tone` 은 배지 색 코드(NAVY 등. {@link BadgeColor} 의 이름)다.
  * <br>- 등록 · 수정 네 칸은 비우지 않는다. 서버가 넣은 처음 값의 등록아이디는 SYSTEM 이고, 처음 넣을 때 수정 칸은 등록 칸과 같다.
  */
 @Entity

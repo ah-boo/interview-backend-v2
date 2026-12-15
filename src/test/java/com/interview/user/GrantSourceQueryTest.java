@@ -205,12 +205,10 @@ class GrantSourceQueryTest extends ApiTestSupport {
     private String season(String name, String status, boolean deleted) {
         NewGradRecruitment r = new NewGradRecruitment();
         r.setName(name + (System.nanoTime() % 100000L));
-        r.setYear(Integer.valueOf(2026));
-        r.setHalf("H2");
         r.setApplicantType("OPEN");
         r.setStatus(status);
         if (NewGradRecruitment.CLOSED.equals(status)) {
-            r.setClosedAt(Times.now());
+            r.setInterviewEndDate(Times.today());
         }
         r.stamp(AuditedRow.SYSTEM, Times.now());
         if (deleted) {

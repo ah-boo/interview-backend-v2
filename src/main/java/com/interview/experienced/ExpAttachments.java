@@ -4,8 +4,6 @@ import static com.interview.experienced.ExpStore.n;
 import static com.interview.experienced.ExpStore.s;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -293,7 +291,6 @@ class ExpAttachments {
                 a.setStatus(ExpAttachment.DOWNLOAD_FAILED);
                 a.setFailureReason(reason("MISSING"));
                 a.setStoragePath(null);
-                a.setFileFingerprint(null);
                 a.setExtractedAt(now);
                 a.touch(a.getUpdatedBy(), now);
             }
@@ -331,12 +328,10 @@ class ExpAttachments {
             // 받은 원본을 저장소에 두지 못해도 받기 실패다(2026-12-07): 잡지 않으면 줄이 받기 전으로 남아 끝나지 않는다
             try {
                 final String path = fileStore.put(id, found.getFileName(), bytes);
-                final String fingerprint = sha256(bytes);
                 tx.execute(status -> {
                     ExpAttachment a = current(id, round);
                     if (a != null) {
                         a.setStoragePath(path);
-                        a.setFileFingerprint(fingerprint);
                         LocalDateTime now = Times.now();
                         a.setStatus(ExpAttachment.RUNNING);
                         a.setMethod("IMAGE".equals(a.getFileKind()) ? "OCR" : "TEXT");
@@ -397,18 +392,6 @@ class ExpAttachments {
         return a != null && a.getRound().intValue() == round && a.isBusy() ? a : null;
     }
 
-    private static String sha256(byte[] bytes) {
-        try {
-            StringBuilder sb = new StringBuilder();
-            for (byte b : MessageDigest.getInstance("SHA-256").digest(bytes)) {
-                sb.append(String.format("%02x", Integer.valueOf(b & 0xff)));
-            }
-            return sb.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     private static final class Outcome {
         String status;
         String reasonCode;
@@ -460,7 +443,6 @@ class ExpAttachments {
             a.setMethod(o.method);
         }
         a.setText(o.text == null || o.text.isEmpty() ? null : o.text);
-        a.setCharacterCount(Integer.valueOf(chars(o.text)));
         a.setExtractedAt(now);
         a.touch(a.getUpdatedBy(), now);
     }

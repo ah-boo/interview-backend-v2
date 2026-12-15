@@ -135,7 +135,7 @@ public class ExpScheduleList {
             String code = ExpScheduleItems.t(g.getInterviewKindCode());
             AgentConfigDtos.AgentDto agent = ExpScheduleItems.agentOf(agents, ExpScheduleItems.t(g.getApplicantType()), code);
             int count = g.getRowCount().intValue();
-            if (agent == null || (!agent.isEnabled() && !agent.isEverUsed())) {
+            if (agent == null || !agent.isShown()) {
                 kindMissing += count;
             }
             String name = ExpSchedule.kindName(agent, code);

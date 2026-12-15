@@ -76,7 +76,7 @@ class AgentUsageTest extends ApiTestSupport {
         JsonNode use = use(kind);
         assertThat(use.get("applicants").asInt()).isEqualTo(2);
         assertThat(use.get("interviews").asInt()).isEqualTo(2);
-        assertThat(use.get("bank").asInt()).isZero();
+        assertThat(use.has("bank")).isFalse(); // 질문 은행은 없앴다(2026-12-15)
         assertThat(use.get("any").asBoolean()).isTrue();
         // 목록도 같은 수를 준다
         assertThat(listed(kind).get("use")).isEqualTo(use);

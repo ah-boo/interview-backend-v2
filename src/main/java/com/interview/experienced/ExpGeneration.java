@@ -67,9 +67,9 @@ class ExpGeneration {
     /** 면접 종류별 리포트(2026-12-15): 질문 유형마다 요약 한 칸 + 확인할 점 하나. */
     private static final List<String> KIND_PARTS = Arrays.asList("KIND_SUMMARY", "CHECK_POINTS");
     /** 지시문 판(prompt_version, 2026-12-15). 서버가 정한 글자다(Agent 가 돌려주지 않는다). 신입과 같은 글자. */
-    static final String PROMPT_COMMON = "common-report-v1";
-    static final String PROMPT_KIND = "kind-report-v1";
-    static final String PROMPT_QUESTIONS = "questions-v1";
+    static final String PROMPT_COMMON = "common-report-v2"; // v2(2026-12-16): 지원자 프로필을 대상 조건과 같은 이름으로
+    static final String PROMPT_KIND = "kind-report-v3"; // v3(2026-12-16): 지원자 프로필 이름표 · 시스템 계산. v2(2026-12-15): 학력 · 경력 요약(career)
+    static final String PROMPT_QUESTIONS = "questions-v2"; // v2(2026-12-16): 지원자 프로필 이름표 · 시스템 계산
     /** 페르소나 묶음(말투만 바꾸기, 2026-12-15). */
     static final String PROMPT_RESTYLE = "restyle-v1";
 
@@ -78,7 +78,6 @@ class ExpGeneration {
     private final ExpQuestionSetRepository setRepository;
     private final ExpQuestionRepository questionRepository;
     private final ExpKindReportRepository kindRepository;
-    private final ExpCheckPointRepository checkPointRepository;
     private final ExpAttachmentRepository attachmentRepository;
     private final ExpInterviewScheduleRepository scheduleRepository;
     private final ExpStore store;
@@ -99,7 +98,7 @@ class ExpGeneration {
 
     ExpGeneration(ExpPreInterviewReportRepository reportRepository, ExpPreInterviewReportAttachmentRepository reportFileRepository,
             ExpQuestionSetRepository setRepository, ExpQuestionRepository questionRepository, ExpKindReportRepository kindRepository,
-            ExpCheckPointRepository checkPointRepository, ExpAttachmentRepository attachmentRepository,
+            ExpAttachmentRepository attachmentRepository,
             ExpInterviewScheduleRepository scheduleRepository, ExpStore store, AgentConfigService agentConfigService,
             QuestionPrepService questionPrepService, PersonaService personaService, AgentClient agentClient, ExperiencedProperties props,
             BriefingProperties briefingProps,
@@ -109,7 +108,6 @@ class ExpGeneration {
         this.setRepository = setRepository;
         this.questionRepository = questionRepository;
         this.kindRepository = kindRepository;
-        this.checkPointRepository = checkPointRepository;
         this.attachmentRepository = attachmentRepository;
         this.scheduleRepository = scheduleRepository;
         this.store = store;
@@ -632,7 +630,7 @@ class ExpGeneration {
     }
 
     /**
-     * 결과를 칸으로 넣는다: 그 에이전트의 질문 유형 순서대로, 요약이 온 질문 유형마다 한 줄(요약 + 근거 + 확인할 점).
+     * 결과를 칸으로 넣는다: 그 에이전트의 질문 유형 순서대로, 요약이 온 질문 유형마다 한 칸(요약 + 근거 + 확인할 점)을 리포트 줄의 JSON 칸 둘에(2026-12-15).
      * 질문 유형의 이름이 맞지 않는 것은 뺀다. 확인할 점이 오지 않은 칸은 제목 · 설명을 비운다.
      */
     private void saveKindItems(ExpKindReport kind, AgentDtos.BriefingResponse response, LocalDateTime now) {
@@ -650,36 +648,46 @@ class ExpGeneration {
                 points.put(name, c);
             }
         }
-        int order = 0;
+        List<ExpCheckPoint> rows = new ArrayList<ExpCheckPoint>();
         for (Map.Entry<String, String> type : typeIdsOf(agentById(kind.getAgentId())).entrySet()) {
             JsonNode item = summaries.get(type.getKey());
             if (item == null) {
                 continue;
             }
-            order++;
             ExpCheckPoint row = new ExpCheckPoint();
-            row.setKindReportId(kind.getId());
-            row.setSequenceNumber(Integer.valueOf(order));
+            row.setSequenceNumber(Integer.valueOf(rows.size() + 1));
             row.setQuestionTypeId(type.getValue());
             row.setQuestionTypeName(cut(type.getKey(), 100));
             row.setSummary(cut(item.path("summary").asText("").trim(), 1000));
-            StringBuilder sources = new StringBuilder();
             for (JsonNode x : item.path("sources")) {
                 String source = x.asText("").trim();
                 if (!source.isEmpty()) {
-                    sources.append(sources.length() == 0 ? "" : ", ").append(source);
+                    row.getSources().add(source);
                 }
             }
-            row.setSources(sources.length() == 0 ? null : cut(sources.toString(), 500));
             AgentDtos.CheckPointPart c = points.get(type.getKey());
             if (c != null) {
                 String detail = c.getDetail() == null ? "" : c.getDetail().trim();
                 row.setTitle(cut(c.getTitle().trim(), 200));
                 row.setContent(cut(detail.isEmpty() ? c.getTitle().trim() : detail, 1000));
             }
-            row.stamp(kind.getCreatedBy(), now);
-            checkPointRepository.save(row);
+            rows.add(row);
         }
+        ExpCheckPoint.write(kind, rows);
+        kind.setCareerSummary(careerOf(response.getKindSummary()));
+    }
+
+    /** 면접 종류별 학력 · 경력 요약 { headline, text }(2026-12-15). 한 줄이 비었으면 null. */
+    static com.fasterxml.jackson.databind.node.ObjectNode careerOf(JsonNode kindSummary) {
+        JsonNode c = kindSummary == null ? null : kindSummary.get("career");
+        String headline = c == null || !c.isObject() ? "" : c.path("headline").asText("").trim();
+        if (headline.isEmpty()) {
+            return null;
+        }
+        com.fasterxml.jackson.databind.node.ObjectNode out = com.interview.common.json.Json.object();
+        out.put("headline", cut(headline, 200));
+        out.put("text", cut(c.path("text").asText("").trim(), 1000));
+        return out;
     }
 
     private AgentConfigDtos.AgentDto agentById(String agentId) {
@@ -761,18 +769,6 @@ class ExpGeneration {
         }
     }
 
-    /** 그 면접 종류별 리포트의 칸(순서대로). */
-    private List<ExpCheckPoint> checkPointsOf(String kindReportId) {
-        List<ExpCheckPoint> rows = new ArrayList<ExpCheckPoint>(checkPointRepository.findByKindReportIdInAndDeletedFalse(Collections.singletonList(kindReportId)));
-        Collections.sort(rows, new Comparator<ExpCheckPoint>() {
-            @Override
-            public int compare(ExpCheckPoint x, ExpCheckPoint y) {
-                return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
-            }
-        });
-        return rows;
-    }
-
     // ---- 질문 묶음 ----
 
     /** Agent 로 보낼 것. */
@@ -780,9 +776,8 @@ class ExpGeneration {
         AgentDtos.BriefingRequest request;
         AgentConfigDtos.AgentDto agent;
         String reportId;
-        /** 만들 때 쓴 면접 종류별 리포트(2026-12-15)와 그 확인할 점: 질문 유형 이름 → 확인할 점 ID. */
+        /** 만들 때 쓴 면접 종류별 리포트(2026-12-15). 질문은 이 리포트에서 같은 질문 유형의 확인할 점을 찾는다. */
         String kindReportId;
-        Map<String, String> checkPoints = new HashMap<String, String>();
         /** 만들 수 없는 까닭(다시 시도해도 같다). */
         String blocked;
     }
@@ -1112,10 +1107,9 @@ class ExpGeneration {
         // 확인할 점이 있으면 거기서 만든다(확인할 점 하나에서 질문 하나라 JD · 이력서로 나누지 않는다). 없으면 앞의 방식 그대로
         if (kindCurrent != null) {
             List<AgentDtos.CheckPointPart> points = new ArrayList<AgentDtos.CheckPointPart>();
-            for (ExpCheckPoint c : checkPointsOf(kindCurrent.getId())) {
+            for (ExpCheckPoint c : ExpCheckPoint.of(kindCurrent)) {
                 if (c.getTitle() != null) {
                     points.add(new AgentDtos.CheckPointPart(c.getQuestionTypeName(), c.getTitle(), c.getContent()));
-                    p.checkPoints.put(c.getQuestionTypeName(), c.getId());
                 }
             }
             if (!points.isEmpty()) {
@@ -1197,9 +1191,8 @@ class ExpGeneration {
             }
         }
         q.setFallback(Boolean.valueOf(g.isFallback()));
-        // 확인할 점에서 만든 질문은 그 확인할 점과 잇는다(대체 질문은 잇지 않는다. 2026-12-15)
+        // 확인할 점에서 만든 질문(대체 질문이 아닌 것)은 묶음의 면접 종류별 리포트에서 같은 질문 유형의 확인할 점을 쓴다(2026-12-15. 따로 잇지 않는다)
         if (!g.isFallback()) {
-            q.setCheckPointId(prepared.checkPoints.get(typeName));
             // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(2026-12-15. 신입과 같다): 대체 질문에는 두지 않는다
             Integer score = g.getFirstScore();
             q.setFirstQuestionScore(score == null ? null : Integer.valueOf(Math.max(0, Math.min(100, score.intValue()))));
@@ -1327,14 +1320,11 @@ class ExpGeneration {
         q.setQuestionSetId(setId);
         q.setParentQuestionId(parentId);
         q.setCopiedFromQuestionId(old.getId());
-        q.setGeneratedQuestionSetId(old.getGeneratedQuestionSetId() == null ? old.getQuestionSetId() : old.getGeneratedQuestionSetId());
-        q.setCheckPointId(old.getCheckPointId());
         q.setSequenceNumber(Integer.valueOf(sequence));
         q.setQuestionText(old.getQuestionText());
         q.setQuestionTypeId(old.getQuestionTypeId());
         q.setQuestionTypeName(old.getQuestionTypeName());
         q.setQuestionTypePriority(old.getQuestionTypePriority());
-        q.setReferencedInformation(old.getReferencedInformation());
         q.setFallback(Boolean.valueOf(old.isFallback()));
         q.setFirstQuestionScore(old.getFirstQuestionScore());
         q.setExpectedAnswerTypes(old.getExpectedAnswerTypes());
@@ -1609,13 +1599,11 @@ class ExpGeneration {
         q.setQuestionSetId(setId);
         q.setParentQuestionId(parentId);
         q.setDefaultQuestionId(base.getId());
-        q.setCheckPointId(base.getCheckPointId());
         q.setSequenceNumber(base.getSequenceNumber());
         q.setQuestionText(cut(text == null || text.trim().isEmpty() ? base.getQuestionText() : text.trim(), 1000));
         q.setQuestionTypeId(base.getQuestionTypeId());
         q.setQuestionTypeName(base.getQuestionTypeName());
         q.setQuestionTypePriority(base.getQuestionTypePriority());
-        q.setReferencedInformation(base.getReferencedInformation());
         q.setFallback(Boolean.valueOf(base.isFallback()));
         q.setFirstQuestionScore(base.getFirstQuestionScore());
         q.setExpectedAnswerTypes(base.getExpectedAnswerTypes());

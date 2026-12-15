@@ -14,7 +14,4 @@ public class BriefingProperties {
     /** Agent 에 요청하는 질문 수(JD 기반 / 이력서 기반). */
     private int jdQuestionCount = 4;
     private int resumeQuestionCount = 6;
-
-    /** Agent 에 넘기는 질문 은행 항목 수의 상한. */
-    private int questionBankLimit = 30;
 }

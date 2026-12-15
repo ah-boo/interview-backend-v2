@@ -1,5 +1,7 @@
 # 신입 사전 리포트 · 질문 DB(새 구상)
 
+> **지난 설계 기록(2026-12-15)**: 이 문서는 그때 정한 것과 이유의 기록이다. 그 뒤에 바뀐 것이 모두 반영돼 있지는 않다. 지금 DB 의 모양은 `docs/db-spec-oracle.md`(명세) · `docs/database.md`(결정) · `db/oracle/schema.sql` 을 본다.
+>
 > 작성: 2026-12-04 · 브랜치 `db-review-20261204` · 기준: `../20261201/db-design.md` 3.26 ~ 3.30, 2026-12-04 사용자 지시 "지원자 질문 화면을 보면 상태값을 저장하는게 필요할 것 같은데 … 리포트나 질문이 정상적으로 만들어 졌는지 상태값, 실패했다면 몇번 정도 재시도 했는지 값등"
 >
 > 표별 칸(3절)과 생성 스크립트(`new-grad-generation-db.sql`)는 `tools/db/build-newgrad-generation-20261204.js` 가 한 곳에서 만든다. 칸을 바꿀 때는 그 스크립트를 고치고 `node tools/db/build-newgrad-generation-20261204.js` 를 돌린다.

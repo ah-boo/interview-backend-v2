@@ -24,7 +24,9 @@
                a.apply_dept_code  AS apply_dept_code,
                a.apply_dept_name  AS apply_dept_name,
                a.recruiter_code   AS recruiter_code,
-               a.data_base_date   AS data_base_date
+               a.data_base_date   AS data_base_date,
+               a.military_status  AS military_status,
+               a.military_period  AS military_period
         FROM ${applicantView} a
         ORDER BY a.applicant_id
     </select>

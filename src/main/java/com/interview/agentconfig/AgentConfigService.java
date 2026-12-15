@@ -21,7 +21,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.auth.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
-import com.interview.questionbank.QuestionBankService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -35,6 +34,8 @@ import lombok.RequiredArgsConstructor;
 public class AgentConfigService {
 
     private static final Pattern CODE = Pattern.compile("^[A-Z0-9_-]{1,30}$");
+    /** 신입은 면접 방이 없어 면접 AI 를 켜지 못한다(2026-12-15). */
+    private static final String NEW_GRAD_NO_LIVE = "신입 면접 종류는 면접 AI를 쓰지 않습니다.";
     private static final String PART_QUESTION = "QUESTION";
     private static final String PART_FOLLOW_UP = "FOLLOW_UP";
     private static final String PART_REPORT = "REPORT";
@@ -52,7 +53,6 @@ public class AgentConfigService {
     private final FollowUpSettingService followUpService;
     private final ReportSettingService reportService;
     private final AgentConfigProperties props;
-    private final QuestionBankService questionBankService;
     private final List<AgentUsageSource> usageSources;
 
     /** 모든 에이전트: 구분(신입 → 경력), 유형, 유형 안의 순서대로. */
@@ -73,7 +73,6 @@ public class AgentConfigService {
         for (ReportItem item : reportItemRepository.findByDeletedFalse()) {
             increase(settings.reportItemCount, item.getAgentId());
         }
-        settings.bankCount.putAll(questionBankService.countsByAgent());
         for (AgentUsageSource source : usageSources) {
             add(settings.applicantCount, source.applicantsByAgent());
             add(settings.interviewCount, source.interviewsByAgent());
@@ -103,7 +102,7 @@ public class AgentConfigService {
     public AgentConfigDtos.AgentDto create(JsonNode body, CurrentUser user) {
         Track track = track(txt(body, "track"));
         String typeCode = txt(body, "applicantType");
-        // 유형은 코드 그룹 APPLICANT_TYPE 에 있어야 하고 그 구분(추가 내용 1)의 것이어야 한다(표에 CHECK 가 없다).
+        // 유형은 ApplicantType 이어야 하고 그 구분의 것이어야 한다(표에 CHECK 가 없다).
         if (!agents.types().is(track, typeCode)) {
             throw invalid("구분과 유형을 확인해 주세요.");
         }
@@ -122,13 +121,16 @@ public class AgentConfigService {
         }
 
         Boolean liveEnabled = Inputs.bool(body, "liveEnabled");
+        if (!experienced && Boolean.TRUE.equals(liveEnabled)) {
+            throw invalid(NEW_GRAD_NO_LIVE);
+        }
         Agent agent = new Agent();
         agent.setTrack(track);
         agent.setApplicantType(typeCode);
         agent.setName(txt(body, "name"));
-        agent.setLiveEnabled(Boolean.valueOf(liveEnabled != null ? liveEnabled.booleanValue() : from != null && from.isLiveEnabled()));
+        // 신입은 면접 방이 없어 면접 AI 를 쓰지 않는다(2026-12-15)
+        agent.setLiveEnabled(Boolean.valueOf(experienced && (liveEnabled != null ? liveEnabled.booleanValue() : from != null && from.isLiveEnabled())));
         agent.setEnabled(Boolean.FALSE);
-        agent.setEverUsed(Boolean.FALSE);
         // 신입은 일정 파일에 면접 종류 칸이 없어 코드를 시스템이 붙인다(ID 를 받은 뒤에). 경력은 관리자가 적은 코드를 쓴다.
         agent.setCode(experienced ? code(body) : NEW_GRAD_CODE_PREFIX);
         agent.stamp(Agents.who(user), Times.now());
@@ -181,14 +183,14 @@ public class AgentConfigService {
         }
         Boolean liveEnabled = Inputs.bool(body, "liveEnabled");
         if (liveEnabled != null) {
+            if (liveEnabled && agent.getTrack() != Track.EXPERIENCED) {
+                throw invalid(NEW_GRAD_NO_LIVE);
+            }
             agent.setLiveEnabled(liveEnabled);
         }
         Boolean enabled = Inputs.bool(body, "enabled");
         if (enabled != null) {
             agent.setEnabled(enabled);
-            if (agent.isEnabled()) {
-                agent.setEverUsed(Boolean.TRUE);
-            }
         }
         agent.touch(Agents.who(user), Times.now());
         agentRepository.flush();
@@ -215,7 +217,7 @@ public class AgentConfigService {
     }
 
     /**
-     * 이 면접 종류가 쓰인 곳: 이 면접 종류로 질문을 만든 지원자 수, 면접 일정 수, 질문 은행의 질문 수.
+     * 이 면접 종류가 쓰인 곳: 이 면접 종류로 질문을 만든 지원자 수, 면접 일정 수.
      * 저장하지 않고 읽을 때 센다(지운 것은 세지 않는다). 질문 묶음과 면접 일정은 그 주인 기능(경력 · 신입)이 세어 준다({@link AgentUsageSource}).
      */
     AgentConfigDtos.Usage usageOf(Agent agent) {
@@ -225,7 +227,7 @@ public class AgentConfigService {
             applicants += source.applicantsOf(agent.getId());
             interviews += source.interviewsOf(agent.getId());
         }
-        return new AgentConfigDtos.Usage(applicants, interviews, questionBankService.countOfAgent(agent.getId()));
+        return new AgentConfigDtos.Usage(applicants, interviews);
     }
 
     private static void add(Map<String, Long> sum, Map<String, Long> counts) {
@@ -249,9 +251,6 @@ public class AgentConfigService {
         if (use.getInterviews() > 0) {
             parts.add("면접 일정(" + use.getInterviews() + "건)");
         }
-        if (use.getBank() > 0) {
-            parts.add("질문 은행의 질문(" + use.getBank() + "개)");
-        }
         StringBuilder sb = new StringBuilder();
         for (String part : parts) {
             sb.append(sb.length() > 0 ? " · " : "").append(part);
@@ -270,7 +269,6 @@ public class AgentConfigService {
         settings.reportItemCount.put(agent.getId(),
                 Integer.valueOf(reportItemRepository.findByAgentIdAndDeletedFalseOrderBySortOrderAscIdAsc(agent.getId()).size()));
         AgentConfigDtos.Usage use = usageOf(agent);
-        settings.bankCount.put(agent.getId(), Long.valueOf(use.getBank()));
         settings.applicantCount.put(agent.getId(), Long.valueOf(use.getApplicants()));
         settings.interviewCount.put(agent.getId(), Long.valueOf(use.getInterviews()));
         settings.kindCount.put(agent.getApplicantType(),
@@ -292,13 +290,12 @@ public class AgentConfigService {
         Integer reportItemCount = settings.reportItemCount.get(agent.getId());
         Integer kindCount = settings.kindCount.get(agent.getApplicantType());
         return new AgentConfigDtos.AgentDto(agent.getId(), agent.getTrack(), agent.getApplicantType(), agent.getCode(), agent.getName(),
-                orderOf(settings, agent), agent.isLiveEnabled(), agent.isEnabled(), agent.isEverUsed(), briefs,
+                orderOf(settings, agent), agent.isLiveEnabled(), agent.isEnabled(), briefs,
                 question == null ? props.getMaxQuestions().getDefaultValue() : question.getMaxQuestions(),
                 question == null ? props.getMaxFollowUps().getDefaultValue() : question.getMaxFollowUps(),
                 followUpCount == null ? props.getFollowUpCount().getDefaultValue() : followUpCount.intValue(),
                 reportItemCount == null ? 0 : reportItemCount.intValue(),
-                new AgentConfigDtos.Usage(count(settings.applicantCount, agent.getId()), count(settings.interviewCount, agent.getId()),
-                        count(settings.bankCount, agent.getId())),
+                new AgentConfigDtos.Usage(count(settings.applicantCount, agent.getId()), count(settings.interviewCount, agent.getId())),
                 kindCount == null || kindCount.intValue() <= 1);
     }
 
@@ -382,8 +379,6 @@ public class AgentConfigService {
         final Map<String, Integer> kindCount = new HashMap<String, Integer>();
         /** 에이전트 ID → 유형 안의 순서(1부터, 에이전트 ID 순). */
         final Map<String, Integer> order = new HashMap<String, Integer>();
-        /** 에이전트 ID → 질문 은행의 질문 수. */
-        final Map<String, Long> bankCount = new HashMap<String, Long>();
         /** 에이전트 ID → 질문 묶음을 만든 지원자 수. */
         final Map<String, Long> applicantCount = new HashMap<String, Long>();
         /** 에이전트 ID → 맞춰진 면접 일정 수. */
@@ -400,7 +395,7 @@ public class AgentConfigService {
     }
 
     /**
-     * 표가 비어 있으면(지움 표시한 줄도 없으면) 코드 그룹 APPLICANT_TYPE 의 유형마다 인성 면접 · 직무 면접(처음 값이면 열넷)과 그 설정을 넣는다. 넣었으면 true.
+     * 표가 비어 있으면(지움 표시한 줄도 없으면) ApplicantType 의 유형마다 인성 면접 · 직무 면접(처음 값이면 열넷)과 그 설정을 넣는다. 넣었으면 true.
      * 서버가 넣은 줄의 등록아이디는 SYSTEM 이다. 질문 유형은 넣지 않는다(빈 채로 시작한다).
      */
     @Transactional
@@ -418,7 +413,7 @@ public class AgentConfigService {
         }
         return true;
     }
-    /** 유형 코드의 이름(코드 그룹 APPLICANT_TYPE 의 코드 이름). 코드 그룹에 없는 코드면 코드 그대로, 비어 있으면 null. Agent 요청의 applicantTypeName 에 쓴다. */
+    /** 유형 코드의 이름(ApplicantType 의 이름). 모르는 코드면 코드 그대로, 비어 있으면 null. Agent 요청의 applicantTypeName 에 쓴다. */
     @Transactional(readOnly = true)
     public String applicantTypeName(String typeCode) {
         if (typeCode == null || typeCode.trim().isEmpty()) {

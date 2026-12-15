@@ -43,8 +43,9 @@ public class ExperiencedController {
     @GetMapping("/applicants")
     public ObjectNode applicants(@RequestParam(required = false) String q, @RequestParam(required = false) String applicantType,
             @RequestParam(required = false) String questionState, @RequestParam(required = false) String needsCheck,
-            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        return applicantService.list(q, applicantType, questionState, needsCheck, page, size);
+            @RequestParam(required = false) String interviewType, @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return applicantService.list(q, applicantType, questionState, needsCheck, interviewType, page, size);
     }
 
     @GetMapping("/applicants/{applicantId}")

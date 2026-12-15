@@ -37,11 +37,11 @@ class TablePrefixTest {
         return names;
     }
 
-    /** 문장에서 이름이 오는 자리의 이름들. */
+    /** 문장에서 이름이 오는 자리의 이름들(설명 COMMENT ON 은 글이 섞여 있어 따로 본다). */
     private static List<String> names(String sql) {
         List<String> names = new ArrayList<String>();
         Matcher m = Pattern.compile("(?i)\\b(?:(?:create|alter|drop)\\s+(?:table|sequence)|(?:unique\\s+)?index|\\bon|references|constraint)\\s+(\\w+)")
-                .matcher(sql.replaceAll("(?m)^\\s*--.*$", ""));
+                .matcher(sql.replaceAll("(?m)^\\s*--.*$", "").replaceAll("(?m)^COMMENT ON .*$", ""));
         while (m.find()) {
             names.add(m.group(1));
         }
@@ -70,8 +70,11 @@ class TablePrefixTest {
         assertThat(names(prefixed)).isNotEmpty().allSatisfy(name -> assertThat(name).startsWith(PREFIX));
         assertThat(prefixed.replace(PREFIX, "")).isEqualTo(original);
         assertThat(prefixed).contains("ALTER SEQUENCE " + PREFIX + "common_sequence ");
+        // 설명 문장의 표 이름에도 붙는다
+        assertThat(prefixed).contains("COMMENT ON TABLE " + PREFIX + "agent IS ").contains("COMMENT ON COLUMN " + PREFIX + "agent.agent_id IS ");
+        assertThat(Pattern.compile("(?m)^COMMENT ON (?:TABLE|COLUMN) (?!" + PREFIX + ")").matcher(prefixed).find()).isFalse();
         // 주석 줄은 그대로다
-        assertThat(prefixed).contains("-- 새 DB 설계(docs/db-v2/20261204/*.sql)에는 있고 schema.sql 에는 없는 제약 · 인덱스.");
+        assertThat(prefixed).contains("-- 새 DB 설계(docs/db-v2/20261204/*.sql)에는 있고 schema.sql 에는 없는 제약 · 인덱스 · 설명.");
     }
 
     @Test

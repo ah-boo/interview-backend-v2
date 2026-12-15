@@ -71,7 +71,7 @@ class SecurityAndUploadErrorTest extends ApiTestSupport {
     void adminOnlyEndpointsRejectInterviewers() throws Exception {
         String interviewer = login("E1003");
 
-        // 관리자 전용: 신입 · 경력 관리, 페르소나 관리, 질문 은행 쓰기, 사용자 관리
+        // 관리자 전용: 신입 · 경력 관리, 페르소나 관리, 사용자 관리
         assertThat(apiGet(interviewer, "/api/v1/new-grad/applicants").expect(403).json.get("code").asText()).isEqualTo("FORBIDDEN");
         apiGet(interviewer, "/api/v1/new-grad/schedule").expect(403);
         apiGet(interviewer, "/api/v1/new-grad/seasons").expect(403);
@@ -80,11 +80,9 @@ class SecurityAndUploadErrorTest extends ApiTestSupport {
         api(HttpMethod.POST, interviewer, "/api/v1/experienced/applicant-sync", null).expect(403);
         apiGet(interviewer, "/api/v1/experienced/reports").expect(403);
         api(HttpMethod.POST, interviewer, "/api/v1/admin/personas", "{\"name\":\"x\"}").expect(403);
-        api(HttpMethod.POST, interviewer, "/api/v1/question-bank", "{\"text\":\"질문\"}").expect(403);
         apiGet(interviewer, "/api/v1/admin/users").expect(403);
         // 읽기는 된다.
         apiGet(interviewer, "/api/v1/personas").expect(200);
-        apiGet(interviewer, "/api/v1/question-bank").expect(200);
 
         // ADMIN 은 된다.
         String admin = login("E1001");

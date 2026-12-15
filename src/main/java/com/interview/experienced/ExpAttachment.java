@@ -80,10 +80,6 @@ public class ExpAttachment extends AuditedRow {
     @Column(name = "file_kind", nullable = false, length = 20)
     private String fileKind;
 
-    /** 받은 파일 내용의 SHA-256 64자. 기록으로만 남긴다. 받기 전 · 받기 실패면 비어 있다 */
-    @Column(name = "file_fingerprint", length = 64)
-    private String fileFingerprint;
-
     /** 파일 저장소 안의 원본 위치. 받기 전 · 받기 실패면 비어 있다 */
     @Column(name = "storage_path", length = 500)
     private String storagePath;
@@ -94,10 +90,6 @@ public class ExpAttachment extends AuditedRow {
     /** 추출 방법 TEXT(텍스트 추출) · OCR. 추출을 시작하기 전에는 비어 있다 */
     @Column(name = "extraction_method", length = 10)
     private String method;
-
-    /** 뽑힌 글자 수(빈칸 빼고) */
-    @Column(name = "extracted_character_count", precision = 10)
-    private Integer characterCount;
 
     /** 뽑힌 글. 사람이 고치지 않는다 */
     @Lob

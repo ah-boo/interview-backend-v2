@@ -4,9 +4,16 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.persistence.Entity;
 
@@ -28,11 +35,15 @@ import org.springframework.core.type.filter.AnnotationTypeFilter;
  * 실행: ./gradlew generateOracleSchema   → db/oracle/schema.sql 을 다시 쓴다.
  * 엔티티를 바꾸면 반드시 다시 실행한다. 안 하면 OracleSchemaTest 가 실패한다.
  *
+ * 표의 칸과 복합 기본 키의 칸은 설계 SQL 의 순서로 적는다(2026-12-16). Hibernate 는 알파벳순으로 적어, 그대로 두면 앞 칸으로 찾는 조회가 인덱스를 타지 못한다.
  * 이름 규칙은 운영과 같다(Spring Boot 기본: CamelCaseToUnderscoresNamingStrategy + SpringImplicitNamingStrategy).
  */
 public final class OracleSchemaGenerator {
 
     public static final String DIALECT = "org.hibernate.dialect.Oracle12cDialect";
+
+    private static final Pattern TABLE = Pattern.compile("create table (\\w+) \\(\\n(.*?)\\n    \\);", Pattern.DOTALL);
+    private static final Pattern PRIMARY_KEY = Pattern.compile("(create table (\\w+) \\([^;]*?primary key \\()([^)]*)\\)");
 
     private static final String HEADER = "-- 면접 지원 백엔드 Oracle 스키마.\n"
             + "-- 이 파일은 자동 생성된다. 직접 고치지 말고 엔티티를 고친 뒤 ./gradlew generateOracleSchema 를 실행한다.\n"
@@ -83,6 +94,57 @@ public final class OracleSchemaGenerator {
                 .build();
     }
 
+    /** create table 마다 복합 기본 키의 칸 순서를 설계와 같게 바꾼다. 칸이 설계와 다르면 멈춘다. */
+    static String designKeyOrder(String ddl) throws IOException {
+        Map<String, List<String>> design = DesignConstraintsGenerator.primaryKeys(new File("."));
+        Matcher m = PRIMARY_KEY.matcher(ddl);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            List<String> columns = new ArrayList<String>();
+            for (String column : m.group(3).split(",")) {
+                columns.add(column.trim());
+            }
+            List<String> wanted = design.get(m.group(2));
+            if (wanted == null || !new HashSet<String>(wanted).equals(new HashSet<String>(columns))) {
+                throw new IllegalStateException("기본 키가 설계 SQL 과 다릅니다: " + m.group(2) + " 엔티티 " + columns + ", 설계 " + wanted);
+            }
+            m.appendReplacement(out, Matcher.quoteReplacement(m.group(1) + String.join(", ", wanted) + ")"));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    /** create table 마다 칸을 설계의 순서로 적는다(Hibernate 는 공통 칸을 앞에, 나머지를 필드 이름순으로 적어 읽기 어렵다). 칸이 설계와 다르면 멈춘다. */
+    static String designColumnOrder(String ddl) throws IOException {
+        Map<String, List<String>> design = DesignConstraintsGenerator.columns(new File("."));
+        Matcher m = TABLE.matcher(ddl);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            Map<String, String> lines = new HashMap<String, String>();
+            String primaryKey = null;
+            for (String raw : m.group(2).split("\n")) {
+                String line = raw.trim();
+                if (line.startsWith("primary key")) {
+                    primaryKey = line;
+                } else {
+                    lines.put(line.split(" ")[0], line.endsWith(",") ? line : line + ",");
+                }
+            }
+            List<String> wanted = design.get(m.group(1));
+            if (wanted == null || primaryKey == null || !new HashSet<String>(wanted).equals(lines.keySet())) {
+                throw new IllegalStateException("칸이 설계 SQL 과 다릅니다: " + m.group(1) + " 엔티티 " + lines.keySet() + ", 설계 " + wanted);
+            }
+            StringBuilder table = new StringBuilder("create table " + m.group(1) + " (\n");
+            for (String column : wanted) {
+                table.append("        ").append(lines.get(column)).append('\n');
+            }
+            table.append("        ").append(primaryKey).append("\n    );");
+            m.appendReplacement(out, Matcher.quoteReplacement(table.toString()));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
     /** DDL 전체(머리말 포함). 줄바꿈은 \n. */
     public static String generate() throws IOException {
         StandardServiceRegistry registry = registry();
@@ -97,7 +159,7 @@ public final class OracleSchemaGenerator {
                 export.setOutputFile(temp.getAbsolutePath());
                 export.createOnly(EnumSet.of(TargetType.SCRIPT), metadata);
                 String ddl = new String(Files.readAllBytes(temp.toPath()), StandardCharsets.UTF_8);
-                return HEADER + ddl.replace("\r\n", "\n").trim() + "\n";
+                return HEADER + designColumnOrder(designKeyOrder(ddl.replace("\r\n", "\n").trim())) + "\n";
             } finally {
                 Files.deleteIfExists(temp.toPath());
             }

@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * 에이전트 관리의 정해 둔 값: 처음 넣는 면접 종류, 새 면접 종류의 설정을 채우는 꼬리 질문 · 리포트 기본값의 글.
- * 유형은 여기에 두지 않고 코드 그룹 `APPLICANT_TYPE` 에서 읽는다({@link Agents#types()}).
+ * 유형은 여기에 두지 않고 enum `ApplicantType` 에서 읽는다({@link Agents#types()}).
  * 기본값은 DB 에 두지 않고 여기에 둔다(`agent-db.md` 2절 11번). 설치할 때 넣는 처음 값도 같은 값이다.
  * 글은 프런트엔드 모의 데이터(src/mocks/data.js 의 agents, followUpDefault, reportDefault)와 같다.
  */
@@ -17,7 +17,6 @@ final class AgentConfigDefaults {
     static final String KIND_JOB = "JOB";
 
     static final String FOLLOW_UP_PROMPT = "답변에서 구체적이지 않은 부분을 찾아 사실과 본인의 역할을 확인하는 질문을 만든다.";
-    static final boolean FOLLOW_UP_USE_PERSONA_TONE = true;
     /** 경력만 금지 질문(면접 중)의 예시가 들어 있다. */
     static final String FOLLOW_UP_BAN_EXPERIENCED = "전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다.";
 
@@ -36,9 +35,9 @@ final class AgentConfigDefaults {
 
     /**
      * 리포트 항목의 기본값: { 이름, 기준 }. 경력의 직무 면접 / 신입의 직무 면접 / 경력의 그 밖 / 신입의 그 밖.
-     * 경력은 글로벌인재포털의 평가 항목이다(목업 2026-12-03 결정. 경력 면접위원이 면접 후에 이 항목마다 평가를 적는다).
+     * 경력은 글로벌인재포털의 평가 항목이다(목업 2026-12-03 결정. 면접위원이 이 항목마다 평가를 적던 것은 2026-12-16 에 없앴다).
      * 2026-12-09 목업(76ff600)의 경력 견본으로 바꿨다: 이름은 사용자가 알려 준 그대로, 기준 글은 목업이 붙인 그대로.
-     * 이미 만든 DB 의 경력 에이전트는 db/oracle/changes/20261209_experienced_report_items.sql 로 바꾼다.
+     * 사내 DB 는 통째로 다시 만들어 이 값으로 새로 넣는다(2026-12-15. 예전 변경 SQL 은 지웠다).
      */
     static List<String[]> reportItems(Track track, String kindCode) {
         List<String[]> items = new ArrayList<String[]>();
@@ -86,7 +85,6 @@ final class AgentConfigDefaults {
         a.setName(name);
         a.setLiveEnabled(Boolean.valueOf(track == Track.EXPERIENCED));
         a.setEnabled(Boolean.TRUE);
-        a.setEverUsed(Boolean.TRUE);
         return a;
     }
 }

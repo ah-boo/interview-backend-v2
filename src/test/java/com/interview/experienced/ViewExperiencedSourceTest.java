@@ -36,12 +36,12 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * 채용 시스템의 뷰를 읽는 구현(app.experienced.source=view. 2026-12-09)이 견본(FakeExperiencedSource)과 같은 줄을 주는지 본다.
  * 같은 줄이면 그 뒤의 저장(ExpImporter)은 견본으로 본 것과 같다.
  * 채용 시스템의 DB 는 메모리 H2 하나로 흉내 낸다(우리 테스트 DB 와 다른 DB 다). 견본의 줄을 지어낸 뷰(V_EXP_…)에 넣고, 뷰 전용 연결로 다시 읽는다.
- * 뷰에는 블라인드 칸(성별 · 국적 · 병역)도 들어 있다. 조회 XML 이 읽지 않는지 본다.
+ * 뷰에는 블라인드 칸(성별 · 국적)도 들어 있다. 조회 XML 이 읽지 않는지 본다. 병역은 2026-12-15 부터 읽는다(저장만 한다).
  */
 class ViewExperiencedSourceTest {
 
     private static final String URL = "jdbc:h2:mem:recruit-view-test;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1";
-    private static final List<String> BLIND = Arrays.asList("gender", "nationality", "military_status", "military_period");
+    private static final List<String> BLIND = Arrays.asList("gender", "nationality"); // 병역은 2026-12-15 부터 읽는다(저장만 한다)
     /** 종류 → 지어낸 뷰 이름(설정의 기본값). */
     private static final Map<String, String> VIEWS = new LinkedHashMap<String, String>();
     static {

@@ -15,13 +15,11 @@
 | `common` | `ApiException`, `GlobalExceptionHandler`, `PageResponse`, `ListResponse`, `Times`, `Chunks`, `JsonNodeConverter`, `YnConverter`, `DatedIdGenerator`, `H2OracleModeDialect`, `TablePrefixConfig` · `TablePrefixNamingStrategy`(표 접두사. [database.md](database.md) 3장), `HealthController`, `JobConfig`(AI 호출 스레드풀 `aiJobExecutor`, `app.jobs.*`. 이 밖에 경력 첨부파일 추출 전용 스레드풀 `app.experienced.extract-threads` 와 채용 시스템 뷰 전용 연결 풀 `app.experienced.view.max-pool-size` 가 따로 있다) | 1, 2.9 |
 | `auth` | `SecurityConfig`, `JwtTokenService`, `AuthService`, `TokenStore`, `AuthProvider`, `SecretsGuard` | 2.1 |
 | `user` | `PersonDirectory`, `PermissionService`, `GrantService`, `GrantSource`, `AdminUserController`, `AdminDepartmentController` | 2.4, 8 |
-| `persona` | `Persona`, `PersonaService`, `PersonaController`, `PersonaInitializer`, `PersonaDefaults` | 2.12 |
-| `code` | `CodeGroup`, `CommonCode`, `CodeService`, `CodeController`, `CodeInitializer`, `CodeDefaults` | 16 |
-| `agentconfig` | `Agent`, `AgentConfigService`, `AgentConfigController`, `RuleTestService`, `Track`, `InterviewType`, `ApplicantType` | 7 |
+| `persona` | `Persona`, `PersonaService`(사용 중 다섯 개 한도, `updatedAt` 으로 동시 수정 막기. 2026-12-15), `PersonaController`, `PersonaInitializer`, `PersonaDefaults`, `BadgeColor` | 2.12 |
+| `agentconfig` | `Agent`, `AgentConfigService`, `AgentConfigController`, `Track`, `InterviewType`, `ApplicantType` | 7 |
 | `briefing` | `BriefingNightBatch`, `BriefingNightController`, `NightBatchSource`, `BriefingProperties` | 14 |
-| `questionbank` | `QuestionBankEntry`, `QuestionBankService`, `QuestionBankController` | 2.9 |
 | `newgrad` | `NewGradController`, `NewGradSeasonController`, `NewGradMyController`, `NewGradGeneration`, `NewGradNightBatch`, `NewGradGrantSource` | 10, 12 |
-| `experienced` | 관리자: `ExperiencedController`, `ExpImporter`, `ExpAttachments`, `ExpInterviewSchedules`, `ExpGeneration` · `ExpGenerationRunner`(고른 질문만 다시 만들기를 다른 스레드에서). 채용 시스템의 뷰(2026-12-09. [experienced-view.md](experienced-view.md)): `ExperiencedSyncService`, `ViewExperiencedSource`, `ExperiencedViewDb`, `ExperiencedFileApiClient`. 면접위원: `ExperiencedMyController`, `ExpEvaluations`. 면접 방: `ExpRoomController`, `ExpRoomService`, `ExpRoomAccess`, `ExpRoomQuestions`. Agent 콜백: `ExpInternalRoomController`, `ExpRoomCallbacks`. 면접 뒤: `ExpReportWork`, `ExpMailWork`. 그 밖: `ExperiencedGrantSource`, `ExperiencedStatusService`, `ExpExtractRecovery`(멈춘 첨부파일 받기 · 추출 되돌리기), `ExperiencedSourceGuard`(prod 에서 견본 연동 막기) | 5, 11, 12, 17 |
+| `experienced` | 관리자: `ExperiencedController`, `ExpImporter`, `ExpAttachments`, `ExpInterviewSchedules`, `ExpGeneration` · `ExpGenerationRunner`(고른 질문만 다시 만들기를 다른 스레드에서). 채용 시스템의 뷰(2026-12-09. [experienced-view.md](experienced-view.md)): `ExperiencedSyncService`, `ViewExperiencedSource`, `ExperiencedViewDb`, `ExperiencedFileApiClient`. 면접위원: `ExperiencedMyController`. 면접 방: `ExpRoomController`, `ExpRoomService`, `ExpRoomAccess`, `ExpRoomQuestions`. Agent 콜백: `ExpInternalRoomController`, `ExpRoomCallbacks`. 면접 뒤: `ExpReportWork`, `ExpMailWork`. 그 밖: `ExperiencedGrantSource`, `ExperiencedStatusService`, `ExpExtractRecovery`(멈춘 첨부파일 받기 · 추출 되돌리기), `ExperiencedSourceGuard`(prod 에서 견본 연동 막기) | 5, 11, 12, 17 |
 | `mail` | `MailSender`, `LogMailSender`, `KnoxMailSender`, `MailMessage`, `MailProperties` | - |
 | `internal` | `InternalKeyFilter` | 5 |
 | `agent` | `AgentClient`, `HttpAgentClient`, `FakeAgentClient`, `dto.AgentDtos`, `dto.FollowUpRedoDtos`(고른 예상 꼬리 질문만 다시 만들기. 4.1.1) | 4 |
@@ -62,7 +60,7 @@ POST /rooms/{ERM}/start           CREATED → LIVE(면접일에만, app.room.sta
 (Agent) GET  /internal/v1/rooms/{ERM}/context         방을 열 때 한 번. 질문은 메인 면접위원의 목록
 (Agent) POST /internal/v1/rooms/{ERM}/utterances      확정 전사. (방, 순번) 같으면 덮어씀
 (Agent) POST /internal/v1/rooms/{ERM}/follow-ups      꼬리질문 추천
-POST /follow-ups/{EFR}/use        나의 채택. PATCH /questions/{id} 나의 물었음. PUT /interviews/{EIV}/my-memo 내 메모
+POST /follow-ups/{EFR}/use        나의 채택. PATCH /questions/{id} 나의 물었음.
 ```
 
 - 권한은 `ExpRoomAccess`: 그 면접(일정)의 면접위원만. 질문 목록 · 물었음 · 채택은 면접위원마다 따로다(`ExpRoomQuestions`). Agent 의 `matchedQuestionId` 와 `QUESTION_ASKED` 는 메인 면접위원의 물었음으로 남는다(`ExpRoomCallbacks`).
@@ -74,11 +72,10 @@ POST /rooms/{ERM}/end             LIVE → ENDED. experienced_interview_report �
   ExpReportWork                   커밋 뒤 aiJobExecutor 에서, 또는 @Scheduled 주기(app.experienced.report.poll-millis)로
                                   조건을 단 JPQL 고치기로 줄을 가져간다(PENDING · 때가 된 RETRY → RUNNING)
     AgentClient.finalizeRoom()      처음 시도에서. 실패해도 지금까지의 전사로 진행
-    AgentClient.createReport()      detail DETAILED, basis LIVE. 실패하면 RETRY(app.experienced.report.max-attempts · retry-seconds), 다 실패하면 FAILED
+    AgentClient.createReport()      detail DETAILED, basis LIVE. 사전 리포트의 확인할 점(experienced_interview_kind_report.check_points)도 싣는다. 실패하면 RETRY(app.experienced.report.max-attempts · retry-seconds), 다 실패하면 FAILED
 (Agent) PUT /internal/v1/rooms/{ERM}/refined-transcript
   ExpRoomCallbacks.replaceRefined() 전사 전체 교체, source=POST. 리포트 줄을 다시 PENDING → basis REFINED 로 다시 만든다
   REFINED 리포트가 저장되면        ExpMailWork 가 면접위원마다 experienced_mail_delivery 줄을 넣고 보낸다(app.mail 이 켜져 있을 때)
-PUT /me/experienced/interviews/{EIV}/evaluation   면접위원의 면접 평가(ExpEvaluations)
 ```
 
 - RUNNING 인 채 `app.experienced.report.stale-minutes` 가 지난 줄은 멈춘 것으로 보고 다시 시도하거나 실패로 둔다.
@@ -88,7 +85,7 @@ PUT /me/experienced/interviews/{EIV}/evaluation   면접위원의 면접 평가(
 - 오래 걸리는 Agent 호출은 그 기능의 표에 상태를 두고 `common.JobConfig` 의 스레드풀(`aiJobExecutor`, `app.jobs.*`)에서 트랜잭션 밖으로 부른다. 저장만 트랜잭션으로 묶는다. 쓰는 곳: 신입 사전 리포트 · 질문(`newgrad/NewGradGeneration`), 경력 사전 리포트 · 질문(`experienced/ExpGeneration`), 경력 면접 뒤 AI 리포트(`experienced/ExpReportWork`).
 - **사전 리포트만 다시 만들기**(2026-12-09): 관리자의 지원자 팝업에서 `POST …/applicants/{id}/pre-interview-report/regenerate`(신입 · 경력). 면접일부터는 409 `BRIEF_LOCKED`, 만드는 중이면 409 `BRIEF_RUNNING`. 팝업 응답의 `briefInfo.locked` · `lockedDate` 와 `interviews[].briefChanged`(질문이 앞의 사전 리포트로 만든 것인가)가 함께 생겼다.
 - **고른 질문 · 고른 예상 꼬리 질문만 다시 만들기**(2026-12-09 · 12-10): 요청은 묶음 줄(범위 `SELECTED`)만 넣고 바로 돌아오고, 만들기는 다른 스레드에서 돈다(`NewGradGenerationRunner` · `ExpGenerationRunner` 의 `runSelected`). 만드는 동안 그 면접 종류는 `partialRunning` 이고 다시 만들기 요청은 409 `QUESTION_RUNNING` 이다. 통째 다시 만들기 · 예약 · 저녁 자동 생성은 그 면접 종류를 건너뛴다. 다시 시도하지 않는다(고른 ID 가 메모리에만 있다): 만드는 중인 채 `selected-stale-minutes`(12분)가 지나면 실패로 두고, 앞의 묶음이 그대로 보인다. 예상 꼬리 질문만 고르면(`질문 id#f순번`) Agent 의 `POST /internal/v1/briefings/follow-ups`(4.1.1)를 부르고, Agent 가 빈 배열을 주면 앞의 꼬리 질문을 둔다. 고른 질문만 다시 만든 묶음의 `briefChanged` 는 바탕 묶음을 따른다.
-- **만드는 순서(2026-12-14 신입, 12-15 경력)**: 공통 사전 리포트 → 면접 종류별 리포트(`*_interview_kind_report`: 질문 유형마다 요약 + 확인할 점 `*_check_point`) → 확인할 점에서 질문(기본 묶음. 페르소나 없이) → 사용 중인 페르소나마다 말투만 바꾼 페르소나 묶음(Agent `POST /internal/v1/briefings/restyle`. 묶음의 `default_question_set_id`, 줄의 `default_question_id`). 빠진 페르소나 묶음은 신입은 다시 만들 때, 경력은 불러오기 때 채운다. 지시문 판은 서버 글자로 줄에 남긴다(`prompt_version`). 질문 줄의 `generated_question_set_id` 는 그 줄을 AI 가 실제로 만든 묶음이다.
+- **만드는 순서(2026-12-14 신입, 12-15 경력)**: 공통 사전 리포트 → 면접 종류별 리포트(`*_interview_kind_report`: 질문 유형마다 요약 + 확인할 점을 JSON 칸 `summary_items` · `check_points` 에. 2026-12-15 표 `*_check_point` 를 없앴다) → 확인할 점에서 질문(기본 묶음. 페르소나 없이) → 사용 중인 페르소나마다 말투만 바꾼 페르소나 묶음(Agent `POST /internal/v1/briefings/restyle`. 묶음의 `default_question_set_id`, 줄의 `default_question_id`). 빠진 페르소나 묶음은 신입은 다시 만들 때, 경력은 불러오기 때 채운다. 지시문 판은 서버 글자로 줄에 남긴다(`prompt_version`).
 - **면접위원은 질문을 다시 만들지 않는다(2026-12-15. 12/14 설계 6-4)**: 면접위원 화면(신입 조 준비 · 조 면접, 경력 사전 리포트 · 면접 방)은 늘 기본 질문을 보이고, 고른 페르소나 칩(`?personaId=`)이면 그 페르소나 묶음의 글로 바꾼다(면접 방은 글만 바꾸고 질문 ID 는 기본 그대로: 물었음 · 채택 · Agent 맞추기 때문). 앞의 면접위원 묶음 · 만든 쪽 칸 `creator_kind` · 면접위원 사번 칸은 없앴고(`db/oracle/changes/20261215_*`), 페르소나 지우기를 막던 409 `PERSONA_IN_USE` 도 없다.
 - **저녁 자동 생성**(`briefing/BriefingNightBatch`, `app.briefing.night.*`. 2026-11-29): 신입의 질문 · 사전 리포트는 저녁에 만든다. 기본 21:00 ~ 06:00(업무 시간대)에, 아직 만든 적이 없는 것을 면접일이 가까운 것부터 접수한다. 사내 LLM 은 키마다 호출 제한이 있어 동시에 도는 수를 `parallel`(1 또는 2. Agent 가 쓰는 키의 수에 맞춘다)로 정해 두고, 기다리거나 돌고 있는 사전 리포트 작업이 그 수보다 적을 때만 모자란 만큼 접수한다. 시간대가 끝나면 새로 접수하지 않는다(돌던 것은 끝까지 돈다). 방금 끝난 작업이 실패였으면 `failure-pause-minutes`(기본 10분) 쉰다. 면접일이 오늘이거나 지난 것, 만들었다가 실패한 것은 고르지 않는다(실패한 것은 화면에서 다시 만든다). 대상은 `newgrad/NewGradNightBatch` 가 댄다.
 - 경력은 수가 적어 저녁을 기다리지 않는다(`app.experienced.generate-on-sync: true`. 2026-12-05 부터 AI 작업을 거치지 않고 `experienced/ExpGeneration` 이 자기 표에 상태 · 다시 시도를 두고 만든다): 첨부파일이 모두 끝나면 사전 리포트를, 면접 일정이 맞춰진 면접 종류의 질문을 만들고, 다시 추출이 끝나면 둘 다 다시 만든다(`ExpAutoGeneration`). 신입은 올릴 때 접수하지 않는다(`app.new-grad.generate-on-upload: false`).
@@ -103,14 +100,14 @@ PUT /me/experienced/interviews/{EIV}/evaluation   면접위원의 면접 평가(
 | `/api/v1/health`, `/api/v1/auth/**`, 켜져 있을 때의 API 문서 화면(`/swagger-ui.html`, `/v3/api-docs/**`) | 인증 없음 | `SecurityConfig` |
 | 그 밖의 `/api/v1/**` | access 토큰(JWT) | `JwtAuthenticationFilter` |
 | API 명세 표의 (ADMIN) | ADMIN 만 | 컨트롤러의 `@PreAuthorize("hasRole('ADMIN')")` |
-| 경력 면접 방 · 질문 · 물었음 · 채택 · 내 메모 | 그 면접(일정)의 면접위원만(관리자도 면접위원이 아니면 403) | `ExpRoomAccess` |
+| 경력 면접 방 · 질문 · 물었음 · 채택 | 그 면접(일정)의 면접위원만(관리자도 면접위원이 아니면 403) | `ExpRoomAccess` |
 | 내 면접(`/me/new-grad/…`, `/me/experienced/…`) | 그 조 · 면접의 면접위원 | `NewGradMyService`, `ExperiencedMyService` |
-| 그 밖의 조회(질문 은행, 시스템 상태, 페르소나, 코드) | 로그인한 사용자 모두 | - |
+| 그 밖의 조회(시스템 상태, 페르소나) | 로그인한 사용자 모두 | - |
 | `/internal/v1/**` | `X-Internal-Key` | `InternalKeyFilter` |
 
 ## 7. 블라인드
 
 1. **올리기 · 가져오기**: 신입은 `newgrad-columns.yml` 의 `blind` 열을 읽지 않는다. 경력은 받은 블라인드 항목을 저장하지 않고 이름만 남긴다(`ExpCandidates`).
-2. **Agent 요청**: `AgentDtos` · `CandidateProfile` 에 지원자 이름 · 수험번호 필드가 없다. 방 context 에도 넣지 않는다(`ExpRoomCallbacks`).
+2. **Agent 요청**: 지원자 프로필(`CandidatePart.profile`)은 `agentconfig.ApplicantSources` 의 목록에 있는 항목만 싣는다. 이름 · 수험번호 · 블라인드 · 병역은 목록에 없다(2026-12-16). 방 context 에도 넣지 않는다(`ExpRoomCallbacks`).
 3. **글 속의 표현**(자소서에 가족 이야기를 쓴 경우 등)은 Agent 가 걸러 `excluded` 로 알려 준다.
 4. `BlindFieldTest` 가 DB · 응답 · Agent 요청 · 방 context 에 블라인드 값이 없는지 검사한다.

@@ -117,6 +117,25 @@ class PersonaApiTest extends ApiTestSupport {
         assertCode(api(HttpMethod.POST, admin, "/api/v1/admin/personas", body("색이 이상함", "purple")), 400, "BADGE_COLOR_INVALID");
         assertCode(api(HttpMethod.POST, admin, "/api/v1/admin/personas", body("색이 없음", "")), 400, "BADGE_COLOR_INVALID");
 
+        // 사용 중인 페르소나는 다섯까지다(2026-12-15). 견본 다섯이 모두 켜져 있으면, 켠 채로 더해도 사용 안 함으로 만든다.
+        JsonNode sixthJson = api(HttpMethod.POST, admin, "/api/v1/admin/personas", body("여섯째", "TEAL")).expect(200).json;
+        assertThat(sixthJson.get("enabled").asBoolean()).isFalse();
+        String sixth = sixthJson.get("id").asText();
+        // 스위치로 켜면(enabled 만) 409 PERSONA_LIMIT 이고 그대로다.
+        assertCode(api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + sixth, "{\"enabled\":true}"), 409, "PERSONA_LIMIT");
+        assertThat(personaRepository.findById(sixth).get().isEnabled()).isFalse();
+        // 수정 창에서 켜고 저장하면 글 칸은 저장하고 사용은 꺼 둔다.
+        JsonNode editedSixth = api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + sixth,
+                body("여섯째", "TEAL").replace("사례를 끝까지 확인합니다.", "고친 설명").replace("}", ",\"enabled\":true}")).expect(200).json;
+        assertThat(editedSixth.get("description").asText()).isEqualTo("고친 설명");
+        assertThat(editedSixth.get("enabled").asBoolean()).isFalse();
+        api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + sixth, null).expect(204);
+        // 하나를 끄면 자리가 난다. 켜져 있는 것을 다시 켜는 것은 한도와 상관없다.
+        String first = apiGet(admin, "/api/v1/personas").expect(200).json.get("items").get(0).get("id").asText();
+        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + first, "{\"enabled\":false}").expect(200);
+        String second = apiGet(admin, "/api/v1/personas").expect(200).json.get("items").get(1).get("id").asText();
+        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + second, "{\"enabled\":true}").expect(200);
+
         // 만들기: enabled 를 보내지 않으면 true, 질문 길이를 보내지 않으면 MEDIUM. 만든 사람의 사번을 남긴다.
         JsonNode created = api(HttpMethod.POST, admin, "/api/v1/admin/personas", body("사례 검증형", "TEAL")).expect(200).json;
         String customId = created.get("id").asText();
@@ -145,6 +164,19 @@ class PersonaApiTest extends ApiTestSupport {
         assertThat(api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, body("사례 검증형", "PLUM")).expect(200).json
                 .get("tone").asText()).isEqualTo("PLUM");
         assertCode(api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, "{\"name\":\"\"}"), 400, "PERSONA_NAME_REQUIRED");
+
+        // 읽은 때의 updatedAt 을 함께 보내면 견준다(2026-12-15): 다르면 409 PERSONA_CHANGED, 같으면 저장한다.
+        assertCode(api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId,
+                body("사례 검증형", "PLUM").replace("}", ",\"updatedAt\":\"2000-01-01T00:00:00+09:00\"}")), 409, "PERSONA_CHANGED");
+        String readAt = null;
+        for (JsonNode it : apiGet(admin, "/api/v1/personas").expect(200).json.get("items")) {
+            if (it.get("id").asText().equals(customId)) {
+                readAt = it.get("updatedAt").asText();
+            }
+        }
+        assertThat(readAt).isNotEmpty();
+        api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId,
+                body("사례 검증형", "PLUM").replace("}", ",\"updatedAt\":\"" + readAt + "\"}")).expect(200);
 
         // enabled 만 보내면 사용만 바뀐다.
         JsonNode disabled = api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + customId, "{\"enabled\":false}").expect(200).json;

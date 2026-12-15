@@ -60,17 +60,16 @@ class NewGradGeneration {
     /** 면접 종류별 리포트(2026-12-14): 질문 유형마다 요약 한 칸 + 확인할 점 하나. */
     private static final List<String> KIND_PARTS = Arrays.asList("KIND_SUMMARY", "CHECK_POINTS");
     /** 면접 종류별 리포트의 지시문 판(prompt_version). 서버가 정한 글자다. */
-    static final String PROMPT_KIND = "kind-report-v1";
+    static final String PROMPT_KIND = "kind-report-v3"; // v3(2026-12-16): 지원자 프로필 이름표 · 시스템 계산. v2(2026-12-15): 학력 · 경력 요약(career)
     /** 공통 사전 리포트 · 기본 질문 묶음 · 페르소나 묶음의 지시문 판(prompt_version, 2026-12-15). 서버가 정한 글자다. */
-    static final String PROMPT_COMMON = "common-report-v1";
-    static final String PROMPT_QUESTIONS = "questions-v1";
+    static final String PROMPT_COMMON = "common-report-v2"; // v2(2026-12-16): 지원자 프로필을 대상 조건과 같은 이름으로
+    static final String PROMPT_QUESTIONS = "questions-v2"; // v2(2026-12-16): 지원자 프로필 이름표 · 시스템 계산
     static final String PROMPT_RESTYLE = "restyle-v1";
 
     private final NewGradPreInterviewReportRepository reportRepository;
     private final NewGradQuestionSetRepository setRepository;
     private final NewGradQuestionRepository questionRepository;
     private final NewGradKindReportRepository kindRepository;
-    private final NewGradCheckPointRepository checkPointRepository;
     private final NewGradRecruitmentRepository seasonRepository;
     private final NewGradStore store;
     private final NewGradSeasons seasons;
@@ -91,7 +90,7 @@ class NewGradGeneration {
 
     NewGradGeneration(NewGradPreInterviewReportRepository reportRepository, NewGradQuestionSetRepository setRepository,
             NewGradQuestionRepository questionRepository, NewGradKindReportRepository kindRepository,
-            NewGradCheckPointRepository checkPointRepository, NewGradRecruitmentRepository seasonRepository, NewGradStore store,
+            NewGradRecruitmentRepository seasonRepository, NewGradStore store,
             NewGradSeasons seasons, AgentConfigService agentConfigService, QuestionPrepService questionPrepService,
             PersonaService personaService, AgentClient agentClient, NewGradProperties props, BriefingProperties briefingProps,
             @Lazy NewGradGenerationRunner runner, PlatformTransactionManager transactionManager) {
@@ -99,7 +98,6 @@ class NewGradGeneration {
         this.setRepository = setRepository;
         this.questionRepository = questionRepository;
         this.kindRepository = kindRepository;
-        this.checkPointRepository = checkPointRepository;
         this.seasonRepository = seasonRepository;
         this.store = store;
         this.seasons = seasons;
@@ -514,7 +512,7 @@ class NewGradGeneration {
     }
 
     /**
-     * 결과를 칸으로 넣는다: 요약이 온 질문 유형마다 한 줄(요약 + 근거 + 확인할 점). 질문 유형의 이름이 맞지 않는 것은 뺀다.
+     * 결과를 칸으로 넣는다: 요약이 온 질문 유형마다 한 칸(요약 + 근거 + 확인할 점)을 리포트 줄의 JSON 칸 둘에(2026-12-15). 질문 유형의 이름이 맞지 않는 것은 뺀다.
      * 순서(sequence_number)는 질문을 고를 차례다(2026-12-14): Agent 가 준 확인할 점의 차례(순위 → 같은 순위 안에서 관련이 큰 것 → 모자랄 때만)대로 두고,
      * 확인할 점이 오지 않은 칸(제목 · 설명을 비움)은 그 뒤에 질문 유형 순서로 둔다.
      */
@@ -545,34 +543,43 @@ class NewGradGeneration {
                 names.add(name);
             }
         }
-        int order = 0;
+        List<NewGradCheckPoint> rows = new ArrayList<NewGradCheckPoint>();
         for (String name : names) {
-            Map.Entry<String, String> type = new java.util.AbstractMap.SimpleEntry<String, String>(name, typeIds.get(name));
             JsonNode item = summaries.get(name);
-            order++;
             NewGradCheckPoint row = new NewGradCheckPoint();
-            row.setKindReportId(kind.getId());
-            row.setSequenceNumber(Integer.valueOf(order));
-            row.setQuestionTypeId(type.getValue());
-            row.setQuestionTypeName(cut(type.getKey(), 100));
+            row.setSequenceNumber(Integer.valueOf(rows.size() + 1));
+            row.setQuestionTypeId(typeIds.get(name));
+            row.setQuestionTypeName(cut(name, 100));
             row.setSummary(cut(item.path("summary").asText("").trim(), 1000));
-            StringBuilder sources = new StringBuilder();
             for (JsonNode x : item.path("sources")) {
                 String source = x.asText("").trim();
                 if (!source.isEmpty()) {
-                    sources.append(sources.length() == 0 ? "" : ", ").append(source);
+                    row.getSources().add(source);
                 }
             }
-            row.setSources(sources.length() == 0 ? null : cut(sources.toString(), 500));
-            AgentDtos.CheckPointPart c = points.get(type.getKey());
+            AgentDtos.CheckPointPart c = points.get(name);
             if (c != null) {
                 String detail = c.getDetail() == null ? "" : c.getDetail().trim();
                 row.setTitle(cut(c.getTitle().trim(), 200));
                 row.setContent(cut(detail.isEmpty() ? c.getTitle().trim() : detail, 1000));
             }
-            row.stamp(kind.getCreatedBy(), now);
-            checkPointRepository.save(row);
+            rows.add(row);
         }
+        NewGradCheckPoint.write(kind, rows);
+        kind.setCareerSummary(careerOf(response.getKindSummary()));
+    }
+
+    /** 면접 종류별 학력 · 경력 요약 { headline, text }(2026-12-15). 한 줄이 비었으면 null. */
+    static com.fasterxml.jackson.databind.node.ObjectNode careerOf(JsonNode kindSummary) {
+        JsonNode c = kindSummary == null ? null : kindSummary.get("career");
+        String headline = c == null || !c.isObject() ? "" : c.path("headline").asText("").trim();
+        if (headline.isEmpty()) {
+            return null;
+        }
+        com.fasterxml.jackson.databind.node.ObjectNode out = com.interview.common.json.Json.object();
+        out.put("headline", cut(headline, 200));
+        out.put("text", cut(c.path("text").asText("").trim(), 1000));
+        return out;
     }
 
     private AgentConfigDtos.AgentDto agentById(String agentId) {
@@ -691,7 +698,7 @@ class NewGradGeneration {
         String job = s(row, "job_category");
         request.setJobTitle(job.isEmpty() ? null : job);
         request.setCandidate(new AgentDtos.CandidatePart(NewGradCandidates.profile(data, row)));
-        // 유형 코드를 그대로 보내고 이름을 함께 싣는다(API 명세 4.1. 관리자가 코드 관리에서 더한 유형도 간다)
+        // 유형 코드를 그대로 보내고 이름을 함께 싣는다(API 명세 4.1)
         String type = NewGradCandidates.typeCode(row);
         request.setApplicantType(type);
         request.setApplicantTypeName(agentConfigService.applicantTypeName(type));
@@ -726,9 +733,8 @@ class NewGradGeneration {
         AgentDtos.BriefingRequest request;
         AgentConfigDtos.AgentDto agent;
         String reportId;
-        /** 만들 때 쓴 면접 종류별 리포트(2026-12-14)와 그 확인할 점: 질문 유형 이름 → 확인할 점 ID. */
+        /** 만들 때 쓴 면접 종류별 리포트(2026-12-14). 질문은 이 리포트에서 같은 질문 유형의 확인할 점을 찾는다(2026-12-15). */
         String kindReportId;
-        Map<String, String> checkPoints = new HashMap<String, String>();
         /** 만들 수 없는 까닭(다시 시도해도 같다). */
         String blocked;
     }
@@ -1052,10 +1058,9 @@ class NewGradGeneration {
         // 확인할 점이 있으면 거기서 만든다(확인할 점 하나에서 질문 하나라 JD · 이력서로 나누지 않는다). 없으면 앞의 방식 그대로
         if (kindCurrent != null) {
             List<AgentDtos.CheckPointPart> points = new ArrayList<AgentDtos.CheckPointPart>();
-            for (NewGradCheckPoint c : checkPointsOf(kindCurrent.getId())) {
+            for (NewGradCheckPoint c : NewGradCheckPoint.of(kindCurrent)) {
                 if (c.getTitle() != null) {
                     points.add(new AgentDtos.CheckPointPart(c.getQuestionTypeName(), c.getTitle(), c.getContent()));
-                    p.checkPoints.put(c.getQuestionTypeName(), c.getId());
                 }
             }
             if (!points.isEmpty()) {
@@ -1073,19 +1078,6 @@ class NewGradGeneration {
         p.request = request;
         p.agent = agent;
         return p;
-    }
-
-    /** 그 면접 종류별 리포트의 칸(순서대로). */
-    private List<NewGradCheckPoint> checkPointsOf(String kindReportId) {
-        List<NewGradCheckPoint> rows = new ArrayList<NewGradCheckPoint>(
-                checkPointRepository.findByKindReportIdInAndDeletedFalse(Collections.singletonList(kindReportId)));
-        Collections.sort(rows, new Comparator<NewGradCheckPoint>() {
-            @Override
-            public int compare(NewGradCheckPoint x, NewGradCheckPoint y) {
-                return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
-            }
-        });
-        return rows;
     }
 
     private void failSet(NewGradQuestionSet set, String reason, boolean retryable, LocalDateTime now) {
@@ -1148,9 +1140,8 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
             }
         }
         q.setFallback(Boolean.valueOf(g.isFallback()));
-        // 확인할 점에서 만든 질문은 그 확인할 점과 잇는다(대체 질문은 잇지 않는다. 2026-12-14)
+        // 확인할 점에서 만든 질문(대체 질문이 아닌 것)은 묶음의 면접 종류별 리포트에서 같은 질문 유형의 확인할 점을 쓴다(2026-12-15. 따로 잇지 않는다)
         if (!g.isFallback()) {
-            q.setCheckPointId(prepared.checkPoints.get(typeName));
             // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(2026-12-15. v9 질문 상세): 대체 질문에는 두지 않는다
             Integer score = g.getFirstScore();
             q.setFirstQuestionScore(score == null ? null : Integer.valueOf(Math.max(0, Math.min(100, score.intValue()))));
@@ -1278,14 +1269,11 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         q.setQuestionSetId(setId);
         q.setParentQuestionId(parentId);
         q.setCopiedFromQuestionId(old.getId());
-        q.setGeneratedQuestionSetId(old.getGeneratedQuestionSetId() == null ? old.getQuestionSetId() : old.getGeneratedQuestionSetId());
-        q.setCheckPointId(old.getCheckPointId());
         q.setSequenceNumber(Integer.valueOf(sequence));
         q.setQuestionText(old.getQuestionText());
         q.setQuestionTypeId(old.getQuestionTypeId());
         q.setQuestionTypeName(old.getQuestionTypeName());
         q.setQuestionTypePriority(old.getQuestionTypePriority());
-        q.setReferencedInformation(old.getReferencedInformation());
         q.setFallback(Boolean.valueOf(old.isFallback()));
         q.setFirstQuestionScore(old.getFirstQuestionScore());
         q.setExpectedAnswerTypes(old.getExpectedAnswerTypes());
@@ -1568,13 +1556,11 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
         q.setQuestionSetId(setId);
         q.setParentQuestionId(parentId);
         q.setDefaultQuestionId(base.getId());
-        q.setCheckPointId(base.getCheckPointId());
         q.setSequenceNumber(base.getSequenceNumber());
         q.setQuestionText(cut(text == null || text.trim().isEmpty() ? base.getQuestionText() : text.trim(), 1000));
         q.setQuestionTypeId(base.getQuestionTypeId());
         q.setQuestionTypeName(base.getQuestionTypeName());
         q.setQuestionTypePriority(base.getQuestionTypePriority());
-        q.setReferencedInformation(base.getReferencedInformation());
         q.setFallback(Boolean.valueOf(base.isFallback()));
         q.setFirstQuestionScore(base.getFirstQuestionScore());
         q.setExpectedAnswerTypes(base.getExpectedAnswerTypes());
@@ -1743,17 +1729,9 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
                 r.remove(who, now);
                 reportRepository.save(r);
             }
-            List<String> kindIds = new ArrayList<String>();
             for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, chunk)) {
                 k.remove(who, now);
                 kindRepository.save(k);
-                kindIds.add(k.getId());
-            }
-            for (List<String> ids : com.interview.common.Chunks.of(kindIds)) {
-                for (NewGradCheckPoint c : checkPointRepository.findByKindReportIdInAndDeletedFalse(ids)) {
-                    c.remove(who, now);
-                    checkPointRepository.save(c);
-                }
             }
             List<String> setIds = new ArrayList<String>();
             for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId, chunk)) {

@@ -33,7 +33,7 @@ public class AgentConfigController {
     private final QuestionPrepService prepService;
     private final FollowUpSettingService followUpService;
     private final ReportSettingService reportService;
-    private final RuleTestService ruleTestService;
+    private final Agents agents;
 
     @GetMapping
     public ListResponse<AgentConfigDtos.AgentDto> list() {
@@ -96,24 +96,12 @@ public class AgentConfigController {
     /** 대상 조건에서 고를 수 있는 지원자 정보와 항목. */
     @GetMapping("/{id}/applicant-sources")
     public ListResponse<AgentConfigDtos.ApplicantSourceDto> applicantSources(@PathVariable String id) {
-        return ListResponse.of(ruleTestService.sources(id));
-    }
-
-    /** 저장하기 전의 대상 조건 글을 실제 지원자 몇 명으로 판단해 본다. */
-    @PostMapping("/{id}/question-types/test")
-    public AgentConfigDtos.RuleTestDto testQuestionRule(@PathVariable String id, @RequestBody(required = false) JsonNode body) {
-        return ruleTestService.test(id, body);
+        return ListResponse.of(ApplicantSources.of(agents.get(id).getTrack()));
     }
 
     @GetMapping("/{id}/question-types/importable")
     public AgentConfigDtos.ImportableDto importableQuestionTypes(@PathVariable String id) {
         return prepService.importable(id);
-    }
-
-    @PostMapping("/{id}/question-types/import")
-    public AgentConfigDtos.ImportDto importQuestionTypes(@PathVariable String id, @RequestBody(required = false) JsonNode body,
-            @AuthenticationPrincipal CurrentUser user) {
-        return prepService.importTypes(id, body, user);
     }
 
     @PutMapping("/{id}/question-types/{questionTypeId}")

@@ -15,22 +15,17 @@ public class NewGradProperties {
 
     /**
      * 기본 채용 시즌의 이름(옮기는 동안만). 시즌 없는 경로(`/api/v1/new-grad/…`)와 아직 시즌별 표로 옮기지 않은 것(면접 일정 · 질문 만들기 ·
-     * 면접위원 화면)이 이 이름의 시즌을 쓴다. 서버가 뜰 때 없으면 아래 연도 · 반기로 만든다.
+     * 면접위원 화면)이 이 이름의 시즌을 쓴다. 서버가 뜰 때 없으면 이 이름과 아래 유형으로 만든다(연도 · 반기는 2026-12-15 에 없앴다).
      */
     private String defaultSeasonName = "2026년 하반기 신입 채용";
-
-    private int defaultSeasonYear = 2026;
-
-    /** H1(상반기) · H2(하반기). */
-    private String defaultSeasonHalf = "H2";
 
     /** 기본 채용 시즌의 신입 유형(2026-12-14. 시즌마다 유형이 하나다). */
     private String defaultSeasonType = "OPEN";
 
-    /** 채용 시즌의 마감일 = 그 시즌의 마지막 면접일 + 이 날 수. */
-    private int closeDays = 3;
-
-    /** 마감일 다음 날 00:00 에 진행 중인 시즌을 저절로 마감한다. false 면 손으로만 마감한다. */
+    /**
+     * 마감일(그 시즌의 마지막 면접일) 다음 날 00:00 에 진행 중인 시즌을 저절로 마감하고, 마감일 + 30일이 지나면 저절로 지운다(지움 표시).
+     * false 면 손으로만 마감 · 지운다(2026-12-15).
+     */
     private boolean autoClose = true;
 
     /** 열 표의 위치(엑셀의 열 이름 ↔ 행의 키, 블라인드 열). */

@@ -1,5 +1,11 @@
 # 에이전트 관리 DB(새 구상)
 
+> **지난 설계 기록(2026-12-15)**: 이 문서는 그때 정한 것과 이유의 기록이다. 그 뒤에 바뀐 것이 모두 반영돼 있지는 않다. 지금 DB 의 모양은 `docs/db-spec-oracle.md`(명세) · `docs/database.md`(결정) · `db/oracle/schema.sql` 을 본다.
+>
+> **2026-12-15 없앰(대상 조건 테스트)**: 에이전트 관리의 "실제 지원자로 테스트"와 `question_type.tested_target_rule`(마지막으로 테스트한 대상 조건 글) 칸을 없앴다. `question_type_check_5` 는 `tested_target_rule` 조건을 뺐다. 아래 2절의 테스트 설명은 그 전의 기록이다.
+>
+> **2026-12-15 없앰**: `agent.has_been_enabled`(사용 여부를 켠 적이 있는가)와 `follow_up_setting.use_persona_tone`(페르소나 반영) 칸, 그 CHECK(`agent_check_8` · `agent_check_9` · `follow_up_setting_check_3`)를 없앴다. 질문을 보여 주는 면접 종류는 "사용 중이거나 만든 질문이 있는 것"으로 서버가 센다. 면접 중 꼬리 질문 추천은 질문 묶음의 페르소나를 늘 따른다. 질문 은행(쓰인 곳의 하나)도 없앴다. 생성 스크립트 `agent-db.sql` 은 손으로 고쳤고, 아래 3절의 두 칸은 지운 줄로 남긴다.
+>
 > 작성: 2026-12-04 · 브랜치 `db-review-20261204` · 2026-12-04 사용자 지시 "에이전트 관리 부분을 다시 한번 정밀 분석하고 설계를 진행해보자"
 >
 > 기준: 목업 에이전트 화면(`frontend/src/features/agent` — 목록 · 면접 종류 추가/고치기 · 질문 준비 · 꼬리 질문 추천 · 리포트 작성 탭)과 모의 서버(`mocks/server.js` 의 `/agents…`, `mocks/data.js` 의 `agents` · `followUpDefault` · `reportDefault`). 참고: `../20261201/db-design.md` 3.14 ~ 3.21.
@@ -55,7 +61,6 @@ erDiagram
         NUMBER sort_order
         VARCHAR2 is_ai_enabled
         VARCHAR2 is_enabled
-        VARCHAR2 has_been_enabled
     }
     question_type {
         VARCHAR2 question_type_id PK "QTP + 날짜 + 순번"
@@ -96,7 +101,7 @@ erDiagram
    - **지우면 지움 표시**(목업은 바로 지움). 이미 만든 질문이 그 ID를 계속 가리킨다. 그래서 `../20261201/` 의 "지우기 전에 질문의 `question_type_id` 를 NULL로"는 없앤다. 질문에는 만든 때의 이름 · 우선순위를 옮겨 적어 두므로 질문 유형을 고쳐도 지난 질문은 바뀌지 않는다.
    - **다른 면접 종류에서 가져오기**(목업 `…/import`): 같은 구분의 다른 면접 종류(다른 유형 포함)의 질문 유형을 새 ID로 맨 아래에 복사한다. 같은 이름이 있으면 " (가져옴)", 그래도 있으면 " (가져옴 2)" … 를 붙이고(100자를 넘으면 앞 이름을 줄인다), `tested_target_rule` 은 NULL로 둔다. 원래 줄과 잇지 않는다.
    - 대상 조건 테스트 결과는 저장하지 않는다. 테스트한 글만 저장할 때 `tested_target_rule` 에 남긴다. 목록의 상태(수정 필요 · 기준 확인 필요 · 테스트 안 함)도 저장하지 않고 읽을 때 정한다.
-   - 대상 조건에서 고를 수 있는 지원자 정보와 항목(목업 `GET …/applicant-sources`)은 표로 두지 않고 서버 코드가 준다(`../20261201/db-rules.md` 2절 8번 그대로).
+   - 대상 조건에서 고를 수 있는 지원자 정보와 항목(목업 `GET …/applicant-sources`)은 표로 두지 않고 서버 코드가 준다(`../20261201/db-rules.md` 2절 8번 그대로). 2026-12-16 부터 같은 목록으로 Agent 에 보내는 지원자 프로필도 만든다(`ApplicantSources.profile`).
 8. **질문 생성 설정**: 최대 질문 수 1~10, 예상 꼬리 질문 수 0~4. 벗어나면 400 "질문은 1~10개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요." 공통 금지 질문은 1000자.
 9. **꼬리 질문 추천**: 지침 필수(400 "AI에게 주는 지침을 적어 주세요."), 추천 수 1~3, 금지 질문 1000자. 테스트(샘플 답변으로 추천 보기)는 저장하지 않는다. 면접 AI 사용 여부가 `N` 이면 테스트는 409 `LIVE_DISABLED`.
 10. **리포트 작성**: 화면은 탭 전체(항목 목록 · 정리할 내용 넷 · 지침)를 한 번에 저장한다.
@@ -131,7 +136,7 @@ erDiagram
 | `sort_order` | NUMBER(10) | N |  | 유형 안의 순서(1부터). 더하면 맨 뒤 |
 | `is_ai_enabled` | VARCHAR2(1 CHAR) | N | `'N'` | 면접 AI 사용 여부. `Y` 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다 |
 | `is_enabled` | VARCHAR2(1 CHAR) | N | `'N'` | 사용 여부. `N` 이면 새 질문을 만들지 않는다. 새로 더하면 `N` |
-| `has_been_enabled` | VARCHAR2(1 CHAR) | N | `'N'` | 사용 여부를 켠 적이 있는가(목업 `everUsed`). 켜면 `Y` 가 되고 다시 `N` 이 되지 않는다 |
+| ~~`has_been_enabled`~~ | VARCHAR2(1 CHAR) | N | `'N'` | (2026-12-15 없앰) 사용 여부를 켠 적이 있는가(목업 `everUsed`). 켜면 `Y` 가 되고 다시 `N` 이 되지 않는다 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 | `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 |
@@ -147,8 +152,6 @@ erDiagram
   - `CHECK (sort_order >= 1)`
   - `CHECK (is_ai_enabled IN ('Y', 'N'))`
   - `CHECK (is_enabled IN ('Y', 'N'))`
-  - `CHECK (has_been_enabled IN ('Y', 'N'))`
-  - `CHECK (is_enabled = 'N' OR has_been_enabled = 'Y')`
 - ID 매기기: `'AGT' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0')`.
 - 외래 키: 없음.
 - 함수 유니크 인덱스 `code` · `name`: 지우지 않은 면접 종류끼리, 같은 유형 안에서 코드와 이름이 각각 겹치지 않는다(목업 409 `AGENT_CODE_DUPLICATE` · `AGENT_NAME_DUPLICATE`).
@@ -200,7 +203,7 @@ erDiagram
 | `target_kind` | VARCHAR2(10 CHAR) | N |  | 질문 대상 `RULE`(조건에 해당하는 지원자) · `ALL`(모든 지원자). 코드 그룹 `QUESTION_TARGET` |
 | `target_rule` | VARCHAR2(1000 CHAR) | Y |  | 대상 조건. 「지원자 정보.항목」을 넣은 글 그대로. `ALL` 이면 NULL |
 | `unsure_action` | VARCHAR2(10 CHAR) | N | `'SKIP'` | 판단이 애매하면 `SKIP`(질문 만들지 않음) · `ASK`(질문 만들기). 코드 그룹 `RULE_UNSURE` |
-| `tested_target_rule` | VARCHAR2(1000 CHAR) | Y |  | 마지막으로 실제 지원자로 테스트한 대상 조건 글. 지금 글과 다르면 화면이 "테스트 안 함". 테스트한 적이 없거나 `ALL` 이면 NULL |
+| ~~`tested_target_rule`~~ | VARCHAR2(1000 CHAR) | Y |  | (2026-12-15 없앰) 마지막으로 실제 지원자로 테스트한 대상 조건 글. 지금 글과 다르면 화면이 "테스트 안 함". 테스트한 적이 없거나 `ALL` 이면 NULL |
 | `question_examples` | VARCHAR2(1000 CHAR) | Y |  | 질문 예시. 한 줄에 하나 |
 | `fallback_question` | VARCHAR2(500 CHAR) | Y |  | 대체 질문. AI가 질문을 못 만들 때 넣는다 |
 | `banned_question` | VARCHAR2(1000 CHAR) | Y |  | 이 질문 유형의 금지 질문 |
@@ -217,7 +220,7 @@ erDiagram
   - `CHECK (REGEXP_LIKE(question_type_id, '^QTP[0-9]{16}$'))`
   - `CHECK (target_kind IN ('RULE', 'ALL'))`
   - `CHECK (unsure_action IN ('SKIP', 'ASK'))`
-  - `CHECK ((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL AND tested_target_rule IS NULL))`
+  - `CHECK ((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL))`
   - `CHECK (priority_order >= 1)`
   - `CHECK (is_enabled IN ('Y', 'N'))`
 - ID 매기기: `'QTP' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0')`.
@@ -235,7 +238,7 @@ erDiagram
 | `agent_id` | VARCHAR2(20 CHAR) | N |  | 기본 키. 어느 에이전트의 설정인가(1 : 1) → `agent.agent_id` |
 | `generation_guide` | CLOB | N |  | AI에게 주는 지침 |
 | `recommendation_count` | NUMBER(1) | N | `2` | 한 번에 추천할 꼬리 질문 수(1~3) |
-| `use_persona_tone` | VARCHAR2(1 CHAR) | N | `'Y'` | 페르소나 반영. `Y` 면 그 면접위원이 고른 페르소나(면접 스타일 · 꼬리 질문 가이드 · 지침)를 따라 추천한다 **(임시: 뜻)**. 칸 이름은 목업 `usePersonaTone` 그대로 |
+| ~~`use_persona_tone`~~ | VARCHAR2(1 CHAR) | N | `'Y'` | (2026-12-15 없앰) 페르소나 반영. `Y` 면 그 면접위원이 고른 페르소나(면접 스타일 · 꼬리 질문 가이드 · 지침)를 따라 추천한다 **(임시: 뜻)**. 칸 이름은 목업 `usePersonaTone` 그대로 |
 | `banned_question` | VARCHAR2(1000 CHAR) | Y |  | 금지 질문(면접 중) |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 | `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
@@ -247,7 +250,6 @@ erDiagram
   - 기본 키 (`agent_id`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
   - `CHECK (recommendation_count BETWEEN 1 AND 3)`
-  - `CHECK (use_persona_tone IN ('Y', 'N'))`
 - 외래 키: `agent_id` → `agent.agent_id`.
 - 관리자가 저장한 적이 없으면 수정아이디가 `SYSTEM`(처음 값)이다. 화면의 "저장한 적 없음"은 이것으로 가른다(2절 14번).
 - **질문 하나에 자동으로 추천하는 최대 횟수는 칸으로 두지 않고 서버 설정이다 (결정, 2026-12-05 사용자 "권장대로 하자")**: 처음 값 2번 **(임시)**. 예 추천 수 2 · 최대 횟수 2면 질문 하나에 두 번까지, 한 번에 2개씩 추천한다. 관리자가 바꾸는 화면이 없어서다. 에이전트마다 다르게 하려면 이 표에 칸을 더한다. 개발 코드의 `app.experienced.follow-up-max` 와 같다.

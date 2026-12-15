@@ -3,11 +3,9 @@ package com.interview.experienced;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.auth.CurrentUser;
 
@@ -30,11 +28,5 @@ public class ExperiencedMyController {
     public ObjectNode interview(@PathVariable String id, @org.springframework.web.bind.annotation.RequestParam(required = false) String personaId,
             @AuthenticationPrincipal CurrentUser user) {
         return service.interview(id, personaId, user);
-    }
-
-    @org.springframework.web.bind.annotation.PutMapping("/interviews/{id}/evaluation")
-    public ObjectNode evaluate(@PathVariable String id, @RequestBody(required = false) JsonNode body,
-            @AuthenticationPrincipal CurrentUser user) {
-        return service.evaluate(id, body, user);
     }
 }

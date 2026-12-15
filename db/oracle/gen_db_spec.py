@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Oracle 기준 DB 명세서(ERD + 테이블 명세서)를 만든다.
 쓰는 것: db/oracle/schema.sql(표 · 칸 · 기본 키 · 유니크 · 인덱스), db/oracle/design-constraints.sql(CHECK · 외래 키 · 함수 인덱스 · 시퀀스),
-칸 설명: db/oracle/changes/*.sql 의 COMMENT(최신) > docs/db-v2/20261204/*.sql 의 COMMENT > 엔티티 Javadoc.
+칸 설명: docs/db-v2/20261204/*.sql 의 COMMENT > 엔티티 Javadoc(바꾸기 SQL db/oracle/changes/ 는 2026-12-15 에 없앴다).
 사용(레포 맨 위에서): python db/oracle/gen_db_spec.py  → docs/db-spec-oracle.md 를 다시 쓴다.
 표준 라이브러리만 쓴다(Python 3.6 이상). schema.sql · design-constraints.sql 을 먼저 다시 만든 뒤 돌린다.
 """
@@ -94,64 +94,13 @@ def put_comment(t, c, txt, src):
     col_doc[(t.lower(), c.lower())] = (src, txt.replace("''", "'"))
 
 
-# 2) 설계 SQL, 1) 바꾸기 SQL(날짜순, 늦은 것이 이긴다)
+# 설계 SQL 의 주석
 for f in sorted(glob.glob(os.path.join(ROOT, 'docs/db-v2/20261204/*.sql'))):
     s = io.open(f, encoding='utf-8').read()
     for m in re.finditer(r"COMMENT ON COLUMN (\w+)\.(\w+) IS '((?:[^']|'')*)'", s):
         put_comment(m.group(1), m.group(2), m.group(3), 'design')
     for m in re.finditer(r"COMMENT ON TABLE (\w+) IS '((?:[^']|'')*)'", s):
         tab_doc[m.group(1).lower()] = ('design', m.group(2).replace("''", "'"))
-TOKEN = re.compile(r"'((?:[^']|'')*)'|t\(\s*(\w+|'\w+')\s*\)|(\w+)|(\|\|)|(,)|(\))", re.S)
-
-
-def eval_expr(s, pos, var):
-    """PL/SQL 글자 잇기('..' || t(x) || y)를 풀어 (값, 끝난 자리). 쉼표 · 닫는 괄호 · 세미콜론에서 멈춘다."""
-    out = []
-    while True:
-        m = re.compile(r"\s*").match(s, pos)
-        pos = m.end()
-        if pos >= len(s) or s[pos] in ',);':
-            return ''.join(out), pos
-        m = TOKEN.match(s, pos)
-        if not m:
-            return ''.join(out), pos
-        if m.group(1) is not None:
-            out.append(m.group(1).replace("''", "'"))
-        elif m.group(2):
-            ref = m.group(2)
-            out.append(ref.strip("'") if ref.startswith("'") else var.get(ref, '?'))
-        elif m.group(3):
-            out.append(var.get(m.group(3), '?'))
-        pos = m.end()
-
-
-STMT = re.compile(r"\b(\w+)\s*(?:VARCHAR2\(\d+\)\s*)?:=\s*'(\w+)'\s*;|EXECUTE IMMEDIATE (?='COMMENT ON)|\badd_column\(", re.S)
-for f in sorted(glob.glob(os.path.join(ROOT, 'db/oracle/changes/*.sql'))):
-    s = io.open(f, encoding='utf-8').read()
-    s = re.sub(r'--[^\n]*', '', s)
-    var = {}
-    for m in STMT.finditer(s):
-        if m.group(1):
-            var[m.group(1)] = m.group(2)
-            continue
-        if m.group(0).startswith('EXECUTE'):
-            sql, _ = eval_expr(s, m.end(), var)
-            cm = re.match(r"COMMENT ON COLUMN (\w+)\.(\w+) IS '(.*)'$", sql, re.S)
-            if cm:
-                put_comment(cm.group(1), cm.group(2), cm.group(3), 'change')
-            tm2 = re.match(r"COMMENT ON TABLE (\w+) IS '(.*)'$", sql, re.S)
-            if tm2:
-                tab_doc[tm2.group(1).lower()] = ('change', tm2.group(2).replace("''", "'"))
-            continue
-        args, pos = [], m.end()
-        while True:
-            v, pos = eval_expr(s, pos, var)
-            args.append(v)
-            if pos >= len(s) or s[pos] != ',':
-                break
-            pos += 1
-        if len(args) == 4 and '?' not in args[0]:
-            put_comment(args[0], args[1], args[3], 'change')
 
 
 def describe(t, c):
@@ -212,15 +161,15 @@ def short_table_doc(t):
 
 # ---------- 영역 ----------
 AREAS = [
-    ('공통 · 시스템', 'common', lambda t: t.startswith('common_code') or t.startswith('permission')),
-    ('에이전트 · 질문 설정 · 페르소나', 'agent', lambda t: t in ('agent', 'question_type', 'question_generation_setting', 'question_bank',
+    ('공통 · 시스템', 'common', lambda t: t.startswith('permission')),
+    ('에이전트 · 질문 설정 · 페르소나', 'agent', lambda t: t in ('agent', 'question_type', 'question_generation_setting',
                                                        'report_setting', 'report_item', 'follow_up_setting', 'persona')),
     ('신입 채용 시즌 · 지원자 · 일정', 'newgrad-applicant', lambda t: t.startswith('new_grad_recruitment') or t.startswith('new_grad_applicant')
                                                       or t.startswith('new_grad_interviewer')),
     ('신입 리포트 · 질문', 'newgrad-generation', lambda t: t.startswith('new_grad_')),
     ('경력 지원자 · 가져오기', 'exp-applicant', lambda t: t.startswith('experienced_applicant')),
     ('경력 리포트 · 질문', 'exp-generation', lambda t: t in ('experienced_pre_interview_report', 'experienced_pre_interview_report_attachment',
-                                                     'experienced_interview_kind_report', 'experienced_check_point',
+                                                     'experienced_interview_kind_report',
                                                      'experienced_question_set', 'experienced_question')),
     ('경력 면접 일정 · 면접 방 · 면접 후', 'exp-room', lambda t: t.startswith('experienced_')),
 ]
@@ -295,12 +244,12 @@ nuk = sum(len(v['uk']) for v in tables.values())
 nix = sum(len(v['ix']) for v in tables.values())
 w('# DB 명세서 (Oracle): ERD · 테이블 명세서')
 w('')
-w('> 기준: 2026-12-15 `디비변경-화면변경` 브랜치(이식 P037 까지). **Oracle 19c 에 만들어지는 모양 그대로** 적었다: 타입은 Oracle 타입, 제약 · 인덱스 이름은 Oracle 에 걸리는 이름이다.')
+w('> 기준: 2026-12-16 `디비변경-화면변경` 브랜치. **Oracle 19c 에 만들어지는 모양 그대로** 적었다: 타입은 Oracle 타입, 제약 · 인덱스 이름은 Oracle 에 걸리는 이름이다.')
 w('>')
 w('> 만든 법: 아래 파일에서 뽑아 만들었다(손으로 쓰지 않는다). 스키마가 바뀌면 `./gradlew generateOracleSchema generateDesignConstraints` 뒤에 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 다시 뽑는다.')
 w('> - 표 · 칸 · 타입 · NOT NULL · 기본 키 · 유니크 · 인덱스: `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema` 로 나온 것)')
-w('> - CHECK · 외래 키 · 함수 인덱스 · 시퀀스 설정: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)')
-w('> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 단계별 바꾸기 SQL(`db/oracle/changes/`)의 것이 설계 SQL(`docs/db-v2/20261204/`)의 것보다 앞선다. 주석이 없는 칸은 엔티티의 설명을 옮겼다.')
+w('> - CHECK · 외래 키 · 함수 인덱스 · 시퀀스 설정 · 칸 설명: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)')
+w('> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 설계 SQL(`docs/db-v2/20261204/*.sql`)에서 읽는다(같은 주석을 `design-constraints.sql` 이 Oracle 에 건다). 주석이 없는 칸은 엔티티의 설명을 옮겼다.')
 w('>')
 w('> 개발 DB 처럼 표 이름에 접두사(`DEV_` 등)를 붙인 곳은 표 · 제약 · 인덱스 이름 앞에 그 접두사가 붙는다. 표와 칸이 왜 그런 모양인지(결정 · 이력)는 [database.md](database.md), 업무 흐름으로 본 그림은 [erd.md](erd.md).')
 w('')
@@ -337,10 +286,10 @@ w('### 시퀀스')
 w('')
 w('| 시퀀스 | 설정 | 쓰는 ID 접두사 |')
 w('|---|---|---|')
-use = {'common_sequence': 'AGT(에이전트) · QTP(질문 유형) · QBK(질문 은행) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여)',
+use = {'common_sequence': 'AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여)',
        'new_grad_sequence': 'NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트)',
        'experienced_sequence': 'EXI(불러오기) · EXA(첨부) · EPR(사전 리포트) · EKR(면접 종류별 리포트) · EIV(면접 일정) · ERM(면접 방) · EUT(발화) · EFR(꼬리 질문 추천) · EAM(물었음)',
-       'question_sequence': 'NGQ · NGI · NGC(신입 묶음 · 질문 · 확인할 점), EQS · EQI · ECP(경력 묶음 · 질문 · 확인할 점)'}
+       'question_sequence': 'NGQ · NGI(신입 묶음 · 질문), EQS · EQI(경력 묶음 · 질문)'}
 alt = dict(seq_alter)
 for s in seqs:
     w('| `%s` | `START WITH 1 INCREMENT BY 1 %s` | %s |' % (s, alt.get(s, ''), use.get(s, '')))

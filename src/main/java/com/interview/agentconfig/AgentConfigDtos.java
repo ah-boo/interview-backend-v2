@@ -3,6 +3,7 @@ package com.interview.agentconfig;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import lombok.AllArgsConstructor;
@@ -28,7 +29,6 @@ public final class AgentConfigDtos {
         private final int order;
         private final boolean liveEnabled;
         private final boolean enabled;
-        private final boolean everUsed;
         /** 붙은 질문 유형, 우선순위 순. */
         private final List<QuestionTypeBrief> questionTypes;
         private final int maxQuestions;
@@ -39,6 +39,15 @@ public final class AgentConfigDtos {
         private final Usage use;
         /** 유형의 마지막 면접 종류인가(지울 수 없다). */
         private final boolean last;
+
+        /**
+         * 질문을 만들고 보여 주는 면접 종류인가: 사용 중이거나, 이 면접 종류로 만든 질문이 있는 지원자가 있다.
+         * 사용 여부를 꺼도 이미 만든 질문은 계속 보인다(2026-12-15. 켠 적이 있는가 칸 has_been_enabled 를 없애고 이것으로 바꿨다). 응답에는 싣지 않는다.
+         */
+        @JsonIgnore
+        public boolean isShown() {
+            return enabled || (use != null && use.getApplicants() > 0);
+        }
     }
 
     @Getter
@@ -49,19 +58,17 @@ public final class AgentConfigDtos {
         private final boolean enabled;
     }
 
-    /** 면접 종류가 쓰인 곳: 질문을 만든 지원자 수, 면접 일정 수, 질문 은행의 질문 수. */
+    /** 면접 종류가 쓰인 곳: 질문을 만든 지원자 수, 면접 일정 수. */
     @Getter
     public static class Usage {
         private final long applicants;
         private final long interviews;
-        private final long bank;
         private final boolean any;
 
-        public Usage(long applicants, long interviews, long bank) {
+        public Usage(long applicants, long interviews) {
             this.applicants = applicants;
             this.interviews = interviews;
-            this.bank = bank;
-            this.any = applicants + interviews + bank > 0;
+            this.any = applicants + interviews > 0;
         }
     }
 
@@ -85,17 +92,6 @@ public final class AgentConfigDtos {
         }
     }
 
-    /** 다른 면접 종류에서 가져온 뒤의 질문 준비 탭과 가져온 수(POST question-types/import). */
-    @Getter
-    public static class ImportDto extends PrepDto {
-        private final int added;
-
-        public ImportDto(PrepDto prep, int added) {
-            super(prep.getBan(), prep.getBanAt(), prep.getBanBy(), prep.getItems(), prep.getSetting(), prep.getLimits());
-            this.added = added;
-        }
-    }
-
     /** 가져올 수 있는 질문 유형의 묶음(같은 구분의 다른 면접 종류 하나). */
     @Getter
     @AllArgsConstructor
@@ -103,17 +99,8 @@ public final class AgentConfigDtos {
         private final String agentId;
         /** "유형 이름 · 면접 종류 이름". */
         private final String label;
-        private final List<ImportItem> items;
-    }
-
-    @Getter
-    @AllArgsConstructor
-    public static class ImportItem {
-        private final String id;
-        private final String name;
-        private final String description;
-        private final String target;
-        private final String rule;
+        /** 그 면접 종류의 질문 유형(고칠 칸 모두. 2026-12-15). */
+        private final List<QuestionTypeDto> items;
     }
 
     /** GET question-types/importable 의 응답. */
@@ -131,6 +118,8 @@ public final class AgentConfigDtos {
         private final String name;
         /** one(지원자 한 명에 한 줄) · many(여러 줄) · calc(시스템 계산). */
         private final String rows;
+        /** Agent 로 가는가. false 면 조건에 적을 수는 있지만 AI 가 아직 보지 못한다(경력 첨부파일). */
+        private final boolean toAgent;
         private final List<ApplicantFieldDto> fields;
     }
 
@@ -142,27 +131,6 @@ public final class AgentConfigDtos {
         /** date · num · code · text · calc. */
         private final String type;
         private final String hint;
-    }
-
-    /** 대상 조건 테스트의 응답(POST question-types/test). */
-    @Getter
-    @AllArgsConstructor
-    public static class RuleTestDto {
-        private final List<RuleTestRow> rows;
-        /** 그 유형의 지원자 수. */
-        private final int total;
-        private final String testedRule;
-    }
-
-    @Getter
-    @AllArgsConstructor
-    public static class RuleTestRow {
-        /** 접수번호(신입) · 지원자ID(경력). */
-        private final String id;
-        private final String name;
-        /** HIT(해당) · MISS(해당 없음) · UNKNOWN(판단 불가). */
-        private final String result;
-        private final String reason;
     }
 
     @Getter
@@ -209,8 +177,6 @@ public final class AgentConfigDtos {
         private final String rule;
         /** 판단이 애매하면 SKIP | ASK */
         private final String unsure;
-        /** 마지막으로 실제 지원자로 테스트한 대상 조건 글. */
-        private final String testedRule;
         private final String examples;
         private final String fallback;
         private final String ban;
@@ -226,7 +192,6 @@ public final class AgentConfigDtos {
     public static class FollowUpDefaultDto {
         private final String prompt;
         private final int count;
-        private final boolean usePersonaTone;
         private final String ban;
     }
 
@@ -236,9 +201,8 @@ public final class AgentConfigDtos {
         private final OffsetDateTime updatedAt;
         private final String updatedBy;
 
-        public FollowUpDto(String prompt, int count, boolean usePersonaTone, String ban, OffsetDateTime updatedAt,
-                String updatedBy) {
-            super(prompt, count, usePersonaTone, ban);
+        public FollowUpDto(String prompt, int count, String ban, OffsetDateTime updatedAt, String updatedBy) {
+            super(prompt, count, ban);
             this.updatedAt = updatedAt;
             this.updatedBy = updatedBy;
         }

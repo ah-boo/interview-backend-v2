@@ -8,14 +8,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Oracle 스크립트(db/oracle 의 schema.sql · design-constraints.sql · changes)의 표 · 시퀀스 · 제약 · 인덱스 이름 앞에 환경 접두사를 붙인다.
+ * Oracle 스크립트(db/oracle 의 schema.sql · design-constraints.sql · reset-app-tables.sql)의 표 · 시퀀스 · 제약 · 인덱스 이름 앞에 환경 접두사를 붙인다.
  * 개발과 운영이 같은 DB 계정을 써서 개발의 것만 `DEV_` 로 가른다(2026-12-07). Oracle 은 한 계정 안에서 제약 · 인덱스 이름도 겹치면 안 된다.
  *
  * 실행: ./gradlew generatePrefixedSchema            → build/db/oracle-prefixed/ 에 DEV_ 를 붙인 스크립트를 만든다.
  *       ./gradlew generatePrefixedSchema -PtablePrefix=QA_
  * 원본(db/oracle)은 접두사 없이 그대로 둔다(운영용). 붙인 것은 만들어 쓰고 저장소에 넣지 않는다.
  *
- * 이름이 오는 자리만 바꾼다(create/alter/drop table · sequence, create index … on …, drop index, constraint, references).
+ * 이름이 오는 자리만 바꾼다(create/alter/drop table · sequence, create index … on …, drop index, constraint, references, comment on).
  * 칸 이름, 글자 값, 주석 줄은 건드리지 않는다. 이미 붙은 이름에는 다시 붙이지 않는다.
  */
 public final class TablePrefixer {
@@ -23,7 +23,7 @@ public final class TablePrefixer {
     private static final Pattern INDEX = Pattern.compile(
             "\\b(create\\s+(?:unique\\s+)?index\\s+)(\\w+)(\\s+on\\s+)(\\w+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern NAMED = Pattern.compile(
-            "\\b((?:create|alter|drop)\\s+(?:table|sequence)\\s+|drop\\s+index\\s+|references\\s+|constraint\\s+)(\\w+)",
+            "\\b((?:create|alter|drop)\\s+(?:table|sequence)\\s+|drop\\s+index\\s+|comment\\s+on\\s+(?:table|column)\\s+|references\\s+|constraint\\s+)(\\w+)",
             Pattern.CASE_INSENSITIVE);
 
     private TablePrefixer() {

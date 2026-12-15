@@ -9,8 +9,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.interview.auth.CurrentUser;
-import com.interview.code.CodeService;
-import com.interview.code.CommonCode;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 
@@ -21,11 +19,15 @@ import lombok.RequiredArgsConstructor;
  *
  * 규칙:
  * - 필수: 이름(20자까지), 설명(120자까지), 배지 색, 면접 스타일. 이름은 겹칠 수 없다.
- * - 고를 수 있는 배지 색은 코드 관리의 "배지 색"(BADGE_COLOR) 그룹에서 사용 중인 코드다(API 명세 16장).
+ * - 고를 수 있는 배지 색은 enum {@link BadgeColor} 다(2026-12-15. API 명세 2.12).
  * - 지우면 줄을 지우지 않고 지움 표시를 한다. 지운 것은 목록 · 고르기 · 이름 중복 검사에서 모두 빠진다(없는 것과 같다).
  * - 어느 페르소나든 지울 수 있다(2026-12-15 부터. 앞에는 면접위원이 이 페르소나로 질문을 다시 만들었으면 PERSONA_IN_USE 로 막았다. 면접위원 묶음을 신입 · 경력 모두 없앴다).
  *   지운 페르소나의 페르소나 묶음은 남지만 칩에 나오지 않는다(칩은 사용 중인 페르소나만).
  * - 사용 중인 페르소나를 하나 이상 남길 필요는 없다(PERSONA_LAST_ONE · PERSONA_BUILT_IN 은 없앴다).
+ * - 사용 중인 페르소나는 다섯까지다(2026-12-15. 12/14 설계 3-2-4. 사용 중인 페르소나마다 페르소나 묶음을 미리 만든다). 이미 다섯이면:
+ *   더하기 · 글 칸 고치기(name 을 보낸 PATCH)는 막지 않고 사용만 꺼 둔다(화면이 응답의 enabled 를 보고 알린다).
+ *   스위치로 켜기({ enabled: true } 만 보낸 PATCH)는 409 PERSONA_LIMIT. 두 관리자가 같은 때 켜는 것까지 막지는 않는다(잠그지 않는다).
+ * - 글 칸을 고칠 때 화면이 읽은 updatedAt 을 보내면 지금 값과 견준다. 다르면 409 PERSONA_CHANGED(2026-12-15).
  */
 @Service
 @RequiredArgsConstructor
@@ -35,10 +37,11 @@ public class PersonaService {
     private static final List<String> LENGTHS = Arrays.asList("SHORT", "MEDIUM", "LONG");
     static final int NAME_MAX = 20;
     static final int DESCRIPTION_MAX = 120;
+    /** 사용 중인 페르소나의 최대 수(API 명세 2.12). */
+    static final int ENABLED_MAX = 5;
     private static final int TEXT_MAX = 1000;
 
     private final PersonaRepository repository;
-    private final CodeService codeService;
 
     @Transactional(readOnly = true)
     public List<Persona> list() {
@@ -62,16 +65,15 @@ public class PersonaService {
         return persona;
     }
 
-    /** 고를 수 있는 배지 색: 코드 관리의 "배지 색" 그룹에서 사용 중인 코드, 순서대로. */
-    @Transactional(readOnly = true)
-    public List<CommonCode> badgeColors() {
-        return codeService.enabledCodes(CodeService.BADGE_COLOR);
+    /** 고를 수 있는 배지 색, 순서대로. */
+    public List<BadgeColor> badgeColors() {
+        return Arrays.asList(BadgeColor.values());
     }
 
     /** 새로 만들 때 미리 골라 둘 색: 고를 수 있는 색 가운데 지우지 않은 페르소나 수 번째(끝나면 처음부터). 고를 색이 없으면 null. */
     @Transactional(readOnly = true)
     public String nextTone() {
-        List<CommonCode> colors = badgeColors();
+        List<BadgeColor> colors = badgeColors();
         return colors.isEmpty() ? null : colors.get((int) (repository.countByDeletedFalse() % colors.size())).getCode();
     }
 
@@ -80,7 +82,8 @@ public class PersonaService {
         Persona p = new Persona();
         applyText(p, request, null);
         p.setTone(requireTone(request.getTone()));
-        p.setEnabled(!Boolean.FALSE.equals(request.getEnabled()));
+        // 사용 중이 이미 다섯이면 막지 않고 꺼 둔다
+        p.setEnabled(!Boolean.FALSE.equals(request.getEnabled()) && hasRoomToEnable());
         p.setDeleted(false);
         p.setCreatedAt(Times.now());
         p.setCreatedBy(who(user));
@@ -97,6 +100,9 @@ public class PersonaService {
     public Persona patch(String id, PersonaDtos.SaveRequest request, CurrentUser user) {
         Persona p = get(id);
         if (request.getName() != null) {
+            if (request.getUpdatedAt() != null && !request.getUpdatedAt().isEqual(Times.toOffset(p.getUpdatedAt()))) {
+                throw ApiException.conflict("PERSONA_CHANGED", "다른 사람이 이 페르소나를 먼저 고쳤습니다. 창을 닫고 다시 열어 주세요.");
+            }
             applyText(p, request, id);
             String tone = request.getTone();
             if (tone != null && !tone.trim().equals(p.getTone())) {
@@ -104,7 +110,15 @@ public class PersonaService {
             }
         }
         if (request.getEnabled() != null) {
-            p.setEnabled(request.getEnabled());
+            boolean turningOn = request.getEnabled() && !p.isEnabled();
+            if (turningOn && !hasRoomToEnable()) {
+                if (request.getName() == null) { // 스위치로 켜기
+                    throw ApiException.conflict("PERSONA_LIMIT", "사용 중인 페르소나는 다섯 개까지입니다. 다른 페르소나의 사용을 먼저 꺼 주세요.");
+                }
+                // 수정 창에서 켜고 저장: 글 칸은 저장하고 사용은 꺼 둔다
+            } else {
+                p.setEnabled(request.getEnabled());
+            }
         }
         touch(p, user);
         return flushName(p);
@@ -180,11 +194,16 @@ public class PersonaService {
         p.setGuard(guard);
     }
 
-    /** 새로 고른 색은 "배지 색" 그룹에 있고 사용 중이어야 한다. */
+    /** 하나를 더 켜도 사용 중인 페르소나가 다섯을 넘지 않는가. */
+    private boolean hasRoomToEnable() {
+        return repository.countByDeletedFalseAndEnabledTrue() < ENABLED_MAX;
+    }
+
+    /** 새로 고른 색은 배지 색 목록에 있어야 한다. */
     private String requireTone(String tone) {
         String code = trim(tone);
         if (code != null) {
-            for (CommonCode color : badgeColors()) {
+            for (BadgeColor color : badgeColors()) {
                 if (color.getCode().equals(code)) {
                     return code;
                 }

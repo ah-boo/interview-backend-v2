@@ -1,5 +1,7 @@
 # 경력 지원자 DB(새 구상)
 
+> **지난 설계 기록(2026-12-15)**: 이 문서는 그때 정한 것과 이유의 기록이다. 그 뒤에 바뀐 것이 모두 반영돼 있지는 않다. 지금 DB 의 모양은 `docs/db-spec-oracle.md`(명세) · `docs/database.md`(결정) · `db/oracle/schema.sql` 을 본다.
+>
 > 작성: 2026-12-05 · 브랜치 `db-review-20261204` · 2026-12-05 사용자 "우리 채용담당자의 경력 지원자 관리의 디비를 한번 다시 검토해볼까?"
 >
 > 기준: 2026-12-05 사용자와 하나씩 정한 것(0절), 경력 파일 항목(`upload-items.md` "경력", 파일 8개 · 항목 64개), 목업 경력 화면(`frontend/src/features/experienced` — 지원자 · 면접 일정 · 리포트 탭, 모의 서버 `/experienced/…`). 참고: `../20261201/db-design.md` 3.36 ~ 3.47.
@@ -179,7 +181,7 @@ erDiagram
    - **다시 추출**(목업 `…/attachments/re-extract`): 받기 실패한 파일이면 파일부터 다시 받는다. 회차 + 1, 다시 누른 사람은 수정아이디에 남는다. 끝나면 사전 리포트 · 기본 질문 묶음을 자동으로 다시 만든다(9번의 3, 2026-12-05 사용자 결정. `../20261201/db-rules.md` 9절 4번의 "다시 만들지 않는다"는 바뀌었다).
    - **면접일이 지난 지원자의 잠금(결정, 2026-11-27 목업 결정을 2026-12-05 설계에 넣음, 사용자 "권장대로")**: 그 지원자의 맞춘 면접 일정 가운데 가장 늦은 면접일의 다음 날 0시부터 첨부파일 다시 추출을 막는다(409 `APPLICANT_CLOSED` "면접일이 지난 지원자는 고칠 수 없습니다." **(임시: 글)**). 면접 일정이 없는 지원자는 잠기지 않는다. 저장하지 않고 읽을 때 계산한다. 질문 다시 만들기는 따로 면접 당일부터 막는다(9번).
    - 받기 전(`WAITING`) · 추출 중(`RUNNING`)인 파일은 다시 추출할 수 없다(409 `EXTRACT_RUNNING` **(임시)**). 받기 실패(`DOWNLOAD_FAILED`)는 실패와 함께 "확인 필요"로 센다(목업과 같다, 2026-12-06 대조).
-   - 받은 파일의 내용 지문(`file_fingerprint`)은 기록으로만 남긴다.
+   - 받은 파일의 내용 지문(`file_fingerprint`)은 2026-12-16 에 지웠다(사용자 결정. 기록으로만 남기고 읽는 곳이 없었다).
    - 뷰에 `파일내용_원문`(이미 뽑은 글)이 있어도 저장하지 않는다. 같은 파일의 글이 둘이 되지 않게 우리가 뽑은 글만 쓴다.
 6. **면접 일정(결정, 표는 임시)**:
    - 같은 불러오기에서 뷰로 받는다. 지원자 정보와 달리 **불러올 때마다 갱신한다**(일정은 자주 바뀐다) **(권장)**. 채용 면접 시스템의 면접ID로 견주어 바뀐 줄은 고치고, 새 줄은 넣고, 오지 않은 줄은 지움 표시한다. 면접일이 지났거나 면접 방을 시작한 일정은 바꾸지 않는다.
@@ -416,7 +418,6 @@ erDiagram
 | `file_name` | VARCHAR2(255 CHAR) | N |  | 파일명 | 파일명 |
 | `file_size` | NUMBER(19) | Y |  | 파일크기(byte). 뷰가 준 값 | 파일크기 |
 | `file_kind` | VARCHAR2(20 CHAR) | N |  | 원본 형식 `WORD` · `PPT` · `PDF` · `IMAGE` · `OTHER`. 파일명의 확장자로 정한다 | - |
-| `file_fingerprint` | VARCHAR2(64 CHAR) | Y |  | 받은 파일 내용의 SHA-256 64자. 기록으로만 남긴다. 받기 전 · 받기 실패면 NULL | - |
 | `storage_path` | VARCHAR2(500 CHAR) | Y |  | 파일 저장소 안의 원본 위치. 받기 전 · 받기 실패면 NULL | - |
 | `extraction_status` | VARCHAR2(20 CHAR) | N | `'WAITING'` | 상태 `WAITING`(받기 전) · `DOWNLOAD_FAILED`(받기 실패) · `RUNNING`(추출 중) · `OK`(정상) · `LOW`(글자 적음) · `FAILED`(추출 실패) | - |
 | `extraction_method` | VARCHAR2(10 CHAR) | Y |  | 추출 방법 `TEXT`(텍스트 추출) · `OCR`. 추출을 시작하기 전에는 NULL | - |
@@ -957,6 +958,8 @@ erDiagram
 
 ### 3.22 `experienced_interviewer_memo` — 경력 면접위원 메모
 
+> **2026-12-16 없앰.** 면접 방 · 면접 후 화면의 내 메모를 없애 이 표도 없앴다(설계 SQL · 엔티티 · API 명세 8장). 아래는 기록이다.
+
 면접위원 한 명이 면접 한 건에 남긴 메모. 방을 열기 전에도 쓰고 면접 뒤에 본다. 본인만 본다.
 
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
@@ -977,6 +980,8 @@ erDiagram
 - AI 리포트에는 넣지 않는다.
 
 ### 3.23 `experienced_interview_evaluation` — 경력 면접 평가
+
+> **2026-12-16 없앰.** 면접위원의 면접 후 평가 입력을 없애 이 표도 없앴다(설계 SQL · 엔티티 · API 명세 12.2). 아래는 기록이다.
 
 면접위원 한 명이 면접 한 건에 리포트 항목 하나마다 적은 평가 글(2026-12-03 사용자 결정). **적은 면접위원 본인만 본다. 관리자도 볼 수 없다**(2026-12-05 사용자 "일단").
 
@@ -1010,10 +1015,10 @@ erDiagram
 |---|---|---|---|---|---|
 | `interview_id` | VARCHAR2(20 CHAR) | N |  | 기본 키. 어느 면접의 리포트인가 → `experienced_interview_schedule.interview_id`(1 : 0..1) | - |
 | `report_status` | VARCHAR2(20 CHAR) | N |  | 상태 `PENDING`(대기) · `RUNNING`(하는 중) · `RETRY`(다시 시도 기다림) · `SUCCEEDED`(됨) · `FAILED`(실패) · `SKIPPED`(하지 않음) | - |
-| `content` | CLOB | Y |  | 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용). 만들기 전이면 NULL | - |
+| `content` | CLOB | Y |  | 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용, 확인할 점마다 확인됐는지). 만들기 전이면 NULL | - |
 | `referenced_question_count` | NUMBER(5) | Y |  | 참고한 질문 수 | - |
 | `ai_model_name` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 | - |
-| `prompt_version` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 `interview-report-v1`. 12/14 설계 공통 규칙 B4, 2026-12-15) | - |
+| `prompt_version` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 `interview-report-v2`. 12/14 설계 공통 규칙 B4, 2026-12-15) | - |
 | `attempt_count` | NUMBER(3) | N |  | 시도한 횟수. 처음 0 | - |
 | `last_attempted_at` | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(`PENDING`)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번) | - |
 | `next_attempt_at` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |

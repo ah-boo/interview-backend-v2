@@ -68,13 +68,13 @@ public class NewGradMyService {
         return store.snapshot(season, Collections.singletonList(applicantNo));
     }
 
-    /** 면접위원이 볼 수 있는 시즌: 진행 중인 것만. 시즌 없는 앞 판의 경로(null)는 기본 시즌. */
+    /** 면접위원이 볼 수 있는 시즌: 마감하지 않은 것(면접 준비 · 면접 진행. 2026-12-15). 시즌 없는 앞 판의 경로(null)는 기본 시즌. */
     private NewGradRecruitment season(String seasonId) {
         if (seasonId == null) {
             return seasons.defaultSeason();
         }
         NewGradRecruitment season = seasons.find(seasonId);
-        if (season == null || !NewGradRecruitment.OPEN.equals(season.getStatus())) {
+        if (season == null || season.isClosed()) {
             throw ApiException.notFound("SEASON_NOT_OPEN", "진행 중인 채용 시즌의 조가 아닙니다. 신입 면접 목록으로 돌아가 주세요.");
         }
         return season;

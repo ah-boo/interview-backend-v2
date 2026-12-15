@@ -69,6 +69,10 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         assertThat(one.get("status").asText()).isEqualTo("SCHEDULED");
         assertThat(one.get("agent").get("track").asText()).isEqualTo("EXPERIENCED");
         assertThat(one.get("brief").get("history").size()).isGreaterThan(0);
+        // 면접 종류별 요약(2026-12-15. API 명세 12.2): 그 면접의 면접 종류의 것
+        assertThat(one.get("kindSummary").isObject()).isTrue();
+        assertThat(one.get("kindSummary").has("status")).isTrue();
+        assertThat(one.get("brief").has("finalEducation")).isTrue();
         assertThat(one.get("regen").isNull()).isTrue();
         assertThat(one.get("regenLocked").asBoolean()).isFalse();
         // 날짜 규칙으로 지금 시작할 수 있는가: 면접일에만 시작하는 규칙이 켜져 있으면(기본) 면접일이 오늘일 때만(API 명세 12장)
@@ -77,16 +81,14 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         assertThat(one.get("durationMinutes").asInt()).isGreaterThan(0);
         assertThat(one.get("followUp").get("max").asInt()).isEqualTo(2);
         assertThat(one.get("followUp").has("pick")).isTrue();
-        assertThat(one.get("myMemo").asText()).isEmpty();
+        assertThat(one.has("myMemo")).isFalse();
+        assertThat(one.get("transcript").isNull()).isTrue();
         assertThat(one.get("report").isNull()).isTrue();
         assertThat(one.get("myMail").isNull()).isTrue();
         assertThat(one.get("questionNote").asText()).isEmpty();
         String baseText = one.get("questions").get(0).get("text").asText();
         assertThat(one.get("questions").get(0).get("baseText").asText()).isEqualTo(baseText);
         assertThat(one.get("questions").get(0).get("rewritten").asBoolean()).isFalse();
-        // 같은 번호로 면접 방의 메모가 동작한다
-        api(HttpMethod.PUT, first, "/api/v1/interviews/" + interviewId + "/my-memo", "{\"memo\":\"확인할 것\"}").expect(200);
-        assertThat(apiGet(first, BASE + "/interviews/" + interviewId).expect(200).json.get("myMemo").asText()).isEqualTo("확인할 것");
 
         // 다시 만들기 · 처음 질문으로는 없앴다(2026-12-15)
         api(HttpMethod.POST, first, BASE + "/interviews/" + interviewId + "/questions/regenerate", "{}").expect(404);
@@ -125,7 +127,6 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         // 다른 면접위원 · 관리자 화면에는 그대로 기본 질문
         JsonNode others = apiGet(second, BASE + "/interviews/" + interviewId).expect(200).json;
         assertThat(others.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
-        assertThat(others.get("myMemo").asText()).isEmpty();
         JsonNode adminSet = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
         assertThat(adminSet.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
         // 면접 방: 모든 면접위원이 기본 질문 묶음. 페르소나를 주면 id 는 그대로, 글만 바뀐다(API 명세 17.1)

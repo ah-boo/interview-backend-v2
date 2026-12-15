@@ -1,6 +1,6 @@
 ---
 name: add-entity-and-migration
-description: JPA 엔티티(테이블)를 새로 만들거나 컬럼을 추가·변경할 때 쓴다. Oracle 에서 깨지지 않게 하는 규칙, db/oracle/schema.sql 재생성, 운영 DB 용 ALTER 문 작성 절차를 담고 있다.
+description: JPA 엔티티(테이블)를 새로 만들거나 컬럼을 추가·변경할 때 쓴다. Oracle 에서 깨지지 않게 하는 규칙, db/oracle/schema.sql · 설계 제약 · DB 명세서 재생성, 사내 DB 를 통째로 다시 만드는 절차를 담고 있다.
 ---
 
 # 엔티티 추가·변경과 스키마 반영
@@ -88,27 +88,20 @@ public class Something extends AuditedRow {         // is_deleted 와 등록 · 
 ./gradlew test --tests '*OracleSchemaTest*'
 ```
 
-- 엔티티의 `@Table` · 시퀀스 이름과 `schema.sql` 에는 환경 접두사(`DEV_`)를 적지 않는다. 접두사는 설정(`app.db.table-prefix`)이 붙인다. 개발 DB 에 돌릴 스크립트는 `./gradlew generatePrefixedSchema` 로 만든다(`build/db/oracle-prefixed`. `changes/` 의 ALTER 문도 함께 바뀐다).
+- 엔티티의 `@Table` · 시퀀스 이름과 `schema.sql` 에는 환경 접두사(`DEV_`)를 적지 않는다. 접두사는 설정(`app.db.table-prefix`)이 붙인다. 개발 DB 에 돌릴 스크립트는 `./gradlew generatePrefixedSchema` 로 만든다(`build/db/oracle-prefixed`).
 - `schema.sql` 은 손으로 고치지 않는다. 병합 충돌이 나면 양쪽 엔티티를 살린 뒤 다시 생성한다.
 - `OracleSchemaTest` 가 검사하는 것: 옛 접두사 `IV_` 를 쓰지 않았는지, 이름 128자, 예약어, VARCHAR 길이 1000, `schema.sql` 이 엔티티와 같은지.
 - local DB(`./data/`. 표 이름 앞에 `DEV_` 가 붙는다)는 `ddl-auto=update` 라 **컬럼 추가**는 자동 반영된다. 이름 변경·삭제·타입 변경은 반영되지 않으니 `data/` 를 지우고 다시 띄운다.
 
-## 5. 운영 DB 가 이미 있을 때 (ALTER 문)
+## 5. 사내 DB 에 반영 (통째로 다시 만들기)
 
-dev/prod 는 `ddl-auto=validate` 다. 스키마가 엔티티와 다르면 앱이 뜨지 않는다.
+2026-12-15 부터 사내 DB 는 지운 뒤 통째로 다시 만든다(`docs/database.md` 3장). ALTER 문이나 변경 SQL(`db/oracle/changes/`)을 만들지 않는다.
 
-1. `git diff db/oracle/schema.sql` 로 바뀐 부분을 본다.
-2. 그 차이를 ALTER 문으로 옮겨 `db/oracle/changes/YYYYMMDD_설명.sql` 로 저장한다.
-
-   ```sql
-   -- 20261120_add_interview_location.sql
-   alter table experienced_interview_schedule add (location_name varchar2(200 char));
-   create index exp_interview_schedule_location_name_index on experienced_interview_schedule (location_name);
-   ```
-
-3. `NOT NULL` 컬럼을 추가할 때는 기본값을 주거나, NULL 허용으로 추가 → 값 채우기 → NOT NULL 로 변경 순서로 한다.
-4. 컬럼 이름 변경·삭제는 두 번에 나눈다: (1) 새 컬럼 추가 + 앱이 새 컬럼을 쓰게 배포 (2) 옛 컬럼 삭제.
-5. 배포 순서는 ALTER 실행 → 앱 배포.
+1. `./gradlew generateOracleSchema generateDesignConstraints` 로 `schema.sql` · `design-constraints.sql` 을 다시 만든다.
+2. 표 · 칸 · 제약 · 칸 설명이 바뀌었으면 설계 SQL(`docs/db-v2/20261204/*.sql`)도 같이 고친다(제약은 여기서 나오고, 명세서의 칸 설명도 여기 `COMMENT` 에서 읽는다). 새 칸은 순서에 맞는 자리에 넣는다: 기본 키 → 외래 키 → 구분자 → 나머지 → 공통 다섯 칸(`created_by` · `created_at` · `updated_by` · `updated_at` · `is_deleted`).
+3. 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 `docs/db-spec-oracle.md` 를 다시 만든다.
+4. 표를 더하거나 없앴으면 `db/oracle/reset-app-tables.sql` 의 목록을 고친다(없앤 표는 목록에 남긴다).
+5. 사내에서 `reset-app-tables.sql` → `schema.sql` → `design-constraints.sql` 순으로 돌린다(데이터가 모두 사라진다).
 
 ## 6. 체크리스트
 
@@ -117,7 +110,8 @@ dev/prod 는 `ddl-auto=validate` 다. 스키마가 엔티티와 다르면 앱이
 - [ ] 문자열 길이 1000 이하 또는 `@Lob`
 - [ ] 연관 매핑 없이 id 로만 가리킨다
 - [ ] `./gradlew generateOracleSchema` 를 돌려 `schema.sql` 을 함께 커밋한다
-- [ ] 운영 DB 가 있으면 `db/oracle/changes/` 에 ALTER 문을 넣었다
+- [ ] 설계 SQL(`docs/db-v2/20261204/*.sql`)과 `design-constraints.sql` · `docs/db-spec-oracle.md` 를 맞췄다
+- [ ] 표를 더하거나 없앴으면 `reset-app-tables.sql` 목록을 고쳤다
 - [ ] `docs/database.md` 의 테이블 표를 고쳤다
-- [ ] local 화면에 보여야 하면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 은행은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더했다
+- [ ] local 화면에 보여야 하면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 유형은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더했다
 - [ ] `./gradlew build` 통과

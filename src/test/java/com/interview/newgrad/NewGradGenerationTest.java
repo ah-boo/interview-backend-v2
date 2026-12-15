@@ -48,8 +48,6 @@ class NewGradGenerationTest extends ApiTestSupport {
     @Autowired
     private NewGradPreInterviewReportRepository reportRepository;
     @Autowired
-    private NewGradCheckPointRepository checkPointRepository;
-    @Autowired
     private NewGradKindReportRepository kindRepository;
     private Map<String, List<ObjectNode>> rowsBefore;
 
@@ -323,6 +321,8 @@ class NewGradGenerationTest extends ApiTestSupport {
             JsonNode kind = i.get("kindSummary");
             assertThat(kind.get("status").asText()).as(i.get("interviewType").asText()).isEqualTo("SUCCEEDED");
             assertThat(kind.get("items").size()).isGreaterThan(0);
+            // 면접 종류별 학력 · 경력 요약(2026-12-15)
+            assertThat(kind.get("career").get("headline").asText()).contains(i.get("interviewType").asText());
             JsonNode item = kind.get("items").get(0);
             assertThat(item.get("questionTypeName").asText()).isNotEmpty();
             assertThat(item.get("summary").asText()).isNotEmpty();
@@ -357,9 +357,12 @@ class NewGradGenerationTest extends ApiTestSupport {
                 assertThat(k.getId()).startsWith("NGK");
                 assertThat(k.getPreInterviewReportId()).isNotNull();
                 assertThat(k.getPromptVersion()).isEqualTo(NewGradGeneration.PROMPT_KIND);
-                List<NewGradCheckPoint> rows = checkPointRepository.findByKindReportIdInAndDeletedFalse(java.util.Collections.singletonList(k.getId()));
+                // 요약과 확인할 점은 리포트 줄의 JSON 칸 둘에 들어 있다(2026-12-15)
+                assertThat(k.getSummaryItems().size()).isGreaterThan(0);
+                assertThat(k.getCheckPoints().size()).isGreaterThan(0);
+                assertThat(k.getCheckPoints().get(0).get("title").asText()).isNotEmpty();
+                List<NewGradCheckPoint> rows = NewGradCheckPoint.of(k);
                 assertThat(rows).isNotEmpty();
-                assertThat(rows.get(0).getId()).startsWith("NGC");
                 assertThat(rows.get(0).getQuestionTypeId()).startsWith("QTP");
             }
         }
@@ -468,10 +471,21 @@ class NewGradGenerationTest extends ApiTestSupport {
         assertThat(styled2.get("questions").get(1).get("id").asText()).isNotEqualTo(styled.get("questions").get(1).get("id").asText());
 
         // 새로 켠 페르소나: 저녁 자동 생성이 그 페르소나 묶음만 만든다. 끄면 칩에서 빠진다
+        // 사용 중인 페르소나는 다섯까지다(2026-12-15). 다섯이 켜져 있으면 하나(pid 가 아닌 마지막 것)를 잠시 꺼 자리를 낸다
+        String off = null;
+        if (enabled.size() >= 5) {
+            for (JsonNode e : enabled) {
+                if (!e.get("id").asText().equals(pid)) {
+                    off = e.get("id").asText();
+                }
+            }
+            api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + off, "{\"enabled\":false}").expect(200);
+        }
+        final int addedAt = off == null ? enabled.size() : enabled.size() - 1;
         String added = api(HttpMethod.POST, admin, "/api/v1/admin/personas", "{\"name\":\"새 페르소나\",\"tone\":\"NAVY\",\"description\":\"사례를 끝까지 확인합니다.\",\"interviewStyle\":\"실제 사례를 묻는다.\"}")
                 .expect(200).json.get("id").asText();
         try {
-            assertThat(job(apiGet(admin, url).expect(200).json).get("personas").get(enabled.size()).get("state").asText()).isEqualTo("NONE");
+            assertThat(job(apiGet(admin, url).expect(200).json).get("personas").get(addedAt).get("state").asText()).isEqualTo("NONE");
             assertThat(applicantService.pendingCount()).isGreaterThan(0);
             // 면접 종류마다 하나씩 접수한다(이미 시작한 페르소나 묶음은 다시 고르지 않는다)
             for (int k = 0; k < 10 && applicantService.nearestPending(true) != null; k++) {
@@ -482,6 +496,9 @@ class NewGradGenerationTest extends ApiTestSupport {
             assertThat(fresh.get("questions").get(0).get("text").asText()).startsWith("[새 페르소나] ");
         } finally {
             api(HttpMethod.DELETE, admin, "/api/v1/admin/personas/" + added, null).expect(204);
+            if (off != null) {
+                api(HttpMethod.PATCH, admin, "/api/v1/admin/personas/" + off, "{\"enabled\":true}").expect(200);
+            }
         }
         assertThat(job(apiGet(admin, url).expect(200).json).get("personas").size()).isEqualTo(enabled.size());
     }

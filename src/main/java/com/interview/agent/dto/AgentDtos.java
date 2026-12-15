@@ -24,16 +24,6 @@ public final class AgentDtos {
     private AgentDtos() {
     }
 
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class BankItem {
-        /** 질문 은행 ID(`QBK…`). */
-        private String id;
-        private String category;
-        private String text;
-    }
-
     // ---- 4.1 briefings ----
 
     @Data
@@ -47,14 +37,13 @@ public final class AgentDtos {
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String jdText;
         private CandidatePart candidate;
-        private List<BankItem> questionBank = new ArrayList<BankItem>();
         /** 만들 질문 수. 요약만 만들 때는 없다(보내지 않는다). */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private QuestionCount questionCount;
-        /** 지원자의 유형 코드(선택. 코드 그룹 APPLICANT_TYPE 의 코드 그대로. 예 OPEN · CAREER_PHD). 모르면 보내지 않는다. */
+        /** 지원자의 유형 코드(선택. ApplicantType 의 이름 그대로. 예 OPEN · CAREER_PHD). 모르면 보내지 않는다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String applicantType;
-        /** 그 유형의 이름(선택. 코드 관리의 코드 이름. 예 공채 · 기업경력+박사). Agent 가 요약 · 질문의 참고 정보로 쓴다. 모르면 보내지 않는다. */
+        /** 그 유형의 이름(선택. ApplicantType 의 이름. 예 공채 · 기업경력+박사). Agent 가 요약 · 질문의 참고 정보로 쓴다. 모르면 보내지 않는다. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String applicantTypeName;
         /** 이 면접에 적용할 페르소나(선택). 없으면 보내지 않는다. */
@@ -142,7 +131,8 @@ public final class AgentDtos {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class CandidatePart {
-        private CandidateProfile profile;
+        /** 지원자 정보 이름 → 항목 이름 → 값(API 명세 4.1. 대상 조건의 「지원자 정보.항목」과 같은 이름). 만드는 곳은 agentconfig.ApplicantSources.profile. */
+        private java.util.Map<String, Object> profile;
     }
 
     @Data
@@ -316,6 +306,8 @@ public final class AgentDtos {
         private JsonNode briefingSummary;
         private AiEvaluationPart aiEvaluation = new AiEvaluationPart();
         private List<PreviousRound> previousRounds = new ArrayList<PreviousRound>();
+        /** 면접 전에 만든 그 면접 종류의 확인할 점. 응답의 content.checkResults 가 같은 차례로 온다(2026-12-16). */
+        private List<CheckPointPart> checkPoints = new ArrayList<CheckPointPart>();
     }
 
     @Data

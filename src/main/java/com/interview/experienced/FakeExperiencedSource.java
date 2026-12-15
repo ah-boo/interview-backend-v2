@@ -21,7 +21,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * 지어낸 견본을 주는 구현(app.experienced.source=fake). 고객 채용 시스템을 부르지 않는다. 이름 · 회사 · 학교는 모두 지어낸 것이다.
  * 언제 불러도 같은 사람이 나온다. 면접일은 부르는 날을 기준으로 지난 평일 사흘 ~ 앞으로 나흘에 놓아, 지난 면접과 남은 면접이 함께 보인다.
- * 블라인드 칸(성별 · 국적 · 병역)도 일부러 넣어 준다. 가져오는 쪽이 저장하기 전에 버리는지 볼 수 있게 하려는 것이다.
+ * 블라인드 칸(성별 · 국적)도 일부러 넣어 준다. 가져오는 쪽이 저장하기 전에 버리는지 볼 수 있게 하려는 것이다.
+ * 병역은 2026-12-15 부터 블라인드가 아니다: 저장만 하고 화면 · AI 로 가는 줄에는 주지 않는다.
  */
 @Component
 @ConditionalOnProperty(prefix = "app.experienced", name = "source", havingValue = "fake", matchIfMissing = true)
@@ -46,6 +47,8 @@ public class FakeExperiencedSource implements ExperiencedSource {
     private static final String[] COMPANIES = { "한빛반도체", "새솔시스템즈", "가람테크", "누리소프트", "미래디스플레이", "동해머티리얼즈" };
     private static final String[] SCHOOLS = { "한빛대학교", "새솔대학교", "가람대학교", "누리대학교" };
     private static final String[] CHANNELS = { "직접지원", "헤드헌터", "사내추천", "채용설명회" };
+    /** 채용담당자 사번: 사람 정보 견본의 인사 담당 쪽 사람(면접위원 일정에는 넣지 않은 사번) */
+    private static final String[] RECRUITERS = { "E1001", "E1009", "E1010", "E1011" };
     private static final String[] TITLES = { "선임", "책임", "파트장", "수석" };
     private static final String[] TASKS = { "양산 이관", "수율 개선", "신규 공정 평가", "성능 최적화", "불량 분석" };
 
@@ -141,7 +144,8 @@ public class FakeExperiencedSource implements ExperiencedSource {
             a.put("sourcing_channel", CHANNELS[i % CHANNELS.length]);
             a.put("apply_dept_code", dept(i)[0]);
             a.put("apply_dept_name", dept(i)[1]);
-            a.put("recruiter_code", "R" + (100 + (i % 4)));
+            // 채용담당자 사번(experienced_applicant.recruiter_code): 화면이 사람 정보에서 이름을 찾는다. 사람 정보 견본(people/sample-people.tsv)에 있는 사번을 쓴다(2026-12-16)
+            a.put("recruiter_code", RECRUITERS[i % RECRUITERS.length]);
             a.put("data_base_date", Times.today().minusDays(7).toString());
             out.get(ExpKinds.APPLICANT).add(a);
 

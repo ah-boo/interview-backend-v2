@@ -27,15 +27,12 @@ import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.agentconfig.AuditedRow;
 import com.interview.agentconfig.FollowUpSettingService;
 import com.interview.agentconfig.Track;
-import com.interview.briefing.BriefingProperties;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.persona.Persona;
 import com.interview.persona.PersonaParts;
 import com.interview.persona.PersonaService;
-import com.interview.questionbank.QuestionBankEntry;
-import com.interview.questionbank.QuestionBankService;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -62,15 +59,12 @@ public class ExpRoomCallbacks {
     private final ExpFollowUpRecommendationRepository recommendationRepository;
     private final ExpPreInterviewReportRepository preReportRepository;
     private final FollowUpSettingService followUpSettingService;
-    private final QuestionBankService questionBankService;
     private final PersonaService personaService;
-    private final BriefingProperties briefingProps;
 
     public ExpRoomCallbacks(ExpRoomAccess access, ExpRoomQuestions roomQuestions, ExpRoomService roomService, ExpReportWork reportWork,
             ExpInterviewSessionRepository sessionRepository, ExpInterviewUtteranceRepository utteranceRepository,
             ExpFollowUpRecommendationRepository recommendationRepository, ExpPreInterviewReportRepository preReportRepository,
-            FollowUpSettingService followUpSettingService, QuestionBankService questionBankService, PersonaService personaService,
-            BriefingProperties briefingProps) {
+            FollowUpSettingService followUpSettingService, PersonaService personaService) {
         this.access = access;
         this.roomQuestions = roomQuestions;
         this.roomService = roomService;
@@ -80,9 +74,7 @@ public class ExpRoomCallbacks {
         this.recommendationRepository = recommendationRepository;
         this.preReportRepository = preReportRepository;
         this.followUpSettingService = followUpSettingService;
-        this.questionBankService = questionBankService;
         this.personaService = personaService;
-        this.briefingProps = briefingProps;
     }
 
     private ExpRoomAccess.Interview interviewOf(ExpInterviewSession room) {
@@ -119,15 +111,6 @@ public class ExpRoomCallbacks {
                 c.set("category", q.get("category"));
                 c.set("text", q.get("text"));
             }
-        }
-        ArrayNode bank = o.putArray("questionBank");
-        // 그 면접의 에이전트에 달린 질문만(명세 5장 context. 에이전트가 없으면 [])
-        for (QuestionBankEntry entry : questionBankService.usableFor(iv.agent == null ? null : iv.agent.getId(),
-                briefingProps.getQuestionBankLimit())) {
-            ObjectNode b = bank.addObject();
-            b.put("id", entry.getId());
-            b.put("category", entry.getCategory());
-            b.put("text", entry.getQuestionText());
         }
         ExpQuestionSet set = roomQuestions.setOf(iv, main);
         Persona persona = null;
@@ -345,9 +328,9 @@ public class ExpRoomCallbacks {
         }
     }
 
-    /** 설계의 CHECK 가 받는 화자 값(코드 그룹 SPEAKER). */
+    /** 설계의 CHECK 가 받는 화자 값(SPEAKER 값). */
     private static final Set<String> SPEAKERS = new HashSet<String>(java.util.Arrays.asList("INTERVIEWER", "CANDIDATE", "UNKNOWN"));
-    /** 설계의 CHECK 가 받는 화자 판정 방법(코드 그룹 SPEAKER_METHOD). 판정하지 못함(NONE)은 비운다. */
+    /** 설계의 CHECK 가 받는 화자 판정 방법(SPEAKER_METHOD 값). 판정하지 못함(NONE)은 비운다. */
     private static final Set<String> SPEAKER_METHODS = new HashSet<String>(
             java.util.Arrays.asList("MANUAL", "QUESTION_MATCH", "RULE", "LLM", "CHANNEL"));
 

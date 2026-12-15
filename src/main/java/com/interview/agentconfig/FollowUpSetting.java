@@ -1,13 +1,10 @@
 package com.interview.agentconfig;
 
 import javax.persistence.Column;
-import javax.persistence.Convert;
 import javax.persistence.Entity;
 import javax.persistence.Id;
 import javax.persistence.Lob;
 import javax.persistence.Table;
-
-import com.interview.common.YnConverter;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -37,16 +34,7 @@ public class FollowUpSetting extends AuditedRow {
     @Column(name = "recommendation_count", nullable = false, columnDefinition = "number(1)")
     private int count;
 
-    /** 면접위원이 고른 페르소나를 꼬리 질문에도 따르는가. */
-    @Convert(converter = YnConverter.class)
-    @Column(name = "use_persona_tone", nullable = false, length = 1)
-    private Boolean usePersonaTone = Boolean.TRUE;
-
     /** 금지 질문(면접 중 실시간 꼬리 질문에만 쓴다). */
     @Column(name = "banned_question", length = 1000)
     private String ban;
-
-    public boolean isUsePersonaTone() {
-        return Boolean.TRUE.equals(usePersonaTone);
-    }
 }

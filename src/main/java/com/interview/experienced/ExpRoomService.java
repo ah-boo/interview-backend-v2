@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.AgentProperties;
 import com.interview.agentconfig.AuditedRow;
@@ -43,7 +44,6 @@ public class ExpRoomService {
     private final ExpFollowUpAdoptionRepository adoptionRepository;
     private final ExpQuestionAskedMarkRepository markRepository;
     private final ExpQuestionRepository questionRepository;
-    private final ExpInterviewerMemoRepository memoRepository;
     private final ExpReportWork reportWork;
     private final PersonDirectory people;
     private final AppSecurityProperties securityProps;
@@ -53,7 +53,6 @@ public class ExpRoomService {
     public ExpRoomService(ExpRoomAccess access, ExpRoomQuestions roomQuestions, ExpInterviewSessionRepository sessionRepository,
             ExpInterviewUtteranceRepository utteranceRepository, ExpFollowUpRecommendationRepository recommendationRepository,
             ExpFollowUpAdoptionRepository adoptionRepository, ExpQuestionAskedMarkRepository markRepository, ExpQuestionRepository questionRepository,
-            ExpInterviewerMemoRepository memoRepository,
             ExpReportWork reportWork, PersonDirectory people, AppSecurityProperties securityProps, AgentProperties agentProps,
             @Value("${app.room.start-only-on-interview-day:true}") boolean startOnlyOnInterviewDay) {
         this.access = access;
@@ -64,7 +63,6 @@ public class ExpRoomService {
         this.adoptionRepository = adoptionRepository;
         this.markRepository = markRepository;
         this.questionRepository = questionRepository;
-        this.memoRepository = memoRepository;
         this.reportWork = reportWork;
         this.people = people;
         this.securityProps = securityProps;
@@ -378,51 +376,22 @@ public class ExpRoomService {
         throw ApiException.notFound("QUESTION_NOT_FOUND", "질문을 찾을 수 없습니다.");
     }
 
-    // ---- 내 메모 ----
+    // ---- 면접 후 대화 전체 ----
 
+    /**
+     * 끝난 면접의 대화 전체(면접위원 화면 > 면접 후. API 명세 12.2 의 transcript). 지금 쓰는 받아 적은 말(다시 받아 적었으면 그것)을 순서대로.
+     * 방이 없으면 빈 목록. 2026-12-16 내 메모를 없애고 더했다.
+     */
     @Transactional(readOnly = true)
-    public ObjectNode memo(String interviewKey, CurrentUser user) {
-        ExpRoomAccess.Interview iv = access.requireMine(interviewKey, user);
-        return memoView(memoRepository.findById(new ExpInterviewerMemoKey(iv.key(), user.getEmployeeNo())).orElse(null));
-    }
-
-    /** 보낸 글을 자르지 않고 그대로 저장한다(앞뒤 공백도 둔다. 칸은 CLOB). 다 지우면 NULL. */
-    @Transactional
-    public ObjectNode saveMemo(String interviewKey, JsonNode body, CurrentUser user) {
-        ExpRoomAccess.Interview iv = access.requireMine(interviewKey, user);
-        JsonNode node = body == null ? null : body.get("memo");
-        String text = node == null || node.isNull() || !node.isValueNode() ? "" : node.asText("");
-        String memo = text.isEmpty() ? null : text;
-        LocalDateTime now = Times.now();
-        ExpInterviewerMemo row = memoRepository.findById(new ExpInterviewerMemoKey(iv.key(), user.getEmployeeNo())).orElse(null);
-        if (row == null) {
-            row = new ExpInterviewerMemo();
-            row.setInterviewId(iv.key());
-            row.setEmployeeNumber(user.getEmployeeNo());
-            row.setMemoText(memo);
-            row.stamp(user.getEmployeeNo(), now);
-            row.setFresh(true);
-        } else {
-            row.setMemoText(memo);
-            row.setDeleted(Boolean.FALSE);
-            row.touch(user.getEmployeeNo(), now);
+    public ArrayNode transcriptOf(String interviewKey) {
+        ArrayNode out = Json.array();
+        ExpInterviewSession room = sessionRepository.findFirstByInterviewIdAndDeletedFalse(interviewKey).orElse(null);
+        if (room != null) {
+            for (ExpInterviewUtterance u : current(room)) {
+                out.add(utteranceView(u));
+            }
         }
-        return memoView(memoRepository.save(row));
-    }
-
-    /** 내 메모의 글(면접위원 화면이 같이 쓴다). 없으면 빈 글. */
-    @Transactional(readOnly = true)
-    public String memoText(String interviewKey, String employeeNo) {
-        ExpInterviewerMemo row = employeeNo == null ? null : memoRepository.findById(new ExpInterviewerMemoKey(interviewKey, employeeNo)).orElse(null);
-        return row == null || row.isDeleted() || row.getMemoText() == null ? "" : row.getMemoText();
-    }
-
-    private static ObjectNode memoView(ExpInterviewerMemo row) {
-        ObjectNode o = Json.object();
-        boolean has = row != null && !row.isDeleted();
-        o.put("memo", has && row.getMemoText() != null ? row.getMemoText() : "");
-        o.put("savedAt", has ? ExpViews.iso(row.getUpdatedAt()) : null);
-        return o;
+        return out;
     }
 
     // ---- 모양 ----

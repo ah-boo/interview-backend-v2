@@ -122,10 +122,6 @@ public class NewGradApplicantBasic extends NewGradApplicantRow {
     @Column(name = "college_name", length = 100)
     private String collegeName;
 
-    /** 학교지역 */
-    @Column(name = "school_region", length = 50)
-    private String schoolRegion;
-
     /** 만점학점 */
     @Column(name = "grade_point_maximum", precision = 3, scale = 2)
     private BigDecimal gradePointMaximum;

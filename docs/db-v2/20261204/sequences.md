@@ -1,5 +1,7 @@
 # 시퀀스(새 구상)
 
+> **지난 설계 기록(2026-12-15)**: 이 문서는 그때 정한 것과 이유의 기록이다. 그 뒤에 바뀐 것이 모두 반영돼 있지는 않다. 지금 DB 의 모양은 `docs/db-spec-oracle.md`(명세) · `docs/database.md`(결정) · `db/oracle/schema.sql` 을 본다.
+>
 > 작성: 2026-12-04 · 브랜치 `db-review-20261204` · 2026-12-04 사용자 지시 "시퀀스를 너무 많이 만들필요는 없을꺼 같고 신입용 · 경력용 · 질문용 · 공용 시퀀스, 최대 8자리까지 만들어지고 1씩 늘어나고 순환되게"
 >
 > 생성 스크립트: `sequences.sql`. 다른 생성 스크립트(`new-grad-db.sql` 등)보다 먼저 돌린다.
@@ -13,7 +15,7 @@
 | `new_grad_sequence` | 신입용 | 채용 시즌 `new_grad_recruitment`(`NGR`), 사전 리포트 `new_grad_pre_interview_report`(`NGP`) |
 | `experienced_sequence` | 경력용 | 경력 첨부파일(`EXA`), 불러오기 기록(`EXI`), 면접(`EIV`), 사전 리포트(`EPR`), 면접 방(`ERM`), 받아 적은 말(`EUT`), 꼬리 질문 추천(`EFR`), 물었음 표시(`EAM`)(`experienced-db.md`). 경력 지원자 · 면접 일정은 뷰의 ID를 키로 쓴다 |
 | `question_sequence` | 질문용 | 질문 묶음 `new_grad_question_set`(`NGQ`), 면접 질문 `new_grad_question`(`NGI`), 경력 질문 묶음 `experienced_question_set`(`EQS`), 경력 면접 질문 `experienced_question`(`EQI`). 경력의 질문 표도 여기를 쓴다 **(권장)** |
-| `common_sequence` | 공용 | 페르소나 `persona`(`PSN`), 에이전트 `agent`(`AGT`), 질문 유형 `question_type`(`QTP`), 리포트 항목 `report_item`(`RPI`), 권한 연결 `permission_assignment`(`PMA`), 질문 은행 `question_bank`(`QBK`) |
+| `common_sequence` | 공용 | 페르소나 `persona`(`PSN`), 에이전트 `agent`(`AGT`), 질문 유형 `question_type`(`QTP`), 리포트 항목 `report_item`(`RPI`), 권한 연결 `permission_assignment`(`PMA`). 질문 은행 `question_bank`(`QBK`)은 2026-12-15 에 없앴다 |
 
 - 어느 표가 어느 시퀀스를 쓰는지는 **(권장)** 이다. 사전 리포트는 신입 전용 표라 신입용에, 질문 묶음은 "질문"이라 질문용에 두었다.
 - 시퀀스 이름은 **(임시)** 다.

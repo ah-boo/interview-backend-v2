@@ -10,7 +10,6 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agent.dto.CandidateProfile;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.support.ApiTestSupport;
@@ -35,6 +34,8 @@ class ExperiencedApiTest extends ApiTestSupport {
     private ExpStore store;
     @Autowired
     private ExpAttachmentRepository attachmentRepository;
+    @Autowired
+    private ExpApplicantRepository applicantRepository;
     @Autowired
     private AttachmentStore attachmentStore;
     @Autowired
@@ -104,6 +105,16 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(one.get("mainCareer").get("employed").asBoolean()).isTrue();
         assertThat(one.get("counts").get("work").asInt()).isGreaterThan(0);
         assertThat(one.get("counts").get("attachment").asInt()).isEqualTo(2);
+        // 지원자 상태(2026-12-15. 신입과 같은 구성): 사전 리포트 · 면접 일정, 면접 종류마다의 요약
+        assertThat(one.get("briefState").asText()).isIn("NONE", "RUNNING", "READY", "FAILED");
+        assertThat(one.get("schedules").size()).isEqualTo(one.get("questions").size());
+        assertThat(one.get("scheduleState").asText()).isIn("ALL", "PARTIAL");
+        assertThat(find(list.get("items"), "applicantId", NO_SCHEDULE).get("scheduleState").asText()).isEqualTo("NONE");
+        assertThat(list.get("interviewKinds").size()).isGreaterThan(0);
+        JsonNode firstKind = list.get("interviewKinds").get(0);
+        assertThat(firstKind.get("total").asInt()).isEqualTo(firstKind.get("ok").asInt() + firstKind.get("check").asInt() + firstKind.get("running").asInt());
+        JsonNode kindCheck = apiGet(admin, BASE + "/applicants?questionState=CHECK&interviewType=" + firstKind.get("interviewType").asText() + "&size=50").expect(200).json;
+        assertThat(kindCheck.get("total").asInt()).isEqualTo(firstKind.get("check").asInt());
         // 유형이 없는 지원자만(applicantType=NONE)
         JsonNode none = apiGet(admin, BASE + "/applicants?applicantType=NONE&size=50").expect(200).json;
         assertThat(none.get("total").asInt()).isEqualTo(second.get("untypedCount").asInt());
@@ -119,23 +130,31 @@ class ExperiencedApiTest extends ApiTestSupport {
         }
         assertThat(apiGet(admin, BASE + "/applicants?q=" + NEXT.toLowerCase()).expect(200).json.get("total").asInt()).isEqualTo(1);
 
-        // 블라인드 칸(성별 · 국적 · 병역)은 저장하지 않는다. 무엇을 버렸는지만 남는다
+        // 블라인드 칸(성별 · 국적)은 저장하지 않는다. 무엇을 버렸는지만 남는다.
+        // 병역은 2026-12-15 부터 저장만 한다: 표에는 있고, 화면 · AI 로 가는 줄에는 없다
         ObjectNode row = store.snapshot().applicant(NEXT);
         assertThat(row.has("gender") || row.has("nationality") || row.has("military_status") || row.has("military_period")).isFalse();
         assertThat(row.has("applicant_type")).isTrue();
-        assertThat(store.blindedFields()).contains("gender", "nationality", "military");
+        assertThat(store.blindedFields()).contains("gender", "nationality").doesNotContain("military");
+        assertThat(applicantRepository.findById(NEXT).orElseThrow(IllegalStateException::new).getMilitaryServiceStatus()).isNotNull();
         String detail = apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).text;
         assertThat(detail).doesNotContain("군필").doesNotContain("비대상").doesNotContain("military").doesNotContain("gender");
         JsonNode brief = objectMapper.readTree(detail).get("brief");
-        assertThat(Json.write(brief.get("excluded"))).contains("성별").contains("국적").contains("병역");
+        assertThat(Json.write(brief.get("excluded"))).contains("성별").contains("국적").doesNotContain("병역");
         assertThat(brief.get("history").get(0).get("label").asText()).isEqualTo("학력");
+        // 최종학력 · 총경력(2026-12-15): NEXT 는 근무경력이 있는 지원자다
+        assertThat(brief.get("finalEducation").asText()).isNotEmpty();
+        assertThat(brief.get("totalCareer").asText()).isNotEqualTo("없음");
         // Agent 로 가는 프로필(가져온 줄로 만든다)에도 블라인드 값 · 이름 · 지원자 ID가 없다
         ExpStore.Snapshot snapshot = store.snapshot();
-        assertThat(ExpCandidates.blinded(snapshot)).contains("gender", "nationality", "military");
-        CandidateProfile profile = ExpCandidates.profile(snapshot, snapshot.applicant(NEXT));
+        assertThat(ExpCandidates.blinded(snapshot)).contains("gender", "nationality").doesNotContain("military");
+        java.util.Map<String, Object> profile = ExpCandidates.profile(snapshot, snapshot.applicant(NEXT));
         assertThat(row.path("name").asText()).isNotEmpty();
         assertThat(Json.write(profile)).doesNotContain("군필").doesNotContain(row.path("name").asText()).doesNotContain(NEXT);
-        assertThat(profile.getCareers()).isNotEmpty();
+        // 대상 조건과 같은 이름으로 간다(API 명세 4.1. 2026-12-16). 첨부파일 · 학교 소재지는 가지 않고, 군 복무 기간은 공백 계산에만 쓴다
+        assertThat(profile).containsKeys("지원자 기본", "학력", "근무경력", "시스템 계산").doesNotContainKeys("첨부파일", "지원동기");
+        assertThat(Json.write(profile)).contains("\"대표경력\"").contains("\"총 경력(개월)\"").contains("\"졸업 후 경과(개월)\"")
+                .doesNotContain("소재지").doesNotContain("병역").doesNotContain("2010-03").doesNotContain("2011-12");
         // 첨부파일의 줄에는 원문이 없다(뽑은 글은 추출 결과에만 있다)
         assertThat(store.snapshot().of(ExpKinds.ATTACHMENT, NEXT).get(0).has("content")).isFalse();
 
@@ -198,15 +217,14 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(resume.get("round").asInt()).isZero();
         assertThat(resume.get("extractedAt").isNull()).isFalse();
         assertThat(resume.get("extractionStatus").asText()).isEqualTo("OK");
-        // 첨부파일은 새 표의 줄이다: 원본을 받아 파일 저장소에 두고(위치 · 지문), 뽑은 글과 글자 수를 남긴다. 회차는 1부터
+        // 첨부파일은 새 표의 줄이다: 원본을 받아 파일 저장소에 두고(위치), 뽑은 글을 남긴다(글자 수는 글에서 센다). 회차는 1부터
         ExpAttachment stored = attachmentRepository.findById(resume.get("attachmentId").asText()).get();
         assertThat(stored.getId()).matches("EXA[0-9]{16}");
         assertThat(stored.getSourceFileKey()).isEqualTo(BAD_FILE + "/" + resume.get("seq").asInt());
         assertThat(stored.getFileKind()).isEqualTo(resume.get("kind").asText());
         assertThat(stored.getStoragePath()).isNotEmpty();
-        assertThat(stored.getFileFingerprint()).matches("[0-9a-f]{64}");
         assertThat(attachmentStore.read(stored.getStoragePath())).isNotEmpty();
-        assertThat(stored.getCharacterCount()).isEqualTo(resume.get("chars").asInt());
+        assertThat(ExpAttachments.chars(stored.getText())).isEqualTo(resume.get("chars").asInt());
         assertThat(stored.getRound()).isEqualTo(1);
         ExpAttachment unsupported = attachmentRepository.findById(hwp.get("attachmentId").asText()).get();
         assertThat(unsupported.getStatus()).isEqualTo("FAILED");
@@ -224,7 +242,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         ExpAttachment restored = attachmentRepository.findById(resume.get("attachmentId").asText()).get();
         assertThat(restored.getRound()).isEqualTo(2);
         assertThat(restored.getUpdatedBy()).isEqualTo("E1001");
-        assertThat(restored.getFileFingerprint()).isEqualTo(stored.getFileFingerprint());
+        assertThat(restored.getStoragePath()).isEqualTo(stored.getStoragePath());
         assertThat(restored.getText()).contains("이 력 서");
         JsonNode all = api(HttpMethod.POST, admin, BASE + "/applicants/" + BAD_FILE + "/attachments/re-extract", "{}").expect(200).json;
         JsonNode hwp2 = find(all.get("attachments"), "seq", String.valueOf(hwp.get("seq").asInt()));
@@ -414,7 +432,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(member).isNotNull();
         assertThat(member.get("role").asText()).isEqualTo("INTERVIEWER");
         assertThat(member.get("grant").get("experiencedLast").isNull()).isFalse();
-        // 권한을 받은 곳은 코드 그룹 GRANT_SOURCE 의 이름(API 명세 8장)
+        // 권한을 받은 곳의 값(API 명세 8장)
         assertThat(member.get("grant").get("sources").toString()).contains("\"EXPERIENCED_SCHEDULE\"").doesNotContain("\"EXPERIENCED\"");
         final String interviewer = login(memberNo);
         String interviewId = jobToday.get("interviewId").asText();

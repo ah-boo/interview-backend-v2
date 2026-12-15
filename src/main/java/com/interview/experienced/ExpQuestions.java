@@ -34,7 +34,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * 경력 지원자 × 면접 종류의 질문 생성 결과를 새 표(`experienced_pre_interview_report` · `experienced_question_set` · `experienced_question`)에서 읽어
  * 화면에 보일 상태로 만든다(`docs/db-v2/20261204/experienced-db.md` 2절 9번. 신입의 NewGradQuestions 와 같은 방식).
- * - 면접 종류: 에이전트 관리에서 그 유형(경력 · 유형 코드)에 등록된 것 가운데 사용 여부가 Y이거나 켰다가 끈 것.
+ * - 면접 종류: 에이전트 관리에서 그 유형(경력 · 유형 코드)에 등록된 것 가운데 사용 여부가 Y이거나, N이라도 이 면접 종류로 만든 질문이 있는 것(2026-12-15).
  * - 질문은 면접 일정이 맞춰진(MATCHED) 면접 종류에만 만든다. 맞춰진 일정이 없고 만든 적도 없으면 SKIPPED(만들지 않음)다.
  * - 상태: 가장 최근 줄이 만드는 중이면 RUNNING, 다시 시도 기다림이면 RETRY, 실패면 FAILED(앞의 지금 쓰는 줄이 있으면 그 질문을 그대로 보여 준다),
  *   줄이 없으면 NONE(만들기 전), 그 밖에는 지금 쓰는 줄의 결과 OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 섞임).
@@ -53,7 +53,6 @@ class ExpQuestions {
     private final ExpQuestionRepository questionRepository;
     private final ExpPreInterviewReportRepository reportRepository;
     private final ExpKindReportRepository kindRepository;
-    private final ExpCheckPointRepository checkPointRepository;
     private final ExpPreInterviewReportAttachmentRepository reportFileRepository;
     private final ExpAttachmentRepository attachmentRepository;
     private final ExpGeneration generation;
@@ -384,13 +383,13 @@ class ExpQuestions {
             return null;
         }
 
-        /** 그 유형에서 질문을 만드는 면접 종류(사용 여부가 Y이거나 켰다가 끈 것, 순서대로). */
+        /** 그 유형에서 질문을 만드는 면접 종류(사용 여부가 Y이거나 이미 만든 질문이 있는 것, 순서대로. AgentDto.isShown). */
         List<AgentConfigDtos.AgentDto> kindsFor(String typeCode) {
             List<AgentConfigDtos.AgentDto> list = kindsByType.get(typeCode);
             if (list == null) {
                 list = new ArrayList<AgentConfigDtos.AgentDto>();
                 for (AgentConfigDtos.AgentDto a : experienced()) {
-                    if (typeCode.equals(a.getApplicantType()) && (a.isEnabled() || a.isEverUsed())) {
+                    if (typeCode.equals(a.getApplicantType()) && a.isShown()) {
                         list.add(a);
                     }
                 }
@@ -744,25 +743,21 @@ class ExpQuestions {
         o.put("generatedAt", current == null ? null : ExpViews.iso(current.getGeneratedAt()));
         o.put("reason", latest == null || latest.getFailureReason() == null || ExpPreInterviewReport.SUCCEEDED.equals(status) ? ""
                 : latest.getFailureReason());
+        // 그 면접 종류에서 볼 학력 · 경력 요약(2026-12-15. 없으면 null: 화면은 brief 의 학력 · 경력을 보인다)
+        if (current == null || current.getCareerSummary() == null || !current.getCareerSummary().isObject()) {
+            o.putNull("career");
+        } else {
+            o.set("career", current.getCareerSummary().deepCopy());
+        }
         ArrayNode items = o.putArray("items");
         if (current != null) {
-            List<ExpCheckPoint> rows = new ArrayList<ExpCheckPoint>(
-                    checkPointRepository.findByKindReportIdInAndDeletedFalse(Collections.singletonList(current.getId())));
-            Collections.sort(rows, new Comparator<ExpCheckPoint>() {
-                @Override
-                public int compare(ExpCheckPoint x, ExpCheckPoint y) {
-                    return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
-                }
-            });
-            for (ExpCheckPoint row : rows) {
+            for (ExpCheckPoint row : ExpCheckPoint.of(current)) {
                 ObjectNode x = items.addObject();
                 x.put("questionTypeName", row.getQuestionTypeName());
                 x.put("summary", row.getSummary());
                 ArrayNode sources = x.putArray("sources");
-                for (String source : row.getSources() == null ? new String[0] : row.getSources().split(",")) {
-                    if (!source.trim().isEmpty()) {
-                        sources.add(source.trim());
-                    }
+                for (String source : row.getSources()) {
+                    sources.add(source);
                 }
                 x.set("checkPoint", checkPoint(row));
             }
@@ -887,18 +882,11 @@ class ExpQuestions {
                 flags.add(Boolean.valueOf(q.getCopiedFromQuestionId() == null));
             }
         }
-        // 질문마다의 바탕 확인할 점(2026-12-15)
-        Set<String> checkIds = new LinkedHashSet<String>();
-        for (ExpQuestion q : all) {
-            if (q.getParentQuestionId() == null && q.getCheckPointId() != null) {
-                checkIds.add(q.getCheckPointId());
-            }
-        }
-        Map<String, ExpCheckPoint> checks = new HashMap<String, ExpCheckPoint>();
-        for (List<String> chunk : Chunks.of(new ArrayList<String>(checkIds))) {
-            for (ExpCheckPoint c : checkPointRepository.findByIdInAndDeletedFalse(chunk)) {
-                checks.put(c.getId(), c);
-            }
+        // 질문마다의 바탕 확인할 점: 묶음의 면접 종류별 리포트에서 질문 유형이 같은 칸(2026-12-15. 대체 질문은 없다)
+        List<ExpCheckPoint> checks = new ArrayList<ExpCheckPoint>();
+        ExpQuestionSet owner = setRepository.findById(questionSetId).orElse(null);
+        if (owner != null && owner.getKindReportId() != null) {
+            checks = ExpCheckPoint.of(kindRepository.findById(owner.getKindReportId()).orElse(null));
         }
         ArrayNode out = Json.array();
         int order = 0;
@@ -922,16 +910,10 @@ class ExpQuestions {
             }
             item.put("typeName", q.getQuestionTypeName() == null ? "" : q.getQuestionTypeName());
             item.put("priority", q.getQuestionTypePriority() == null ? order : q.getQuestionTypePriority().intValue());
-            ArrayNode basis = item.putArray("basis");
-            if (q.getReferencedInformation() != null) {
-                for (String b : q.getReferencedInformation().split(",")) {
-                    if (!b.trim().isEmpty()) {
-                        basis.add(b.trim());
-                    }
-                }
-            }
+            // 참고한 지원자 정보: AI 가 주지 않아 늘 빈 목록이다(2026-12-15 칸을 지웠다. 근거는 확인할 점의 sources)
+            item.putArray("basis");
             item.put("fallback", q.isFallback());
-            item.set("checkPoint", checkPoint(q.getCheckPointId() == null ? null : checks.get(q.getCheckPointId())));
+            item.set("checkPoint", checkPoint(q.isFallback() ? null : ExpCheckPoint.find(checks, q.getQuestionTypeId())));
             // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(2026-12-15. 없으면 null · [])
             if (q.getFirstQuestionScore() == null) {
                 item.putNull("firstScore");

@@ -4,7 +4,8 @@
 # - 첫 행이 열 이름이다. 열 순서는 상관없다. 열 이름(공백 무시)이 key 또는 names 가운데 하나와 같으면 그 열로 읽는다.
 # - 여기에 없는 열은 읽지 않고 버린다(허용 목록 방식).
 # - blind 가 있는 열은 값을 읽지 않는다. 파일에 그 열이 있었다는 사실만 blind 의 이름으로 남긴다.
-#   (생년월일, 국적, 병역, 학교 지역. 기준이 바뀌면 여기에서 고친다)
+#   (생년월일, 국적, 학교 지역. 기준이 바뀌면 여기에서 고친다. 병역은 2026-12-15 사용자 결정으로 블라인드에서 뺐다:
+#   DB 에 저장만 하고 화면 · AI 에는 주지 않는다(AI 로 가는 값은 newgrad/NewGradCandidates, 화면 값은 NewGradApplicantService 가 고른다))
 # - kind: text(기본. 글자 그대로) | int(정수) | number(소수) | date(YYYY-MM-DD 로 맞춘다)
 #         | ym(년월. 저장은 YYYYMM, 읽을 때 YYYY-MM) | yn(여부. Y · N 으로 맞춘다)
 # - column: 지원자 정보 8종에서 그 값을 넣는 DB 칸(새 DB 구상 new-grad-db.md 3절의 칸 이름). 적지 않으면 key 와 같다.
@@ -29,14 +30,14 @@ files:
     - { key: test_type, names: [검사유형] }
     - { key: final_education, names: [최종학력] }
     - { key: apply_education, names: [지원학력] }
-    - { key: military_status, names: [병역사항], blind: military }
-    - { key: exemption_type, names: [비대상면제구분], blind: military }
-    - { key: exemption_reason, names: [면제세부사유], blind: military }
-    - { key: military_branch, names: [군별], blind: military }
-    - { key: discharge_type, names: [전역구분], blind: military }
-    - { key: discharge_rank, names: [전역계급], blind: military }
-    - { key: enlist_date, names: [입대일], blind: military }
-    - { key: discharge_date, names: [전역일], blind: military }
+    - { key: military_status, names: [병역사항], column: military_service_status }
+    - { key: exemption_type, names: [비대상면제구분], column: military_exemption_type }
+    - { key: exemption_reason, names: [면제세부사유], column: military_exemption_reason }
+    - { key: military_branch, names: [군별] }
+    - { key: discharge_type, names: [전역구분], column: military_discharge_type }
+    - { key: discharge_rank, names: [전역계급], column: military_discharge_rank }
+    - { key: enlist_date, names: [입대일], kind: date, column: military_enlisted_at }
+    - { key: discharge_date, names: [전역일], kind: date, column: military_discharged_at }
     - { key: main_activities, names: [주요활동사항] }
     # ---- 아래는 새 DB 구상(new-grad-db.md 3.2 · 3.3)이 더 저장하기로 한 항목이다. 키 = DB 칸 이름 ----
     - { key: company_name, names: [지원회사명] }

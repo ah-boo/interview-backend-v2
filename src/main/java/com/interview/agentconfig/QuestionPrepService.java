@@ -13,10 +13,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,10 +47,6 @@ public class QuestionPrepService {
     static final int GROUP_MAX = 50;
     /** 긴 글(CLOB)의 상한. DB 는 막지 않으므로 여기서 막는다(끝없이 긴 글이 저장돼 요청마다 Agent 로 가지 않게). */
     static final int GUIDE_MAX = 4000;
-
-    private static final String IMPORTED = " (가져옴)";
-    /** 앞서 가져오며 붙은 꼬리: " (가져옴)", " (가져옴 2)" … */
-    private static final String IMPORTED_TAIL = "( \\(가져옴( \\d+)?\\))+$";
 
     private final Agents agents;
     private final AgentRepository agentRepository;
@@ -296,17 +290,20 @@ public class QuestionPrepService {
         return view(agent);
     }
 
-    /** 가져올 수 있는 질문 유형: 같은 구분의 다른 면접 종류(다른 유형 포함)에 있는 것. 같은 구분이면 지원자 정보가 같다. */
+    /**
+     * 가져올 수 있는 질문 유형: 같은 구분의 다른 면접 종류(다른 유형 포함)에 있는 것. 같은 구분이면 지원자 정보가 같다.
+     * 2026-12-15: 가져오기도 저장 줄로 저장한다. 화면이 고른 것을 "새로 추가"로 붙였다가 저장할 때 POST question-types 로 만들므로 고칠 칸을 모두 내려 준다(POST import 는 없앴다).
+     */
     @Transactional(readOnly = true)
     public AgentConfigDtos.ImportableDto importable(String agentId) {
         Agent agent = agents.get(agentId);
         List<AgentConfigDtos.ImportGroup> groups = new ArrayList<AgentConfigDtos.ImportGroup>();
         Agents.Types types = agents.types();
+        Agents.Names names = agents.names();
         for (Agent other : importSources(agent)) {
-            List<AgentConfigDtos.ImportItem> items = new ArrayList<AgentConfigDtos.ImportItem>();
+            List<AgentConfigDtos.QuestionTypeDto> items = new ArrayList<AgentConfigDtos.QuestionTypeDto>();
             for (QuestionType q : typesOf(other.getId())) {
-                items.add(new AgentConfigDtos.ImportItem(q.getId(), q.getName(), nullToEmpty(q.getDescription()), q.getTarget(),
-                        nullToEmpty(q.getRule())));
+                items.add(typeDto(q, names));
             }
             if (!items.isEmpty()) {
                 groups.add(new AgentConfigDtos.ImportGroup(other.getId(),
@@ -314,58 +311,6 @@ public class QuestionPrepService {
             }
         }
         return new AgentConfigDtos.ImportableDto(groups);
-    }
-
-    /**
-     * 고른 질문 유형을 새 ID 로 우선순위 맨 아래에 복사한다. 원래 줄과 잇지 않는다.
-     * 같은 이름이 있으면 " (가져옴)", 그래도 있으면 " (가져옴 2)" … 를 붙인다(앞서 붙은 것은 떼고 붙이며, 이름 길이를 넘으면 앞 이름을 줄인다).
-     * 마지막으로 테스트한 글은 비운다(다른 유형의 지원자로 테스트한 글일 수 있다).
-     */
-    @Transactional
-    public AgentConfigDtos.ImportDto importTypes(String agentId, JsonNode body, CurrentUser user) {
-        Agent agent = agents.get(agentId);
-        JsonNode picks = Inputs.get(body, "items");
-        if (picks == null || !picks.isArray() || picks.size() == 0) {
-            throw invalid("가져올 질문 유형을 골라 주세요.");
-        }
-        Set<String> sourceIds = new HashSet<String>();
-        for (Agent other : importSources(agent)) {
-            sourceIds.add(other.getId());
-        }
-        List<QuestionType> found = new ArrayList<QuestionType>();
-        for (JsonNode pick : picks) {
-            QuestionType item = typeRepository.findById(txt(pick, "id")).orElse(null);
-            if (item == null || item.isDeleted() || !item.getAgentId().equals(txt(pick, "agentId"))
-                    || !sourceIds.contains(item.getAgentId())) {
-                throw ApiException.notFound("QUESTION_TYPE_NOT_FOUND", "가져올 질문 유형을 찾을 수 없습니다.");
-            }
-            found.add(item);
-        }
-        List<QuestionType> mine = typesOf(agent.getId());
-        Set<String> names = new HashSet<String>();
-        for (QuestionType q : mine) {
-            names.add(q.getName());
-        }
-        int order = mine.isEmpty() ? 0 : mine.get(mine.size() - 1).getSortOrder();
-        int rank = lastRank(mine);
-        LocalDateTime now = Times.now();
-        for (QuestionType item : found) {
-            String base = item.getName().replaceAll(IMPORTED_TAIL, "");
-            String name = base;
-            for (int n = 1; names.contains(name); n++) {
-                String tag = n == 1 ? IMPORTED : " (가져옴 " + n + ")";
-                name = base.substring(0, Math.min(base.length(), NAME_MAX - tag.length())) + tag;
-            }
-            names.add(name);
-            QuestionType copy = copyOf(item, agent.getId(), ++order, ++rank);
-            copy.setName(name);
-            copy.setTestedRule(null);
-            copy.setGroupName(null);
-            copy.stamp(Agents.who(user), now);
-            typeRepository.save(copy);
-        }
-        typeRepository.flush();
-        return new AgentConfigDtos.ImportDto(view(agent), found.size());
     }
 
     /**
@@ -477,7 +422,6 @@ public class QuestionPrepService {
         maxLen(txt(body, "criteria"), GUIDE_MAX, "질문 생성 기준은");
         if (!all) {
             maxLen(txt(body, "rule"), RULE_MAX, "대상 조건은");
-            maxLen(txt(body, "testedRule"), RULE_MAX, "대상 조건은");
         }
         maxLen(txt(body, "examples"), EXAMPLES_MAX, "질문 예시는");
         maxLen(txt(body, "fallback"), FALLBACK_MAX, "대체 질문은");
@@ -500,7 +444,6 @@ public class QuestionPrepService {
         type.setTarget(all ? QuestionType.TARGET_ALL : QuestionType.TARGET_RULE);
         type.setRule(all ? null : txt(body, "rule"));
         type.setUnsure(QuestionType.UNSURE_ASK.equals(txt(body, "unsure")) ? QuestionType.UNSURE_ASK : QuestionType.UNSURE_SKIP);
-        type.setTestedRule(all ? null : emptyToNull(txt(body, "testedRule")));
         type.setExamples(emptyToNull(txt(body, "examples")));
         type.setFallback(emptyToNull(txt(body, "fallback")));
         type.setBan(emptyToNull(txt(body, "ban")));
@@ -521,7 +464,6 @@ public class QuestionPrepService {
         copy.setTarget(t.getTarget());
         copy.setRule(t.getRule());
         copy.setUnsure(t.getUnsure());
-        copy.setTestedRule(t.getTestedRule());
         copy.setExamples(t.getExamples());
         copy.setFallback(t.getFallback());
         copy.setBan(t.getBan());
@@ -533,7 +475,7 @@ public class QuestionPrepService {
         return new AgentConfigDtos.QuestionTypeDto(type.getId(), type.getName(), nullToEmpty(type.getDescription()),
                 nullToEmpty(type.getCriteria()), nullToEmpty(type.getPurpose()), type.getRank(), nullToEmpty(type.getGroupName()),
                 type.isFillOnly(), type.getTarget(), nullToEmpty(type.getRule()), type.getUnsure(),
-                nullToEmpty(type.getTestedRule()), nullToEmpty(type.getExamples()), nullToEmpty(type.getFallback()),
+                nullToEmpty(type.getExamples()), nullToEmpty(type.getFallback()),
                 nullToEmpty(type.getBan()), type.isEnabled(), Times.toOffset(type.getUpdatedAt()), names.of(type.getUpdatedBy()));
     }
 }

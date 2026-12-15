@@ -36,7 +36,7 @@ import lombok.RequiredArgsConstructor;
  *
  * <p>값 맞추기: 글자는 칸의 길이까지만, 년월(ym)은 YYYYMM 으로 넣고 YYYY-MM 으로 꺼낸다, 여부(yn)는 Y · N,
  * 날짜(date)는 그날 0시, 숫자는 칸의 소수 자리로 반올림한다. 숫자가 칸의 자릿수를 넘으면 파일을 받지 않는다(400 VALUE_OUT_OF_RANGE).
- * 블라인드 열은 열 표에 칸이 없다: 표에 자리(병역, 학교지역)가 있어도 값을 넣지 않는다.
+ * 블라인드 열(생년월일 · 국적 · 학교지역)은 표에 칸이 없다. 병역은 2026-12-15 부터 저장한다(화면 · AI 에는 주지 않는다).
  */
 @Component
 @RequiredArgsConstructor

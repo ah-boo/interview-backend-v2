@@ -96,8 +96,6 @@ class AgentConfigTextLimitTest extends ApiTestSupport {
                 "대체 질문은 500자까지 적을 수 있습니다.");
         assertTooLong(api(HttpMethod.POST, admin, types, type("금지가 긴 유형", "설명", "기준", "조건", "예시", "대체", text(1001))),
                 "금지 질문은 1,000자까지 적을 수 있습니다.");
-        // 대상 조건 테스트도 같은 상한이다.
-        assertTooLong(api(HttpMethod.POST, admin, types + "/test", "{\"rule\":\"" + text(1001) + "\"}"), "대상 조건은 1,000자까지 적을 수 있습니다.");
         // 막힌 요청은 아무것도 넣지 않았다.
         assertThat(apiGet(admin, types).expect(200).json.get("items")).isEmpty();
 

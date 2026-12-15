@@ -59,7 +59,7 @@ class LocalSeedRunnerTest extends ApiTestSupport {
 
     private static String type(String name, String target, String rule, int rank, String group, boolean onlyFill) {
         return "{\"name\":\"" + name + "\",\"description\":\"설명\",\"purpose\":\"확인\",\"criteria\":\"기준\",\"target\":\"" + target
-                + "\",\"rule\":\"" + rule + "\",\"unsure\":\"SKIP\",\"testedRule\":\"\",\"examples\":\"\",\"fallback\":\"\",\"ban\":\"\","
+                + "\",\"rule\":\"" + rule + "\",\"unsure\":\"SKIP\",\"examples\":\"\",\"fallback\":\"\",\"ban\":\"\","
                 + "\"enabled\":true,\"rank\":" + rank + ",\"group\":\"" + group + "\",\"onlyFill\":" + onlyFill + "}";
     }
 }

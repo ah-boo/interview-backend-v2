@@ -33,7 +33,7 @@ curl -X POST http://localhost:8080/api/v1/auth/dev-login \
 curl -H "Authorization: Bearer <토큰>" http://localhost:8080/api/v1/experienced/applicants
 ```
 
-- 처음 뜰 때 가짜 시드 데이터가 들어간다: 질문 은행(`LocalSeedRunner`). 사람은 견본 사람 정보(`resources/people/`)이고, `E1001` 김서연이 처음 관리자(`app.permission.initial-admins`), `E1002`~`E1006` 은 견본 일정으로 면접위원 권한을 받는다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`)이 넣는다.
+- 처음 뜰 때 가짜 시드 데이터가 들어간다: 질문 유형 견본(`LocalSeedRunner`). 사람은 견본 사람 정보(`resources/people/`)이고, `E1001` 김서연이 처음 관리자(`app.permission.initial-admins`), `E1002`~`E1006` 은 견본 일정으로 면접위원 권한을 받는다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`)이 넣는다.
 - DB 파일은 `./data/` 에 생긴다. 지우면 시드부터 다시 시작한다. 표 이름 앞에는 `DEV_` 가 붙는다(개발 서버와 같다. `DB_TABLE_PREFIX`). 예전에 만든 `data/` 폴더가 있으면 스키마나 값이 지금과 달라 읽을 때 오류가 날 수 있다. 서버를 끄고 `data/` 를 지운 뒤 다시 띄운다([docs/setup.md](docs/setup.md) 2장).
 - Agent 없이 AI 호출(사전 리포트·질문·면접 뒤 리포트)까지 보려면 가짜 Agent 로 띄운다: `AGENT_MODE=fake ./gradlew bootRun`. 가짜 Agent 는 페르소나가 전달되는 것이 보이도록 준비된 질문 앞에 `[페르소나 이름]`을 붙인다(실제 Agent 는 페르소나를 반영한다: 면접 전 질문은 2026-11-30 부터, 면접 중 꼬리 질문 추천은 2026-12-06 부터)
 
@@ -106,7 +106,6 @@ src/main/java/com/interview/
   code/           코드 관리
   agentconfig/    에이전트 관리(질문 유형, 질문 생성 · 꼬리 질문 · 리포트 설정)
   briefing/       신입 질문 · 사전 리포트의 저녁 자동 생성
-  questionbank/   질문 은행
   newgrad/        관리자 > 신입(시즌, 지원자 · 일정 파일, 사전 리포트 · 질문), 면접위원의 신입 조 면접
   experienced/    관리자 > 경력(가져오기, 첨부파일, 일정, 사전 리포트 · 질문), 면접 방 · Agent 콜백, 면접 뒤 리포트 · 메일
   mail/           메일을 보내는 곳(MailSender)
@@ -114,7 +113,7 @@ src/main/java/com/interview/
   internal/       X-Internal-Key 필터
   systemstatus/   시스템 상태(서비스 연결, AI 리포트 대기, 일별 면접 방 수), AI 모델 보기. 읽기 전용
   apidocs/        API 문서 화면(Swagger UI) 설정
-  seed/           local 시드 데이터(질문 은행)
+  seed/           local 시드 데이터(질문 유형 견본)
 src/main/resources/
   application*.yml      프로파일별 설정
   newgrad-columns.yml   신입 파일의 열 이름(블라인드 열 포함)

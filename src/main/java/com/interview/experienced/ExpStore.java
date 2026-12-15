@@ -148,7 +148,7 @@ class ExpStore {
         return name == null ? "-" : name;
     }
 
-    /** 받지만 저장하지 않는 블라인드 항목의 이름(gender, nationality, military. 겹치지 않게). */
+    /** 받지만 저장하지 않는 블라인드 항목의 이름(gender, nationality. 겹치지 않게. 병역은 2026-12-15 부터 저장만 한다). */
     List<String> blindedFields() {
         List<String> names = new ArrayList<String>();
         for (String column : props.getBlindColumns()) {
@@ -360,6 +360,12 @@ class ExpStore {
                 hidden = out;
             }
             return hidden;
+        }
+
+        /** 그 지원자의 군 복무 기간을 공백 계산에 넣는다. 병역 값은 줄({@link #rows})에 넣지 않는다: 줄은 화면과 AI 로 간다. */
+        void countMilitary(String applicantNumber, com.interview.agentconfig.ApplicantMonths months) {
+            applicantRepository.findById(applicantNumber)
+                    .ifPresent(a -> months.military(a.getMilitaryServiceStatus(), a.getMilitaryPeriod()));
         }
 
         /** 새 표에서 읽은 줄: 지우지 않은 것, 지원자ID · 순번 순. */

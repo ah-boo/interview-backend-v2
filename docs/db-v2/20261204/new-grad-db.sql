@@ -3,6 +3,7 @@
 -- 지원자 파일을 올린 기록 표(new_grad_applicant_upload)는 두지 않는다(2026-12-04).
 -- 채용 시즌의 연도 recruitment_year · 반기 recruitment_half 칸과 그 CHECK(check_3 · check_4)는 2026-12-15 에 없앴다(등록 팝업에서 뺐다. 제약 이름은 다시 매기지 않았다).
 -- 같은 날 마감일 closed_at 을 면접 시작일 interview_start_date · 면접 종료일 interview_end_date 로 바꿨다(상태를 면접 날짜로 정한다).
+-- 블라인드라 늘 비어 있던 칸 셋(기본사항의 학교지역, 학력사항의 학교지역 · 학교지역코드)은 2026-12-16 에 없앴다.
 
 -- 채용 시즌
 CREATE TABLE new_grad_recruitment (
@@ -29,7 +30,7 @@ CREATE TABLE new_grad_recruitment (
 COMMENT ON TABLE new_grad_recruitment IS '채용 시즌';
 COMMENT ON COLUMN new_grad_recruitment.recruitment_id IS '채용 시즌 ID. NGR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGR2026120400000001. 만들 때 매기고 바꾸지 않는다';
 COMMENT ON COLUMN new_grad_recruitment.recruitment_name IS '채용 시즌 이름(예 "2026년 하반기 신입 채용"). 지우지 않은 시즌끼리 겹치지 않는다';
-COMMENT ON COLUMN new_grad_recruitment.applicant_type IS '신입 유형 코드 OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다'
+COMMENT ON COLUMN new_grad_recruitment.applicant_type IS '신입 유형 코드 OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다';
 COMMENT ON COLUMN new_grad_recruitment.status IS '상태 READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). 면접 날짜로만 바뀐다: 면접 시작일 전이거나 일정이 없으면 READY, 오늘이 면접 시작일 ~ 종료일이면 OPEN, 종료일 다음 날 CLOSED(하루 한 번 00:10 작업. 수정아이디 SYSTEM). 관리자가 직접 CLOSED 로 바꿀 수 있고(날짜는 그대로. 마감한 시즌은 자동 작업이 건드리지 않는다) 다시 열지 않는다(2026-12-15)';
 COMMENT ON COLUMN new_grad_recruitment.interview_start_date IS '면접 시작일. 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL. 관리자가 직접 마감해도 바꾸지 않는다(2026-12-15)';
 COMMENT ON COLUMN new_grad_recruitment.interview_end_date IS '면접 종료일. 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣는다(관리자가 직접 마감해도 바꾸지 않는다). 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다(일정 없이 마감했으면 마감한 날 + 30일). 일정이 없으면 NULL(2026-12-15. 마감일 closed_at 을 대신한다)';
@@ -111,7 +112,6 @@ CREATE TABLE new_grad_applicant_basic (
   school_name                          VARCHAR2(100 CHAR),
   major_name                           VARCHAR2(100 CHAR),
   college_name                         VARCHAR2(100 CHAR),
-  school_region                        VARCHAR2(50 CHAR),
   grade_point_maximum                  NUMBER(3,2),
   grade_point_earned                   NUMBER(3,2),
   grade_point_converted                NUMBER(5,2),
@@ -180,7 +180,6 @@ COMMENT ON COLUMN new_grad_applicant_basic.graduation_status IS '졸업여부';
 COMMENT ON COLUMN new_grad_applicant_basic.school_name IS '학교명';
 COMMENT ON COLUMN new_grad_applicant_basic.major_name IS '전공명';
 COMMENT ON COLUMN new_grad_applicant_basic.college_name IS '단과대학';
-COMMENT ON COLUMN new_grad_applicant_basic.school_region IS '학교지역. 블라인드라 넣지 않는다(파일에 있어도 읽지 않는다. newgrad-columns.yml. 2026-12-15)';
 COMMENT ON COLUMN new_grad_applicant_basic.grade_point_maximum IS '만점학점';
 COMMENT ON COLUMN new_grad_applicant_basic.grade_point_earned IS '취득학점';
 COMMENT ON COLUMN new_grad_applicant_basic.grade_point_converted IS '환산학점';
@@ -236,8 +235,6 @@ CREATE TABLE new_grad_applicant_education (
   major_field           VARCHAR2(50 CHAR),
   major_name            VARCHAR2(100 CHAR),
   college_name          VARCHAR2(100 CHAR),
-  school_region_code    VARCHAR2(20 CHAR),
-  school_region         VARCHAR2(50 CHAR),
   grade_point_maximum   NUMBER(3,2),
   grade_point_earned    NUMBER(3,2),
   grade_point_converted NUMBER(5,2),
@@ -268,8 +265,6 @@ COMMENT ON COLUMN new_grad_applicant_education.is_apply_education IS '지원학�
 COMMENT ON COLUMN new_grad_applicant_education.major_field IS '전공계열';
 COMMENT ON COLUMN new_grad_applicant_education.major_name IS '전공명';
 COMMENT ON COLUMN new_grad_applicant_education.college_name IS '단과대학';
-COMMENT ON COLUMN new_grad_applicant_education.school_region_code IS '학교지역코드. 블라인드라 넣지 않는다(파일에 있어도 읽지 않는다. newgrad-columns.yml. 2026-12-15)';
-COMMENT ON COLUMN new_grad_applicant_education.school_region IS '학교지역. 블라인드라 넣지 않는다(파일에 있어도 읽지 않는다. newgrad-columns.yml. 2026-12-15)';
 COMMENT ON COLUMN new_grad_applicant_education.grade_point_maximum IS '만점학점';
 COMMENT ON COLUMN new_grad_applicant_education.grade_point_earned IS '취득학점';
 COMMENT ON COLUMN new_grad_applicant_education.grade_point_converted IS '환산학점';

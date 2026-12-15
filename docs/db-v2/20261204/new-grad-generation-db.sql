@@ -1,4 +1,4 @@
--- 새 구상(docs/20261204/new-grad-generation-db.md)의 신입 사전 리포트 · 질문 묶음 · 질문 · 물었음 표시 표 4개. Oracle 19c.
+-- 새 구상(docs/20261204/new-grad-generation-db.md)의 신입 사전 리포트 · 질문 묶음 · 질문 · 물었음 표시와 면접 종류별 리포트 표 5개. Oracle 19c.
 -- tools/db/build-newgrad-generation-20261204.js 가 만든다. 손으로 고치지 않는다.
 -- 2026-12-14 손으로 더함(사용자 결정. 만드는 순서: 공통 사전 리포트 → 면접 종류별 요약 + 확인할 점 → 질문):
 --   면접 종류별 리포트 new_grad_interview_kind_report, 그 칸 new_grad_check_point, 질문 묶음의 kind_report_id, 질문의 check_point_id.
@@ -122,7 +122,7 @@ COMMENT ON COLUMN new_grad_interview_kind_report.summary_items IS '요약(화면
 COMMENT ON COLUMN new_grad_interview_kind_report.check_points IS '면접 중 핵심 검증사항. JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15)';
 COMMENT ON COLUMN new_grad_interview_kind_report.career_summary IS '그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15)';
 COMMENT ON COLUMN new_grad_interview_kind_report.ai_model_name IS '만들 때 쓴 AI 모델 이름. 시작하기 전에 실패했으면 NULL';
-COMMENT ON COLUMN new_grad_interview_kind_report.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL';
+COMMENT ON COLUMN new_grad_interview_kind_report.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v2). 시작하기 전에 실패했으면 NULL';
 COMMENT ON COLUMN new_grad_interview_kind_report.creation_cause IS '만든 까닭. FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름)';
 COMMENT ON COLUMN new_grad_interview_kind_report.is_current IS '지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다. (시즌, 접수번호, 에이전트)마다 하나';
 COMMENT ON COLUMN new_grad_interview_kind_report.needs_regeneration IS '다시 만들 것인가(지원자 정보가 바뀜)';

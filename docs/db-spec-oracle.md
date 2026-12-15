@@ -1,11 +1,11 @@
 # DB 명세서 (Oracle): ERD · 테이블 명세서
 
-> 기준: 2026-12-15 `디비변경-화면변경` 브랜치. **Oracle 19c 에 만들어지는 모양 그대로** 적었다: 타입은 Oracle 타입, 제약 · 인덱스 이름은 Oracle 에 걸리는 이름이다.
+> 기준: 2026-12-16 `디비변경-화면변경` 브랜치. **Oracle 19c 에 만들어지는 모양 그대로** 적었다: 타입은 Oracle 타입, 제약 · 인덱스 이름은 Oracle 에 걸리는 이름이다.
 >
 > 만든 법: 아래 파일에서 뽑아 만들었다(손으로 쓰지 않는다). 스키마가 바뀌면 `./gradlew generateOracleSchema generateDesignConstraints` 뒤에 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 다시 뽑는다.
 > - 표 · 칸 · 타입 · NOT NULL · 기본 키 · 유니크 · 인덱스: `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema` 로 나온 것)
-> - CHECK · 외래 키 · 함수 인덱스 · 시퀀스 설정: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)
-> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 설계 SQL(`docs/db-v2/20261204/*.sql`)에서 읽는다. 주석이 없는 칸은 엔티티의 설명을 옮겼다.
+> - CHECK · 외래 키 · 함수 인덱스 · 시퀀스 설정 · 칸 설명: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)
+> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 설계 SQL(`docs/db-v2/20261204/*.sql`)에서 읽는다(같은 주석을 `design-constraints.sql` 이 Oracle 에 건다). 주석이 없는 칸은 엔티티의 설명을 옮겼다.
 >
 > 개발 DB 처럼 표 이름에 접두사(`DEV_` 등)를 붙인 곳은 표 · 제약 · 인덱스 이름 앞에 그 접두사가 붙는다. 표와 칸이 왜 그런 모양인지(결정 · 이력)는 [database.md](database.md), 업무 흐름으로 본 그림은 [erd.md](erd.md).
 
@@ -22,12 +22,12 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 51 |
-| 칸 | 810 |
+| 칸 | 805 |
 | 기본 키 | 51 |
 | 외래 키 | 65 |
 | 유니크 제약 | 4 |
 | CHECK 제약 | 204 |
-| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 102 |
+| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 99 |
 | 시퀀스 | 4 |
 
 ## 2. 공통 규칙
@@ -45,7 +45,7 @@
 | `common_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여) |
 | `experienced_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | EXI(불러오기) · EXA(첨부) · EPR(사전 리포트) · EKR(면접 종류별 리포트) · EIV(면접 일정) · ERM(면접 방) · EUT(발화) · EFR(꼬리 질문 추천) · EAM(물었음) |
 | `new_grad_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트) |
-| `question_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGQ · NGI · NGC(신입 묶음 · 질문 · 확인할 점), EQS · EQI · ECP(경력 묶음 · 질문 · 확인할 점) |
+| `question_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGQ · NGI(신입 묶음 · 질문), EQS · EQI(경력 묶음 · 질문) |
 
 ## 3. ERD
 
@@ -143,7 +143,7 @@ erDiagram
     new_grad_applicant_basic {
         VARCHAR2 applicant_number PK
         VARCHAR2 recruitment_id PK, FK
-        _ etc "그 밖의 칸 63개"
+        _ etc "그 밖의 칸 62개"
     }
     new_grad_applicant_career {
         VARCHAR2 applicant_number PK
@@ -167,7 +167,7 @@ erDiagram
         VARCHAR2 applicant_number PK
         VARCHAR2 recruitment_id PK, FK
         NUMBER sequence_number PK
-        _ etc "그 밖의 칸 24개"
+        _ etc "그 밖의 칸 22개"
     }
     new_grad_applicant_essay {
         VARCHAR2 applicant_number PK
@@ -304,7 +304,7 @@ erDiagram
     }
     experienced_applicant_attachment {
         VARCHAR2 attachment_id PK
-        _ etc "그 밖의 칸 22개"
+        _ etc "그 밖의 칸 21개"
     }
     experienced_applicant_education {
         VARCHAR2 applicant_number PK
@@ -433,7 +433,7 @@ erDiagram
     }
     experienced_interview_report {
         VARCHAR2 interview_id PK, FK
-        _ etc "그 밖의 칸 16개"
+        _ etc "그 밖의 칸 15개"
     }
     experienced_interview_schedule {
         VARCHAR2 interview_id PK
@@ -499,45 +499,45 @@ erDiagram
 | 에이전트 · 질문 설정 · 페르소나 | [`agent`](#agent) | 에이전트(면접 종류) | 12 | agent_id | 0 | 8 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant`](#experienced_applicant) | 경력 기본사항 | 15 | applicant_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_activity`](#experienced_applicant_activity) | 경력 면담지원활동 | 12 | applicant_number, sequence_number | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_attachment`](#experienced_applicant_attachment) | 경력 첨부파일 | 23 | attachment_id | 0 | 1 |
+| 경력 지원자 · 가져오기 | [`experienced_applicant_attachment`](#experienced_applicant_attachment) | 경력 첨부파일 | 22 | attachment_id | 0 | 1 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_education`](#experienced_applicant_education) | 경력 학력 | 19 | applicant_number, sequence_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_import`](#experienced_applicant_import) | 경력 불러오기 기록 | 16 | import_id | 0 | 1 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_import_result`](#experienced_applicant_import_result) | 경력 불러오기 결과(지원자별) | 10 | applicant_number, import_id | 1 | 0 |
+| 경력 지원자 · 가져오기 | [`experienced_applicant_import_result`](#experienced_applicant_import_result) | 경력 불러오기 결과(지원자별) | 10 | import_id, applicant_number | 1 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_language_certificate`](#experienced_applicant_language_certificate) | 경력 어학자격 | 11 | applicant_number, sequence_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_motivation`](#experienced_applicant_motivation) | 경력 지원동기 | 9 | applicant_number, sequence_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_research_career`](#experienced_applicant_research_career) | 경력 연구경력 | 12 | applicant_number, sequence_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_work_career`](#experienced_applicant_work_career) | 경력 근무경력 | 16 | applicant_number, sequence_number | 0 | 0 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_follow_up_adoption`](#experienced_follow_up_adoption) | 경력 꼬리 질문 채택 | 8 | employee_number, recommendation_id | 1 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_follow_up_adoption`](#experienced_follow_up_adoption) | 경력 꼬리 질문 채택 | 8 | recommendation_id, employee_number | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_follow_up_recommendation`](#experienced_follow_up_recommendation) | 경력 실시간 꼬리 질문 추천 | 16 | recommendation_id | 4 | 2 |
 | 경력 리포트 · 질문 | [`experienced_interview_kind_report`](#experienced_interview_kind_report) | 경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 22 | kind_report_id | 2 | 1 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_report`](#experienced_interview_report) | 경력 AI 리포트 | 17 | interview_id | 1 | 1 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_report`](#experienced_interview_report) | 경력 AI 리포트 | 16 | interview_id | 1 | 1 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule`](#experienced_interview_schedule) | 경력 면접 일정 | 14 | interview_id | 1 | 3 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule_interviewer`](#experienced_interview_schedule_interviewer) | 경력 면접 일정 × 면접위원 | 8 | employee_number, interview_id | 1 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule_interviewer`](#experienced_interview_schedule_interviewer) | 경력 면접 일정 × 면접위원 | 8 | interview_id, employee_number | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_session`](#experienced_interview_session) | 경력 면접 방 | 14 | interview_session_id | 1 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_utterance`](#experienced_interview_utterance) | 경력 받아 적은 말 | 16 | utterance_id | 2 | 1 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_mail_delivery`](#experienced_mail_delivery) | 경력 메일 발송 | 14 | employee_number, interview_id | 1 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_mail_delivery`](#experienced_mail_delivery) | 경력 메일 발송 | 14 | interview_id, employee_number | 1 | 0 |
 | 경력 리포트 · 질문 | [`experienced_pre_interview_report`](#experienced_pre_interview_report) | 경력 사전 리포트 | 18 | pre_interview_report_id | 0 | 3 |
-| 경력 리포트 · 질문 | [`experienced_pre_interview_report_attachment`](#experienced_pre_interview_report_attachment) | 경력 사전 리포트 × 첨부파일 | 10 | attachment_id, pre_interview_report_id | 2 | 0 |
+| 경력 리포트 · 질문 | [`experienced_pre_interview_report_attachment`](#experienced_pre_interview_report_attachment) | 경력 사전 리포트 × 첨부파일 | 10 | pre_interview_report_id, attachment_id | 2 | 0 |
 | 경력 리포트 · 질문 | [`experienced_question`](#experienced_question) | 경력 면접 질문 | 19 | question_id | 5 | 7 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_question_asked_mark`](#experienced_question_asked_mark) | 경력 물었음 표시 | 10 | asked_mark_id | 2 | 0 |
 | 경력 리포트 · 질문 | [`experienced_question_set`](#experienced_question_set) | 경력 질문 묶음 | 25 | question_set_id | 6 | 3 |
 | 에이전트 · 질문 설정 · 페르소나 | [`follow_up_setting`](#follow_up_setting) | 꼬리 질문 추천 | 9 | agent_id | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant`](#new_grad_applicant) | 신입 지원자 | 15 | applicant_number, recruitment_id | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_activity`](#new_grad_applicant_activity) | 대내외활동 | 15 | applicant_number, recruitment_id, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_award`](#new_grad_applicant_award) | 수상경력 | 14 | applicant_number, recruitment_id, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_basic`](#new_grad_applicant_basic) | 기본사항 | 65 | applicant_number, recruitment_id | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_career`](#new_grad_applicant_career) | 경력사항 | 18 | applicant_number, recruitment_id, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_certificate`](#new_grad_applicant_certificate) | 어학및자격사항 | 16 | applicant_number, recruitment_id, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_course`](#new_grad_applicant_course) | 입력과목 | 19 | applicant_number, recruitment_id, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_education`](#new_grad_applicant_education) | 학력사항 | 27 | applicant_number, recruitment_id, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_essay`](#new_grad_applicant_essay) | 에세이 | 16 | applicant_number, recruitment_id | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_schedule`](#new_grad_applicant_schedule) | 지원자 일정 | 12 | applicant_number, interview_kind_code, recruitment_id | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant`](#new_grad_applicant) | 신입 지원자 | 15 | recruitment_id, applicant_number | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_activity`](#new_grad_applicant_activity) | 대내외활동 | 15 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_award`](#new_grad_applicant_award) | 수상경력 | 14 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_basic`](#new_grad_applicant_basic) | 기본사항 | 64 | recruitment_id, applicant_number | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_career`](#new_grad_applicant_career) | 경력사항 | 18 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_certificate`](#new_grad_applicant_certificate) | 어학및자격사항 | 16 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_course`](#new_grad_applicant_course) | 입력과목 | 19 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_education`](#new_grad_applicant_education) | 학력사항 | 25 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_essay`](#new_grad_applicant_essay) | 에세이 | 16 | recruitment_id, applicant_number | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_schedule`](#new_grad_applicant_schedule) | 지원자 일정 | 12 | recruitment_id, interview_kind_code, applicant_number | 1 | 0 |
 | 신입 리포트 · 질문 | [`new_grad_interview_kind_report`](#new_grad_interview_kind_report) | 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 24 | kind_report_id | 3 | 1 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_interviewer_group`](#new_grad_interviewer_group) | 평가위원조 | 9 | group_code, interview_kind_code, recruitment_id | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_interviewer_schedule`](#new_grad_interviewer_schedule) | 면접위원 일정 | 10 | employee_number, group_code, interview_kind_code, recruitment_id | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_interviewer_group`](#new_grad_interviewer_group) | 평가위원조 | 9 | recruitment_id, interview_kind_code, group_code | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_interviewer_schedule`](#new_grad_interviewer_schedule) | 면접위원 일정 | 10 | recruitment_id, interview_kind_code, group_code, employee_number | 1 | 0 |
 | 신입 리포트 · 질문 | [`new_grad_pre_interview_report`](#new_grad_pre_interview_report) | 사전 리포트 | 20 | pre_interview_report_id | 1 | 2 |
 | 신입 리포트 · 질문 | [`new_grad_question`](#new_grad_question) | 면접 질문 | 19 | question_id | 5 | 4 |
-| 신입 리포트 · 질문 | [`new_grad_question_asked_mark`](#new_grad_question_asked_mark) | 물었음 표시 | 7 | employee_number, question_id | 1 | 0 |
+| 신입 리포트 · 질문 | [`new_grad_question_asked_mark`](#new_grad_question_asked_mark) | 물었음 표시 | 7 | question_id, employee_number | 1 | 0 |
 | 신입 리포트 · 질문 | [`new_grad_question_set`](#new_grad_question_set) | 질문 묶음 | 27 | question_set_id | 7 | 3 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_recruitment`](#new_grad_recruitment) | 채용 시즌 | 14 | recruitment_id | 0 | 15 |
 | 공통 · 시스템 | [`permission`](#permission) | 권한 | 10 | permission_code | 0 | 1 |
@@ -847,7 +847,7 @@ erDiagram
 | 14 | `recruitment_round` | 채용차수 | VARCHAR2(20 CHAR) | Y |  |  |
 | 15 | `recruitment_year` | 채용년도 | NUMBER(4) | Y |  |  |
 
-- 기본 키: (`applicant_number`, `recruitment_id`)
+- 기본 키: (`recruitment_id`, `applicant_number`)
 - FK `new_grad_applicant_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 인덱스 `new_grad_applicant_created_at_index`: (recruitment_id, created_at)
 - CHECK `new_grad_applicant_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -876,7 +876,7 @@ erDiagram
 | 14 | `end_year_month` | 종료년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  |  |
 | 15 | `start_year_month` | 시작년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  |  |
 
-- 기본 키: (`applicant_number`, `recruitment_id`, `sequence_number`)
+- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
 - FK `new_grad_applicant_activity_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 인덱스 `new_grad_applicant_activity_created_at_index`: (recruitment_id, created_at)
 - CHECK `new_grad_applicant_activity_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -904,7 +904,7 @@ erDiagram
 | 13 | `award_year_month` | 수상년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  |  |
 | 14 | `season_id` | SEASONID(뜻 확인 필요) | VARCHAR2(50 CHAR) | Y |  |  |
 
-- 기본 키: (`applicant_number`, `recruitment_id`, `sequence_number`)
+- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
 - FK `new_grad_applicant_award_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 인덱스 `new_grad_applicant_award_created_at_index`: (recruitment_id, created_at)
 - CHECK `new_grad_applicant_award_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -976,14 +976,13 @@ erDiagram
 | 57 | `respected_person` | 존경인물 | VARCHAR2(100 CHAR) | Y |  |  |
 | 58 | `respected_reason` | 존경이유 | CLOB | Y |  |  |
 | 59 | `school_name` | 학교명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 60 | `school_region` | 학교지역 | VARCHAR2(50 CHAR) | Y |  | 블라인드라 넣지 않는다(파일에 있어도 읽지 않는다. newgrad-columns.yml. 2026-12-15) |
-| 61 | `test_type` | 검사유형 | VARCHAR2(50 CHAR) | Y |  |  |
-| 62 | `total_credit` | 전체이수학점 | NUMBER(5,1) | Y |  |  |
-| 63 | `total_grade_point_average` | 전체평균평점 | NUMBER(5,2) | Y |  |  |
-| 64 | `total_grade_point_converted` | 전체환산학점 | NUMBER(5,2) | Y |  |  |
-| 65 | `total_grade_point_maximum` | 전체만점 | NUMBER(5,2) | Y |  |  |
+| 60 | `test_type` | 검사유형 | VARCHAR2(50 CHAR) | Y |  |  |
+| 61 | `total_credit` | 전체이수학점 | NUMBER(5,1) | Y |  |  |
+| 62 | `total_grade_point_average` | 전체평균평점 | NUMBER(5,2) | Y |  |  |
+| 63 | `total_grade_point_converted` | 전체환산학점 | NUMBER(5,2) | Y |  |  |
+| 64 | `total_grade_point_maximum` | 전체만점 | NUMBER(5,2) | Y |  |  |
 
-- 기본 키: (`applicant_number`, `recruitment_id`)
+- 기본 키: (`recruitment_id`, `applicant_number`)
 - FK `new_grad_applicant_basic_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 인덱스 `new_grad_applicant_basic_created_at_index`: (recruitment_id, created_at)
 - CHECK `new_grad_applicant_basic_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -1015,7 +1014,7 @@ erDiagram
 | 17 | `location` | 소재지 | VARCHAR2(100 CHAR) | Y |  |  |
 | 18 | `position` | 직위 | VARCHAR2(50 CHAR) | Y |  |  |
 
-- 기본 키: (`applicant_number`, `recruitment_id`, `sequence_number`)
+- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
 - FK `new_grad_applicant_career_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 인덱스 `new_grad_applicant_career_created_at_index`: (recruitment_id, created_at)
 - CHECK `new_grad_applicant_career_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -1047,7 +1046,7 @@ erDiagram
 | 15 | `score` | 자격취득점수 | NUMBER(6,1) | Y |  |  |
 | 16 | `test_location` | 응시장소 | VARCHAR2(100 CHAR) | Y |  |  |
 
-- 기본 키: (`applicant_number`, `recruitment_id`, `sequence_number`)
+- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
 - FK `new_grad_applicant_certificate_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 인덱스 `new_grad_applicant_certificate_created_at_index`: (recruitment_id, created_at)
 - CHECK `new_grad_applicant_certificate_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -1080,7 +1079,7 @@ erDiagram
 | 18 | `school_name` | 학교 | VARCHAR2(100 CHAR) | Y |  |  |
 | 19 | `semester` | 학기 | VARCHAR2(10 CHAR) | Y |  |  |
 
-- 기본 키: (`applicant_number`, `recruitment_id`, `sequence_number`)
+- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
 - FK `new_grad_applicant_course_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 인덱스 `new_grad_applicant_course_created_at_index`: (recruitment_id, created_at)
 - CHECK `new_grad_applicant_course_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -1118,10 +1117,8 @@ erDiagram
 | 23 | `major_name` | 전공명 | VARCHAR2(100 CHAR) | Y |  |  |
 | 24 | `school_code` | 학교코드 | VARCHAR2(20 CHAR) | Y |  |  |
 | 25 | `school_name` | 학교명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 26 | `school_region` | 학교지역 | VARCHAR2(50 CHAR) | Y |  | 블라인드라 넣지 않는다(파일에 있어도 읽지 않는다. newgrad-columns.yml. 2026-12-15) |
-| 27 | `school_region_code` | 학교지역코드 | VARCHAR2(20 CHAR) | Y |  | 블라인드라 넣지 않는다(파일에 있어도 읽지 않는다. newgrad-columns.yml. 2026-12-15) |
 
-- 기본 키: (`applicant_number`, `recruitment_id`, `sequence_number`)
+- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
 - FK `new_grad_applicant_education_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 인덱스 `new_grad_applicant_education_created_at_index`: (recruitment_id, created_at)
 - CHECK `new_grad_applicant_education_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -1152,7 +1149,7 @@ erDiagram
 | 15 | `essay_topic_4` | 에세이주제4 | VARCHAR2(500 CHAR) | Y |  |  |
 | 16 | `rw` | RW(뜻 확인 필요) | VARCHAR2(50 CHAR) | Y |  |  |
 
-- 기본 키: (`applicant_number`, `recruitment_id`)
+- 기본 키: (`recruitment_id`, `applicant_number`)
 - FK `new_grad_applicant_essay_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 인덱스 `new_grad_applicant_essay_created_at_index`: (recruitment_id, created_at)
 - CHECK `new_grad_applicant_essay_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -1178,7 +1175,7 @@ erDiagram
 | 11 | `interview_order` | 조 안의 순번(1부터) | NUMBER(5) | N | UK | 파일의 "평가조"로 본다 (확인 필요) |
 | 12 | `time_slot` | 시각 | VARCHAR2(10 CHAR) | Y |  | 파일의 글자 "오전" · "오후"를 그대로 저장한다(2026-12-04 사용자 결정). 다른 글자면 파일을 거절한다(400 TIME_SLOT_INVALID (임시)). 빈 칸은 NULL. 화면에는 내지 않고 엑셀로 돌려줄 때 그대로 쓴다 |
 
-- 기본 키: (`applicant_number`, `interview_kind_code`, `recruitment_id`)
+- 기본 키: (`recruitment_id`, `interview_kind_code`, `applicant_number`)
 - FK `new_grad_applicant_schedule_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 유니크 `new_grad_applicant_schedule_unique_1`: (recruitment_id, interview_kind_code, group_code, interview_order)
 - CHECK `new_grad_applicant_schedule_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -1203,7 +1200,7 @@ erDiagram
 | 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
 | 9 | `interview_at` | 면접일(그날 00:00) | TIMESTAMP | Y |  | 지원자 일정 파일의 면접일자에서 정한다. 면접위원 파일만 들어와 아직 모르면 NULL |
 
-- 기본 키: (`group_code`, `interview_kind_code`, `recruitment_id`)
+- 기본 키: (`recruitment_id`, `interview_kind_code`, `group_code`)
 - FK `new_grad_interviewer_group_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - CHECK `new_grad_interviewer_group_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `new_grad_interviewer_group_check_2`: `(interview_kind_code IN ('PERSONALITY', 'JOB'))`
@@ -1227,7 +1224,7 @@ erDiagram
 | 9 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
 | 10 | `knox_id` | 녹스아이디 | VARCHAR2(50 CHAR) | Y |  |  |
 
-- 기본 키: (`employee_number`, `group_code`, `interview_kind_code`, `recruitment_id`)
+- 기본 키: (`recruitment_id`, `interview_kind_code`, `group_code`, `employee_number`)
 - FK `new_grad_interviewer_schedule_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 인덱스 `new_grad_interviewer_schedule_employee_number_index`: (employee_number)
 - CHECK `new_grad_interviewer_schedule_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -1295,7 +1292,7 @@ erDiagram
 | 19 | `needs_regeneration` | 다시 만들 것인가(지원자 정보가 바뀜) | VARCHAR2(1 CHAR) | N |  |  |
 | 20 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
 | 21 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → new_grad_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
-| 22 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL |
+| 22 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v2). 시작하기 전에 실패했으면 NULL |
 | 23 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | FK | → new_grad_recruitment.recruitment_id |
 | 24 | `summary_items` | 요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 new_grad_check_point) |
 
@@ -1427,7 +1424,7 @@ erDiagram
 | 6 | `updated_at` | 수정일 | TIMESTAMP | N |  | 등록일과 같다(표시는 고치지 않고, 끄면 줄을 지운다) |
 | 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 등록아이디와 같다(표시는 고치지 않고, 끄면 줄을 지운다) |
 
-- 기본 키: (`employee_number`, `question_id`)
+- 기본 키: (`question_id`, `employee_number`)
 - FK `new_grad_question_asked_mark_question_id_foreign_key`: (question_id) → `new_grad_question`(question_id)
 - 인덱스 `new_grad_question_asked_mark_employee_number_index`: (employee_number)
 - CHECK `new_grad_question_asked_mark_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -1523,11 +1520,10 @@ erDiagram
 | 11 | `military_period` | 병역기간(채용 시스템 뷰의 military_period. 글자 그대로) | VARCHAR2(50 CHAR) | Y |  | 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다 |
 | 12 | `military_service_status` | 병역구분(채용 시스템 뷰의 military_status) | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다 |
 | 13 | `name` | 이름 | VARCHAR2(50 CHAR) | N |  |  |
-| 14 | `recruiter_code` | 채용담당자 사번 | VARCHAR2(30 CHAR) | Y |  | 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 -. 2026-12-05 사용자) |
+| 14 | `recruiter_code` | 채용담당자 사번 | VARCHAR2(30 CHAR) | Y |  | 이름은 저장하지 않고 화면에서 사내 사람 정보로 찾는다(없으면 -. 2026-12-05 사용자) |
 | 15 | `sourcing_channel` | 발굴경로(헤드헌터 · 추천 · 직접지원 등) | VARCHAR2(50 CHAR) | Y |  |  |
 
 - 기본 키: (`applicant_number`)
-- 인덱스 `exp_applicant_applicant_type_index`: (applicant_type)
 - CHECK `exp_applicant_check_1`: `(is_deleted IN ('Y', 'N'))`
 
 <a id="experienced_applicant_activity"></a>
@@ -1569,22 +1565,21 @@ erDiagram
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
 | 7 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 8 | `extracted_character_count` | 뽑힌 글자 수 | NUMBER(10,0) | Y |  |  |
-| 9 | `document_type` | 문서유형(이력서 · 경력기술서 · 포트폴리오 등) | VARCHAR2(30 CHAR) | Y |  |  |
-| 10 | `extracted_at` | 마지막 추출이 끝난 때 | TIMESTAMP | Y |  |  |
-| 11 | `failure_reason` | 받기 실패 · 추출 실패 · 글자 적음의 까닭 | VARCHAR2(1000 CHAR) | Y |  |  |
-| 12 | `file_fingerprint` | 받은 파일 내용의 SHA-256 64자 | VARCHAR2(64 CHAR) | Y |  | 기록으로만 남긴다. 받기 전 · 받기 실패면 NULL |
-| 13 | `file_kind` | 원본 형식 WORD · PPT · PDF · IMAGE · OTHER | VARCHAR2(20 CHAR) | N |  | 파일명의 확장자로 정한다 |
-| 14 | `file_name` | 파일명 | VARCHAR2(255 CHAR) | N |  |  |
-| 15 | `file_size` | 파일크기(byte) | NUMBER(19,0) | Y |  | 뷰가 준 값 |
-| 16 | `last_attempted_at` | 마지막으로 받기 · 추출을 시작한 때 | TIMESTAMP | Y |  | 받기 전이면 NULL. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(2절 11번) |
-| 17 | `extraction_method` | 추출 방법 TEXT(텍스트 추출) · OCR | VARCHAR2(10 CHAR) | Y |  | 추출을 시작하기 전에는 NULL |
-| 18 | `extraction_round` | 추출 회차 | NUMBER(5) | N |  | 처음 1, 다시 받거나 다시 추출할 때마다 1씩 늘린다 |
-| 19 | `sequence_number` | 순번 | NUMBER(10,0) | N |  | 뷰가 준 값 그대로 |
-| 20 | `source_file_key` | 원본 파일 키 | VARCHAR2(200 CHAR) | N |  | API로 그 파일을 받을 때 쓰는 뷰의 값 (임시: 칸 이름 · 길이는 뷰를 받고 맞춘다) |
-| 21 | `extraction_status` | 추출 상태 | VARCHAR2(20 CHAR) | N |  | 상태 WAITING(받기 전) · DOWNLOAD_FAILED(받기 실패) · RUNNING(추출 중) · OK(정상) · LOW(글자 적음) · FAILED(추출 실패) |
-| 22 | `storage_path` | 파일 저장소 안의 원본 위치 | VARCHAR2(500 CHAR) | Y |  | 받기 전 · 받기 실패면 NULL |
-| 23 | `extracted_text` | 뽑힌 글 | CLOB | Y |  | 사람이 고치지 않는다(2026-11-27 사용자 결정) |
+| 8 | `document_type` | 문서유형(이력서 · 경력기술서 · 포트폴리오 등) | VARCHAR2(30 CHAR) | Y |  |  |
+| 9 | `extracted_at` | 마지막 추출이 끝난 때 | TIMESTAMP | Y |  |  |
+| 10 | `failure_reason` | 받기 실패 · 추출 실패 · 글자 적음의 까닭 | VARCHAR2(1000 CHAR) | Y |  |  |
+| 11 | `file_fingerprint` | 받은 파일 내용의 SHA-256 64자 | VARCHAR2(64 CHAR) | Y |  | 기록으로만 남긴다. 받기 전 · 받기 실패면 NULL |
+| 12 | `file_kind` | 원본 형식 WORD · PPT · PDF · IMAGE · OTHER | VARCHAR2(20 CHAR) | N |  | 파일명의 확장자로 정한다 |
+| 13 | `file_name` | 파일명 | VARCHAR2(255 CHAR) | N |  |  |
+| 14 | `file_size` | 파일크기(byte) | NUMBER(19,0) | Y |  | 뷰가 준 값 |
+| 15 | `last_attempted_at` | 마지막으로 받기 · 추출을 시작한 때 | TIMESTAMP | Y |  | 받기 전이면 NULL. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(2절 11번) |
+| 16 | `extraction_method` | 추출 방법 TEXT(텍스트 추출) · OCR | VARCHAR2(10 CHAR) | Y |  | 추출을 시작하기 전에는 NULL |
+| 17 | `extraction_round` | 추출 회차 | NUMBER(5) | N |  | 처음 1, 다시 받거나 다시 추출할 때마다 1씩 늘린다 |
+| 18 | `sequence_number` | 순번 | NUMBER(10,0) | N |  | 뷰가 준 값 그대로 |
+| 19 | `source_file_key` | 원본 파일 키 | VARCHAR2(200 CHAR) | N |  | API로 그 파일을 받을 때 쓰는 뷰의 값 (임시: 칸 이름 · 길이는 뷰를 받고 맞춘다) |
+| 20 | `extraction_status` | 추출 상태 | VARCHAR2(20 CHAR) | N |  | 상태 WAITING(받기 전) · DOWNLOAD_FAILED(받기 실패) · RUNNING(추출 중) · OK(정상) · LOW(글자 적음) · FAILED(추출 실패) |
+| 21 | `storage_path` | 파일 저장소 안의 원본 위치 | VARCHAR2(500 CHAR) | Y |  | 받기 전 · 받기 실패면 NULL |
+| 22 | `extracted_text` | 뽑힌 글 | CLOB | Y |  | 사람이 고치지 않는다(2026-11-27 사용자 결정) |
 
 - 기본 키: (`attachment_id`)
 - 인덱스 `exp_applicant_attachment_applicant_number_index`: (applicant_number, sequence_number)
@@ -1683,7 +1678,7 @@ erDiagram
 | 9 | `applicant_type` | NEW 이면 그때 정한 유형 코드(유형이 없으면 NULL) | VARCHAR2(30 CHAR) | Y |  | EXISTS 이면 NULL |
 | 10 | `result_code` | 결과 NEW(새로 받음) · EXISTS(우리 쪽에 이미 있어 건너뜀) | VARCHAR2(20 CHAR) | N |  |  |
 
-- 기본 키: (`applicant_number`, `import_id`)
+- 기본 키: (`import_id`, `applicant_number`)
 - FK `exp_applicant_import_result_import_id_foreign_key`: (import_id) → `experienced_applicant_import`(import_id)
 - 인덱스 `exp_applicant_import_result_applicant_number_index`: (applicant_number)
 - CHECK `exp_applicant_import_result_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -1818,7 +1813,7 @@ erDiagram
 | 18 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
 | 19 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
 | 20 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → experienced_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
-| 21 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL |
+| 21 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v2). 시작하기 전에 실패했으면 NULL |
 | 22 | `summary_items` | 요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 experienced_check_point) |
 
 - 기본 키: (`kind_report_id`)
@@ -1897,7 +1892,7 @@ erDiagram
 | 9 | `usage_status` | 쓴 결과 | VARCHAR2(20 CHAR) | N |  | 어떻게 썼나 USED(썼다) · FAILED(추출 실패라 뺌) · LOW(글자 적음이라 뺌) · DOWNLOAD_FAILED(받지 못해 뺌) |
 | 10 | `used_extraction_round` | 쓴 추출 회차 | NUMBER(5) | Y |  | 쓰지 못했으면 NULL |
 
-- 기본 키: (`attachment_id`, `pre_interview_report_id`)
+- 기본 키: (`pre_interview_report_id`, `attachment_id`)
 - FK `exp_pre_interview_report_attachment_pre_interview_report_id_foreign_key`: (pre_interview_report_id) → `experienced_pre_interview_report`(pre_interview_report_id)
 - FK `exp_pre_interview_report_attachment_attachment_id_foreign_key`: (attachment_id) → `experienced_applicant_attachment`(attachment_id)
 - 인덱스 `exp_pre_interview_report_attachment_attachment_id_index`: (attachment_id)
@@ -1984,7 +1979,7 @@ erDiagram
 | 20 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
 | 21 | `persona_id` | 만들 때 쓴 페르소나 | VARCHAR2(20 CHAR) | Y | FK | → persona.persona_id. NULL = 페르소나 없이(2026-12-15 부터 기본 묶음은 늘 NULL). 페르소나 묶음은 반드시 |
 | 22 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트 | VARCHAR2(20 CHAR) | Y | FK | → experienced_pre_interview_report.pre_interview_report_id. 리포트가 실패했으면 NULL |
-| 23 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, questions-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL |
+| 23 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자. 기본 묶음 questions-v1, 페르소나 묶음 restyle-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL |
 | 24 | `regeneration_scope` | 만든 범위 ALL(전체) · SELECTED(고른 질문만) | VARCHAR2(20 CHAR) | N |  |  |
 | 25 | `target_question_count` | 목표 질문 수(1~10) | NUMBER(2) | N |  | 질문 준비의 최대 질문 수를 옮겨 적는다 |
 
@@ -2036,7 +2031,7 @@ erDiagram
 | 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
 | 8 | `adoption_method` | 채택 방법 CLICK(눌러서) · SPOKEN(말로 물어 저절로) | VARCHAR2(20 CHAR) | N |  |  |
 
-- 기본 키: (`employee_number`, `recommendation_id`)
+- 기본 키: (`recommendation_id`, `employee_number`)
 - FK `exp_follow_up_adoption_recommendation_id_foreign_key`: (recommendation_id) → `experienced_follow_up_recommendation`(recommendation_id)
 - 인덱스 `exp_follow_up_adoption_employee_number_index`: (employee_number)
 - CHECK `exp_follow_up_adoption_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -2077,7 +2072,6 @@ erDiagram
 - 인덱스 `exp_follow_up_recommendation_question_id_index`: (question_id)
 - 인덱스 `exp_follow_up_recommendation_prepared_question_id_index`: (prepared_question_id)
 - 유니크 인덱스 `exp_follow_up_recommendation_agent_key_unique`: (CASE WHEN agent_recommendation_key IS NOT NULL THEN interview_session_id END, agent_recommendation_key)
-- 인덱스 `exp_follow_up_recommendation_interview_session_id_index`: (interview_session_id)
 - CHECK `exp_follow_up_recommendation_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_follow_up_recommendation_check_2`: `(REGEXP_LIKE(recommendation_id, '^EFR[0-9]{16}$'))`
 - CHECK `exp_follow_up_recommendation_check_3`: `(origin_kind IN ('PREPARED', 'ANSWER'))`
@@ -2105,9 +2099,8 @@ erDiagram
 | 12 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | Y |  | 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번) |
 | 13 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
 | 14 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 interview-report-v1. 12/14 설계 공통 규칙 B4, 2026-12-15) |
-| 15 | `referenced_question_count` | 참고한 질문 수 | NUMBER(5) | Y |  |  |
-| 16 | `report_status` | 상태 | VARCHAR2(20 CHAR) | N |  | 상태 PENDING(대기) · RUNNING(하는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(됨) · FAILED(실패) · SKIPPED(하지 않음) |
-| 17 | `skip_reason` | 만들지 않은 까닭 | VARCHAR2(30 CHAR) | Y |  | 만들지 않은 까닭 NO_AGENT(맞는 에이전트 없음) · AGENT_OFF(사용 여부 N) · LIVE_OFF(면접 AI 사용 여부 N). SKIPPED 일 때만 |
+| 15 | `report_status` | 상태 | VARCHAR2(20 CHAR) | N |  | 상태 PENDING(대기) · RUNNING(하는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(됨) · FAILED(실패) · SKIPPED(하지 않음) |
+| 16 | `skip_reason` | 만들지 않은 까닭 | VARCHAR2(30 CHAR) | Y |  | 만들지 않은 까닭 NO_AGENT(맞는 에이전트 없음) · AGENT_OFF(사용 여부 N) · LIVE_OFF(면접 AI 사용 여부 N). SKIPPED 일 때만 |
 
 - 기본 키: (`interview_id`)
 - FK `exp_interview_report_interview_id_foreign_key`: (interview_id) → `experienced_interview_schedule`(interview_id)
@@ -2126,7 +2119,7 @@ erDiagram
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `interview_id` | 면접 키 | VARCHAR2(20 CHAR) | N | PK | 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 메모 · 평가 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). EIV + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EIV2026120500000001. 시퀀스 experienced_sequence |
+| 1 | `interview_id` | 면접 키 | VARCHAR2(20 CHAR) | N | PK | 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). EIV + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EIV2026120500000001. 시퀀스 experienced_sequence |
 | 2 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
 | 3 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
@@ -2162,7 +2155,7 @@ erDiagram
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `employee_number` | 면접위원 사번 | VARCHAR2(30 CHAR) | N | PK | 이름 · 부서는 저장하지 않고 사용자 표에서 찾는다(없으면 -) |
+| 1 | `employee_number` | 면접위원 사번 | VARCHAR2(30 CHAR) | N | PK | 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -) |
 | 2 | `interview_id` | 어느 면접인가 | VARCHAR2(20 CHAR) | N | PK, FK | → experienced_interview_schedule.interview_id |
 | 3 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
 | 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
@@ -2171,7 +2164,7 @@ erDiagram
 | 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
 | 8 | `knox_id` | 녹스아이디 | VARCHAR2(50 CHAR) | Y |  |  |
 
-- 기본 키: (`employee_number`, `interview_id`)
+- 기본 키: (`interview_id`, `employee_number`)
 - FK `exp_interview_schedule_interviewer_interview_id_foreign_key`: (interview_id) → `experienced_interview_schedule`(interview_id)
 - 인덱스 `exp_interview_schedule_interviewer_employee_number_index`: (employee_number)
 - CHECK `exp_interview_schedule_interviewer_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -2226,7 +2219,7 @@ erDiagram
 | 7 | `end_offset_milliseconds` | 방을 시작한 때부터 말이 끝난 때까지(1/1000초) | NUMBER(10) | Y |  |  |
 | 8 | `interview_session_id` | 어느 방의 말인가 | VARCHAR2(20 CHAR) | N | FK, UK | → experienced_interview_session.interview_session_id |
 | 9 | `question_id` | 어느 질문에 대한 말인가 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id. 모르면 NULL |
-| 10 | `raw_text` | 받아 적은 그대로의 글 | VARCHAR2(1000 CHAR) | Y |  | 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다 |
+| 10 | `raw_text` | 받아 적은 그대로의 글 | VARCHAR2(1000 CHAR) | Y |  | 서버는 빈 말을 넣지 않는다(Oracle 은 빈 글을 NULL 로 보아 NOT NULL 은 걸지 않는다). 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다 |
 | 11 | `refined_text` | 다듬은 글 | VARCHAR2(1000 CHAR) | Y |  | 다듬기 전이면 NULL |
 | 12 | `sequence_number` | 방 · 출처 안의 순번(1부터) | NUMBER(10,0) | N | UK |  |
 | 13 | `speaker` | 말한 사람 | VARCHAR2(20 CHAR) | N |  | 말한 사람 INTERVIEWER(면접위원) · CANDIDATE(지원자) · UNKNOWN(미확인) |
@@ -2265,10 +2258,10 @@ erDiagram
 | 10 | `failure_reason` | 마지막 실패 까닭(예: 받는 사람의 메일 주소를 찾을 수 없습니다) | VARCHAR2(1000 CHAR) | Y |  |  |
 | 11 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | Y |  | 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번) |
 | 12 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
-| 13 | `recipient_email` | 보낸 주소 | VARCHAR2(200 CHAR) | Y |  | 보낼 때 사용자 표에서 읽어 남긴다 |
+| 13 | `recipient_email` | 보낸 주소 | VARCHAR2(200 CHAR) | Y |  | 보낼 때 사내 사람 정보에서 읽어 남긴다 |
 | 14 | `sent_at` | 보낸 때 | TIMESTAMP | Y |  |  |
 
-- 기본 키: (`employee_number`, `interview_id`)
+- 기본 키: (`interview_id`, `employee_number`)
 - FK `exp_mail_delivery_interview_id_foreign_key`: (interview_id) → `experienced_interview_report`(interview_id)
 - 인덱스 `exp_mail_delivery_delivery_status_next_attempt_at_index`: (delivery_status, next_attempt_at)
 - 인덱스 `exp_mail_delivery_employee_number_index`: (employee_number)
@@ -2305,7 +2298,6 @@ erDiagram
 - 인덱스 `exp_question_asked_mark_recommendation_id_index`: (recommendation_id)
 - 유니크 인덱스 `exp_question_asked_mark_question_unique`: (CASE WHEN question_id IS NOT NULL THEN employee_number END, question_id)
 - 유니크 인덱스 `exp_question_asked_mark_recommendation_unique`: (CASE WHEN recommendation_id IS NOT NULL THEN employee_number END, recommendation_id)
-- 인덱스 `exp_question_asked_mark_employee_number_index`: (employee_number)
 - CHECK `exp_question_asked_mark_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_question_asked_mark_check_2`: `(REGEXP_LIKE(asked_mark_id, '^EAM[0-9]{16}$'))`
 - CHECK `exp_question_asked_mark_check_3`: `((question_id IS NOT NULL AND recommendation_id IS NULL) OR (question_id IS NULL AND recommendation_id IS NOT NULL))`

@@ -460,7 +460,6 @@ class ExpAttachments {
             a.setMethod(o.method);
         }
         a.setText(o.text == null || o.text.isEmpty() ? null : o.text);
-        a.setCharacterCount(Integer.valueOf(chars(o.text)));
         a.setExtractedAt(now);
         a.touch(a.getUpdatedBy(), now);
     }

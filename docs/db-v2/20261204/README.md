@@ -15,6 +15,7 @@
 `tools/DesignConstraintsGenerator`(테스트 소스)가 이 `.sql` 을 `schema.sql` 과 견주어 `design-constraints.sql` 을 만들고, `gen_db_spec.py` 가 여기의 `COMMENT` 를 명세서의 논리명 · 설명으로 쓴다. 그래서 **표 · 칸 · 제약 · 칸 설명이 바뀌면 이 `.sql` 도 함께 고친다.**
 
 - `sequences.sql`, `new-grad-db.sql`, `new-grad-schedule-db.sql`, `new-grad-generation-db.sql`, `persona-db.sql`, `agent-db.sql`, `system-db.sql`, `experienced-db.sql`
+- 2026-12-16: 칸 설명은 `design-constraints.sql` 에도 들어가 Oracle 에 걸리고, 복합 기본 키의 칸 순서는 `schema.sql` 이 여기를 따른다.
 - 2026-12-15 에 단계별 바꾸기 SQL(`db/oracle/changes/`)을 없애면서, 거기에만 있던 최신 칸 설명을 이 `.sql` 로 옮겼다.
 
 ## 이 폴더의 `.md`: 지난 설계 기록

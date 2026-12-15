@@ -53,7 +53,6 @@ public class ExpReportWork {
     private final ExpInterviewUtteranceRepository utteranceRepository;
     private final ExpPreInterviewReportRepository preReportRepository;
     private final ExpRoomAccess access;
-    private final ExpRoomQuestions roomQuestions;
     private final ExpMailWork mailWork;
     private final AgentClient agentClient;
     private final Executor executor;
@@ -64,7 +63,7 @@ public class ExpReportWork {
 
     public ExpReportWork(ExpInterviewReportRepository reportRepository, ExpInterviewSessionRepository sessionRepository,
             ExpInterviewUtteranceRepository utteranceRepository, ExpPreInterviewReportRepository preReportRepository, ExpRoomAccess access,
-            ExpRoomQuestions roomQuestions, ExpMailWork mailWork, AgentClient agentClient, @Qualifier(JobConfig.EXECUTOR) Executor executor,
+            ExpMailWork mailWork, AgentClient agentClient, @Qualifier(JobConfig.EXECUTOR) Executor executor,
             PlatformTransactionManager transactionManager,
             @Value("${app.experienced.report.max-attempts:3}") int maxAttempts,
             @Value("${app.experienced.report.retry-seconds:300}") int retrySeconds,
@@ -74,7 +73,6 @@ public class ExpReportWork {
         this.utteranceRepository = utteranceRepository;
         this.preReportRepository = preReportRepository;
         this.access = access;
-        this.roomQuestions = roomQuestions;
         this.mailWork = mailWork;
         this.agentClient = agentClient;
         this.executor = executor;
@@ -217,7 +215,6 @@ public class ExpReportWork {
             }
             final AgentDtos.ReportRequest request = request(iv, room, refined);
             final AgentDtos.ReportResponse response = agentClient.createReport(request);
-            final int questionCount = countQuestions(iv);
             final boolean mail = refined;
             tx.execute(status -> {
                 ExpInterviewReport r = reportRepository.findById(interviewKey).orElse(null);
@@ -232,7 +229,6 @@ public class ExpReportWork {
                 r.setGeneratedAt(now);
                 r.setFailureReason(null);
                 r.setNextAttemptAt(null);
-                r.setReferencedQuestionCount(Integer.valueOf(questionCount));
                 r.touch(SYSTEM, now);
                 reportRepository.save(r);
                 if (mail) {
@@ -303,19 +299,6 @@ public class ExpReportWork {
             }
         }
         return Json.object();
-    }
-
-    /** 리포트가 참고한 질문 수: 면접위원마다의 준비된 질문을 모은 것(같은 글은 하나로 센다). */
-    private int countQuestions(ExpRoomAccess.Interview iv) {
-        java.util.Set<String> texts = new java.util.HashSet<String>();
-        for (ExpInterviewScheduleInterviewer m : iv.interviewers) {
-            for (ExpQuestion q : roomQuestions.questionsOf(roomQuestions.setOf(iv, m.getEmployeeNumber()))) {
-                if (q.getParentQuestionId() == null) {
-                    texts.add(q.getQuestionText());
-                }
-            }
-        }
-        return texts.size();
     }
 
     private static String cut(String s, int max) {

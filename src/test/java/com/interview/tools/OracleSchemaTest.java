@@ -101,6 +101,14 @@ class OracleSchemaTest {
                 .isEqualTo(OracleSchemaGenerator.generate());
     }
 
+    /** 복합 기본 키는 설계의 칸 순서로 적힌다(Hibernate 의 알파벳순이면 앞 칸으로 찾는 조회가 인덱스를 타지 못한다). */
+    @Test
+    void compositePrimaryKeysFollowTheDesignOrder() throws Exception {
+        String schema = OracleSchemaGenerator.generate();
+        assertThat(schema).contains("primary key (interview_id, employee_number)").doesNotContain("primary key (employee_number, interview_id)");
+        assertThat(schema).contains("primary key (recruitment_id, interview_kind_code, group_code, employee_number)");
+    }
+
     /** 사내 DB 를 다시 만들 때 쓰는 지우기 스크립트(db/oracle/reset-app-tables.sql)가 schema.sql 의 표 · 시퀀스를 모두 담는다. */
     @Test
     void resetScriptCoversEverySchemaObject() throws Exception {

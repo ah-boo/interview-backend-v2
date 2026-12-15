@@ -1,7 +1,7 @@
--- 새 구상(docs/20261204/system-db.md)의 시스템 관리 표 3개(권한 · 권한 연결 · 질문 은행)와 처음 값. Oracle 19c.
+-- 새 구상(docs/20261204/system-db.md)의 시스템 관리 표 2개(권한 · 권한 연결)와 처음 값. Oracle 19c.
 -- tools/db/build-system-20261204.js 가 만든다. 손으로 고치지 않는다.
 -- 2026-12-15: 코드 관리를 없애 코드 그룹 · 코드 표(common_code_group · common_code)와 그 처음 값을 이 파일에서 손으로 지웠다(API 명세 16장).
--- 시퀀스는 sequences.sql 이, 에이전트 표는 agent-db.sql 이 먼저 만든다(질문 은행이 agent 를 가리킨다).
+-- 시퀀스는 sequences.sql 이, 에이전트 표는 agent-db.sql 이 만든다. 질문 은행 표는 2026-12-15 에 없앴다.
 -- 사용자 · 부서는 사내 USERS · DEPARTMENT 를 읽기만 하므로 여기서 만들지 않는다.
 
 -- 권한

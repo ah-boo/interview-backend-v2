@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +51,29 @@ class DesignConstraintsTest extends ApiTestSupport {
                 .contains(DesignConstraintsGenerator.columnsKey("agent", "(agent_id)")).hasSizeGreaterThan(100);
     }
 
+    /** 표와 칸마다 설명이 하나씩 있고, 없는 칸의 설명은 없다(Oracle 은 없는 칸의 COMMENT 에서 멈춘다). */
+    @Test
+    void everyTableAndColumnHasOneComment() throws Exception {
+        List<String> expected = new ArrayList<String>();
+        String schema = new String(Files.readAllBytes(new File(DesignConstraintsGenerator.SCHEMA).toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n");
+        Matcher table = Pattern.compile("create table (\\w+) \\((.*?)\\n\\s*\\);", Pattern.DOTALL).matcher(schema);
+        while (table.find()) {
+            expected.add("TABLE " + table.group(1));
+            for (String line : table.group(2).trim().split("\n")) {
+                String column = line.trim().split(" ")[0];
+                if (!"primary".equals(column)) {
+                    expected.add("COLUMN " + table.group(1) + "." + column);
+                }
+            }
+        }
+        List<String> actual = new ArrayList<String>();
+        for (String comment : DesignConstraintsGenerator.generate(new File(".")).comments) {
+            actual.add(comment.substring("COMMENT ON ".length(), comment.indexOf(" IS '")));
+        }
+        assertThat(expected).hasSizeGreaterThan(500);
+        assertThat(actual).containsExactlyInAnyOrderElementsOf(expected);
+    }
+
     @Test
     void checksForeignKeysAndIndexesAreAppliedToTheTestDatabase() throws Exception {
         DesignConstraintsGenerator.Result design = DesignConstraintsGenerator.generate(new File("."));
@@ -55,8 +82,9 @@ class DesignConstraintsTest extends ApiTestSupport {
         // 시퀀스 넷을 설계의 설정으로 바꾼다(99,999,999 다음은 1. sequences.sql). H2 도 받는다
         assertThat(design.sequences).hasSize(4).allSatisfy(statement -> assertThat(statement).endsWith(" MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;"));
         assertThat(onH2.applied()).containsAll(design.sequences);
-        // CHECK · 외래 키 · 보통 인덱스는 H2 에 모두 걸린다
-        assertThat(onH2.applied()).containsAll(design.checks).containsAll(design.foreignKeys).containsAll(design.indexes);
+        // CHECK · 외래 키 · 보통 인덱스 · 설명은 H2 에 모두 걸린다
+        assertThat(onH2.applied()).containsAll(design.checks).containsAll(design.foreignKeys).containsAll(design.indexes)
+                .containsAll(design.comments);
         // H2 가 받지 못하는 것은 함수 유니크 인덱스뿐이다(CASE WHEN · NVL). 이것은 Oracle 에서만 걸린다: 서버 검사와 잠금으로 지킨다
         assertThat(onH2.skipped()).allSatisfy(statement -> {
             assertThat(statement).startsWith("CREATE UNIQUE INDEX ");

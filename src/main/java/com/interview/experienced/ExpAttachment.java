@@ -95,10 +95,6 @@ public class ExpAttachment extends AuditedRow {
     @Column(name = "extraction_method", length = 10)
     private String method;
 
-    /** 뽑힌 글자 수(빈칸 빼고) */
-    @Column(name = "extracted_character_count", precision = 10)
-    private Integer characterCount;
-
     /** 뽑힌 글. 사람이 고치지 않는다 */
     @Lob
     @Column(name = "extracted_text")

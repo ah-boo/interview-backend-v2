@@ -244,12 +244,12 @@ nuk = sum(len(v['uk']) for v in tables.values())
 nix = sum(len(v['ix']) for v in tables.values())
 w('# DB 명세서 (Oracle): ERD · 테이블 명세서')
 w('')
-w('> 기준: 2026-12-15 `디비변경-화면변경` 브랜치. **Oracle 19c 에 만들어지는 모양 그대로** 적었다: 타입은 Oracle 타입, 제약 · 인덱스 이름은 Oracle 에 걸리는 이름이다.')
+w('> 기준: 2026-12-16 `디비변경-화면변경` 브랜치. **Oracle 19c 에 만들어지는 모양 그대로** 적었다: 타입은 Oracle 타입, 제약 · 인덱스 이름은 Oracle 에 걸리는 이름이다.')
 w('>')
 w('> 만든 법: 아래 파일에서 뽑아 만들었다(손으로 쓰지 않는다). 스키마가 바뀌면 `./gradlew generateOracleSchema generateDesignConstraints` 뒤에 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 다시 뽑는다.')
 w('> - 표 · 칸 · 타입 · NOT NULL · 기본 키 · 유니크 · 인덱스: `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema` 로 나온 것)')
-w('> - CHECK · 외래 키 · 함수 인덱스 · 시퀀스 설정: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)')
-w('> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 설계 SQL(`docs/db-v2/20261204/*.sql`)에서 읽는다. 주석이 없는 칸은 엔티티의 설명을 옮겼다.')
+w('> - CHECK · 외래 키 · 함수 인덱스 · 시퀀스 설정 · 칸 설명: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)')
+w('> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 설계 SQL(`docs/db-v2/20261204/*.sql`)에서 읽는다(같은 주석을 `design-constraints.sql` 이 Oracle 에 건다). 주석이 없는 칸은 엔티티의 설명을 옮겼다.')
 w('>')
 w('> 개발 DB 처럼 표 이름에 접두사(`DEV_` 등)를 붙인 곳은 표 · 제약 · 인덱스 이름 앞에 그 접두사가 붙는다. 표와 칸이 왜 그런 모양인지(결정 · 이력)는 [database.md](database.md), 업무 흐름으로 본 그림은 [erd.md](erd.md).')
 w('')
@@ -289,7 +289,7 @@ w('|---|---|---|')
 use = {'common_sequence': 'AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여)',
        'new_grad_sequence': 'NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트)',
        'experienced_sequence': 'EXI(불러오기) · EXA(첨부) · EPR(사전 리포트) · EKR(면접 종류별 리포트) · EIV(면접 일정) · ERM(면접 방) · EUT(발화) · EFR(꼬리 질문 추천) · EAM(물었음)',
-       'question_sequence': 'NGQ · NGI · NGC(신입 묶음 · 질문 · 확인할 점), EQS · EQI · ECP(경력 묶음 · 질문 · 확인할 점)'}
+       'question_sequence': 'NGQ · NGI(신입 묶음 · 질문), EQS · EQI(경력 묶음 · 질문)'}
 alt = dict(seq_alter)
 for s in seqs:
     w('| `%s` | `START WITH 1 INCREMENT BY 1 %s` | %s |' % (s, alt.get(s, ''), use.get(s, '')))

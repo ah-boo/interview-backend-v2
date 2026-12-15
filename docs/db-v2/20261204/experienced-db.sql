@@ -1,4 +1,4 @@
--- 새 구상(docs/20261204/experienced-db.md)의 경력 표 27개(2026-12-15 둘 더하고 하나 지움). Oracle 19c. 불러오기 기록을 먼저 만든다(기본사항 · 결과가 가리킨다).
+-- 새 구상(docs/20261204/experienced-db.md)의 경력 표 24개. Oracle 19c. 불러오기 기록을 먼저 만든다(기본사항 · 결과가 가리킨다).
 -- tools/db/build-experienced-20261204.js 가 만든다. 손으로 고치지 않는다.
 -- 시퀀스는 sequences.sql 이, 에이전트 표는 agent-db.sql 이 먼저 만든다(면접 일정이 agent 를 가리킨다).
 -- 2026-12-15 손으로 더함(사용자 결정: 경력도 신입과 같은 구조. 만드는 순서: 공통 사전 리포트 → 면접 종류별 요약 + 확인할 점 → 질문):
@@ -15,6 +15,8 @@
 -- 2026-12-15 손으로 바꿈(사용자 결정. 신입과 같다): 질문의 generated_question_set_id(· check_9 · 외래 키 · 인덱스)와 referenced_information 을 지웠다.
 -- 2026-12-15 손으로 더함(신입과 같다): 질문의 check_10(꼬리 질문은 준비된 질문 칸 7개가 비어 있다).
 -- 2026-12-15 손으로 더함(신입과 같다): 면접 종류별 리포트의 career_summary.
+-- 2026-12-16 손으로 바꿈(DB 재점검): 읽는 곳이 없는 칸 둘(첨부파일의 뽑힌 글자 수, AI 리포트의 참고한 질문 수)과 쓰이지 않거나 겹치는 인덱스 셋
+--   (기본사항의 유형, 꼬리 질문 추천의 방, 물었음 표시의 사번)을 지우고, raw_text 의 NOT NULL 을 뺐다(엔티티와 같게).
 
 -- 경력 불러오기 기록
 CREATE TABLE experienced_applicant_import (
@@ -87,7 +89,7 @@ COMMENT ON COLUMN experienced_applicant.name IS '이름';
 COMMENT ON COLUMN experienced_applicant.sourcing_channel IS '발굴경로(헤드헌터 · 추천 · 직접지원 등)';
 COMMENT ON COLUMN experienced_applicant.apply_department_code IS '지원부서코드. DB 뷰라 코드도 받는다(2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_applicant.apply_department_name IS '지원부서명. 화면에 보이는 값';
-COMMENT ON COLUMN experienced_applicant.recruiter_code IS '채용담당자 사번. 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 -. 2026-12-05 사용자)';
+COMMENT ON COLUMN experienced_applicant.recruiter_code IS '채용담당자 사번. 이름은 저장하지 않고 화면에서 사내 사람 정보로 찾는다(없으면 -. 2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_applicant.data_base_at IS '데이터기준일';
 COMMENT ON COLUMN experienced_applicant.military_service_status IS '병역구분(채용 시스템 뷰의 military_status). 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다';
 COMMENT ON COLUMN experienced_applicant.military_period IS '병역기간(채용 시스템 뷰의 military_period. 글자 그대로). 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다';
@@ -97,7 +99,6 @@ COMMENT ON COLUMN experienced_applicant.created_by IS '등록아이디. 불러�
 COMMENT ON COLUMN experienced_applicant.created_at IS '등록일. 넣은 때';
 COMMENT ON COLUMN experienced_applicant.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN experienced_applicant.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-CREATE INDEX exp_applicant_applicant_type_index ON experienced_applicant (applicant_type);
 
 -- 경력 학력
 CREATE TABLE experienced_applicant_education (
@@ -317,7 +318,6 @@ CREATE TABLE experienced_applicant_attachment (
   storage_path              VARCHAR2(500 CHAR),
   extraction_status         VARCHAR2(20 CHAR) DEFAULT 'WAITING' NOT NULL,
   extraction_method         VARCHAR2(10 CHAR),
-  extracted_character_count NUMBER(10),
   extracted_text            CLOB,
   failure_reason            VARCHAR2(1000 CHAR),
   extraction_round          NUMBER(5) DEFAULT 1 NOT NULL,
@@ -350,7 +350,6 @@ COMMENT ON COLUMN experienced_applicant_attachment.file_fingerprint IS '받은 �
 COMMENT ON COLUMN experienced_applicant_attachment.storage_path IS '파일 저장소 안의 원본 위치. 받기 전 · 받기 실패면 NULL';
 COMMENT ON COLUMN experienced_applicant_attachment.extraction_status IS '상태 WAITING(받기 전) · DOWNLOAD_FAILED(받기 실패) · RUNNING(추출 중) · OK(정상) · LOW(글자 적음) · FAILED(추출 실패)';
 COMMENT ON COLUMN experienced_applicant_attachment.extraction_method IS '추출 방법 TEXT(텍스트 추출) · OCR. 추출을 시작하기 전에는 NULL';
-COMMENT ON COLUMN experienced_applicant_attachment.extracted_character_count IS '뽑힌 글자 수';
 COMMENT ON COLUMN experienced_applicant_attachment.extracted_text IS '뽑힌 글. 사람이 고치지 않는다(2026-11-27 사용자 결정)';
 COMMENT ON COLUMN experienced_applicant_attachment.failure_reason IS '받기 실패 · 추출 실패 · 글자 적음의 까닭';
 COMMENT ON COLUMN experienced_applicant_attachment.extraction_round IS '추출 회차. 처음 1, 다시 받거나 다시 추출할 때마다 1씩 늘린다';
@@ -421,7 +420,7 @@ CREATE TABLE experienced_interview_schedule (
   CONSTRAINT exp_interview_schedule_check_5 CHECK (end_at IS NULL OR end_at > start_at)
 );
 COMMENT ON TABLE experienced_interview_schedule IS '경력 면접 일정';
-COMMENT ON COLUMN experienced_interview_schedule.interview_id IS '면접 키. 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 메모 · 평가 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). EIV + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EIV2026120500000001. 시퀀스 experienced_sequence';
+COMMENT ON COLUMN experienced_interview_schedule.interview_id IS '면접 키. 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). EIV + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EIV2026120500000001. 시퀀스 experienced_sequence';
 COMMENT ON COLUMN experienced_interview_schedule.schedule_number IS '채용 면접 시스템의 면접ID. 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다';
 COMMENT ON COLUMN experienced_interview_schedule.applicant_number IS '지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_interview_schedule.interview_kind_code IS '면접 종류 코드. 경력 에이전트의 면접 종류 코드(agent.interview_kind_code)와 견준다';
@@ -458,7 +457,7 @@ CREATE TABLE experienced_interview_schedule_interviewer (
 );
 COMMENT ON TABLE experienced_interview_schedule_interviewer IS '경력 면접 일정 × 면접위원';
 COMMENT ON COLUMN experienced_interview_schedule_interviewer.interview_id IS '어느 면접인가 → experienced_interview_schedule.interview_id';
-COMMENT ON COLUMN experienced_interview_schedule_interviewer.employee_number IS '면접위원 사번. 이름 · 부서는 저장하지 않고 사용자 표에서 찾는다(없으면 -)';
+COMMENT ON COLUMN experienced_interview_schedule_interviewer.employee_number IS '면접위원 사번. 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -)';
 COMMENT ON COLUMN experienced_interview_schedule_interviewer.knox_id IS '녹스아이디';
 COMMENT ON COLUMN experienced_interview_schedule_interviewer.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON COLUMN experienced_interview_schedule_interviewer.created_by IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
@@ -602,7 +601,7 @@ COMMENT ON COLUMN experienced_interview_kind_report.summary_items IS '요약(화
 COMMENT ON COLUMN experienced_interview_kind_report.check_points IS '면접 중 핵심 검증사항. JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15)';
 COMMENT ON COLUMN experienced_interview_kind_report.career_summary IS '그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15)';
 COMMENT ON COLUMN experienced_interview_kind_report.ai_model_name IS '만들 때 쓴 AI 모델 이름. 시작하기 전에 실패했으면 NULL';
-COMMENT ON COLUMN experienced_interview_kind_report.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL';
+COMMENT ON COLUMN experienced_interview_kind_report.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v2). 시작하기 전에 실패했으면 NULL';
 COMMENT ON COLUMN experienced_interview_kind_report.creation_cause IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름)';
 COMMENT ON COLUMN experienced_interview_kind_report.is_current IS '지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다. (지원자ID, 에이전트)마다 하나';
 COMMENT ON COLUMN experienced_interview_kind_report.generated_at IS '다 만든 때. 결과가 나오면 채운다';
@@ -678,7 +677,7 @@ COMMENT ON COLUMN experienced_question_set.last_attempted_at IS '마지막으로
 COMMENT ON COLUMN experienced_question_set.next_attempt_at IS '다음에 다시 시도할 때. RETRY 일 때만';
 COMMENT ON COLUMN experienced_question_set.failure_reason IS '실패 까닭. 질문 묶음은 개수 부족의 까닭도 적는다';
 COMMENT ON COLUMN experienced_question_set.ai_model_name IS '만들 때 쓴 AI 모델 이름';
-COMMENT ON COLUMN experienced_question_set.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자, questions-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL';
+COMMENT ON COLUMN experienced_question_set.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자. 기본 묶음 questions-v1, 페르소나 묶음 restyle-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL';
 COMMENT ON COLUMN experienced_question_set.creation_cause IS '만든 까닭 FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름)';
 COMMENT ON COLUMN experienced_question_set.is_current IS '지금 쓰는 줄인가. 다 만든 줄만 Y';
 COMMENT ON COLUMN experienced_question_set.generated_at IS '다 만든 때';
@@ -818,7 +817,7 @@ CREATE TABLE experienced_interview_utterance (
   sequence_number           NUMBER(10) NOT NULL,
   speaker                   VARCHAR2(20 CHAR) NOT NULL,
   speaker_method            VARCHAR2(20 CHAR),
-  raw_text                  VARCHAR2(1000 CHAR) NOT NULL,
+  raw_text                  VARCHAR2(1000 CHAR),
   refined_text              VARCHAR2(1000 CHAR),
   start_offset_milliseconds NUMBER(10),
   end_offset_milliseconds   NUMBER(10),
@@ -842,7 +841,7 @@ COMMENT ON COLUMN experienced_interview_utterance.transcript_source IS '어느 �
 COMMENT ON COLUMN experienced_interview_utterance.sequence_number IS '방 · 출처 안의 순번(1부터)';
 COMMENT ON COLUMN experienced_interview_utterance.speaker IS '말한 사람 INTERVIEWER(면접위원) · CANDIDATE(지원자) · UNKNOWN(미확인)';
 COMMENT ON COLUMN experienced_interview_utterance.speaker_method IS '말한 사람을 어떻게 알아냈나 MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL';
-COMMENT ON COLUMN experienced_interview_utterance.raw_text IS '받아 적은 그대로의 글. 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다';
+COMMENT ON COLUMN experienced_interview_utterance.raw_text IS '받아 적은 그대로의 글. 서버는 빈 말을 넣지 않는다(Oracle 은 빈 글을 NULL 로 보아 NOT NULL 은 걸지 않는다). 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다';
 COMMENT ON COLUMN experienced_interview_utterance.refined_text IS '다듬은 글. 다듬기 전이면 NULL';
 COMMENT ON COLUMN experienced_interview_utterance.start_offset_milliseconds IS '방을 시작한 때부터 말이 시작된 때까지(1/1000초)';
 COMMENT ON COLUMN experienced_interview_utterance.end_offset_milliseconds IS '방을 시작한 때부터 말이 끝난 때까지(1/1000초)';
@@ -905,7 +904,6 @@ ALTER TABLE experienced_follow_up_recommendation ADD CONSTRAINT exp_follow_up_re
 ALTER TABLE experienced_follow_up_recommendation ADD CONSTRAINT exp_follow_up_recommendation_question_id_foreign_key FOREIGN KEY (question_id) REFERENCES experienced_question(question_id);
 ALTER TABLE experienced_follow_up_recommendation ADD CONSTRAINT exp_follow_up_recommendation_prepared_question_id_foreign_key FOREIGN KEY (prepared_question_id) REFERENCES experienced_question(question_id);
 CREATE UNIQUE INDEX exp_follow_up_recommendation_agent_key_unique ON experienced_follow_up_recommendation (CASE WHEN agent_recommendation_key IS NOT NULL THEN interview_session_id END, agent_recommendation_key);
-CREATE INDEX exp_follow_up_recommendation_interview_session_id_index ON experienced_follow_up_recommendation (interview_session_id);
 CREATE INDEX exp_follow_up_recommendation_utterance_id_index ON experienced_follow_up_recommendation (utterance_id);
 CREATE INDEX exp_follow_up_recommendation_question_id_index ON experienced_follow_up_recommendation (question_id);
 CREATE INDEX exp_follow_up_recommendation_prepared_question_id_index ON experienced_follow_up_recommendation (prepared_question_id);
@@ -971,7 +969,6 @@ CREATE UNIQUE INDEX exp_question_asked_mark_question_unique ON experienced_quest
 CREATE UNIQUE INDEX exp_question_asked_mark_recommendation_unique ON experienced_question_asked_mark (CASE WHEN recommendation_id IS NOT NULL THEN employee_number END, recommendation_id);
 CREATE INDEX exp_question_asked_mark_question_id_index ON experienced_question_asked_mark (question_id);
 CREATE INDEX exp_question_asked_mark_recommendation_id_index ON experienced_question_asked_mark (recommendation_id);
-CREATE INDEX exp_question_asked_mark_employee_number_index ON experienced_question_asked_mark (employee_number);
 
 -- 경력 면접위원 메모(experienced_interviewer_memo)는 2026-12-16 에 없앴다(면접 방 · 면접 후 화면의 내 메모를 없앰)
 
@@ -982,7 +979,6 @@ CREATE TABLE experienced_interview_report (
   interview_id              VARCHAR2(20 CHAR) NOT NULL,
   report_status             VARCHAR2(20 CHAR) NOT NULL,
   content                   CLOB,
-  referenced_question_count NUMBER(5),
   ai_model_name             VARCHAR2(100 CHAR),
   prompt_version            VARCHAR2(30 CHAR),
   attempt_count             NUMBER(3) NOT NULL,
@@ -1007,7 +1003,6 @@ COMMENT ON TABLE experienced_interview_report IS '경력 AI 리포트';
 COMMENT ON COLUMN experienced_interview_report.interview_id IS '기본 키. 어느 면접의 리포트인가 → experienced_interview_schedule.interview_id(1 : 0..1)';
 COMMENT ON COLUMN experienced_interview_report.report_status IS '상태 PENDING(대기) · RUNNING(하는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(됨) · FAILED(실패) · SKIPPED(하지 않음)';
 COMMENT ON COLUMN experienced_interview_report.content IS '리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용). 만들기 전이면 NULL';
-COMMENT ON COLUMN experienced_interview_report.referenced_question_count IS '참고한 질문 수';
 COMMENT ON COLUMN experienced_interview_report.ai_model_name IS '만들 때 쓴 AI 모델 이름';
 COMMENT ON COLUMN experienced_interview_report.prompt_version IS '만들 때 쓴 지시문 판(서버 글자 interview-report-v1. 12/14 설계 공통 규칙 B4, 2026-12-15)';
 COMMENT ON COLUMN experienced_interview_report.attempt_count IS '시도한 횟수. 처음 0';
@@ -1050,7 +1045,7 @@ COMMENT ON TABLE experienced_mail_delivery IS '경력 메일 발송';
 COMMENT ON COLUMN experienced_mail_delivery.interview_id IS '어느 리포트의 메일인가 → experienced_interview_report.interview_id';
 COMMENT ON COLUMN experienced_mail_delivery.employee_number IS '받는 면접위원의 사번';
 COMMENT ON COLUMN experienced_mail_delivery.delivery_status IS '상태(AI 리포트와 같은 여섯 값)';
-COMMENT ON COLUMN experienced_mail_delivery.recipient_email IS '보낸 주소. 보낼 때 사용자 표에서 읽어 남긴다';
+COMMENT ON COLUMN experienced_mail_delivery.recipient_email IS '보낸 주소. 보낼 때 사내 사람 정보에서 읽어 남긴다';
 COMMENT ON COLUMN experienced_mail_delivery.attempt_count IS '시도한 횟수. 처음 0';
 COMMENT ON COLUMN experienced_mail_delivery.last_attempted_at IS '마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번)';
 COMMENT ON COLUMN experienced_mail_delivery.next_attempt_at IS '다음에 다시 시도할 때. RETRY 일 때만';

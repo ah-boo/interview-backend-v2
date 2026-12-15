@@ -66,7 +66,6 @@ create sequence question_sequence start with 1 increment by  1;
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         applicant_number varchar2(20 char) not null,
-        extracted_character_count number(10,0),
         document_type varchar2(30 char),
         extracted_at timestamp,
         failure_reason varchar2(1000 char),
@@ -139,7 +138,7 @@ create sequence question_sequence start with 1 increment by  1;
         applicant_name varchar2(50 char),
         applicant_type varchar2(30 char),
         result_code varchar2(20 char) not null,
-        primary key (applicant_number, import_id)
+        primary key (import_id, applicant_number)
     );
 
     create table experienced_applicant_language_certificate (
@@ -215,7 +214,7 @@ create sequence question_sequence start with 1 increment by  1;
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         adoption_method varchar2(20 char) not null,
-        primary key (employee_number, recommendation_id)
+        primary key (recommendation_id, employee_number)
     );
 
     create table experienced_follow_up_recommendation (
@@ -279,7 +278,6 @@ create sequence question_sequence start with 1 increment by  1;
         last_attempted_at timestamp,
         next_attempt_at timestamp,
         prompt_version varchar2(30 char),
-        referenced_question_count number(5),
         report_status varchar2(20 char) not null,
         skip_reason varchar2(30 char),
         primary key (interview_id)
@@ -312,7 +310,7 @@ create sequence question_sequence start with 1 increment by  1;
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         knox_id varchar2(50 char),
-        primary key (employee_number, interview_id)
+        primary key (interview_id, employee_number)
     );
 
     create table experienced_interview_session (
@@ -368,7 +366,7 @@ create sequence question_sequence start with 1 increment by  1;
         next_attempt_at timestamp,
         recipient_email varchar2(200 char),
         sent_at timestamp,
-        primary key (employee_number, interview_id)
+        primary key (interview_id, employee_number)
     );
 
     create table experienced_pre_interview_report (
@@ -404,7 +402,7 @@ create sequence question_sequence start with 1 increment by  1;
         file_name varchar2(255 char) not null,
         usage_status varchar2(20 char) not null,
         used_extraction_round number(5),
-        primary key (attachment_id, pre_interview_report_id)
+        primary key (pre_interview_report_id, attachment_id)
     );
 
     create table experienced_question (
@@ -502,7 +500,7 @@ create sequence question_sequence start with 1 increment by  1;
         recruitment_category varchar2(50 char),
         recruitment_round varchar2(20 char),
         recruitment_year number(4),
-        primary key (applicant_number, recruitment_id)
+        primary key (recruitment_id, applicant_number)
     );
 
     create table new_grad_applicant_activity (
@@ -521,7 +519,7 @@ create sequence question_sequence start with 1 increment by  1;
         category_code varchar2(20 char),
         end_year_month varchar2(6 char),
         start_year_month varchar2(6 char),
-        primary key (applicant_number, recruitment_id, sequence_number)
+        primary key (recruitment_id, applicant_number, sequence_number)
     );
 
     create table new_grad_applicant_award (
@@ -539,7 +537,7 @@ create sequence question_sequence start with 1 increment by  1;
         award_type varchar2(20 char),
         award_year_month varchar2(6 char),
         season_id varchar2(50 char),
-        primary key (applicant_number, recruitment_id, sequence_number)
+        primary key (recruitment_id, applicant_number, sequence_number)
     );
 
     create table new_grad_applicant_basic (
@@ -602,13 +600,12 @@ create sequence question_sequence start with 1 increment by  1;
         respected_person varchar2(100 char),
         respected_reason clob,
         school_name varchar2(100 char),
-        school_region varchar2(50 char),
         test_type varchar2(50 char),
         total_credit number(5,1),
         total_grade_point_average number(5,2),
         total_grade_point_converted number(5,2),
         total_grade_point_maximum number(5,2),
-        primary key (applicant_number, recruitment_id)
+        primary key (recruitment_id, applicant_number)
     );
 
     create table new_grad_applicant_career (
@@ -630,7 +627,7 @@ create sequence question_sequence start with 1 increment by  1;
         leave_year_month varchar2(6 char),
         location varchar2(100 char),
         position varchar2(50 char),
-        primary key (applicant_number, recruitment_id, sequence_number)
+        primary key (recruitment_id, applicant_number, sequence_number)
     );
 
     create table new_grad_applicant_certificate (
@@ -650,7 +647,7 @@ create sequence question_sequence start with 1 increment by  1;
         maximum_score number(6,1),
         score number(6,1),
         test_location varchar2(100 char),
-        primary key (applicant_number, recruitment_id, sequence_number)
+        primary key (recruitment_id, applicant_number, sequence_number)
     );
 
     create table new_grad_applicant_course (
@@ -673,7 +670,7 @@ create sequence question_sequence start with 1 increment by  1;
         remark varchar2(200 char),
         school_name varchar2(100 char),
         semester varchar2(10 char),
-        primary key (applicant_number, recruitment_id, sequence_number)
+        primary key (recruitment_id, applicant_number, sequence_number)
     );
 
     create table new_grad_applicant_education (
@@ -702,9 +699,7 @@ create sequence question_sequence start with 1 increment by  1;
         major_name varchar2(100 char),
         school_code varchar2(20 char),
         school_name varchar2(100 char),
-        school_region varchar2(50 char),
-        school_region_code varchar2(20 char),
-        primary key (applicant_number, recruitment_id, sequence_number)
+        primary key (recruitment_id, applicant_number, sequence_number)
     );
 
     create table new_grad_applicant_essay (
@@ -724,7 +719,7 @@ create sequence question_sequence start with 1 increment by  1;
         essay_topic_3 varchar2(500 char),
         essay_topic_4 varchar2(500 char),
         rw varchar2(50 char),
-        primary key (applicant_number, recruitment_id)
+        primary key (recruitment_id, applicant_number)
     );
 
     create table new_grad_applicant_schedule (
@@ -740,7 +735,7 @@ create sequence question_sequence start with 1 increment by  1;
         group_code varchar2(30 char) not null,
         interview_order number(5) not null,
         time_slot varchar2(10 char),
-        primary key (applicant_number, interview_kind_code, recruitment_id)
+        primary key (recruitment_id, interview_kind_code, applicant_number)
     );
 
     create table new_grad_interview_kind_report (
@@ -781,7 +776,7 @@ create sequence question_sequence start with 1 increment by  1;
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         interview_at timestamp,
-        primary key (group_code, interview_kind_code, recruitment_id)
+        primary key (recruitment_id, interview_kind_code, group_code)
     );
 
     create table new_grad_interviewer_schedule (
@@ -795,7 +790,7 @@ create sequence question_sequence start with 1 increment by  1;
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
         knox_id varchar2(50 char),
-        primary key (employee_number, group_code, interview_kind_code, recruitment_id)
+        primary key (recruitment_id, interview_kind_code, group_code, employee_number)
     );
 
     create table new_grad_pre_interview_report (
@@ -853,7 +848,7 @@ create sequence question_sequence start with 1 increment by  1;
         is_deleted varchar2(1 char) not null,
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
-        primary key (employee_number, question_id)
+        primary key (question_id, employee_number)
     );
 
     create table new_grad_question_set (
@@ -1021,7 +1016,6 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (agent_id)
     );
 create index agent_applicant_type_index on agent (applicant_type);
-create index exp_applicant_applicant_type_index on experienced_applicant (applicant_type);
 create index exp_applicant_attachment_applicant_number_index on experienced_applicant_attachment (applicant_number, sequence_number);
 create index exp_applicant_import_created_at_index on experienced_applicant_import (created_at);
 create index exp_applicant_import_result_applicant_number_index on experienced_applicant_import_result (applicant_number);

@@ -215,7 +215,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(resume.get("round").asInt()).isZero();
         assertThat(resume.get("extractedAt").isNull()).isFalse();
         assertThat(resume.get("extractionStatus").asText()).isEqualTo("OK");
-        // 첨부파일은 새 표의 줄이다: 원본을 받아 파일 저장소에 두고(위치 · 지문), 뽑은 글과 글자 수를 남긴다. 회차는 1부터
+        // 첨부파일은 새 표의 줄이다: 원본을 받아 파일 저장소에 두고(위치 · 지문), 뽑은 글을 남긴다(글자 수는 글에서 센다). 회차는 1부터
         ExpAttachment stored = attachmentRepository.findById(resume.get("attachmentId").asText()).get();
         assertThat(stored.getId()).matches("EXA[0-9]{16}");
         assertThat(stored.getSourceFileKey()).isEqualTo(BAD_FILE + "/" + resume.get("seq").asInt());
@@ -223,7 +223,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(stored.getStoragePath()).isNotEmpty();
         assertThat(stored.getFileFingerprint()).matches("[0-9a-f]{64}");
         assertThat(attachmentStore.read(stored.getStoragePath())).isNotEmpty();
-        assertThat(stored.getCharacterCount()).isEqualTo(resume.get("chars").asInt());
+        assertThat(ExpAttachments.chars(stored.getText())).isEqualTo(resume.get("chars").asInt());
         assertThat(stored.getRound()).isEqualTo(1);
         ExpAttachment unsupported = attachmentRepository.findById(hwp.get("attachmentId").asText()).get();
         assertThat(unsupported.getStatus()).isEqualTo("FAILED");

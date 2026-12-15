@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.Id;
-import javax.persistence.Index;
 import javax.persistence.Table;
 import javax.persistence.Transient;
 
@@ -24,7 +23,7 @@ import lombok.Setter;
  * 받은 불러오기 칸(import_id)은 2026-12-15 에 없앴다(12/14 설계 7번 2절 2번. 어느 불러오기에서 받았는지는 불러오기 결과의 NEW 줄에 있다).
  */
 @Entity
-@Table(name = "experienced_applicant", indexes = { @Index(name = "exp_applicant_applicant_type_index", columnList = "applicant_type") })
+@Table(name = "experienced_applicant")
 @Getter
 @Setter
 @NoArgsConstructor

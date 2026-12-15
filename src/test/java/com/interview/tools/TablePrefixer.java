@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  *       ./gradlew generatePrefixedSchema -PtablePrefix=QA_
  * 원본(db/oracle)은 접두사 없이 그대로 둔다(운영용). 붙인 것은 만들어 쓰고 저장소에 넣지 않는다.
  *
- * 이름이 오는 자리만 바꾼다(create/alter/drop table · sequence, create index … on …, drop index, constraint, references).
+ * 이름이 오는 자리만 바꾼다(create/alter/drop table · sequence, create index … on …, drop index, constraint, references, comment on).
  * 칸 이름, 글자 값, 주석 줄은 건드리지 않는다. 이미 붙은 이름에는 다시 붙이지 않는다.
  */
 public final class TablePrefixer {
@@ -23,7 +23,7 @@ public final class TablePrefixer {
     private static final Pattern INDEX = Pattern.compile(
             "\\b(create\\s+(?:unique\\s+)?index\\s+)(\\w+)(\\s+on\\s+)(\\w+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern NAMED = Pattern.compile(
-            "\\b((?:create|alter|drop)\\s+(?:table|sequence)\\s+|drop\\s+index\\s+|references\\s+|constraint\\s+)(\\w+)",
+            "\\b((?:create|alter|drop)\\s+(?:table|sequence)\\s+|drop\\s+index\\s+|comment\\s+on\\s+(?:table|column)\\s+|references\\s+|constraint\\s+)(\\w+)",
             Pattern.CASE_INSENSITIVE);
 
     private TablePrefixer() {

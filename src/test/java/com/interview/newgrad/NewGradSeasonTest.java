@@ -251,7 +251,6 @@ class NewGradSeasonTest extends ApiTestSupport {
         List<Integer> sequences = new ArrayList<Integer>();
         for (NewGradApplicantEducation e : stored) {
             sequences.add(e.getSequenceNumber());
-            assertThat(e.getSchoolRegion()).as("학교지역은 읽지 않는다").isNull();
             assertThat(e.getCreatedBy()).as("등록아이디는 사번").isEqualTo("E1001");
             assertThat(e.getUpdatedBy()).isEqualTo("E1001");
         }
@@ -266,7 +265,6 @@ class NewGradSeasonTest extends ApiTestSupport {
 
         NewGradApplicantBasic row = basicRepository.findByRecruitmentIdAndDeletedFalse(id).get(0);
         assertThat(row.getMilitaryServiceStatus()).as("병역은 저장만 한다(2026-12-15 블라인드에서 뺐다)").isEqualTo("병역값XQ");
-        assertThat(row.getSchoolRegion()).isNull();
         assertThat(row.getDesiredJob1()).as("새 구상이 더 저장하기로 한 항목").isEqualTo("공정설계");
         assertThat(row.getMajorField()).isEqualTo("전기전자");
 

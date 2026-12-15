@@ -56,10 +56,6 @@ public class ExpInterviewReport extends AuditedRow implements Persistable<String
     @Column(name = "content")
     private JsonNode content;
 
-    /** 참고한 질문 수 */
-    @Column(name = "referenced_question_count", columnDefinition = "number(5)")
-    private Integer referencedQuestionCount;
-
     @Column(name = "ai_model_name", length = 100)
     private String aiModelName;
 

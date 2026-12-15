@@ -18,7 +18,6 @@
 | `persona` | `Persona`, `PersonaService`, `PersonaController`, `PersonaInitializer`, `PersonaDefaults`, `BadgeColor` | 2.12 |
 | `agentconfig` | `Agent`, `AgentConfigService`, `AgentConfigController`, `RuleTestService`, `Track`, `InterviewType`, `ApplicantType` | 7 |
 | `briefing` | `BriefingNightBatch`, `BriefingNightController`, `NightBatchSource`, `BriefingProperties` | 14 |
-| `questionbank` | `QuestionBankEntry`, `QuestionBankService`, `QuestionBankController`, `QuestionBankField` | 2.9 |
 | `newgrad` | `NewGradController`, `NewGradSeasonController`, `NewGradMyController`, `NewGradGeneration`, `NewGradNightBatch`, `NewGradGrantSource` | 10, 12 |
 | `experienced` | 관리자: `ExperiencedController`, `ExpImporter`, `ExpAttachments`, `ExpInterviewSchedules`, `ExpGeneration` · `ExpGenerationRunner`(고른 질문만 다시 만들기를 다른 스레드에서). 채용 시스템의 뷰(2026-12-09. [experienced-view.md](experienced-view.md)): `ExperiencedSyncService`, `ViewExperiencedSource`, `ExperiencedViewDb`, `ExperiencedFileApiClient`. 면접위원: `ExperiencedMyController`, `ExpEvaluations`. 면접 방: `ExpRoomController`, `ExpRoomService`, `ExpRoomAccess`, `ExpRoomQuestions`. Agent 콜백: `ExpInternalRoomController`, `ExpRoomCallbacks`. 면접 뒤: `ExpReportWork`, `ExpMailWork`. 그 밖: `ExperiencedGrantSource`, `ExperiencedStatusService`, `ExpExtractRecovery`(멈춘 첨부파일 받기 · 추출 되돌리기), `ExperiencedSourceGuard`(prod 에서 견본 연동 막기) | 5, 11, 12, 17 |
 | `mail` | `MailSender`, `LogMailSender`, `KnoxMailSender`, `MailMessage`, `MailProperties` | - |
@@ -104,7 +103,7 @@ PUT /me/experienced/interviews/{EIV}/evaluation   면접위원의 면접 평가(
 | API 명세 표의 (ADMIN) | ADMIN 만 | 컨트롤러의 `@PreAuthorize("hasRole('ADMIN')")` |
 | 경력 면접 방 · 질문 · 물었음 · 채택 · 내 메모 | 그 면접(일정)의 면접위원만(관리자도 면접위원이 아니면 403) | `ExpRoomAccess` |
 | 내 면접(`/me/new-grad/…`, `/me/experienced/…`) | 그 조 · 면접의 면접위원 | `NewGradMyService`, `ExperiencedMyService` |
-| 그 밖의 조회(질문 은행, 시스템 상태, 페르소나, 코드) | 로그인한 사용자 모두 | - |
+| 그 밖의 조회(시스템 상태, 페르소나) | 로그인한 사용자 모두 | - |
 | `/internal/v1/**` | `X-Internal-Key` | `InternalKeyFilter` |
 
 ## 7. 블라인드

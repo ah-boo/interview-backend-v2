@@ -1,6 +1,6 @@
 # DB 구조 그림 (ERD)
 
-> 다루는 것: 표와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30. 2026-12-06 에 옛 `IV_` 표를 걷어낸 것을, 2026-12-15 에 12/14 ~ 15 의 바뀜(면접 종류별 리포트 · 확인할 점, 페르소나 묶음, 면접위원 묶음 · 만든 쪽 칸 없앰, 경력 기본사항 `import_id` 없앰)을 반영했다). 표와 칸의 설명은 [database.md](database.md).
+> 다루는 것: 표와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30. 2026-12-06 에 옛 `IV_` 표를 걷어낸 것을, 2026-12-15 에 12/14 ~ 15 의 바뀜(면접 종류별 리포트 · 확인할 점, 페르소나 묶음, 면접위원 묶음 · 만든 쪽 칸 없앰, 경력 기본사항 `import_id` 없앰, 질문 은행 표 · `agent.has_been_enabled` · `follow_up_setting.use_persona_tone` 없앰)을 반영했다). 표와 칸의 설명은 [database.md](database.md).
 >
 > **`schema.sql` 에는 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계다. 설계의 외래 키 64개는 `db/oracle/design-constraints.sql` 이 건다(그 밖의 관계는 코드가 지킨다).
 >
@@ -42,7 +42,6 @@ erDiagram
         string interview_kind_name
         string is_ai_enabled
         string is_enabled
-        string has_been_enabled
         string is_deleted
         string created_by
         datetime created_at
@@ -89,7 +88,6 @@ erDiagram
         string agent_id PK
         text generation_guide
         number recommendation_count
-        string use_persona_tone
         string banned_question
         string is_deleted
         string created_by
@@ -787,10 +785,10 @@ erDiagram
 | `experienced_applicant_import` | 16 | - |
 | `experienced_applicant_import_result` | 10 | `experienced_applicant_import` |
 | `persona` | 14 | - |
-| `agent` | 13 | - |
+| `agent` | 12 | - |
 | `question_generation_setting` | 9 | `agent` |
 | `question_type` | 23 | `agent` |
-| `follow_up_setting` | 10 | `agent` |
+| `follow_up_setting` | 9 | `agent` |
 | `report_setting` | 11 | `agent` |
 | `report_item` | 10 | `agent` |
 | `new_grad_recruitment` | 15 | - |
@@ -811,7 +809,6 @@ erDiagram
 | `new_grad_check_point` | 14 | `new_grad_interview_kind_report`, `question_type` |
 | `new_grad_question_set` | 27 | `new_grad_recruitment`, `agent`, `new_grad_applicant`, `persona`, `new_grad_pre_interview_report`, `new_grad_interview_kind_report`, `new_grad_question_set` |
 | `new_grad_question` | 22 | `new_grad_question_set`, `new_grad_question`, `question_type`, `new_grad_check_point` |
-| `question_bank` | 10 | `agent` |
 | `permission` | 10 | - |
 | `permission_assignment` | 12 | `permission` |
 | `new_grad_question_asked_mark` | 7 | `new_grad_question` |

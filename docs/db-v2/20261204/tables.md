@@ -71,7 +71,7 @@
 |---|---|---|---|---|---|
 | 1 | `permission` | 권한 | 10 | `permission_code` | 없음 |
 | 2 | `permission_assignment` | 권한 연결 | 12 | `permission_assignment_id` | `permission` |
-| 3 | `question_bank` | 질문 은행 | 10 | `question_bank_id` | `agent` |
+| 3 | ~~`question_bank`~~ | 질문 은행(2026-12-15 없앰) | 10 | `question_bank_id` | `agent` |
 | 4 | ~~`common_code_group`~~ | 코드 그룹(2026-12-15 없앰) | 9 | `group_code` | 없음 |
 | 5 | ~~`common_code`~~ | 코드(2026-12-15 없앰) | 15 | `group_code, code` | `common_code_group` |
 

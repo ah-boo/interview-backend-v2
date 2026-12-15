@@ -119,5 +119,5 @@ dev/prod 는 `ddl-auto=validate` 다. 스키마가 엔티티와 다르면 앱이
 - [ ] `./gradlew generateOracleSchema` 를 돌려 `schema.sql` 을 함께 커밋한다
 - [ ] 운영 DB 가 있으면 `db/oracle/changes/` 에 ALTER 문을 넣었다
 - [ ] `docs/database.md` 의 테이블 표를 고쳤다
-- [ ] local 화면에 보여야 하면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 은행은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더했다
+- [ ] local 화면에 보여야 하면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 유형은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더했다
 - [ ] `./gradlew build` 통과

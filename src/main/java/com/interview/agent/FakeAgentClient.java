@@ -206,13 +206,6 @@ public class FakeAgentClient implements AgentClient {
             response.getQuestions().add(new AgentDtos.GeneratedQuestion("RESUME", "경험",
                     basis + "에 적은 내용 중 " + i + "번째로 강조하고 싶은 경험을 구체적으로 설명해 주세요.", "서류 내용의 사실 확인"));
         }
-        int bankCount = 0;
-        for (AgentDtos.BankItem b : request.getQuestionBank()) {
-            if (bankCount++ >= 2) {
-                break;
-            }
-            response.getQuestions().add(new AgentDtos.GeneratedQuestion("BANK", b.getCategory(), b.getText(), "질문 은행에서 고름"));
-        }
         // 페르소나가 오면 질문 앞에 그 이름을 붙인다(가짜 표시. 실제 Agent 는 질문의 표현을 바꾼다).
         if (request.getPersona() != null && request.getPersona().getName() != null) {
             for (AgentDtos.GeneratedQuestion q : response.getQuestions()) {

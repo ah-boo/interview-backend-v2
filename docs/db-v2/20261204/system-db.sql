@@ -74,38 +74,6 @@ CREATE UNIQUE INDEX permission_assignment_target_unique ON permission_assignment
 CREATE INDEX permission_assignment_employee_number_index ON permission_assignment (employee_number);
 CREATE INDEX permission_assignment_department_code_index ON permission_assignment (department_code);
 
--- 질문 은행
-CREATE TABLE question_bank (
-  question_bank_id VARCHAR2(20 CHAR) NOT NULL,
-  agent_id         VARCHAR2(20 CHAR) NOT NULL,
-  job_field        VARCHAR2(30 CHAR) NOT NULL,
-  category         VARCHAR2(50 CHAR),
-  question_text    VARCHAR2(1000 CHAR) NOT NULL,
-  is_deleted       VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  created_by       VARCHAR2(30 CHAR) NOT NULL,
-  created_at       TIMESTAMP NOT NULL,
-  updated_by       VARCHAR2(30 CHAR) NOT NULL,
-  updated_at       TIMESTAMP NOT NULL,
-  CONSTRAINT question_bank_primary_key PRIMARY KEY (question_bank_id),
-  CONSTRAINT question_bank_check_1 CHECK (is_deleted IN ('Y', 'N')),
-  CONSTRAINT question_bank_check_2 CHECK (REGEXP_LIKE(question_bank_id, '^QBK[0-9]{16}$'))
-);
-COMMENT ON TABLE question_bank IS '질문 은행';
-COMMENT ON COLUMN question_bank.question_bank_id IS '질문 은행 ID. QBK + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 QBK2026120500000001. 공용 시퀀스 common_sequence';
-COMMENT ON COLUMN question_bank.agent_id IS '어느 에이전트의 면접에서 쓰는가 → agent.agent_id. 고를 때는 사용 여부 · 면접 AI 사용 여부가 모두 Y 인 에이전트만';
-COMMENT ON COLUMN question_bank.job_field IS '분야 SW · AI · HW(서버 enum QuestionBankField)';
-COMMENT ON COLUMN question_bank.category IS '분류(예 CS기초). 관리자가 자유롭게 적는다';
-COMMENT ON COLUMN question_bank.question_text IS '질문 글';
-COMMENT ON COLUMN question_bank.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
-COMMENT ON COLUMN question_bank.created_by IS '등록아이디. 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 SYSTEM';
-COMMENT ON COLUMN question_bank.created_at IS '등록일';
-COMMENT ON COLUMN question_bank.updated_by IS '수정아이디. 처음 넣을 때는 등록아이디와 같다';
-COMMENT ON COLUMN question_bank.updated_at IS '수정일. 처음 넣을 때는 등록일과 같다';
--- ID: 'QBK' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0')
-ALTER TABLE question_bank ADD CONSTRAINT question_bank_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
-CREATE UNIQUE INDEX question_bank_text_unique ON question_bank (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN question_text END);
-CREATE INDEX question_bank_agent_id_index ON question_bank (agent_id);
-
 -- 처음 값
 INSERT INTO permission (permission_code, permission_name, description, sort_order, is_enabled, is_deleted, created_by, created_at, updated_by, updated_at) VALUES ('ADMIN', '관리자', '에이전트 · 지원자 · 면접 일정 · 시스템 관리를 모두 쓴다', 1, 'Y', 'N', 'SYSTEM', SYSTIMESTAMP, 'SYSTEM', SYSTIMESTAMP);
 INSERT INTO permission (permission_code, permission_name, description, sort_order, is_enabled, is_deleted, created_by, created_at, updated_by, updated_at) VALUES ('INTERVIEWER', '면접위원', '맡은 면접의 사전 리포트 · 질문 · 면접 방 · 리포트를 본다', 2, 'Y', 'N', 'SYSTEM', SYSTIMESTAMP, 'SYSTEM', SYSTIMESTAMP);

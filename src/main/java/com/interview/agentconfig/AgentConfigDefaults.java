@@ -17,7 +17,6 @@ final class AgentConfigDefaults {
     static final String KIND_JOB = "JOB";
 
     static final String FOLLOW_UP_PROMPT = "답변에서 구체적이지 않은 부분을 찾아 사실과 본인의 역할을 확인하는 질문을 만든다.";
-    static final boolean FOLLOW_UP_USE_PERSONA_TONE = true;
     /** 경력만 금지 질문(면접 중)의 예시가 들어 있다. */
     static final String FOLLOW_UP_BAN_EXPERIENCED = "전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다.";
 
@@ -86,7 +85,6 @@ final class AgentConfigDefaults {
         a.setName(name);
         a.setLiveEnabled(Boolean.valueOf(track == Track.EXPERIENCED));
         a.setEnabled(Boolean.TRUE);
-        a.setEverUsed(Boolean.TRUE);
         return a;
     }
 }

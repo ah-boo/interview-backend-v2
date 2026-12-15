@@ -34,7 +34,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * 경력 지원자 × 면접 종류의 질문 생성 결과를 새 표(`experienced_pre_interview_report` · `experienced_question_set` · `experienced_question`)에서 읽어
  * 화면에 보일 상태로 만든다(`docs/db-v2/20261204/experienced-db.md` 2절 9번. 신입의 NewGradQuestions 와 같은 방식).
- * - 면접 종류: 에이전트 관리에서 그 유형(경력 · 유형 코드)에 등록된 것 가운데 사용 여부가 Y이거나 켰다가 끈 것.
+ * - 면접 종류: 에이전트 관리에서 그 유형(경력 · 유형 코드)에 등록된 것 가운데 사용 여부가 Y이거나, N이라도 이 면접 종류로 만든 질문이 있는 것(2026-12-15).
  * - 질문은 면접 일정이 맞춰진(MATCHED) 면접 종류에만 만든다. 맞춰진 일정이 없고 만든 적도 없으면 SKIPPED(만들지 않음)다.
  * - 상태: 가장 최근 줄이 만드는 중이면 RUNNING, 다시 시도 기다림이면 RETRY, 실패면 FAILED(앞의 지금 쓰는 줄이 있으면 그 질문을 그대로 보여 준다),
  *   줄이 없으면 NONE(만들기 전), 그 밖에는 지금 쓰는 줄의 결과 OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 섞임).
@@ -384,13 +384,13 @@ class ExpQuestions {
             return null;
         }
 
-        /** 그 유형에서 질문을 만드는 면접 종류(사용 여부가 Y이거나 켰다가 끈 것, 순서대로). */
+        /** 그 유형에서 질문을 만드는 면접 종류(사용 여부가 Y이거나 이미 만든 질문이 있는 것, 순서대로. AgentDto.isShown). */
         List<AgentConfigDtos.AgentDto> kindsFor(String typeCode) {
             List<AgentConfigDtos.AgentDto> list = kindsByType.get(typeCode);
             if (list == null) {
                 list = new ArrayList<AgentConfigDtos.AgentDto>();
                 for (AgentConfigDtos.AgentDto a : experienced()) {
-                    if (typeCode.equals(a.getApplicantType()) && (a.isEnabled() || a.isEverUsed())) {
+                    if (typeCode.equals(a.getApplicantType()) && a.isShown()) {
                         list.add(a);
                     }
                 }

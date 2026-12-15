@@ -213,7 +213,7 @@ def short_table_doc(t):
 # ---------- 영역 ----------
 AREAS = [
     ('공통 · 시스템', 'common', lambda t: t.startswith('permission')),
-    ('에이전트 · 질문 설정 · 페르소나', 'agent', lambda t: t in ('agent', 'question_type', 'question_generation_setting', 'question_bank',
+    ('에이전트 · 질문 설정 · 페르소나', 'agent', lambda t: t in ('agent', 'question_type', 'question_generation_setting',
                                                        'report_setting', 'report_item', 'follow_up_setting', 'persona')),
     ('신입 채용 시즌 · 지원자 · 일정', 'newgrad-applicant', lambda t: t.startswith('new_grad_recruitment') or t.startswith('new_grad_applicant')
                                                       or t.startswith('new_grad_interviewer')),
@@ -337,7 +337,7 @@ w('### 시퀀스')
 w('')
 w('| 시퀀스 | 설정 | 쓰는 ID 접두사 |')
 w('|---|---|---|')
-use = {'common_sequence': 'AGT(에이전트) · QTP(질문 유형) · QBK(질문 은행) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여)',
+use = {'common_sequence': 'AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여)',
        'new_grad_sequence': 'NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트)',
        'experienced_sequence': 'EXI(불러오기) · EXA(첨부) · EPR(사전 리포트) · EKR(면접 종류별 리포트) · EIV(면접 일정) · ERM(면접 방) · EUT(발화) · EFR(꼬리 질문 추천) · EAM(물었음)',
        'question_sequence': 'NGQ · NGI · NGC(신입 묶음 · 질문 · 확인할 점), EQS · EQI · ECP(경력 묶음 · 질문 · 확인할 점)'}

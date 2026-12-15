@@ -75,7 +75,6 @@ public class FollowUpSettingService {
         FollowUpSetting setting = setting(agent.getId());
         setting.setPrompt(prompt);
         setting.setCount(count(Inputs.get(body, "count")));
-        setting.setUsePersonaTone(Boolean.valueOf(!Boolean.FALSE.equals(Inputs.bool(body, "usePersonaTone"))));
         setting.setBan(emptyToNull(txt(body, "ban")));
         setting.touch(Agents.who(user), Times.now());
         return dto(setting);
@@ -131,14 +130,12 @@ public class FollowUpSettingService {
             AgentConfigDtos.FollowUpDefaultDto d = defaults(to.getTrack());
             setting.setPrompt(d.getPrompt());
             setting.setCount(d.getCount());
-            setting.setUsePersonaTone(Boolean.valueOf(d.isUsePersonaTone()));
             setting.setBan(emptyToNull(d.getBan()));
             setting.stamp(AuditedRow.SYSTEM, Times.now());
         } else {
             FollowUpSetting source = setting(from.getId());
             setting.setPrompt(source.getPrompt());
             setting.setCount(source.getCount());
-            setting.setUsePersonaTone(Boolean.valueOf(source.isUsePersonaTone()));
             setting.setBan(source.getBan());
             setting.stamp(Agents.who(user), Times.now());
         }
@@ -161,8 +158,7 @@ public class FollowUpSettingService {
 
     private AgentConfigDtos.FollowUpDefaultDto defaults(Track track) {
         return new AgentConfigDtos.FollowUpDefaultDto(AgentConfigDefaults.FOLLOW_UP_PROMPT,
-                props.getFollowUpCount().getDefaultValue(), AgentConfigDefaults.FOLLOW_UP_USE_PERSONA_TONE,
-                AgentConfigDefaults.followUpBan(track));
+                props.getFollowUpCount().getDefaultValue(), AgentConfigDefaults.followUpBan(track));
     }
 
     /** 개수를 범위 안으로 맞춘다. 숫자가 아니거나 0 이면 가장 작은 값. */
@@ -179,7 +175,7 @@ public class FollowUpSettingService {
 
     /** 사람이 저장한 적 없는 줄(수정아이디 SYSTEM)은 updatedAt · updatedBy 가 null 이다. */
     private AgentConfigDtos.FollowUpDto dto(FollowUpSetting s) {
-        return new AgentConfigDtos.FollowUpDto(nullToEmpty(s.getPrompt()), s.getCount(), s.isUsePersonaTone(), nullToEmpty(s.getBan()),
+        return new AgentConfigDtos.FollowUpDto(nullToEmpty(s.getPrompt()), s.getCount(), nullToEmpty(s.getBan()),
                 s.isUntouched() ? null : Times.toOffset(s.getUpdatedAt()), agents.names().of(s.getUpdatedBy()));
     }
 }

@@ -17,7 +17,6 @@ create sequence question_sequence start with 1 increment by  1;
         applicant_type varchar2(30 char) not null,
         interview_kind_code varchar2(30 char) not null,
         is_enabled varchar2(1 char) not null,
-        has_been_enabled varchar2(1 char) not null,
         is_ai_enabled varchar2(1 char) not null,
         interview_kind_name varchar2(100 char) not null,
         track varchar2(20 char) not null,
@@ -527,7 +526,6 @@ create sequence question_sequence start with 1 increment by  1;
         banned_question varchar2(1000 char),
         recommendation_count number(1) not null,
         generation_guide clob not null,
-        use_persona_tone varchar2(1 char) not null,
         primary key (agent_id)
     );
 
@@ -1017,20 +1015,6 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (persona_id)
     );
 
-    create table question_bank (
-       question_bank_id varchar2(20 char) not null,
-        created_at timestamp not null,
-        created_by varchar2(30 char) not null,
-        is_deleted varchar2(1 char) not null,
-        updated_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        agent_id varchar2(20 char) not null,
-        category varchar2(50 char),
-        job_field varchar2(30 char) not null,
-        question_text varchar2(1000 char) not null,
-        primary key (question_bank_id)
-    );
-
     create table question_generation_setting (
        agent_id varchar2(20 char) not null,
         created_at timestamp not null,
@@ -1204,6 +1188,5 @@ create index permission_assignment_department_code_index on permission_assignmen
 
     alter table permission_assignment 
        add constraint permission_assignment_target_unique unique (permission_code, employee_number, department_code, grant_source);
-create index question_bank_agent_id_index on question_bank (agent_id);
 create index question_type_agent_id_sort_order_index on question_type (agent_id, sort_order);
 create index report_item_agent_id_sort_order_index on report_item (agent_id, sort_order);

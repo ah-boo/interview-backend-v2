@@ -70,20 +70,11 @@ public class Agent extends AuditedRow {
     @Column(name = "is_enabled", nullable = false, length = 1)
     private Boolean enabled = Boolean.FALSE;
 
-    /** 사용 여부를 켠 적이 있는가. 켜면 Y 가 되고 다시 N 이 되지 않는다. */
-    @Convert(converter = YnConverter.class)
-    @Column(name = "has_been_enabled", nullable = false, length = 1)
-    private Boolean everUsed = Boolean.FALSE;
-
     public boolean isLiveEnabled() {
         return Boolean.TRUE.equals(liveEnabled);
     }
 
     public boolean isEnabled() {
         return Boolean.TRUE.equals(enabled);
-    }
-
-    public boolean isEverUsed() {
-        return Boolean.TRUE.equals(everUsed);
     }
 }

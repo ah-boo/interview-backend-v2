@@ -21,13 +21,13 @@
 
 | 항목 | 수 |
 |---|---|
-| 표 | 56 |
-| 칸 | 869 |
-| 기본 키 | 56 |
-| 외래 키 | 77 |
+| 표 | 55 |
+| 칸 | 857 |
+| 기본 키 | 55 |
+| 외래 키 | 76 |
 | 유니크 제약 | 8 |
-| CHECK 제약 | 223 |
-| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 111 |
+| CHECK 제약 | 218 |
+| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 109 |
 | 시퀀스 | 4 |
 
 ## 2. 공통 규칙
@@ -42,7 +42,7 @@
 
 | 시퀀스 | 설정 | 쓰는 ID 접두사 |
 |---|---|---|
-| `common_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | AGT(에이전트) · QTP(질문 유형) · QBK(질문 은행) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여) |
+| `common_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여) |
 | `experienced_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | EXI(불러오기) · EXA(첨부) · EPR(사전 리포트) · EKR(면접 종류별 리포트) · EIV(면접 일정) · ERM(면접 방) · EUT(발화) · EFR(꼬리 질문 추천) · EAM(물었음) |
 | `new_grad_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트) |
 | `question_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGQ · NGI · NGC(신입 묶음 · 질문 · 확인할 점), EQS · EQI · ECP(경력 묶음 · 질문 · 확인할 점) |
@@ -76,26 +76,21 @@ erDiagram
 
 ### 3.2 에이전트 · 질문 설정 · 페르소나
 
-표 8개: `agent`, `follow_up_setting`, `persona`, `question_bank`, `question_generation_setting`, `question_type`, `report_item`, `report_setting`
+표 7개: `agent`, `follow_up_setting`, `persona`, `question_generation_setting`, `question_type`, `report_item`, `report_setting`
 
 ```mermaid
 erDiagram
     agent {
         VARCHAR2 agent_id PK
-        _ etc "그 밖의 칸 12개"
+        _ etc "그 밖의 칸 11개"
     }
     follow_up_setting {
         VARCHAR2 agent_id PK, FK
-        _ etc "그 밖의 칸 9개"
+        _ etc "그 밖의 칸 8개"
     }
     persona {
         VARCHAR2 persona_id PK
         _ etc "그 밖의 칸 13개"
-    }
-    question_bank {
-        VARCHAR2 question_bank_id PK
-        VARCHAR2 agent_id FK
-        _ etc "그 밖의 칸 8개"
     }
     question_generation_setting {
         VARCHAR2 agent_id PK, FK
@@ -116,7 +111,6 @@ erDiagram
         _ etc "그 밖의 칸 10개"
     }
     agent ||--o{ follow_up_setting : "agent_id"
-    agent ||--o{ question_bank : "agent_id"
     agent ||--o{ question_generation_setting : "agent_id"
     question_generation_setting ||--o{ question_type : "agent_id"
     report_setting ||--o{ report_item : "agent_id"
@@ -545,7 +539,7 @@ erDiagram
 
 | 영역 | 표 | 논리명 | 칸 | 기본 키 | FK | 참조됨 |
 |---|---|---|---|---|---|---|
-| 에이전트 · 질문 설정 · 페르소나 | [`agent`](#agent) | 에이전트(면접 종류) | 13 | agent_id | 0 | 9 |
+| 에이전트 · 질문 설정 · 페르소나 | [`agent`](#agent) | 에이전트(면접 종류) | 12 | agent_id | 0 | 8 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant`](#experienced_applicant) | 경력 기본사항 | 13 | applicant_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_activity`](#experienced_applicant_activity) | 경력 면담지원활동 | 12 | applicant_number, sequence_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_attachment`](#experienced_applicant_attachment) | 경력 첨부파일 | 23 | attachment_id | 0 | 1 |
@@ -573,7 +567,7 @@ erDiagram
 | 경력 리포트 · 질문 | [`experienced_question`](#experienced_question) | 경력 면접 질문 | 22 | question_id | 7 | 7 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_question_asked_mark`](#experienced_question_asked_mark) | 경력 물었음 표시 | 10 | asked_mark_id | 2 | 0 |
 | 경력 리포트 · 질문 | [`experienced_question_set`](#experienced_question_set) | 경력 질문 묶음 | 25 | question_set_id | 6 | 4 |
-| 에이전트 · 질문 설정 · 페르소나 | [`follow_up_setting`](#follow_up_setting) | 꼬리 질문 추천 | 10 | agent_id | 1 | 0 |
+| 에이전트 · 질문 설정 · 페르소나 | [`follow_up_setting`](#follow_up_setting) | 꼬리 질문 추천 | 9 | agent_id | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant`](#new_grad_applicant) | 신입 지원자 | 15 | applicant_number, recruitment_id | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_activity`](#new_grad_applicant_activity) | 대내외활동 | 15 | applicant_number, recruitment_id, sequence_number | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_award`](#new_grad_applicant_award) | 수상경력 | 14 | applicant_number, recruitment_id, sequence_number | 1 | 0 |
@@ -596,7 +590,6 @@ erDiagram
 | 공통 · 시스템 | [`permission`](#permission) | 권한 | 10 | permission_code | 0 | 1 |
 | 공통 · 시스템 | [`permission_assignment`](#permission_assignment) | 권한 연결 | 12 | permission_assignment_id | 1 | 0 |
 | 에이전트 · 질문 설정 · 페르소나 | [`persona`](#persona) | 페르소나 | 14 | persona_id | 0 | 2 |
-| 에이전트 · 질문 설정 · 페르소나 | [`question_bank`](#question_bank) | 질문 은행 | 10 | question_bank_id | 1 | 0 |
 | 에이전트 · 질문 설정 · 페르소나 | [`question_generation_setting`](#question_generation_setting) | 질문 준비 | 9 | agent_id | 1 | 1 |
 | 에이전트 · 질문 설정 · 페르소나 | [`question_type`](#question_type) | 질문 유형 | 23 | question_type_id | 1 | 4 |
 | 에이전트 · 질문 설정 · 페르소나 | [`report_item`](#report_item) | 리포트 항목 | 10 | report_item_id | 1 | 1 |
@@ -681,11 +674,10 @@ erDiagram
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
 | 7 | `applicant_type` | 유형 코드 | VARCHAR2(30 CHAR) | N |  | 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER |
 | 8 | `interview_kind_code` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N |  | 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 붙인다(2절 3번) |
-| 9 | `is_enabled` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 새 질문을 만들지 않는다. 새로 더하면 N |
-| 10 | `has_been_enabled` | 사용 여부를 켠 적이 있는가(목업 everUsed) | VARCHAR2(1 CHAR) | N |  | 켜면 Y 가 되고 다시 N 이 되지 않는다 |
-| 11 | `is_ai_enabled` | 면접 AI 사용 여부 | VARCHAR2(1 CHAR) | N |  | Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다 |
-| 12 | `interview_kind_name` | 면접 종류 이름(예 인성 면접) | VARCHAR2(100 CHAR) | N |  | 화면은 20자까지 받는다 |
-| 13 | `track` | 구분 NEW_GRAD(신입) · EXPERIENCED(경력) | VARCHAR2(20 CHAR) | N |  |  |
+| 9 | `is_enabled` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 새 질문을 만들지 않는다(이미 만든 질문은 계속 보인다). 새로 더하면 N |
+| 10 | `is_ai_enabled` | 면접 AI 사용 여부 | VARCHAR2(1 CHAR) | N |  | Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다 |
+| 11 | `interview_kind_name` | 면접 종류 이름(예 인성 면접) | VARCHAR2(100 CHAR) | N |  | 화면은 20자까지 받는다 |
+| 12 | `track` | 구분 NEW_GRAD(신입) · EXPERIENCED(경력) | VARCHAR2(20 CHAR) | N |  |  |
 
 - 기본 키: (`agent_id`)
 - 인덱스 `agent_applicant_type_index`: (applicant_type)
@@ -697,8 +689,6 @@ erDiagram
 - CHECK `agent_check_4`: `(REGEXP_LIKE(interview_kind_code, '^[A-Z0-9_-]{1,30}$'))`
 - CHECK `agent_check_6`: `(is_ai_enabled IN ('Y', 'N'))`
 - CHECK `agent_check_7`: `(is_enabled IN ('Y', 'N'))`
-- CHECK `agent_check_8`: `(has_been_enabled IN ('Y', 'N'))`
-- CHECK `agent_check_9`: `(is_enabled = 'N' OR has_been_enabled = 'Y')`
 
 <a id="follow_up_setting"></a>
 
@@ -717,13 +707,11 @@ erDiagram
 | 7 | `banned_question` | 금지 질문(면접 중) | VARCHAR2(1000 CHAR) | Y |  |  |
 | 8 | `recommendation_count` | 한 번에 추천할 꼬리 질문 수(1~3) | NUMBER(1) | N |  |  |
 | 9 | `generation_guide` | AI에게 주는 지침 | CLOB | N |  |  |
-| 10 | `use_persona_tone` | 페르소나 반영 | VARCHAR2(1 CHAR) | N |  | Y 면 그 면접위원이 고른 페르소나(면접 스타일 · 꼬리 질문 가이드 · 지침)를 따라 추천한다 (임시: 뜻). 칸 이름은 목업 usePersonaTone 그대로 |
 
 - 기본 키: (`agent_id`)
 - FK `follow_up_setting_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
 - CHECK `follow_up_setting_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `follow_up_setting_check_2`: `(recommendation_count BETWEEN 1 AND 3)`
-- CHECK `follow_up_setting_check_3`: `(use_persona_tone IN ('Y', 'N'))`
 
 <a id="persona"></a>
 
@@ -744,7 +732,7 @@ erDiagram
 | 9 | `interview_style` | 면접 스타일 | VARCHAR2(1000 CHAR) | N |  | AI에게 그대로 주는 지시문("~를 묻고, ~하면 ~를 다시 묻는다") |
 | 10 | `persona_name` | 페르소나 이름 | VARCHAR2(100 CHAR) | N |  | 지우지 않은 페르소나끼리 겹치지 않는다. 화면은 20자까지 받는다 |
 | 11 | `question_length` | 질문 길이 SHORT(짧게) · MEDIUM(보통) · LONG(자세히) | VARCHAR2(10 CHAR) | N |  |  |
-| 12 | `badge_tone` |  | VARCHAR2(30 CHAR) | N |  | 이름 배지의 색 NAVY · GREEN · GRAY · TEAL · SKY · VIOLET · PLUM · OLIVE · BROWN · SLATE(서버 enum BadgeColor). 관리자가 페르소나를 더하거나 고칠 때 고른다. 처음 값은 다음 차례 색(persona-db.md 2절 7번) |
+| 12 | `badge_tone` | 이름 배지의 색 | VARCHAR2(30 CHAR) | N |  | NAVY · GREEN · GRAY · TEAL · SKY · VIOLET · PLUM · OLIVE · BROWN · SLATE(서버 enum BadgeColor). 관리자가 페르소나를 더하거나 고칠 때 고른다. 처음 값은 다음 차례 색(persona-db.md 2절 7번) |
 | 13 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 14 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친(끄기 · 지우기 포함) 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
 
@@ -754,32 +742,6 @@ erDiagram
 - CHECK `persona_check_2`: `(REGEXP_LIKE(persona_id, '^PSN[0-9]{16}$'))`
 - CHECK `persona_check_3`: `(question_length IN ('SHORT', 'MEDIUM', 'LONG'))`
 - CHECK `persona_check_4`: `(is_enabled IN ('Y', 'N'))`
-
-<a id="question_bank"></a>
-
-#### `question_bank`
-
-질문 은행
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `question_bank_id` | 질문 은행 ID | VARCHAR2(20 CHAR) | N | PK | QBK + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 QBK2026120500000001. 공용 시퀀스 common_sequence |
-| 2 | `created_at` | 등록일 | TIMESTAMP | N |  |  |
-| 3 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 SYSTEM |
-| 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-| 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 처음 넣을 때는 등록일과 같다 |
-| 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 처음 넣을 때는 등록아이디와 같다 |
-| 7 | `agent_id` | 어느 에이전트의 면접에서 쓰는가 | VARCHAR2(20 CHAR) | N | FK | → agent.agent_id. 고를 때는 사용 여부 · 면접 AI 사용 여부가 모두 Y 인 에이전트만 |
-| 8 | `category` | 분류(예 CS기초) | VARCHAR2(50 CHAR) | Y |  | 관리자가 자유롭게 적는다 |
-| 9 | `job_field` |  | VARCHAR2(30 CHAR) | N |  | 분야 SW · AI · HW(서버 enum QuestionBankField) |
-| 10 | `question_text` | 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
-
-- 기본 키: (`question_bank_id`)
-- FK `question_bank_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
-- 인덱스 `question_bank_agent_id_index`: (agent_id)
-- 유니크 인덱스 `question_bank_text_unique`: (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN question_text END)
-- CHECK `question_bank_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `question_bank_check_2`: `(REGEXP_LIKE(question_bank_id, '^QBK[0-9]{16}$'))`
 
 <a id="question_generation_setting"></a>
 

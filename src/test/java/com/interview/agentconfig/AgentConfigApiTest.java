@@ -99,7 +99,8 @@ class AgentConfigApiTest extends ApiTestSupport {
             assertThat(a.get("order").asInt()).isEqualTo(n % 2 + 1);
             assertThat(a.get("liveEnabled").asBoolean()).isEqualTo(experienced);
             assertThat(a.get("enabled").asBoolean()).isTrue();
-            assertThat(a.get("everUsed").asBoolean()).isTrue();
+            // 켠 적이 있는가(everUsed)는 없앴다(2026-12-15)
+            assertThat(a.has("everUsed")).isFalse();
             assertThat(a.get("questionTypes")).isEmpty(); // 질문 유형 견본은 넣지 않는다.
             assertThat(a.get("maxQuestions").asInt()).isEqualTo(5);
             assertThat(a.get("maxFollowUps").asInt()).isEqualTo(2);
@@ -114,10 +115,9 @@ class AgentConfigApiTest extends ApiTestSupport {
             if (!experienced) {
                 assertThat(interviews).isZero();
             }
-            // local 견본(LocalSeedRunner)이 기업경력의 직무 면접에 13개, 인성 면접에 5개를 넣는다. 나머지는 0
-            int bank = "CAREER".equals(types[n / 2]) ? (job ? 13 : 5) : 0;
-            assertThat(a.get("use").get("bank").asInt()).isEqualTo(bank);
-            assertThat(a.get("use").get("any").asBoolean()).isEqualTo(applicants + interviews + bank > 0);
+            // 질문 은행의 질문 수(bank)는 없앴다(2026-12-15)
+            assertThat(a.get("use").has("bank")).isFalse();
+            assertThat(a.get("use").get("any").asBoolean()).isEqualTo(applicants + interviews > 0);
             assertThat(a.get("last").asBoolean()).isFalse();
         }
 
@@ -147,7 +147,6 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(added.get("applicantType").asText()).isEqualTo("INTERN");
         assertThat(added.get("order").asInt()).isEqualTo(3);
         assertThat(added.get("enabled").asBoolean()).isFalse();
-        assertThat(added.get("everUsed").asBoolean()).isFalse();
         assertThat(added.get("liveEnabled").asBoolean()).isFalse();
         assertThat(added.get("questionTypes")).isEmpty();
         assertThat(added.get("last").asBoolean()).isFalse();
@@ -203,7 +202,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         api(HttpMethod.PUT, admin, AGENTS + "/" + source + "/question-ban", "{\"ban\":\"사생활은 묻지 않는다.\"}").expect(200);
         api(HttpMethod.PUT, admin, AGENTS + "/" + source + "/question-setting", "{\"maxQuestions\":3,\"maxFollowUps\":1}").expect(200);
         api(HttpMethod.PUT, admin, AGENTS + "/" + source + "/follow-up",
-                "{\"prompt\":\"역할을 확인한다.\",\"count\":3,\"usePersonaTone\":false,\"ban\":\"내부 수치는 묻지 않는다.\"}").expect(200);
+                "{\"prompt\":\"역할을 확인한다.\",\"count\":3,\"ban\":\"내부 수치는 묻지 않는다.\"}").expect(200);
         JsonNode sourceReport = api(HttpMethod.PUT, admin, AGENTS + "/" + source + "/report",
                 "{\"items\":[{\"name\":\"전문성\",\"description\":\"깊이\"},{\"name\":\"판단\"}],"
                         + "\"include\":{\"good\":true,\"unknown\":true},\"prompt\":\"사실만 쓴다.\"}").expect(200).json;
@@ -235,7 +234,6 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(copiedType.get("testedRule").asText()).isEqualTo(RULE);
         JsonNode followUp = apiGet(admin, AGENTS + "/" + copyId + "/follow-up").expect(200).json;
         assertThat(followUp.get("prompt").asText()).isEqualTo("역할을 확인한다.");
-        assertThat(followUp.get("usePersonaTone").asBoolean()).isFalse();
         assertThat(followUp.get("ban").asText()).isEqualTo("내부 수치는 묻지 않는다.");
         assertThat(followUp.get("updatedBy").asText()).isEqualTo(ADMIN_NAME);
         JsonNode report = apiGet(admin, AGENTS + "/" + copyId + "/report").expect(200).json;
@@ -299,13 +297,12 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(renamed.get("interviewType").asText()).isEqualTo("KIND_" + newGrad.substring(3));
         assertThat(renamed.get("enabled").asBoolean()).isFalse();
 
-        // 사용 여부를 켜면 everUsed 가 true 가 되고, 꺼도 true 로 남는다.
+        // 사용 여부를 켜고 끈다(켠 적이 있는가 everUsed 는 2026-12-15 에 없앴다).
         JsonNode on = api(HttpMethod.PATCH, admin, url, "{\"enabled\":true}").expect(200).json;
         assertThat(on.get("enabled").asBoolean()).isTrue();
-        assertThat(on.get("everUsed").asBoolean()).isTrue();
+        assertThat(on.has("everUsed")).isFalse();
         JsonNode off = api(HttpMethod.PATCH, admin, url, "{\"enabled\":false,\"liveEnabled\":true}").expect(200).json;
         assertThat(off.get("enabled").asBoolean()).isFalse();
-        assertThat(off.get("everUsed").asBoolean()).isTrue();
         assertThat(off.get("liveEnabled").asBoolean()).isTrue();
         assertThat(off.get("name").asText()).isEqualTo("이름바꿈 면접");
 
@@ -780,7 +777,8 @@ class AgentConfigApiTest extends ApiTestSupport {
         JsonNode initial = apiGet(admin, url).expect(200).json;
         assertThat(initial.get("prompt").asText()).isEqualTo("답변에서 구체적이지 않은 부분을 찾아 사실과 본인의 역할을 확인하는 질문을 만든다.");
         assertThat(initial.get("count").asInt()).isEqualTo(2);
-        assertThat(initial.get("usePersonaTone").asBoolean()).isTrue();
+        // 페르소나 반영(usePersonaTone)은 없앴다(2026-12-15)
+        assertThat(initial.has("usePersonaTone")).isFalse();
         assertThat(initial.get("ban").asText()).isEqualTo("전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다.");
         assertThat(initial.has("updatedAt")).isTrue();
         assertThat(initial.get("updatedAt").isNull()).isTrue();
@@ -801,16 +799,16 @@ class AgentConfigApiTest extends ApiTestSupport {
                 .expect(200).json;
         assertThat(saved.get("prompt").asText()).isEqualTo("숫자를 확인한다.");
         assertThat(saved.get("count").asInt()).isEqualTo(3);
-        assertThat(saved.get("usePersonaTone").asBoolean()).isFalse();
+        // 보낸 usePersonaTone 은 무시한다
+        assertThat(saved.has("usePersonaTone")).isFalse();
         assertThat(saved.get("ban").asText()).isEmpty();
         assertThat(saved.get("updatedBy").asText()).isEqualTo(ADMIN_NAME);
         assertThat(saved.get("updatedAt").asText()).isNotEmpty();
         assertThat(apiGet(admin, url).expect(200).json).isEqualTo(saved);
         assertThat(apiGet(admin, AGENTS + "/" + experienced).expect(200).json.get("followUpCount").asInt()).isEqualTo(3);
-        // 개수를 보내지 않거나 0 이면 1, usePersonaTone 을 보내지 않으면 true
+        // 개수를 보내지 않거나 0 이면 1
         JsonNode again = api(HttpMethod.PUT, admin, url, "{\"prompt\":\"역할을 확인한다.\",\"count\":0}").expect(200).json;
         assertThat(again.get("count").asInt()).isEqualTo(1);
-        assertThat(again.get("usePersonaTone").asBoolean()).isTrue();
         // 기본값은 저장한 뒤에도 그대로다.
         assertThat(apiGet(admin, url + "/default").expect(200).json).isEqualTo(defaults);
     }
@@ -947,7 +945,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         fakeAgent.clearRecorded();
         String marker = "표식답변XQ 성능을 개선했습니다.";
         JsonNode two = api(HttpMethod.POST, admin, url, "{\"answer\":\"" + marker + "\",\"setting\":{\"prompt\":\"표식지침ZK\",\"count\":2,"
-                + "\"usePersonaTone\":true,\"ban\":\"표식금지WJ\"}}").expect(200).json;
+                + "\"ban\":\"표식금지WJ\"}}").expect(200).json;
         assertThat(two.get("items")).hasSize(2);
         assertThat(two.get("items").get(0).asText()).isEqualTo("그 일에서 본인이 직접 맡은 부분은 무엇이었나요?");
         assertThat(two.get("items").get(1).asText()).isEqualTo("결과를 숫자로 말한다면 어느 정도였나요?");

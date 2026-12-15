@@ -1,5 +1,7 @@
 # 에이전트 관리 DB(새 구상)
 
+> **2026-12-15 없앰**: `agent.has_been_enabled`(사용 여부를 켠 적이 있는가)와 `follow_up_setting.use_persona_tone`(페르소나 반영) 칸, 그 CHECK(`agent_check_8` · `agent_check_9` · `follow_up_setting_check_3`)를 없앴다. 질문을 보여 주는 면접 종류는 "사용 중이거나 만든 질문이 있는 것"으로 서버가 센다. 면접 중 꼬리 질문 추천은 질문 묶음의 페르소나를 늘 따른다. 질문 은행(쓰인 곳의 하나)도 없앴다. 생성 스크립트 `agent-db.sql` 은 손으로 고쳤고, 아래 3절의 두 칸은 지운 줄로 남긴다.
+>
 > 작성: 2026-12-04 · 브랜치 `db-review-20261204` · 2026-12-04 사용자 지시 "에이전트 관리 부분을 다시 한번 정밀 분석하고 설계를 진행해보자"
 >
 > 기준: 목업 에이전트 화면(`frontend/src/features/agent` — 목록 · 면접 종류 추가/고치기 · 질문 준비 · 꼬리 질문 추천 · 리포트 작성 탭)과 모의 서버(`mocks/server.js` 의 `/agents…`, `mocks/data.js` 의 `agents` · `followUpDefault` · `reportDefault`). 참고: `../20261201/db-design.md` 3.14 ~ 3.21.
@@ -55,7 +57,6 @@ erDiagram
         NUMBER sort_order
         VARCHAR2 is_ai_enabled
         VARCHAR2 is_enabled
-        VARCHAR2 has_been_enabled
     }
     question_type {
         VARCHAR2 question_type_id PK "QTP + 날짜 + 순번"
@@ -131,7 +132,7 @@ erDiagram
 | `sort_order` | NUMBER(10) | N |  | 유형 안의 순서(1부터). 더하면 맨 뒤 |
 | `is_ai_enabled` | VARCHAR2(1 CHAR) | N | `'N'` | 면접 AI 사용 여부. `Y` 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다 |
 | `is_enabled` | VARCHAR2(1 CHAR) | N | `'N'` | 사용 여부. `N` 이면 새 질문을 만들지 않는다. 새로 더하면 `N` |
-| `has_been_enabled` | VARCHAR2(1 CHAR) | N | `'N'` | 사용 여부를 켠 적이 있는가(목업 `everUsed`). 켜면 `Y` 가 되고 다시 `N` 이 되지 않는다 |
+| ~~`has_been_enabled`~~ | VARCHAR2(1 CHAR) | N | `'N'` | (2026-12-15 없앰) 사용 여부를 켠 적이 있는가(목업 `everUsed`). 켜면 `Y` 가 되고 다시 `N` 이 되지 않는다 |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 | `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
 | `created_at` | TIMESTAMP | N |  | 등록일. 넣은 때 |
@@ -147,8 +148,6 @@ erDiagram
   - `CHECK (sort_order >= 1)`
   - `CHECK (is_ai_enabled IN ('Y', 'N'))`
   - `CHECK (is_enabled IN ('Y', 'N'))`
-  - `CHECK (has_been_enabled IN ('Y', 'N'))`
-  - `CHECK (is_enabled = 'N' OR has_been_enabled = 'Y')`
 - ID 매기기: `'AGT' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0')`.
 - 외래 키: 없음.
 - 함수 유니크 인덱스 `code` · `name`: 지우지 않은 면접 종류끼리, 같은 유형 안에서 코드와 이름이 각각 겹치지 않는다(목업 409 `AGENT_CODE_DUPLICATE` · `AGENT_NAME_DUPLICATE`).
@@ -235,7 +234,7 @@ erDiagram
 | `agent_id` | VARCHAR2(20 CHAR) | N |  | 기본 키. 어느 에이전트의 설정인가(1 : 1) → `agent.agent_id` |
 | `generation_guide` | CLOB | N |  | AI에게 주는 지침 |
 | `recommendation_count` | NUMBER(1) | N | `2` | 한 번에 추천할 꼬리 질문 수(1~3) |
-| `use_persona_tone` | VARCHAR2(1 CHAR) | N | `'Y'` | 페르소나 반영. `Y` 면 그 면접위원이 고른 페르소나(면접 스타일 · 꼬리 질문 가이드 · 지침)를 따라 추천한다 **(임시: 뜻)**. 칸 이름은 목업 `usePersonaTone` 그대로 |
+| ~~`use_persona_tone`~~ | VARCHAR2(1 CHAR) | N | `'Y'` | (2026-12-15 없앰) 페르소나 반영. `Y` 면 그 면접위원이 고른 페르소나(면접 스타일 · 꼬리 질문 가이드 · 지침)를 따라 추천한다 **(임시: 뜻)**. 칸 이름은 목업 `usePersonaTone` 그대로 |
 | `banned_question` | VARCHAR2(1000 CHAR) | Y |  | 금지 질문(면접 중) |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 | `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
@@ -247,7 +246,6 @@ erDiagram
   - 기본 키 (`agent_id`)
   - `CHECK (is_deleted IN ('Y', 'N'))`
   - `CHECK (recommendation_count BETWEEN 1 AND 3)`
-  - `CHECK (use_persona_tone IN ('Y', 'N'))`
 - 외래 키: `agent_id` → `agent.agent_id`.
 - 관리자가 저장한 적이 없으면 수정아이디가 `SYSTEM`(처음 값)이다. 화면의 "저장한 적 없음"은 이것으로 가른다(2절 14번).
 - **질문 하나에 자동으로 추천하는 최대 횟수는 칸으로 두지 않고 서버 설정이다 (결정, 2026-12-05 사용자 "권장대로 하자")**: 처음 값 2번 **(임시)**. 예 추천 수 2 · 최대 횟수 2면 질문 하나에 두 번까지, 한 번에 2개씩 추천한다. 관리자가 바꾸는 화면이 없어서다. 에이전트마다 다르게 하려면 이 표에 칸을 더한다. 개발 코드의 `app.experienced.follow-up-max` 와 같다.

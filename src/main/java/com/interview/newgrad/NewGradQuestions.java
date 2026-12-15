@@ -33,7 +33,7 @@ import lombok.RequiredArgsConstructor;
 /**
  * 지원자 × 면접 종류의 질문 생성 결과를 새 표(`new_grad_pre_interview_report` · `new_grad_question_set` · `new_grad_question`)에서 읽어
  * 화면에 보일 상태로 만든다(`docs/db-v2/20261204/new-grad-generation-db.md` 2.5절). 채용 시즌마다 따로다.
- * - 면접 종류: 에이전트 관리에서 그 유형(신입 · 유형 코드)에 등록된 것 가운데 사용 여부가 Y이거나 켰다가 끈 것.
+ * - 면접 종류: 에이전트 관리에서 그 유형(신입 · 유형 코드)에 등록된 것 가운데 사용 여부가 Y이거나, N이라도 이 면접 종류로 만든 질문이 있는 것(2026-12-15).
  * - 상태: 가장 최근 줄이 만드는 중이면 RUNNING, 다시 시도 기다림이면 RETRY, 실패면 FAILED(앞의 지금 쓰는 줄이 있으면 그 질문을 그대로 보여 준다),
  *   줄이 없으면 NONE(만들기 전), 그 밖에는 지금 쓰는 줄의 결과 OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 섞임).
  * - 다시 만들 것: 지금 쓰는 줄을 만든 뒤에 지원자 정보가 바뀌었다(needsRegeneration). 저녁 자동 생성이 다시 만든다.
@@ -240,12 +240,12 @@ class NewGradQuestions {
             return new ArrayList<String>(blinded);
         }
 
-        /** 신입의 면접 종류 전부(사용 여부가 Y이거나 켰다가 끈 것), 유형 · 순서대로. */
+        /** 신입의 면접 종류 전부(사용 여부가 Y이거나 이미 만든 질문이 있는 것. AgentDto.isShown), 유형 · 순서대로. */
         List<AgentConfigDtos.AgentDto> allKinds() {
             if (allKinds == null) {
                 allKinds = new ArrayList<AgentConfigDtos.AgentDto>();
                 for (AgentConfigDtos.AgentDto a : agentConfigService.list()) {
-                    if (a.getTrack() == Track.NEW_GRAD && (a.isEnabled() || a.isEverUsed())) {
+                    if (a.getTrack() == Track.NEW_GRAD && a.isShown()) {
                         allKinds.add(a);
                     }
                 }

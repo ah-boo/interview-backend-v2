@@ -24,16 +24,6 @@ public final class AgentDtos {
     private AgentDtos() {
     }
 
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class BankItem {
-        /** 질문 은행 ID(`QBK…`). */
-        private String id;
-        private String category;
-        private String text;
-    }
-
     // ---- 4.1 briefings ----
 
     @Data
@@ -47,7 +37,6 @@ public final class AgentDtos {
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String jdText;
         private CandidatePart candidate;
-        private List<BankItem> questionBank = new ArrayList<BankItem>();
         /** 만들 질문 수. 요약만 만들 때는 없다(보내지 않는다). */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private QuestionCount questionCount;

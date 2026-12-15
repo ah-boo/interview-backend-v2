@@ -108,10 +108,10 @@ mybatis:
 | `common` | ApiException, 오류·목록 응답, `Times`(시각), `Chunks`, JSON 변환기, 표 접두사(`TablePrefixConfig` · `TablePrefixNamingStrategy`). **여기에 기능 코드를 넣지 않는다** |
 | `auth` `user` | JWT·보안 설정·TokenStore·AuthProvider / 사용자 |
 | `persona` | 면접 페르소나(목록·관리, 기본 다섯 가지 넣기, 면접에 적용되는 페르소나 고르는 규칙) |
-| `briefing` `questionbank` | 신입 질문 · 사전 리포트의 저녁 자동 생성(`BriefingNightBatch`) / 질문 은행 |
+| `briefing` | 신입 질문 · 사전 리포트의 저녁 자동 생성(`BriefingNightBatch`). 질문 은행(`questionbank`)은 2026-12-15 에 없앴다 |
 | `internal` | Agent 콜백의 인증(`InternalKeyFilter`, X-Internal-Key). 콜백 컨트롤러는 `experienced.ExpInternalRoomController` |
 | `agent` | Agent 클라이언트(`AgentClient`: HTTP, Fake) |
-| `seed` | local 시드(질문 은행. 사용자 표는 2026-12-06 에 없앴다: 사람은 `user.PersonDirectory`, 처음 관리자는 `app.permission.initial-admins`) |
+| `seed` | local 시드(질문 유형 견본. 질문 은행은 2026-12-15 에 없앴다. 사용자 표는 2026-12-06 에 없앴다: 사람은 `user.PersonDirectory`, 처음 관리자는 `app.permission.initial-admins`) |
 | `mail` | 메일을 보내는 곳(`MailSender`, `MailMessage`, `MailProperties`). 발송 기록 · 다시 시도와 무엇을 누구에게 보낼지는 부르는 기능이 정한다(지금은 `experienced.ExpMailWork`: 경력 면접의 리포트, 표 `experienced_mail_delivery`) |
 | `systemstatus` | 시스템 상태(서비스 연결, AI 리포트 작업 대기, 일별 면접 방 수)와 AI 모델 보기(`/admin/models`, Agent `/health` 의 `models` 를 옮긴다). 읽기 전용. `experienced.ExperiencedStatusService` 의 집계와 `AgentClient.health()` 를 읽어 조립한다 |
 | `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |
@@ -149,7 +149,7 @@ mybatis:
 3. 엔티티를 만들거나 바꿨으면 `./gradlew generateOracleSchema` 로 `db/oracle/schema.sql` 을 다시 만든다. 설계의 제약 · 인덱스가 달라졌으면 `./gradlew generateDesignConstraints` 도 돌린다(`DesignConstraintsTest` 가 알려 준다. 두 파일에는 접두사를 적지 않는다. 개발 DB 에 돌릴 판은 `./gradlew generatePrefixedSchema` 가 만든다. 테스트 DB 에는 설계의 CHECK · 외래 키가 걸려 있다: `docs/database.md` 3장).
 4. 권한을 건다: ADMIN 전용은 컨트롤러에 `@PreAuthorize("hasRole('ADMIN')")`, 면접 단위 쓰기는 서비스 첫 줄에 그 기능의 권한 확인(예: `ExpRoomAccess.require(interviewKey, user)`).
 5. 오래 걸리는 Agent 호출은 요청 스레드에서 하지 않는다. 그 기능의 표에 상태를 두고 `common.JobConfig` 의 스레드풀에서 트랜잭션 밖으로 부른다(예: `experienced.ExpReportWork`, `newgrad.NewGradGeneration`). Agent 호출은 트랜잭션 밖, 저장만 `@Transactional`. (신입 · 경력의 사전 리포트 · 질문 만들기는 자기 표에 상태 · 다시 시도를 두므로 `newgrad.NewGradGeneration` · `experienced.ExpGeneration` 이 같은 스레드풀에서 스스로 돌린다.)
-6. 테스트를 쓴다(`ApiTestSupport` 를 상속하면 로그인·호출·대기 도우미가 있다). local 에서 화면이 보이게 하려면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 은행은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더한다.
+6. 테스트를 쓴다(`ApiTestSupport` 를 상속하면 로그인·호출·대기 도우미가 있다). local 에서 화면이 보이게 하려면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 유형은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더한다.
 7. 문서를 고친다(`docs/` 의 해당 파일, 필요하면 이 파일).
 8. `./gradlew build` 가 통과하는지 확인한다.
 

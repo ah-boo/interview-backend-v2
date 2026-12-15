@@ -11,7 +11,7 @@ ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- CHECK 제약 223개
+-- CHECK 제약 218개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_3 CHECK (sort_order >= 1);
@@ -21,8 +21,6 @@ ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_check_3 C
 ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_check_4 CHECK (department_code IS NULL OR grant_source = 'MANUAL');
 ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_check_5 CHECK (grant_source IN ('MANUAL', 'NEW_GRAD_SCHEDULE', 'EXPERIENCED_SCHEDULE'));
 ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_check_6 CHECK (end_at IS NULL OR end_at > start_at);
-ALTER TABLE question_bank ADD CONSTRAINT question_bank_check_1 CHECK (is_deleted IN ('Y', 'N'));
-ALTER TABLE question_bank ADD CONSTRAINT question_bank_check_2 CHECK (REGEXP_LIKE(question_bank_id, '^QBK[0-9]{16}$'));
 ALTER TABLE persona ADD CONSTRAINT persona_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE persona ADD CONSTRAINT persona_check_2 CHECK (REGEXP_LIKE(persona_id, '^PSN[0-9]{16}$'));
 ALTER TABLE persona ADD CONSTRAINT persona_check_3 CHECK (question_length IN ('SHORT', 'MEDIUM', 'LONG'));
@@ -33,8 +31,6 @@ ALTER TABLE agent ADD CONSTRAINT agent_check_3 CHECK (track IN ('NEW_GRAD', 'EXP
 ALTER TABLE agent ADD CONSTRAINT agent_check_4 CHECK (REGEXP_LIKE(interview_kind_code, '^[A-Z0-9_-]{1,30}$'));
 ALTER TABLE agent ADD CONSTRAINT agent_check_6 CHECK (is_ai_enabled IN ('Y', 'N'));
 ALTER TABLE agent ADD CONSTRAINT agent_check_7 CHECK (is_enabled IN ('Y', 'N'));
-ALTER TABLE agent ADD CONSTRAINT agent_check_8 CHECK (has_been_enabled IN ('Y', 'N'));
-ALTER TABLE agent ADD CONSTRAINT agent_check_9 CHECK (is_enabled = 'N' OR has_been_enabled = 'Y');
 ALTER TABLE question_generation_setting ADD CONSTRAINT question_generation_setting_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE question_generation_setting ADD CONSTRAINT question_generation_setting_check_2 CHECK (max_question_count BETWEEN 1 AND 10);
 ALTER TABLE question_generation_setting ADD CONSTRAINT question_generation_setting_check_3 CHECK (expected_follow_up_count BETWEEN 0 AND 4);
@@ -49,7 +45,6 @@ ALTER TABLE question_type ADD CONSTRAINT question_type_check_8 CHECK (priority_r
 ALTER TABLE question_type ADD CONSTRAINT question_type_check_9 CHECK (is_fill_only IN ('Y', 'N'));
 ALTER TABLE follow_up_setting ADD CONSTRAINT follow_up_setting_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE follow_up_setting ADD CONSTRAINT follow_up_setting_check_2 CHECK (recommendation_count BETWEEN 1 AND 3);
-ALTER TABLE follow_up_setting ADD CONSTRAINT follow_up_setting_check_3 CHECK (use_persona_tone IN ('Y', 'N'));
 ALTER TABLE report_setting ADD CONSTRAINT report_setting_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE report_setting ADD CONSTRAINT report_setting_check_2 CHECK (include_good IN ('Y', 'N'));
 ALTER TABLE report_setting ADD CONSTRAINT report_setting_check_3 CHECK (include_weak IN ('Y', 'N'));
@@ -236,8 +231,7 @@ ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_2 C
 ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_3 CHECK (attempt_count >= 0);
 ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_4 CHECK ((delivery_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (delivery_status <> 'RETRY' AND next_attempt_at IS NULL));
 
--- 유니크 인덱스(함수 인덱스 포함) 22개
-CREATE UNIQUE INDEX question_bank_text_unique ON question_bank (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN question_text END);
+-- 유니크 인덱스(함수 인덱스 포함) 21개
 CREATE UNIQUE INDEX persona_persona_name_unique ON persona (CASE WHEN is_deleted = 'N' THEN persona_name END);
 CREATE UNIQUE INDEX agent_code_unique ON agent (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_code END);
 CREATE UNIQUE INDEX agent_name_unique ON agent (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_name END);
@@ -267,9 +261,8 @@ CREATE INDEX exp_follow_up_adoption_employee_number_index ON experienced_follow_
 CREATE INDEX exp_question_asked_mark_employee_number_index ON experienced_question_asked_mark (employee_number);
 CREATE INDEX exp_mail_delivery_employee_number_index ON experienced_mail_delivery (employee_number);
 
--- 외래 키 77개
+-- 외래 키 76개
 ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_permission_code_foreign_key FOREIGN KEY (permission_code) REFERENCES permission(permission_code);
-ALTER TABLE question_bank ADD CONSTRAINT question_bank_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
 ALTER TABLE question_generation_setting ADD CONSTRAINT question_generation_setting_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
 ALTER TABLE question_type ADD CONSTRAINT question_type_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES question_generation_setting(agent_id);
 ALTER TABLE follow_up_setting ADD CONSTRAINT follow_up_setting_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);

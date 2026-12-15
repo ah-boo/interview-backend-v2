@@ -191,8 +191,8 @@ public class ExpRoomQuestions {
                 order++;
                 o.put("source", SOURCE_PREPARED);
                 o.put("category", q.getQuestionTypeName() == null ? "" : q.getQuestionTypeName());
-                String basis = q.getReferencedInformation() == null ? "" : q.getReferencedInformation().trim();
-                o.put("intent", basis.isEmpty() ? "" : "참고한 지원자 정보: " + basis.replace(",", ", ").replaceAll(" +", " "));
+                // 참고한 지원자 정보는 AI 가 주지 않는다(2026-12-15 칸을 지웠다)
+                o.put("intent", "");
                 o.put("text", styled.containsKey(q.getId()) ? styled.get(q.getId()) : q.getQuestionText());
                 o.put("orderNo", order);
                 o.put("fallback", q.isFallback());

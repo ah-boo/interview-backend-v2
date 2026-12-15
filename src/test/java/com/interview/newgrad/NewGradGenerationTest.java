@@ -48,8 +48,6 @@ class NewGradGenerationTest extends ApiTestSupport {
     @Autowired
     private NewGradPreInterviewReportRepository reportRepository;
     @Autowired
-    private NewGradCheckPointRepository checkPointRepository;
-    @Autowired
     private NewGradKindReportRepository kindRepository;
     private Map<String, List<ObjectNode>> rowsBefore;
 
@@ -357,9 +355,12 @@ class NewGradGenerationTest extends ApiTestSupport {
                 assertThat(k.getId()).startsWith("NGK");
                 assertThat(k.getPreInterviewReportId()).isNotNull();
                 assertThat(k.getPromptVersion()).isEqualTo(NewGradGeneration.PROMPT_KIND);
-                List<NewGradCheckPoint> rows = checkPointRepository.findByKindReportIdInAndDeletedFalse(java.util.Collections.singletonList(k.getId()));
+                // 요약과 확인할 점은 리포트 줄의 JSON 칸 둘에 들어 있다(2026-12-15)
+                assertThat(k.getSummaryItems().size()).isGreaterThan(0);
+                assertThat(k.getCheckPoints().size()).isGreaterThan(0);
+                assertThat(k.getCheckPoints().get(0).get("title").asText()).isNotEmpty();
+                List<NewGradCheckPoint> rows = NewGradCheckPoint.of(k);
                 assertThat(rows).isNotEmpty();
-                assertThat(rows.get(0).getId()).startsWith("NGC");
                 assertThat(rows.get(0).getQuestionTypeId()).startsWith("QTP");
             }
         }

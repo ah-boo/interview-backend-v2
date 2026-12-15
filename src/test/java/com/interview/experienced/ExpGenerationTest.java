@@ -47,8 +47,6 @@ class ExpGenerationTest extends ApiTestSupport {
     private ExpGeneration generation;
     @Autowired
     private ExpKindReportRepository kindRepository;
-    @Autowired
-    private ExpCheckPointRepository checkPointRepository;
 
     private List<ExpPreInterviewReport> reports() {
         return reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicant));
@@ -336,9 +334,13 @@ class ExpGenerationTest extends ApiTestSupport {
                 assertThat(k.getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_MANUAL);
                 assertThat(k.getPreInterviewReportId()).isEqualTo(currentReport().getId());
                 assertThat(k.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_KIND);
-                List<ExpCheckPoint> rows = checkPointRepository.findByKindReportIdInAndDeletedFalse(Collections.singletonList(k.getId()));
+                // 요약과 확인할 점은 리포트 줄의 JSON 칸 둘에 들어 있다(2026-12-15)
+                assertThat(k.getSummaryItems().size()).isEqualTo(2);
+                assertThat(k.getSummaryItems().get(0).get("questionTypeId").asText()).startsWith("QTP");
+                assertThat(k.getCheckPoints().size()).isEqualTo(2);
+                assertThat(k.getCheckPoints().get(0).get("title").asText()).isNotEmpty();
+                List<ExpCheckPoint> rows = ExpCheckPoint.of(k);
                 assertThat(rows).hasSize(2);
-                assertThat(rows.get(0).getId()).matches("ECP[0-9]{16}");
                 assertThat(rows.get(0).getQuestionTypeId()).startsWith("QTP");
             }
         }
@@ -384,15 +386,14 @@ class ExpGenerationTest extends ApiTestSupport {
             if (s.isCurrent()) {
                 assertThat(kindIds).contains(s.getKindReportId());
                 assertThat(s.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_QUESTIONS);
+                // 확인할 점은 따로 잇지 않고, 묶음의 리포트에서 질문 유형으로 찾는다(2026-12-15)
+                List<ExpCheckPoint> points = ExpCheckPoint.of(kindRepository.findById(s.getKindReportId()).get());
                 int linked = 0;
                 for (ExpQuestion q : questionRepository.findByQuestionSetIdInAndDeletedFalse(Collections.singletonList(s.getId()))) {
-                    linked += q.getCheckPointId() != null ? 1 : 0;
-                    if (q.getCheckPointId() != null) {
+                    if (q.getParentQuestionId() == null && !q.isFallback() && ExpCheckPoint.find(points, q.getQuestionTypeId()) != null) {
+                        linked++;
                         assertThat(q.getFirstQuestionScore()).isNotNull();
                         assertThat(q.getEvaluationGuide()).contains("\n");
-                    }
-                    if (q.getParentQuestionId() != null) {
-                        assertThat(q.getCheckPointId()).as("꼬리 질문은 확인할 점과 잇지 않는다").isNull();
                     }
                 }
                 assertThat(linked).isEqualTo(2);
@@ -497,13 +498,13 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(styled2.get("questions").get(0).get("text").asText()).isEqualTo(mark + base2.get("questions").get(0).get("text").asText());
         assertThat(styled2.get("questions").get(1).get("text").asText()).as("옮겨 적음").isEqualTo(styled.get("questions").get(1).get("text").asText());
         assertThat(styled2.get("questions").get(1).get("id").asText()).isNotEqualTo(styled.get("questions").get(1).get("id").asText());
-        // AI 가 실제로 만든 묶음(2026-12-15): 새로 만든 줄은 자기 묶음, 옮겨 적은 줄은 바탕 줄의 묶음
+        // 옮겨 적은 줄은 바탕 줄을 가리킨다(AI 가 실제로 만든 묶음은 이것을 따라가 찾는다. 2026-12-15 칸 generated_question_set_id 를 지웠다)
         ExpQuestion made = questionRepository.findById(base2.get("questions").get(0).get("id").asText()).get();
         ExpQuestion copied = questionRepository.findById(base2.get("questions").get(1).get("id").asText()).get();
         ExpQuestion origin = questionRepository.findById(base.get("questions").get(1).get("id").asText()).get();
-        assertThat(made.getGeneratedQuestionSetId()).isEqualTo(made.getQuestionSetId());
+        assertThat(made.getCopiedFromQuestionId()).isNull();
         assertThat(copied.getCopiedFromQuestionId()).isEqualTo(origin.getId());
-        assertThat(copied.getGeneratedQuestionSetId()).isEqualTo(origin.getQuestionSetId()).isNotEqualTo(copied.getQuestionSetId());
+        assertThat(origin.getQuestionSetId()).isNotEqualTo(copied.getQuestionSetId());
 
         // 새로 켠 페르소나: 불러오기 때 그 페르소나 묶음만 만든다. 지우면 칩에서 빠진다
         // 사용 중인 페르소나는 다섯까지다(2026-12-15). 다섯이 켜져 있으면 하나(pid 가 아닌 마지막 것)를 잠시 꺼 자리를 낸다

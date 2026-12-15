@@ -347,9 +347,9 @@ erDiagram
 
 사전 리포트(공통)는 지원자마다, 면접 종류별 리포트(요약 + 확인할 점)와 질문 묶음은 지원자 × 에이전트(면접 종류)마다 있고 다시 만들면 줄이 는다. 화면에는 "지금 쓰는 줄"(`is_current` = Y)이 보인다(2026-12-14 ~ 15 갱신).
 
-- 만드는 순서: 공통 사전 리포트 → 면접 종류별 리포트(`new_grad_interview_kind_report`)와 질문 유형마다 확인할 점(`new_grad_check_point`) → 확인할 점에서 질문(기본 묶음) → 사용 중인 페르소나마다 말투만 바꾼 페르소나 묶음.
+- 만드는 순서: 공통 사전 리포트 → 면접 종류별 리포트(`new_grad_interview_kind_report`. 질문 유형마다 요약 `summary_items` 와 확인할 점 `check_points` 를 JSON 칸 둘에. 2026-12-15) → 확인할 점에서 질문(기본 묶음. 질문은 질문 유형으로 확인할 점을 찾는다) → 사용 중인 페르소나마다 말투만 바꾼 페르소나 묶음.
 - 기본 묶음 · 페르소나 묶음은 `default_question_set_id` 로 가른다(NULL = 기본 묶음). 페르소나 묶음의 줄은 `default_question_id` 로 짝인 기본 줄을 가리킨다. 면접위원이 다시 만든 묶음과 만든 쪽 칸(`creator_kind`)은 2026-12-15 에 없앴다.
-- 질문 줄의 `generated_question_set_id` 는 그 줄을 AI가 실제로 만든 묶음이다(고른 질문만 다시 만들면 옮겨 적은 줄은 바탕 줄의 값).
+- 고른 질문만 다시 만들면 그대로 둔 질문은 새 묶음에 옮겨 적고 `copied_from_question_id` 로 바탕 줄을 가리킨다(2026-12-15 `generated_question_set_id` · `referenced_information` 을 지웠다).
 
 ```mermaid
 erDiagram
@@ -359,12 +359,9 @@ erDiagram
     new_grad_pre_interview_report ||--o{ new_grad_question_set : "pre_interview_report_id"
     new_grad_pre_interview_report ||--o{ new_grad_interview_kind_report : "pre_interview_report_id"
     agent ||--o{ new_grad_interview_kind_report : "agent_id"
-    new_grad_interview_kind_report ||--o{ new_grad_check_point : "kind_report_id"
     new_grad_interview_kind_report |o--o{ new_grad_question_set : "kind_report_id"
     new_grad_question_set |o--o{ new_grad_question_set : "default_question_set_id"
     new_grad_question_set ||--o{ new_grad_question : "question_set_id"
-    new_grad_question_set ||--o{ new_grad_question : "generated_question_set_id"
-    new_grad_check_point |o--o{ new_grad_question : "check_point_id"
     new_grad_question ||--o{ new_grad_question : "parent_question_id"
     new_grad_question |o--o{ new_grad_question : "default_question_id"
     new_grad_pre_interview_report {
@@ -390,6 +387,8 @@ erDiagram
         string applicant_number
         string agent_id FK
         string pre_interview_report_id FK
+        text summary_items
+        text check_points
         string generation_status
         number attempt_count
         datetime last_attempted_at
@@ -401,17 +400,6 @@ erDiagram
         string is_current
         string needs_regeneration
         datetime generated_at
-    }
-    new_grad_check_point {
-        string check_point_id PK
-        string kind_report_id FK
-        string question_type_id FK
-        string question_type_name
-        number sequence_number
-        text summary
-        text sources
-        string title
-        text content
     }
     new_grad_question_set {
         string question_set_id PK
@@ -446,15 +434,12 @@ erDiagram
         number question_type_priority
         number sequence_number
         string question_text
-        string referenced_information
         string is_fallback
-        string check_point_id FK
         string copied_from_question_id FK
         string default_question_id FK
         string evaluation_guide
         string expected_answer_types
         number first_question_score
-        string generated_question_set_id FK
     }
 ```
 
@@ -484,12 +469,9 @@ erDiagram
     experienced_applicant ||..o{ experienced_question_set : "applicant_number"
     experienced_pre_interview_report ||..o{ experienced_question_set : "pre_interview_report_id"
     experienced_pre_interview_report ||--o{ experienced_interview_kind_report : "pre_interview_report_id"
-    experienced_interview_kind_report ||--o{ experienced_check_point : "kind_report_id"
     experienced_interview_kind_report |o--o{ experienced_question_set : "kind_report_id"
     experienced_question_set |o--o{ experienced_question_set : "default_question_set_id"
     experienced_question_set ||--o{ experienced_question : "question_set_id"
-    experienced_question_set ||--o{ experienced_question : "generated_question_set_id"
-    experienced_check_point |o--o{ experienced_question : "check_point_id"
     experienced_question |o--o{ experienced_question : "default_question_id"
     experienced_interview_schedule ||..o| experienced_interview_session : "interview_id"
     experienced_interview_session ||..o{ experienced_interview_utterance : "interview_session_id"
@@ -600,6 +582,8 @@ erDiagram
         string applicant_number
         string agent_id
         string pre_interview_report_id
+        text summary_items
+        text check_points
         string generation_status
         number attempt_count
         datetime last_attempted_at
@@ -610,17 +594,6 @@ erDiagram
         string creation_cause
         string is_current
         datetime generated_at
-    }
-    experienced_check_point {
-        string check_point_id PK
-        string kind_report_id
-        string question_type_id
-        string question_type_name
-        number sequence_number
-        text summary
-        text sources
-        string title
-        text content
     }
     experienced_question_set {
         string question_set_id PK
@@ -654,14 +627,11 @@ erDiagram
         string copied_from_question_id
         number sequence_number
         string question_text
-        string referenced_information
         string is_fallback
-        string check_point_id
         string default_question_id
         string evaluation_guide
         string expected_answer_types
         number first_question_score
-        string generated_question_set_id
     }
     experienced_interview_session {
         string interview_session_id PK
@@ -767,10 +737,9 @@ erDiagram
 | `experienced_interview_schedule_interviewer` | 8 | - |
 | `experienced_pre_interview_report` | 18 | - |
 | `experienced_pre_interview_report_attachment` | 10 | - |
-| `experienced_interview_kind_report` | 19 | - |
-| `experienced_check_point` | 14 | - |
+| `experienced_interview_kind_report` | 21 | - |
 | `experienced_question_set` | 25 | - |
-| `experienced_question` | 22 | - |
+| `experienced_question` | 19 | - |
 | `experienced_interview_session` | 14 | - |
 | `experienced_interview_utterance` | 16 | - |
 | `experienced_follow_up_recommendation` | 16 | - |
@@ -803,10 +772,9 @@ erDiagram
 | `new_grad_applicant_schedule` | 12 | `new_grad_recruitment`, `new_grad_interviewer_group` |
 | `new_grad_interviewer_schedule` | 10 | `new_grad_recruitment`, `new_grad_interviewer_group` |
 | `new_grad_pre_interview_report` | 20 | `new_grad_recruitment`, `new_grad_applicant` |
-| `new_grad_interview_kind_report` | 21 | `new_grad_recruitment`, `agent`, `new_grad_pre_interview_report` |
-| `new_grad_check_point` | 14 | `new_grad_interview_kind_report`, `question_type` |
+| `new_grad_interview_kind_report` | 23 | `new_grad_recruitment`, `agent`, `new_grad_pre_interview_report` |
 | `new_grad_question_set` | 27 | `new_grad_recruitment`, `agent`, `new_grad_applicant`, `persona`, `new_grad_pre_interview_report`, `new_grad_interview_kind_report`, `new_grad_question_set` |
-| `new_grad_question` | 22 | `new_grad_question_set`, `new_grad_question`, `question_type`, `new_grad_check_point` |
+| `new_grad_question` | 19 | `new_grad_question_set`, `new_grad_question`, `question_type` |
 | `permission` | 10 | - |
 | `permission_assignment` | 12 | `permission` |
 | `new_grad_question_asked_mark` | 7 | `new_grad_question` |

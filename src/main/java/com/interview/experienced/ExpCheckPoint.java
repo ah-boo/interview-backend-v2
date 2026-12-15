@@ -1,18 +1,14 @@
 package com.interview.experienced;
 
-import javax.persistence.Column;
-import javax.persistence.Entity;
-import javax.persistence.GeneratedValue;
-import javax.persistence.Id;
-import javax.persistence.Index;
-import javax.persistence.Table;
-import javax.persistence.UniqueConstraint;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
-import org.hibernate.annotations.GenericGenerator;
-import org.hibernate.annotations.Parameter;
-
-import com.interview.agentconfig.AuditedRow;
-import com.interview.common.DatedIdGenerator;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.common.json.Json;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -20,58 +16,109 @@ import lombok.Setter;
 
 /**
  * 면접 종류별 리포트({@link ExpKindReport})의 한 칸: 질문 유형 하나의 요약(지원자 정보에 적힌 사실)과 확인할 점(면접에서 물어 확인할 것).
- * 표 `experienced_check_point`(2026-12-15. 신입 new_grad_check_point 와 같다).
- * 리포트가 다 만들어질 때 한꺼번에 넣는다. 질문은 확인할 점 하나에서 하나를 만들고 이 줄을 가리킨다(`experienced_question.check_point_id`).
- * 질문으로 쓰지 않은 줄도 남는다. 확인할 점을 만들지 못한 칸은 제목 · 설명이 NULL 이다.
+ * 표가 아니다(2026-12-15 사용자 결정: 리포트 줄의 JSON 칸 둘에 넣는다. 그전에는 표 experienced_check_point. 신입 {@code NewGradCheckPoint} 와 같다).
+ * <br>- summary_items: [{ questionTypeId, questionTypeName, summary, sources[] }] — 칸마다 하나, 질문을 고를 차례대로
+ * <br>- check_points: [{ questionTypeId, questionTypeName, title, content }] — 확인할 점을 만든 칸만
+ * <p>질문은 따로 가리키지 않는다: 확인할 점에서 만든 질문(대체 질문이 아닌 첫 질문)은 묶음의 면접 종류별 리포트에서 같은 질문 유형의 칸을 찾는다.
  */
-@Entity
-@Table(name = "experienced_check_point", indexes = {
-        @Index(name = "exp_check_point_question_type_id_index", columnList = "question_type_id") }, uniqueConstraints = {
-                @UniqueConstraint(name = "exp_check_point_order_unique", columnNames = { "kind_report_id", "sequence_number" }),
-                @UniqueConstraint(name = "exp_check_point_type_unique", columnNames = { "kind_report_id", "question_type_id" }) })
 @Getter
 @Setter
 @NoArgsConstructor
-public class ExpCheckPoint extends AuditedRow {
+public class ExpCheckPoint {
 
-    @Id
-    @GeneratedValue(generator = "expCheckPointId")
-    @GenericGenerator(name = "expCheckPointId", strategy = DatedIdGenerator.STRATEGY, parameters = {
-            @Parameter(name = "sequence_name", value = "question_sequence"),
-            @Parameter(name = "increment_size", value = "1"),
-            @Parameter(name = DatedIdGenerator.PREFIX, value = "ECP") })
-    @Column(name = "check_point_id", length = 20)
-    private String id;
-
-    /** 어느 면접 종류별 리포트의 칸인가 → experienced_interview_kind_report. */
-    @Column(name = "kind_report_id", nullable = false, length = 20)
-    private String kindReportId;
-
-    /** 리포트 안의 순서(질문 유형의 순서, 1부터). */
-    @Column(name = "sequence_number", nullable = false, columnDefinition = "number(3)")
+    /** 리포트 안의 순서(질문 유형을 고를 차례, 1부터). summary_items 의 위치. */
     private Integer sequenceNumber;
-
-    /** 어느 질문 유형의 확인할 점인가 → question_type.question_type_id. */
-    @Column(name = "question_type_id", nullable = false, length = 20)
     private String questionTypeId;
-
     /** 만든 때의 질문 유형 이름(화면의 배지). */
-    @Column(name = "question_type_name", nullable = false, length = 100)
     private String questionTypeName;
-
     /** 요약: 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장. */
-    @Column(name = "summary", nullable = false, length = 1000)
     private String summary;
-
-    /** 요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것(예: 근무경력.담당업무). */
-    @Column(name = "sources", length = 500)
-    private String sources;
-
-    /** 확인할 점의 제목(예: 학업 중 휴학). 만들지 못했으면 NULL. */
-    @Column(name = "title", length = 200)
+    /** 요약의 근거가 된 지원자 정보 항목 이름들(예: 대내외활동.활동내용). */
+    private List<String> sources = new ArrayList<String>();
+    /** 확인할 점의 제목(예: 학업 중 휴학). 만들지 못했으면 null. */
     private String title;
-
     /** 확인할 점의 설명: 무엇을 물어 확인할지. 제목과 함께 차거나 함께 빈다. */
-    @Column(name = "content", length = 1000)
     private String content;
+
+    /** 리포트 줄의 칸들(차례대로). 다 만들지 않은 줄이면 빈 목록. */
+    static List<ExpCheckPoint> of(ExpKindReport kind) {
+        return read(kind == null ? null : kind.getSummaryItems(), kind == null ? null : kind.getCheckPoints());
+    }
+
+    static List<ExpCheckPoint> read(JsonNode summaryItems, JsonNode checkPoints) {
+        Map<String, JsonNode> points = new HashMap<String, JsonNode>();
+        if (checkPoints != null) {
+            for (JsonNode c : checkPoints) {
+                points.put(c.path("questionTypeId").asText(""), c);
+            }
+        }
+        List<ExpCheckPoint> out = new ArrayList<ExpCheckPoint>();
+        if (summaryItems == null) {
+            return out;
+        }
+        int order = 0;
+        for (JsonNode s : summaryItems) {
+            ExpCheckPoint row = new ExpCheckPoint();
+            row.sequenceNumber = Integer.valueOf(++order);
+            row.questionTypeId = text(s, "questionTypeId");
+            row.questionTypeName = text(s, "questionTypeName");
+            row.summary = text(s, "summary");
+            for (JsonNode x : s.path("sources")) {
+                String v = x.asText("").trim();
+                if (!v.isEmpty()) {
+                    row.sources.add(v);
+                }
+            }
+            JsonNode c = points.get(row.questionTypeId == null ? "" : row.questionTypeId);
+            if (c != null) {
+                row.title = text(c, "title");
+                row.content = text(c, "content");
+            }
+            out.add(row);
+        }
+        return out;
+    }
+
+    /** 칸들을 리포트 줄의 JSON 칸 둘에 넣는다(차례는 목록의 차례). */
+    static void write(ExpKindReport kind, List<ExpCheckPoint> rows) {
+        ArrayNode summaries = Json.array();
+        ArrayNode points = Json.array();
+        for (ExpCheckPoint row : rows) {
+            ObjectNode s = summaries.addObject();
+            s.put("questionTypeId", row.questionTypeId);
+            s.put("questionTypeName", row.questionTypeName);
+            s.put("summary", row.summary);
+            ArrayNode sources = s.putArray("sources");
+            for (String v : row.sources) {
+                sources.add(v);
+            }
+            if (row.title != null) {
+                ObjectNode c = points.addObject();
+                c.put("questionTypeId", row.questionTypeId);
+                c.put("questionTypeName", row.questionTypeName);
+                c.put("title", row.title);
+                c.put("content", row.content);
+            }
+        }
+        kind.setSummaryItems(summaries);
+        kind.setCheckPoints(points);
+    }
+
+    /** 그 질문 유형의 칸(없으면 null). */
+    static ExpCheckPoint find(List<ExpCheckPoint> rows, String questionTypeId) {
+        if (questionTypeId == null) {
+            return null;
+        }
+        for (ExpCheckPoint row : rows) {
+            if (questionTypeId.equals(row.questionTypeId)) {
+                return row;
+            }
+        }
+        return null;
+    }
+
+    private static String text(JsonNode node, String key) {
+        JsonNode v = node.get(key);
+        return v == null || v.isNull() ? null : v.asText();
+    }
 }

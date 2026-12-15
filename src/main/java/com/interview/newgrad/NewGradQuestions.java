@@ -48,7 +48,6 @@ class NewGradQuestions {
     private final NewGradQuestionSetRepository setRepository;
     private final NewGradQuestionRepository questionRepository;
     private final NewGradKindReportRepository kindRepository;
-    private final NewGradCheckPointRepository checkPointRepository;
     private final NewGradPreInterviewReportRepository reportRepository;
     private final NewGradGeneration generation;
     private final NewGradNames names;
@@ -585,23 +584,13 @@ class NewGradQuestions {
                 : latest.getFailureReason());
         ArrayNode items = o.putArray("items");
         if (current != null) {
-            List<NewGradCheckPoint> rows = new ArrayList<NewGradCheckPoint>(
-                    checkPointRepository.findByKindReportIdInAndDeletedFalse(Collections.singletonList(current.getId())));
-            Collections.sort(rows, new Comparator<NewGradCheckPoint>() {
-                @Override
-                public int compare(NewGradCheckPoint x, NewGradCheckPoint y) {
-                    return Integer.compare(x.getSequenceNumber().intValue(), y.getSequenceNumber().intValue());
-                }
-            });
-            for (NewGradCheckPoint row : rows) {
+            for (NewGradCheckPoint row : NewGradCheckPoint.of(current)) {
                 ObjectNode x = items.addObject();
                 x.put("questionTypeName", row.getQuestionTypeName());
                 x.put("summary", row.getSummary());
                 ArrayNode sources = x.putArray("sources");
-                for (String source : row.getSources() == null ? new String[0] : row.getSources().split(",")) {
-                    if (!source.trim().isEmpty()) {
-                        sources.add(source.trim());
-                    }
+                for (String source : row.getSources()) {
+                    sources.add(source);
                 }
                 x.set("checkPoint", checkPoint(row));
             }
@@ -742,18 +731,11 @@ class NewGradQuestions {
         for (NewGradQuestion q : all) {
             partly = partly || q.getCopiedFromQuestionId() != null;
         }
-        // 질문마다의 바탕 확인할 점(2026-12-14)
-        Set<String> checkIds = new LinkedHashSet<String>();
-        for (NewGradQuestion q : all) {
-            if (q.getParentQuestionId() == null && q.getCheckPointId() != null) {
-                checkIds.add(q.getCheckPointId());
-            }
-        }
-        Map<String, NewGradCheckPoint> checks = new HashMap<String, NewGradCheckPoint>();
-        for (List<String> chunk : Chunks.of(new ArrayList<String>(checkIds))) {
-            for (NewGradCheckPoint c : checkPointRepository.findByIdInAndDeletedFalse(chunk)) {
-                checks.put(c.getId(), c);
-            }
+        // 질문마다의 바탕 확인할 점(2026-12-14): 묶음의 면접 종류별 리포트에서 질문 유형이 같은 칸(2026-12-15. 대체 질문은 없다)
+        List<NewGradCheckPoint> checks = new ArrayList<NewGradCheckPoint>();
+        NewGradQuestionSet owner = setRepository.findById(questionSetId).orElse(null);
+        if (owner != null && owner.getKindReportId() != null) {
+            checks = NewGradCheckPoint.of(kindRepository.findById(owner.getKindReportId()).orElse(null));
         }
         ArrayNode out = Json.array();
         int order = 0;
@@ -777,16 +759,10 @@ class NewGradQuestions {
             }
             item.put("typeName", q.getQuestionTypeName() == null ? "" : q.getQuestionTypeName());
             item.put("priority", q.getQuestionTypePriority() == null ? order : q.getQuestionTypePriority().intValue());
-            ArrayNode basis = item.putArray("basis");
-            if (q.getReferencedInformation() != null) {
-                for (String b : q.getReferencedInformation().split(",")) {
-                    if (!b.trim().isEmpty()) {
-                        basis.add(b.trim());
-                    }
-                }
-            }
+            // 참고한 지원자 정보: AI 가 주지 않아 늘 빈 목록이다(2026-12-15 칸을 지웠다. 근거는 확인할 점의 sources)
+            item.putArray("basis");
             item.put("fallback", q.isFallback());
-            item.set("checkPoint", checkPoint(q.getCheckPointId() == null ? null : checks.get(q.getCheckPointId())));
+            item.set("checkPoint", checkPoint(q.isFallback() ? null : NewGradCheckPoint.find(checks, q.getQuestionTypeId())));
             // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(2026-12-15. 없으면 null · [])
             if (q.getFirstQuestionScore() == null) {
                 item.putNull("firstScore");

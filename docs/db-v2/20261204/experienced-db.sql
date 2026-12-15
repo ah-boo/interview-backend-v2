@@ -1,4 +1,4 @@
--- 새 구상(docs/20261204/experienced-db.md)의 경력 표 28개(2026-12-15 둘 더함). Oracle 19c. 불러오기 기록을 먼저 만든다(기본사항 · 결과가 가리킨다).
+-- 새 구상(docs/20261204/experienced-db.md)의 경력 표 27개(2026-12-15 둘 더하고 하나 지움). Oracle 19c. 불러오기 기록을 먼저 만든다(기본사항 · 결과가 가리킨다).
 -- tools/db/build-experienced-20261204.js 가 만든다. 손으로 고치지 않는다.
 -- 시퀀스는 sequences.sql 이, 에이전트 표는 agent-db.sql 이 먼저 만든다(면접 일정이 agent 를 가리킨다).
 -- 2026-12-15 손으로 더함(사용자 결정: 경력도 신입과 같은 구조. 만드는 순서: 공통 사전 리포트 → 면접 종류별 요약 + 확인할 점 → 질문):
@@ -10,6 +10,10 @@
 --   12/14 설계 맞추기(P036): 기본사항 import_id · 그 외래 키 · 인덱스 지움, 꼬리 질문 추천에 ai_model_name · prompt_version, AI 리포트에 prompt_version.
 --   질문의 generated_question_set_id(P037): AI가 실제로 만든 묶음. 외래 키 · 인덱스 · check_9.
 -- 2026-12-15 손으로 더함: experienced_applicant 에 병역 칸 둘(military_service_status · military_period). 블라인드에서 빼 저장만 한다(사용자 결정).
+-- 2026-12-15 손으로 바꿈(사용자 결정. 신입과 같다): 표 experienced_check_point 와 질문의 check_point_id(· check_6 · 외래 키 · 인덱스)를 지우고,
+--   요약과 확인할 점을 면접 종류별 리포트의 JSON 칸 둘(summary_items · check_points)에 넣는다. 질문은 질문 유형으로 찾는다.
+-- 2026-12-15 손으로 바꿈(사용자 결정. 신입과 같다): 질문의 generated_question_set_id(· check_9 · 외래 키 · 인덱스)와 referenced_information 을 지웠다.
+-- 2026-12-15 손으로 더함(신입과 같다): 질문의 check_10(꼬리 질문은 준비된 질문 칸 7개가 비어 있다).
 
 -- 경력 불러오기 기록
 CREATE TABLE experienced_applicant_import (
@@ -560,6 +564,8 @@ CREATE TABLE experienced_interview_kind_report (
   last_attempted_at        TIMESTAMP NOT NULL,
   next_attempt_at          TIMESTAMP,
   failure_reason           VARCHAR2(1000 CHAR),
+  summary_items            CLOB,
+  check_points             CLOB,
   ai_model_name            VARCHAR2(100 CHAR),
   prompt_version           VARCHAR2(30 CHAR),
   creation_cause           VARCHAR2(30 CHAR) NOT NULL,
@@ -590,6 +596,8 @@ COMMENT ON COLUMN experienced_interview_kind_report.attempt_count IS '이 한 �
 COMMENT ON COLUMN experienced_interview_kind_report.last_attempted_at IS '마지막으로 시도를 시작한 때';
 COMMENT ON COLUMN experienced_interview_kind_report.next_attempt_at IS '다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';
 COMMENT ON COLUMN experienced_interview_kind_report.failure_reason IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류';
+COMMENT ON COLUMN experienced_interview_kind_report.summary_items IS '요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약). JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 experienced_check_point)';
+COMMENT ON COLUMN experienced_interview_kind_report.check_points IS '면접 중 핵심 검증사항. JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15)';
 COMMENT ON COLUMN experienced_interview_kind_report.ai_model_name IS '만들 때 쓴 AI 모델 이름. 시작하기 전에 실패했으면 NULL';
 COMMENT ON COLUMN experienced_interview_kind_report.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL';
 COMMENT ON COLUMN experienced_interview_kind_report.creation_cause IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름)';
@@ -608,50 +616,6 @@ CREATE INDEX exp_interview_kind_report_applicant_number_index ON experienced_int
 CREATE INDEX exp_interview_kind_report_agent_id_index ON experienced_interview_kind_report (agent_id);
 CREATE INDEX exp_interview_kind_report_pre_interview_report_id_index ON experienced_interview_kind_report (pre_interview_report_id);
 CREATE INDEX exp_interview_kind_report_generation_status_next_attempt_at_index ON experienced_interview_kind_report (generation_status, next_attempt_at);
-
--- 경력 면접 종류별 리포트의 칸: 질문 유형마다 요약 + 확인할 점(2026-12-15)
-CREATE TABLE experienced_check_point (
-  check_point_id     VARCHAR2(20 CHAR) NOT NULL,
-  kind_report_id     VARCHAR2(20 CHAR) NOT NULL,
-  sequence_number    NUMBER(3) NOT NULL,
-  question_type_id   VARCHAR2(20 CHAR) NOT NULL,
-  question_type_name VARCHAR2(100 CHAR) NOT NULL,
-  summary            VARCHAR2(1000 CHAR) NOT NULL,
-  sources            VARCHAR2(500 CHAR),
-  title              VARCHAR2(200 CHAR),
-  content            VARCHAR2(1000 CHAR),
-  is_deleted         VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  created_by         VARCHAR2(30 CHAR) NOT NULL,
-  created_at         TIMESTAMP NOT NULL,
-  updated_by         VARCHAR2(30 CHAR) NOT NULL,
-  updated_at         TIMESTAMP NOT NULL,
-  CONSTRAINT exp_check_point_primary_key PRIMARY KEY (check_point_id),
-  CONSTRAINT exp_check_point_check_1 CHECK (is_deleted IN ('Y', 'N')),
-  CONSTRAINT exp_check_point_check_2 CHECK (REGEXP_LIKE(check_point_id, '^ECP[0-9]{16}$')),
-  CONSTRAINT exp_check_point_check_3 CHECK (sequence_number >= 1),
-  CONSTRAINT exp_check_point_check_4 CHECK ((title IS NULL AND content IS NULL) OR (title IS NOT NULL AND content IS NOT NULL)),
-  CONSTRAINT exp_check_point_order_unique UNIQUE (kind_report_id, sequence_number),
-  CONSTRAINT exp_check_point_type_unique UNIQUE (kind_report_id, question_type_id)
-);
-COMMENT ON TABLE experienced_check_point IS '경력 면접 종류별 요약과 확인할 점(질문 유형마다 한 줄)';
-COMMENT ON COLUMN experienced_check_point.check_point_id IS '확인할 점 ID. ECP + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 ECP2026121500000001. 시퀀스 question_sequence';
-COMMENT ON COLUMN experienced_check_point.kind_report_id IS '어느 면접 종류별 리포트의 칸인가 → experienced_interview_kind_report.kind_report_id';
-COMMENT ON COLUMN experienced_check_point.sequence_number IS '리포트 안의 순서(질문 유형의 순서, 1부터)';
-COMMENT ON COLUMN experienced_check_point.question_type_id IS '어느 질문 유형의 칸인가 → question_type.question_type_id. 리포트마다 질문 유형 하나에 하나';
-COMMENT ON COLUMN experienced_check_point.question_type_name IS '만든 때의 질문 유형 이름(화면의 배지)';
-COMMENT ON COLUMN experienced_check_point.summary IS '요약. 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장';
-COMMENT ON COLUMN experienced_check_point.sources IS '근거 항목. 요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것. 예 근무경력.담당업무';
-COMMENT ON COLUMN experienced_check_point.title IS '확인할 점의 제목. 만들지 못했으면 NULL. 예 이직 사유';
-COMMENT ON COLUMN experienced_check_point.content IS '확인할 점의 설명: 무엇을 물어 확인할지. 제목과 함께 차거나 함께 빈다';
-COMMENT ON COLUMN experienced_check_point.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
-COMMENT ON COLUMN experienced_check_point.created_by IS '등록아이디. 만들기를 누른 사람의 사번. 작업이 만들었으면 SYSTEM';
-COMMENT ON COLUMN experienced_check_point.created_at IS '등록일. 만들기 시작한 때';
-COMMENT ON COLUMN experienced_check_point.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
-COMMENT ON COLUMN experienced_check_point.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
--- ID: 'ECP' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(question_sequence.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
-ALTER TABLE experienced_check_point ADD CONSTRAINT exp_check_point_kind_report_id_foreign_key FOREIGN KEY (kind_report_id) REFERENCES experienced_interview_kind_report(kind_report_id);
-ALTER TABLE experienced_check_point ADD CONSTRAINT exp_check_point_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
-CREATE INDEX exp_check_point_question_type_id_index ON experienced_check_point (question_type_id);
 
 -- 경력 질문 묶음
 CREATE TABLE experienced_question_set (
@@ -746,12 +710,9 @@ CREATE TABLE experienced_question (
   question_type_name      VARCHAR2(100 CHAR),
   question_type_priority  NUMBER(10),
   copied_from_question_id VARCHAR2(20 CHAR),
-  generated_question_set_id VARCHAR2(20 CHAR) NOT NULL,
   default_question_id     VARCHAR2(20 CHAR),
-  check_point_id          VARCHAR2(20 CHAR),
   sequence_number         NUMBER(3) NOT NULL,
   question_text           VARCHAR2(1000 CHAR) NOT NULL,
-  referenced_information  VARCHAR2(500 CHAR),
   first_question_score    NUMBER(3),
   expected_answer_types   VARCHAR2(400 CHAR),
   evaluation_guide        VARCHAR2(400 CHAR),
@@ -767,25 +728,21 @@ CREATE TABLE experienced_question (
   CONSTRAINT exp_question_check_3 CHECK (is_fallback IN ('Y', 'N')),
   CONSTRAINT exp_question_check_4 CHECK (sequence_number >= 1),
   CONSTRAINT exp_question_check_5 CHECK (parent_question_id IS NULL OR parent_question_id <> question_id),
-  CONSTRAINT exp_question_check_6 CHECK (check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N')),
   CONSTRAINT exp_question_check_7 CHECK (first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100)),
   CONSTRAINT exp_question_check_8 CHECK (default_question_id IS NULL OR default_question_id <> question_id),
-  CONSTRAINT exp_question_check_9 CHECK ((copied_from_question_id IS NULL AND generated_question_set_id = question_set_id) OR (copied_from_question_id IS NOT NULL AND generated_question_set_id <> question_set_id))
+  CONSTRAINT exp_question_check_10 CHECK (parent_question_id IS NULL OR (question_type_id IS NULL AND question_type_name IS NULL AND question_type_priority IS NULL AND is_fallback = 'N' AND first_question_score IS NULL AND expected_answer_types IS NULL AND evaluation_guide IS NULL)),
 );
 COMMENT ON TABLE experienced_question IS '경력 면접 질문';
 COMMENT ON COLUMN experienced_question.question_id IS '질문 ID. EQI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQI2026120500000001. 시퀀스 question_sequence';
 COMMENT ON COLUMN experienced_question.question_set_id IS '어느 묶음의 질문인가 → experienced_question_set.question_set_id';
-COMMENT ON COLUMN experienced_question.parent_question_id IS '예상 꼬리 질문이면 위 질문 → experienced_question.question_id. 준비된 질문은 NULL';
+COMMENT ON COLUMN experienced_question.parent_question_id IS '예상 꼬리 질문이면 위 질문 → experienced_question.question_id. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 비어 있다(check_10. 2026-12-15)';
 COMMENT ON COLUMN experienced_question.question_type_id IS '어느 질문 유형으로 만들었나 → question_type.question_type_id. 예상 꼬리 질문 · 질문 유형 없이 만든 질문은 NULL';
 COMMENT ON COLUMN experienced_question.question_type_name IS '만든 때의 질문 유형 이름';
 COMMENT ON COLUMN experienced_question.question_type_priority IS '만든 때의 질문 유형 우선순위';
 COMMENT ON COLUMN experienced_question.copied_from_question_id IS '고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 → experienced_question.question_id';
-COMMENT ON COLUMN experienced_question.generated_question_set_id IS '이 줄을 AI가 실제로 만든 묶음 → experienced_question_set.question_set_id(2026-12-15). 옮겨 적지 않은 줄은 자기 묶음, 옮겨 적은 줄은 바탕 줄의 값. 페르소나 묶음의 줄은 그 페르소나 묶음';
 COMMENT ON COLUMN experienced_question.default_question_id IS '페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → experienced_question.question_id(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL';
-COMMENT ON COLUMN experienced_question.check_point_id IS '바탕 확인할 점 → experienced_check_point.check_point_id. 확인할 점에서 만든 준비된 질문만 채운다(꼬리 질문 · 대체 질문은 NULL. 2026-12-15). 옮겨 적은 줄은 바탕 줄의 값';
 COMMENT ON COLUMN experienced_question.sequence_number IS '순서. 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터';
 COMMENT ON COLUMN experienced_question.question_text IS '질문 글';
-COMMENT ON COLUMN experienced_question.referenced_information IS '참고한 지원자 정보(예: 근무경력, 첨부파일 이력서)';
 COMMENT ON COLUMN experienced_question.first_question_score IS '첫 질문 지수 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다)';
 COMMENT ON COLUMN experienced_question.expected_answer_types IS '예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15)';
 COMMENT ON COLUMN experienced_question.evaluation_guide IS '평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15)';
@@ -799,16 +756,12 @@ COMMENT ON COLUMN experienced_question.updated_at IS '수정일. 마지막으로
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_question_set_id_foreign_key FOREIGN KEY (question_set_id) REFERENCES experienced_question_set(question_set_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_parent_question_id_foreign_key FOREIGN KEY (parent_question_id) REFERENCES experienced_question(question_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_copied_from_question_id_foreign_key FOREIGN KEY (copied_from_question_id) REFERENCES experienced_question(question_id);
-ALTER TABLE experienced_question ADD CONSTRAINT exp_question_generated_question_set_id_foreign_key FOREIGN KEY (generated_question_set_id) REFERENCES experienced_question_set(question_set_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
-ALTER TABLE experienced_question ADD CONSTRAINT exp_question_check_point_id_foreign_key FOREIGN KEY (check_point_id) REFERENCES experienced_check_point(check_point_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_default_question_id_foreign_key FOREIGN KEY (default_question_id) REFERENCES experienced_question(question_id);
 CREATE UNIQUE INDEX exp_question_order_unique ON experienced_question (question_set_id, NVL(parent_question_id, '-'), sequence_number);
 CREATE INDEX exp_question_parent_question_id_index ON experienced_question (parent_question_id);
 CREATE INDEX exp_question_copied_from_question_id_index ON experienced_question (copied_from_question_id);
-CREATE INDEX exp_question_generated_question_set_id_index ON experienced_question (generated_question_set_id);
 CREATE INDEX exp_question_question_type_id_index ON experienced_question (question_type_id);
-CREATE INDEX exp_question_check_point_id_index ON experienced_question (check_point_id);
 CREATE INDEX exp_question_default_question_id_index ON experienced_question (default_question_id);
 
 -- 경력 면접 방
@@ -1004,7 +957,7 @@ COMMENT ON COLUMN experienced_question_asked_mark.question_id IS '물은 준비�
 COMMENT ON COLUMN experienced_question_asked_mark.recommendation_id IS '물은 꼬리 질문(답변에서 만든 것) → experienced_follow_up_recommendation.recommendation_id';
 COMMENT ON COLUMN experienced_question_asked_mark.asked_at_sequence_number IS '표시한 때의 받아 적은 말 순번';
 COMMENT ON COLUMN experienced_question_asked_mark.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
-COMMENT ON COLUMN experienced_question_asked_mark.created_by IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
+COMMENT ON COLUMN experienced_question_asked_mark.created_by IS '등록아이디. 표시한 면접위원의 사번';
 COMMENT ON COLUMN experienced_question_asked_mark.created_at IS '등록일. 넣은 때';
 COMMENT ON COLUMN experienced_question_asked_mark.updated_by IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN experienced_question_asked_mark.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';

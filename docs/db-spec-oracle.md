@@ -21,13 +21,13 @@
 
 | 항목 | 수 |
 |---|---|
-| 표 | 55 |
-| 칸 | 857 |
-| 기본 키 | 55 |
-| 외래 키 | 76 |
-| 유니크 제약 | 8 |
-| CHECK 제약 | 216 |
-| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 109 |
+| 표 | 53 |
+| 칸 | 827 |
+| 기본 키 | 53 |
+| 외래 키 | 68 |
+| 유니크 제약 | 4 |
+| CHECK 제약 | 206 |
+| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 103 |
 | 시퀀스 | 4 |
 
 ## 2. 공통 규칙
@@ -215,23 +215,16 @@ erDiagram
 
 ### 3.4 신입 리포트 · 질문
 
-표 6개: `new_grad_check_point`, `new_grad_interview_kind_report`, `new_grad_pre_interview_report`, `new_grad_question`, `new_grad_question_asked_mark`, `new_grad_question_set`
+표 5개: `new_grad_interview_kind_report`, `new_grad_pre_interview_report`, `new_grad_question`, `new_grad_question_asked_mark`, `new_grad_question_set`
 
 ```mermaid
 erDiagram
-    new_grad_check_point {
-        VARCHAR2 check_point_id PK
-        VARCHAR2 kind_report_id FK, UK
-        VARCHAR2 question_type_id FK, UK
-        NUMBER sequence_number UK
-        _ etc "그 밖의 칸 10개"
-    }
     new_grad_interview_kind_report {
         VARCHAR2 kind_report_id PK
         VARCHAR2 agent_id FK
         VARCHAR2 pre_interview_report_id FK
         VARCHAR2 recruitment_id FK
-        _ etc "그 밖의 칸 17개"
+        _ etc "그 밖의 칸 19개"
     }
     new_grad_pre_interview_report {
         VARCHAR2 pre_interview_report_id PK
@@ -240,14 +233,12 @@ erDiagram
     }
     new_grad_question {
         VARCHAR2 question_id PK
-        VARCHAR2 check_point_id FK
         VARCHAR2 copied_from_question_id FK
         VARCHAR2 default_question_id FK
-        VARCHAR2 generated_question_set_id FK
         VARCHAR2 parent_question_id FK
         VARCHAR2 question_set_id FK
         VARCHAR2 question_type_id FK
-        _ etc "그 밖의 칸 14개"
+        _ etc "그 밖의 칸 13개"
     }
     new_grad_question_asked_mark {
         VARCHAR2 employee_number PK
@@ -265,20 +256,18 @@ erDiagram
         VARCHAR2 recruitment_id FK
         _ etc "그 밖의 칸 19개"
     }
-    question_type {
-        VARCHAR2 question_type_id PK
-    }
     new_grad_recruitment {
         VARCHAR2 recruitment_id PK
     }
     agent {
         VARCHAR2 agent_id PK
     }
+    question_type {
+        VARCHAR2 question_type_id PK
+    }
     persona {
         VARCHAR2 persona_id PK
     }
-    new_grad_interview_kind_report ||--o{ new_grad_check_point : "kind_report_id"
-    question_type ||--o{ new_grad_check_point : "question_type_id"
     new_grad_recruitment ||--o{ new_grad_interview_kind_report : "recruitment_id"
     agent ||--o{ new_grad_interview_kind_report : "agent_id"
     new_grad_pre_interview_report |o--o{ new_grad_interview_kind_report : "pre_interview_report_id"
@@ -286,10 +275,8 @@ erDiagram
     new_grad_question_set ||--o{ new_grad_question : "question_set_id"
     new_grad_question |o--o{ new_grad_question : "parent_question_id"
     new_grad_question |o--o{ new_grad_question : "copied_from_question_id"
-    new_grad_question_set ||--o{ new_grad_question : "generated_question_set_id"
     new_grad_question |o--o{ new_grad_question : "default_question_id"
     question_type |o--o{ new_grad_question : "question_type_id"
-    new_grad_check_point |o--o{ new_grad_question : "check_point_id"
     new_grad_question ||--o{ new_grad_question_asked_mark : "question_id"
     new_grad_recruitment ||--o{ new_grad_question_set : "recruitment_id"
     new_grad_pre_interview_report |o--o{ new_grad_question_set : "pre_interview_report_id"
@@ -358,22 +345,15 @@ erDiagram
 
 ### 3.6 경력 리포트 · 질문
 
-표 6개: `experienced_check_point`, `experienced_interview_kind_report`, `experienced_pre_interview_report`, `experienced_pre_interview_report_attachment`, `experienced_question`, `experienced_question_set`
+표 5개: `experienced_interview_kind_report`, `experienced_pre_interview_report`, `experienced_pre_interview_report_attachment`, `experienced_question`, `experienced_question_set`
 
 ```mermaid
 erDiagram
-    experienced_check_point {
-        VARCHAR2 check_point_id PK
-        VARCHAR2 kind_report_id FK, UK
-        VARCHAR2 question_type_id FK, UK
-        NUMBER sequence_number UK
-        _ etc "그 밖의 칸 10개"
-    }
     experienced_interview_kind_report {
         VARCHAR2 kind_report_id PK
         VARCHAR2 agent_id FK
         VARCHAR2 pre_interview_report_id FK
-        _ etc "그 밖의 칸 16개"
+        _ etc "그 밖의 칸 18개"
     }
     experienced_pre_interview_report {
         VARCHAR2 pre_interview_report_id PK
@@ -386,14 +366,12 @@ erDiagram
     }
     experienced_question {
         VARCHAR2 question_id PK
-        VARCHAR2 check_point_id FK
         VARCHAR2 copied_from_question_id FK
         VARCHAR2 default_question_id FK
-        VARCHAR2 generated_question_set_id FK
         VARCHAR2 parent_question_id FK
         VARCHAR2 question_set_id FK
         VARCHAR2 question_type_id FK
-        _ etc "그 밖의 칸 14개"
+        _ etc "그 밖의 칸 13개"
     }
     experienced_question_set {
         VARCHAR2 question_set_id PK
@@ -405,20 +383,18 @@ erDiagram
         VARCHAR2 pre_interview_report_id FK
         _ etc "그 밖의 칸 18개"
     }
-    question_type {
-        VARCHAR2 question_type_id PK
-    }
     agent {
         VARCHAR2 agent_id PK
     }
     experienced_applicant_attachment {
         VARCHAR2 attachment_id PK
     }
+    question_type {
+        VARCHAR2 question_type_id PK
+    }
     persona {
         VARCHAR2 persona_id PK
     }
-    experienced_interview_kind_report ||--o{ experienced_check_point : "kind_report_id"
-    question_type ||--o{ experienced_check_point : "question_type_id"
     agent ||--o{ experienced_interview_kind_report : "agent_id"
     experienced_pre_interview_report |o--o{ experienced_interview_kind_report : "pre_interview_report_id"
     experienced_pre_interview_report ||--o{ experienced_pre_interview_report_attachment : "pre_interview_report_id"
@@ -426,9 +402,7 @@ erDiagram
     experienced_question_set ||--o{ experienced_question : "question_set_id"
     experienced_question |o--o{ experienced_question : "parent_question_id"
     experienced_question |o--o{ experienced_question : "copied_from_question_id"
-    experienced_question_set ||--o{ experienced_question : "generated_question_set_id"
     question_type |o--o{ experienced_question : "question_type_id"
-    experienced_check_point |o--o{ experienced_question : "check_point_id"
     experienced_question |o--o{ experienced_question : "default_question_id"
     agent ||--o{ experienced_question_set : "agent_id"
     persona |o--o{ experienced_question_set : "persona_id"
@@ -550,11 +524,10 @@ erDiagram
 | 경력 지원자 · 가져오기 | [`experienced_applicant_motivation`](#experienced_applicant_motivation) | 경력 지원동기 | 9 | applicant_number, sequence_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_research_career`](#experienced_applicant_research_career) | 경력 연구경력 | 12 | applicant_number, sequence_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_work_career`](#experienced_applicant_work_career) | 경력 근무경력 | 16 | applicant_number, sequence_number | 0 | 0 |
-| 경력 리포트 · 질문 | [`experienced_check_point`](#experienced_check_point) | 경력 면접 종류별 요약과 확인할 점(질문 유형마다 한 줄) | 14 | check_point_id | 2 | 1 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_follow_up_adoption`](#experienced_follow_up_adoption) | 경력 꼬리 질문 채택 | 8 | employee_number, recommendation_id | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_follow_up_recommendation`](#experienced_follow_up_recommendation) | 경력 실시간 꼬리 질문 추천 | 16 | recommendation_id | 4 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_evaluation`](#experienced_interview_evaluation) | 경력 면접 평가 | 11 | employee_number, interview_id, report_item_id | 2 | 0 |
-| 경력 리포트 · 질문 | [`experienced_interview_kind_report`](#experienced_interview_kind_report) | 경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 19 | kind_report_id | 2 | 2 |
+| 경력 리포트 · 질문 | [`experienced_interview_kind_report`](#experienced_interview_kind_report) | 경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 21 | kind_report_id | 2 | 1 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_report`](#experienced_interview_report) | 경력 AI 리포트 | 17 | interview_id | 1 | 1 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule`](#experienced_interview_schedule) | 경력 면접 일정 | 14 | interview_id | 1 | 5 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule_interviewer`](#experienced_interview_schedule_interviewer) | 경력 면접 일정 × 면접위원 | 8 | employee_number, interview_id | 1 | 0 |
@@ -564,9 +537,9 @@ erDiagram
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_mail_delivery`](#experienced_mail_delivery) | 경력 메일 발송 | 14 | employee_number, interview_id | 1 | 0 |
 | 경력 리포트 · 질문 | [`experienced_pre_interview_report`](#experienced_pre_interview_report) | 경력 사전 리포트 | 18 | pre_interview_report_id | 0 | 3 |
 | 경력 리포트 · 질문 | [`experienced_pre_interview_report_attachment`](#experienced_pre_interview_report_attachment) | 경력 사전 리포트 × 첨부파일 | 10 | attachment_id, pre_interview_report_id | 2 | 0 |
-| 경력 리포트 · 질문 | [`experienced_question`](#experienced_question) | 경력 면접 질문 | 22 | question_id | 7 | 7 |
+| 경력 리포트 · 질문 | [`experienced_question`](#experienced_question) | 경력 면접 질문 | 19 | question_id | 5 | 7 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_question_asked_mark`](#experienced_question_asked_mark) | 경력 물었음 표시 | 10 | asked_mark_id | 2 | 0 |
-| 경력 리포트 · 질문 | [`experienced_question_set`](#experienced_question_set) | 경력 질문 묶음 | 25 | question_set_id | 6 | 4 |
+| 경력 리포트 · 질문 | [`experienced_question_set`](#experienced_question_set) | 경력 질문 묶음 | 25 | question_set_id | 6 | 3 |
 | 에이전트 · 질문 설정 · 페르소나 | [`follow_up_setting`](#follow_up_setting) | 꼬리 질문 추천 | 9 | agent_id | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant`](#new_grad_applicant) | 신입 지원자 | 15 | applicant_number, recruitment_id | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_activity`](#new_grad_applicant_activity) | 대내외활동 | 15 | applicant_number, recruitment_id, sequence_number | 1 | 0 |
@@ -578,20 +551,19 @@ erDiagram
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_education`](#new_grad_applicant_education) | 학력사항 | 27 | applicant_number, recruitment_id, sequence_number | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_essay`](#new_grad_applicant_essay) | 에세이 | 16 | applicant_number, recruitment_id | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_schedule`](#new_grad_applicant_schedule) | 지원자 일정 | 12 | applicant_number, interview_kind_code, recruitment_id | 1 | 0 |
-| 신입 리포트 · 질문 | [`new_grad_check_point`](#new_grad_check_point) | 면접 종류별 요약과 확인할 점(질문 유형마다 한 줄) | 14 | check_point_id | 2 | 1 |
-| 신입 리포트 · 질문 | [`new_grad_interview_kind_report`](#new_grad_interview_kind_report) | 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 21 | kind_report_id | 3 | 2 |
+| 신입 리포트 · 질문 | [`new_grad_interview_kind_report`](#new_grad_interview_kind_report) | 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 23 | kind_report_id | 3 | 1 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_interviewer_group`](#new_grad_interviewer_group) | 평가위원조 | 9 | group_code, interview_kind_code, recruitment_id | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_interviewer_schedule`](#new_grad_interviewer_schedule) | 면접위원 일정 | 10 | employee_number, group_code, interview_kind_code, recruitment_id | 1 | 0 |
 | 신입 리포트 · 질문 | [`new_grad_pre_interview_report`](#new_grad_pre_interview_report) | 사전 리포트 | 20 | pre_interview_report_id | 1 | 2 |
-| 신입 리포트 · 질문 | [`new_grad_question`](#new_grad_question) | 면접 질문 | 22 | question_id | 7 | 4 |
+| 신입 리포트 · 질문 | [`new_grad_question`](#new_grad_question) | 면접 질문 | 19 | question_id | 5 | 4 |
 | 신입 리포트 · 질문 | [`new_grad_question_asked_mark`](#new_grad_question_asked_mark) | 물었음 표시 | 7 | employee_number, question_id | 1 | 0 |
-| 신입 리포트 · 질문 | [`new_grad_question_set`](#new_grad_question_set) | 질문 묶음 | 27 | question_set_id | 7 | 4 |
+| 신입 리포트 · 질문 | [`new_grad_question_set`](#new_grad_question_set) | 질문 묶음 | 27 | question_set_id | 7 | 3 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_recruitment`](#new_grad_recruitment) | 채용 시즌 | 14 | recruitment_id | 0 | 15 |
 | 공통 · 시스템 | [`permission`](#permission) | 권한 | 10 | permission_code | 0 | 1 |
 | 공통 · 시스템 | [`permission_assignment`](#permission_assignment) | 권한 연결 | 12 | permission_assignment_id | 1 | 0 |
 | 에이전트 · 질문 설정 · 페르소나 | [`persona`](#persona) | 페르소나 | 14 | persona_id | 0 | 2 |
 | 에이전트 · 질문 설정 · 페르소나 | [`question_generation_setting`](#question_generation_setting) | 질문 준비 | 9 | agent_id | 1 | 1 |
-| 에이전트 · 질문 설정 · 페르소나 | [`question_type`](#question_type) | 질문 유형 | 22 | question_type_id | 1 | 4 |
+| 에이전트 · 질문 설정 · 페르소나 | [`question_type`](#question_type) | 질문 유형 | 22 | question_type_id | 1 | 2 |
 | 에이전트 · 질문 설정 · 페르소나 | [`report_item`](#report_item) | 리포트 항목 | 10 | report_item_id | 1 | 1 |
 | 에이전트 · 질문 설정 · 페르소나 | [`report_setting`](#report_setting) | 리포트 작성 | 11 | agent_id | 1 | 1 |
 
@@ -1313,40 +1285,6 @@ erDiagram
 
 ### 5.4 신입 리포트 · 질문
 
-<a id="new_grad_check_point"></a>
-
-#### `new_grad_check_point`
-
-면접 종류별 요약과 확인할 점(질문 유형마다 한 줄)
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `check_point_id` | 확인할 점 ID | VARCHAR2(20 CHAR) | N | PK | NGC + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGC2026121400000001 |
-| 2 | `created_at` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
-| 3 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM |
-| 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-| 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
-| 7 | `content` | 확인할 점의 설명: 무엇을 물어 확인할지 | VARCHAR2(1000 CHAR) | Y |  | 제목과 함께 차거나 함께 빈다 |
-| 8 | `kind_report_id` | 어느 면접 종류별 리포트의 칸인가 | VARCHAR2(20 CHAR) | N | FK, UK | → new_grad_interview_kind_report.kind_report_id |
-| 9 | `question_type_id` | 어느 질문 유형의 칸인가 | VARCHAR2(20 CHAR) | N | FK, UK | → question_type.question_type_id. 리포트마다 질문 유형 하나에 하나 |
-| 10 | `question_type_name` | 만든 때의 질문 유형 이름(화면의 배지) | VARCHAR2(100 CHAR) | N |  |  |
-| 11 | `sequence_number` | 리포트 안의 순서(질문 유형의 순서, 1부터) | NUMBER(3) | N | UK |  |
-| 12 | `sources` | 근거 항목 | VARCHAR2(500 CHAR) | Y |  | 요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것. 예 대내외활동.활동내용 |
-| 13 | `summary` | 요약 | VARCHAR2(1000 CHAR) | N |  | 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) |
-| 14 | `title` | 확인할 점의 제목(면접 중 핵심 검증사항) | VARCHAR2(200 CHAR) | Y |  | 만들지 못했으면 NULL. 예 학업 중 휴학 |
-
-- 기본 키: (`check_point_id`)
-- FK `new_grad_check_point_kind_report_id_foreign_key`: (kind_report_id) → `new_grad_interview_kind_report`(kind_report_id)
-- FK `new_grad_check_point_question_type_id_foreign_key`: (question_type_id) → `question_type`(question_type_id)
-- 유니크 `new_grad_check_point_order_unique`: (kind_report_id, sequence_number)
-- 유니크 `new_grad_check_point_type_unique`: (kind_report_id, question_type_id)
-- 인덱스 `new_grad_check_point_question_type_id_index`: (question_type_id)
-- CHECK `new_grad_check_point_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `new_grad_check_point_check_2`: `(REGEXP_LIKE(check_point_id, '^NGC[0-9]{16}$'))`
-- CHECK `new_grad_check_point_check_3`: `(sequence_number >= 1)`
-- CHECK `new_grad_check_point_check_4`: `((title IS NULL AND content IS NULL) OR (title IS NOT NULL AND content IS NOT NULL))`
-
 <a id="new_grad_interview_kind_report"></a>
 
 #### `new_grad_interview_kind_report`
@@ -1365,17 +1303,19 @@ erDiagram
 | 8 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 시작하기 전에 실패했으면 NULL |
 | 9 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N |  | 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음) |
 | 10 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
-| 11 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
-| 12 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다. (시즌, 접수번호, 에이전트)마다 하나 |
-| 13 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
-| 14 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
-| 15 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
-| 16 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
-| 17 | `needs_regeneration` | 다시 만들 것인가(지원자 정보가 바뀜) | VARCHAR2(1 CHAR) | N |  |  |
-| 18 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
-| 19 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → new_grad_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
-| 20 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL |
-| 21 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | FK | → new_grad_recruitment.recruitment_id |
+| 11 | `check_points` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
+| 12 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
+| 13 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다. (시즌, 접수번호, 에이전트)마다 하나 |
+| 14 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
+| 15 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
+| 16 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
+| 17 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
+| 18 | `needs_regeneration` | 다시 만들 것인가(지원자 정보가 바뀜) | VARCHAR2(1 CHAR) | N |  |  |
+| 19 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
+| 20 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → new_grad_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
+| 21 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL |
+| 22 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | FK | → new_grad_recruitment.recruitment_id |
+| 23 | `summary_items` | 요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 new_grad_check_point) |
 
 - 기본 키: (`kind_report_id`)
 - FK `new_grad_interview_kind_report_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
@@ -1454,48 +1394,40 @@ erDiagram
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
-| 7 | `check_point_id` | 바탕 확인할 점 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_check_point.check_point_id. 확인할 점에서 만든 준비된 질문만 채운다(꼬리 질문 · 대체 질문은 NULL. 2026-12-14) |
-| 8 | `copied_from_question_id` | 고른 질문만 다시 만들 때 바탕 묶음에서 그대로 옮겨 적은 줄이면 그 줄 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question.question_id. NULL = 이 묶음에서 AI가 만든 줄 |
-| 9 | `default_question_id` | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question.question_id(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
-| 10 | `evaluation_guide` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
-| 11 | `expected_answer_types` | 예상 답변 유형 | VARCHAR2(400 CHAR) | Y |  | AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
-| 12 | `is_fallback` | 대체 질문인가(AI가 못 만들어 질문 유형의 대체 질문을 넣음) | VARCHAR2(1 CHAR) | N |  |  |
-| 13 | `first_question_score` | 첫 질문 지수 0 ~ 100 | NUMBER(3) | Y |  | 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. v9 목업의 질문 상세) |
-| 14 | `generated_question_set_id` | 이 줄을 AI가 실제로 만든 묶음 | VARCHAR2(20 CHAR) | N | FK | → new_grad_question_set.question_set_id(2026-12-15). 옮겨 적지 않은 줄은 자기 묶음, 옮겨 적은 줄은 바탕 줄의 값. 페르소나 묶음의 줄은 그 페르소나 묶음 |
-| 15 | `parent_question_id` | 예상 꼬리 질문이면 위 질문 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question.question_id. 준비된 질문은 NULL |
-| 16 | `question_set_id` | 어느 묶음의 질문인가 | VARCHAR2(20 CHAR) | N | FK | → new_grad_question_set.question_set_id |
-| 17 | `question_text` | 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
-| 18 | `question_type_id` | 어느 질문 유형으로 만들었나 | VARCHAR2(20 CHAR) | Y | FK | → question_type.question_type_id(agent-db.md). 예상 꼬리 질문이나 질문 유형 없이 만든 질문은 NULL. 질문 유형을 지워도(지움 표시) 그대로 가리킨다 |
-| 19 | `question_type_name` | 만든 때의 질문 유형 이름 | VARCHAR2(100 CHAR) | Y |  | 질문 유형을 고치거나 지워도 남는다 |
-| 20 | `question_type_priority` | 만든 때의 질문 유형 우선순위(화면의 "우선순위 n") | NUMBER(10,0) | Y |  | 예상 꼬리 질문이거나 질문 유형 없이 만들었으면 NULL |
-| 21 | `referenced_information` | 참고한 지원자 정보 | VARCHAR2(500 CHAR) | Y |  | AI가 본 정보의 이름을 쉼표로 잇는다(예: 학력, 대내외활동) |
-| 22 | `sequence_number` | 순서 | NUMBER(3) | N |  | 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 |
+| 7 | `copied_from_question_id` | 고른 질문만 다시 만들 때 바탕 묶음에서 그대로 옮겨 적은 줄이면 그 줄 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question.question_id. NULL = 이 묶음에서 AI가 만든 줄 |
+| 8 | `default_question_id` | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question.question_id(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
+| 9 | `evaluation_guide` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
+| 10 | `expected_answer_types` | 예상 답변 유형 | VARCHAR2(400 CHAR) | Y |  | AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
+| 11 | `is_fallback` | 대체 질문인가(AI가 못 만들어 질문 유형의 대체 질문을 넣음) | VARCHAR2(1 CHAR) | N |  |  |
+| 12 | `first_question_score` | 첫 질문 지수 0 ~ 100 | NUMBER(3) | Y |  | 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. v9 목업의 질문 상세) |
+| 13 | `parent_question_id` | 예상 꼬리 질문이면 위 질문 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question.question_id. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 비어 있다(check_10. 2026-12-15) |
+| 14 | `question_set_id` | 어느 묶음의 질문인가 | VARCHAR2(20 CHAR) | N | FK | → new_grad_question_set.question_set_id |
+| 15 | `question_text` | 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
+| 16 | `question_type_id` | 어느 질문 유형으로 만들었나 | VARCHAR2(20 CHAR) | Y | FK | → question_type.question_type_id(agent-db.md). 예상 꼬리 질문이나 질문 유형 없이 만든 질문은 NULL. 질문 유형을 지워도(지움 표시) 그대로 가리킨다 |
+| 17 | `question_type_name` | 만든 때의 질문 유형 이름 | VARCHAR2(100 CHAR) | Y |  | 질문 유형을 고치거나 지워도 남는다 |
+| 18 | `question_type_priority` | 만든 때의 질문 유형 우선순위(화면의 "우선순위 n") | NUMBER(10,0) | Y |  | 예상 꼬리 질문이거나 질문 유형 없이 만들었으면 NULL |
+| 19 | `sequence_number` | 순서 | NUMBER(3) | N |  | 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 |
 
 - 기본 키: (`question_id`)
 - FK `new_grad_question_question_set_id_foreign_key`: (question_set_id) → `new_grad_question_set`(question_set_id)
 - FK `new_grad_question_parent_question_id_foreign_key`: (parent_question_id) → `new_grad_question`(question_id)
 - FK `new_grad_question_copied_from_question_id_foreign_key`: (copied_from_question_id) → `new_grad_question`(question_id)
-- FK `new_grad_question_generated_question_set_id_foreign_key`: (generated_question_set_id) → `new_grad_question_set`(question_set_id)
 - FK `new_grad_question_default_question_id_foreign_key`: (default_question_id) → `new_grad_question`(question_id)
 - FK `new_grad_question_question_type_id_foreign_key`: (question_type_id) → `question_type`(question_type_id)
-- FK `new_grad_question_check_point_id_foreign_key`: (check_point_id) → `new_grad_check_point`(check_point_id)
 - 인덱스 `new_grad_question_set_index`: (question_set_id, parent_question_id, sequence_number)
 - 인덱스 `new_grad_question_parent_question_id_index`: (parent_question_id)
 - 인덱스 `new_grad_question_copied_from_question_id_index`: (copied_from_question_id)
 - 인덱스 `new_grad_question_default_question_id_index`: (default_question_id)
 - 인덱스 `new_grad_question_question_type_id_index`: (question_type_id)
-- 인덱스 `new_grad_question_check_point_id_index`: (check_point_id)
-- 인덱스 `new_grad_question_generated_question_set_id_index`: (generated_question_set_id)
 - 유니크 인덱스 `new_grad_question_order_unique`: (question_set_id, NVL(parent_question_id, '-'), sequence_number)
 - CHECK `new_grad_question_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `new_grad_question_check_2`: `(REGEXP_LIKE(question_id, '^NGI[0-9]{16}$'))`
 - CHECK `new_grad_question_check_3`: `(is_fallback IN ('Y', 'N'))`
 - CHECK `new_grad_question_check_4`: `(sequence_number >= 1)`
 - CHECK `new_grad_question_check_5`: `(parent_question_id IS NULL OR parent_question_id <> question_id)`
-- CHECK `new_grad_question_check_6`: `(check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N'))`
 - CHECK `new_grad_question_check_7`: `(first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100))`
 - CHECK `new_grad_question_check_8`: `(default_question_id IS NULL OR default_question_id <> question_id)`
-- CHECK `new_grad_question_check_9`: `((copied_from_question_id IS NULL AND generated_question_set_id = question_set_id) OR (copied_from_question_id IS NOT NULL AND generated_question_set_id <> question_set_id))`
+- CHECK `new_grad_question_check_10`: `(parent_question_id IS NULL OR (question_type_id IS NULL AND question_type_name IS NULL AND question_type_priority IS NULL AND is_fallback = 'N' AND first_question_score IS NULL AND expected_answer_types IS NULL AND evaluation_guide IS NULL))`
 
 <a id="new_grad_question_asked_mark"></a>
 
@@ -1507,11 +1439,11 @@ erDiagram
 |---|---|---|---|---|---|---|
 | 1 | `employee_number` | 사번 | VARCHAR2(30 CHAR) | N | PK | 표시한 면접위원의 사번(사내 유저 표 USERS.EMP_NO, 외래 키 없음). 그 면접의 면접위원만 |
 | 2 | `question_id` | 물은 질문(준비된 질문 · 예상 꼬리 질문) | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_question.question_id |
-| 3 | `created_at` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
-| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM |
-| 5 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-| 6 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
+| 3 | `created_at` | 등록일 | TIMESTAMP | N |  | 표시한 때 |
+| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번 |
+| 5 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(표시를 끄면 줄을 실제로 지운다. 공통 칸이라 둔다) |
+| 6 | `updated_at` | 수정일 | TIMESTAMP | N |  | 등록일과 같다(표시는 고치지 않고, 끄면 줄을 지운다) |
+| 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 등록아이디와 같다(표시는 고치지 않고, 끄면 줄을 지운다) |
 
 - 기본 키: (`employee_number`, `question_id`)
 - FK `new_grad_question_asked_mark_question_id_foreign_key`: (question_id) → `new_grad_question`(question_id)
@@ -1876,40 +1808,6 @@ erDiagram
 
 ### 5.6 경력 리포트 · 질문
 
-<a id="experienced_check_point"></a>
-
-#### `experienced_check_point`
-
-경력 면접 종류별 요약과 확인할 점(질문 유형마다 한 줄)
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `check_point_id` | 확인할 점 ID | VARCHAR2(20 CHAR) | N | PK | ECP + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 ECP2026121500000001. 시퀀스 question_sequence |
-| 2 | `created_at` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
-| 3 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 작업이 만들었으면 SYSTEM |
-| 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-| 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
-| 7 | `content` | 확인할 점의 설명: 무엇을 물어 확인할지 | VARCHAR2(1000 CHAR) | Y |  | 제목과 함께 차거나 함께 빈다 |
-| 8 | `kind_report_id` | 어느 면접 종류별 리포트의 칸인가 | VARCHAR2(20 CHAR) | N | FK, UK | → experienced_interview_kind_report.kind_report_id |
-| 9 | `question_type_id` | 어느 질문 유형의 칸인가 | VARCHAR2(20 CHAR) | N | FK, UK | → question_type.question_type_id. 리포트마다 질문 유형 하나에 하나 |
-| 10 | `question_type_name` | 만든 때의 질문 유형 이름(화면의 배지) | VARCHAR2(100 CHAR) | N |  |  |
-| 11 | `sequence_number` | 리포트 안의 순서(질문 유형의 순서, 1부터) | NUMBER(3) | N | UK |  |
-| 12 | `sources` | 근거 항목 | VARCHAR2(500 CHAR) | Y |  | 요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것. 예 근무경력.담당업무 |
-| 13 | `summary` | 요약 | VARCHAR2(1000 CHAR) | N |  | 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장 |
-| 14 | `title` | 확인할 점의 제목 | VARCHAR2(200 CHAR) | Y |  | 만들지 못했으면 NULL. 예 이직 사유 |
-
-- 기본 키: (`check_point_id`)
-- FK `exp_check_point_kind_report_id_foreign_key`: (kind_report_id) → `experienced_interview_kind_report`(kind_report_id)
-- FK `exp_check_point_question_type_id_foreign_key`: (question_type_id) → `question_type`(question_type_id)
-- 유니크 `exp_check_point_order_unique`: (kind_report_id, sequence_number)
-- 유니크 `exp_check_point_type_unique`: (kind_report_id, question_type_id)
-- 인덱스 `exp_check_point_question_type_id_index`: (question_type_id)
-- CHECK `exp_check_point_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_check_point_check_2`: `(REGEXP_LIKE(check_point_id, '^ECP[0-9]{16}$'))`
-- CHECK `exp_check_point_check_3`: `(sequence_number >= 1)`
-- CHECK `exp_check_point_check_4`: `((title IS NULL AND content IS NULL) OR (title IS NOT NULL AND content IS NOT NULL))`
-
 <a id="experienced_interview_kind_report"></a>
 
 #### `experienced_interview_kind_report`
@@ -1928,15 +1826,17 @@ erDiagram
 | 8 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 시작하기 전에 실패했으면 NULL |
 | 9 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 경력 지원자 표와 글자로 잇는다(외래 키 없음) |
 | 10 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
-| 11 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
-| 12 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다. (지원자ID, 에이전트)마다 하나 |
-| 13 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
-| 14 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
-| 15 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
-| 16 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
-| 17 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
-| 18 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → experienced_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
-| 19 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL |
+| 11 | `check_points` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
+| 12 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
+| 13 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다. (지원자ID, 에이전트)마다 하나 |
+| 14 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
+| 15 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
+| 16 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
+| 17 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
+| 18 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
+| 19 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → experienced_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
+| 20 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL |
+| 21 | `summary_items` | 요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 experienced_check_point) |
 
 - 기본 키: (`kind_report_id`)
 - FK `exp_interview_kind_report_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
@@ -2036,48 +1936,40 @@ erDiagram
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 7 | `check_point_id` | 바탕 확인할 점 | VARCHAR2(20 CHAR) | Y | FK | → experienced_check_point.check_point_id. 확인할 점에서 만든 준비된 질문만 채운다(꼬리 질문 · 대체 질문은 NULL. 2026-12-15). 옮겨 적은 줄은 바탕 줄의 값 |
-| 8 | `copied_from_question_id` | 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id |
-| 9 | `default_question_id` | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
-| 10 | `evaluation_guide` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
-| 11 | `expected_answer_types` | 예상 답변 유형 | VARCHAR2(400 CHAR) | Y |  | AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
-| 12 | `is_fallback` | 대체 질문인가 | VARCHAR2(1 CHAR) | N |  |  |
-| 13 | `first_question_score` | 첫 질문 지수 0 ~ 100 | NUMBER(3) | Y |  | 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다) |
-| 14 | `generated_question_set_id` | 이 줄을 AI가 실제로 만든 묶음 | VARCHAR2(20 CHAR) | N | FK | → experienced_question_set.question_set_id(2026-12-15). 옮겨 적지 않은 줄은 자기 묶음, 옮겨 적은 줄은 바탕 줄의 값. 페르소나 묶음의 줄은 그 페르소나 묶음 |
-| 15 | `parent_question_id` | 예상 꼬리 질문이면 위 질문 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id. 준비된 질문은 NULL |
-| 16 | `question_set_id` | 어느 묶음의 질문인가 | VARCHAR2(20 CHAR) | N | FK | → experienced_question_set.question_set_id |
-| 17 | `question_text` | 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
-| 18 | `question_type_id` | 어느 질문 유형으로 만들었나 | VARCHAR2(20 CHAR) | Y | FK | → question_type.question_type_id. 예상 꼬리 질문 · 질문 유형 없이 만든 질문은 NULL |
-| 19 | `question_type_name` | 만든 때의 질문 유형 이름 | VARCHAR2(100 CHAR) | Y |  |  |
-| 20 | `question_type_priority` | 만든 때의 질문 유형 우선순위 | NUMBER(10,0) | Y |  |  |
-| 21 | `referenced_information` | 참고한 지원자 정보(예: 근무경력, 첨부파일 이력서) | VARCHAR2(500 CHAR) | Y |  |  |
-| 22 | `sequence_number` | 순서 | NUMBER(3) | N |  | 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 |
+| 7 | `copied_from_question_id` | 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id |
+| 8 | `default_question_id` | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
+| 9 | `evaluation_guide` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
+| 10 | `expected_answer_types` | 예상 답변 유형 | VARCHAR2(400 CHAR) | Y |  | AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
+| 11 | `is_fallback` | 대체 질문인가 | VARCHAR2(1 CHAR) | N |  |  |
+| 12 | `first_question_score` | 첫 질문 지수 0 ~ 100 | NUMBER(3) | Y |  | 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다) |
+| 13 | `parent_question_id` | 예상 꼬리 질문이면 위 질문 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 비어 있다(check_10. 2026-12-15) |
+| 14 | `question_set_id` | 어느 묶음의 질문인가 | VARCHAR2(20 CHAR) | N | FK | → experienced_question_set.question_set_id |
+| 15 | `question_text` | 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
+| 16 | `question_type_id` | 어느 질문 유형으로 만들었나 | VARCHAR2(20 CHAR) | Y | FK | → question_type.question_type_id. 예상 꼬리 질문 · 질문 유형 없이 만든 질문은 NULL |
+| 17 | `question_type_name` | 만든 때의 질문 유형 이름 | VARCHAR2(100 CHAR) | Y |  |  |
+| 18 | `question_type_priority` | 만든 때의 질문 유형 우선순위 | NUMBER(10,0) | Y |  |  |
+| 19 | `sequence_number` | 순서 | NUMBER(3) | N |  | 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 |
 
 - 기본 키: (`question_id`)
 - FK `exp_question_question_set_id_foreign_key`: (question_set_id) → `experienced_question_set`(question_set_id)
 - FK `exp_question_parent_question_id_foreign_key`: (parent_question_id) → `experienced_question`(question_id)
 - FK `exp_question_copied_from_question_id_foreign_key`: (copied_from_question_id) → `experienced_question`(question_id)
-- FK `exp_question_generated_question_set_id_foreign_key`: (generated_question_set_id) → `experienced_question_set`(question_set_id)
 - FK `exp_question_question_type_id_foreign_key`: (question_type_id) → `question_type`(question_type_id)
-- FK `exp_question_check_point_id_foreign_key`: (check_point_id) → `experienced_check_point`(check_point_id)
 - FK `exp_question_default_question_id_foreign_key`: (default_question_id) → `experienced_question`(question_id)
 - 인덱스 `exp_question_set_index`: (question_set_id, parent_question_id, sequence_number)
 - 인덱스 `exp_question_parent_question_id_index`: (parent_question_id)
 - 인덱스 `exp_question_copied_from_question_id_index`: (copied_from_question_id)
 - 인덱스 `exp_question_default_question_id_index`: (default_question_id)
 - 인덱스 `exp_question_question_type_id_index`: (question_type_id)
-- 인덱스 `exp_question_check_point_id_index`: (check_point_id)
-- 인덱스 `exp_question_generated_question_set_id_index`: (generated_question_set_id)
 - 유니크 인덱스 `exp_question_order_unique`: (question_set_id, NVL(parent_question_id, '-'), sequence_number)
 - CHECK `exp_question_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_question_check_2`: `(REGEXP_LIKE(question_id, '^EQI[0-9]{16}$'))`
 - CHECK `exp_question_check_3`: `(is_fallback IN ('Y', 'N'))`
 - CHECK `exp_question_check_4`: `(sequence_number >= 1)`
 - CHECK `exp_question_check_5`: `(parent_question_id IS NULL OR parent_question_id <> question_id)`
-- CHECK `exp_question_check_6`: `(check_point_id IS NULL OR (parent_question_id IS NULL AND is_fallback = 'N'))`
 - CHECK `exp_question_check_7`: `(first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100))`
 - CHECK `exp_question_check_8`: `(default_question_id IS NULL OR default_question_id <> question_id)`
-- CHECK `exp_question_check_9`: `((copied_from_question_id IS NULL AND generated_question_set_id = question_set_id) OR (copied_from_question_id IS NOT NULL AND generated_question_set_id <> question_set_id))`
+- CHECK `exp_question_check_10`: `(parent_question_id IS NULL OR (question_type_id IS NULL AND question_type_name IS NULL AND question_type_priority IS NULL AND is_fallback = 'N' AND first_question_score IS NULL AND expected_answer_types IS NULL AND evaluation_guide IS NULL))`
 
 <a id="experienced_question_set"></a>
 
@@ -2459,7 +2351,7 @@ erDiagram
 |---|---|---|---|---|---|---|
 | 1 | `asked_mark_id` | 물었음 표시 ID | VARCHAR2(20 CHAR) | N | PK | EAM + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EAM2026120500000001. 시퀀스 experienced_sequence |
 | 2 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 3 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 3 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번 |
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |

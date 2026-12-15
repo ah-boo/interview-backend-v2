@@ -169,7 +169,7 @@ AREAS = [
     ('신입 리포트 · 질문', 'newgrad-generation', lambda t: t.startswith('new_grad_')),
     ('경력 지원자 · 가져오기', 'exp-applicant', lambda t: t.startswith('experienced_applicant')),
     ('경력 리포트 · 질문', 'exp-generation', lambda t: t in ('experienced_pre_interview_report', 'experienced_pre_interview_report_attachment',
-                                                     'experienced_interview_kind_report', 'experienced_check_point',
+                                                     'experienced_interview_kind_report',
                                                      'experienced_question_set', 'experienced_question')),
     ('경력 면접 일정 · 면접 방 · 면접 후', 'exp-room', lambda t: t.startswith('experienced_')),
 ]

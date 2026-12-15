@@ -206,24 +206,6 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (applicant_number, sequence_number)
     );
 
-    create table experienced_check_point (
-       check_point_id varchar2(20 char) not null,
-        created_at timestamp not null,
-        created_by varchar2(30 char) not null,
-        is_deleted varchar2(1 char) not null,
-        updated_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        content varchar2(1000 char),
-        kind_report_id varchar2(20 char) not null,
-        question_type_id varchar2(20 char) not null,
-        question_type_name varchar2(100 char) not null,
-        sequence_number number(3) not null,
-        sources varchar2(500 char),
-        summary varchar2(1000 char) not null,
-        title varchar2(200 char),
-        primary key (check_point_id)
-    );
-
     create table experienced_follow_up_adoption (
        employee_number varchar2(30 char) not null,
         recommendation_id varchar2(20 char) not null,
@@ -282,6 +264,7 @@ create sequence question_sequence start with 1 increment by  1;
         ai_model_name varchar2(100 char),
         applicant_number varchar2(20 char) not null,
         attempt_count number(2) not null,
+        check_points clob,
         creation_cause varchar2(30 char) not null,
         is_current varchar2(1 char) not null,
         failure_reason varchar2(1000 char),
@@ -291,6 +274,7 @@ create sequence question_sequence start with 1 increment by  1;
         next_attempt_at timestamp,
         pre_interview_report_id varchar2(20 char),
         prompt_version varchar2(30 char),
+        summary_items clob,
         primary key (kind_report_id)
     );
 
@@ -456,21 +440,18 @@ create sequence question_sequence start with 1 increment by  1;
         is_deleted varchar2(1 char) not null,
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
-        check_point_id varchar2(20 char),
         copied_from_question_id varchar2(20 char),
         default_question_id varchar2(20 char),
         evaluation_guide varchar2(400 char),
         expected_answer_types varchar2(400 char),
         is_fallback varchar2(1 char) not null,
         first_question_score number(3),
-        generated_question_set_id varchar2(20 char) not null,
         parent_question_id varchar2(20 char),
         question_set_id varchar2(20 char) not null,
         question_text varchar2(1000 char) not null,
         question_type_id varchar2(20 char),
         question_type_name varchar2(100 char),
         question_type_priority number(10,0),
-        referenced_information varchar2(500 char),
         sequence_number number(3) not null,
         primary key (question_id)
     );
@@ -788,24 +769,6 @@ create sequence question_sequence start with 1 increment by  1;
         primary key (applicant_number, interview_kind_code, recruitment_id)
     );
 
-    create table new_grad_check_point (
-       check_point_id varchar2(20 char) not null,
-        created_at timestamp not null,
-        created_by varchar2(30 char) not null,
-        is_deleted varchar2(1 char) not null,
-        updated_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        content varchar2(1000 char),
-        kind_report_id varchar2(20 char) not null,
-        question_type_id varchar2(20 char) not null,
-        question_type_name varchar2(100 char) not null,
-        sequence_number number(3) not null,
-        sources varchar2(500 char),
-        summary varchar2(1000 char) not null,
-        title varchar2(200 char),
-        primary key (check_point_id)
-    );
-
     create table new_grad_interview_kind_report (
        kind_report_id varchar2(20 char) not null,
         created_at timestamp not null,
@@ -817,6 +780,7 @@ create sequence question_sequence start with 1 increment by  1;
         ai_model_name varchar2(100 char),
         applicant_number varchar2(20 char) not null,
         attempt_count number(2) not null,
+        check_points clob,
         creation_cause varchar2(30 char) not null,
         is_current varchar2(1 char) not null,
         failure_reason varchar2(1000 char),
@@ -828,6 +792,7 @@ create sequence question_sequence start with 1 increment by  1;
         pre_interview_report_id varchar2(20 char),
         prompt_version varchar2(30 char),
         recruitment_id varchar2(20 char) not null,
+        summary_items clob,
         primary key (kind_report_id)
     );
 
@@ -889,21 +854,18 @@ create sequence question_sequence start with 1 increment by  1;
         is_deleted varchar2(1 char) not null,
         updated_at timestamp not null,
         updated_by varchar2(30 char) not null,
-        check_point_id varchar2(20 char),
         copied_from_question_id varchar2(20 char),
         default_question_id varchar2(20 char),
         evaluation_guide varchar2(400 char),
         expected_answer_types varchar2(400 char),
         is_fallback varchar2(1 char) not null,
         first_question_score number(3),
-        generated_question_set_id varchar2(20 char) not null,
         parent_question_id varchar2(20 char),
         question_set_id varchar2(20 char) not null,
         question_text varchar2(1000 char) not null,
         question_type_id varchar2(20 char),
         question_type_name varchar2(100 char),
         question_type_priority number(10,0),
-        referenced_information varchar2(500 char),
         sequence_number number(3) not null,
         primary key (question_id)
     );
@@ -1088,13 +1050,6 @@ create index exp_applicant_applicant_type_index on experienced_applicant (applic
 create index exp_applicant_attachment_applicant_number_index on experienced_applicant_attachment (applicant_number, sequence_number);
 create index exp_applicant_import_created_at_index on experienced_applicant_import (created_at);
 create index exp_applicant_import_result_applicant_number_index on experienced_applicant_import_result (applicant_number);
-create index exp_check_point_question_type_id_index on experienced_check_point (question_type_id);
-
-    alter table experienced_check_point 
-       add constraint exp_check_point_order_unique unique (kind_report_id, sequence_number);
-
-    alter table experienced_check_point 
-       add constraint exp_check_point_type_unique unique (kind_report_id, question_type_id);
 create index exp_follow_up_recommendation_agent_key_index on experienced_follow_up_recommendation (interview_session_id, agent_recommendation_key);
 create index exp_follow_up_recommendation_utterance_id_index on experienced_follow_up_recommendation (utterance_id);
 create index exp_follow_up_recommendation_question_id_index on experienced_follow_up_recommendation (question_id);
@@ -1126,8 +1081,6 @@ create index exp_question_parent_question_id_index on experienced_question (pare
 create index exp_question_copied_from_question_id_index on experienced_question (copied_from_question_id);
 create index exp_question_default_question_id_index on experienced_question (default_question_id);
 create index exp_question_question_type_id_index on experienced_question (question_type_id);
-create index exp_question_check_point_id_index on experienced_question (check_point_id);
-create index exp_question_generated_question_set_id_index on experienced_question (generated_question_set_id);
 create index exp_question_asked_mark_question_index on experienced_question_asked_mark (employee_number, question_id);
 create index exp_question_asked_mark_recommendation_index on experienced_question_asked_mark (employee_number, recommendation_id);
 create index exp_question_asked_mark_question_id_index on experienced_question_asked_mark (question_id);
@@ -1152,13 +1105,6 @@ create index new_grad_applicant_essay_created_at_index on new_grad_applicant_ess
 
     alter table new_grad_applicant_schedule 
        add constraint new_grad_applicant_schedule_unique_1 unique (recruitment_id, interview_kind_code, group_code, interview_order);
-create index new_grad_check_point_question_type_id_index on new_grad_check_point (question_type_id);
-
-    alter table new_grad_check_point 
-       add constraint new_grad_check_point_order_unique unique (kind_report_id, sequence_number);
-
-    alter table new_grad_check_point 
-       add constraint new_grad_check_point_type_unique unique (kind_report_id, question_type_id);
 create index new_grad_interview_kind_report_recruitment_id_applicant_number_index on new_grad_interview_kind_report (recruitment_id, applicant_number);
 create index new_grad_interview_kind_report_agent_id_index on new_grad_interview_kind_report (agent_id);
 create index new_grad_interview_kind_report_pre_interview_report_id_index on new_grad_interview_kind_report (pre_interview_report_id);
@@ -1171,8 +1117,6 @@ create index new_grad_question_parent_question_id_index on new_grad_question (pa
 create index new_grad_question_copied_from_question_id_index on new_grad_question (copied_from_question_id);
 create index new_grad_question_default_question_id_index on new_grad_question (default_question_id);
 create index new_grad_question_question_type_id_index on new_grad_question (question_type_id);
-create index new_grad_question_check_point_id_index on new_grad_question (check_point_id);
-create index new_grad_question_generated_question_set_id_index on new_grad_question (generated_question_set_id);
 create index new_grad_question_asked_mark_employee_number_index on new_grad_question_asked_mark (employee_number);
 create index new_grad_question_set_recruitment_id_agent_id_applicant_number_index on new_grad_question_set (recruitment_id, agent_id, applicant_number);
 create index new_grad_question_set_agent_id_index on new_grad_question_set (agent_id);

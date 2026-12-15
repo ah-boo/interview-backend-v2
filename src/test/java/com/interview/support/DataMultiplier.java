@@ -40,7 +40,7 @@ public class DataMultiplier {
             "EXPERIENCED_INTERVIEW_SESSION", "EXPERIENCED_INTERVIEW_UTTERANCE",
             "EXPERIENCED_FOLLOW_UP_RECOMMENDATION", "EXPERIENCED_FOLLOW_UP_ADOPTION", "EXPERIENCED_QUESTION_ASKED_MARK",
             "EXPERIENCED_INTERVIEWER_MEMO", "EXPERIENCED_INTERVIEW_EVALUATION", "EXPERIENCED_INTERVIEW_REPORT", "EXPERIENCED_MAIL_DELIVERY");
-    private static final String EXPERIENCED_IDS = "EAM|ECP|EFR|EIV|EKR|EPR|EQI|EQS|ERM|EUT|EXA";
+    private static final String EXPERIENCED_IDS = "EAM|EFR|EIV|EKR|EPR|EQI|EQS|ERM|EUT|EXA";
     private static final List<String> EXPERIENCED_LABELS = Arrays.asList("APPLICANT_NUMBER", "SCHEDULE_NUMBER");
 
     /** 신입의 표(채용 시즌 표는 뺀다: 한 시즌 안에서 지원자와 조를 불린다). */
@@ -50,7 +50,7 @@ public class DataMultiplier {
             "NEW_GRAD_INTERVIEWER_SCHEDULE", "NEW_GRAD_PRE_INTERVIEW_REPORT", "NEW_GRAD_INTERVIEW_KIND_REPORT",
             "NEW_GRAD_QUESTION_SET", "NEW_GRAD_QUESTION",
             "NEW_GRAD_QUESTION_ASKED_MARK");
-    private static final String NEW_GRAD_IDS = "NGC|NGI|NGK|NGP|NGQ";
+    private static final String NEW_GRAD_IDS = "NGI|NGK|NGP|NGQ";
     private static final List<String> NEW_GRAD_LABELS = Arrays.asList("APPLICANT_NUMBER", "GROUP_CODE");
 
     private final JdbcTemplate jdbc;

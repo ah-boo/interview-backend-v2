@@ -54,12 +54,12 @@ public class NewGradSeed implements ApplicationRunner {
             { "설비/제조직", "품질·신뢰성", "산업공학", "산업공학" } };
     private static final String[] DIVISIONS = { "가상사업부", "견본사업부", "예시연구소" };
     private static final String[] SCHOOLS = { "한빛대학교", "새솔대학교", "가람대학교", "누리대학교" };
-    private static final String[] TYPES = { "OPEN", "OPEN", "INTERN", "OPEN", "SCHOLARSHIP" };
-    /** 견본 면접위원: [사번, 이름, 부서]. 앞의 다섯은 사용자 시드의 면접위원과 같은 사번이다. */
-    private static final String[][] MEMBERS = { { "E1002", "박준호", "SW개발1팀" }, { "E1003", "이하린", "HW설계팀" },
-            { "E1004", "최민재", "AI연구소" }, { "E1005", "정유진", "경영지원팀" }, { "E1006", "한지후", "플랫폼개발팀" },
-            { "E2001", "오태윤", "공정개발팀" }, { "E2002", "문서하", "회로설계팀" }, { "E2003", "배도윤", "품질보증팀" },
-            { "E2004", "신하람", "설비기술팀" } };
+    // 유형(공채 · 인턴 · 장학생)은 2026-12-14 부터 채용 시즌이 하나로 정한다(new_grad_recruitment.applicant_type). 견본은 공채 시즌 하나라 지원자마다 유형을 두지 않는다(2026-12-16)
+    /** 견본 면접위원: [사번, 이름, 부서, 녹스 아이디]. 사람 정보 견본(people/sample-people.tsv)과 같은 값이다. 앞의 다섯은 사용자 시드의 면접위원과 같은 사번이다. */
+    private static final String[][] MEMBERS = { { "E1002", "박준호", "SW개발1팀", "junho.park" }, { "E1003", "이하린", "HW설계팀", "harin.lee" },
+            { "E1004", "최민재", "AI연구소", "minjae.choi" }, { "E1005", "정유진", "경영지원팀", "yujin.jung" }, { "E1006", "한지후", "플랫폼개발팀", "jihoo.han" },
+            { "E2001", "오태윤", "공정개발팀", "taeyoon.oh" }, { "E2002", "문서하", "회로설계팀", "seoha.moon" }, { "E2003", "배도윤", "품질보증팀", "doyoon.bae" },
+            { "E2004", "신하람", "설비기술팀", "haram.shin" } };
 
     private final NewGradStore store;
     private final NewGradSeasons seasons;
@@ -97,8 +97,7 @@ public class NewGradSeed implements ApplicationRunner {
         for (int i = 0; i < count; i++) {
             String no = String.format("NG-2026-%04d", i + 1);
             String[] job = JOBS[(i * 3) % JOBS.length];
-            String type = TYPES[i % TYPES.length];
-            boolean master = "SCHOLARSHIP".equals(type) || i % 5 == 3;
+            boolean master = i % 5 == 3;
             String name = SURNAMES[i % SURNAMES.length] + GIVEN[(i * 5 + i / SURNAMES.length) % GIVEN.length];
             String school = SCHOOLS[(i * 3) % SCHOOLS.length];
             double gpa = 3.2 + ((i * 37) % 120) / 100.0;
@@ -117,6 +116,14 @@ public class NewGradSeed implements ApplicationRunner {
             a.put("final_education", master ? "석사" : "학사");
             a.put("apply_education", master ? "석사" : "학사");
             a.put("main_activities", new String[] { "캡스톤 디자인 팀장", "학부 연구생", "교내 프로그래밍 동아리 운영" }[i % 3]);
+            // 병역(2026-12-15 부터 저장만 한다. 화면 · AI 로 가는 줄에는 없다)
+            a.put("military_status", i % 2 == 0 ? "군필" : "비대상");
+            if (i % 2 == 0) {
+                a.put("military_branch", "육군");
+                a.put("discharge_type", "만기전역");
+                a.put("enlist_date", "2019-03-04");
+                a.put("discharge_date", "2020-09-03");
+            }
             applicant.add(a);
 
             ObjectNode e = Json.object();
@@ -201,7 +208,7 @@ public class NewGradSeed implements ApplicationRunner {
             act.put("activity_detail", new String[] { "동아리 회장을 맡아 주간 스터디를 운영했습니다.", "4인 팀의 팀장으로 설계와 일정 관리를 맡았습니다.",
                     "연구실 과제에서 측정 자동화 스크립트를 만들었습니다." }[i % 3]);
             activity.add(act);
-            if (i % 3 == 0 || "INTERN".equals(type)) {
+            if (i % 3 == 0) {
                 ObjectNode c = Json.object();
                 c.put("applicant_no", no);
                 c.put("seq", 1);
@@ -256,7 +263,7 @@ public class NewGradSeed implements ApplicationRunner {
                     row.put("department", m[2]);
                     row.put("last_logout", "");
                     row.put("closed", "N");
-                    row.put("knox_id", "");
+                    row.put("knox_id", m[3]);
                     scheduleMember.add(row);
                 }
             }

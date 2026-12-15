@@ -38,7 +38,7 @@ ALTER TABLE question_type ADD CONSTRAINT question_type_check_1 CHECK (is_deleted
 ALTER TABLE question_type ADD CONSTRAINT question_type_check_2 CHECK (REGEXP_LIKE(question_type_id, '^QTP[0-9]{16}$'));
 ALTER TABLE question_type ADD CONSTRAINT question_type_check_3 CHECK (target_kind IN ('RULE', 'ALL'));
 ALTER TABLE question_type ADD CONSTRAINT question_type_check_4 CHECK (unsure_action IN ('SKIP', 'ASK'));
-ALTER TABLE question_type ADD CONSTRAINT question_type_check_5 CHECK ((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL AND tested_target_rule IS NULL));
+ALTER TABLE question_type ADD CONSTRAINT question_type_check_5 CHECK ((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL));
 ALTER TABLE question_type ADD CONSTRAINT question_type_check_6 CHECK (sort_order >= 1);
 ALTER TABLE question_type ADD CONSTRAINT question_type_check_7 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE question_type ADD CONSTRAINT question_type_check_8 CHECK (priority_rank >= 1);

@@ -1,5 +1,7 @@
 # 에이전트 관리 DB(새 구상)
 
+> **2026-12-15 없앰(대상 조건 테스트)**: 에이전트 관리의 "실제 지원자로 테스트"와 `question_type.tested_target_rule`(마지막으로 테스트한 대상 조건 글) 칸을 없앴다. `question_type_check_5` 는 `tested_target_rule` 조건을 뺐다. 아래 2절의 테스트 설명은 그 전의 기록이다.
+>
 > **2026-12-15 없앰**: `agent.has_been_enabled`(사용 여부를 켠 적이 있는가)와 `follow_up_setting.use_persona_tone`(페르소나 반영) 칸, 그 CHECK(`agent_check_8` · `agent_check_9` · `follow_up_setting_check_3`)를 없앴다. 질문을 보여 주는 면접 종류는 "사용 중이거나 만든 질문이 있는 것"으로 서버가 센다. 면접 중 꼬리 질문 추천은 질문 묶음의 페르소나를 늘 따른다. 질문 은행(쓰인 곳의 하나)도 없앴다. 생성 스크립트 `agent-db.sql` 은 손으로 고쳤고, 아래 3절의 두 칸은 지운 줄로 남긴다.
 >
 > 작성: 2026-12-04 · 브랜치 `db-review-20261204` · 2026-12-04 사용자 지시 "에이전트 관리 부분을 다시 한번 정밀 분석하고 설계를 진행해보자"
@@ -199,7 +201,7 @@ erDiagram
 | `target_kind` | VARCHAR2(10 CHAR) | N |  | 질문 대상 `RULE`(조건에 해당하는 지원자) · `ALL`(모든 지원자). 코드 그룹 `QUESTION_TARGET` |
 | `target_rule` | VARCHAR2(1000 CHAR) | Y |  | 대상 조건. 「지원자 정보.항목」을 넣은 글 그대로. `ALL` 이면 NULL |
 | `unsure_action` | VARCHAR2(10 CHAR) | N | `'SKIP'` | 판단이 애매하면 `SKIP`(질문 만들지 않음) · `ASK`(질문 만들기). 코드 그룹 `RULE_UNSURE` |
-| `tested_target_rule` | VARCHAR2(1000 CHAR) | Y |  | 마지막으로 실제 지원자로 테스트한 대상 조건 글. 지금 글과 다르면 화면이 "테스트 안 함". 테스트한 적이 없거나 `ALL` 이면 NULL |
+| ~~`tested_target_rule`~~ | VARCHAR2(1000 CHAR) | Y |  | (2026-12-15 없앰) 마지막으로 실제 지원자로 테스트한 대상 조건 글. 지금 글과 다르면 화면이 "테스트 안 함". 테스트한 적이 없거나 `ALL` 이면 NULL |
 | `question_examples` | VARCHAR2(1000 CHAR) | Y |  | 질문 예시. 한 줄에 하나 |
 | `fallback_question` | VARCHAR2(500 CHAR) | Y |  | 대체 질문. AI가 질문을 못 만들 때 넣는다 |
 | `banned_question` | VARCHAR2(1000 CHAR) | Y |  | 이 질문 유형의 금지 질문 |
@@ -216,7 +218,7 @@ erDiagram
   - `CHECK (REGEXP_LIKE(question_type_id, '^QTP[0-9]{16}$'))`
   - `CHECK (target_kind IN ('RULE', 'ALL'))`
   - `CHECK (unsure_action IN ('SKIP', 'ASK'))`
-  - `CHECK ((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL AND tested_target_rule IS NULL))`
+  - `CHECK ((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL))`
   - `CHECK (priority_order >= 1)`
   - `CHECK (is_enabled IN ('Y', 'N'))`
 - ID 매기기: `'QTP' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0')`.

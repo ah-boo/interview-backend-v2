@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.FakeAgentClient;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.FollowUpTestDtos;
-import com.interview.agent.dto.RuleTestDtos;
 import com.interview.support.ApiTestSupport;
 
 /**
@@ -230,8 +229,8 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(copiedType.get("target").asText()).isEqualTo("RULE");
         assertThat(copiedType.get("rule").asText()).isEqualTo(RULE);
         assertThat(copiedType.get("unsure").asText()).isEqualTo("ASK");
-        // 통째로 복사할 때는 마지막으로 테스트한 글도 옮긴다(같은 구분이라 지원자 정보가 같다).
-        assertThat(copiedType.get("testedRule").asText()).isEqualTo(RULE);
+        // 마지막으로 테스트한 글(testedRule)은 2026-12-15 에 없앴다(대상 조건 테스트를 없앰)
+        assertThat(copiedType.has("testedRule")).isFalse();
         JsonNode followUp = apiGet(admin, AGENTS + "/" + copyId + "/follow-up").expect(200).json;
         assertThat(followUp.get("prompt").asText()).isEqualTo("역할을 확인한다.");
         assertThat(followUp.get("ban").asText()).isEqualTo("내부 수치는 묻지 않는다.");
@@ -414,7 +413,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(first.get("target").asText()).isEqualTo("RULE");
         assertThat(first.get("rule").asText()).isEqualTo(RULE);
         assertThat(first.get("unsure").asText()).isEqualTo("SKIP");
-        assertThat(first.get("testedRule").asText()).isEqualTo(RULE);
+        assertThat(first.has("testedRule")).isFalse(); // 보내도 무시한다(2026-12-15)
         assertThat(first.get("enabled").asBoolean()).isTrue();
         assertThat(first.get("examples").asText()).isEqualTo("최근에 옮길 때 무엇을 기준으로 결정했나요?");
         assertThat(first.get("fallback").asText()).isEmpty();
@@ -423,13 +422,12 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(first.get("updatedAt").asText()).isNotEmpty();
         assertThat(first.has("conditions")).isFalse();
         assertThat(first.has("conditionMode")).isFalse();
-        // 모든 지원자: 대상 조건 글과 테스트한 글은 비운다.
+        // 모든 지원자: 대상 조건 글은 비운다.
         JsonNode second = api(HttpMethod.POST, admin, url, "{\"name\":\"둘째 유형\",\"description\":\"설명\",\"criteria\":\"기준\","
-                + "\"target\":\"ALL\",\"rule\":\"남은 글\",\"testedRule\":\"남은 글\",\"unsure\":\"ASK\",\"enabled\":false,\"ban\":\"묻지 않을 것\"}")
+                + "\"target\":\"ALL\",\"rule\":\"남은 글\",\"unsure\":\"ASK\",\"enabled\":false,\"ban\":\"묻지 않을 것\"}")
                 .expect(200).json;
         assertThat(second.get("target").asText()).isEqualTo("ALL");
         assertThat(second.get("rule").asText()).isEmpty();
-        assertThat(second.get("testedRule").asText()).isEmpty();
         assertThat(second.get("unsure").asText()).isEqualTo("ASK");
         assertThat(second.get("enabled").asBoolean()).isFalse();
         assertThat(second.get("ban").asText()).isEqualTo("묻지 않을 것");
@@ -443,16 +441,15 @@ class AgentConfigApiTest extends ApiTestSupport {
         String otherTypeId = api(HttpMethod.POST, admin, AGENTS + "/" + other + "/question-types", questionType("첫째 유형", null)).expect(200).json
                 .get("id").asText();
 
-        // 수정: 보낸 값으로 통째로 바뀐다. 자기 이름은 그대로 보내도 된다. 조건 글을 고치고 테스트하지 않았으면 testedRule 은 예전 글이다.
+        // 수정: 보낸 값으로 통째로 바뀐다. 자기 이름은 그대로 보내도 된다.
         JsonNode edited = api(HttpMethod.PUT, admin, url + "/" + firstId, "{\"name\":\"첫째 유형\",\"description\":\"고친 설명\",\"criteria\":\"고친 기준\","
-                + "\"target\":\"RULE\",\"rule\":\"「수상경력.수상명」이 한 건 이상\",\"testedRule\":\"" + RULE + "\",\"fallback\":\"대신 묻는 질문\"}")
+                + "\"target\":\"RULE\",\"rule\":\"「수상경력.수상명」이 한 건 이상\",\"fallback\":\"대신 묻는 질문\"}")
                 .expect(200).json;
         assertThat(edited.get("id").asText()).isEqualTo(firstId);
         assertThat(edited.get("description").asText()).isEqualTo("고친 설명");
         assertThat(edited.get("examples").asText()).isEmpty();
         assertThat(edited.get("fallback").asText()).isEqualTo("대신 묻는 질문");
         assertThat(edited.get("rule").asText()).isEqualTo("「수상경력.수상명」이 한 건 이상");
-        assertThat(edited.get("testedRule").asText()).isEqualTo(RULE);
         assertCode(api(HttpMethod.PUT, admin, url + "/" + firstId, questionType("둘째 유형", null)), 409, "QUESTION_TYPE_EXISTS");
         assertCode(api(HttpMethod.PUT, admin, url + "/" + firstId, "{\"name\":\"첫째 유형\"}"), 400, "VALIDATION");
         assertCode(api(HttpMethod.PUT, admin, url + "/" + NO_TYPE, questionType("없는 유형", null)), 404, "QUESTION_TYPE_NOT_FOUND");
@@ -616,7 +613,6 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(items.get(1).get("id").asText()).isNotEqualTo(a);
         assertThat(items.get(1).get("unsure").asText()).isEqualTo("ASK");
         assertThat(items.get(1).get("rule").asText()).isEqualTo(RULE);
-        assertThat(items.get(1).get("testedRule").asText()).isEmpty();
         assertThat(items.get(1).get("updatedBy").asText()).isEqualTo(ADMIN_NAME);
         assertThat(items.get(2).get("name").asText()).isEqualTo("공통 질문");
         JsonNode again = api(HttpMethod.POST, admin, url + "/import", picks).expect(200).json.get("items");
@@ -628,7 +624,7 @@ class AgentConfigApiTest extends ApiTestSupport {
     }
 
     @Test
-    void applicantSourcesAndRuleTest() throws Exception {
+    void applicantSources() throws Exception {
         // 대상 조건에서 고를 수 있는 지원자 정보: 구분마다 다르다. 블라인드 항목은 없다.
         String newGrad = seededId("NEW_GRAD", "OPEN", "PERSONALITY");
         JsonNode sources = apiGet(admin, AGENTS + "/" + newGrad + "/applicant-sources").expect(200).json.get("items");
@@ -652,64 +648,8 @@ class AgentConfigApiTest extends ApiTestSupport {
         }
         assertThat(expNames).contains("근무경력", "연구경력").doesNotContain("경력사항");
 
-        // 대상 조건 테스트: 경력 지원자를 가져온 뒤, 지원자가 있는 유형에서 해 본다.
-        api(HttpMethod.POST, admin, "/api/v1/experienced/applicant-sync", null).expect(200);
-        String url = null;
-        for (String type : new String[] { "CAREER", "PHD", "CAREER_PHD", "CAREER_MASTER" }) {
-            String candidate = AGENTS + "/" + seededId("EXPERIENCED", type, "JOB") + "/question-types/test";
-            if (api(HttpMethod.POST, admin, candidate, "{\"rule\":\"" + RULE + "\"}").status == 200) {
-                url = candidate;
-                break;
-            }
-        }
-        assertThat(url).as("경력 지원자가 있는 유형").isNotNull();
-        JsonNode blank = api(HttpMethod.POST, admin, url, "{\"rule\":\"  \"}").expect(400).json;
-        assertThat(blank.get("message").asText()).isEqualTo("대상 조건을 적어 주세요.");
-        assertCode(api(HttpMethod.POST, admin, url, "{\"rule\":\"" + RULE + "\",\"extra\":[\"없는번호ZZ\"]}"), 404, "APPLICANT_NOT_FOUND");
-
-        fakeAgent.clearRecorded();
-        String marker = "「근무경력.기업명」에 표식XQ 가 있는 지원자";
-        JsonNode tested = api(HttpMethod.POST, admin, url, "{\"rule\":\"" + marker + "\",\"seed\":0}").expect(200).json;
-        assertThat(tested.get("testedRule").asText()).isEqualTo(marker);
-        assertThat(tested.get("total").asInt()).isGreaterThan(0);
-        assertThat(tested.get("rows").size()).isBetween(1, 6);
-        for (JsonNode row : tested.get("rows")) {
-            assertThat(row.get("id").asText()).isNotEmpty();
-            assertThat(row.get("result").asText()).isIn("HIT", "MISS", "UNKNOWN");
-            assertThat(row.get("reason").asText()).isNotEmpty();
-        }
-        // 번호를 적으면 그 사람이 맨 앞에 온다.
-        String lastId = tested.get("rows").get(tested.get("rows").size() - 1).get("id").asText();
-        JsonNode withExtra = api(HttpMethod.POST, admin, url, "{\"rule\":\"" + marker + "\",\"extra\":[\"" + lastId + "\"]}").expect(200).json;
-        assertThat(withExtra.get("rows").get(0).get("id").asText()).isEqualTo(lastId);
-
-        // Agent 로는 조건 글 · 구분 · 글에 든 항목의 값만 간다. 이름과 지원자 번호는 가지 않는다(키는 1, 2, 3 …).
-        RuleTestDtos.Request sent = null;
-        for (Object request : fakeAgent.getRecorded()) {
-            if (request instanceof RuleTestDtos.Request && marker.equals(((RuleTestDtos.Request) request).getRule())) {
-                sent = (RuleTestDtos.Request) request;
-                break;
-            }
-        }
-        assertThat(sent).as("Fake Agent 가 받은 대상 조건 테스트 요청").isNotNull();
-        assertThat(sent.getTrack()).isEqualTo(Track.EXPERIENCED);
-        String sentText = objectMapper.writeValueAsString(sent);
-        int n = 0;
-        for (RuleTestDtos.Applicant applicant : sent.getApplicants()) {
-            assertThat(applicant.getKey()).isEqualTo(String.valueOf(++n));
-            for (RuleTestDtos.Value value : applicant.getData()) {
-                assertThat(value.getSource()).isEqualTo("근무경력");
-                assertThat(value.getField()).isEqualTo("기업명");
-            }
-        }
-        for (JsonNode row : tested.get("rows")) {
-            assertThat(sentText).doesNotContain(row.get("id").asText());
-            if (!row.get("name").asText().isEmpty()) {
-                assertThat(sentText).doesNotContain(row.get("name").asText());
-            }
-        }
-        // 테스트는 저장하지 않는다.
-        assertThat(apiGet(admin, url.replace("/test", "")).expect(200).json.get("items")).isEmpty();
+        // 대상 조건 테스트(POST question-types/test)는 2026-12-15 에 없앴다
+        assertThat(api(HttpMethod.POST, admin, AGENTS + "/" + newGrad + "/question-types/test", "{\"rule\":\"x\"}").status).isIn(404, 405);
     }
 
     @Test
@@ -994,7 +934,6 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertCode(api(HttpMethod.DELETE, interviewer, type, null), 403, "FORBIDDEN");
         assertCode(api(HttpMethod.POST, interviewer, AGENTS + "/" + id + "/question-types/order", "{\"ids\":[]}"), 403, "FORBIDDEN");
         assertCode(apiGet(interviewer, AGENTS + "/" + id + "/applicant-sources"), 403, "FORBIDDEN");
-        assertCode(api(HttpMethod.POST, interviewer, AGENTS + "/" + id + "/question-types/test", "{\"rule\":\"x\"}"), 403, "FORBIDDEN");
         assertCode(apiGet(interviewer, AGENTS + "/" + id + "/question-types/importable"), 403, "FORBIDDEN");
         assertCode(api(HttpMethod.POST, interviewer, AGENTS + "/" + id + "/question-types/import", "{\"items\":[]}"), 403, "FORBIDDEN");
         assertCode(apiGet(interviewer, AGENTS + "/" + id + "/follow-up"), 403, "FORBIDDEN");
@@ -1049,7 +988,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         throw new AssertionError("처음 넣은 면접 종류가 없습니다: " + track + " " + applicantType + " " + interviewType);
     }
 
-    /** 대상 조건 글이 든 질문 유형 본문(마지막으로 테스트한 글도 같은 글). unsure 가 null 이면 보내지 않는다. */
+    /** 대상 조건 글이 든 질문 유형 본문. unsure 가 null 이면 보내지 않는다. 예전 화면처럼 testedRule 도 보낸다(서버는 무시한다). */
     private static String questionType(String name, String unsure) {
         return "{\"name\":\"" + name + "\",\"description\":\"이동이 잦은 사람\",\"criteria\":\"이동을 결정한 기준을 확인한다.\","
                 + (unsure == null ? "" : "\"unsure\":\"" + unsure + "\",") + "\"target\":\"RULE\",\"rule\":\"" + RULE + "\",\"testedRule\":\"" + RULE

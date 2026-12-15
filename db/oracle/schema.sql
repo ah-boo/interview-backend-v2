@@ -1050,7 +1050,6 @@ create sequence question_sequence start with 1 increment by  1;
         target_rule varchar2(1000 char),
         sort_order number(10,0) not null,
         target_kind varchar2(10 char) not null,
-        tested_target_rule varchar2(1000 char),
         unsure_action varchar2(10 char) not null,
         primary key (question_type_id)
     );

@@ -72,7 +72,6 @@ erDiagram
         string target_kind
         string target_rule
         string unsure_action
-        string tested_target_rule
         string question_examples
         string fallback_question
         string banned_question

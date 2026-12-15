@@ -16,7 +16,7 @@
 | `auth` | `SecurityConfig`, `JwtTokenService`, `AuthService`, `TokenStore`, `AuthProvider`, `SecretsGuard` | 2.1 |
 | `user` | `PersonDirectory`, `PermissionService`, `GrantService`, `GrantSource`, `AdminUserController`, `AdminDepartmentController` | 2.4, 8 |
 | `persona` | `Persona`, `PersonaService`, `PersonaController`, `PersonaInitializer`, `PersonaDefaults`, `BadgeColor` | 2.12 |
-| `agentconfig` | `Agent`, `AgentConfigService`, `AgentConfigController`, `RuleTestService`, `Track`, `InterviewType`, `ApplicantType` | 7 |
+| `agentconfig` | `Agent`, `AgentConfigService`, `AgentConfigController`, `Track`, `InterviewType`, `ApplicantType` | 7 |
 | `briefing` | `BriefingNightBatch`, `BriefingNightController`, `NightBatchSource`, `BriefingProperties` | 14 |
 | `newgrad` | `NewGradController`, `NewGradSeasonController`, `NewGradMyController`, `NewGradGeneration`, `NewGradNightBatch`, `NewGradGrantSource` | 10, 12 |
 | `experienced` | 관리자: `ExperiencedController`, `ExpImporter`, `ExpAttachments`, `ExpInterviewSchedules`, `ExpGeneration` · `ExpGenerationRunner`(고른 질문만 다시 만들기를 다른 스레드에서). 채용 시스템의 뷰(2026-12-09. [experienced-view.md](experienced-view.md)): `ExperiencedSyncService`, `ViewExperiencedSource`, `ExperiencedViewDb`, `ExperiencedFileApiClient`. 면접위원: `ExperiencedMyController`, `ExpEvaluations`. 면접 방: `ExpRoomController`, `ExpRoomService`, `ExpRoomAccess`, `ExpRoomQuestions`. Agent 콜백: `ExpInternalRoomController`, `ExpRoomCallbacks`. 면접 뒤: `ExpReportWork`, `ExpMailWork`. 그 밖: `ExperiencedGrantSource`, `ExperiencedStatusService`, `ExpExtractRecovery`(멈춘 첨부파일 받기 · 추출 되돌리기), `ExperiencedSourceGuard`(prod 에서 견본 연동 막기) | 5, 11, 12, 17 |

@@ -151,27 +151,6 @@ public final class AgentConfigDtos {
         private final String hint;
     }
 
-    /** 대상 조건 테스트의 응답(POST question-types/test). */
-    @Getter
-    @AllArgsConstructor
-    public static class RuleTestDto {
-        private final List<RuleTestRow> rows;
-        /** 그 유형의 지원자 수. */
-        private final int total;
-        private final String testedRule;
-    }
-
-    @Getter
-    @AllArgsConstructor
-    public static class RuleTestRow {
-        /** 접수번호(신입) · 지원자ID(경력). */
-        private final String id;
-        private final String name;
-        /** HIT(해당) · MISS(해당 없음) · UNKNOWN(판단 불가). */
-        private final String result;
-        private final String reason;
-    }
-
     @Getter
     @AllArgsConstructor
     public static class PrepSetting {
@@ -216,8 +195,6 @@ public final class AgentConfigDtos {
         private final String rule;
         /** 판단이 애매하면 SKIP | ASK */
         private final String unsure;
-        /** 마지막으로 실제 지원자로 테스트한 대상 조건 글. */
-        private final String testedRule;
         private final String examples;
         private final String fallback;
         private final String ban;

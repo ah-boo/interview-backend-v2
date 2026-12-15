@@ -22,7 +22,7 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 55 |
-| 칸 | 857 |
+| 칸 | 856 |
 | 기본 키 | 55 |
 | 외래 키 | 76 |
 | 유니크 제약 | 8 |
@@ -99,7 +99,7 @@ erDiagram
     question_type {
         VARCHAR2 question_type_id PK
         VARCHAR2 agent_id FK
-        _ etc "그 밖의 칸 21개"
+        _ etc "그 밖의 칸 20개"
     }
     report_item {
         VARCHAR2 report_item_id PK
@@ -591,7 +591,7 @@ erDiagram
 | 공통 · 시스템 | [`permission_assignment`](#permission_assignment) | 권한 연결 | 12 | permission_assignment_id | 1 | 0 |
 | 에이전트 · 질문 설정 · 페르소나 | [`persona`](#persona) | 페르소나 | 14 | persona_id | 0 | 2 |
 | 에이전트 · 질문 설정 · 페르소나 | [`question_generation_setting`](#question_generation_setting) | 질문 준비 | 9 | agent_id | 1 | 1 |
-| 에이전트 · 질문 설정 · 페르소나 | [`question_type`](#question_type) | 질문 유형 | 23 | question_type_id | 1 | 4 |
+| 에이전트 · 질문 설정 · 페르소나 | [`question_type`](#question_type) | 질문 유형 | 22 | question_type_id | 1 | 4 |
 | 에이전트 · 질문 설정 · 페르소나 | [`report_item`](#report_item) | 리포트 항목 | 10 | report_item_id | 1 | 1 |
 | 에이전트 · 질문 설정 · 페르소나 | [`report_setting`](#report_setting) | 리포트 작성 | 11 | agent_id | 1 | 1 |
 
@@ -796,8 +796,7 @@ erDiagram
 | 19 | `target_rule` | 대상 조건 | VARCHAR2(1000 CHAR) | Y |  | 「지원자 정보.항목」을 넣은 글 그대로. ALL 이면 NULL |
 | 20 | `sort_order` | 보이는 순서(1부터) | NUMBER(10,0) | N |  | 서버가 빈틈없이 다시 매긴다 |
 | 21 | `target_kind` | 질문 대상 RULE(조건에 해당하는 지원자) · ALL(모든 지원자) | VARCHAR2(10 CHAR) | N |  |  |
-| 22 | `tested_target_rule` | 마지막으로 실제 지원자로 테스트한 대상 조건 글 | VARCHAR2(1000 CHAR) | Y |  | 지금 글과 다르면 화면이 "테스트 안 함". 테스트한 적이 없거나 ALL 이면 NULL |
-| 23 | `unsure_action` | 판단이 애매하면 SKIP(질문 만들지 않음) · ASK(질문 만들기) | VARCHAR2(10 CHAR) | N |  |  |
+| 22 | `unsure_action` | 판단이 애매하면 SKIP(질문 만들지 않음) · ASK(질문 만들기) | VARCHAR2(10 CHAR) | N |  |  |
 
 - 기본 키: (`question_type_id`)
 - FK `question_type_agent_id_foreign_key`: (agent_id) → `question_generation_setting`(agent_id)
@@ -807,7 +806,7 @@ erDiagram
 - CHECK `question_type_check_2`: `(REGEXP_LIKE(question_type_id, '^QTP[0-9]{16}$'))`
 - CHECK `question_type_check_3`: `(target_kind IN ('RULE', 'ALL'))`
 - CHECK `question_type_check_4`: `(unsure_action IN ('SKIP', 'ASK'))`
-- CHECK `question_type_check_5`: `((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL AND tested_target_rule IS NULL))`
+- CHECK `question_type_check_5`: `((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL))`
 - CHECK `question_type_check_6`: `(sort_order >= 1)`
 - CHECK `question_type_check_7`: `(is_enabled IN ('Y', 'N'))`
 - CHECK `question_type_check_8`: `(priority_rank >= 1)`

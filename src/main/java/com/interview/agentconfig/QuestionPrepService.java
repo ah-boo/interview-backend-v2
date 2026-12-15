@@ -359,7 +359,6 @@ public class QuestionPrepService {
             names.add(name);
             QuestionType copy = copyOf(item, agent.getId(), ++order, ++rank);
             copy.setName(name);
-            copy.setTestedRule(null);
             copy.setGroupName(null);
             copy.stamp(Agents.who(user), now);
             typeRepository.save(copy);
@@ -477,7 +476,6 @@ public class QuestionPrepService {
         maxLen(txt(body, "criteria"), GUIDE_MAX, "질문 생성 기준은");
         if (!all) {
             maxLen(txt(body, "rule"), RULE_MAX, "대상 조건은");
-            maxLen(txt(body, "testedRule"), RULE_MAX, "대상 조건은");
         }
         maxLen(txt(body, "examples"), EXAMPLES_MAX, "질문 예시는");
         maxLen(txt(body, "fallback"), FALLBACK_MAX, "대체 질문은");
@@ -500,7 +498,6 @@ public class QuestionPrepService {
         type.setTarget(all ? QuestionType.TARGET_ALL : QuestionType.TARGET_RULE);
         type.setRule(all ? null : txt(body, "rule"));
         type.setUnsure(QuestionType.UNSURE_ASK.equals(txt(body, "unsure")) ? QuestionType.UNSURE_ASK : QuestionType.UNSURE_SKIP);
-        type.setTestedRule(all ? null : emptyToNull(txt(body, "testedRule")));
         type.setExamples(emptyToNull(txt(body, "examples")));
         type.setFallback(emptyToNull(txt(body, "fallback")));
         type.setBan(emptyToNull(txt(body, "ban")));
@@ -521,7 +518,6 @@ public class QuestionPrepService {
         copy.setTarget(t.getTarget());
         copy.setRule(t.getRule());
         copy.setUnsure(t.getUnsure());
-        copy.setTestedRule(t.getTestedRule());
         copy.setExamples(t.getExamples());
         copy.setFallback(t.getFallback());
         copy.setBan(t.getBan());
@@ -533,7 +529,7 @@ public class QuestionPrepService {
         return new AgentConfigDtos.QuestionTypeDto(type.getId(), type.getName(), nullToEmpty(type.getDescription()),
                 nullToEmpty(type.getCriteria()), nullToEmpty(type.getPurpose()), type.getRank(), nullToEmpty(type.getGroupName()),
                 type.isFillOnly(), type.getTarget(), nullToEmpty(type.getRule()), type.getUnsure(),
-                nullToEmpty(type.getTestedRule()), nullToEmpty(type.getExamples()), nullToEmpty(type.getFallback()),
+                nullToEmpty(type.getExamples()), nullToEmpty(type.getFallback()),
                 nullToEmpty(type.getBan()), type.isEnabled(), Times.toOffset(type.getUpdatedAt()), names.of(type.getUpdatedBy()));
     }
 }

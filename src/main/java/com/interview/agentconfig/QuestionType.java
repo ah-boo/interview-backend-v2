@@ -89,10 +89,6 @@ public class QuestionType extends AuditedRow {
     @Column(name = "unsure_action", nullable = false, length = 10)
     private String unsure;
 
-    /** 마지막으로 실제 지원자로 테스트한 대상 조건 글. 지금 글과 다르면 화면이 "테스트 안 함"으로 보인다. */
-    @Column(name = "tested_target_rule", length = 1000)
-    private String testedRule;
-
     /** 질문 예시(한 줄에 하나). */
     @Column(name = "question_examples", length = 1000)
     private String examples;

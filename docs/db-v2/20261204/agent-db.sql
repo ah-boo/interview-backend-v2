@@ -87,7 +87,6 @@ CREATE TABLE question_type (
   target_kind         VARCHAR2(10 CHAR) NOT NULL,
   target_rule         VARCHAR2(1000 CHAR),
   unsure_action       VARCHAR2(10 CHAR) DEFAULT 'SKIP' NOT NULL,
-  tested_target_rule  VARCHAR2(1000 CHAR),
   question_examples   VARCHAR2(1000 CHAR),
   fallback_question   VARCHAR2(500 CHAR),
   banned_question     VARCHAR2(1000 CHAR),
@@ -103,7 +102,7 @@ CREATE TABLE question_type (
   CONSTRAINT question_type_check_2 CHECK (REGEXP_LIKE(question_type_id, '^QTP[0-9]{16}$')),
   CONSTRAINT question_type_check_3 CHECK (target_kind IN ('RULE', 'ALL')),
   CONSTRAINT question_type_check_4 CHECK (unsure_action IN ('SKIP', 'ASK')),
-  CONSTRAINT question_type_check_5 CHECK ((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL AND tested_target_rule IS NULL)),
+  CONSTRAINT question_type_check_5 CHECK ((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL)),
   CONSTRAINT question_type_check_6 CHECK (sort_order >= 1),
   CONSTRAINT question_type_check_7 CHECK (is_enabled IN ('Y', 'N')),
   CONSTRAINT question_type_check_8 CHECK (priority_rank >= 1),
@@ -122,7 +121,6 @@ COMMENT ON COLUMN question_type.generation_criteria IS '질문 생성 기준("�
 COMMENT ON COLUMN question_type.target_kind IS '질문 대상 RULE(조건에 해당하는 지원자) · ALL(모든 지원자)';
 COMMENT ON COLUMN question_type.target_rule IS '대상 조건. 「지원자 정보.항목」을 넣은 글 그대로. ALL 이면 NULL';
 COMMENT ON COLUMN question_type.unsure_action IS '판단이 애매하면 SKIP(질문 만들지 않음) · ASK(질문 만들기)';
-COMMENT ON COLUMN question_type.tested_target_rule IS '마지막으로 실제 지원자로 테스트한 대상 조건 글. 지금 글과 다르면 화면이 "테스트 안 함". 테스트한 적이 없거나 ALL 이면 NULL';
 COMMENT ON COLUMN question_type.question_examples IS '질문 예시. 한 줄에 하나';
 COMMENT ON COLUMN question_type.fallback_question IS '대체 질문. AI가 질문을 못 만들 때 넣는다';
 COMMENT ON COLUMN question_type.banned_question IS '이 질문 유형의 금지 질문';

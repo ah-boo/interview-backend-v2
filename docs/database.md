@@ -72,7 +72,7 @@
 - 경력 일정 화면의 면접 종류는 일정 줄의 `agent_id`(불러올 때 맞춰 저장한 것)로 찾는다(2026-12-07). 면접 방 · 질문이 그 값을 쓰므로 화면도 같은 것을 보인다. `agent_id` 가 빈 줄(맞추지 못한 일정)만 유형 + 면접 종류 코드로 찾는다.
 - 면접위원의 "처음 질문으로"는 다시 만든 질문 묶음을 지우지 않고 지난 줄(`is_current` = N)로 둔다(2026-12-07. 신입 · 경력. 새 구상 `new-grad-generation-db.md` 2절 6번). 질문 줄도 그대로다. 신입은 그 묶음의 질문에 한 물었음 표시만 지운다. 그래서 다시 만든 횟수는 이어서 세고, 지난 묶음이 쓴 에이전트 · 페르소나는 쓰인 것으로 남는다.
 - 시퀀스 넷의 설정(1 ~ 99,999,999, 순환, 캐시 20. 새 구상 `sequences.md`)은 `schema.sql` 이 아니라 `design-constraints.sql` 의 첫 묶음(`ALTER SEQUENCE` 네 줄)이 넣는다(2026-12-07). `schema.sql` 은 Hibernate 가 `start with 1 increment by 1` 로만 만들기 때문이다. 서버도 번호를 8자리로 맞추므로(`DatedIdGenerator`) 이 문장을 돌리기 전에도 ID 는 깨지지 않는다.
-- `permission_assignment` 의 `permission_code` 인덱스는 뺐다(2026-12-07. 설계에 없다. 유니크 제약이 같은 칸으로 시작한다). 앞 판의 `schema.sql` 로 만든 스키마에서는 `db/oracle/changes/20261207_drop_permission_code_index.sql` 을 한 번 돌린다.
+- `permission_assignment` 의 `permission_code` 인덱스는 뺐다(2026-12-07. 설계에 없다. 유니크 제약이 같은 칸으로 시작한다).
 - 처음 코드(`CodeDefaults`)에 새 코드가 생기면, 이미 있는 그룹에도 서버가 뜰 때 그 코드만 끝 순서로 더한다(2026-12-07). 있는 코드는 건드리지 않고, 지움 표시한 그룹 · 코드는 되살리지 않는다.
 - 마감한 신입 채용 시즌을 목록에서 숨기는 30일은 마감일(`closed_at`)이 아니라 마감한 때(마감으로 바꾼 줄의 `updated_at`)부터 센다(2026-12-07. 새 구상 `new-grad-db.md` 3.1).
 - 질문 은행 표(`question_bank`)는 2026-12-15 에 없앴다(화면 · API 명세 9.5 · 경력 면접 방 context 의 `questionBank` 도 함께). 사내 옛 DB 의 표는 `reset-app-tables.sql` 이 지운다(목록에 남겨 둠). local 시드(`LocalSeedRunner`)는 질문 유형 견본만 넣는다.
@@ -90,7 +90,7 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 
 ## 3. Oracle 로 전환 (dev / prod)
 
-1. **스키마 만들기**: `db/oracle/schema.sql` 을 대상 스키마에서 실행한다(시퀀스 → 테이블 → 인덱스·유니크). 이어서 `db/oracle/design-constraints.sql` 을 실행한다(2026-12-06): 새 DB 설계(`docs/db-v2/20261204/*.sql`)에는 있고 엔티티로는 적을 수 없어 `schema.sql` 에 없는 CHECK 201개 · 외래 키 60개 · 유니크 인덱스 22개(함수 인덱스) · 인덱스 5개다. 표가 비어 있을 때 돌린다. 옛 판(표 이름이 `IV_` 로 시작)이 돌던 스키마라면 먼저 `db/oracle/changes/20261206_drop_iv_tables.sql` 로 옛 표 42개와 시퀀스 42개를 지운다(옛 데이터는 옮기지 않는다).
+1. **스키마 만들기**: `db/oracle/schema.sql` 을 대상 스키마에서 실행한다(시퀀스 → 테이블 → 인덱스·유니크). 이어서 `db/oracle/design-constraints.sql` 을 실행한다(2026-12-06): 새 DB 설계(`docs/db-v2/20261204/*.sql`)에는 있고 엔티티로는 적을 수 없어 `schema.sql` 에 없는 CHECK 201개 · 외래 키 60개 · 유니크 인덱스 22개(함수 인덱스) · 인덱스 5개다. 표가 비어 있을 때 돌린다.
 2. **환경변수**: `SPRING_PROFILES_ACTIVE=dev`(또는 `prod`), `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. 개발(dev)은 표 이름에 `DEV_` 가 붙으므로 스크립트도 접두사를 붙인 판을 돌린다(아래 "운영과 개발이 DB 를 같이 쓴다").
 3. 앱은 `ddl-auto=validate` 로 뜬다. 테이블·컬럼이 엔티티와 다르면 시작하지 못한다(오류 메시지에 어긋난 컬럼이 나온다).
 4. 드라이버는 `ojdbc8`(Spring Boot 가 버전을 관리), 방언은 `Oracle12cDialect`(12c 이상의 `fetch first` 페이지 문법을 쓴다. 11g 면 `application-dev.yml` 의 `database-platform` 을 `Oracle10gDialect` 로 바꾼다).
@@ -127,15 +127,11 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 
 `schema.sql` 은 "처음부터 만드는" 스크립트다. 운영 DB 에는 통째로 실행하지 않는다.
 
-**사내 DB 는 통째로 다시 만든다(2026-12-15 사용자 결정 "디비도 많이 변했으니깐 전체 삭제 후 저장할꺼야")**: 아래 "다시 만들기" 순서로 돌린다. 단계마다 변경 SQL(`changes/`)을 더 만들지 않는다. 지금 있는 `changes/` 파일과 아래 1 ~ 4 는 그 전(2026-12-14 ~ 15 단계별 적용)의 기록이다.
+**사내 DB 는 통째로 다시 만든다(2026-12-15 사용자 결정 "디비도 많이 변했으니깐 전체 삭제 후 저장할꺼야")**: 아래 "다시 만들기" 순서로 돌린다. 변경 SQL 을 만들지 않는다. 그 전(2026-12-06 ~ 15)의 단계별 변경 SQL `db/oracle/changes/` 21개는 2026-12-15 에 지웠다(git 기록에 있다. 거기에만 있던 칸 설명은 설계 SQL 로 옮겼다).
 
-**다시 만들기**(데이터가 모두 사라진다): `db/oracle/reset-app-tables.sql`(앱 표 56개와 없앤 옛 표, 시퀀스 넷을 지움. 사내 사용자 · 부서 표는 건드리지 않음. 개발 DB 는 파일 안의 `prefix` 를 `DEV_` 로) → `schema.sql` → `design-constraints.sql` → 앱을 띄운다(코드 · 에이전트 · 페르소나 · 처음 관리자는 앱이 넣는다). 표를 더하거나 없애면 이 파일의 목록도 고친다(빠지면 `OracleSchemaTest.resetScriptCoversEverySchemaObject` 가 실패한다. 없앤 표는 목록에 남긴다).
+**다시 만들기**(데이터가 모두 사라진다): `db/oracle/reset-app-tables.sql`(앱 표 55개와 없앤 옛 표, 시퀀스 넷을 지움. 사내 사용자 · 부서 표는 건드리지 않음. 개발 DB 는 파일 안의 `prefix` 를 `DEV_` 로) → `schema.sql` → `design-constraints.sql` → 앱을 띄운다(코드 · 에이전트 · 페르소나 · 처음 관리자는 앱이 넣는다). 표를 더하거나 없애면 이 파일의 목록도 고친다(빠지면 `OracleSchemaTest.resetScriptCoversEverySchemaObject` 가 실패한다. 없앤 표는 목록에 남긴다).
 
-1. 엔티티를 고치고 `./gradlew generateOracleSchema`.
-2. `git diff db/oracle/schema.sql` 로 바뀐 부분을 본다.
-3. 그 차이를 `ALTER TABLE ...` 문으로 옮겨 `db/oracle/changes/날짜_설명.sql` 로 저장한다(예: `20261120_add_interview_location.sql`). 지금 있는 것: `20261206_drop_iv_tables.sql`(옛 `IV_` 표 · 시퀀스 지우기), `20261207_drop_permission_code_index.sql`(권한 연결의 남는 인덱스 지우기), `20261209_experienced_report_items.sql` · `20261209_experienced_report_items-dev.sql`(경력 에이전트의 리포트 항목을 새 견본으로. 표는 그대로이고 데이터만 바꾼다), `20261211_drop_question_type_judgment.sql`(판단 결과 표 둘 지우기), `20261214_season_applicant_type.sql`(채용 시즌에 유형 칸. 이미 있는 시즌은 지원자 유형이 하나면 그 값, 아니면 OPEN).
-   - 2026-12-14 부터는 한 파일에 `prefix` 변수를 두어 운영 · 개발 DB 에 같이 쓴다(표 이름을 문자열로 이어 붙여 `EXECUTE IMMEDIATE`). 이미 적용된 DB 에 다시 돌려도 되게 있는지 먼저 본다. 필수 칸은 NULL 허용으로 더하고 → 값을 채우고 → NOT NULL 로 바꾼다.
-4. 배포 순서: ALTER 실행 → 앱 배포. 컬럼 삭제·이름 변경은 두 번에 나눈다(새 컬럼 추가 → 앱 배포 → 옛 컬럼 삭제).
+실제 운영을 시작해 운영 데이터를 지켜야 하게 되면, 그때 ALTER 문을 쓰는 방식을 다시 정한다: 엔티티를 고치고 `./gradlew generateOracleSchema` → `git diff db/oracle/schema.sql` 로 차이를 보고 ALTER 문으로 옮긴다. 필수 칸은 NULL 허용으로 더하고 → 값을 채우고 → NOT NULL 로 바꾼다. 칸 이름 바꾸기 · 지우기는 두 번에 나눈다. 배포는 ALTER → 앱.
 
 Flyway 같은 마이그레이션 도구는 아직 넣지 않았다([open-questions.md](open-questions.md)).
 
@@ -146,7 +142,7 @@ Flyway 같은 마이그레이션 도구는 아직 넣지 않았다([open-questio
 - 그래서 개발 서버와 로컬의 표 · 시퀀스 이름 앞에 `DEV_` 를 붙여 나눈다(2026-12-07). 운영은 접두사가 없다. 로컬은 PC 의 H2 를 쓰지만 같은 접두사를 쓴다: 로컬 PC 를 공용 DB 에 붙여도 운영의 표를 건드리지 않는다. 2026-12-07 전에 만든 로컬 H2 파일(`data/`)에는 접두사 없는 옛 표가 남는다. 쓰지 않으니 `data/` 를 지우고 새로 띄운다.
   - 값은 설정 `app.db.table-prefix`(환경변수 `DB_TABLE_PREFIX`) 하나다. dev · local 프로파일의 기본이 `DEV_` 이고 prod 와 테스트(`application-test.yml`)는 비어 있다. dev 인데 비었거나 prod 인데 값이 있으면 서버가 뜨지 않는다(`common.TablePrefixConfig`).
   - JPA 는 이름 규칙(`common.TablePrefixNamingStrategy`)이 표 · 시퀀스 이름 앞에 붙인다. 엔티티와 설계 문서의 이름은 그대로다. MyBatis 는 매퍼 XML 의 `${tablePrefix}` 자리에 같은 값을 넣는다(XML 을 읽을 때 한 번).
-  - 개발 DB 에 돌릴 스크립트: `./gradlew generatePrefixedSchema` 가 `db/oracle` 의 스크립트(`schema.sql` · `design-constraints.sql` · `changes/`)에 접두사를 붙여 `build/db/oracle-prefixed/` 에 만든다. 표 · 시퀀스뿐 아니라 제약 · 인덱스 이름에도 붙는다(Oracle 은 한 계정 안에서 이 이름들도 겹치면 안 된다). 원본은 운영용으로 접두사 없이 둔다. 이 도구는 표를 만드는 문장(create · alter · drop, 제약, 인덱스)의 이름만 바꾸고 `SELECT` · `UPDATE` · `INSERT` 안의 이름은 바꾸지 않는다. 그래서 데이터를 바꾸는 변경 SQL 은 `DEV_` 를 붙인 판(파일 이름 끝 -dev)을 따로 둔다(예: `20261209_experienced_report_items-dev.sql`).
+  - 개발 DB 에 돌릴 스크립트: `./gradlew generatePrefixedSchema` 가 `db/oracle` 의 스크립트(`schema.sql` · `design-constraints.sql` · `reset-app-tables.sql`)에 접두사를 붙여 `build/db/oracle-prefixed/` 에 만든다. 표 · 시퀀스뿐 아니라 제약 · 인덱스 이름에도 붙는다(Oracle 은 한 계정 안에서 이 이름들도 겹치면 안 된다). 원본은 운영용으로 접두사 없이 둔다. 이 도구는 표를 만드는 문장(create · alter · drop, 제약, 인덱스)의 이름만 바꾸고 `SELECT` · `UPDATE` · `INSERT` 안의 이름은 바꾸지 않는다. `reset-app-tables.sql` 은 파일 안의 `prefix` 값으로 접두사를 붙인다.
   - 확인한 것: H2 에 `DEV_` 를 넣고 DB 쪽(JPA · MyBatis)을 띄워 표 56개 · 시퀀스 4개가 접두사를 달고(2026-12-15 코드 표 둘을 없애 58 → 56), 엔티티 56개의 JPA 조회와 조회 매퍼 여덟 가운데 일곱(`NewGradQuestionQueryMapper` 는 이 테스트에 아직 넣지 않았다)의 모든 문장이 그 표로 가고, 설계의 제약도 접두사 붙은 이름으로 걸린다(`TablePrefixContextTest`). 서버 전체를 띄워 처음 값이 접두사 붙은 표에 들어가는 것은 만들 때 한 번 보았다(테스트로 남기지는 않았다). 실제 Oracle 에서는 돌려 보지 못했다.
   - 나뉘지 않는 것: Redis 의 키, 첨부파일 폴더(`app.experienced.attachment-dir`)는 접두사와 무관하다. 개발과 운영이 같은 Redis · 같은 폴더를 쓰지 않게 따로 둔다.
 - 구조를 바꿀 때는 옛 판 앱과 새 판 앱이 둘 다 도는 변경(늘리기 · 더하기 · 느슨하게 하기)만 한다.

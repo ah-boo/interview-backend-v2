@@ -46,7 +46,7 @@ API 명세는 세 레포가 함께 쓰는 약속이다. 원본은 프로젝트 �
 
 - 각 단계는 별도 PR 이다.
 - 단계 사이에 덜 끝난 동작이 드러나면 안 되면 기능 플래그(`app.features.<이름>`) 뒤에 둔다.
-- DB 컬럼 변경이 따라오면 `add-entity-and-migration` skill 의 5장(ALTER 문)도 따른다.
+- DB 컬럼 변경이 따라오면 `add-entity-and-migration` skill 의 5장(사내 DB 통째로 다시 만들기)도 따른다.
 
 ## 배포 순서 (세 레포 공통)
 

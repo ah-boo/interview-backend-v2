@@ -1,5 +1,7 @@
 # 신입 지원자 DB(새 구상)
 
+> **지난 설계 기록(2026-12-15)**: 이 문서는 그때 정한 것과 이유의 기록이다. 그 뒤에 바뀐 것이 모두 반영돼 있지는 않다. 지금 DB 의 모양은 `docs/db-spec-oracle.md`(명세) · `docs/database.md`(결정) · `db/oracle/schema.sql` 을 본다.
+>
 > 작성: 2026-12-04 · 브랜치 `db-review-20261204` · 기준: 사용자가 준 업로드 항목 목록(`upload-items.md`)과 같은 날 이야기한 것(`upload-items-vs-db.md` 3a절)
 >
 > 표별 칸(3절)과 생성 스크립트(`new-grad-db.sql`)는 `tools/db/build-newgrad-20261204.js` 가 한 곳에서 만든다. 칸을 바꿀 때는 그 스크립트를 고치고 `node tools/db/build-newgrad-20261204.js` 를 돌린다.

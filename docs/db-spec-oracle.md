@@ -1,11 +1,11 @@
 # DB 명세서 (Oracle): ERD · 테이블 명세서
 
-> 기준: 2026-12-15 `디비변경-화면변경` 브랜치(이식 P037 까지). **Oracle 19c 에 만들어지는 모양 그대로** 적었다: 타입은 Oracle 타입, 제약 · 인덱스 이름은 Oracle 에 걸리는 이름이다.
+> 기준: 2026-12-15 `디비변경-화면변경` 브랜치. **Oracle 19c 에 만들어지는 모양 그대로** 적었다: 타입은 Oracle 타입, 제약 · 인덱스 이름은 Oracle 에 걸리는 이름이다.
 >
 > 만든 법: 아래 파일에서 뽑아 만들었다(손으로 쓰지 않는다). 스키마가 바뀌면 `./gradlew generateOracleSchema generateDesignConstraints` 뒤에 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 다시 뽑는다.
 > - 표 · 칸 · 타입 · NOT NULL · 기본 키 · 유니크 · 인덱스: `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema` 로 나온 것)
 > - CHECK · 외래 키 · 함수 인덱스 · 시퀀스 설정: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)
-> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 단계별 바꾸기 SQL(`db/oracle/changes/`)의 것이 설계 SQL(`docs/db-v2/20261204/`)의 것보다 앞선다. 주석이 없는 칸은 엔티티의 설명을 옮겼다.
+> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 설계 SQL(`docs/db-v2/20261204/*.sql`)에서 읽는다. 주석이 없는 칸은 엔티티의 설명을 옮겼다.
 >
 > 개발 DB 처럼 표 이름에 접두사(`DEV_` 등)를 붙인 곳은 표 · 제약 · 인덱스 이름 앞에 그 접두사가 붙는다. 표와 칸이 왜 그런 모양인지(결정 · 이력)는 [database.md](database.md), 업무 흐름으로 본 그림은 [erd.md](erd.md).
 
@@ -789,10 +789,10 @@ erDiagram
 | 12 | `question_examples` | 질문 예시 | VARCHAR2(1000 CHAR) | Y |  | 한 줄에 하나 |
 | 13 | `fallback_question` | 대체 질문 | VARCHAR2(500 CHAR) | Y |  | AI가 질문을 못 만들 때 넣는다 |
 | 14 | `is_fill_only` | 모자랄 때만 | VARCHAR2(1 CHAR) | N |  | Y 면 다른 질문 유형으로 최대 질문 수를 채우지 못할 때만 쓴다 |
-| 15 | `group_name` | 묶음 이름 | VARCHAR2(50 CHAR) | Y |  | 같은 순위의 줄은 같은 값 |
+| 15 | `group_name` | 묶음 이름 | VARCHAR2(50 CHAR) | Y |  | 같은 순위의 줄은 같은 값. 묶음이 한 줄이면 비워도 된다. 예 경험 심층형 |
 | 16 | `question_type_name` | 질문 유형 이름 | VARCHAR2(100 CHAR) | N |  | 지우지 않은 것끼리, 같은 에이전트 안에서 겹치지 않는다 |
-| 17 | `purpose` | 확인하려는 것 | VARCHAR2(200 CHAR) | Y |  | 신입은 이 글로 지원자마다 확인할 점을 쓴다 |
-| 18 | `priority_rank` | 순위(1부터) | NUMBER(10,0) | N |  | 같은 수면 같은 순위 묶음 |
+| 17 | `purpose` | 확인하려는 것 | VARCHAR2(200 CHAR) | Y |  | 신입은 이 글로 지원자마다 확인할 점을 쓴다. 예 개인 역할, 협업 |
+| 18 | `priority_rank` | 순위(1부터) | NUMBER(10,0) | N |  | 같은 수면 같은 순위 묶음(묶음 안의 차례는 뜻이 없다). sort_order 순으로 줄지 않고 하나씩만 는다 |
 | 19 | `target_rule` | 대상 조건 | VARCHAR2(1000 CHAR) | Y |  | 「지원자 정보.항목」을 넣은 글 그대로. ALL 이면 NULL |
 | 20 | `sort_order` | 보이는 순서(1부터) | NUMBER(10,0) | N |  | 서버가 빈틈없이 다시 매긴다 |
 | 21 | `target_kind` | 질문 대상 RULE(조건에 해당하는 지원자) · ALL(모든 지원자) | VARCHAR2(10 CHAR) | N |  |  |
@@ -1330,14 +1330,14 @@ erDiagram
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
-| 7 | `content` | 확인할 점의 설명: 무엇을 물어 확인할지 | VARCHAR2(1000 CHAR) | Y |  |  |
+| 7 | `content` | 확인할 점의 설명: 무엇을 물어 확인할지 | VARCHAR2(1000 CHAR) | Y |  | 제목과 함께 차거나 함께 빈다 |
 | 8 | `kind_report_id` | 어느 면접 종류별 리포트의 칸인가 | VARCHAR2(20 CHAR) | N | FK, UK | → new_grad_interview_kind_report.kind_report_id |
 | 9 | `question_type_id` | 어느 질문 유형의 칸인가 | VARCHAR2(20 CHAR) | N | FK, UK | → question_type.question_type_id. 리포트마다 질문 유형 하나에 하나 |
 | 10 | `question_type_name` | 만든 때의 질문 유형 이름(화면의 배지) | VARCHAR2(100 CHAR) | N |  |  |
 | 11 | `sequence_number` | 리포트 안의 순서(질문 유형의 순서, 1부터) | NUMBER(3) | N | UK |  |
-| 12 | `sources` | 요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것 | VARCHAR2(500 CHAR) | Y |  |  |
-| 13 | `summary` | 요약: 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장 | VARCHAR2(1000 CHAR) | N |  |  |
-| 14 | `title` | 확인할 점의 제목(면접 중 핵심 검증사항) | VARCHAR2(200 CHAR) | Y |  | 만들지 못했으면 NULL |
+| 12 | `sources` | 근거 항목 | VARCHAR2(500 CHAR) | Y |  | 요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것. 예 대내외활동.활동내용 |
+| 13 | `summary` | 요약 | VARCHAR2(1000 CHAR) | N |  | 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) |
+| 14 | `title` | 확인할 점의 제목(면접 중 핵심 검증사항) | VARCHAR2(200 CHAR) | Y |  | 만들지 못했으면 NULL. 예 학업 중 휴학 |
 
 - 기본 키: (`check_point_id`)
 - FK `new_grad_check_point_kind_report_id_foreign_key`: (kind_report_id) → `new_grad_interview_kind_report`(kind_report_id)
@@ -1457,7 +1457,7 @@ erDiagram
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
-| 7 | `check_point_id` | 바탕 확인할 점 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_check_point.check_point_id. 확인할 점에서 만든 준비된 질문만 채운다 |
+| 7 | `check_point_id` | 바탕 확인할 점 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_check_point.check_point_id. 확인할 점에서 만든 준비된 질문만 채운다(꼬리 질문 · 대체 질문은 NULL. 2026-12-14) |
 | 8 | `copied_from_question_id` | 고른 질문만 다시 만들 때 바탕 묶음에서 그대로 옮겨 적은 줄이면 그 줄 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question.question_id. NULL = 이 묶음에서 AI가 만든 줄 |
 | 9 | `default_question_id` | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question.question_id(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
 | 10 | `evaluation_guide` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
@@ -1542,11 +1542,11 @@ erDiagram
 | 11 | `base_question_set_id` | 고른 질문만 다시 만들 때 바탕 묶음 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question_set.question_set_id. ALL 이면 NULL |
 | 12 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
 | 13 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다(2.2의 1번) |
-| 14 | `default_question_set_id` | 페르소나 묶음이 말투를 바꾼 기본 묶음 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question_set.question_set_id(2026-12-15). 페르소나 묶음만 채운다 |
+| 14 | `default_question_set_id` | 페르소나 묶음이 말투를 바꾼 기본 묶음 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question_set.question_set_id(2026-12-15). 페르소나 묶음만 채운다. NULL = 기본 묶음, 값이 있으면 페르소나 묶음(만든 쪽 칸 creator_kind 는 2026-12-15 에 없앴다) |
 | 15 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류. 질문 묶음은 개수 부족의 까닭도 적는다 |
 | 16 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
 | 17 | `generation_result` | 상태 · 결과 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 들어감) · FAILED(실패) |
-| 18 | `kind_report_id` | 만들 때 쓴 면접 종류별 리포트 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_interview_kind_report.kind_report_id. 없었거나 실패했으면 NULL |
+| 18 | `kind_report_id` | 만들 때 쓴 면접 종류별 리포트 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_interview_kind_report.kind_report_id. 없었거나 실패했으면 NULL(확인할 점 없이 만든 묶음) |
 | 19 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  | 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
 | 20 | `needs_regeneration` | 다시 만들 것인가(2.3의 2번) | VARCHAR2(1 CHAR) | N |  |  |
 | 21 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
@@ -1891,14 +1891,14 @@ erDiagram
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
-| 7 | `content` | 확인할 점의 설명: 무엇을 물어 확인할지 | VARCHAR2(1000 CHAR) | Y |  |  |
+| 7 | `content` | 확인할 점의 설명: 무엇을 물어 확인할지 | VARCHAR2(1000 CHAR) | Y |  | 제목과 함께 차거나 함께 빈다 |
 | 8 | `kind_report_id` | 어느 면접 종류별 리포트의 칸인가 | VARCHAR2(20 CHAR) | N | FK, UK | → experienced_interview_kind_report.kind_report_id |
 | 9 | `question_type_id` | 어느 질문 유형의 칸인가 | VARCHAR2(20 CHAR) | N | FK, UK | → question_type.question_type_id. 리포트마다 질문 유형 하나에 하나 |
 | 10 | `question_type_name` | 만든 때의 질문 유형 이름(화면의 배지) | VARCHAR2(100 CHAR) | N |  |  |
 | 11 | `sequence_number` | 리포트 안의 순서(질문 유형의 순서, 1부터) | NUMBER(3) | N | UK |  |
-| 12 | `sources` | 요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것 | VARCHAR2(500 CHAR) | Y |  |  |
-| 13 | `summary` | 요약: 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장 | VARCHAR2(1000 CHAR) | N |  |  |
-| 14 | `title` | 확인할 점의 제목 | VARCHAR2(200 CHAR) | Y |  | 만들지 못했으면 NULL |
+| 12 | `sources` | 근거 항목 | VARCHAR2(500 CHAR) | Y |  | 요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것. 예 근무경력.담당업무 |
+| 13 | `summary` | 요약 | VARCHAR2(1000 CHAR) | N |  | 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장 |
+| 14 | `title` | 확인할 점의 제목 | VARCHAR2(200 CHAR) | Y |  | 만들지 못했으면 NULL. 예 이직 사유 |
 
 - 기본 키: (`check_point_id`)
 - FK `exp_check_point_kind_report_id_foreign_key`: (kind_report_id) → `experienced_interview_kind_report`(kind_report_id)
@@ -1981,7 +1981,7 @@ erDiagram
 | 15 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | 상태 RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패) |
 | 16 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
 | 17 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
-| 18 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, common-report-v1. 2026-12-15). 그 전에 만든 줄은 NULL |
+| 18 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, common-report-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL |
 
 - 기본 키: (`pre_interview_report_id`)
 - 인덱스 `exp_pre_interview_report_applicant_number_index`: (applicant_number)
@@ -2037,7 +2037,7 @@ erDiagram
 | 4 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 | 5 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 7 | `check_point_id` | 바탕 확인할 점 | VARCHAR2(20 CHAR) | Y | FK | → experienced_check_point.check_point_id. 확인할 점에서 만든 준비된 질문만 채운다 |
+| 7 | `check_point_id` | 바탕 확인할 점 | VARCHAR2(20 CHAR) | Y | FK | → experienced_check_point.check_point_id. 확인할 점에서 만든 준비된 질문만 채운다(꼬리 질문 · 대체 질문은 NULL. 2026-12-15). 옮겨 적은 줄은 바탕 줄의 값 |
 | 8 | `copied_from_question_id` | 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id |
 | 9 | `default_question_id` | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
 | 10 | `evaluation_guide` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
@@ -2101,16 +2101,16 @@ erDiagram
 | 11 | `base_question_set_id` | 고른 질문만 다시 만들 때 바탕 묶음 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question_set.question_set_id. ALL 이면 NULL |
 | 12 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | 만든 까닭 FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
 | 13 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y |
-| 14 | `default_question_set_id` | 페르소나 묶음이 말투를 바꾼 기본 묶음 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question_set.question_set_id(2026-12-15). 페르소나 묶음만 채운다 |
+| 14 | `default_question_set_id` | 페르소나 묶음이 말투를 바꾼 기본 묶음 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question_set.question_set_id(2026-12-15). 페르소나 묶음만 채운다. NULL = 기본 묶음, 값이 있으면 페르소나 묶음(만든 쪽 칸 creator_kind 는 2026-12-15 에 없앴다) |
 | 15 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 질문 묶음은 개수 부족의 까닭도 적는다 |
 | 16 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  |  |
 | 17 | `generation_result` | 상태 · 결과 | VARCHAR2(20 CHAR) | N |  | 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED |
-| 18 | `kind_report_id` | 만들 때 쓴 면접 종류별 리포트 | VARCHAR2(20 CHAR) | Y | FK | → experienced_interview_kind_report.kind_report_id. 없었거나 실패했으면 NULL |
+| 18 | `kind_report_id` | 만들 때 쓴 면접 종류별 리포트 | VARCHAR2(20 CHAR) | Y | FK | → experienced_interview_kind_report.kind_report_id. 없었거나 실패했으면 NULL(확인할 점 없이 만든 질문. 2026-12-15) |
 | 19 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
 | 20 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
 | 21 | `persona_id` | 만들 때 쓴 페르소나 | VARCHAR2(20 CHAR) | Y | FK | → persona.persona_id. NULL = 페르소나 없이(2026-12-15 부터 기본 묶음은 늘 NULL). 페르소나 묶음은 반드시 |
 | 22 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트 | VARCHAR2(20 CHAR) | Y | FK | → experienced_pre_interview_report.pre_interview_report_id. 리포트가 실패했으면 NULL |
-| 23 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, questions-v1. 2026-12-15). 그 전에 만든 줄은 NULL |
+| 23 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, questions-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL |
 | 24 | `regeneration_scope` | 만든 범위 ALL(전체) · SELECTED(고른 질문만) | VARCHAR2(20 CHAR) | N |  |  |
 | 25 | `target_question_count` | 목표 질문 수(1~10) | NUMBER(2) | N |  | 질문 준비의 최대 질문 수를 옮겨 적는다 |
 

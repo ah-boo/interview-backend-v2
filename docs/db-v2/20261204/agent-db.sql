@@ -113,10 +113,10 @@ COMMENT ON COLUMN question_type.question_type_id IS '질문 유형 ID. QTP + 만
 COMMENT ON COLUMN question_type.agent_id IS '어느 질문 준비의 질문 유형인가(2026-12-01 사용자 결정: 질문 유형은 질문 준비에 연결) → question_generation_setting.agent_id';
 COMMENT ON COLUMN question_type.sort_order IS '보이는 순서(1부터). 서버가 빈틈없이 다시 매긴다';
 COMMENT ON COLUMN question_type.priority_rank IS '순위(1부터). 같은 수면 같은 순위 묶음(묶음 안의 차례는 뜻이 없다). sort_order 순으로 줄지 않고 하나씩만 는다';
-COMMENT ON COLUMN question_type.group_name IS '묶음 이름(예 경험 심층형). 같은 순위의 줄은 같은 값. 묶음이 한 줄이면 비워도 된다';
+COMMENT ON COLUMN question_type.group_name IS '묶음 이름. 같은 순위의 줄은 같은 값. 묶음이 한 줄이면 비워도 된다. 예 경험 심층형';
 COMMENT ON COLUMN question_type.question_type_name IS '질문 유형 이름. 지우지 않은 것끼리, 같은 에이전트 안에서 겹치지 않는다';
 COMMENT ON COLUMN question_type.description IS '설명(어떤 지원자에게 맞는 질문인가)';
-COMMENT ON COLUMN question_type.purpose IS '확인하려는 것(예 개인 역할, 협업). 신입은 이 글로 지원자마다 확인할 점을 쓴다';
+COMMENT ON COLUMN question_type.purpose IS '확인하려는 것. 신입은 이 글로 지원자마다 확인할 점을 쓴다. 예 개인 역할, 협업';
 COMMENT ON COLUMN question_type.generation_criteria IS '질문 생성 기준("이렇게 물어라")';
 COMMENT ON COLUMN question_type.target_kind IS '질문 대상 RULE(조건에 해당하는 지원자) · ALL(모든 지원자)';
 COMMENT ON COLUMN question_type.target_rule IS '대상 조건. 「지원자 정보.항목」을 넣은 글 그대로. ALL 이면 NULL';

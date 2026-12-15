@@ -1,5 +1,7 @@
 # 에이전트 관리 DB(새 구상)
 
+> **지난 설계 기록(2026-12-15)**: 이 문서는 그때 정한 것과 이유의 기록이다. 그 뒤에 바뀐 것이 모두 반영돼 있지는 않다. 지금 DB 의 모양은 `docs/db-spec-oracle.md`(명세) · `docs/database.md`(결정) · `db/oracle/schema.sql` 을 본다.
+>
 > **2026-12-15 없앰(대상 조건 테스트)**: 에이전트 관리의 "실제 지원자로 테스트"와 `question_type.tested_target_rule`(마지막으로 테스트한 대상 조건 글) 칸을 없앴다. `question_type_check_5` 는 `tested_target_rule` 조건을 뺐다. 아래 2절의 테스트 설명은 그 전의 기록이다.
 >
 > **2026-12-15 없앰**: `agent.has_been_enabled`(사용 여부를 켠 적이 있는가)와 `follow_up_setting.use_persona_tone`(페르소나 반영) 칸, 그 CHECK(`agent_check_8` · `agent_check_9` · `follow_up_setting_check_3`)를 없앴다. 질문을 보여 주는 면접 종류는 "사용 중이거나 만든 질문이 있는 것"으로 서버가 센다. 면접 중 꼬리 질문 추천은 질문 묶음의 페르소나를 늘 따른다. 질문 은행(쓰인 곳의 하나)도 없앴다. 생성 스크립트 `agent-db.sql` 은 손으로 고쳤고, 아래 3절의 두 칸은 지운 줄로 남긴다.

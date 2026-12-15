@@ -37,7 +37,7 @@ final class AgentConfigDefaults {
      * 리포트 항목의 기본값: { 이름, 기준 }. 경력의 직무 면접 / 신입의 직무 면접 / 경력의 그 밖 / 신입의 그 밖.
      * 경력은 글로벌인재포털의 평가 항목이다(목업 2026-12-03 결정. 경력 면접위원이 면접 후에 이 항목마다 평가를 적는다).
      * 2026-12-09 목업(76ff600)의 경력 견본으로 바꿨다: 이름은 사용자가 알려 준 그대로, 기준 글은 목업이 붙인 그대로.
-     * 이미 만든 DB 의 경력 에이전트는 db/oracle/changes/20261209_experienced_report_items.sql 로 바꾼다.
+     * 사내 DB 는 통째로 다시 만들어 이 값으로 새로 넣는다(2026-12-15. 예전 변경 SQL 은 지웠다).
      */
     static List<String[]> reportItems(Track track, String kindCode) {
         List<String[]> items = new ArrayList<String[]>();

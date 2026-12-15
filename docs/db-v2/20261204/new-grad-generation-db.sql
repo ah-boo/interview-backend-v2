@@ -99,7 +99,7 @@ CREATE TABLE new_grad_interview_kind_report (
   CONSTRAINT new_grad_interview_kind_report_check_9 CHECK (is_current IN ('Y', 'N')),
   CONSTRAINT new_grad_interview_kind_report_check_10 CHECK (needs_regeneration IN ('Y', 'N'))
 );
-COMMENT ON TABLE new_grad_interview_kind_report IS '면접 종류별 리포트';
+COMMENT ON TABLE new_grad_interview_kind_report IS '면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것)';
 COMMENT ON COLUMN new_grad_interview_kind_report.kind_report_id IS '면접 종류별 리포트 ID. NGK + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGK2026121400000001';
 COMMENT ON COLUMN new_grad_interview_kind_report.recruitment_id IS '채용 시즌 → new_grad_recruitment.recruitment_id';
 COMMENT ON COLUMN new_grad_interview_kind_report.applicant_number IS '접수번호. 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음)';
@@ -155,15 +155,15 @@ CREATE TABLE new_grad_check_point (
   CONSTRAINT new_grad_check_point_order_unique UNIQUE (kind_report_id, sequence_number),
   CONSTRAINT new_grad_check_point_type_unique UNIQUE (kind_report_id, question_type_id)
 );
-COMMENT ON TABLE new_grad_check_point IS '면접 종류별 요약과 확인할 점';
+COMMENT ON TABLE new_grad_check_point IS '면접 종류별 요약과 확인할 점(질문 유형마다 한 줄)';
 COMMENT ON COLUMN new_grad_check_point.check_point_id IS '확인할 점 ID. NGC + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGC2026121400000001';
 COMMENT ON COLUMN new_grad_check_point.kind_report_id IS '어느 면접 종류별 리포트의 칸인가 → new_grad_interview_kind_report.kind_report_id';
 COMMENT ON COLUMN new_grad_check_point.sequence_number IS '리포트 안의 순서(질문 유형의 순서, 1부터)';
 COMMENT ON COLUMN new_grad_check_point.question_type_id IS '어느 질문 유형의 칸인가 → question_type.question_type_id. 리포트마다 질문 유형 하나에 하나';
 COMMENT ON COLUMN new_grad_check_point.question_type_name IS '만든 때의 질문 유형 이름(화면의 배지)';
-COMMENT ON COLUMN new_grad_check_point.summary IS '요약: 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약)';
-COMMENT ON COLUMN new_grad_check_point.sources IS '요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것(예 대내외활동.활동내용)';
-COMMENT ON COLUMN new_grad_check_point.title IS '확인할 점의 제목(화면의 면접 중 핵심 검증사항. 예 학업 중 휴학). 만들지 못했으면 NULL';
+COMMENT ON COLUMN new_grad_check_point.summary IS '요약. 이 질문 유형과 관계있는, 지원자 정보에 적힌 사실 1 ~ 2문장(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약)';
+COMMENT ON COLUMN new_grad_check_point.sources IS '근거 항목. 요약의 근거가 된 지원자 정보 항목 이름을 쉼표로 이은 것. 예 대내외활동.활동내용';
+COMMENT ON COLUMN new_grad_check_point.title IS '확인할 점의 제목(면접 중 핵심 검증사항). 만들지 못했으면 NULL. 예 학업 중 휴학';
 COMMENT ON COLUMN new_grad_check_point.content IS '확인할 점의 설명: 무엇을 물어 확인할지. 제목과 함께 차거나 함께 빈다';
 COMMENT ON COLUMN new_grad_check_point.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 COMMENT ON COLUMN new_grad_check_point.created_by IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM';

@@ -22,7 +22,7 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 53 |
-| 칸 | 827 |
+| 칸 | 829 |
 | 기본 키 | 53 |
 | 외래 키 | 68 |
 | 유니크 제약 | 4 |
@@ -224,7 +224,7 @@ erDiagram
         VARCHAR2 agent_id FK
         VARCHAR2 pre_interview_report_id FK
         VARCHAR2 recruitment_id FK
-        _ etc "그 밖의 칸 19개"
+        _ etc "그 밖의 칸 20개"
     }
     new_grad_pre_interview_report {
         VARCHAR2 pre_interview_report_id PK
@@ -353,7 +353,7 @@ erDiagram
         VARCHAR2 kind_report_id PK
         VARCHAR2 agent_id FK
         VARCHAR2 pre_interview_report_id FK
-        _ etc "그 밖의 칸 18개"
+        _ etc "그 밖의 칸 19개"
     }
     experienced_pre_interview_report {
         VARCHAR2 pre_interview_report_id PK
@@ -527,7 +527,7 @@ erDiagram
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_follow_up_adoption`](#experienced_follow_up_adoption) | 경력 꼬리 질문 채택 | 8 | employee_number, recommendation_id | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_follow_up_recommendation`](#experienced_follow_up_recommendation) | 경력 실시간 꼬리 질문 추천 | 16 | recommendation_id | 4 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_evaluation`](#experienced_interview_evaluation) | 경력 면접 평가 | 11 | employee_number, interview_id, report_item_id | 2 | 0 |
-| 경력 리포트 · 질문 | [`experienced_interview_kind_report`](#experienced_interview_kind_report) | 경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 21 | kind_report_id | 2 | 1 |
+| 경력 리포트 · 질문 | [`experienced_interview_kind_report`](#experienced_interview_kind_report) | 경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 22 | kind_report_id | 2 | 1 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_report`](#experienced_interview_report) | 경력 AI 리포트 | 17 | interview_id | 1 | 1 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule`](#experienced_interview_schedule) | 경력 면접 일정 | 14 | interview_id | 1 | 5 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule_interviewer`](#experienced_interview_schedule_interviewer) | 경력 면접 일정 × 면접위원 | 8 | employee_number, interview_id | 1 | 0 |
@@ -551,7 +551,7 @@ erDiagram
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_education`](#new_grad_applicant_education) | 학력사항 | 27 | applicant_number, recruitment_id, sequence_number | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_essay`](#new_grad_applicant_essay) | 에세이 | 16 | applicant_number, recruitment_id | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_schedule`](#new_grad_applicant_schedule) | 지원자 일정 | 12 | applicant_number, interview_kind_code, recruitment_id | 1 | 0 |
-| 신입 리포트 · 질문 | [`new_grad_interview_kind_report`](#new_grad_interview_kind_report) | 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 23 | kind_report_id | 3 | 1 |
+| 신입 리포트 · 질문 | [`new_grad_interview_kind_report`](#new_grad_interview_kind_report) | 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 24 | kind_report_id | 3 | 1 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_interviewer_group`](#new_grad_interviewer_group) | 평가위원조 | 9 | group_code, interview_kind_code, recruitment_id | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_interviewer_schedule`](#new_grad_interviewer_schedule) | 면접위원 일정 | 10 | employee_number, group_code, interview_kind_code, recruitment_id | 1 | 0 |
 | 신입 리포트 · 질문 | [`new_grad_pre_interview_report`](#new_grad_pre_interview_report) | 사전 리포트 | 20 | pre_interview_report_id | 1 | 2 |
@@ -1303,19 +1303,20 @@ erDiagram
 | 8 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 시작하기 전에 실패했으면 NULL |
 | 9 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N |  | 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음) |
 | 10 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
-| 11 | `check_points` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
-| 12 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
-| 13 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다. (시즌, 접수번호, 에이전트)마다 하나 |
-| 14 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
-| 15 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
-| 16 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
-| 17 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
-| 18 | `needs_regeneration` | 다시 만들 것인가(지원자 정보가 바뀜) | VARCHAR2(1 CHAR) | N |  |  |
-| 19 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
-| 20 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → new_grad_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
-| 21 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL |
-| 22 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | FK | → new_grad_recruitment.recruitment_id |
-| 23 | `summary_items` | 요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 new_grad_check_point) |
+| 11 | `career_summary` | 그 면접 종류에서 볼 학력 · 경력 요약 | CLOB | Y |  | JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15) |
+| 12 | `check_points` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
+| 13 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
+| 14 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다. (시즌, 접수번호, 에이전트)마다 하나 |
+| 15 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
+| 16 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
+| 17 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
+| 18 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
+| 19 | `needs_regeneration` | 다시 만들 것인가(지원자 정보가 바뀜) | VARCHAR2(1 CHAR) | N |  |  |
+| 20 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
+| 21 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → new_grad_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
+| 22 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL |
+| 23 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | FK | → new_grad_recruitment.recruitment_id |
+| 24 | `summary_items` | 요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 new_grad_check_point) |
 
 - 기본 키: (`kind_report_id`)
 - FK `new_grad_interview_kind_report_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
@@ -1826,17 +1827,18 @@ erDiagram
 | 8 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 시작하기 전에 실패했으면 NULL |
 | 9 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 경력 지원자 표와 글자로 잇는다(외래 키 없음) |
 | 10 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
-| 11 | `check_points` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
-| 12 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
-| 13 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다. (지원자ID, 에이전트)마다 하나 |
-| 14 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
-| 15 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
-| 16 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
-| 17 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
-| 18 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
-| 19 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → experienced_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
-| 20 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL |
-| 21 | `summary_items` | 요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 experienced_check_point) |
+| 11 | `career_summary` | 그 면접 종류에서 볼 학력 · 경력 요약 | CLOB | Y |  | JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15) |
+| 12 | `check_points` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
+| 13 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
+| 14 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다. (지원자ID, 에이전트)마다 하나 |
+| 15 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
+| 16 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
+| 17 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
+| 18 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
+| 19 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
+| 20 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → experienced_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
+| 21 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL |
+| 22 | `summary_items` | 요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 experienced_check_point) |
 
 - 기본 키: (`kind_report_id`)
 - FK `exp_interview_kind_report_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)

@@ -339,6 +339,7 @@ class ExpGenerationTest extends ApiTestSupport {
                 assertThat(k.getSummaryItems().get(0).get("questionTypeId").asText()).startsWith("QTP");
                 assertThat(k.getCheckPoints().size()).isEqualTo(2);
                 assertThat(k.getCheckPoints().get(0).get("title").asText()).isNotEmpty();
+                assertThat(k.getCareerSummary().get("headline").asText()).isNotEmpty();
                 List<ExpCheckPoint> rows = ExpCheckPoint.of(k);
                 assertThat(rows).hasSize(2);
                 assertThat(rows.get(0).getQuestionTypeId()).startsWith("QTP");

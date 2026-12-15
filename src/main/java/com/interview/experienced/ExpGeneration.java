@@ -68,7 +68,7 @@ class ExpGeneration {
     private static final List<String> KIND_PARTS = Arrays.asList("KIND_SUMMARY", "CHECK_POINTS");
     /** 지시문 판(prompt_version, 2026-12-15). 서버가 정한 글자다(Agent 가 돌려주지 않는다). 신입과 같은 글자. */
     static final String PROMPT_COMMON = "common-report-v1";
-    static final String PROMPT_KIND = "kind-report-v1";
+    static final String PROMPT_KIND = "kind-report-v2"; // v2(2026-12-15): 학력 · 경력 요약(career)
     static final String PROMPT_QUESTIONS = "questions-v1";
     /** 페르소나 묶음(말투만 바꾸기, 2026-12-15). */
     static final String PROMPT_RESTYLE = "restyle-v1";
@@ -674,6 +674,20 @@ class ExpGeneration {
             rows.add(row);
         }
         ExpCheckPoint.write(kind, rows);
+        kind.setCareerSummary(careerOf(response.getKindSummary()));
+    }
+
+    /** 면접 종류별 학력 · 경력 요약 { headline, text }(2026-12-15). 한 줄이 비었으면 null. */
+    static com.fasterxml.jackson.databind.node.ObjectNode careerOf(JsonNode kindSummary) {
+        JsonNode c = kindSummary == null ? null : kindSummary.get("career");
+        String headline = c == null || !c.isObject() ? "" : c.path("headline").asText("").trim();
+        if (headline.isEmpty()) {
+            return null;
+        }
+        com.fasterxml.jackson.databind.node.ObjectNode out = com.interview.common.json.Json.object();
+        out.put("headline", cut(headline, 200));
+        out.put("text", cut(c.path("text").asText("").trim(), 1000));
+        return out;
     }
 
     private AgentConfigDtos.AgentDto agentById(String agentId) {

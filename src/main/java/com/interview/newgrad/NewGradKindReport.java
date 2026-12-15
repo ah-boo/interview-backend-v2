@@ -102,6 +102,12 @@ public class NewGradKindReport extends AuditedRow {
     @Column(name = "check_points")
     private JsonNode checkPoints;
 
+    /** 그 면접 종류에서 볼 학력 · 경력 요약 { headline, text }(API 명세 10.2 의 kindSummary.career). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL(2026-12-15). */
+    @Lob
+    @Convert(converter = JsonNodeConverter.class)
+    @Column(name = "career_summary")
+    private JsonNode careerSummary;
+
     /** 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL. */
     @Column(name = "prompt_version", length = 30)
     private String promptVersion;

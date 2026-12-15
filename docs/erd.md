@@ -389,6 +389,7 @@ erDiagram
         string pre_interview_report_id FK
         text summary_items
         text check_points
+        text career_summary
         string generation_status
         number attempt_count
         datetime last_attempted_at
@@ -584,6 +585,7 @@ erDiagram
         string pre_interview_report_id
         text summary_items
         text check_points
+        text career_summary
         string generation_status
         number attempt_count
         datetime last_attempted_at
@@ -737,7 +739,7 @@ erDiagram
 | `experienced_interview_schedule_interviewer` | 8 | - |
 | `experienced_pre_interview_report` | 18 | - |
 | `experienced_pre_interview_report_attachment` | 10 | - |
-| `experienced_interview_kind_report` | 21 | - |
+| `experienced_interview_kind_report` | 22 | - |
 | `experienced_question_set` | 25 | - |
 | `experienced_question` | 19 | - |
 | `experienced_interview_session` | 14 | - |
@@ -772,7 +774,7 @@ erDiagram
 | `new_grad_applicant_schedule` | 12 | `new_grad_recruitment`, `new_grad_interviewer_group` |
 | `new_grad_interviewer_schedule` | 10 | `new_grad_recruitment`, `new_grad_interviewer_group` |
 | `new_grad_pre_interview_report` | 20 | `new_grad_recruitment`, `new_grad_applicant` |
-| `new_grad_interview_kind_report` | 23 | `new_grad_recruitment`, `agent`, `new_grad_pre_interview_report` |
+| `new_grad_interview_kind_report` | 24 | `new_grad_recruitment`, `agent`, `new_grad_pre_interview_report` |
 | `new_grad_question_set` | 27 | `new_grad_recruitment`, `agent`, `new_grad_applicant`, `persona`, `new_grad_pre_interview_report`, `new_grad_interview_kind_report`, `new_grad_question_set` |
 | `new_grad_question` | 19 | `new_grad_question_set`, `new_grad_question`, `question_type` |
 | `permission` | 10 | - |

@@ -321,6 +321,8 @@ class NewGradGenerationTest extends ApiTestSupport {
             JsonNode kind = i.get("kindSummary");
             assertThat(kind.get("status").asText()).as(i.get("interviewType").asText()).isEqualTo("SUCCEEDED");
             assertThat(kind.get("items").size()).isGreaterThan(0);
+            // 면접 종류별 학력 · 경력 요약(2026-12-15)
+            assertThat(kind.get("career").get("headline").asText()).contains(i.get("interviewType").asText());
             JsonNode item = kind.get("items").get(0);
             assertThat(item.get("questionTypeName").asText()).isNotEmpty();
             assertThat(item.get("summary").asText()).isNotEmpty();

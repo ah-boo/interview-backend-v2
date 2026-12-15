@@ -8,6 +8,7 @@
 -- 시퀀스는 sequences.sql, 채용 시즌(new_grad_recruitment)은 new-grad-db.sql 이 먼저 만든다.
 -- 2026-12-15 손으로 바꿈(사용자 결정): 질문의 generated_question_set_id(· check_9 · 외래 키 · 인덱스)와 referenced_information 을 지웠다(읽는 곳이 없거나 늘 비어 있었다).
 -- 2026-12-15 손으로 더함(사용자 결정: 질문과 꼬리 질문은 한 표에 둔다): 질문의 check_10(꼬리 질문은 준비된 질문 칸 7개가 비어 있다).
+-- 2026-12-15 손으로 더함(사용자 결정): 면접 종류별 리포트의 career_summary(그 면접 종류에서 볼 학력 · 경력 요약).
 
 -- 사전 리포트
 CREATE TABLE new_grad_pre_interview_report (
@@ -83,6 +84,7 @@ CREATE TABLE new_grad_interview_kind_report (
   failure_reason           VARCHAR2(1000 CHAR),
   summary_items            CLOB,
   check_points             CLOB,
+  career_summary           CLOB,
   ai_model_name            VARCHAR2(100 CHAR),
   prompt_version           VARCHAR2(30 CHAR),
   creation_cause           VARCHAR2(30 CHAR) NOT NULL,
@@ -118,6 +120,7 @@ COMMENT ON COLUMN new_grad_interview_kind_report.next_attempt_at IS '다음에 �
 COMMENT ON COLUMN new_grad_interview_kind_report.failure_reason IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류';
 COMMENT ON COLUMN new_grad_interview_kind_report.summary_items IS '요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약). JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 new_grad_check_point)';
 COMMENT ON COLUMN new_grad_interview_kind_report.check_points IS '면접 중 핵심 검증사항. JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15)';
+COMMENT ON COLUMN new_grad_interview_kind_report.career_summary IS '그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15)';
 COMMENT ON COLUMN new_grad_interview_kind_report.ai_model_name IS '만들 때 쓴 AI 모델 이름. 시작하기 전에 실패했으면 NULL';
 COMMENT ON COLUMN new_grad_interview_kind_report.prompt_version IS '만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL';
 COMMENT ON COLUMN new_grad_interview_kind_report.creation_cause IS '만든 까닭. FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름)';

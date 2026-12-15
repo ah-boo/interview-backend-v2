@@ -743,6 +743,12 @@ class ExpQuestions {
         o.put("generatedAt", current == null ? null : ExpViews.iso(current.getGeneratedAt()));
         o.put("reason", latest == null || latest.getFailureReason() == null || ExpPreInterviewReport.SUCCEEDED.equals(status) ? ""
                 : latest.getFailureReason());
+        // 그 면접 종류에서 볼 학력 · 경력 요약(2026-12-15. 없으면 null: 화면은 brief 의 학력 · 경력을 보인다)
+        if (current == null || current.getCareerSummary() == null || !current.getCareerSummary().isObject()) {
+            o.putNull("career");
+        } else {
+            o.set("career", current.getCareerSummary().deepCopy());
+        }
         ArrayNode items = o.putArray("items");
         if (current != null) {
             for (ExpCheckPoint row : ExpCheckPoint.of(current)) {

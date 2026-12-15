@@ -144,6 +144,10 @@ public class FakeAgentClient implements AgentClient {
         }
         if (parts.contains("KIND_SUMMARY")) {
             ObjectNode kind = Json.object();
+            // 면접 종류별 학력 · 경력 요약(API 명세 4.1. 2026-12-15)
+            ObjectNode career = kind.putObject("career");
+            career.put("headline", (major == null ? "전공 미상" : major + " 전공") + " · " + request.getInterviewType() + " 면접에서 볼 이력");
+            career.put("text", "지원서에 적은 학력 · 경력 · 활동 가운데 이 면접과 관계있는 것을 모았다.");
             ArrayNode items = kind.putArray("items");
             for (String name : typeNames) {
                 ObjectNode item = items.addObject();

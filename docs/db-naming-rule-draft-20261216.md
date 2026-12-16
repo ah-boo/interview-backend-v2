@@ -314,9 +314,9 @@
 
 ## 부록 B. 칸 이름 (299가지)
 
-같은 이름의 칸은 어느 표에서나 같은 새 이름을 쓴다. 설명은 그 이름이 처음 나오는 표의 것이다.
+같은 이름의 칸은 어느 표에서나 같은 새 이름을 쓴다. 한글 이름은 설계의 칸 설명에서 가져왔고, 설명이 길면 약어 사전의 한글 뜻을 이어 적었다. 자세한 뜻은 DB 명세서에 있다.
 
-| 지금 | 바꾼 이름 | 설명 | 쓰는 표 수 |
+| 지금 | 바꾼 이름 | 한글 이름 | 쓰는 표 수 |
 |---|---|---|---|
 | `academic_note` | `ACAD_NOTE` | 학업과정중특기사항 | 2 |
 | `acquired_at` | `ACQ_DT` | 취득일자 | 1 |
@@ -324,57 +324,57 @@
 | `activity_name` | `ACT_NM` | 활동명 | 2 |
 | `activity_type` | `ACT_TYPE` | 활동구분 | 2 |
 | `admission_at` | `ADMS_DT` | 입학일 | 1 |
-| `admission_year_month` | `ADMS_YYYYMM` | 입학년월 'YYYYMM' | 2 |
-| `adoption_method` | `ADPT_MTHD` | 채택 방법 CLICK | 1 |
+| `admission_year_month` | `ADMS_YYYYMM` | 입학 연월 | 2 |
+| `adoption_method` | `ADPT_MTHD` | 채택 방식 | 1 |
 | `advisor` | `ADVSR` | 지도교수 | 3 |
 | `agent_id` | `AGENT_ID` | 에이전트 ID | 11 |
-| `agent_recommendation_key` | `AGENT_RCMD_KEY` | Agent가 실시간 이벤트에 붙인 추천 번호 | 1 |
-| `ai_model_name` | `AI_MODEL_NM` | 만들 때 쓴 AI 모델 이름 | 8 |
-| `applicant_name` | `APLCNT_NM` | 그때 뷰의 이름 | 1 |
-| `applicant_number` | `APLCNT_NO` | 지원자ID | 26 |
-| `applicant_type` | `APLCNT_TYPE` | 유형 코드 | 4 |
+| `agent_recommendation_key` | `AGENT_RCMD_KEY` | 에이전트 추천 번호 | 1 |
+| `ai_model_name` | `AI_MODEL_NM` | AI 모델명 | 8 |
+| `applicant_name` | `APLCNT_NM` | 지원자 이름 | 1 |
+| `applicant_number` | `APLCNT_NO` | 지원자 번호(접수번호) | 26 |
+| `applicant_type` | `APLCNT_TYPE` | 지원자 유형 | 4 |
 | `apply_department_code` | `APLY_DEPT_CD` | 지원부서코드 | 1 |
 | `apply_department_name` | `APLY_DEPT_NM` | 지원부서명 | 1 |
 | `apply_division` | `APLY_DIV` | 지원부문 | 1 |
 | `apply_division_1` | `APLY_DIV_1` | 지원부문_1 | 1 |
 | `apply_education` | `APLY_EDU` | 지원학력 | 1 |
-| `asked_at_sequence_number` | `ASK_SEQ` | 표시한 때의 받아 적은 말 순번 | 1 |
+| `asked_at_sequence_number` | `ASK_SEQ` | 물은 때의 발화 순번 | 1 |
 | `asked_mark_id` | `ASK_MARK_ID` | 물었음 표시 ID | 1 |
 | `attachment_id` | `ATCH_ID` | 첨부파일 ID | 2 |
-| `attempt_count` | `ATMPT_CNT` | 이 한 번 만들기에 시도한 횟수 | 8 |
+| `attempt_count` | `ATMPT_CNT` | 시도 횟수 | 8 |
 | `award_detail` | `AWD_DTL` | 수상상세설명 | 1 |
 | `award_name` | `AWD_NM` | 수상명 | 1 |
 | `award_organization` | `AWD_ORG` | 수상단체 | 1 |
-| `award_type` | `AWD_TYPE` | 구분 | 1 |
-| `award_year_month` | `AWD_YYYYMM` | 수상년월 'YYYYMM' | 1 |
+| `award_type` | `AWD_TYPE` | 수상 구분 | 1 |
+| `award_year_month` | `AWD_YYYYMM` | 수상 연월 | 1 |
 | `badge_tone` | `BADGE_TONE` | 이름 배지의 색 | 1 |
 | `banned_question` | `BAN_QST` | 공통 금지 질문 | 3 |
-| `base_question_set_id` | `BASE_QST_SET_ID` | 고른 질문만 다시 만들 때 바탕 묶음 → experie | 2 |
+| `base_question_set_id` | `BASE_QST_SET_ID` | 기준 질문 묶음 ID | 2 |
 | `career_detail` | `CARR_DTL` | 경력상세설명 | 1 |
-| `career_summary` | `CARR_SUMM` | 그 면접 종류에서 볼 학력 · 경력 요약 | 2 |
-| `category` | `CTGR` | 구분 | 3 |
-| `category_code` | `CTGR_CD` | GBNCD | 1 |
+| `career_summary` | `CARR_SUMM` | 경력 요약 | 2 |
+| `category` | `CTGR` | 분류 | 3 |
+| `category_code` | `CTGR_CD` | 분류 코드 | 1 |
 | `certificate_grade` | `CERT_GRD` | 자격등급 | 1 |
-| `certificate_name` | `CERT_NM` | 종류 | 2 |
+| `certificate_name` | `CERT_NM` | 자격명 | 2 |
 | `certificate_number` | `CERT_NO` | 취득번호 | 1 |
-| `check_points` | `CHK_PNT` | 면접 중 핵심 검증사항 | 2 |
+| `check_points` | `CHK_PNT` | 핵심 검증사항 | 2 |
 | `college_name` | `COLG_NM` | 단과대학 | 2 |
 | `company_name` | `CMPNY_NM` | 기업명 | 3 |
 | `content` | `CONT` | 내용 | 4 |
-| `copied_from_question_id` | `COPY_FROM_QST_ID` | 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 | 2 |
+| `copied_from_question_id` | `COPY_FROM_QST_ID` | 복사 출처 질문 ID | 2 |
 | `course_name` | `CRS_NM` | 전공과목명 | 1 |
-| `course_type` | `CRS_TYPE` | 구분 | 1 |
+| `course_type` | `CRS_TYPE` | 과목 구분 | 1 |
 | `course_year` | `CRS_YYYY` | 수강년도 | 1 |
 | `created_at` | `REG_DT` | 등록일 | 51 |
-| `created_by` | `REG_ID` | 등록아이디 | 51 |
-| `creation_cause` | `CRT_CAUSE` | 만든 까닭 FIRST | 6 |
+| `created_by` | `REG_ID` | 등록자 사번 | 51 |
+| `creation_cause` | `CRT_CAUSE` | 생성 원인 | 6 |
 | `credit` | `CRDT` | 취득학점 | 1 |
 | `data_base_at` | `DATA_BASE_DT` | 데이터기준일 | 1 |
-| `default_question_id` | `DFLT_QST_ID` | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → exp | 2 |
-| `default_question_set_id` | `DFLT_QST_SET_ID` | 페르소나 묶음이 말투를 바꾼 기본 묶음 → experi | 2 |
-| `delivery_status` | `SEND_STAT` | 상태 | 1 |
+| `default_question_id` | `DFLT_QST_ID` | 기본 질문 ID | 2 |
+| `default_question_set_id` | `DFLT_QST_SET_ID` | 기본 질문 묶음 ID | 2 |
+| `delivery_status` | `SEND_STAT` | 발송 상태 | 1 |
 | `department` | `DEPT` | 부서명 | 1 |
-| `department_code` | `DEPT_CD` | 받은 부서의 코드 → 사내 DEPARTMENT | 1 |
+| `department_code` | `DEPT_CD` | 부서 코드 | 1 |
 | `description` | `DSCR` | 설명 | 4 |
 | `desired_job_1` | `DSRD_JOB_1` | 희망직군1 | 1 |
 | `desired_job_2` | `DSRD_JOB_2` | 희망직군2 | 1 |
@@ -383,13 +383,13 @@
 | `desired_region_2` | `DSRD_RGN_2` | 희망지역2 | 1 |
 | `desired_region_3` | `DSRD_RGN_3` | 희망지역3 | 1 |
 | `document_type` | `DOC_TYPE` | 문서유형 | 1 |
-| `education_level` | `EDU_LVL` | 구분 | 2 |
-| `employee_number` | `EMP_NO` | 면접위원 사번 | 7 |
+| `education_level` | `EDU_LVL` | 학력 구분 | 2 |
+| `employee_number` | `EMP_NO` | 사번 | 7 |
 | `end_at` | `END_DT` | 종료일 | 4 |
-| `end_offset_milliseconds` | `END_OFST_MS` | 방을 시작한 때부터 말이 끝난 때까지 | 1 |
-| `end_year_month` | `END_YYYYMM` | 종료년월 'YYYYMM' | 1 |
-| `ended_at` | `END_DT` | 끝낸 때 | 1 |
-| `ended_by` | `END_ID` | 끝내기를 누른 면접위원의 사번 | 1 |
+| `end_offset_milliseconds` | `END_OFST_MS` | 종료 위치(밀리초) | 1 |
+| `end_year_month` | `END_YYYYMM` | 종료 연월 | 1 |
+| `ended_at` | `END_DT` | 종료 일시 | 1 |
+| `ended_by` | `END_ID` | 종료한 사람 사번 | 1 |
 | `essay_1` | `ESSAY_1` | 에세이1 | 1 |
 | `essay_2` | `ESSAY_2` | 에세이2 | 1 |
 | `essay_3` | `ESSAY_3` | 에세이3 | 1 |
@@ -399,30 +399,30 @@
 | `essay_topic_3` | `ESSAY_TOPIC_3` | 에세이주제3 | 1 |
 | `essay_topic_4` | `ESSAY_TOPIC_4` | 에세이주제4 | 1 |
 | `evaluation_guide` | `EVAL_GUIDE` | 평가 가이드 | 2 |
-| `existing_applicant_count` | `EXIST_APLCNT_CNT` | 우리 쪽에 이미 있어 건너뛴 지원자 수 | 1 |
+| `existing_applicant_count` | `EXIST_APLCNT_CNT` | 기존 지원자 수 | 1 |
 | `expected_answer_types` | `EXPT_ANS_TYPE` | 예상 답변 유형 | 2 |
-| `expected_follow_up_count` | `EXPT_FLW_CNT` | 질문마다 예상 꼬리 질문 수 | 1 |
-| `extracted_at` | `EXTR_DT` | 마지막 추출이 끝난 때 | 1 |
-| `extracted_text` | `EXTR_TXT` | 뽑힌 글 | 1 |
-| `extraction_method` | `EXTR_MTHD` | 추출 방법 TEXT | 1 |
+| `expected_follow_up_count` | `EXPT_FLW_CNT` | 예상 꼬리질문 수 | 1 |
+| `extracted_at` | `EXTR_DT` | 추출 일시 | 1 |
+| `extracted_text` | `EXTR_TXT` | 추출한 글 | 1 |
+| `extraction_method` | `EXTR_MTHD` | 추출 방식 | 1 |
 | `extraction_round` | `EXTR_RND` | 추출 회차 | 1 |
-| `extraction_status` | `EXTR_STAT` | 상태 WAITING | 1 |
-| `failure_reason` | `FAIL_RSN` | 실패한 까닭 | 10 |
+| `extraction_status` | `EXTR_STAT` | 추출 상태 | 1 |
+| `failure_reason` | `FAIL_RSN` | 실패 사유 | 10 |
 | `fallback_question` | `FLBK_QST` | 대체 질문 | 1 |
 | `file_applicant_name` | `FILE_APLCNT_NM` | 파일에 적힌 이름 | 1 |
-| `file_kind` | `FILE_TYPE` | 원본 형식 WORD · PPT · PDF · IMAGE | 1 |
+| `file_kind` | `FILE_TYPE` | 파일 종류 | 1 |
 | `file_name` | `FILE_NM` | 파일명 | 2 |
 | `file_size` | `FILE_SIZE` | 파일크기 | 1 |
 | `final_education` | `FINAL_EDU` | 최종학력 | 1 |
-| `finished_at` | `FIN_DT` | 끝난 때 | 1 |
-| `first_question_score` | `FIRST_QST_SCORE` | 첫 질문 지수 0 ~ 100 | 2 |
+| `finished_at` | `FIN_DT` | 완료 일시 | 1 |
+| `first_question_score` | `FIRST_QST_SCORE` | 첫 질문 점수 | 2 |
 | `follow_up_guide` | `FLW_GUIDE` | 꼬리 질문 가이드 | 1 |
-| `generated_at` | `GEN_DT` | 다 만든 때 | 7 |
+| `generated_at` | `GEN_DT` | 생성 일시 | 7 |
 | `generation_criteria` | `GEN_CRIT` | 질문 생성 기준 | 1 |
-| `generation_guide` | `GEN_GUIDE` | AI에게 주는 지침 | 1 |
-| `generation_result` | `GEN_RSLT` | 상태 · 결과 RUNNING · RETRY · OK | 2 |
-| `generation_status` | `GEN_STAT` | 상태 RUNNING | 4 |
-| `grade` | `GRD` | 취득학점_1 | 1 |
+| `generation_guide` | `GEN_GUIDE` | 생성 가이드 | 1 |
+| `generation_result` | `GEN_RSLT` | 생성 결과 | 2 |
+| `generation_status` | `GEN_STAT` | 생성 상태 | 4 |
+| `grade` | `GRD` | 취득학점_1(파일의 열 이름) | 1 |
 | `grade_point_converted` | `GPA_CONV` | 환산학점 | 2 |
 | `grade_point_earned` | `GPA_EARN` | 취득학점 | 2 |
 | `grade_point_maximum` | `GPA_MAX` | 만점학점 | 2 |
@@ -432,39 +432,39 @@
 | `graduate_thesis_title` | `GRAD_THESIS_TITLE` | 석사이상논문명 | 2 |
 | `graduation_at` | `GRDT_DT` | 졸업일 | 1 |
 | `graduation_status` | `GRDT_STAT` | 졸업여부 | 3 |
-| `graduation_year_month` | `GRDT_YYYYMM` | 졸업년월 'YYYYMM' | 2 |
-| `grant_source` | `GRANT_SRC` | 받은 곳 MANUAL | 1 |
+| `graduation_year_month` | `GRDT_YYYYMM` | 졸업 연월 | 2 |
+| `grant_source` | `GRANT_SRC` | 부여 근거 | 1 |
 | `group_code` | `GRP_CD` | 평가위원조 코드 | 3 |
-| `group_name` | `GRP_NM` | 묶음 이름 | 1 |
-| `guard_rule` | `GUARD_RULE` | 이 페르소나만의 지침 | 1 |
-| `hobby_and_skill` | `HOBBY_SKILL` | 취미및특기 | 1 |
-| `import_id` | `IMP_ID` | 불러오기 기록 ID | 2 |
-| `import_status` | `IMP_STAT` | 결과 RUNNING | 1 |
-| `include_good` | `INCL_GOOD` | 리포트 항목마다 "잘 드러남"을 쓰는가 | 1 |
-| `include_quote` | `INCL_QUOTE` | 리포트 항목마다 근거가 된 답변을 인용하는가 | 1 |
-| `include_unknown` | `INCL_UNKN` | 리포트 항목마다 "확인 안 됨"을 쓰는가 | 1 |
-| `include_weak` | `INCL_WEAK` | 리포트 항목마다 "미흡"을 쓰는가 | 1 |
+| `group_name` | `GRP_NM` | 조 이름 | 1 |
+| `guard_rule` | `GUARD_RULE` | 지침 | 1 |
+| `hobby_and_skill` | `HOBBY_SKILL` | 취미 · 특기 | 1 |
+| `import_id` | `IMP_ID` | 가져오기 ID | 2 |
+| `import_status` | `IMP_STAT` | 가져오기 상태 | 1 |
+| `include_good` | `INCL_GOOD` | 우수 포함 | 1 |
+| `include_quote` | `INCL_QUOTE` | 인용 포함 | 1 |
+| `include_unknown` | `INCL_UNKN` | 미확인 포함 | 1 |
+| `include_weak` | `INCL_WEAK` | 미흡 포함 | 1 |
 | `interview_at` | `INTV_DT` | 면접일 | 1 |
 | `interview_end_date` | `INTV_END_DT` | 면접 종료일 | 1 |
-| `interview_id` | `INTV_ID` | 면접 키 | 5 |
+| `interview_id` | `INTV_ID` | 면접 ID | 5 |
 | `interview_kind_code` | `INTV_TYPE_CD` | 면접 종류 코드 | 5 |
 | `interview_kind_name` | `INTV_TYPE_NM` | 면접 종류 이름 | 1 |
 | `interview_order` | `INTV_SEQ` | 조 안의 순번 | 1 |
-| `interview_session_id` | `INTV_SESS_ID` | 면접 방 ID | 3 |
+| `interview_session_id` | `INTV_SESS_ID` | 면접 진행 ID | 3 |
 | `interview_start_date` | `INTV_STRT_DT` | 면접 시작일 | 1 |
 | `interview_style` | `INTV_STYLE` | 면접 스타일 | 1 |
-| `is_ai_enabled` | `AI_USE_YN` | 면접 AI 사용 여부 | 1 |
-| `is_apply_education` | `APLY_EDU_YN` | 지원학력여부 Y · N | 1 |
-| `is_current` | `CUR_YN` | 지금 쓰는 줄인가 | 6 |
-| `is_deleted` | `DEL_YN` | 삭제 유무 | 51 |
-| `is_employed` | `EMPL_YN` | 재직여부 Y · N | 2 |
+| `is_ai_enabled` | `AI_USE_YN` | AI 사용 여부 | 1 |
+| `is_apply_education` | `APLY_EDU_YN` | 지원 학력 여부 | 1 |
+| `is_current` | `CUR_YN` | 현재 여부 | 6 |
+| `is_deleted` | `DEL_YN` | 삭제 여부 | 51 |
+| `is_employed` | `EMPL_YN` | 재직 여부 | 2 |
 | `is_enabled` | `USE_YN` | 사용 여부 | 4 |
-| `is_fallback` | `FLBK_YN` | 대체 질문인가 | 2 |
-| `is_fill_only` | `FILL_ONLY_YN` | 모자랄 때만 | 1 |
-| `is_final_education` | `FINAL_EDU_YN` | 최종학력 Y · N | 1 |
-| `is_integrated_phd` | `INTG_PHD_YN` | 석박사통합 Y · N | 1 |
-| `is_intern` | `INTERN_YN` | 인턴여부 Y · N | 1 |
-| `is_main_career` | `MAIN_CARR_YN` | 대표경력 Y · N | 1 |
+| `is_fallback` | `FLBK_YN` | 대체 질문 여부 | 2 |
+| `is_fill_only` | `FILL_ONLY_YN` | 채움 전용 여부 | 1 |
+| `is_final_education` | `FINAL_EDU_YN` | 최종 학력 여부 | 1 |
+| `is_integrated_phd` | `INTG_PHD_YN` | 통합 박사 여부 | 1 |
+| `is_intern` | `INTERN_YN` | 인턴 여부 | 1 |
+| `is_main_career` | `MAIN_CARR_YN` | 주 경력 여부 | 1 |
 | `item_name` | `ITM_NM` | 리포트 항목 이름 | 2 |
 | `job_category` | `JOB_CTGR` | 지원직군 | 1 |
 | `job_duty` | `JOB_DUTY` | 직무 | 2 |
@@ -473,28 +473,28 @@
 | `job_posting_number` | `JOB_POST_NO` | 지원공고번호 | 1 |
 | `job_title` | `JOB_TITLE` | 직책 | 1 |
 | `join_at` | `ENTR_DT` | 입사일 | 1 |
-| `join_year_month` | `ENTR_YYYYMM` | 입사년월 'YYYYMM' | 1 |
-| `kind_report_id` | `TYPE_RPT_ID` | 면접 종류별 리포트 ID | 4 |
+| `join_year_month` | `ENTR_YYYYMM` | 입사 연월 | 1 |
+| `kind_report_id` | `TYPE_RPT_ID` | 종류별 리포트 ID | 4 |
 | `knox_id` | `KNOX_ID` | 녹스아이디 | 2 |
 | `lab_name` | `LAB_NM` | 연구실 | 1 |
 | `language` | `LANG` | 언어 | 1 |
-| `last_attempted_at` | `LAST_ATMPT_DT` | 마지막으로 받기 · 추출을 시작한 때 | 9 |
+| `last_attempted_at` | `LAST_ATMPT_DT` | 마지막 시도 일시 | 9 |
 | `leave_at` | `RETR_DT` | 퇴사일 | 1 |
-| `leave_year_month` | `RETR_YYYYMM` | 퇴직년월 'YYYYMM' | 1 |
+| `leave_year_month` | `RETR_YYYYMM` | 퇴사 연월 | 1 |
 | `liberal_credit` | `LBRL_CRDT` | 교양기타이수학점 | 1 |
 | `liberal_grade_point_average` | `LBRL_GPA_AVG` | 교양기타평균평점 | 1 |
 | `liberal_grade_point_converted` | `LBRL_GPA_CONV` | 교양기타환산학점 | 1 |
 | `liberal_grade_point_maximum` | `LBRL_GPA_MAX` | 교양기타만점 | 1 |
 | `location` | `LOC` | 소재지 | 1 |
 | `main_activities` | `MAIN_ACT` | 주요활동사항 | 1 |
-| `main_interviewer_employee_number` | `MAIN_INTVR_EMP_NO` | 마이크를 맡은 면접위원 | 1 |
+| `main_interviewer_employee_number` | `MAIN_INTVR_EMP_NO` | 주 면접위원 사번 | 1 |
 | `major_credit` | `MAJOR_CRDT` | 전공이수학점 | 1 |
 | `major_field` | `MAJOR_FIELD` | 전공계열 | 4 |
 | `major_grade_point_average` | `MAJOR_GPA_AVG` | 전공평균평점 | 1 |
 | `major_grade_point_converted` | `MAJOR_GPA_CONV` | 전공환산학점 | 1 |
 | `major_grade_point_maximum` | `MAJOR_GPA_MAX` | 전공만점 | 1 |
 | `major_name` | `MAJOR_NM` | 전공 | 4 |
-| `match_status` | `MATCH_STAT` | 맞춘 결과 MATCHED | 1 |
+| `match_status` | `MATCH_STAT` | 매칭 상태 | 1 |
 | `max_question_count` | `MAX_QST_CNT` | 최대 질문 수 | 1 |
 | `maximum_score` | `MAX_SCORE` | 자격만점 | 1 |
 | `military_branch` | `MIL_BRANCH` | 군별 | 1 |
@@ -507,42 +507,42 @@
 | `military_period` | `MIL_PERIOD` | 병역기간 | 1 |
 | `military_service_status` | `MIL_SVC_STAT` | 병역구분 | 2 |
 | `name` | `NM` | 이름 | 2 |
-| `needs_regeneration` | `REGEN_NEED_YN` | 다시 만들 것인가 | 3 |
-| `new_applicant_count` | `NEW_APLCNT_CNT` | 새로 받은 지원자 수 | 1 |
-| `new_attachment_count` | `NEW_ATCH_CNT` | 새로 받은 지원자의 첨부파일 수 | 1 |
-| `next_attempt_at` | `NEXT_ATMPT_DT` | 다음에 다시 시도할 때 | 8 |
-| `origin_kind` | `ORGN_TYPE` | 출처 PREPARED | 1 |
-| `parent_question_id` | `PRNT_QST_ID` | 예상 꼬리 질문이면 위 질문 → experienced_ | 2 |
+| `needs_regeneration` | `REGEN_NEED_YN` | 재생성 필요 여부 | 3 |
+| `new_applicant_count` | `NEW_APLCNT_CNT` | 신규 지원자 수 | 1 |
+| `new_attachment_count` | `NEW_ATCH_CNT` | 신규 첨부 수 | 1 |
+| `next_attempt_at` | `NEXT_ATMPT_DT` | 다음 시도 일시 | 8 |
+| `origin_kind` | `ORGN_TYPE` | 출처 종류 | 1 |
+| `parent_question_id` | `PRNT_QST_ID` | 상위 질문 ID | 2 |
 | `pass_status` | `PASS_STAT` | 합불상태 | 1 |
 | `permission_assignment_id` | `PERM_ASGN_ID` | 권한 연결 ID | 1 |
 | `permission_code` | `PERM_CD` | 권한 코드 | 2 |
-| `permission_name` | `PERM_NM` | 화면에 보이는 이름 | 1 |
-| `persona_id` | `PERSONA_ID` | 만들 때 쓴 페르소나 → persona | 3 |
+| `permission_name` | `PERM_NM` | 권한명 | 1 |
+| `persona_id` | `PERSONA_ID` | 페르소나 ID | 3 |
 | `persona_name` | `PERSONA_NM` | 페르소나 이름 | 1 |
-| `place_name` | `PLACE_NM` | 장소 | 1 |
+| `place_name` | `PLACE_NM` | 장소명 | 1 |
 | `position` | `POS` | 직위 | 1 |
 | `pre_interview_report_id` | `PRE_RPT_ID` | 사전 리포트 ID | 7 |
-| `prepared_question_id` | `PREP_QST_ID` | 추천한 예상 꼬리 질문 → experienced_que | 1 |
+| `prepared_question_id` | `PREP_QST_ID` | 준비 질문 ID | 1 |
 | `priority_rank` | `PRIO_RANK` | 순위 | 1 |
 | `progress_stage` | `PROG_STAGE` | 진행단계 | 1 |
-| `prompt_version` | `PROMPT_VER` | 만들 때 쓴 지시문 판 | 8 |
-| `purpose` | `PURP` | 확인하려는 것 | 1 |
+| `prompt_version` | `PROMPT_VER` | 프롬프트 버전 | 8 |
+| `purpose` | `PURP` | 확인 목적 | 1 |
 | `question_examples` | `QST_EXMPL` | 질문 예시 | 1 |
 | `question_id` | `QST_ID` | 질문 ID | 6 |
-| `question_length` | `QST_LEN` | 질문 길이 SHORT | 1 |
+| `question_length` | `QST_LEN` | 질문 길이 | 1 |
 | `question_set_id` | `QST_SET_ID` | 질문 묶음 ID | 4 |
-| `question_text` | `QST_TXT` | 질문 글 | 2 |
+| `question_text` | `QST_TXT` | 질문 내용 | 2 |
 | `question_type_id` | `QST_TYPE_ID` | 질문 유형 ID | 3 |
 | `question_type_name` | `QST_TYPE_NM` | 질문 유형 이름 | 3 |
-| `question_type_priority` | `QST_TYPE_PRIO` | 만든 때의 질문 유형 우선순위 | 2 |
-| `rationale` | `RATNL` | 추천한 까닭 | 1 |
-| `raw_text` | `RAW_TXT` | 받아 적은 그대로의 글 | 1 |
+| `question_type_priority` | `QST_TYPE_PRIO` | 질문 유형 우선순위 | 2 |
+| `rationale` | `RATNL` | 추천 근거 | 1 |
+| `raw_text` | `RAW_TXT` | 원본 글 | 1 |
 | `received_applicant_count` | `RCV_APLCNT_CNT` | 받은 지원자 수 | 1 |
-| `received_schedule_count` | `RCV_SCHD_CNT` | 받은 면접 일정 수 | 1 |
-| `recipient_email` | `RCPT_EMAIL` | 보낸 주소 | 1 |
-| `recommendation_count` | `RCMD_CNT` | 한 번에 추천할 꼬리 질문 수 | 1 |
+| `received_schedule_count` | `RCV_SCHD_CNT` | 받은 일정 수 | 1 |
+| `recipient_email` | `RCPT_EMAIL` | 수신자 이메일 | 1 |
+| `recommendation_count` | `RCMD_CNT` | 추천 횟수 | 1 |
 | `recommendation_id` | `RCMD_ID` | 추천 ID | 3 |
-| `recommendation_text` | `RCMD_TXT` | 추천한 질문 글 | 1 |
+| `recommendation_text` | `RCMD_TXT` | 추천 질문 내용 | 1 |
 | `recruiter_code` | `RECRTR_CD` | 채용담당자 사번 | 1 |
 | `recruitment_category` | `RECRT_CTGR` | 채용구분 | 1 |
 | `recruitment_id` | `RECRT_ID` | 채용 시즌 ID | 16 |
@@ -550,13 +550,13 @@
 | `recruitment_round` | `RECRT_RND` | 채용차수 | 1 |
 | `recruitment_year` | `RECRT_YYYY` | 채용년도 | 1 |
 | `refined_text` | `RFN_TXT` | 다듬은 글 | 1 |
-| `regeneration_requested_at` | `REGEN_REQ_DT` | 그 예약을 한 때 | 1 |
-| `regeneration_requested_by` | `REGEN_REQ_ID` | 그 예약을 한 관리자의 사번 | 1 |
-| `regeneration_scheduled_at` | `REGEN_SCHD_DT` | 예약한 "확인 필요 모두 다시 만들기"를 시작할 때 | 1 |
-| `regeneration_scope` | `REGEN_SCOPE` | 만든 범위 ALL | 2 |
+| `regeneration_requested_at` | `REGEN_REQ_DT` | 재생성 요청 일시 | 1 |
+| `regeneration_requested_by` | `REGEN_REQ_ID` | 재생성 요청자 사번 | 1 |
+| `regeneration_scheduled_at` | `REGEN_SCHD_DT` | 재생성 예약 일시 | 1 |
+| `regeneration_scope` | `REGEN_SCOPE` | 재생성 범위 | 2 |
 | `remark` | `RMK` | 비고 | 1 |
 | `report_item_id` | `RPT_ITM_ID` | 리포트 항목 ID | 1 |
-| `report_status` | `RPT_STAT` | 상태 PENDING | 1 |
+| `report_status` | `RPT_STAT` | 리포트 상태 | 1 |
 | `required_language` | `REQD_LANG` | 필수어학 | 1 |
 | `required_language_certificate_number` | `REQD_LANG_CERT_NO` | 필수어학 자격번호 | 1 |
 | `required_language_grade` | `REQD_LANG_GRD` | 필수어학 등급 | 1 |
@@ -568,52 +568,52 @@
 | `respected_person` | `RSPCT_PERSON` | 존경인물 | 1 |
 | `respected_reason` | `RSPCT_RSN` | 존경이유 | 1 |
 | `responsibilities` | `RESP` | 담당업무 | 1 |
-| `result_code` | `RSLT_CD` | 결과 NEW | 1 |
-| `rw` | `RW` | RW | 1 |
-| `schedule_alert_count` | `SCHD_ALERT_CNT` | 면접 일정에서 알린 건수 | 1 |
-| `schedule_number` | `SCHD_NO` | 채용 면접 시스템의 면접ID | 1 |
+| `result_code` | `RSLT_CD` | 결과 코드 | 1 |
+| `rw` | `RW` | (뜻 확인 필요) | 1 |
+| `schedule_alert_count` | `SCHD_ALERT_CNT` | 일정 알림 수 | 1 |
+| `schedule_number` | `SCHD_NO` | 일정 번호 | 1 |
 | `school_code` | `SCHL_CD` | 학교코드 | 1 |
-| `school_location` | `SCHL_LOC` | 소재지 | 1 |
+| `school_location` | `SCHL_LOC` | 학교 소재지 | 1 |
 | `school_name` | `SCHL_NM` | 학교명 | 4 |
-| `score` | `SCORE` | 자격취득점수 | 1 |
-| `season_id` | `SEASON_ID` | SEASONID | 1 |
+| `score` | `SCORE` | 점수 | 1 |
+| `season_id` | `SEASON_ID` | (뜻 확인 필요) | 1 |
 | `semester` | `SEM` | 학기 | 1 |
-| `sent_at` | `SEND_DT` | 보낸 때 | 1 |
+| `sent_at` | `SEND_DT` | 발송 일시 | 1 |
 | `sequence_number` | `SEQ` | 순번 | 16 |
-| `session_status` | `SESS_STAT` | 상태 CREATED | 1 |
-| `skip_reason` | `SKIP_RSN` | 만들지 않은 까닭 NO_AGENT | 1 |
-| `sort_order` | `SORT_SEQ` | 보이는 순서 | 3 |
+| `session_status` | `SESS_STAT` | 진행 상태 | 1 |
+| `skip_reason` | `SKIP_RSN` | 건너뜀 사유 | 1 |
+| `sort_order` | `SORT_SEQ` | 정렬 순번 | 3 |
 | `source_file_key` | `SRC_FILE_KEY` | 원본 파일 키 | 1 |
 | `sourcing_channel` | `SRCNG_CHNL` | 발굴경로 | 1 |
-| `speaker` | `SPKR` | 말한 사람 INTERVIEWER | 1 |
-| `speaker_method` | `SPKR_MTHD` | 말한 사람을 어떻게 알아냈나 MANUAL · QUEST | 1 |
-| `speech_recognition_model_name` | `STT_MODEL_NM` | 받아 적기에 쓴 음성 인식 모델 이름 | 1 |
+| `speaker` | `SPKR` | 화자 | 1 |
+| `speaker_method` | `SPKR_MTHD` | 화자 방식 | 1 |
+| `speech_recognition_model_name` | `STT_MODEL_NM` | 음성 인식 모델명 | 1 |
 | `start_at` | `STRT_DT` | 시작일 | 4 |
-| `start_offset_milliseconds` | `STRT_OFST_MS` | 방을 시작한 때부터 말이 시작된 때까지 | 1 |
-| `start_year_month` | `STRT_YYYYMM` | 시작년월 'YYYYMM' | 1 |
-| `started_at` | `STRT_DT` | 시작한 때 | 1 |
-| `started_by` | `STRT_ID` | 시작을 누른 면접위원의 사번 | 1 |
-| `status` | `STAT` | 상태 READY | 1 |
-| `storage_path` | `STRG_PATH` | 파일 저장소 안의 원본 위치 | 1 |
-| `summary_items` | `SUMM_ITM` | 요약 | 2 |
-| `target_kind` | `TRGT_TYPE` | 질문 대상 RULE | 1 |
+| `start_offset_milliseconds` | `STRT_OFST_MS` | 시작 위치(밀리초) | 1 |
+| `start_year_month` | `STRT_YYYYMM` | 시작 연월 | 1 |
+| `started_at` | `STRT_DT` | 시작 일시 | 1 |
+| `started_by` | `STRT_ID` | 시작한 사람 사번 | 1 |
+| `status` | `STAT` | 상태 | 1 |
+| `storage_path` | `STRG_PATH` | 저장 경로 | 1 |
+| `summary_items` | `SUMM_ITM` | 요약 항목 | 2 |
+| `target_kind` | `TRGT_TYPE` | 대상 종류 | 1 |
 | `target_question_count` | `TRGT_QST_CNT` | 목표 질문 수 | 2 |
 | `target_rule` | `TRGT_RULE` | 대상 조건 | 1 |
 | `test_location` | `TEST_LOC` | 응시장소 | 1 |
 | `test_type` | `TEST_TYPE` | 검사유형 | 1 |
-| `time_slot` | `TIME_SLOT` | 시각 | 1 |
+| `time_slot` | `TIME_SLOT` | 시간 구간 | 1 |
 | `total_credit` | `TOT_CRDT` | 전체이수학점 | 1 |
 | `total_grade_point_average` | `TOT_GPA_AVG` | 전체평균평점 | 1 |
 | `total_grade_point_converted` | `TOT_GPA_CONV` | 전체환산학점 | 1 |
 | `total_grade_point_maximum` | `TOT_GPA_MAX` | 전체만점 | 1 |
-| `track` | `TRACK` | 구분 NEW_GRAD | 1 |
-| `transcript_source` | `TRNSCR_SRC` | 어느 받아 적기의 결과인가 | 1 |
-| `unsure_action` | `UNSURE_ACTN` | 판단이 애매하면 SKIP | 1 |
-| `untyped_applicant_count` | `NOTYPE_APLCNT_CNT` | 유형을 정할 수 없는 지원자 수 | 1 |
+| `track` | `TRACK` | 트랙 | 1 |
+| `transcript_source` | `TRNSCR_SRC` | 전사 출처 | 1 |
+| `unsure_action` | `UNSURE_ACTN` | 불확실 처리 | 1 |
+| `untyped_applicant_count` | `NOTYPE_APLCNT_CNT` | 유형없음 지원자 수 | 1 |
 | `updated_at` | `UPD_DT` | 수정일 | 51 |
-| `updated_by` | `UPD_ID` | 수정아이디 | 51 |
-| `usage_status` | `USE_STAT` | 어떻게 썼나 USED | 1 |
-| `used_extraction_round` | `USED_EXTR_RND` | 쓴 추출 회차 | 1 |
-| `utterance_id` | `UTTR_ID` | 받아 적은 말 ID | 2 |
+| `updated_by` | `UPD_ID` | 수정자 사번 | 51 |
+| `usage_status` | `USE_STAT` | 사용 상태 | 1 |
+| `used_extraction_round` | `USED_EXTR_RND` | 사용한 추출 회차 | 1 |
+| `utterance_id` | `UTTR_ID` | 발화 ID | 2 |
 | `work_country` | `WORK_CNTRY` | 근무국가 | 1 |
 | `writing_guide` | `WRT_GUIDE` | 리포트 작성 지침 | 1 |

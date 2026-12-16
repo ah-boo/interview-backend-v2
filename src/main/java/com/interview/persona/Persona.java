@@ -21,12 +21,11 @@ import lombok.Setter;
 
 /**
  * 페르소나(API 명세 2.12). 면접위원이 질문을 다시 만들 때 고르는, 이미 만든 질문을 어떻게 물을지 바꾸는 규칙이다.
- * 새 DB 구상의 표 `persona` 를 따른다(`docs/db-v2/20261204/persona-db.md`. 2026-12-05 옮김).
+ * 새 DB 구상의 표 `ITV_PERSONA_MST` 를 따른다(`docs/db-v2/20261204/persona-db.md`. 2026-12-05 옮김).
  *
  * <p>- ID 는 글자다: PSN + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리({@link DatedIdGenerator}).
  * <br>- 지우면 줄을 지우지 않고 삭제 유무를 Y 로 바꾼다. 지운 것은 어느 목록에도 나오지 않는다.
- * <br>- 이름은 지우지 않은 것끼리만 겹치지 않는다. 설계는 이것을 함수 유니크 인덱스로 막는데(`persona_persona_name_unique`),
- * JPA 와 H2 로는 그 인덱스를 적을 수 없어 엔티티에는 유니크 제약이 없다. 서버 검사({@link PersonaService})가 먼저 막는다.
+ * <br>- 이름은 지우지 않은 것끼리만 겹치지 않는다. DB 에는 유니크가 없고(2026-12-17 결정) 서버 검사({@link PersonaService})가 저장 전에 막는다.
  * <br>- `BADGE_TONE` 은 배지 색 코드(NAVY 등. {@link BadgeColor} 의 이름)다.
  * <br>- 등록 · 수정 네 칸은 비우지 않는다. 서버가 넣은 처음 값의 등록아이디는 SYSTEM 이고, 처음 넣을 때 수정 칸은 등록 칸과 같다.
  */

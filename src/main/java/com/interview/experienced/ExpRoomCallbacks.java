@@ -158,6 +158,9 @@ public class ExpRoomCallbacks {
     @Transactional
     public int saveLive(String roomId, List<UtteranceInput> items) {
         ExpInterviewSession room = access.requireRoom(roomId);
+        // 같은 묶음이 겹쳐 들어와도(Agent 가 시간 초과 뒤 다시 보낼 때) 같은 순번이 두 줄이 되지 않게 한 줄로 세운다(2026-12-17. 유니크가 없다)
+        access.lock(room.getInterviewId());
+        room = access.requireRoom(roomId);
         if (room.getSpeechRecognitionModelName() != null || items.isEmpty()) {
             return 0;
         }
@@ -204,6 +207,8 @@ public class ExpRoomCallbacks {
     @Transactional
     public int replaceRefined(String roomId, String sttModel, List<UtteranceInput> items) {
         ExpInterviewSession room = access.requireRoom(roomId);
+        // 통째로 바꾸기가 겹치면 둘 다 지우고 둘 다 넣어 두 벌이 된다. 한 줄로 세운다(2026-12-17. 유니크가 없다)
+        access.lock(room.getInterviewId());
         utteranceRepository.deleteBySessionAndSource(room.getId(), ExpInterviewUtterance.POST);
         room = access.requireRoom(roomId);
         LocalDateTime now = Times.now();
@@ -211,9 +216,14 @@ public class ExpRoomCallbacks {
         room.touch(SYSTEM, now);
         sessionRepository.save(room);
         int saved = 0;
+        java.util.Set<Integer> seen = new java.util.HashSet<Integer>();
         for (UtteranceInput in : items) {
             if (textOf(in) == null) {
                 log.warn("말이 빈 보정 전사 줄은 저장하지 않습니다 roomId={} seq={}", roomId, in.getSeq());
+                continue;
+            }
+            if (!seen.add(in.getSeq())) {
+                log.warn("순번이 겹친 보정 전사 줄은 처음 것만 저장합니다 roomId={} seq={}", roomId, in.getSeq());
                 continue;
             }
             ExpInterviewUtterance u = new ExpInterviewUtterance();

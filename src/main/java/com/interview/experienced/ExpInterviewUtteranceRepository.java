@@ -18,7 +18,7 @@ public interface ExpInterviewUtteranceRepository extends JpaRepository<ExpInterv
     List<ExpInterviewUtterance> findByInterviewSessionIdAndTranscriptSourceAndSequenceNumberIn(String interviewSessionId, String transcriptSource,
             Collection<Integer> sequenceNumbers);
 
-    /** 다시 받아 적은 말을 통째로 바꿀 때 앞의 것을 지운다(순번이 다시 매겨져 유니크 제약에 걸리지 않게 줄을 지운다). */
+    /** 다시 받아 적은 말을 통째로 바꿀 때 앞의 것을 지운다(순번이 다시 매겨지므로 지움 표시가 아니라 줄을 지운다). */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from ExpInterviewUtterance u where u.interviewSessionId = :sessionId and u.transcriptSource = :source")
     int deleteBySessionAndSource(@Param("sessionId") String sessionId, @Param("source") String source);

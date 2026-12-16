@@ -30,7 +30,7 @@ final class ExpRows {
         String name = cut(s(r, "name"), 50);
         a.setName(name == null ? "-" : name);
         a.setSourcingChannel(cut(s(r, "sourcing_channel"), 50));
-        a.setApplyDepartmentCode(cut(s(r, "apply_dept_code"), 20));
+        a.setApplyDepartmentCode(cut(s(r, "apply_dept_code"), 30));
         a.setApplyDepartmentName(cut(s(r, "apply_dept_name"), 100));
         a.setRecruiterEmployeeNumber(cut(s(r, "recruiter_code"), 30));
         a.setDataBaseAt(day(s(r, "data_base_date")));

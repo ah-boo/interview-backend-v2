@@ -110,7 +110,7 @@ class TablePrefixContextTest {
         assertThat(constraints.applied()).anySatisfy(statement -> assertThat(statement).startsWith("ALTER SEQUENCE DEV_ITV_CMN_SEQ "));
     }
 
-    /** 조회 매퍼 일곱의 모든 문장이 접두사 붙은 표를 읽는다(접두사가 빠진 표가 있으면 "표가 없다"로 실패한다). */
+    /** 조회 매퍼의 모든 문장이 접두사 붙은 표를 읽는다(접두사가 빠진 표가 있으면 "표가 없다"로 실패한다). */
     @Test
     void everyMapperStatementReadsThePrefixedTables() {
         LocalDateTime now = Times.now();

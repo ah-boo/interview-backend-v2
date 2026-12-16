@@ -38,7 +38,7 @@
 | --- | --- |
 | 생성 응답의 HTTP 코드 | API 명세가 202 로 정한 것 외에는 모두 200. 삭제는 204 |
 | Agent 콜백의 응답 본문 | utterances·follow-ups `{ saved }`, refined-transcript `{ saved, jobId }`(`jobId` 는 다시 만드는 AI 리포트의 면접 키 `EIV…`), events `{ ok }` |
-| 추가 오류 코드 | `SSO_NOT_IMPLEMENTED`(501), `METHOD_NOT_ALLOWED`(405), `INTERNAL_ERROR`(500), DB 제약(유니크 등)에 걸린 저장은 `409 CONFLICT`(페르소나 이름은 `PERSONA_NAME_TAKEN`) |
+| 추가 오류 코드 | `SSO_NOT_IMPLEMENTED`(501), `METHOD_NOT_ALLOWED`(405), `INTERNAL_ERROR`(500), DB 제약(외래 키 · CHECK)에 걸린 저장은 `409 CONFLICT`. 유니크 제약은 없다(2026-12-17). 겹침은 서버가 저장 전에 확인한다(페르소나 이름은 `PERSONA_NAME_TAKEN`) |
 
 ## 4. 없앤 것
 

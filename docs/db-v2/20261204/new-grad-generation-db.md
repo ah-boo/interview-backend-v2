@@ -114,7 +114,7 @@ erDiagram
 `../20261201/` 3.26의 1 ~ 7번을 그대로 따른다. 새 구상에서 달라지는 것만 적는다.
 
 1. 지금 쓰는 줄(`CUR_YN` = `Y`)은 다 만든 줄만 될 수 있다. 사전 리포트는 `SUCCEEDED`, 질문 묶음은 `OK` · `SHORT` · `FALLBACK`(`CHECK`). 만드는 중 · 다시 시도 기다림 · 실패한 줄은 지금 쓰는 줄이 아니고, 그동안 화면은 앞의 지금 쓰는 줄을 그대로 보여 준다.
-2. 지금 쓰는 줄은 사전 리포트가 (시즌, 접수번호)마다 하나, 질문 묶음이 (시즌, 에이전트, 접수번호, 만든 면접위원)마다 하나다(함수 유니크 인덱스. 지운 줄은 세지 않는다).
+2. 지금 쓰는 줄은 사전 리포트가 (시즌, 접수번호)마다 하나, 질문 묶음이 (시즌, 에이전트, 접수번호, 만든 면접위원)마다 하나다(지운 줄은 세지 않는다. 서버가 지킨다. DB 제약은 없다. 2026-12-17).
 3. 한 지원자에게 만드는 중 · 다시 시도 기다림인 줄은 사전 리포트 하나, 질문 묶음은 (에이전트, 만든 면접위원)마다 하나만 둔다. 이미 있으면 새로 만들지 않고 409 `GENERATION_RUNNING` **(임시)** 을 돌려준다. 서버가 검사한다(표의 제약으로는 걸지 않는다).
 4. 까닭 코드에서 `ATTACHMENT_CHANGED`(첨부파일이 바뀜)는 경력에만 있어 뺐다. 신입은 `FIRST` · `APPLICANT_INFO_CHANGED` · `MANUAL` 셋이다.
 5. 등록아이디가 비지 않는다. `../20261201/` 은 저녁 자동 생성의 등록자를 NULL로 두었으나, 새 구상의 공통 규칙대로 `SYSTEM` 을 넣는다.
@@ -234,7 +234,7 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
   - `CHECK (REGEN_NEED_YN IN ('Y', 'N'))`
 - ID 매기기: `'NGP' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_NEW_SEQ.NEXTVAL, 8, '0')`. 시퀀스(`ITV_NEW_SEQ`)는 다른 표와 나눠 쓰고, 날짜가 바뀌어도 이어지며, 99,999,999 다음은 1이다(`sequences.md`).
 - 외래 키: `RECRT_ID` → `ITV_NEW_RECRT_MST.RECRT_ID`.
-- 함수 유니크 인덱스 `current`: 지금 쓰는 줄은 (시즌, 접수번호)마다 하나(지운 줄은 세지 않는다).
+- 지금 쓰는 줄은 (시즌, 접수번호)마다 하나(지운 줄은 세지 않는다). 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - 찾기용 인덱스: (`RECRT_ID`, `APLCNT_NO`) 지원자의 리포트 찾기, (`GEN_STAT`, `NEXT_ATMPT_DT`) 다시 시도할 줄 찾기(2.1의 7번).
 
 ### 3.2 `ITV_NEW_QST_MST` — 질문 묶음
@@ -293,7 +293,7 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
   - (2026-12-15) `creator_kind` 에 `PERSONA` 를 더하고, 면접위원 사번이 비는 쪽을 `DEFAULT` · `PERSONA` 로 넓혔다. `CHECK ((creator_kind = 'PERSONA' AND PERSONA_ID IS NOT NULL AND DFLT_QST_SET_ID IS NOT NULL) OR (creator_kind <> 'PERSONA' AND DFLT_QST_SET_ID IS NULL))`(`check_17`)
 - ID 매기기: `'NGQ' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_QST_SEQ.NEXTVAL, 8, '0')`. 시퀀스(`ITV_QST_SEQ`)는 다른 표와 나눠 쓰고, 날짜가 바뀌어도 이어지며, 99,999,999 다음은 1이다(`sequences.md`).
 - 외래 키: `RECRT_ID` → `ITV_NEW_RECRT_MST.RECRT_ID`, `PRE_RPT_ID` → `ITV_NEW_PRE_RPT.PRE_RPT_ID`, `BASE_QST_SET_ID` → `ITV_NEW_QST_MST.QST_SET_ID`, `AGENT_ID` → `ITV_AGENT_MST.AGENT_ID`.
-- 함수 유니크 인덱스 `current`: 지금 쓰는 묶음은 (시즌, 에이전트, 접수번호, 만든 면접위원)마다 하나(기본 묶음은 사번 자리를 `-` 로 센다. 지운 줄은 세지 않는다).
+- 지금 쓰는 묶음은 (시즌, 에이전트, 접수번호, 만든 면접위원)마다 하나(지운 줄은 세지 않는다). 서버가 지킨다. DB 제약은 없다(2026-12-17). 찾기용 인덱스 `IX_ITV_NEW_QST_MST_01` (`RECRT_ID`, `AGENT_ID`, `APLCNT_NO`) 를 둔다.
   - (2026-12-15) 페르소나 묶음은 페르소나마다 하나: 인덱스 끝에 `CASE WHEN creator_kind = 'PERSONA' THEN PERSONA_ID ELSE '-' END` 를 더했다. 찾기용 인덱스 `DFLT_QST_SET_ID` 를 더했다.
 - 찾기용 인덱스: (`RECRT_ID`, `AGENT_ID`, `APLCNT_NO`) 면접의 묶음 찾기, `AGENT_ID`(에이전트를 지울 때 쓰였는지 보기), (`GEN_RSLT`, `NEXT_ATMPT_DT`) 다시 시도할 줄 찾기, 외래 키 칸 `PRE_RPT_ID` · `BASE_QST_SET_ID`.
 - 면접위원 묶음은 늘 고른 질문만(`SELECTED`)이다(`CHECK`). 2026-12-09 전에는 묶음에 `PERSONA_ID` 를 두고 "페르소나 적용하기"로 전체를 다시 만들었으나 없앴다. 페르소나는 질문 줄(3.3)에 둔다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘").
@@ -341,7 +341,7 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
   - `CHECK ((COPY_FROM_QST_ID IS NULL AND generated_question_set_id = QST_SET_ID) OR (COPY_FROM_QST_ID IS NOT NULL AND generated_question_set_id <> QST_SET_ID))`
 - ID 매기기: `'NGI' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_QST_SEQ.NEXTVAL, 8, '0')`. 시퀀스(`ITV_QST_SEQ`)는 다른 표와 나눠 쓰고, 날짜가 바뀌어도 이어지며, 99,999,999 다음은 1이다(`sequences.md`).
 - 외래 키: `QST_SET_ID` → `ITV_NEW_QST_MST.QST_SET_ID`, `PRNT_QST_ID` → `ITV_NEW_QST_DTL.QST_ID`, `COPY_FROM_QST_ID` → `ITV_NEW_QST_DTL.QST_ID`, `QST_TYPE_ID` → `ITV_QST_TYPE.QST_TYPE_ID`, `PERSONA_ID` → `ITV_PERSONA_MST.PERSONA_ID`, `generated_question_set_id` → `ITV_NEW_QST_MST.QST_SET_ID`.
-- 함수 유니크 인덱스 `order`: (`QST_SET_ID`, `NVL(PRNT_QST_ID, '-')`, `SEQ`). 같은 묶음 · 같은 위 질문 안에서 순서가 겹치지 않는다. 묶음으로 찾을 때도 이 인덱스가 쓰여 `QST_SET_ID` 인덱스를 따로 두지 않는다.
+- 찾기용 인덱스 `IX_ITV_NEW_QST_DTL_01` (`QST_SET_ID`, `PRNT_QST_ID`, `SEQ`): 묶음으로 찾을 때 이 인덱스가 쓰여 `QST_SET_ID` 인덱스를 따로 두지 않는다. 같은 묶음 · 같은 위 질문 안에서 순서가 겹치지 않는다. 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - 찾기용 인덱스: `PRNT_QST_ID`(꼬리 질문), `COPY_FROM_QST_ID`, `QST_TYPE_ID`, `PERSONA_ID`(페르소나를 지울 때 쓰는지 보기), `generated_question_set_id`(외래 키 칸).
 - `CHECK`: 이 묶음에서 만든 줄(`COPY_FROM_QST_ID` NULL)은 `generated_question_set_id` 가 자기 묶음이고, 옮겨 적은 줄은 다른 묶음이다.
 - **질문마다 페르소나 (결정, 2026-12-09 사용자 "권장안대로 수정해줘")**: 면접위원의 다시 만들기는 늘 고른 질문 · 예상 꼬리 질문만이고(`SELECTED`), 한 요청에 페르소나는 하나다(없으면 페르소나 없이). 페르소나는 묶음이 아니라 질문 줄의 `PERSONA_ID` 에 남고, 옮겨 적을 때 `PERSONA_ID` · `generated_question_set_id` 를 그대로 옮기므로 여러 번 다시 만들어도 앞에서 다시 만든 줄의 페르소나가 남는다. 화면의 배지: 준비된 질문과 예상 꼬리 질문 모두 `generated_question_set_id` 의 묶음이 면접위원 묶음이면 배지를 붙인다(페르소나가 있으면 그 이름 · 색, 없으면 "다시 만듦"). 질문을 페르소나로 다시 만들면 함께 새로 나온 꼬리 질문에도 같은 배지가 붙는다(2026-12-09 사용자 "주 질문 꼬리 질문 모두 페르소나가 적용되어야", 목업 시안 ①). 꼬리 질문의 값이 위 질문과 다른지(따로 다시 만들었는지)는 띠의 "꼬리 질문 n개"(`regen.follows`)를 셀 때만 쓴다. 기본 묶음의 줄은 페르소나가 NULL이다(서버가 지킨다).
@@ -402,3 +402,4 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 - 까닭 코드에서 `ATTACHMENT_CHANGED` 를 뺐다(경력 전용).
 - 물었음 표시 표(`ITV_NEW_QST_ASK`, 3.4)를 더했다(2026-12-05. 면접위원마다 따로).
 - **페르소나를 묶음에서 질문 줄로 옮겼다(2026-12-09)**: 묶음의 `PERSONA_ID` 를 없애고, 질문 줄에 `PERSONA_ID` · `generated_question_set_id` 를 더했다. 면접위원 묶음은 늘 고른 질문만이다(2.2의 8번). 이미 만든 DB는 `alter-20261209-question-ITV_PERSONA_MST.sql` 로 바꾼다.
+- (2026-12-17) 유니크 제약 · 유니크 인덱스를 모두 뺐다(겹침은 서버가 지킨다). 찾는 데 쓰이던 것은 일반 인덱스로 남겼다.

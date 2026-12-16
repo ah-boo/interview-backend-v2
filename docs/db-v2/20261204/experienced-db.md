@@ -144,7 +144,7 @@ erDiagram
 ## 2. 규칙
 
 1. **불러오기**(목업 `POST /experienced/applicant-sync`): 정해 둔 시각의 작업 또는 관리자의 "불러오기" 버튼이 채용 시스템의 뷰를 조회한다 **(결정)**.
-   - 한 번에 하나만 돈다. 불러오는 중이면 409 `IMPORT_RUNNING`(3.9의 함수 유니크 인덱스가 막는다).
+   - 한 번에 하나만 돈다. 불러오는 중이면 409 `IMPORT_RUNNING`(3.9. 서버가 막는다. DB 제약은 없다. 2026-12-17).
    - 새 지원자의 정보 · 첨부파일 목록, 그리고 면접 일정을 한 트랜잭션에서 넣고 바꾸고, 불러오기 기록에 수를 남긴다. 실패하면 모두 되돌린다.
    - 뷰의 칸과 우리 칸의 짝은 실제 뷰 정의를 받은 뒤 맞춘다. 지금은 경력 파일 8개의 항목을 기준으로 둔다(3절 표의 "원본 항목" 열) **(임시)**.
 2. **새 지원자만 받는다(결정, 2026-12-05 사용자 "우리 쪽에 정보가 있는 사람들은 받아오면 안 되니까", "새 지원자만 받음")**:
@@ -212,7 +212,7 @@ erDiagram
     2. 가져갈 수 있는 상태: AI 리포트 · 메일은 `PENDING` · 기다림이 지난 `RETRY`, 사전 리포트 · 질문 묶음은 기다림이 지난 `RETRY`, 첨부파일은 `WAITING` 과 아직 시작하지 않은 `RUNNING`(`LAST_ATMPT_DT` 이 NULL. 추출 순서를 기다린다. 2026-12-16).
     3. 멈춘 작업: 하는 중(`RUNNING`)인데 `LAST_ATMPT_DT` 이 30분 **(임시)** 넘게 지난 줄은 서버가 멈춘 것으로 보고 오류로 친다(다시 시도 기다림 또는 실패). 그래서 AI 리포트 · 메일 · 첨부파일에 `LAST_ATMPT_DT` 을 더했다(사전 리포트 · 질문 묶음에는 이미 있다).
     4. 여러 줄을 한꺼번에 찾을 때는 `SELECT … FOR UPDATE SKIP LOCKED` 로 다른 서버가 잡은 줄을 건너뛴다.
-    5. 불러오기는 "불러오는 중은 하나뿐" 유니크 인덱스(3.9)로 이미 막혀 있다.
+    5. 불러오기는 "불러오는 중은 하나뿐"(3.9)을 서버가 지킨다. DB 제약은 없다(2026-12-17).
 11a. **시스템 계산 값의 기준일 (결정, 2026-12-05 사용자 "권장대로 하자")**: 대상 조건에 쓰는 "졸업 후 경과(개월)"는 최종 졸업일부터 기준일까지의 개월 수다. 기준일은 뷰에 지원일(지원 접수일)이 있으면 그 날, 없으면 우리가 그 지원자를 불러온 날(기본사항 줄의 등록일)이다. 지원일 칸은 뷰 정의를 받아 본 뒤 기본사항 표에 더한다(4절 1번). 신입도 같다(`new-grad-db.md` 2절 9번).
 
 ## 3. 표별 칸
@@ -446,7 +446,7 @@ erDiagram
 - ID 매기기: `'EXA' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: 없음(기본사항과는 지원자ID 글자로 잇는다).
 - 찾기용 인덱스 (`EXTR_STAT`, `LAST_ATMPT_DT`): 받을 파일 · 멈춘 줄 찾기.
-- 함수 유니크 인덱스 `sequence`: 지우지 않은 줄끼리 (지원자ID, 순번)이 겹치지 않는다.
+- 찾기용 인덱스 `IX_ITV_EXP_APLCNT_ATCH_03` (`APLCNT_NO`, `SEQ`): 지우지 않은 줄끼리 (지원자ID, 순번)이 겹치지 않는다. 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - 뺀 원본 항목: 파일내용_원문(뷰에 있어도 저장하지 않고 우리가 뽑은 글만 쓴다. 2026-12-05 사용자).
 - **원본 파일은 DB에 넣지 않는다.** 저장소의 종류는 개발 환경에서 정한다.
 - 다시 추출한 사람은 수정아이디 · 수정일에 남는다(불러오기에서 저절로 했으면 `SYSTEM` 또는 불러오기를 누른 사람).
@@ -483,7 +483,7 @@ erDiagram
   - `CHECK ((IMP_STAT = 'RUNNING' AND FIN_DT IS NULL) OR (IMP_STAT <> 'RUNNING' AND FIN_DT IS NOT NULL))`
 - ID 매기기: `'EXI' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: 없음(기본사항과는 지원자ID 글자로 잇는다).
-- 함수 유니크 인덱스 `running`: `RUNNING` 인 줄은 하나뿐이다. 작업과 버튼이 겹치면 나중 것이 막힌다(409 `IMPORT_RUNNING`).
+- `RUNNING` 인 줄은 하나뿐이다. 작업과 버튼이 겹치면 나중 것이 막힌다(409 `IMPORT_RUNNING`). 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - 등록아이디: 버튼이면 누른 관리자의 사번, 작업이면 `SYSTEM`. 작업인지 버튼인지는 이것으로 가른다.
 - 수는 끝날 때 채운다. 실패하면 그때까지 바꾼 것을 모두 되돌리고(한 트랜잭션), 수는 NULL로 둔다. 첨부파일 받기 · 추출은 트랜잭션이 끝난 뒤 따로 돈다(2절 5번).
 - 찾기용 인덱스 `REG_DT`: 마지막으로 불러온 때 · 기록 목록.
@@ -545,9 +545,9 @@ erDiagram
   - `CHECK (END_DT IS NULL OR END_DT > STRT_DT)`
 - ID 매기기: `'EIV' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: `AGENT_ID` → `ITV_AGENT_MST.AGENT_ID`.
-- 유니크 인덱스 `source`: 채용 면접 시스템의 면접ID는 겹치지 않는다(지운 줄 포함. 다시 오면 그 줄을 되살린다).
-- 함수 유니크 인덱스 `matched`: 지원자 한 명의 한 면접 종류에는 맞춘 일정이 하나뿐이다(둘째부터는 `DUPLICATE`).
-- 찾기용 인덱스: `APLCNT_NO`(지원자 팝업), `STRT_DT`(날짜별 일정), `AGENT_ID`(외래 키 칸. 에이전트를 지울 때 "쓰인 곳"을 센다).
+- 찾기용 인덱스 `IX_ITV_EXP_INTV_SCHD_01` (`SCHD_NO`): 채용 면접 시스템의 면접ID는 겹치지 않는다(지운 줄 포함. 다시 오면 그 줄을 되살린다). 서버가 지킨다. DB 제약은 없다(2026-12-17).
+- 지원자 한 명의 한 면접 종류에는 맞춘 일정이 하나뿐이다(둘째부터는 `DUPLICATE`). 서버가 지킨다. DB 제약은 없다(2026-12-17).
+- 찾기용 인덱스: `IX_ITV_EXP_INTV_SCHD_02` (`APLCNT_NO`, `MATCH_STAT`, `STRT_DT`. 지원자 팝업), `_03` (`STRT_DT`. 날짜별 일정), `_04` (`AGENT_ID`. 외래 키 칸. 에이전트를 지울 때 "쓰인 곳"을 센다).
 - "면접 종류 확인 필요" 알림: `UNKNOWN_KIND` 와 함께, 맞췄지만 그 에이전트가 사용 여부 `N` 이고 켠 적이 없는 일정도 알린다. 저장하지 않고 읽을 때 정한다(2026-12-03 목업과 같다).
 - "일정이 없는 지원자"는 이 표에 맞춘 줄이 없는 경력 지원자다. 저장하지 않고 읽을 때 센다.
 
@@ -610,7 +610,7 @@ erDiagram
   - `CHECK (CUR_YN IN ('Y', 'N'))`
 - ID 매기기: `'EPR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: 없음(기본사항과는 지원자ID 글자로 잇는다).
-- 함수 유니크 인덱스 `current`: 지금 쓰는 줄은 지원자마다 하나.
+- 지금 쓰는 줄은 지원자마다 하나. 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - 찾기용 인덱스: `APLCNT_NO`(지원자의 리포트), (`GEN_STAT`, `NEXT_ATMPT_DT`)(다시 시도할 줄).
 
 ### 3.14 `ITV_EXP_PRE_RPT_ATCH` — 경력 사전 리포트 × 첨부파일
@@ -671,7 +671,7 @@ erDiagram
 - 제약: 기본 키 (`TYPE_RPT_ID`), `CHECK` 는 3.13 과 같은 것(ID 모양 `^EKR[0-9]{16}$`).
 - ID 매기기: `'EKR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: `AGENT_ID` → `ITV_AGENT_MST.AGENT_ID`, `PRE_RPT_ID` → `ITV_EXP_PRE_RPT.PRE_RPT_ID`.
-- 함수 유니크 인덱스 `current`: 지금 쓰는 줄은 (지원자ID, 에이전트)마다 하나.
+- 지금 쓰는 줄은 (지원자ID, 에이전트)마다 하나. 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - 찾기용 인덱스: `APLCNT_NO`, `AGENT_ID`, `PRE_RPT_ID`, (`GEN_STAT`, `NEXT_ATMPT_DT`).
 - 신입과 다른 점: 채용 시즌 칸이 없고, "다시 만들 것"(`REGEN_NEED_YN`) 칸이 없다(경력은 첨부파일이 바뀌면 바로 다시 만든다).
 
@@ -697,7 +697,7 @@ erDiagram
 | `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
-- 제약: 기본 키 (`check_point_id`), `CHECK (REGEXP_LIKE(check_point_id, '^ECP[0-9]{16}$'))`, `CHECK (SEQ >= 1)`, `CHECK ((title IS NULL AND content IS NULL) OR (title IS NOT NULL AND content IS NOT NULL))`, 유니크 (`TYPE_RPT_ID`, `SEQ`) · (`TYPE_RPT_ID`, `QST_TYPE_ID`).
+- 제약: 기본 키 (`check_point_id`), `CHECK (REGEXP_LIKE(check_point_id, '^ECP[0-9]{16}$'))`, `CHECK (SEQ >= 1)`, `CHECK ((title IS NULL AND content IS NULL) OR (title IS NOT NULL AND content IS NOT NULL))`. (`TYPE_RPT_ID`, `SEQ`) · (`TYPE_RPT_ID`, `QST_TYPE_ID`) 는 겹치지 않는다(유니크 제약은 두지 않는다. 2026-12-17. 이 표는 2026-12-15 에 없앴다. `experienced-db.sql` 머리말).
 - 외래 키: `TYPE_RPT_ID` → `ITV_EXP_TYPE_RPT.TYPE_RPT_ID`, `QST_TYPE_ID` → `ITV_QST_TYPE.QST_TYPE_ID`.
 - 찾기용 인덱스: `QST_TYPE_ID`.
 
@@ -751,7 +751,7 @@ erDiagram
   - `CHECK (CUR_YN IN ('Y', 'N'))`
 - ID 매기기: `'EQS' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_QST_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: `AGENT_ID` → `ITV_AGENT_MST.AGENT_ID`, `PRE_RPT_ID` → `ITV_EXP_PRE_RPT.PRE_RPT_ID`, `TYPE_RPT_ID` → `ITV_EXP_TYPE_RPT.TYPE_RPT_ID`(찾기용 인덱스도 둔다), `BASE_QST_SET_ID` → `ITV_EXP_QST_MST.QST_SET_ID`.
-- 함수 유니크 인덱스 `current`: 지금 쓰는 묶음은 (지원자ID, 에이전트, 페르소나 묶음의 페르소나)마다 하나(페르소나 묶음이 아니면 페르소나 자리를 `-` 로 센다. 2026-12-15. 같은 날 면접위원 사번 자리를 뺐다).
+- 지금 쓰는 묶음은 (지원자ID, 에이전트, 페르소나 묶음의 페르소나)마다 하나(2026-12-15. 같은 날 면접위원 사번 자리를 뺐다). 서버가 지킨다. DB 제약은 없다(2026-12-17). 찾기용 인덱스 `IX_ITV_EXP_QST_MST_01` (`APLCNT_NO`, `AGENT_ID`) 를 둔다.
 - 페르소나 묶음(2026-12-15. 신입과 같다): 기본 묶음이 지금 쓰는 줄이 되면 사용 중인 페르소나마다 말투만 바꾼 묶음을 만든다. 기본 묶음은 페르소나 없이 만든다. 불러오기 때 빠진 페르소나 묶음을 채운다.
 - 찾기용 인덱스: (`APLCNT_NO`, `AGENT_ID`) 면접의 묶음, `AGENT_ID`(에이전트를 지울 때 쓰였는지), (`GEN_RSLT`, `NEXT_ATMPT_DT`) 다시 시도할 줄, 외래 키 칸 둘.
 - 면접위원 묶음은 늘 고른 질문만(`SELECTED`)이다(`CHECK`). 페르소나는 묶음이 아니라 질문 줄(3.16)에 둔다(신입과 같다) (결정, 2026-12-09 사용자 "권장안대로 수정해줘").
@@ -797,7 +797,7 @@ erDiagram
   - `CHECK ((COPY_FROM_QST_ID IS NULL AND generated_question_set_id = QST_SET_ID) OR (COPY_FROM_QST_ID IS NOT NULL AND generated_question_set_id <> QST_SET_ID))`
 - ID 매기기: `'EQI' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_QST_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: `QST_SET_ID` → `ITV_EXP_QST_MST.QST_SET_ID`, `PRNT_QST_ID` → `ITV_EXP_QST_DTL.QST_ID`, `COPY_FROM_QST_ID` → `ITV_EXP_QST_DTL.QST_ID`, `QST_TYPE_ID` → `ITV_QST_TYPE.QST_TYPE_ID`, `PERSONA_ID` → `ITV_PERSONA_MST.PERSONA_ID`, `generated_question_set_id` → `ITV_EXP_QST_MST.QST_SET_ID`.
-- 함수 유니크 인덱스 `order`: 같은 묶음 · 같은 위 질문 안에서 순서가 겹치지 않는다. 묶음으로 찾을 때도 쓰인다.
+- 찾기용 인덱스 `IX_ITV_EXP_QST_DTL_01` (`QST_SET_ID`, `PRNT_QST_ID`, `SEQ`): 묶음으로 찾을 때 쓰인다. 같은 묶음 · 같은 위 질문 안에서 순서가 겹치지 않는다. 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - 찾기용 인덱스: 외래 키 칸 다섯(`PERSONA_ID` 는 페르소나를 지울 때 쓰는지 보기에도 쓴다).
 - `CHECK`: 이 묶음에서 만든 줄(`COPY_FROM_QST_ID` NULL)은 `generated_question_set_id` 가 자기 묶음이고, 옮겨 적은 줄은 다른 묶음이다.
 - **질문마다 페르소나 (결정, 2026-12-09 사용자 "권장안대로 수정해줘")**: 면접위원의 다시 만들기는 늘 고른 질문 · 예상 꼬리 질문만이고(`SELECTED`), 한 요청에 페르소나는 하나다(없으면 페르소나 없이). 페르소나는 묶음이 아니라 질문 줄의 `PERSONA_ID` 에 남고, 옮겨 적을 때 `PERSONA_ID` · `generated_question_set_id` 를 그대로 옮기므로 여러 번 다시 만들어도 앞에서 다시 만든 줄의 페르소나가 남는다. 화면의 배지: 준비된 질문과 예상 꼬리 질문 모두 `generated_question_set_id` 의 묶음이 면접위원 묶음이면 배지를 붙인다(페르소나가 있으면 그 이름 · 색, 없으면 "다시 만듦"). 질문을 페르소나로 다시 만들면 함께 새로 나온 꼬리 질문에도 같은 배지가 붙는다(2026-12-09 사용자 "주 질문 꼬리 질문 모두 페르소나가 적용되어야", 목업 시안 ①). 꼬리 질문의 값이 위 질문과 다른지(따로 다시 만들었는지)는 띠의 "꼬리 질문 n개"(`regen.follows`)를 셀 때만 쓴다. 기본 묶음의 줄은 페르소나가 NULL이다(서버가 지킨다).
@@ -832,7 +832,7 @@ erDiagram
   - `CHECK (END_DT IS NOT NULL OR SESS_STAT <> 'ENDED')`
 - ID 매기기: `'ERM' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: `INTV_ID` → `ITV_EXP_INTV_SCHD.INTV_ID`.
-- 함수 유니크 인덱스 `schedule`: 면접 하나에 방 하나.
+- 찾기용 인덱스 `IX_ITV_EXP_INTV_SESS_01` (`INTV_ID`): 면접 하나에 방 하나. 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - 시작은 면접일에만(409 `INTERVIEW_NOT_TODAY`). 시작하면 그 면접의 일정 · 면접위원 · 질문 묶음을 바꾸지 않는다(다시 불러와도, 다시 추출해도).
 - 끝내면 AI 리포트 줄을 `PENDING`(또는 `SKIPPED`)으로 넣는다.
 
@@ -868,7 +868,7 @@ erDiagram
   - `CHECK (SPKR_MTHD IS NULL OR SPKR_MTHD IN ('MANUAL', 'QUESTION_MATCH', 'RULE', 'LLM', 'CHANNEL'))`
 - ID 매기기: `'EUT' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: `INTV_SESS_ID` → `ITV_EXP_INTV_SESS.INTV_SESS_ID`, `QST_ID` → `ITV_EXP_QST_DTL.QST_ID`.
-- 유니크 인덱스 `order`: 방 · 출처 안에서 순번이 겹치지 않는다. 방으로 찾을 때도 쓰인다.
+- 찾기용 인덱스 `IX_ITV_EXP_INTV_UTTR_01` (`INTV_SESS_ID`, `TRNSCR_SRC`, `SEQ`): 방으로 찾을 때 쓰인다. 방 · 출처 안에서 순번이 겹치지 않는다. 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - **두 받아 적기를 모두 남긴다**: 면접 중 화면은 `LIVE` 를 쓴다. 면접 뒤 다시 받아 적기가 끝나면 AI 리포트 · 기록 보기는 `POST` 를 쓰고, `POST` 가 없거나 실패했으면 `LIVE` 를 쓴다. 꼬리 질문 추천은 `LIVE` 토막을 가리킨다.
 - 다시 받아 적으려면 면접이 끝날 때까지 음성을 남겨 둔다(Agent 쪽). 다시 받아 적기가 끝나면 음성은 지운다 **(권장)**. 출처는 화면에 이름으로 나오지 않는 내부 값이라 코드 그룹 없이 `CHECK` 만 둔다.
 - 찾기용 인덱스 `QST_ID`: 질문마다 말 읽기 · 외래 키 칸.
@@ -905,7 +905,7 @@ erDiagram
   - `CHECK ((ORGN_TYPE = 'PREPARED' AND PREP_QST_ID IS NOT NULL) OR (ORGN_TYPE = 'ANSWER' AND PREP_QST_ID IS NULL))`
 - ID 매기기: `'EFR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: `INTV_SESS_ID` → `ITV_EXP_INTV_SESS.INTV_SESS_ID`, `UTTR_ID` → `ITV_EXP_INTV_UTTR.UTTR_ID`, `QST_ID` → `ITV_EXP_QST_DTL.QST_ID`, `PREP_QST_ID` → `ITV_EXP_QST_DTL.QST_ID`.
-- 함수 유니크 인덱스 `agent_key`: 한 방 안에서 Agent의 추천 번호가 겹치지 않는다.
+- 찾기용 인덱스 `IX_ITV_EXP_FLW_RCMD_01` (`INTV_SESS_ID`, `AGENT_RCMD_KEY`): 한 방 안에서 Agent의 추천 번호가 겹치지 않는다. 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - 한 번에 추천하는 수는 그 면접 종류의 꼬리 질문 추천 수(`ITV_FLW_SET.RCMD_CNT`).
 
 ### 3.20 `ITV_EXP_FLW_ADPT` — 경력 꼬리 질문 채택
@@ -954,7 +954,7 @@ erDiagram
   - `CHECK ((QST_ID IS NOT NULL AND RCMD_ID IS NULL) OR (QST_ID IS NULL AND RCMD_ID IS NOT NULL))`
 - ID 매기기: `'EAM' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: `QST_ID` → `ITV_EXP_QST_DTL.QST_ID`, `RCMD_ID` → `ITV_EXP_FLW_RCMD.RCMD_ID`.
-- 함수 유니크 인덱스 둘: 면접위원마다 한 질문(추천)에 한 번.
+- 찾기용 인덱스 둘 `IX_ITV_EXP_QST_ASK_03` (`EMP_NO`, `QST_ID`) · `IX_ITV_EXP_QST_ASK_04` (`EMP_NO`, `RCMD_ID`): 면접위원마다 한 질문(추천)에 한 번. 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - **표시를 지우면 줄을 실제로 지운다**(지움 표시를 쓰지 않는 예외. 다시 표시하면 새 줄).
 
 ### 3.22 `experienced_interviewer_memo` — 경력 면접위원 메모
@@ -1102,3 +1102,4 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 - **면접 방 쪽 표를 원본으로 쓴다**: AI 리포트 · 메일 · 첨부파일에 마지막으로 시도를 시작한 때를 더하고, 여러 서버의 겹침을 조건을 단 고치기로 막는다(2절 10번 7, 11번).
 - **질문마다 페르소나(2026-12-09)**: 질문 묶음의 `PERSONA_ID` 를 없애고 질문 줄에 `PERSONA_ID` · `generated_question_set_id` 를 더했다(신입과 같다, 2절 9번 6a).
 - **모든 표**: 끝 다섯 칸을 붙이고 비우지 않는다. 작업이면 `SYSTEM`.
+- (2026-12-17) 유니크 제약 · 유니크 인덱스를 모두 뺐다(겹침은 서버가 지킨다). 찾는 데 쓰이던 것은 일반 인덱스로 남겼다.

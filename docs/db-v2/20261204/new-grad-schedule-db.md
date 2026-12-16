@@ -124,9 +124,9 @@ erDiagram
 | `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
-- 제약: 기본 키 (`RECRT_ID`, `INTV_TYPE_CD`, `APLCNT_NO`), 유니크 (`RECRT_ID`, `INTV_TYPE_CD`, `GRP_CD`, `INTV_SEQ`), `CHECK (DEL_YN IN ('Y', 'N'))`, `CHECK (INTV_TYPE_CD IN ('PERSONALITY', 'JOB'))`, `CHECK (TIME_SLOT IS NULL OR TIME_SLOT IN ('오전', '오후'))`.
+- 제약: 기본 키 (`RECRT_ID`, `INTV_TYPE_CD`, `APLCNT_NO`), `CHECK (DEL_YN IN ('Y', 'N'))`, `CHECK (INTV_TYPE_CD IN ('PERSONALITY', 'JOB'))`, `CHECK (TIME_SLOT IS NULL OR TIME_SLOT IN ('오전', '오후'))`.
 - 외래 키: `RECRT_ID` → `ITV_NEW_RECRT_MST.RECRT_ID`.
-- 유니크 (`RECRT_ID`, `INTV_TYPE_CD`, `GRP_CD`, `INTV_SEQ`): 조 안에서 순번이 겹치지 않는다. 조로 찾을 때도 쓰인다.
+- 찾기용 인덱스 `IX_ITV_NEW_APLCNT_SCHD_01` (`RECRT_ID`, `INTV_TYPE_CD`, `GRP_CD`, `INTV_SEQ`): 조로 찾을 때 쓰인다. 조 안에서 순번이 겹치지 않는다. 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - 신입 지원자 표와는 (채용 시즌, 접수번호), 평가위원조와는 (채용 시즌, 면접 종류, 조 코드) 글자로 잇는다. 신입 지원자 표에 없는 접수번호도 받는다.
 - 저장하지 않는 원본 항목:
   - NO.: 줄 번호라 저장하지 않는다
@@ -179,3 +179,4 @@ erDiagram
 - 일정 올린 기록 표(`../20261201/` 3.31)를 뺐다. 화면의 "누가 언제 올렸나"는 줄의 등록 칸으로 보이고, 파일 이름 · 줄 수 · 그대로 둔 조 수는 남기지 않는다.
 - 원본 항목 이름을 3절 표에 적었다.
 - 일정이 바뀌면 채용 시즌 마감일을 다시 계산한다(2.2의 4번).
+- (2026-12-17) 유니크 제약 · 유니크 인덱스를 모두 뺐다(겹침은 서버가 지킨다). 찾는 데 쓰이던 것은 일반 인덱스로 남겼다.

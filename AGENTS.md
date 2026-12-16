@@ -52,7 +52,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 
 - 매퍼 인터페이스는 주인 기능 패키지에 `…QueryMapper` 로 둔다(`@Mapper`). 예: `newgrad` 의 `NewGradScheduleQueryMapper`.
 - SQL 은 XML 에만 쓴다: `src/main/resources/mapper/<기능>/<매퍼 이름>.xml`. `namespace` 는 매퍼 인터페이스의 전체 이름.
-- 결과는 그 패키지의 조회 전용 DTO(`…Row`)로 받는다. **엔티티로 받지 않는다**(JPA 영속성 컨텍스트와 어긋난다). `resultType` 에 DTO 를 쓰고, 열 이름은 `map-underscore-to-camel-case` 로 필드에 맞춘다. `association` · `collection` 으로 중첩해 받지 않고 평평한 줄로 받아 서비스에서 묶는다.
+- 결과는 그 패키지의 조회 전용 DTO(`…Row`)로 받는다. **엔티티로 받지 않는다**(JPA 영속성 컨텍스트와 어긋난다). `resultType` 에 DTO 를 쓴다. **SELECT 의 칸마다 `AS 필드를_밑줄로_쓴_이름` 별칭을 단다**(`a.APLCNT_NO AS applicant_number`. 2026-12-17): DB 칸 이름은 약어라 필드와 저절로 맞지 않고, `map-underscore-to-camel-case` 는 별칭을 필드에 맞춘다. 별칭이 빠지면 그 필드는 오류 없이 null 이 된다. `association` · `collection` 으로 중첩해 받지 않고 평평한 줄로 받아 서비스에서 묶는다.
 - 매퍼는 그 기능의 service 만 부른다. 다른 기능의 데이터가 필요하면 지금처럼 그 기능의 service 를 부른다(다른 기능의 표를 조인하는 것은 된다. 그 매퍼의 주인은 화면의 주인 기능이다).
 
 **Oracle 19c 와 H2(Oracle 호환 모드) 양쪽에서 돌아가는 SQL 만**
@@ -76,7 +76,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 
 **표 · 칸 이름이 바뀔 때**
 
-- `OracleSchemaTest` 와 `validate` 는 엔티티만 본다. **매퍼 XML 의 표 · 칸 이름은 검사되지 않는다.** 엔티티(표)를 바꾸면 `src/main/resources/mapper` 에서 그 표 이름을 찾아 함께 고친다.
+- `OracleSchemaTest` 와 `validate` 는 엔티티만 본다. 매퍼 XML 의 표 이름은 `TablePrefixTest` 가 `schema.sql` 과 비교하지만(2026-12-17) **칸 이름과 별칭은 검사되지 않는다**(그 문장을 돌리는 테스트가 있어야 잡힌다). 엔티티(표 · 칸)를 바꾸면 `src/main/resources/mapper` 에서 그 이름을 찾아 함께 고친다.
 - 매퍼마다 H2 에서 실제로 실행하는 테스트를 둔다(조건 분기마다 한 번). Oracle 에서의 확인은 Oracle 확인 때 한다(`docs/database.md`).
 
 **채용 시스템 뷰 매퍼(예외. 2026-12-09)**

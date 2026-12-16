@@ -76,6 +76,11 @@
 | 외래 키 | `FK_` + 표 + `_번호` | `FK_ITV_NEW_QST_DTL_01` |
 | CHECK | `CK_` + 표 + `_번호` | `CK_ITV_PERSONA_MST_01` |
 | 인덱스 | `IX_` + 표 + `_번호` | `IX_ITV_EXP_INTV_SCHD_01` |
+
+번호는 설계 SQL(`docs/db-v2/20261204/*.sql`)에 적힌 순서다. **인덱스는 엔티티의 `@Index` 와 설계 SQL 양쪽에 같은 이름 · 같은 칸으로 적는다**(2026-12-17. 번호 이름은 겹치기 쉬워, 이름만 같고 칸이 다르면 `generateDesignConstraints` 가 멈춘다). 엔티티로 적을 수 없는 인덱스만 설계 SQL 에만 둔다.
+
+| 종류 | 규칙 | 예 |
+|---|---|---|
 | 시퀀스 | `ITV_` + 영역 + `_SEQ` | `ITV_NEW_SEQ`, `ITV_EXP_SEQ`, `ITV_QST_SEQ`, `ITV_CMN_SEQ` |
 
 ## 3. 약어 사전

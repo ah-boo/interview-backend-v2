@@ -4,8 +4,8 @@
 
 | 무엇을 볼 때 | 정본 |
 |---|---|
-| 표 · 칸 · 타입 · 기본 키 · 유니크 · 인덱스 | `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema`) |
-| CHECK · 외래 키 · 함수 인덱스 · 시퀀스 | `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`) |
+| 표 · 칸 · 타입 · 기본 키 · 인덱스(유니크는 쓰지 않는다. 2026-12-17) | `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema`) |
+| CHECK · 외래 키 · 기본값 · 엔티티로 적지 못한 인덱스 · 시퀀스 설정 · 설명 | `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`) |
 | 표 · 칸 명세(논리명 · 설명 포함) | `docs/db-spec-oracle.md`(`python db/oracle/gen_db_spec.py`) |
 | 표와 칸이 왜 그런 모양인지(결정 · 이력) | `docs/database.md` |
 | 사내 DB 만들기 | `reset-app-tables.sql` → `schema.sql` → `design-constraints.sql`(통째로 다시 만든다) |

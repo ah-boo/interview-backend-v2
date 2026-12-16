@@ -70,6 +70,10 @@ class OracleSchemaTest {
                 while (columns.hasNext()) {
                     Column column = columns.next();
                     named(problems, tableName + " 의 칸", column.getName(), COLUMN_LENGTH, names.get("column"), words);
+                    int sqlType = column.getSqlTypeCode(metadata);
+                    if ((sqlType == java.sql.Types.TIMESTAMP || sqlType == java.sql.Types.DATE) && !column.getName().endsWith("_DT")) {
+                        problems.add(tableName + "." + column.getName() + " 은 날짜 · 시각 칸이라 이름이 _DT 로 끝나야 한다(명명 규칙 2.3절)");
+                    }
                     check(problems, tableName + " 컬럼", column.getName().toUpperCase(), max);
                     // 한글은 UTF-8 로 3바이트라 1000자를 넘으면 Oracle VARCHAR2 한도(4000바이트)를 넘을 수 있다.
                     if (column.getSqlTypeCode(metadata) == java.sql.Types.VARCHAR && column.getLength() > 1000) {

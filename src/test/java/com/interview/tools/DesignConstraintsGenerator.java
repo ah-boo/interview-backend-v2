@@ -149,6 +149,10 @@ public final class DesignConstraintsGenerator {
                     continue;
                 }
                 Matcher index = INDEX.matcher(line);
+                // 이름이 같은데 칸이 다르면 설계의 인덱스가 조용히 빠진다(번호 이름 IX_표_NN 은 겹치기 쉽다). 만들지 않고 멈춘다
+                if (index.matches() && inSchema(schema, index.group(1)) && !indexed.contains(columnsKey(index.group(2), index.group(3)))) {
+                    throw new IllegalStateException("설계의 인덱스 " + index.group(1) + " 과 같은 이름의 인덱스가 엔티티에 다른 칸으로 있습니다. 번호를 바꾸세요: " + line);
+                }
                 if (index.matches() && !inSchema(schema, index.group(1))) {
                     // 이름은 달라도 같은 표 · 같은 칸의 인덱스가 이미 있으면 Oracle 이 받지 않는다(ORA-01408). 넣지 않고 따로 알린다
                     if (indexed.contains(columnsKey(index.group(2), index.group(3)))) {

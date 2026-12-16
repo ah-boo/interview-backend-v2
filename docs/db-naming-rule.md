@@ -274,34 +274,34 @@
 
 | 영역 | 지금 | 바꾼 이름 | 내용 |
 |---|---|---|---|
-| 공통 | `agent` | `ITV_AGENT_MST` | 에이전트(면접 종류) |
+| 공통 | `agent` | `ITV_AGENT_MST` | 에이전트 |
 | 공통 | `persona` | `ITV_PERSONA_MST` | 페르소나 |
 | 공통 | `permission` | `ITV_PERM_MST` | 권한 |
 | 공통 | `permission_assignment` | `ITV_PERM_ASGN` | 권한 연결 |
 | 공통 | `question_type` | `ITV_QST_TYPE` | 질문 유형 |
-| 공통 | `question_generation_setting` | `ITV_QST_GEN_SET` | 질문 준비 |
-| 공통 | `follow_up_setting` | `ITV_FLW_SET` | 꼬리 질문 추천 |
-| 공통 | `report_setting` | `ITV_RPT_SET` | 리포트 작성 |
+| 공통 | `question_generation_setting` | `ITV_QST_GEN_SET` | 질문 준비 설정 |
+| 공통 | `follow_up_setting` | `ITV_FLW_SET` | 꼬리 질문 추천 설정 |
+| 공통 | `report_setting` | `ITV_RPT_SET` | 리포트 작성 설정 |
 | 공통 | `report_item` | `ITV_RPT_ITM` | 리포트 항목 |
 | 신입 | `new_grad_recruitment` | `ITV_NEW_RECRT_MST` | 채용 시즌 |
 | 신입 | `new_grad_applicant` | `ITV_NEW_APLCNT_MST` | 신입 지원자 |
-| 신입 | `new_grad_applicant_basic` | `ITV_NEW_APLCNT_INFO` | 기본사항 |
-| 신입 | `new_grad_applicant_education` | `ITV_NEW_APLCNT_EDU` | 학력사항 |
-| 신입 | `new_grad_applicant_course` | `ITV_NEW_APLCNT_CRS` | 입력과목 |
-| 신입 | `new_grad_applicant_certificate` | `ITV_NEW_APLCNT_CERT` | 어학및자격사항 |
-| 신입 | `new_grad_applicant_award` | `ITV_NEW_APLCNT_AWD` | 수상경력 |
-| 신입 | `new_grad_applicant_activity` | `ITV_NEW_APLCNT_ACT` | 대내외활동 |
-| 신입 | `new_grad_applicant_career` | `ITV_NEW_APLCNT_CARR` | 경력사항 |
-| 신입 | `new_grad_applicant_essay` | `ITV_NEW_APLCNT_ESSAY` | 에세이 |
-| 신입 | `new_grad_applicant_schedule` | `ITV_NEW_APLCNT_SCHD` | 지원자 일정 |
+| 신입 | `new_grad_applicant_basic` | `ITV_NEW_APLCNT_INFO` | 신입 기본사항 |
+| 신입 | `new_grad_applicant_education` | `ITV_NEW_APLCNT_EDU` | 신입 학력사항 |
+| 신입 | `new_grad_applicant_course` | `ITV_NEW_APLCNT_CRS` | 신입 입력과목 |
+| 신입 | `new_grad_applicant_certificate` | `ITV_NEW_APLCNT_CERT` | 신입 어학및자격사항 |
+| 신입 | `new_grad_applicant_award` | `ITV_NEW_APLCNT_AWD` | 신입 수상경력 |
+| 신입 | `new_grad_applicant_activity` | `ITV_NEW_APLCNT_ACT` | 신입 대내외활동 |
+| 신입 | `new_grad_applicant_career` | `ITV_NEW_APLCNT_CARR` | 신입 경력사항 |
+| 신입 | `new_grad_applicant_essay` | `ITV_NEW_APLCNT_ESSAY` | 신입 에세이 |
+| 신입 | `new_grad_applicant_schedule` | `ITV_NEW_APLCNT_SCHD` | 신입 지원자 일정 |
 | 신입 | `new_grad_interviewer_group` | `ITV_NEW_INTVR_GRP` | 평가위원조 |
-| 신입 | `new_grad_interviewer_schedule` | `ITV_NEW_INTVR_SCHD` | 면접위원 일정 |
-| 신입 | `new_grad_pre_interview_report` | `ITV_NEW_PRE_RPT` | 사전 리포트 |
-| 신입 | `new_grad_interview_kind_report` | `ITV_NEW_TYPE_RPT` | 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 |
-| 신입 | `new_grad_question_set` | `ITV_NEW_QST_MST` | 질문 묶음 |
-| 신입 | `new_grad_question` | `ITV_NEW_QST_DTL` | 면접 질문 |
-| 신입 | `new_grad_question_asked_mark` | `ITV_NEW_QST_ASK` | 물었음 표시 |
-| 경력 | `experienced_applicant` | `ITV_EXP_APLCNT_MST` | 경력 기본사항 |
+| 신입 | `new_grad_interviewer_schedule` | `ITV_NEW_INTVR_SCHD` | 신입 면접위원 일정 |
+| 신입 | `new_grad_pre_interview_report` | `ITV_NEW_PRE_RPT` | 신입 사전 리포트 |
+| 신입 | `new_grad_interview_kind_report` | `ITV_NEW_TYPE_RPT` | 신입 면접 종류별 리포트 |
+| 신입 | `new_grad_question_set` | `ITV_NEW_QST_MST` | 신입 질문 묶음 |
+| 신입 | `new_grad_question` | `ITV_NEW_QST_DTL` | 신입 면접 질문 |
+| 신입 | `new_grad_question_asked_mark` | `ITV_NEW_QST_ASK` | 신입 물었음 표시 |
+| 경력 | `experienced_applicant` | `ITV_EXP_APLCNT_MST` | 경력 지원자 |
 | 경력 | `experienced_applicant_education` | `ITV_EXP_APLCNT_EDU` | 경력 학력 |
 | 경력 | `experienced_applicant_work_career` | `ITV_EXP_APLCNT_WORK_CARR` | 경력 근무경력 |
 | 경력 | `experienced_applicant_research_career` | `ITV_EXP_APLCNT_RSCH_CARR` | 경력 연구경력 |
@@ -310,19 +310,19 @@
 | 경력 | `experienced_applicant_motivation` | `ITV_EXP_APLCNT_MOTV` | 경력 지원동기 |
 | 경력 | `experienced_applicant_attachment` | `ITV_EXP_APLCNT_ATCH` | 경력 첨부파일 |
 | 경력 | `experienced_applicant_import` | `ITV_EXP_APLCNT_IMP` | 경력 불러오기 기록 |
-| 경력 | `experienced_applicant_import_result` | `ITV_EXP_APLCNT_IMP_RSLT` | 경력 불러오기 결과(지원자별) |
+| 경력 | `experienced_applicant_import_result` | `ITV_EXP_APLCNT_IMP_RSLT` | 경력 불러오기 결과 |
 | 경력 | `experienced_interview_schedule` | `ITV_EXP_INTV_SCHD` | 경력 면접 일정 |
-| 경력 | `experienced_interview_schedule_interviewer` | `ITV_EXP_INTV_SCHD_INTVR` | 경력 면접 일정 × 면접위원 |
+| 경력 | `experienced_interview_schedule_interviewer` | `ITV_EXP_INTV_SCHD_INTVR` | 경력 면접 일정 면접위원 |
 | 경력 | `experienced_interview_session` | `ITV_EXP_INTV_SESS` | 경력 면접 방 |
 | 경력 | `experienced_interview_utterance` | `ITV_EXP_INTV_UTTR` | 경력 받아 적은 말 |
 | 경력 | `experienced_interview_report` | `ITV_EXP_INTV_RPT` | 경력 AI 리포트 |
 | 경력 | `experienced_pre_interview_report` | `ITV_EXP_PRE_RPT` | 경력 사전 리포트 |
-| 경력 | `experienced_pre_interview_report_attachment` | `ITV_EXP_PRE_RPT_ATCH` | 경력 사전 리포트 × 첨부파일 |
-| 경력 | `experienced_interview_kind_report` | `ITV_EXP_TYPE_RPT` | 경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을  |
+| 경력 | `experienced_pre_interview_report_attachment` | `ITV_EXP_PRE_RPT_ATCH` | 경력 사전 리포트 첨부파일 |
+| 경력 | `experienced_interview_kind_report` | `ITV_EXP_TYPE_RPT` | 경력 면접 종류별 리포트 |
 | 경력 | `experienced_question_set` | `ITV_EXP_QST_MST` | 경력 질문 묶음 |
 | 경력 | `experienced_question` | `ITV_EXP_QST_DTL` | 경력 면접 질문 |
 | 경력 | `experienced_question_asked_mark` | `ITV_EXP_QST_ASK` | 경력 물었음 표시 |
-| 경력 | `experienced_follow_up_recommendation` | `ITV_EXP_FLW_RCMD` | 경력 실시간 꼬리 질문 추천 |
+| 경력 | `experienced_follow_up_recommendation` | `ITV_EXP_FLW_RCMD` | 경력 꼬리 질문 추천 |
 | 경력 | `experienced_follow_up_adoption` | `ITV_EXP_FLW_ADPT` | 경력 꼬리 질문 채택 |
 | 경력 | `experienced_mail_delivery` | `ITV_EXP_MAIL_SEND` | 경력 메일 발송 |
 

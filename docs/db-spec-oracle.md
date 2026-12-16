@@ -489,57 +489,57 @@ erDiagram
 
 | 영역 | 표 | 논리명 | 칸 | 기본 키 | FK | 참조됨 |
 |---|---|---|---|---|---|---|
-| 에이전트 · 질문 설정 · 페르소나 | [`ITV_AGENT_MST`](#ITV_AGENT_MST) | 에이전트(면접 종류) | 12 | AGENT_ID | 0 | 8 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_AGENT_MST`](#ITV_AGENT_MST) | 에이전트 | 12 | AGENT_ID | 0 | 8 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_ACT`](#ITV_EXP_APLCNT_ACT) | 경력 면담지원활동 | 12 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_ATCH`](#ITV_EXP_APLCNT_ATCH) | 경력 첨부파일 | 22 | ATCH_ID | 0 | 1 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_EDU`](#ITV_EXP_APLCNT_EDU) | 경력 학력 | 19 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP`](#ITV_EXP_APLCNT_IMP) | 경력 불러오기 기록 | 16 | IMP_ID | 0 | 1 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP_RSLT`](#ITV_EXP_APLCNT_IMP_RSLT) | 경력 불러오기 결과(지원자별) | 10 | IMP_ID, APLCNT_NO | 1 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP_RSLT`](#ITV_EXP_APLCNT_IMP_RSLT) | 경력 불러오기 결과 | 10 | IMP_ID, APLCNT_NO | 1 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_LANG_CERT`](#ITV_EXP_APLCNT_LANG_CERT) | 경력 어학자격 | 11 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MOTV`](#ITV_EXP_APLCNT_MOTV) | 경력 지원동기 | 9 | APLCNT_NO, SEQ | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MST`](#ITV_EXP_APLCNT_MST) | 경력 기본사항 | 15 | APLCNT_NO | 0 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MST`](#ITV_EXP_APLCNT_MST) | 경력 지원자 | 15 | APLCNT_NO | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_RSCH_CARR`](#ITV_EXP_APLCNT_RSCH_CARR) | 경력 연구경력 | 12 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_WORK_CARR`](#ITV_EXP_APLCNT_WORK_CARR) | 경력 근무경력 | 16 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_ADPT`](#ITV_EXP_FLW_ADPT) | 경력 꼬리 질문 채택 | 8 | RCMD_ID, EMP_NO | 1 | 0 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_RCMD`](#ITV_EXP_FLW_RCMD) | 경력 실시간 꼬리 질문 추천 | 16 | RCMD_ID | 4 | 2 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_RCMD`](#ITV_EXP_FLW_RCMD) | 경력 꼬리 질문 추천 | 16 | RCMD_ID | 4 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_RPT`](#ITV_EXP_INTV_RPT) | 경력 AI 리포트 | 16 | INTV_ID | 1 | 1 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD`](#ITV_EXP_INTV_SCHD) | 경력 면접 일정 | 14 | INTV_ID | 1 | 3 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD_INTVR`](#ITV_EXP_INTV_SCHD_INTVR) | 경력 면접 일정 × 면접위원 | 8 | INTV_ID, EMP_NO | 1 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD_INTVR`](#ITV_EXP_INTV_SCHD_INTVR) | 경력 면접 일정 면접위원 | 8 | INTV_ID, EMP_NO | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SESS`](#ITV_EXP_INTV_SESS) | 경력 면접 방 | 14 | INTV_SESS_ID | 1 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_UTTR`](#ITV_EXP_INTV_UTTR) | 경력 받아 적은 말 | 16 | UTTR_ID | 2 | 1 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_MAIL_SEND`](#ITV_EXP_MAIL_SEND) | 경력 메일 발송 | 14 | INTV_ID, EMP_NO | 1 | 0 |
 | 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT`](#ITV_EXP_PRE_RPT) | 경력 사전 리포트 | 18 | PRE_RPT_ID | 0 | 3 |
-| 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT_ATCH`](#ITV_EXP_PRE_RPT_ATCH) | 경력 사전 리포트 × 첨부파일 | 10 | PRE_RPT_ID, ATCH_ID | 2 | 0 |
+| 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT_ATCH`](#ITV_EXP_PRE_RPT_ATCH) | 경력 사전 리포트 첨부파일 | 10 | PRE_RPT_ID, ATCH_ID | 2 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_QST_ASK`](#ITV_EXP_QST_ASK) | 경력 물었음 표시 | 10 | ASK_MARK_ID | 2 | 0 |
 | 경력 리포트 · 질문 | [`ITV_EXP_QST_DTL`](#ITV_EXP_QST_DTL) | 경력 면접 질문 | 19 | QST_ID | 5 | 7 |
 | 경력 리포트 · 질문 | [`ITV_EXP_QST_MST`](#ITV_EXP_QST_MST) | 경력 질문 묶음 | 25 | QST_SET_ID | 6 | 3 |
-| 경력 리포트 · 질문 | [`ITV_EXP_TYPE_RPT`](#ITV_EXP_TYPE_RPT) | 경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 22 | TYPE_RPT_ID | 2 | 1 |
-| 에이전트 · 질문 설정 · 페르소나 | [`ITV_FLW_SET`](#ITV_FLW_SET) | 꼬리 질문 추천 | 9 | AGENT_ID | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_ACT`](#ITV_NEW_APLCNT_ACT) | 대내외활동 | 15 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_AWD`](#ITV_NEW_APLCNT_AWD) | 수상경력 | 13 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CARR`](#ITV_NEW_APLCNT_CARR) | 경력사항 | 18 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CERT`](#ITV_NEW_APLCNT_CERT) | 어학및자격사항 | 16 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CRS`](#ITV_NEW_APLCNT_CRS) | 입력과목 | 19 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_EDU`](#ITV_NEW_APLCNT_EDU) | 학력사항 | 25 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_ESSAY`](#ITV_NEW_APLCNT_ESSAY) | 에세이 | 15 | RECRT_ID, APLCNT_NO | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_INFO`](#ITV_NEW_APLCNT_INFO) | 기본사항 | 64 | RECRT_ID, APLCNT_NO | 1 | 0 |
+| 경력 리포트 · 질문 | [`ITV_EXP_TYPE_RPT`](#ITV_EXP_TYPE_RPT) | 경력 면접 종류별 리포트 | 22 | TYPE_RPT_ID | 2 | 1 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_FLW_SET`](#ITV_FLW_SET) | 꼬리 질문 추천 설정 | 9 | AGENT_ID | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_ACT`](#ITV_NEW_APLCNT_ACT) | 신입 대내외활동 | 15 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_AWD`](#ITV_NEW_APLCNT_AWD) | 신입 수상경력 | 13 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CARR`](#ITV_NEW_APLCNT_CARR) | 신입 경력사항 | 18 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CERT`](#ITV_NEW_APLCNT_CERT) | 신입 어학및자격사항 | 16 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CRS`](#ITV_NEW_APLCNT_CRS) | 신입 입력과목 | 19 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_EDU`](#ITV_NEW_APLCNT_EDU) | 신입 학력사항 | 25 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_ESSAY`](#ITV_NEW_APLCNT_ESSAY) | 신입 에세이 | 15 | RECRT_ID, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_INFO`](#ITV_NEW_APLCNT_INFO) | 신입 기본사항 | 64 | RECRT_ID, APLCNT_NO | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_MST`](#ITV_NEW_APLCNT_MST) | 신입 지원자 | 15 | RECRT_ID, APLCNT_NO | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_SCHD`](#ITV_NEW_APLCNT_SCHD) | 지원자 일정 | 12 | RECRT_ID, INTV_TYPE_CD, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_SCHD`](#ITV_NEW_APLCNT_SCHD) | 신입 지원자 일정 | 12 | RECRT_ID, INTV_TYPE_CD, APLCNT_NO | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_GRP`](#ITV_NEW_INTVR_GRP) | 평가위원조 | 9 | RECRT_ID, INTV_TYPE_CD, GRP_CD | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_SCHD`](#ITV_NEW_INTVR_SCHD) | 면접위원 일정 | 10 | RECRT_ID, INTV_TYPE_CD, GRP_CD, EMP_NO | 1 | 0 |
-| 신입 리포트 · 질문 | [`ITV_NEW_PRE_RPT`](#ITV_NEW_PRE_RPT) | 사전 리포트 | 20 | PRE_RPT_ID | 1 | 2 |
-| 신입 리포트 · 질문 | [`ITV_NEW_QST_ASK`](#ITV_NEW_QST_ASK) | 물었음 표시 | 7 | QST_ID, EMP_NO | 1 | 0 |
-| 신입 리포트 · 질문 | [`ITV_NEW_QST_DTL`](#ITV_NEW_QST_DTL) | 면접 질문 | 19 | QST_ID | 5 | 4 |
-| 신입 리포트 · 질문 | [`ITV_NEW_QST_MST`](#ITV_NEW_QST_MST) | 질문 묶음 | 27 | QST_SET_ID | 7 | 3 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_SCHD`](#ITV_NEW_INTVR_SCHD) | 신입 면접위원 일정 | 10 | RECRT_ID, INTV_TYPE_CD, GRP_CD, EMP_NO | 1 | 0 |
+| 신입 리포트 · 질문 | [`ITV_NEW_PRE_RPT`](#ITV_NEW_PRE_RPT) | 신입 사전 리포트 | 20 | PRE_RPT_ID | 1 | 2 |
+| 신입 리포트 · 질문 | [`ITV_NEW_QST_ASK`](#ITV_NEW_QST_ASK) | 신입 물었음 표시 | 7 | QST_ID, EMP_NO | 1 | 0 |
+| 신입 리포트 · 질문 | [`ITV_NEW_QST_DTL`](#ITV_NEW_QST_DTL) | 신입 면접 질문 | 19 | QST_ID | 5 | 4 |
+| 신입 리포트 · 질문 | [`ITV_NEW_QST_MST`](#ITV_NEW_QST_MST) | 신입 질문 묶음 | 27 | QST_SET_ID | 7 | 3 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_RECRT_MST`](#ITV_NEW_RECRT_MST) | 채용 시즌 | 14 | RECRT_ID | 0 | 15 |
-| 신입 리포트 · 질문 | [`ITV_NEW_TYPE_RPT`](#ITV_NEW_TYPE_RPT) | 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 24 | TYPE_RPT_ID | 3 | 1 |
+| 신입 리포트 · 질문 | [`ITV_NEW_TYPE_RPT`](#ITV_NEW_TYPE_RPT) | 신입 면접 종류별 리포트 | 24 | TYPE_RPT_ID | 3 | 1 |
 | 공통 · 시스템 | [`ITV_PERM_ASGN`](#ITV_PERM_ASGN) | 권한 연결 | 12 | PERM_ASGN_ID | 1 | 0 |
 | 공통 · 시스템 | [`ITV_PERM_MST`](#ITV_PERM_MST) | 권한 | 10 | PERM_CD | 0 | 1 |
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_PERSONA_MST`](#ITV_PERSONA_MST) | 페르소나 | 14 | PERSONA_ID | 0 | 2 |
-| 에이전트 · 질문 설정 · 페르소나 | [`ITV_QST_GEN_SET`](#ITV_QST_GEN_SET) | 질문 준비 | 9 | AGENT_ID | 1 | 1 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_QST_GEN_SET`](#ITV_QST_GEN_SET) | 질문 준비 설정 | 9 | AGENT_ID | 1 | 1 |
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_QST_TYPE`](#ITV_QST_TYPE) | 질문 유형 | 22 | QST_TYPE_ID | 1 | 2 |
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_RPT_ITM`](#ITV_RPT_ITM) | 리포트 항목 | 10 | RPT_ITM_ID | 1 | 0 |
-| 에이전트 · 질문 설정 · 페르소나 | [`ITV_RPT_SET`](#ITV_RPT_SET) | 리포트 작성 | 11 | AGENT_ID | 1 | 1 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_RPT_SET`](#ITV_RPT_SET) | 리포트 작성 설정 | 11 | AGENT_ID | 1 | 1 |
 
 ## 5. 테이블 명세
 
@@ -549,7 +549,7 @@ erDiagram
 
 #### `ITV_PERM_ASGN`
 
-권한 연결
+**권한 연결** · 사람 또는 부서에 권한을 준 것 하나가 한 줄. 거두거나 만료되면 줄을 실제로 지운다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -581,7 +581,7 @@ erDiagram
 
 #### `ITV_PERM_MST`
 
-권한
+**권한** · 권한 하나가 한 줄(ADMIN · INTERVIEWER 두 줄). 서버가 뜰 때 넣는다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -607,7 +607,7 @@ erDiagram
 
 #### `ITV_AGENT_MST`
 
-에이전트(면접 종류)
+**에이전트** · 구분(신입 · 경력) × 지원자 유형 × 면접 종류 하나가 한 줄. 질문 준비 · 꼬리 질문 추천 · 리포트 작성 설정의 주인이다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -637,7 +637,7 @@ erDiagram
 
 #### `ITV_FLW_SET`
 
-꼬리 질문 추천
+**꼬리 질문 추천 설정** · 에이전트마다 한 줄. 면접 중 실시간 추천의 개수 · 지침
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -660,7 +660,7 @@ erDiagram
 
 #### `ITV_PERSONA_MST`
 
-페르소나
+**페르소나** · 면접 페르소나 하나가 한 줄(말투 · 질문 길이 · 지침). 질문의 페르소나 묶음을 만들 때 쓴다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -690,7 +690,7 @@ erDiagram
 
 #### `ITV_QST_GEN_SET`
 
-질문 준비
+**질문 준비 설정** · 에이전트마다 한 줄. 최대 질문 수 · 예상 꼬리 질문 수 · 공통 금지 질문
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -714,7 +714,7 @@ erDiagram
 
 #### `ITV_QST_TYPE`
 
-질문 유형
+**질문 유형** · 에이전트의 질문 유형 하나가 한 줄(대상 조건 · 생성 기준 · 우선순위). 질문을 만들 때 유형마다 질문이 나온다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -758,7 +758,7 @@ erDiagram
 
 #### `ITV_RPT_ITM`
 
-리포트 항목
+**리포트 항목** · 리포트 작성 설정의 항목 하나가 한 줄. 지금은 저장 · 조회만 한다(나중에 쓸 예정)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -784,7 +784,7 @@ erDiagram
 
 #### `ITV_RPT_SET`
 
-리포트 작성
+**리포트 작성 설정** · 에이전트마다 한 줄. 지금은 관리자 화면에서 저장 · 조회만 한다(나중에 쓸 예정)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -815,7 +815,7 @@ erDiagram
 
 #### `ITV_NEW_APLCNT_ACT`
 
-대내외활동
+**신입 대내외활동** · 지원자당 여러 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -844,7 +844,7 @@ erDiagram
 
 #### `ITV_NEW_APLCNT_AWD`
 
-수상경력
+**신입 수상경력** · 지원자당 여러 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -871,7 +871,7 @@ erDiagram
 
 #### `ITV_NEW_APLCNT_CARR`
 
-경력사항
+**신입 경력사항** · 지원자당 여러 줄. 인턴 · 재직 경력(경력 채용의 근무경력 표와 다른 표다)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -905,7 +905,7 @@ erDiagram
 
 #### `ITV_NEW_APLCNT_CERT`
 
-어학및자격사항
+**신입 어학및자격사항** · 지원자당 여러 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -935,7 +935,7 @@ erDiagram
 
 #### `ITV_NEW_APLCNT_CRS`
 
-입력과목
+**신입 입력과목** · 지원자당 여러 줄. 수강 과목과 학점 · 성적
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -968,7 +968,7 @@ erDiagram
 
 #### `ITV_NEW_APLCNT_EDU`
 
-학력사항
+**신입 학력사항** · 지원자당 여러 줄(파일의 한 줄이 한 줄)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1008,7 +1008,7 @@ erDiagram
 
 #### `ITV_NEW_APLCNT_ESSAY`
 
-에세이
+**신입 에세이** · 지원자당 한 줄. 주제 넷과 에세이 넷
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1037,7 +1037,7 @@ erDiagram
 
 #### `ITV_NEW_APLCNT_INFO`
 
-기본사항
+**신입 기본사항** · 지원자당 한 줄. 기본사항 파일의 나머지 칸(지원자 표와 함께 바뀐다)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1115,7 +1115,7 @@ erDiagram
 
 #### `ITV_NEW_APLCNT_MST`
 
-신입 지원자
+**신입 지원자** · 시즌마다 지원자 한 명이 한 줄. 기본사항 파일을 올릴 때 생긴다. 다시 올리면 지우고 새로 넣는다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1144,7 +1144,7 @@ erDiagram
 
 #### `ITV_NEW_APLCNT_SCHD`
 
-지원자 일정
+**신입 지원자 일정** · 시즌 · 면접 종류마다 지원자 한 명이 한 줄. 어느 조의 몇 번째인가
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1172,7 +1172,7 @@ erDiagram
 
 #### `ITV_NEW_INTVR_GRP`
 
-평가위원조
+**평가위원조** · 시즌 · 면접 종류마다 조 하나가 한 줄(면접일). 일정 파일을 올릴 때 생긴다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1195,7 +1195,7 @@ erDiagram
 
 #### `ITV_NEW_INTVR_SCHD`
 
-면접위원 일정
+**신입 면접위원 일정** · 조마다 면접위원 한 명이 한 줄. 면접위원 권한의 근거다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1220,7 +1220,7 @@ erDiagram
 
 #### `ITV_NEW_RECRT_MST`
 
-채용 시즌
+**채용 시즌** · 신입 채용 한 번이 한 줄. 지원자 · 일정 · 리포트 · 질문이 모두 시즌 아래에 있다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1252,7 +1252,7 @@ erDiagram
 
 #### `ITV_NEW_PRE_RPT`
 
-사전 리포트
+**신입 사전 리포트** · 지원자의 사전 리포트를 한 번 만든 것이 한 줄(면접 종류와 무관한 공통 부분). 다시 만들면 줄이 늘고 지금 쓰는 줄은 현재 여부 Y
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1295,7 +1295,7 @@ erDiagram
 
 #### `ITV_NEW_QST_ASK`
 
-물었음 표시
+**신입 물었음 표시** · 면접위원이 질문에 "물었음"을 표시한 것이 한 줄. 표시를 끄면 줄을 실제로 지운다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1316,7 +1316,7 @@ erDiagram
 
 #### `ITV_NEW_QST_DTL`
 
-면접 질문
+**신입 면접 질문** · 묶음 안의 질문 하나 또는 예상 꼬리 질문 하나가 한 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1364,7 +1364,7 @@ erDiagram
 
 #### `ITV_NEW_QST_MST`
 
-질문 묶음
+**신입 질문 묶음** · 지원자 × 면접 종류의 질문을 한 번 만든 것이 한 줄(기본 묶음, 또는 페르소나마다 말투를 바꾼 페르소나 묶음). 질문 글은 질문 표에 있다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1431,7 +1431,7 @@ erDiagram
 
 #### `ITV_NEW_TYPE_RPT`
 
-면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것)
+**신입 면접 종류별 리포트** · 지원자 × 면접 종류의 요약 · 확인할 점을 한 번 만든 것이 한 줄. 사전 리포트 다음에 만든다. 다시 만들면 줄이 는다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1484,7 +1484,7 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_ACT`
 
-경력 면담지원활동
+**경력 면담지원활동** · 지원자당 여러 줄. 채용 과정의 면담 · 지원 활동 기록
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1508,7 +1508,7 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_ATCH`
 
-경력 첨부파일
+**경력 첨부파일** · 첨부파일 하나가 한 줄. 파일 정보와 마지막 글 추출 결과
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1551,7 +1551,7 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_EDU`
 
-경력 학력
+**경력 학력** · 지원자당 여러 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1584,7 +1584,7 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_IMP`
 
-경력 불러오기 기록
+**경력 불러오기 기록** · 채용 시스템 뷰에서 불러오기를 한 번 한 것이 한 줄(버튼 또는 매일 작업). 받은 수와 성공 · 실패
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1616,7 +1616,7 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_IMP_RSLT`
 
-경력 불러오기 결과(지원자별)
+**경력 불러오기 결과** · 불러오기 한 번 × 그때 뷰에 있던 지원자 한 명이 한 줄(새로 받음 · 이미 있음)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1642,7 +1642,7 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_LANG_CERT`
 
-경력 어학자격
+**경력 어학자격** · 지원자당 여러 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1665,7 +1665,7 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_MOTV`
 
-경력 지원동기
+**경력 지원동기** · 지원자당 여러 줄(문항 하나가 한 줄). 지금은 저장하고 건수만 센다(나중에 질문을 만들 때 쓸 예정)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1686,7 +1686,7 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_MST`
 
-경력 기본사항
+**경력 지원자** · 지원자 한 명(지원 한 건)이 한 줄. 처음 불러올 때 생기고 그 뒤에는 고치지 않는다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1713,7 +1713,7 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_RSCH_CARR`
 
-경력 연구경력
+**경력 연구경력** · 지원자당 여러 줄. 연구 과제 이력
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1737,7 +1737,7 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_WORK_CARR`
 
-경력 근무경력
+**경력 근무경력** · 지원자당 여러 줄. 회사 근무 이력
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1769,7 +1769,7 @@ erDiagram
 
 #### `ITV_EXP_PRE_RPT`
 
-경력 사전 리포트
+**경력 사전 리포트** · 지원자의 사전 리포트를 한 번 만든 것이 한 줄(공통 부분). 다시 만들면 줄이 늘고 지금 쓰는 줄은 현재 여부 Y
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1808,7 +1808,7 @@ erDiagram
 
 #### `ITV_EXP_PRE_RPT_ATCH`
 
-경력 사전 리포트 × 첨부파일
+**경력 사전 리포트 첨부파일** · 사전 리포트 한 번 × 그때 쓴 첨부파일 하나가 한 줄. 첨부가 달라졌는지 비교하는 데 쓴다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1835,7 +1835,7 @@ erDiagram
 
 #### `ITV_EXP_QST_DTL`
 
-경력 면접 질문
+**경력 면접 질문** · 묶음 안의 질문 하나 또는 예상 꼬리 질문 하나가 한 줄. 면접 전에 만든 것이다(면접 중 추천은 꼬리 질문 추천 표)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1883,7 +1883,7 @@ erDiagram
 
 #### `ITV_EXP_QST_MST`
 
-경력 질문 묶음
+**경력 질문 묶음** · 지원자 × 면접 종류의 질문을 한 번 만든 것이 한 줄(기본 묶음 또는 페르소나 묶음). 질문 글은 질문 표에 있다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1945,7 +1945,7 @@ erDiagram
 
 #### `ITV_EXP_TYPE_RPT`
 
-경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것)
+**경력 면접 종류별 리포트** · 지원자 × 면접 종류의 요약 · 확인할 점을 한 번 만든 것이 한 줄. 면접 전에 만든다(면접 뒤의 AI 리포트와 다른 표다)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1994,7 +1994,7 @@ erDiagram
 
 #### `ITV_EXP_FLW_ADPT`
 
-경력 꼬리 질문 채택
+**경력 꼬리 질문 채택** · 면접위원 한 명이 추천 하나를 채택한 것이 한 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -2017,7 +2017,7 @@ erDiagram
 
 #### `ITV_EXP_FLW_RCMD`
 
-경력 실시간 꼬리 질문 추천
+**경력 꼬리 질문 추천** · 면접 중에 AI가 추천한 꼬리 질문 하나가 한 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -2056,7 +2056,7 @@ erDiagram
 
 #### `ITV_EXP_INTV_RPT`
 
-경력 AI 리포트
+**경력 AI 리포트** · 면접 한 번의 면접 뒤 리포트가 한 줄(면접 하나에 하나). 방이 끝나면 생긴다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -2090,7 +2090,7 @@ erDiagram
 
 #### `ITV_EXP_INTV_SCHD`
 
-경력 면접 일정
+**경력 면접 일정** · 면접 한 번이 한 줄. 불러올 때 생기고, 방 · 리포트 · 메일이 이 표의 면접 키로 이어진다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -2125,7 +2125,7 @@ erDiagram
 
 #### `ITV_EXP_INTV_SCHD_INTVR`
 
-경력 면접 일정 × 면접위원
+**경력 면접 일정 면접위원** · 면접 한 번 × 면접위원 한 명이 한 줄. 일정을 다시 받을 때 지우고 다시 넣는다. 면접위원 권한의 근거다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -2147,7 +2147,7 @@ erDiagram
 
 #### `ITV_EXP_INTV_SESS`
 
-경력 면접 방
+**경력 면접 방** · 면접 한 번의 방이 한 줄(면접 하나에 방 하나). 면접위원이 방을 열 때 생긴다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -2179,7 +2179,7 @@ erDiagram
 
 #### `ITV_EXP_INTV_UTTR`
 
-경력 받아 적은 말
+**경력 받아 적은 말** · 방에서 받아 적은 말 한 토막이 한 줄. 실시간(LIVE)과 면접 뒤 다시 받아 적은 것(POST)이 따로 있다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -2215,7 +2215,7 @@ erDiagram
 
 #### `ITV_EXP_MAIL_SEND`
 
-경력 메일 발송
+**경력 메일 발송** · 면접 한 번 × 받는 면접위원 한 명이 한 줄. AI 리포트 메일을 보낸 기록
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -2247,7 +2247,7 @@ erDiagram
 
 #### `ITV_EXP_QST_ASK`
 
-경력 물었음 표시
+**경력 물었음 표시** · 면접위원이 준비된 질문 또는 채택한 추천에 "물었음"을 표시한 것이 한 줄. 표시를 끄면 줄을 실제로 지운다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|

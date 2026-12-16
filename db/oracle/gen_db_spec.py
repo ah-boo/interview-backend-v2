@@ -144,6 +144,14 @@ def split_logical(txt):
     return '', txt
 
 
+def table_logical(t):
+    """표 설명 '논리명. 설명' 의 논리명. 비었거나 길면 멈춘다(2026-12-17)."""
+    name = split_logical(short_table_doc(t))[0]
+    if not name or len(name) > 20 or '(' in name:
+        raise SystemExit('표 논리명이 비었거나 길다(설계 SQL 의 COMMENT ON TABLE 을 "논리명. 설명" 꼴로): %s [%s]' % (t, name))
+    return name
+
+
 def cell(s):
     return s.replace('|', '\\|').replace('\n', ' ').strip()
 
@@ -320,7 +328,7 @@ for t, v in tables.items():
         refd[f[2]] = refd.get(f[2], 0) + 1
 area_title = {k: tt for tt, k, _ in AREAS}
 for t, v in tables.items():
-    w('| %s | [`%s`](#%s) | %s | %d | %s | %d | %d |' % (area_title[area_of[t]], t, t.replace('_', '_'), cell(short_table_doc(t)), len(v['cols']),
+    w('| %s | [`%s`](#%s) | %s | %d | %s | %d | %d |' % (area_title[area_of[t]], t, t.replace('_', '_'), cell(table_logical(t)), len(v['cols']),
                                                ', '.join(v['pk']), len(v['fk']), refd.get(t, 0)))
 w('')
 w('## 5. 테이블 명세')
@@ -337,7 +345,7 @@ for i, (title, key, _) in enumerate(AREAS, 1):
         w('')
         d = short_table_doc(t)
         if d:
-            w('%s' % cell(d))
+            w('**%s** · %s' % (cell(table_logical(t)), cell(split_logical(d)[1])))
             w('')
         w('| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |')
         w('|---|---|---|---|---|---|---|')

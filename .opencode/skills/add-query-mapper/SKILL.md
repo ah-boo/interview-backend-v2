@@ -5,7 +5,7 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
 
 # 조회 매퍼(MyBatis) 만들기
 
-이 레포는 **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 다(2026-12-04 결정). 규칙의 원본은 `AGENTS.md` 2.1절이다. 이 문서와 다르면 `AGENTS.md` 가 맞다.
+이 레포는 **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 다(2026-12-04 결정). **칸 이름은 추측하지 않고 skill `find-db-column`(`python db/naming/find.py 낱말`)으로 찾아 쓴다**: `MapperColumnTest` 가 없는 칸과 별칭 없는 칸을 잡지만 뜻이 맞는지는 보지 못한다. 규칙의 원본은 `AGENTS.md` 2.1절이다. 이 문서와 다르면 `AGENTS.md` 가 맞다.
 
 ## 0. 이 skill 을 쓰는지 먼저 본다
 

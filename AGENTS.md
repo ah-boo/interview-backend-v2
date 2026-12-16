@@ -20,7 +20,8 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
   - **유니크(UK)를 쓰지 않는다**(2026-12-17 결정): `unique = true`, `@UniqueConstraint`, 설계 SQL 의 `UNIQUE` 제약 · 유니크 인덱스 모두. 겹치면 안 되는 값은 서버가 저장 전에 조회로 확인하고(한 서버 안에서는 잠금으로 차례를 세운다), 찾는 속도가 필요하면 일반 인덱스를 둔다. DB 가 겹침을 막지 않으므로 서버를 여러 대 띄우면 겹칠 수 있다(`docs/setup.md`).
   - **칸의 기본값(DEFAULT)은 설계 SQL 에 적는다.** `design-constraints.sql` 이 `ALTER TABLE … MODIFY (칸 DEFAULT 값)` 으로 DB 에 건다(2026-12-17). 엔티티의 처음 값과 같게 둔다.
   - **환경 접두사(개발 · 로컬 `DEV_`)는 설정으로만 붙는다**(2026-12-07. 개발과 운영이 같은 DB 계정을 쓴다). 엔티티의 `@Table` · 시퀀스 이름, 원본 스크립트(`db/oracle`), 설계 문서에는 접두사를 적지 않는다. 값은 `app.db.table-prefix`(`DB_TABLE_PREFIX`. dev · local 의 기본 `DEV_`, prod · 테스트는 빈 값) 하나이고 `common/TablePrefixConfig` 가 JPA 와 MyBatis 에 넣는다. **매퍼 XML 의 표 이름 앞에는 늘 `${tablePrefix}` 를 쓴다**(`FROM ${tablePrefix}ITV_NEW_APLCNT_MST a`. `TablePrefixTest` 가 검사한다. 채용 시스템 뷰 매퍼는 예외다: 2.1절). 개발 DB 에 돌릴 스크립트는 `./gradlew generatePrefixedSchema` 로 만든다(`build/db/oracle-prefixed`).
-  - **칸 설명(`COMMENT ON COLUMN`)은 `논리명. 설명` 꼴로 쓴다**(2026-12-17): 첫 마침표 앞이 논리명이다. 논리명은 짧은 명사로 쓰고(`에이전트 ID`, `실패 까닭`. 문장 · 값 목록 · 괄호를 넣지 않는다. 20자까지), 값 목록 · 누가 언제 넣는지 · 쓰이는 곳은 설명에 적는다. 같은 칸은 표가 달라도 같은 논리명을 쓴다(파일 · 뷰의 열 이름을 그대로 옮긴 칸은 그 이름). 코드가 바뀌어 값 목록 · 넣는 때 · 지시문 판이 달라지면 설명도 함께 고친다. 논리명이 비었거나 길면 `gen_db_spec.py` 가 멈춘다.
+  - **표 · 칸 설명(`COMMENT ON TABLE` · `COMMENT ON COLUMN`)은 `논리명. 설명` 꼴로 쓴다**(2026-12-17): 첫 마침표 앞이 논리명이다. 표 설명에는 한 줄이 무엇인지 · 생기는 때 · 비슷한 표와의 차이를 적는다. 논리명은 짧은 명사로 쓰고(`에이전트 ID`, `실패 까닭`. 문장 · 값 목록 · 괄호를 넣지 않는다. 20자까지), 값 목록 · 누가 언제 넣는지 · 쓰이는 곳은 설명에 적는다. 같은 칸은 표가 달라도 같은 논리명을 쓴다(파일 · 뷰의 열 이름을 그대로 옮긴 칸은 그 이름). 코드가 바뀌어 값 목록 · 넣는 때 · 지시문 판이 달라지면 설명도 함께 고친다. 논리명이 비었거나 길면 `gen_db_spec.py` 가 멈춘다.
+  - **이미 있는 표 · 칸을 쓸 때는 이름을 추측하지 않는다**(2026-12-17): 약어 이름은 뜻이 보이지 않는다(`STRT_DT` 시작 시각, `STRT_ID` 시작을 누른 사람). 쓰기 전에 `python db/naming/find.py 낱말`(한글 뜻 · 옛 이름 · 새 이름 · 표 이름)로 찾고 칸 설명의 값 목록 · 넣는 때 · 쓰임을 읽는다. 없으면 지어내지 않는다. 절차는 skill `find-db-column`.
   - 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE ... (`INTV_TYPE_CD`, `SORT_SEQ`, `ORGN_TYPE` 처럼 끝말을 붙인다)
   - PK 는 새 DB 설계의 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스)다. 기준 표는 설계의 키를 그대로 쓴다(예: `ITV_PERM_MST.PERM_CD`). `IDENTITY` 금지.
   - `VARCHAR` 길이는 1000 이하(한글 3바이트 × 1000 < Oracle 한도 4000바이트). 더 길면 `@Lob`.
@@ -77,7 +78,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 
 **표 · 칸 이름이 바뀔 때**
 
-- `OracleSchemaTest` 와 `validate` 는 엔티티만 본다. 매퍼 XML 의 표 이름은 `TablePrefixTest` 가 `schema.sql` 과 비교하지만(2026-12-17) **칸 이름과 별칭은 검사되지 않는다**(그 문장을 돌리는 테스트가 있어야 잡힌다). 엔티티(표 · 칸)를 바꾸면 `src/main/resources/mapper` 에서 그 이름을 찾아 함께 고친다.
+- `OracleSchemaTest` 와 `validate` 는 엔티티만 본다. 매퍼 XML 의 표 이름은 `TablePrefixTest` 가 `schema.sql` 과 비교하지만(2026-12-17) 칸 이름은 `MapperColumnTest` 가 그 표에 있는지 본다(2026-12-17. 칸은 늘 `별칭.칸` 으로 적는다). **별칭(`AS …`)과 뜻이 맞는지는 검사되지 않는다**(그 문장을 돌리는 테스트가 있어야 잡힌다). 칸은 skill `find-db-column` 으로 찾아 쓴다. 엔티티(표 · 칸)를 바꾸면 `src/main/resources/mapper` 에서 그 이름을 찾아 함께 고친다.
 - 매퍼마다 H2 에서 실제로 실행하는 테스트를 둔다(조건 분기마다 한 번). Oracle 에서의 확인은 Oracle 확인 때 한다(`docs/database.md`).
 
 **채용 시스템 뷰 매퍼(예외. 2026-12-09)**
@@ -156,7 +157,7 @@ mybatis:
 7. 문서를 고친다(`docs/` 의 해당 파일, 필요하면 이 파일).
 8. `./gradlew build` 가 통과하는지 확인한다.
 
-자세한 절차는 `.opencode/skills/` 에 있다: `add-api-endpoint`, `add-entity-and-migration`, `add-query-mapper`, `change-api-contract`, `add-candidate-source`, `port-legacy-feature`. 하려는 일에 맞는 것을 모르겠으면 `dsinterview-skills` 를 본다.
+자세한 절차는 `.opencode/skills/` 에 있다: `add-api-endpoint`, `add-entity-and-migration`, `find-db-column`, `add-query-mapper`, `change-api-contract`, `add-candidate-source`, `port-legacy-feature`. 하려는 일에 맞는 것을 모르겠으면 `dsinterview-skills` 를 본다.
 
 ## 6. API 변경 절차
 

@@ -25,7 +25,7 @@ CREATE TABLE ITV_PERSONA_MST (
   CONSTRAINT CK_ITV_PERSONA_MST_04 CHECK (USE_YN IN ('Y', 'N')),
   CONSTRAINT CK_ITV_PERSONA_MST_05 CHECK (BADGE_TONE IN ('NAVY', 'GREEN', 'GRAY', 'TEAL', 'SKY', 'VIOLET', 'PLUM', 'OLIVE', 'BROWN', 'SLATE'))
 );
-COMMENT ON TABLE ITV_PERSONA_MST IS '페르소나';
+COMMENT ON TABLE ITV_PERSONA_MST IS '페르소나. 면접 페르소나 하나가 한 줄(말투 · 질문 길이 · 지침). 질문의 페르소나 묶음을 만들 때 쓴다';
 COMMENT ON COLUMN ITV_PERSONA_MST.PERSONA_ID IS '페르소나 ID. PSN + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 PSN2026120400000001. 공용 시퀀스 ITV_CMN_SEQ 를 쓴다(sequences.md)';
 COMMENT ON COLUMN ITV_PERSONA_MST.USE_YN IS '사용 여부. N 이면 칩에 보이지 않고 페르소나 묶음을 만들지 않는다. Y 인 것은 다섯까지(서버가 검사. 2026-12-15)';
 COMMENT ON COLUMN ITV_PERSONA_MST.PERSONA_NM IS '페르소나 이름. 지우지 않은 페르소나끼리 겹치지 않는다. 화면은 20자까지 받는다';

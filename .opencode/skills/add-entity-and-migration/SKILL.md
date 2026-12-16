@@ -109,6 +109,7 @@ public class Something extends AuditedRow {         // DEL_YN 와 등록 · 수�
 
 - [ ] 이름을 규칙 문서(`docs/db-naming-rule.md` 부록 A · B)에 올리고 `python db/naming/build_names.py` 를 돌렸다(약어는 사전에서. 예약어 아님)
 - [ ] 유니크를 쓰지 않았다(겹침은 서버가 저장 전에 확인한다)
+- [ ] 새 표면 설계 SQL 의 표 설명을 `논리명. 한 줄이 무엇인가 · 생기는 때` 꼴로 썼고, 규칙 문서 부록 A 에 같은 논리명으로 올렸다
 - [ ] 설계 SQL 의 칸 설명을 `논리명. 설명` 꼴로 썼다(논리명은 짧은 명사, 20자까지. 값 목록 · 넣는 때는 설명에). 고친 칸의 설명이 지금 코드와 맞는다
 - [ ] 글자 ID PK(`DatedIdGenerator`)
 - [ ] 문자열 길이 1000 이하 또는 `@Lob`

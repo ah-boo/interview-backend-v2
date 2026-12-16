@@ -17,6 +17,10 @@ public class ExpApplicantStateRow {
     // 지원자
     private String name;
     private String applicantType;
+    /** 지원부서 이름(목록의 지원부서 고르기. 2026-12-16) */
+    private String applyDepartmentName;
+    /** 처음 받은 때(지원자 줄의 created_at. 목록의 정렬과 NEW 표시. 2026-12-16) */
+    private LocalDateTime firstReceivedAt;
     // 면접 일정
     private String scheduleNumber;
     private String interviewId;

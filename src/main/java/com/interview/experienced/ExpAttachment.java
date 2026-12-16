@@ -104,7 +104,14 @@ public class ExpAttachment extends AuditedRow {
     @Column(name = "extraction_round", nullable = false, columnDefinition = "number(5)")
     private Integer round = Integer.valueOf(1);
 
-    /** 마지막으로 받기 · 추출을 시작한 때. 받기 전이면 비어 있다. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(experienced-db.md 2절 11번) */
+    /**
+     * 지금 글(extracted_text)을 처음 뽑은 회차. 글이 없으면 비어 있다. 다시 추출한 글이 앞과 같으면 그대로 둔다(2026-12-16):
+     * 사전 리포트가 쓴 글이 바뀌었는지를 회차가 아니라 이 값으로 견준다.
+     */
+    @Column(name = "extracted_text_round", columnDefinition = "number(5)")
+    private Integer textRound;
+
+    /** 마지막으로 받기 · 추출을 시작한 때. 받기 전이거나 추출 순서를 기다리면 비어 있다. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(experienced-db.md 2절 11번) */
     @Column(name = "last_attempted_at")
     private LocalDateTime lastAttemptedAt;
 
@@ -115,5 +122,10 @@ public class ExpAttachment extends AuditedRow {
     /** 받는 중이거나 추출하는 중인가(아직 결과가 없다). */
     public boolean isBusy() {
         return WAITING.equals(status) || RUNNING.equals(status);
+    }
+
+    /** 지금 글의 회차(textRound). 적힌 것이 없으면 추출 회차. */
+    public Integer usedRound() {
+        return textRound == null ? round : textRound;
     }
 }

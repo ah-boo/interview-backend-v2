@@ -329,7 +329,7 @@ class ExpQuestions {
                 }
                 ExpPreInterviewReportAttachment row = used.get(a.getId());
                 boolean same = row != null && usage.equals(row.getUsageStatus())
-                        && (!ExpPreInterviewReportAttachment.USED.equals(usage) || a.getRound().equals(row.getUsedExtractionRound()));
+                        && (!ExpPreInterviewReportAttachment.USED.equals(usage) || a.usedRound().equals(row.getUsedExtractionRound()));
                 if (!same) {
                     out.add(a.getFileName());
                 }
@@ -421,6 +421,11 @@ class ExpQuestions {
         private QSet openIfEmptyToday(QSet set) {
             boolean none = "NONE".equals(set.status);
             boolean empty = none || ("FAILED".equals(set.status) && set.count == 0);
+            // 2026-12-16: 면접일 당일은 잠기지 않는다(다음 날부터 잠근다). 오늘이 면접일인데 질문이 없으면 까닭만 적는다
+            if (!set.locked && empty && set.type != null && today.equals(set.interviewDate)) {
+                set.reason = (none ? "" : set.reason + " ") + "오늘이 면접일인데 질문이 없습니다. 지금 만들어 주세요.";
+                return set;
+            }
             if (!set.locked || !empty || set.type == null) {
                 return set;
             }
@@ -458,7 +463,8 @@ class ExpQuestions {
             } else {
                 set.interviewDate = s(schedule, "interview_date").isEmpty() ? null : s(schedule, "interview_date");
                 boolean started = started(set.room);
-                set.locked = closed || started || (set.interviewDate != null && set.interviewDate.compareTo(today) <= 0);
+                // 2026-12-16(사용자 결정): 면접일 당일에는 다시 만들 수 있다. 면접일 다음 날부터 잠근다. 면접을 시작했으면 당일이어도 잠근다(그대로)
+                set.locked = closed || started || (set.interviewDate != null && set.interviewDate.compareTo(today) < 0);
                 set.lockedByDateOnly = !closed && !started;
             }
             Kinds kind = kinds.get(applicantId + "\n" + a.getId());

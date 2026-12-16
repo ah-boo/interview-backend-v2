@@ -18,7 +18,7 @@ import com.interview.support.ApiTestSupport;
 
 /**
  * 경력 사전 리포트 · 질문 만들기의 규칙(`docs/db-v2/20261204/experienced-db.md` 2절 9번 · 3.13 ~ 3.16절. 2026-12-05):
- * 첨부파일이 끝나면 사전 리포트를, 일정이 맞춰진 면접 종류의 질문을 만들고, 쓴 첨부파일을 남기고, 다시 추출하면 둘 다 다시 만든다(앞의 줄은 지난 줄로 남는다).
+ * 첨부파일이 끝나면 사전 리포트를, 일정이 맞춰진 면접 종류의 질문을 만들고, 쓴 첨부파일을 남기고, 다시 추출해 글이 달라지면 둘 다 다시 만든다(앞의 줄은 지난 줄로 남는다).
  * 가져오는 곳은 견본(FakeExperiencedSource)이다. 5번(EX-2026-0005)은 다음 평일 면접(첨부파일 정상)이다.
  */
 class ExpGenerationTest extends ApiTestSupport {
@@ -45,6 +45,12 @@ class ExpGenerationTest extends ApiTestSupport {
     private ExpAttachmentRepository attachmentRepository;
     @Autowired
     private ExpGeneration generation;
+    @Autowired
+    private ExpAutoGeneration autoGeneration;
+    @Autowired
+    private AttachmentStore attachmentStore;
+    @Autowired
+    private ExpInterviewScheduleRepository scheduleRepository;
     @Autowired
     private ExpKindReportRepository kindRepository;
 
@@ -165,8 +171,18 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(reports()).hasSize(reportsBefore);
         assertThat(defaultSets()).hasSize(setsBefore);
 
-        // 첨부파일을 다시 추출하면 사전 리포트와 기본 질문을 다시 만든다(까닭 ATTACHMENT_CHANGED). 앞의 줄은 지난 줄로 남는다
+        // 다시 추출해도 글이 같으면 만들지 않는다(2026-12-16). 회차만 늘고 글의 회차는 그대로다
         int seq = files.get(0).getSequenceNumber().intValue();
+        Integer textRound = attachmentRepository.findById(files.get(0).getId()).get().usedRound();
+        api(HttpMethod.POST, admin, BASE + "/applicants/" + NEXT + "/attachments/re-extract", "{\"seq\":" + seq + "}").expect(200);
+        ExpAttachment same = attachmentRepository.findById(files.get(0).getId()).get();
+        assertThat(same.getRound()).isEqualTo(files.get(0).getRound().intValue() + 1);
+        assertThat(same.usedRound()).isEqualTo(textRound);
+        assertThat(reports()).hasSize(reportsBefore);
+        assertThat(defaultSets()).hasSize(setsBefore);
+
+        // 글이 달라졌으면 사전 리포트와 기본 질문을 다시 만든다(까닭 ATTACHMENT_CHANGED). 앞의 줄은 지난 줄로 남는다
+        changeText(same, "한 줄을 더했습니다.");
         api(HttpMethod.POST, admin, BASE + "/applicants/" + NEXT + "/attachments/re-extract", "{\"seq\":" + seq + "}").expect(200);
         await("다시 추출 뒤의 사전 리포트와 질문", new Callable<Boolean>() {
             @Override
@@ -180,7 +196,7 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(reports()).hasSize(reportsBefore + 1);
         assertThat(reportRepository.findById(firstReportId).get().isCurrent()).isFalse();
         Integer newRound = attachmentRepository.findById(files.get(0).getId()).get().getRound();
-        assertThat(newRound).isEqualTo(files.get(0).getRound().intValue() + 1);
+        assertThat(newRound).isEqualTo(files.get(0).getRound().intValue() + 2);
         boolean second = false;
         for (ExpPreInterviewReportAttachment r : reportFileRepository
                 .findByPreInterviewReportIdInAndDeletedFalse(Collections.singletonList(remade.getId()))) {
@@ -206,6 +222,103 @@ class ExpGenerationTest extends ApiTestSupport {
             assertThat(i.get("status").asText()).isEqualTo("OK");
             assertThat(i.get("changedAttachments").size()).isZero();
         }
+    }
+
+    /** 저장소의 원본에 글을 더한다(견본 추출기는 원본의 글을 그대로 읽는다). */
+    private void changeText(ExpAttachment a, String more) {
+        attachmentStore.put(a.getId(), a.getFileName(), (a.getText() + "\n" + more).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private void awaitSettled() throws Exception {
+        await("사전 리포트와 질문", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return currentReport() != null && !anyInFlight();
+            }
+        });
+    }
+
+    /** 질문이 잠긴 면접 종류가 있으면(면접일이 지났다. 당일은 잠기지 않는다) 글이 달라져도 사전 리포트와 질문을 그대로 둔다(2026-12-16. BRIEF_LOCKED 와 같은 규칙). */
+    @Test
+    void nothingIsRemadeAfterTheInterviewDay() throws Exception {
+        final String admin = login("E1001");
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        applicant = PERSONA_APPLICANT;
+        awaitSettled();
+        int reports = reports().size();
+        int sets = defaultSets().size();
+        ExpInterviewSchedule today = null;
+        for (ExpInterviewSchedule s : scheduleRepository.findAll()) {
+            if (PERSONA_APPLICANT.equals(s.getApplicantNumber()) && !s.isDeleted()) {
+                today = s;
+            }
+        }
+        LocalDateTime before = today.getStartAt();
+        try {
+            // 면접 종류 하나만 어제였다. 다른 하나는 아직 남았다
+            today.setStartAt(Times.now().toLocalDate().minusDays(1).atTime(before.toLocalTime()));
+            scheduleRepository.save(today);
+            ExpAttachment file = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(PERSONA_APPLICANT).get(0);
+            changeText(file, "면접일이 지난 뒤에 고친 글입니다.");
+            api(HttpMethod.POST, admin, BASE + "/applicants/" + PERSONA_APPLICANT + "/attachments/re-extract",
+                    "{\"seq\":" + file.getSequenceNumber() + "}").expect(200);
+            assertThat(attachmentRepository.findById(file.getId()).get().getText()).contains("면접일이 지난 뒤에 고친 글");
+            assertThat(reports()).hasSize(reports);
+            assertThat(defaultSets()).hasSize(sets);
+        } finally {
+            today.setStartAt(before);
+            scheduleRepository.save(today);
+        }
+        // 잠금이 풀리면(일정이 바뀌었다) 다음에 견줄 때 다시 만든다
+        autoGeneration.generationSettled(PERSONA_APPLICANT);
+        assertThat(reports()).hasSize(reports + 1);
+        awaitSettled();
+    }
+
+    /** 만드는 사이에 추출이 끝나 옛 사전 리포트로 만든 질문이 남았으면, 만들기가 끝날 때 다시 만든다. 되풀이하지 않는다(2026-12-16). */
+    @Test
+    void questionsMadeFromAnOlderReportAreRemadeWhenGenerationSettles() throws Exception {
+        final String admin = login("E1001");
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        applicant = KIND_APPLICANT;
+        awaitSettled();
+        String oldReport = currentReport().getId();
+        ExpAttachment file = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(KIND_APPLICANT).get(0);
+        changeText(file, "새로 읽은 글입니다.");
+        api(HttpMethod.POST, admin, BASE + "/applicants/" + KIND_APPLICANT + "/attachments/re-extract",
+                "{\"seq\":" + file.getSequenceNumber() + "}").expect(200);
+        awaitSettled();
+        String newReport = currentReport().getId();
+        assertThat(newReport).isNotEqualTo(oldReport);
+        // 질문 하나가 옛 사전 리포트로 만들어진 채 끝난 모습
+        ExpQuestionSet stale = null;
+        for (ExpQuestionSet s : defaultSets()) {
+            if (s.isCurrent()) {
+                stale = s;
+            }
+        }
+        stale.setPreInterviewReportId(oldReport);
+        setRepository.save(stale);
+        int reports = reports().size();
+        int sets = defaultSets().size();
+
+        autoGeneration.generationSettled(KIND_APPLICANT);
+        awaitSettled();
+        assertThat(reports()).as("사전 리포트는 이미 새것이다").hasSize(reports);
+        assertThat(defaultSets()).as("그 질문만 다시 만든다").hasSize(sets + 1);
+        assertThat(setRepository.findById(stale.getId()).get().isCurrent()).isFalse();
+        for (ExpQuestionSet s : defaultSets()) {
+            if (s.isCurrent()) {
+                assertThat(s.getPreInterviewReportId()).isEqualTo(newReport);
+            }
+        }
+        for (ExpKindReport k : kindRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(KIND_APPLICANT))) {
+            if (k.isCurrent()) {
+                assertThat(k.getPreInterviewReportId()).as("면접 종류별 리포트도 새 사전 리포트로 만든 것이다").isEqualTo(newReport);
+            }
+        }
+        autoGeneration.generationSettled(KIND_APPLICANT);
+        assertThat(defaultSets()).as("되풀이하지 않는다").hasSize(sets + 1);
     }
 
     @Test

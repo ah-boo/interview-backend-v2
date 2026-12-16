@@ -79,7 +79,7 @@ class ExpStore {
 
     /**
      * 전체 지원자의 상태를 가르는 데 필요한 좁은 줄만 읽는다(2026-12-06. 조회 매퍼 ExperiencedApplicantQueryMapper).
-     * 지원자 줄에는 applicant_id · name · applicant_type 만, 면접 일정 줄에는 interview_id · interview_key · applicant_id · interview_type ·
+     * 지원자 줄에는 applicant_id · name · applicant_type · apply_dept_name · first_received_at 만, 면접 일정 줄에는 interview_id · interview_key · applicant_id · interview_type ·
      * interview_date · match_status · agent_id 만 있다. 다른 종류의 줄은 읽을 수 없다(읽으면 오류). 숨기는 지원자의 줄은 SQL 에서 이미 빠진다.
      */
     Snapshot stateSnapshot() {
@@ -481,6 +481,8 @@ class ExpStore {
                     r.put("applicant_id", a.getApplicantNumber());
                     r.put("name", a.getName());
                     r.put("applicant_type", a.getApplicantType());
+                    r.put("apply_dept_name", a.getApplyDepartmentName());
+                    r.put("first_received_at", a.getFirstReceivedAt() == null ? "" : a.getFirstReceivedAt().toString());
                     list.add(r);
                 }
             } else if (ExpKinds.INTERVIEW.equals(kind)) {

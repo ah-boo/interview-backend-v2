@@ -291,6 +291,11 @@ class NewGradQuestions {
         private QSet openIfEmptyToday(QSet set) {
             boolean none = "NONE".equals(set.status);
             boolean empty = none || ("FAILED".equals(set.status) && set.count == 0);
+            // 2026-12-16: 면접일 당일은 잠기지 않는다(다음 날부터 잠근다). 오늘이 면접일인데 질문이 없으면 까닭만 적는다
+            if (!set.locked && empty && set.type != null && today.equals(set.interviewDate)) {
+                set.reason = (none ? "" : set.reason + " ") + "오늘이 면접일인데 질문이 없습니다. 지금 만들어 주세요.";
+                return set;
+            }
             if (!set.locked || !empty || set.type == null || seasonClosed) {
                 return set;
             }
@@ -316,7 +321,8 @@ class NewGradQuestions {
             set.kindOff = !a.isEnabled();
             // 일정은 면접 종류마다 따로다. 그 면접 종류의 일정이 없으면 다른 면접 종류의 면접일을 쓴다
             set.interviewDate = data.interviewDate(applicantNo, a.getInterviewType());
-            set.locked = seasonClosed || (set.interviewDate != null && set.interviewDate.compareTo(today) <= 0);
+            // 2026-12-16(사용자 결정): 면접일 당일에는 급하게 다시 만들 수 있어야 한다. 면접일 다음 날부터 잠근다(앞에는 당일부터)
+            set.locked = seasonClosed || (set.interviewDate != null && set.interviewDate.compareTo(today) < 0);
             set.target = a.getMaxQuestions();
             set.maxFollowUps = a.getMaxFollowUps();
             set.maxAttempts = props.getGeneration().getMaxAttempts();

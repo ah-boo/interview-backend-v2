@@ -34,6 +34,7 @@ public class NewGradController {
 
     private final NewGradApplicantService applicantService;
     private final NewGradScheduleService scheduleService;
+    private final NewGradBriefFill briefFill;
 
     // ---- 지원자 파일 · 지원자와 질문 ----
 
@@ -50,10 +51,11 @@ public class NewGradController {
 
     @GetMapping("/applicants")
     public ObjectNode applicants(@PathVariable(required = false) String seasonId, @RequestParam(required = false) String q, @RequestParam(required = false) String applicantType,
-            @RequestParam(required = false) String applyDivision, @RequestParam(required = false) String questionState,
-            @RequestParam(required = false) String interviewType, @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size) {
-        return applicantService.list(seasonId, q, applicantType, applyDivision, questionState, interviewType, page, size);
+            @RequestParam(required = false) String applyDivision, @RequestParam(required = false) String jobCategory,
+            @RequestParam(required = false) String majorField, @RequestParam(required = false) String briefState,
+            @RequestParam(required = false) String questionState, @RequestParam(required = false) String interviewType,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return applicantService.list(seasonId, q, applicantType, applyDivision, jobCategory, majorField, briefState, questionState, interviewType, page, size);
     }
 
     @GetMapping("/applicants/{applicantNo}")
@@ -77,6 +79,12 @@ public class NewGradController {
     public ObjectNode regenerateBrief(@PathVariable(required = false) String seasonId, @PathVariable String applicantNo,
             @AuthenticationPrincipal CurrentUser user) {
         return applicantService.regenerateBrief(seasonId, applicantNo, user);
+    }
+
+    /** 사전 리포트가 미생성 · 실패인 지원자 모두: 사전 리포트를 만들고 이어서 질문을 다시 만든다(2026-12-16). 한 명씩 차례로 접수한다. */
+    @PostMapping("/pre-interview-reports/regenerate-missing")
+    public ObjectNode regenerateMissingBriefs(@PathVariable(required = false) String seasonId, @AuthenticationPrincipal CurrentUser user) {
+        return briefFill.request(seasonId, user);
     }
 
     /** body { startAt?: "HH:mm" }. startAt 이 없으면 지금 모두 접수하고, 있으면 그 시각으로 예약한다. */

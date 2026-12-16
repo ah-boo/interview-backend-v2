@@ -1,0 +1,110 @@
+package com.interview.experienced;
+
+import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.support.CronExpression;
+import org.springframework.stereotype.Component;
+
+import com.interview.agentconfig.AuditedRow;
+import com.interview.common.ApiException;
+import com.interview.common.Times;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 경력 지원자 정보를 정해진 때에 스스로 가져온다(2026-12-17 사용자 결정: 매일 저녁 7시 30분. 업무 시간대 기준. app.experienced.auto-sync-cron).
+ * 그 시각에 관리자가 "지원자 정보 가져오기"를 누른 것과 같다({@link ExperiencedSyncService#sync}): 새 지원자만 받고, 면접 일정을 갱신하고,
+ * 첨부파일 받기 · 추출과 사전 리포트 · 질문 만들기가 이어진다. 누른 사람은 시스템으로 남는다.
+ * (채용 시스템은 면접일 하루 전에 지원자 정보와 그 면접의 일정을 내려 준다. 직무 · 인성 일정은 따로 내려온다.)
+ * - 이미 가져오는 중이면(관리자가 눌렀거나 다른 서버가 먼저 시작했다) 건너뛴다. 서버가 두 대면 둘 다 이 시각에 돌아, 먼저 시작한 쪽만 가져온다
+ *   (같은 순간에 시작하면 둘 다 돌 수 있다. {@link ExpImports} 의 검사는 서버 한 대 기준이다).
+ * - 실패하면 불러오기 기록에 실패로 남고(화면에 보인다) 다음 날 다시 돈다. 그날은 화면의 단추로 다시 가져온다.
+ * - 그 시각에 서버가 꺼져 있었으면 서버가 뜬 직후에 채워서 한 번 돈다(2026-12-17 사용자 결정): 가장 최근의 정해진 때(오늘 19:30 이 지났으면 오늘,
+ *   아니면 어제 19:30) 뒤로 시작한 불러오기가 없거나 실패뿐이면 놓친 것으로 본다. 단추로 가져온 것도 그 뒤의 것이면 채운 것으로 친다.
+ * app.experienced.auto-sync=false 면 돌지 않는다.
+ */
+@Component
+@RequiredArgsConstructor
+class ExpAutoSync {
+
+    private static final Logger log = LoggerFactory.getLogger(ExpAutoSync.class);
+
+    private final ExperiencedSyncService syncService;
+    private final ExperiencedProperties props;
+    private final ExpImportRepository importRepository;
+
+    @Scheduled(cron = "${app.experienced.auto-sync-cron:0 30 19 * * *}", zone = "${app.time-zone:Asia/Seoul}")
+    public void run() {
+        if (!props.isAutoSync()) {
+            return;
+        }
+        runOnce();
+    }
+
+    /** 서버가 뜬 직후 한 번: 꺼져 있던 동안 놓친 차례가 있으면 채운다(견본을 넣는 ExperiencedSeed 보다 뒤에 돈다). */
+    @EventListener(ApplicationReadyEvent.class)
+    public void runOnStart() {
+        if (!props.isAutoSync()) {
+            return;
+        }
+        try {
+            if (missed(Times.now())) {
+                log.info("서버가 꺼져 있던 동안 놓친 경력 지원자 정보 가져오기를 채웁니다.");
+                runOnce();
+            }
+        } catch (RuntimeException e) {
+            log.warn("놓친 경력 지원자 정보 가져오기가 있는지 보지 못했습니다.", e);
+        }
+    }
+
+    /** 가장 최근의 정해진 때 뒤로 시작한 불러오기가 없거나 실패뿐인가. */
+    boolean missed(LocalDateTime now) {
+        LocalDateTime due = lastDue(props.getAutoSyncCron(), now);
+        if (due == null) {
+            return false;
+        }
+        ExpImport latest = importRepository.findFirstByDeletedFalseOrderByCreatedAtDescIdDesc().orElse(null);
+        return latest == null || latest.getCreatedAt().isBefore(due) || ExpImport.FAILED.equals(latest.getStatus());
+    }
+
+    /** now 보다 늦지 않은 가장 최근의 정해진 때(업무 시간대). 여드레 안에 없으면(끈 cron 등) null. */
+    static LocalDateTime lastDue(String cron, LocalDateTime now) {
+        if (cron == null || !CronExpression.isValidExpression(cron)) {
+            return null;
+        }
+        CronExpression expression = CronExpression.parse(cron);
+        ZonedDateTime end = now.atZone(Times.zone());
+        ZonedDateTime at = expression.next(end.minusDays(8));
+        LocalDateTime last = null;
+        while (at != null && !at.isAfter(end)) {
+            last = at.toLocalDateTime();
+            at = expression.next(at);
+        }
+        return last;
+    }
+
+    /** 한 번 가져온다. 가져왔으면 true, 이미 가져오는 중이라 건너뛰었거나 실패했으면 false(테스트가 직접 부른다). */
+    boolean runOnce() {
+        try {
+            syncService.sync(AuditedRow.SYSTEM, "시스템");
+            log.info("경력 지원자 정보를 정해진 때에 가져왔습니다.");
+            return true;
+        } catch (ApiException e) {
+            if ("IMPORT_RUNNING".equals(e.getCode())) {
+                log.info("이미 가져오는 중이라 정해진 때의 가져오기를 건너뜁니다.");
+            } else {
+                log.warn("정해진 때의 경력 지원자 정보 가져오기에 실패했습니다: {}", e.getMessage());
+            }
+            return false;
+        } catch (RuntimeException e) {
+            log.warn("정해진 때의 경력 지원자 정보 가져오기에 실패했습니다.", e);
+            return false;
+        }
+    }
+}

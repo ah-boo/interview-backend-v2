@@ -44,7 +44,7 @@ public class NewGradRegenPlanRunner {
         this.failurePauseMinutes = failurePauseMinutes;
     }
 
-    @Scheduled(initialDelayString = "${app.new-grad.regen-plan.poll-millis:5000}", fixedDelayString = "${app.new-grad.regen-plan.poll-millis:5000}")
+    @Scheduled(initialDelayString = "${app.new-grad.regen-plan.poll-millis:15000}", fixedDelayString = "${app.new-grad.regen-plan.poll-millis:15000}")
     public void poll() {
         if (!enabled) {
             return;

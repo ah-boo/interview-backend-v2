@@ -99,7 +99,8 @@ java -jar build/libs/interview-backend-0.1.0.jar
 | `app.briefing.night.enabled` · `start` · `end` | `true` · `21:00` · `06:00` | 저녁 자동 생성: 이 시간대에 아직 만든 적이 없는 신입의 질문 · 사전 리포트를 면접일이 가까운 것부터 만든다 |
 | `app.briefing.night.parallel` | `1` | 동시에 만드는 수(1 또는 2). Agent 가 쓰는 LLM 키의 수에 맞춘다 |
 | `app.briefing.night.poll-millis` · `failure-pause-minutes` | `15000` · `10` | 앞의 것이 끝났는지 보는 간격, 실패한 뒤 쉬는 시간 |
-| `app.new-grad.regen-plan.enabled` · `poll-millis` | `true` · `5000` | 신입의 "모두 다시 만들기"를 차례로 접수하는 일(지금 바로 · 시각을 정해) |
+| `app.new-grad.regen-plan.enabled` · `poll-millis` | `true` · `15000` | 신입의 "모두 다시 만들기"와 "사전 리포트 · 질문 n명 만들기"를 차례로 접수하는 일. 주기는 2026-12-16 에 5초에서 15초로 바꿨다(사용자 결정) |
+| `app.experienced.auto-sync` · `auto-sync-cron` | `true` · `0 30 19 * * *` | 경력 지원자 정보를 매일 저녁 7시 30분(업무 시간대)에 스스로 가져온다(2026-12-17). 관리자가 "지원자 정보 가져오기"를 누른 것과 같고 누른 사람은 시스템으로 남는다. 이미 가져오는 중이면 건너뛴다. 그 시각에 서버가 꺼져 있었으면 뜬 직후에 채워서 한 번 돈다(가장 최근의 19:30 뒤로 시작한 불러오기가 없거나 실패뿐일 때. 단추로 가져온 것도 채운 것으로 친다). `false` 면 단추로만 가져온다 |
 | `app.experienced.generate-on-sync` | `true` | 경력의 사전 리포트 · 기본 질문을 스스로 만든다(첨부파일이 모두 끝나면 사전 리포트, 일정이 맞춰진 면접 종류의 질문, 다시 추출이 끝나면 둘 다 다시). `false` 면 화면의 "다시 만들기"로만 만든다 |
 | `app.experienced.generation.max-attempts` · `retry-seconds` · `stale-minutes` · `selected-stale-minutes` · `poll-millis` | `3` · `300` · `30` · `12` · `30000` | 경력 사전 리포트 · 질문 만들기의 다시 시도(시도 횟수, 다시 시도까지 기다리는 시간, 멈춘 줄로 보는 시간, 고른 질문만 다시 만들기를 실패로 두는 시간, 확인 주기). 신입의 `app.new-grad.generation.*` 과 같은 뜻이다 |
 | `app.experienced.report.max-attempts` · `retry-seconds` · `stale-minutes` · `poll-millis` | `3` · `300` · `30` · `30000` | 경력 면접 뒤 AI 리포트의 다시 시도(`experienced.ExpReportWork`). 뜻은 위와 같다 |
@@ -110,3 +111,4 @@ java -jar build/libs/interview-backend-0.1.0.jar
 - "모두 다시 만들기" 예약은 채용 시즌 줄(`new_grad_recruitment` 의 예약 칸 셋)에 둔다(2026-12-05. 앞의 표 `IV_NG_REGEN_PLAN` 은 없앴다).
 - 신입의 사전 리포트 · 질문 만들기는 오류가 나면 다시 시도한다: `app.new-grad.generation.max-attempts`(3) · `retry-seconds`(300) · `stale-minutes`(30) · `poll-millis`(30000). 고른 질문만 다시 만들기는 다시 시도하지 않고 `selected-stale-minutes`(12)가 지나면 실패로 둔다. 값은 임시다.
 - 서버가 두 대면 저녁 자동 생성과 예약을 두 대가 각각 본다. 동시 수는 DB 를 보고 세지만 같은 순간에 보면 그 수를 넘겨 접수할 수 있다.
+- 신입의 "사전 리포트 · 질문 n명 만들기"(`NewGradBriefFill`)는 **서버 한 대 기준**이다(2026-12-16 기록). 누른 것을 그 서버의 메모리에만 적어 두므로 서버가 두 대면: ① 차례로 접수하는 것은 누른 요청을 받은 서버만 한다, ② 목록의 "한 명씩 차례로 만드는 중"(`briefSummary.filling`)이 요청을 받는 서버에 따라 켜졌다 꺼졌다 한다, ③ 같은 지원자를 두 번 접수하지 않게 막는 잠금(`synchronized`)이 서버 사이에는 듣지 않는다, ④ 그 서버를 다시 시작하면 남은 지원자는 접수되지 않는다(단추를 다시 누른다). 두 대로 운영하려면 누른 것을 채용 시즌 줄의 칸에 적고("모두 다시 만들기" 예약과 같은 방식) 조건을 단 고치기로 먼저 가져간 서버만 접수하게 바꾼다(DB 칸 추가 = 사내 DB 다시 만들기). 주기 작업 전체가 두 대에서 안전한지는 점검하지 않았다.

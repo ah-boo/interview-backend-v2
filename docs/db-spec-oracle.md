@@ -22,7 +22,7 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 51 |
-| 칸 | 804 |
+| 칸 | 805 |
 | 기본 키 | 51 |
 | 외래 키 | 65 |
 | 유니크 제약 | 4 |
@@ -304,7 +304,7 @@ erDiagram
     }
     experienced_applicant_attachment {
         VARCHAR2 attachment_id PK
-        _ etc "그 밖의 칸 20개"
+        _ etc "그 밖의 칸 21개"
     }
     experienced_applicant_education {
         VARCHAR2 applicant_number PK
@@ -499,7 +499,7 @@ erDiagram
 | 에이전트 · 질문 설정 · 페르소나 | [`agent`](#agent) | 에이전트(면접 종류) | 12 | agent_id | 0 | 8 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant`](#experienced_applicant) | 경력 기본사항 | 15 | applicant_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_activity`](#experienced_applicant_activity) | 경력 면담지원활동 | 12 | applicant_number, sequence_number | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_attachment`](#experienced_applicant_attachment) | 경력 첨부파일 | 21 | attachment_id | 0 | 1 |
+| 경력 지원자 · 가져오기 | [`experienced_applicant_attachment`](#experienced_applicant_attachment) | 경력 첨부파일 | 22 | attachment_id | 0 | 1 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_education`](#experienced_applicant_education) | 경력 학력 | 19 | applicant_number, sequence_number | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_import`](#experienced_applicant_import) | 경력 불러오기 기록 | 16 | import_id | 0 | 1 |
 | 경력 지원자 · 가져오기 | [`experienced_applicant_import_result`](#experienced_applicant_import_result) | 경력 불러오기 결과(지원자별) | 10 | import_id, applicant_number | 1 | 0 |
@@ -1572,13 +1572,14 @@ erDiagram
 | 12 | `extracted_text` | 뽑힌 글 | CLOB | Y |  | 사람이 고치지 않는다(2026-11-27 사용자 결정) |
 | 13 | `failure_reason` | 받기 실패 · 추출 실패 · 글자 적음의 까닭 | VARCHAR2(1000 CHAR) | Y |  |  |
 | 14 | `extraction_round` | 추출 회차 | NUMBER(5) | N |  | 처음 1, 다시 받거나 다시 추출할 때마다 1씩 늘린다 |
-| 15 | `last_attempted_at` | 마지막으로 받기 · 추출을 시작한 때 | TIMESTAMP | Y |  | 받기 전이면 NULL. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(2절 11번) |
-| 16 | `extracted_at` | 마지막 추출이 끝난 때 | TIMESTAMP | Y |  |  |
-| 17 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 18 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 19 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 20 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 21 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 15 | `extracted_text_round` | 지금 글(extracted_text)을 처음 뽑은 회차 | NUMBER(5) | Y |  | 글이 없으면 NULL. 다시 추출한 글이 앞과 같으면 그대로 둔다(사전 리포트가 쓴 글이 바뀌었는지 견줄 때 쓴다. 2026-12-16) |
+| 16 | `last_attempted_at` | 마지막으로 받기 · 추출을 시작한 때 | TIMESTAMP | Y |  | 받기 전이거나 추출 순서를 기다리면 NULL. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(2절 11번) |
+| 17 | `extracted_at` | 마지막 추출이 끝난 때 | TIMESTAMP | Y |  |  |
+| 18 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 19 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 20 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 21 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 22 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
 - 기본 키: (`attachment_id`)
 - 인덱스 `exp_applicant_attachment_applicant_number_index`: (applicant_number, sequence_number)

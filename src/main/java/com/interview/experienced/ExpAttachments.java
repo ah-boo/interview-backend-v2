@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -70,6 +71,8 @@ class ExpAttachments {
         REASONS.put("INTERRUPTED", "서버가 다시 시작되어 중단됐습니다. 다시 추출해 주세요.");
     }
 
+    private static final String KEPT = "다시 추출하지 못해 앞에 추출한 글을 그대로 둡니다. ";
+
     private final ExpAttachmentRepository repository;
     private final ExperiencedSource source;
     private final AttachmentExtractor extractor;
@@ -79,6 +82,8 @@ class ExpAttachments {
     private final ExpAutoGeneration autoGeneration;
     private final TransactionTemplate tx;
     private final ExecutorService executor;
+    /** 이 서버에서 순서를 기다리는 것(첨부파일 ID#회차). */
+    private final Set<String> queued = ConcurrentHashMap.newKeySet();
 
     ExpAttachments(ExpAttachmentRepository repository, ExperiencedSource source, AttachmentExtractor extractor, AttachmentStore fileStore,
             ExpStore store, ExperiencedProperties props, @Lazy ExpAutoGeneration autoGeneration,
@@ -114,9 +119,10 @@ class ExpAttachments {
      * 받기 전 · 추출 중으로 오래 남은 것을 치운다. {@link ExpExtractRecovery} 가 띄울 때와 그 뒤 주기적으로 부른다.
      * 받기 · 추출을 시작한 지(`last_attempted_at`. 아직 시작한 적이 없으면 마지막으로 고친 때) app.experienced.extract-stuck-minutes 를 넘긴 것만 본다:
      * 서버가 뜰 때 모두 돌리면 다른 서버가 지금 받고 있거나 추출하고 있는 것까지 건드린다(2026-11-29 검토).
-     * - 추출 중(RUNNING)이던 것은 추출 실패로 돌린다(화면에서 다시 추출할 수 있다).
+     * - 추출을 시작한(RUNNING) 것은 추출 실패로 돌린다(화면에서 다시 추출할 수 있다). 앞에 뽑은 글이 있으면 그 글을 그대로 둔다(2026-12-16).
+     * - 추출 순서를 기다리던 것(RUNNING 이고 시작한 적이 없다)은 다시 맡긴다(2026-12-16). 한꺼번에 많이 다시 추출하면 30분 넘게 기다릴 수 있다.
      * - 받기 전(WAITING)이고 받기를 시작한 적이 없는 것(`last_attempted_at` 이 비었다)은 다시 받는다: 받기를 접수한 서버가 멈추면 그 줄을 받을 곳이 없기 때문이다.
-     *   가져가기는 조건부 UPDATE 라 서버 둘이 함께 받지 않는다({@link ExpAttachmentRepository#claimDownload}).
+     *   가져가기는 조건부 UPDATE 라 서버 둘이 함께 받지 않는다({@link ExpAttachmentRepository#claim}).
      * - 받기 전(WAITING)인데 받기를 시작한 적이 있는 것(받다가 서버가 멈췄거나 결과를 적지 못했다)은 받기 실패(DOWNLOAD_FAILED)로 돌린다(2026-12-07).
      *   시도 횟수 칸이 없어, 다시 받게 두면 같은 까닭으로 끝없이 되풀이되고 그 지원자의 사전 리포트 · 질문이 만들어지지 않는다.
      *   화면에서 다시 추출하면 파일부터 다시 받는다.
@@ -133,13 +139,15 @@ class ExpAttachments {
                 if (started != null && started.isAfter(before)) {
                     continue;
                 }
-                if (ExpAttachment.WAITING.equals(a.getStatus()) && a.getLastAttemptedAt() == null) {
+                if (a.getLastAttemptedAt() == null) {
                     again.add(a);
                     continue;
                 }
                 LocalDateTime now = Times.now();
-                a.setStatus(ExpAttachment.WAITING.equals(a.getStatus()) ? ExpAttachment.DOWNLOAD_FAILED : ExpAttachment.FAILED);
-                a.setFailureReason(reason("INTERRUPTED"));
+                if (!keepText(a, reason("INTERRUPTED"), 1)) {
+                    a.setStatus(ExpAttachment.WAITING.equals(a.getStatus()) ? ExpAttachment.DOWNLOAD_FAILED : ExpAttachment.FAILED);
+                    a.setFailureReason(reason("INTERRUPTED"));
+                }
                 a.setExtractedAt(now);
                 a.touch(a.getUpdatedBy(), now);
                 applicants.add(a.getApplicantNumber());
@@ -151,7 +159,7 @@ class ExpAttachments {
             settled(applicantId, AuditedRow.SYSTEM);
         }
         if (!again.isEmpty()) {
-            log.warn("받기 전으로 오래 남은 첨부파일 {}건을 다시 받습니다.", Integer.valueOf(again.size()));
+            log.warn("시작하지 못하고 오래 남은 첨부파일 {}건을 다시 맡깁니다.", Integer.valueOf(again.size()));
         }
         for (ExpAttachment a : again) {
             submit(a.getId(), a.getRound().intValue());
@@ -243,10 +251,12 @@ class ExpAttachments {
         }
         a.setRound(Integer.valueOf(a.getRound().intValue() + 1));
         a.setStatus(a.getStoragePath() == null ? ExpAttachment.WAITING : ExpAttachment.RUNNING);
-        // 추출은 지금 시작한다. 받기는 받는 서버가 가져갈 때 적는다
-        a.setLastAttemptedAt(a.getStoragePath() == null ? null : Times.now());
+        // 시작한 때는 받기 · 추출을 실제로 시작할 때 적는다(2026-12-16. 접수한 때를 적으면 순서를 기다리다가 멈춘 것으로 몰린다)
+        a.setLastAttemptedAt(null);
         a.setFailureReason(null);
-        a.setMethod("IMAGE".equals(a.getFileKind()) ? "OCR" : "TEXT");
+        if (a.getText() == null) {
+            a.setMethod("IMAGE".equals(a.getFileKind()) ? "OCR" : "TEXT");
+        }
         a.touch(who, Times.now());
         final ExpAttachment saved = repository.save(a);
         records.put(key(applicantId, seq), saved);
@@ -260,9 +270,11 @@ class ExpAttachments {
             process(id, round);
             return;
         }
+        final String ticket = id + "#" + round;
         final Runnable job = new Runnable() {
             @Override
             public void run() {
+                queued.remove(ticket);
                 try {
                     process(id, round);
                 } catch (RuntimeException e) {
@@ -274,10 +286,17 @@ class ExpAttachments {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    executor.submit(job);
+                    enqueue(ticket, job);
                 }
             });
         } else {
+            enqueue(ticket, job);
+        }
+    }
+
+    /** 이미 이 서버의 순서에 있으면 또 넣지 않는다(오래 기다리는 것을 주기마다 다시 맡기기 때문이다). */
+    private void enqueue(String ticket, Runnable job) {
+        if (queued.add(ticket)) {
             executor.submit(job);
         }
     }
@@ -288,9 +307,12 @@ class ExpAttachments {
             ExpAttachment a = current(found.getId(), round);
             if (a != null) {
                 LocalDateTime now = Times.now();
-                a.setStatus(ExpAttachment.DOWNLOAD_FAILED);
-                a.setFailureReason(reason("MISSING"));
-                a.setStoragePath(null);
+                // 앞에 뽑은 글이 있으면(저장소의 원본이 없어져 다시 받으려다 실패했다) 글과 저장 위치를 그대로 둔다
+                if (!keepText(a, reason("MISSING"), 1)) {
+                    a.setStatus(ExpAttachment.DOWNLOAD_FAILED);
+                    a.setFailureReason(reason("MISSING"));
+                    a.setStoragePath(null);
+                }
                 a.setExtractedAt(now);
                 a.touch(a.getUpdatedBy(), now);
             }
@@ -305,8 +327,8 @@ class ExpAttachments {
         if (found == null || found.getRound().intValue() != round || !found.isBusy()) {
             return;
         }
-        if (ExpAttachment.WAITING.equals(found.getStatus()) && !claimDownload(id, round)) {
-            // 다른 서버가 받고 있다
+        if (!claim(id, round)) {
+            // 다른 서버(스레드)가 받거나 추출하고 있다
             return;
         }
         byte[] bytes = found.getStoragePath() == null ? null : fileStore.read(found.getStoragePath());
@@ -369,11 +391,11 @@ class ExpAttachments {
         }
     }
 
-    /** 받기 전인 줄의 받기를 가져간다. 다른 서버가 먼저 가져갔으면 false. */
-    private boolean claimDownload(final String id, final int round) {
+    /** 받기 전 · 추출 순서를 기다리는 줄을 가져간다. 다른 서버가 먼저 가져갔으면 false. */
+    private boolean claim(final String id, final int round) {
         Boolean mine = tx.execute(status -> {
             LocalDateTime now = Times.now();
-            if (repository.claimDownload(id, Integer.valueOf(round), now, now.minusMinutes(props.getExtractStuckMinutes())) != 1) {
+            if (repository.claim(id, Integer.valueOf(round), now, now.minusMinutes(props.getExtractStuckMinutes())) != 1) {
                 return Boolean.FALSE;
             }
             // 같은 트랜잭션에서 이미 읽힌 줄이 있으면(extract-async=false) 그 줄의 옛 값이 방금 적은 때를 덮어쓰지 않게 맞춘다
@@ -435,16 +457,55 @@ class ExpAttachments {
         return o;
     }
 
-    private static void apply(ExpAttachment a, Outcome o) {
+    /**
+     * 다시 추출한 결과가 앞만 못하면 앞에 뽑은 글을 그대로 두고 까닭만 적는다(2026-12-16). 그대로 두었으면 true.
+     * minChars: 앞의 글이 이 글자 수보다 적으면 남길 것이 없다고 본다.
+     */
+    private boolean keepText(ExpAttachment a, String why, int minChars) {
+        int before = chars(a.getText());
+        if (before < Math.max(1, minChars)) {
+            return false;
+        }
+        a.setStatus(before < props.getLowChars() ? ExpAttachment.LOW : ExpAttachment.OK);
+        a.setFailureReason(KEPT + why);
+        if (a.getTextRound() == null) {
+            // 이 칸을 두기 전에 뽑은 글이다: 앞의 회차에 뽑은 것으로 적는다(비워 두면 회차가 늘어 글이 바뀐 것으로 보인다)
+            a.setTextRound(Integer.valueOf(Math.max(1, a.getRound().intValue() - 1)));
+        }
+        return true;
+    }
+
+    private void apply(ExpAttachment a, Outcome o) {
         LocalDateTime now = Times.now();
+        // 실패했으면 앞의 글이 있기만 하면, 글자가 적게 나왔으면 앞의 글이 정상이었을 때 그대로 둔다
+        if (ExpAttachment.FAILED.equals(o.status) && keepText(a, why(o), 1)
+                || ExpAttachment.LOW.equals(o.status) && keepText(a, why(o), props.getLowChars())) {
+            a.setExtractedAt(now);
+            a.touch(a.getUpdatedBy(), now);
+            return;
+        }
         a.setStatus(o.status);
-        a.setFailureReason(o.reasonCode == null ? null : reason(o.reasonCode).isEmpty() ? o.reasonCode : reason(o.reasonCode));
+        a.setFailureReason(o.reasonCode == null ? null : why(o));
         if (o.method != null) {
             a.setMethod(o.method);
         }
-        a.setText(o.text == null || o.text.isEmpty() ? null : o.text);
+        String text = o.text == null || o.text.isEmpty() ? null : o.text;
+        if (text == null) {
+            a.setTextRound(null);
+        } else if (!text.equals(a.getText())) {
+            a.setTextRound(a.getRound());
+        } else if (a.getTextRound() == null) {
+            // 이 칸을 두기 전에 뽑은 글과 같다: 앞의 회차에 뽑은 것이다
+            a.setTextRound(Integer.valueOf(Math.max(1, a.getRound().intValue() - 1)));
+        }
+        a.setText(text);
         a.setExtractedAt(now);
         a.touch(a.getUpdatedBy(), now);
+    }
+
+    private static String why(Outcome o) {
+        String text = reason(o.reasonCode);
+        return text.isEmpty() ? String.valueOf(o.reasonCode) : text;
     }
 
     static int chars(String text) {
@@ -483,7 +544,8 @@ class ExpAttachments {
             f.put("method", methodOf(a.getMethod(), a.getFileKind()));
             f.put("status", status);
             f.put("extractionStatus", raw);
-            f.put("reason", issue && a.getFailureReason() != null ? a.getFailureReason() : "");
+            // 정상이어도 다시 추출이 실패해 앞의 글을 그대로 둔 까닭은 보인다(2026-12-16)
+            f.put("reason", (issue || done) && a.getFailureReason() != null ? a.getFailureReason() : "");
             f.put("text", text);
             f.put("chars", chars(text));
             f.put("check", issue && !locked);

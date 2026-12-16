@@ -537,6 +537,7 @@ erDiagram
         string extraction_status
         number extraction_round
         text extracted_text
+        number extracted_text_round
     }
     experienced_interview_schedule {
         string interview_id PK

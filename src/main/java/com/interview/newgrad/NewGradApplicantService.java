@@ -390,6 +390,14 @@ public class NewGradApplicantService {
         return applicantList.list(seasons.resolve(seasonId), q, applicantType, applyDivision, questionState, interviewType, page, size);
     }
 
+    /** 지원자 탭의 고르기(2026-12-16): jobCategory(지원 직군) · majorField(전공계열) · briefState(사전 리포트 생성 상태)를 더한 목록. */
+    @Transactional(readOnly = true)
+    public ObjectNode list(String seasonId, String q, String applicantType, String applyDivision, String jobCategory, String majorField, String briefState,
+            String questionState, String interviewType, Integer page, Integer size) {
+        return applicantList.list(seasons.resolve(seasonId), q, applicantType, applyDivision, jobCategory, majorField, briefState, questionState,
+                interviewType, page, size);
+    }
+
     private static ObjectNode requireApplicant(NewGradStore.Snapshot data, String applicantNo) {
         List<ObjectNode> rows = data.of(NewGradKinds.APPLICANT, applicantNo);
         if (rows.isEmpty()) {
@@ -561,7 +569,7 @@ public class NewGradApplicantService {
         boolean commonLocked = anyLocked(sets);
         List<String> kinds = openKinds(sets);
         if (commonLocked && kinds.isEmpty()) {
-            throw ApiException.conflict("BRIEF_LOCKED", "면접일부터는 사전 리포트를 다시 만들 수 없습니다.");
+            throw ApiException.conflict("BRIEF_LOCKED", "면접일이 지나 사전 리포트를 다시 만들 수 없습니다.");
         }
         NewGradPreInterviewReport latest = ctx.reportsOf(applicantNo).latest;
         boolean running = latest != null && latest.isInFlight();
@@ -626,7 +634,7 @@ public class NewGradApplicantService {
             throw NewGradViews.invalid("면접 종류를 확인해 주세요.");
         }
         if (target.locked) {
-            throw ApiException.conflict("QUESTION_LOCKED", "면접일부터는 질문을 다시 만들 수 없습니다.");
+            throw ApiException.conflict("QUESTION_LOCKED", "면접일이 지나 질문을 다시 만들 수 없습니다.");
         }
         if (!target.generatable()) {
             throw ApiException.conflict("QUESTION_NO_AGENT", "이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.");

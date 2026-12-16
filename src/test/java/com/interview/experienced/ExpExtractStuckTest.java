@@ -23,10 +23,14 @@ import com.interview.support.ApiTestSupport;
  */
 class ExpExtractStuckTest extends ApiTestSupport {
 
+    private static final String LONG_TEXT = "견본 이력서의 글입니다. 글자 수가 기준보다 많아야 정상으로 봅니다. 회로 설계와 공정 개선을 맡아 검증 시간을 줄였습니다. 협업과 문서화를 맡았습니다.";
+
     @Autowired
     private ExpAttachments attachments;
     @Autowired
     private ExpAttachmentRepository repository;
+    @Autowired
+    private AttachmentStore store;
     @Autowired
     private ExperiencedProperties props;
     @Autowired
@@ -69,7 +73,8 @@ class ExpExtractStuckTest extends ApiTestSupport {
         // 다른 서버가 방금 시작해 추출하고 있는 것
         String fresh = busy(1, "RUNNING", Times.now());
         // 추출하던 서버가 멈춰 오래 남은 것
-        String stuck = busy(2, "RUNNING", Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L));
+        String stuck = busy(2, "RUNNING", Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L),
+                Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L));
         // 원본을 받기 전에 서버가 멈춘 것은 다시 가져가 받는다(견본에 없는 파일이라 받지 못하고 받기 실패가 된다: 멈춰서가 아니라 받아 본 결과다)
         String waiting = busy(3, "WAITING", Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L));
         // 추출을 시작한 지 오래됐으면 그 뒤에 줄을 고쳤어도 멈춘 것이다. 방금 시작했으면 줄이 오래됐어도 멈춘 것이 아니다
@@ -144,12 +149,58 @@ class ExpExtractStuckTest extends ApiTestSupport {
         LocalDateTime later = now.plusMinutes(props.getExtractStuckMinutes() + 1L);
         assertThat(claim(id, round, later, later.minusMinutes(props.getExtractStuckMinutes()))).as("멈춘 뒤").isEqualTo(1);
         assertThat(repository.findById(id).get().getStatus()).isEqualTo("WAITING");
-        // 추출 중인 줄은 가져갈 것이 없다
-        assertThat(claim(busy(8, "RUNNING", now), round, now, staleBefore)).isZero();
+        // 추출은 순서를 기다리는(시작한 때가 빈) 것만 한 번 가져간다. 시작한 것은 오래됐어도 가져가지 않는다(실패로 돌린다)
+        String waiting = busy(8, "RUNNING", now);
+        assertThat(claim(waiting, round, now, staleBefore)).isEqualTo(1);
+        assertThat(claim(waiting, round, now, staleBefore)).isZero();
+        assertThat(claim(busy(11, "RUNNING", now, now.minusDays(1)), round, now, staleBefore)).isZero();
+    }
+
+    /** 추출 순서를 오래 기다린 것은 멈춘 것이 아니다: 실패로 돌리지 않고 다시 맡긴다(2026-12-16). */
+    @Test
+    void extractionWaitingForItsTurnIsNotFailed() throws java.io.IOException {
+        String id = busy(12, "RUNNING", Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L));
+        ExpAttachment a = repository.findById(id).get();
+        a.setStoragePath(store.put(id, "stuck.pdf", LONG_TEXT.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        repository.save(a);
+        assertThat(attachments.failInterrupted()).as("실패로 돌린 것이 없다").isZero();
+        ExpAttachment done = repository.findById(id).get();
+        assertThat(done.getStatus()).isEqualTo("OK");
+        assertThat(done.getText()).isEqualTo(LONG_TEXT);
+        assertThat(done.usedRound()).isEqualTo(1);
+        assertThat(done.getLastAttemptedAt()).as("실제로 시작한 때").isNotNull();
+    }
+
+    /** 다시 추출하다가 서버가 멈추거나 파일을 받지 못해도 앞에 뽑은 글은 남는다(2026-12-16). */
+    @Test
+    void earlierTextIsKeptWhenReextractionFails() {
+        LocalDateTime old = Times.now().minusMinutes(props.getExtractStuckMinutes() + 5L);
+        String interrupted = busy(13, "RUNNING", old, old);
+        // 저장소에 원본이 없고 견본에도 없는 파일이라 다시 받지 못한다
+        String missing = busy(14, "RUNNING", old);
+        for (String id : new String[] { interrupted, missing }) {
+            ExpAttachment a = repository.findById(id).get();
+            a.setText(LONG_TEXT);
+            // 하나는 글의 회차 칸을 두기 전에 뽑은 것(칸이 비었다)이다
+            a.setTextRound(id.equals(missing) ? null : Integer.valueOf(1));
+            a.setRound(Integer.valueOf(2));
+            repository.save(a);
+        }
+        attachments.failInterrupted();
+        for (String id : new String[] { interrupted, missing }) {
+            ExpAttachment a = repository.findById(id).get();
+            assertThat(a.getStatus()).isEqualTo("OK");
+            assertThat(a.getText()).isEqualTo(LONG_TEXT);
+            assertThat(a.usedRound()).as("글은 바뀌지 않았다").isEqualTo(1);
+            assertThat(a.getStoragePath()).isNotNull();
+            assertThat(a.getFailureReason()).contains("앞에 추출한 글을 그대로 둡니다");
+        }
+        assertThat(repository.findById(interrupted).get().getFailureReason()).contains("중단");
+        assertThat(repository.findById(missing).get().getFailureReason()).contains("원본 파일을 받지 못했습니다");
     }
 
     private int claim(final String id, final Integer round, final LocalDateTime now, final LocalDateTime staleBefore) {
         return new org.springframework.transaction.support.TransactionTemplate(transactionManager)
-                .execute(status -> Integer.valueOf(repository.claimDownload(id, round, now, staleBefore))).intValue();
+                .execute(status -> Integer.valueOf(repository.claim(id, round, now, staleBefore))).intValue();
     }
 }

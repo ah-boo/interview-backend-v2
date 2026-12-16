@@ -33,6 +33,8 @@ class ExperiencedApiTest extends ApiTestSupport {
     @Autowired
     private ExpStore store;
     @Autowired
+    private ExpAutoSync autoSync;
+    @Autowired
     private ExpAttachmentRepository attachmentRepository;
     @Autowired
     private ExpApplicantRepository applicantRepository;
@@ -64,6 +66,30 @@ class ExperiencedApiTest extends ApiTestSupport {
             hideProps.setHideDays(hide);
         }
         assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("hiddenCount").asInt()).isZero();
+    }
+
+    /** 정해진 때의 가져오기(매일 19:30)는 관리자가 단추를 누른 것과 같다. 누른 사람은 시스템으로 남는다(2026-12-17). */
+    @Test
+    void scheduledSyncDoesTheSameAsTheButton() throws Exception {
+        String admin = login("E1001");
+        // 서버가 뜬 직후 놓친 차례를 채울 때 보는 "가장 최근의 정해진 때": 19:30 전이면 어제, 지났으면 오늘
+        assertThat(ExpAutoSync.lastDue("0 30 19 * * *", java.time.LocalDateTime.of(2026, 12, 17, 8, 0)))
+                .isEqualTo(java.time.LocalDateTime.of(2026, 12, 16, 19, 30));
+        assertThat(ExpAutoSync.lastDue("0 30 19 * * *", java.time.LocalDateTime.of(2026, 12, 17, 19, 30)))
+                .isEqualTo(java.time.LocalDateTime.of(2026, 12, 17, 19, 30));
+        assertThat(ExpAutoSync.lastDue("-", Times.now())).isNull();
+        assertThat(autoSync.runOnce()).isTrue();
+        // 방금 가져왔으므로 놓친 것이 없다. 다음 정해진 때가 지나면(내일 이 시각 + 하루) 놓친 것으로 본다
+        assertThat(autoSync.missed(Times.now())).isFalse();
+        assertThat(autoSync.missed(Times.now().plusDays(2))).isTrue();
+        JsonNode view = apiGet(admin, BASE + "/applicant-sync").expect(200).json;
+        assertThat(view.get("lastSync").get("by").asText()).isEqualTo("시스템");
+        assertThat(view.get("lastSync").get("applicants").asInt()).isEqualTo(24);
+        assertThat(view.get("applicantCount").asInt()).isEqualTo(24);
+        assertThat(view.get("running").asBoolean()).isFalse();
+        // 단추로 다시 가져와도 새 지원자는 없다(이미 받았다)
+        JsonNode again = api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200).json;
+        assertThat(again.get("lastSync").get("existing").asInt()).isEqualTo(24);
     }
 
     @Test
@@ -113,8 +139,34 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(list.get("interviewKinds").size()).isGreaterThan(0);
         JsonNode firstKind = list.get("interviewKinds").get(0);
         assertThat(firstKind.get("total").asInt()).isEqualTo(firstKind.get("ok").asInt() + firstKind.get("check").asInt() + firstKind.get("running").asInt());
+        // 지원자 탭의 요약(2026-12-16): 사전 리포트 생성 상태(전체 지원자), 면접 종류마다 일정이 있는 지원자 수
+        JsonNode briefSummary = list.get("briefSummary");
+        assertThat(briefSummary.get("total").asInt()).isEqualTo(list.get("questionSummary").get("total").asInt());
+        assertThat(briefSummary.get("ready").asInt() + briefSummary.get("running").asInt() + briefSummary.get("failed").asInt()
+                + briefSummary.get("none").asInt()).isEqualTo(briefSummary.get("total").asInt());
+        assertThat(firstKind.get("scheduled").asInt()).isBetween(1, firstKind.get("total").asInt());
         JsonNode kindCheck = apiGet(admin, BASE + "/applicants?questionState=CHECK&interviewType=" + firstKind.get("interviewType").asText() + "&size=50").expect(200).json;
         assertThat(kindCheck.get("total").asInt()).isEqualTo(firstKind.get("check").asInt());
+        // 고르기(2026-12-16. 신입과 같다): 정상만, 사전 리포트 생성 · 미생성, 지원부서
+        JsonNode kindOk = apiGet(admin, BASE + "/applicants?questionState=OK&interviewType=" + firstKind.get("interviewType").asText() + "&size=1").expect(200).json;
+        assertThat(kindOk.get("total").asInt()).as("화면의 비율 줄 \"정상\"과 같은 수").isEqualTo(firstKind.get("byStatus").get("OK").asInt());
+        assertThat(apiGet(admin, BASE + "/applicants?briefState=READY&size=1").expect(200).json.get("total").asInt()).isEqualTo(briefSummary.get("ready").asInt());
+        assertThat(apiGet(admin, BASE + "/applicants?briefState=NOT_READY&size=1").expect(200).json.get("total").asInt())
+                .isEqualTo(briefSummary.get("total").asInt() - briefSummary.get("ready").asInt());
+        assertThat(list.get("applyDepts").size()).isGreaterThan(0);
+        // NEW 표시(2026-12-16): 처음 받은 날과 그다음 날까지. 방금 가져온 지원자는 모두 NEW 다
+        for (JsonNode item : list.get("items")) {
+            assertThat(item.get("isNew").asBoolean()).as(item.get("applicantId").asText()).isTrue();
+        }
+        int byDept = 0;
+        for (JsonNode d : list.get("applyDepts")) {
+            JsonNode part = apiGet(admin, BASE + "/applicants?size=50&applyDeptName=" + d.asText()).expect(200).json;
+            for (JsonNode item : part.get("items")) {
+                assertThat(item.get("applyDeptName").asText()).isEqualTo(d.asText());
+            }
+            byDept += part.get("total").asInt();
+        }
+        assertThat(byDept).isLessThanOrEqualTo(list.get("questionSummary").get("total").asInt());
         // 유형이 없는 지원자만(applicantType=NONE)
         JsonNode none = apiGet(admin, BASE + "/applicants?applicantType=NONE&size=50").expect(200).json;
         assertThat(none.get("total").asInt()).isEqualTo(second.get("untypedCount").asInt());
@@ -316,7 +368,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + NO_SCHEDULE + "/questions/regenerate", "{\"interviewType\":\"JOB\"}")
                 .expect(409).json.get("code").asText()).isEqualTo("QUESTION_NO_SCHEDULE");
 
-        // 오늘 면접인 지원자: 질문이 없으면 잠기지 않아 가져올 때 만든다. 질문이 생긴 뒤에는 잠겨 다시 만들 수 없다
+        // 오늘 면접인 지원자: 가져올 때 만든다. 질문이 생긴 뒤에도 당일에는 잠기지 않는다(2026-12-16. 면접일 다음 날부터 잠근다. 면접을 시작하면 잠근다)
         await("오늘 면접인 지원자의 직무 질문", new Callable<Boolean>() {
             @Override
             public Boolean call() throws Exception {
@@ -325,11 +377,9 @@ class ExperiencedApiTest extends ApiTestSupport {
         });
         JsonNode today = set(apiGet(admin, BASE + "/applicants/" + TODAY).expect(200).json, "JOB");
         assertThat(today.get("status").asText()).isEqualTo("OK");
-        assertThat(today.get("locked").asBoolean()).isTrue();
+        assertThat(today.get("locked").asBoolean()).isFalse();
         assertThat(today.get("check").asBoolean()).isFalse();
         assertThat(today.get("interviewDate").asText()).isEqualTo(Times.today().toString());
-        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + TODAY + "/questions/regenerate", "{\"interviewType\":\"JOB\"}")
-                .expect(409).json.get("code").asText()).isEqualTo("QUESTION_LOCKED");
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + PAST + "/questions/regenerate", "{\"interviewType\":\"JOB\"}")
                 .expect(409).json.get("code").asText()).isEqualTo("QUESTION_LOCKED");
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + NEXT + "/questions/regenerate", "{\"interviewType\":\"NOPE\"}")
@@ -354,10 +404,8 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(redone.get("briefInfo").get("locked").asBoolean()).isFalse();
         assertThat(set(redone, "JOB").get("briefChanged").asBoolean()).isFalse();
         JsonNode todayInfo = apiGet(admin, BASE + "/applicants/" + TODAY).expect(200).json.get("briefInfo");
-        assertThat(todayInfo.get("locked").asBoolean()).isTrue();
-        assertThat(todayInfo.get("lockedDate").asText()).isEqualTo(Times.today().toString());
-        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + TODAY + "/pre-interview-report/regenerate", null)
-                .expect(409).json.get("code").asText()).isEqualTo("BRIEF_LOCKED");
+        assertThat(todayInfo.get("locked").asBoolean()).as("면접일 당일은 잠기지 않는다").isFalse();
+        assertThat(apiGet(admin, BASE + "/applicants/" + PAST).expect(200).json.get("briefInfo").get("locked").asBoolean()).isTrue();
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + PAST + "/pre-interview-report/regenerate", null)
                 .expect(409).json.get("code").asText()).isEqualTo("BRIEF_LOCKED");
         String questionBefore = set(redone, "JOB").get("questions").get(0).get("id").asText();

@@ -247,9 +247,9 @@ w('')
 w('> 기준: 2026-12-17 `명명규칙-테이블재설계` 브랜치(명명 규칙 [db-naming-rule.md](db-naming-rule.md) 적용, 유니크 없음). **Oracle 19c 에 만들어지는 모양 그대로** 적었다: 타입은 Oracle 타입, 제약 · 인덱스 이름은 Oracle 에 걸리는 이름이다.')
 w('>')
 w('> 만든 법: 아래 파일에서 뽑아 만들었다(손으로 쓰지 않는다). 스키마가 바뀌면 `./gradlew generateOracleSchema generateDesignConstraints` 뒤에 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 다시 뽑는다.')
-w('> - 표 · 칸 · 타입 · NOT NULL · 기본 키 · 유니크 · 인덱스: `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema` 로 나온 것)')
-w('> - CHECK · 외래 키 · 함수 인덱스 · 시퀀스 설정 · 칸 설명: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)')
-w('> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 설계 SQL(`docs/db-v2/20261204/*.sql`)에서 읽는다(같은 주석을 `design-constraints.sql` 이 Oracle 에 건다). 주석이 없는 칸은 엔티티의 설명을 옮겼다.')
+w('> - 표 · 칸 · 타입 · NOT NULL · 기본 키 · 인덱스: `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema` 로 나온 것)')
+w('> - CHECK · 외래 키 · 기본값 · 엔티티로 적지 못한 인덱스 · 시퀀스 설정 · 칸 설명: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)')
+w('> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 설계 SQL(`docs/db-v2/20261204/*.sql`)에서 읽는다(같은 주석을 `design-constraints.sql` 이 Oracle 에 건다). 주석은 `논리명. 설명` 꼴로 쓴다: 첫 마침표 앞이 논리명(짧은 명사)이고 뒤가 설명이다(2026-12-17 에 시스템과 비교해 고쳤다).')
 w('>')
 w('> 개발 DB 처럼 표 이름에 접두사(`DEV_` 등)를 붙인 곳은 표 · 제약 · 인덱스 이름 앞에 그 접두사가 붙는다. 표와 칸이 왜 그런 모양인지(결정 · 이력)는 [database.md](database.md), 업무 흐름으로 본 그림은 [erd.md](erd.md).')
 w('')
@@ -351,6 +351,8 @@ for i, (title, key, _) in enumerate(AREAS, 1):
                 logical, rest = logical.strip(), ('→' + more + ('. ' + rest if rest else '')).strip()
             if not logical:
                 logical = LOGICAL.get(c['name'], '')
+            if not logical or len(logical) > 20 or '(' in logical:
+                raise SystemExit('논리명이 비었거나 길다(설계 SQL 의 COMMENT 를 "논리명. 설명" 꼴로): %s.%s [%s]' % (t, c['name'], logical))
             w('| %d | `%s` | %s | %s | %s | %s | %s |' % (n, c['name'], cell(logical), c['type'], 'N' if c['notnull'] else 'Y',
                                                      ', '.join(keys_of(t, c['name'])), cell(rest)))
         w('')

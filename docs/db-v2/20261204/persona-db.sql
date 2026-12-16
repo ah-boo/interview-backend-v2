@@ -31,9 +31,9 @@ COMMENT ON COLUMN ITV_PERSONA_MST.USE_YN IS '사용 여부. N 이면 칩에 보�
 COMMENT ON COLUMN ITV_PERSONA_MST.PERSONA_NM IS '페르소나 이름. 지우지 않은 페르소나끼리 겹치지 않는다. 화면은 20자까지 받는다';
 COMMENT ON COLUMN ITV_PERSONA_MST.DSCR IS '설명. 면접위원이 페르소나를 고를 때 보는 문장. 화면은 120자까지 받는다';
 COMMENT ON COLUMN ITV_PERSONA_MST.INTV_STYLE IS '면접 스타일. AI에게 그대로 주는 지시문("~를 묻고, ~하면 ~를 다시 묻는다")';
-COMMENT ON COLUMN ITV_PERSONA_MST.QST_LEN IS '질문 길이 SHORT(짧게) · MEDIUM(보통) · LONG(자세히)';
+COMMENT ON COLUMN ITV_PERSONA_MST.QST_LEN IS '질문 길이. SHORT(짧게) · MEDIUM(보통) · LONG(자세히)';
 COMMENT ON COLUMN ITV_PERSONA_MST.FLW_GUIDE IS '꼬리 질문 가이드. 경우별(답변이 모호하면 · 성과가 과해 보이면 · 답변이 충분하면) 여러 줄';
-COMMENT ON COLUMN ITV_PERSONA_MST.GUARD_RULE IS '이 페르소나만의 지침(예: 모든 지원자에게 같은 표현으로 묻는다)';
+COMMENT ON COLUMN ITV_PERSONA_MST.GUARD_RULE IS '지침. 이 페르소나만의 지침(예: 모든 지원자에게 같은 표현으로 묻는다)';
 COMMENT ON COLUMN ITV_PERSONA_MST.BADGE_TONE IS '이름 배지의 색. NAVY · GREEN · GRAY · TEAL · SKY · VIOLET · PLUM · OLIVE · BROWN · SLATE(서버 enum BadgeColor). 관리자가 페르소나를 더하거나 고칠 때 고른다. 처음 값은 다음 차례 색(persona-db.md 2절 7번)';
 COMMENT ON COLUMN ITV_PERSONA_MST.REG_ID IS '등록아이디. 만든 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM';
 COMMENT ON COLUMN ITV_PERSONA_MST.REG_DT IS '등록일. 만든 때';

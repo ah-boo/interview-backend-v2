@@ -18,14 +18,14 @@ CREATE TABLE ITV_NEW_INTVR_GRP (
   CONSTRAINT CK_ITV_NEW_INTVR_GRP_02 CHECK (INTV_TYPE_CD IN ('PERSONALITY', 'JOB'))
 );
 COMMENT ON TABLE ITV_NEW_INTVR_GRP IS '평가위원조';
-COMMENT ON COLUMN ITV_NEW_INTVR_GRP.RECRT_ID IS '채용 시즌 → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_TYPE_CD IS '면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_INTVR_GRP.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
+COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.GRP_CD IS '평가위원조 코드. 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(인성 A1과 직무 A1은 다른 조)';
-COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_DT IS '면접일(그날 00:00). 지원자 일정 파일의 면접일자에서 정한다. 면접위원 파일만 들어와 아직 모르면 NULL';
+COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_DT IS '면접일. 그날 00:00. 지원자 일정 파일의 면접일자에서 정한다. 면접위원 파일만 들어와 아직 모르면 NULL';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.REG_ID IS '등록아이디. 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.UPD_ID IS '수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM';
-COMMENT ON COLUMN ITV_NEW_INTVR_GRP.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
+COMMENT ON COLUMN ITV_NEW_INTVR_GRP.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다. 조의 지원자 · 면접위원 줄이 바뀔 때에도 고친다(화면이 그사이 다른 사람이 고쳤는지 볼 때 쓴다)';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 ALTER TABLE ITV_NEW_INTVR_GRP ADD CONSTRAINT FK_ITV_NEW_INTVR_GRP_01 FOREIGN KEY (RECRT_ID) REFERENCES ITV_NEW_RECRT_MST(RECRT_ID);
 
@@ -49,12 +49,12 @@ CREATE TABLE ITV_NEW_APLCNT_SCHD (
   CONSTRAINT CK_ITV_NEW_APLCNT_SCHD_03 CHECK (TIME_SLOT IS NULL OR TIME_SLOT IN ('오전', '오후'))
 );
 COMMENT ON TABLE ITV_NEW_APLCNT_SCHD IS '지원자 일정';
-COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.RECRT_ID IS '채용 시즌 → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_TYPE_CD IS '면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.APLCNT_NO IS '접수번호. 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(지원자는 면접 종류마다 한 조)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.GRP_CD IS '평가위원조 코드';
-COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_SEQ IS '조 안의 순번(1부터). 파일의 "평가조"로 본다 (확인 필요)';
-COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.TIME_SLOT IS '시각. 파일의 글자 "오전" · "오후"를 그대로 저장한다(2026-12-04 사용자 결정). 다른 글자면 파일을 거절한다(400 TIME_SLOT_INVALID (임시)). 빈 칸은 NULL. 화면에는 내지 않고 엑셀로 돌려줄 때 그대로 쓴다';
+COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_SEQ IS '조 안의 순번. 1부터. 파일의 "평가조" 열로 읽는다(열의 뜻은 확인 필요). 화면에서 조를 고치면 서버가 1부터 다시 매긴다';
+COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.TIME_SLOT IS '시간. 파일의 "시간" 열 글자 "오전" · "오후" 그대로. 다른 글자면 파일을 받지 않는다(400 TIME_SLOT_INVALID). 빈 칸은 NULL. 화면에는 내지 않고 엑셀로 돌려줄 때 쓴다';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.FILE_APLCNT_NM IS '파일에 적힌 이름. 신입 지원자 표에 그 접수번호가 없을 때만 화면 · 내려받는 엑셀에 쓴다. 조 고치기로 넣은 지원자는 NULL';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.REG_ID IS '등록아이디. 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.REG_DT IS '등록일. 넣은 때';
@@ -80,11 +80,11 @@ CREATE TABLE ITV_NEW_INTVR_SCHD (
   CONSTRAINT CK_ITV_NEW_INTVR_SCHD_02 CHECK (INTV_TYPE_CD IN ('PERSONALITY', 'JOB'))
 );
 COMMENT ON TABLE ITV_NEW_INTVR_SCHD IS '면접위원 일정';
-COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.RECRT_ID IS '채용 시즌 → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.INTV_TYPE_CD IS '면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
+COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.GRP_CD IS '평가위원조 코드';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.EMP_NO IS '사번 → 사내 유저 표(외래 키 없음)';
-COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.KNOX_ID IS '녹스아이디';
+COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.KNOX_ID IS '녹스아이디. 면접위원 파일의 "녹스아이디" 열. 화면에서 더한 사람은 사내 사람 정보의 값. 없으면 NULL';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.REG_ID IS '등록아이디. 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.UPD_ID IS '수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM';

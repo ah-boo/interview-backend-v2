@@ -207,6 +207,8 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(summary.get("locked").asInt()).isEqualTo(0);
         assertThat(summary.get("byStatus").get("NONE").asInt()).isEqualTo(6);
         assertThat(apiGet(admin, BASE + "/applicants?q=QG-&questionState=CHECK").expect(200).json.get("total").asInt()).isEqualTo(3);
+        // 정상만(2026-12-16. 질문 탭의 "질문 상태" 고르기): 확인 필요와 겹치지 않는다
+        assertThat(apiGet(admin, BASE + "/applicants?q=QG-&questionState=OK").expect(200).json.get("total").asInt()).isEqualTo(0);
 
         // 오늘 면접인 지원자의 질문을 바로 만든다. 질문이 생긴 뒤에도 당일에는 잠기지 않는다(2026-12-16. 급하게 다시 만들 수 있다)
         api(HttpMethod.POST, admin, BASE + "/applicants/QG-0002/questions/regenerate", "{}").expect(200);

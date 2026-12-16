@@ -43,7 +43,7 @@ public class NewGradApplicantList {
     private final NewGradBriefFill briefFill;
 
     /**
-     * 지원자 목록. q(이름 · 접수번호), applicantType(유형 코드), applyDivision(지원부문. 같은 값만), questionState=CHECK(확인이 필요한 지원자만)로 거른다.
+     * 지원자 목록. q(이름 · 접수번호), applicantType(유형 코드), applyDivision(지원부문. 같은 값만), questionState=CHECK(확인이 필요한 지원자만) · OK(정상인 지원자만. 2026-12-16)로 거른다.
      * 요약과 지원부문 목록은 거르기 전 시즌 전체의 것이다.
      * interviewType(2026-12-14. 질문 탭의 면접 종류 탭)을 주면 CHECK 거르기가 그 면접 종류의 것이다. interviewKinds 는 면접 종류마다의 요약이다(탭 · 요약 카드).
      */
@@ -94,6 +94,7 @@ public class NewGradApplicantList {
             List<NewGradQuestions.QSet> sets = ctx.setsOf(r);
             boolean anyLocked = false;
             boolean kindCheck = false;
+            boolean kindOk = false;
             for (NewGradQuestions.QSet set : sets) {
                 byStatus.put(set.status, Integer.valueOf(byStatus.get(set.status).intValue() + 1));
                 anyLocked = anyLocked || set.locked;
@@ -108,6 +109,7 @@ public class NewGradApplicantList {
                 }
                 ks.add(set, states.scheduledDate(s(r, "applicant_no"), t) != null);
                 kindCheck = kindCheck || (t.equals(kind) && !set.inFlight() && set.needsCheck());
+                kindOk = kindOk || (t.equals(kind) && "OK".equals(set.status));
             }
             if (anyLocked) {
                 locked++;
@@ -150,6 +152,10 @@ public class NewGradApplicantList {
                 continue;
             }
             if ("CHECK".equals(questionState) && !(kind.isEmpty() ? "CHECK".equals(state) : kindCheck)) {
+                continue;
+            }
+            // OK(2026-12-16. 질문 탭의 "질문 상태" 고르기): 정상인 지원자만. 면접 종류를 주면 그 면접 종류의 질문이 정상인 지원자만
+            if ("OK".equals(questionState) && !(kind.isEmpty() ? "OK".equals(state) : kindOk)) {
                 continue;
             }
             picked.add(s(r, "applicant_no"));

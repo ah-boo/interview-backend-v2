@@ -67,7 +67,7 @@ public class ExpKindReport extends AuditedRow {
     @Column(name = "generation_status", nullable = false, length = 20)
     private String generationStatus = ExpPreInterviewReport.RUNNING;
 
-    @Column(name = "attempt_count", nullable = false, columnDefinition = "number(2)")
+    @Column(name = "attempt_count", nullable = false, columnDefinition = "number(3)")
     private Integer attemptCount = Integer.valueOf(1);
 
     @Column(name = "last_attempted_at", nullable = false)

@@ -22,7 +22,8 @@ CREATE TABLE persona (
   CONSTRAINT persona_check_1 CHECK (is_deleted IN ('Y', 'N')),
   CONSTRAINT persona_check_2 CHECK (REGEXP_LIKE(persona_id, '^PSN[0-9]{16}$')),
   CONSTRAINT persona_check_3 CHECK (question_length IN ('SHORT', 'MEDIUM', 'LONG')),
-  CONSTRAINT persona_check_4 CHECK (is_enabled IN ('Y', 'N'))
+  CONSTRAINT persona_check_4 CHECK (is_enabled IN ('Y', 'N')),
+  CONSTRAINT persona_check_5 CHECK (badge_tone IN ('NAVY', 'GREEN', 'GRAY', 'TEAL', 'SKY', 'VIOLET', 'PLUM', 'OLIVE', 'BROWN', 'SLATE'))
 );
 COMMENT ON TABLE persona IS '페르소나';
 COMMENT ON COLUMN persona.persona_id IS '페르소나 ID. PSN + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 PSN2026120400000001. 공용 시퀀스 common_sequence 를 쓴다(sequences.md)';
@@ -40,7 +41,6 @@ COMMENT ON COLUMN persona.updated_by IS '수정아이디. 마지막으로 고친
 COMMENT ON COLUMN persona.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 COMMENT ON COLUMN persona.is_deleted IS '삭제 유무. N = 쓰는 페르소나, Y = 지운 페르소나. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 -- ID: 'PSN' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0')
-CREATE UNIQUE INDEX persona_persona_name_unique ON persona (CASE WHEN is_deleted = 'N' THEN persona_name END);
 
 -- 처음 값(목업의 견본 다섯)
 INSERT INTO persona (persona_id, persona_name, description, interview_style, question_length, follow_up_guide, guard_rule, badge_tone, is_enabled, is_deleted, created_by, created_at, updated_by, updated_at) VALUES ('PSN' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0'), '전통형', '이력서 순서대로 학력, 경력, 자격을 차례로 확인합니다.', '질문 유형이 정한 질문을 표준 문장 그대로 묻고, 답변에서 기간 · 수치 · 역할 중 빠진 사실만 짧게 다시 묻는다.', 'MEDIUM', '답변이 모호하면 기간, 수치, 역할 중 빠진 것을 하나만 묻는다.' || CHR(10) || '성과가 과해 보이면 이력서 내용과 다르면 그 차이만 짧게 확인한다.' || CHR(10) || '답변이 충분하면 다음 이력 항목으로 넘어간다.', '모든 지원자에게 같은 표현으로 묻는다.', 'NAVY', 'Y', 'N', 'SYSTEM', SYSTIMESTAMP, 'SYSTEM', SYSTIMESTAMP);

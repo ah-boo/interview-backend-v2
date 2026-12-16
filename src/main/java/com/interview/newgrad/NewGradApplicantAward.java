@@ -42,8 +42,4 @@ public class NewGradApplicantAward extends NewGradApplicantSeqRow {
     @Lob
     @Column(name = "award_detail")
     private String awardDetail;
-
-    /** SEASONID(뜻 확인 필요) */
-    @Column(name = "season_id", length = 50)
-    private String seasonId;
 }

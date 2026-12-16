@@ -72,7 +72,7 @@ erDiagram
         VARCHAR2 name
         VARCHAR2 apply_department_code
         VARCHAR2 apply_department_name
-        VARCHAR2 recruiter_code "사번"
+        VARCHAR2 recruiter_employee_number "사번"
         VARCHAR2 applicant_type "코드 APPLICANT_TYPE 서버 판정"
     }
     experienced_applicant_attachment {
@@ -230,7 +230,7 @@ erDiagram
 | `sourcing_channel` | VARCHAR2(50 CHAR) | Y |  | 발굴경로(헤드헌터 · 추천 · 직접지원 등) | 발굴경로 |
 | `apply_department_code` | VARCHAR2(20 CHAR) | Y |  | 지원부서코드. DB 뷰라 코드도 받는다(2026-12-05 사용자) | 지원부서 |
 | `apply_department_name` | VARCHAR2(100 CHAR) | Y |  | 지원부서명. 화면에 보이는 값 | 지원부서 |
-| `recruiter_code` | VARCHAR2(30 CHAR) | Y |  | 채용담당자 사번. 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 `-`. 2026-12-05 사용자) | 채용담당자 |
+| `recruiter_employee_number` | VARCHAR2(30 CHAR) | Y |  | 채용담당자 사번. 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 `-`. 2026-12-05 사용자) | 채용담당자 |
 | `data_base_at` | TIMESTAMP | Y |  | 데이터기준일 | 데이터기준일 |
 | `applicant_type` | VARCHAR2(30 CHAR) | Y |  | 유형 코드. 코드 그룹 `APPLICANT_TYPE` 의 경력 넷(`PHD` · `CAREER` · `CAREER_PHD` · `CAREER_MASTER`). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL | - |
 | `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |

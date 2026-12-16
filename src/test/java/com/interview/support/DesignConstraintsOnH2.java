@@ -24,7 +24,7 @@ import com.interview.tools.TablePrefixer;
  * 운영 Oracle 에는 이 제약이 걸리므로, 서버가 설계를 어기는 줄을 쓰면 테스트에서 먼저 드러나게 한다
  * (엔티티에는 CHECK · 외래 키가 없어 H2 만으로는 보이지 않는다).
  *
- * 서버가 뜰 때 가장 먼저 건다(견본 · 처음 값을 넣기 전). H2 가 받지 못하는 문장(함수 유니크 인덱스)은 건너뛰고 skipped 에 남긴다.
+ * 서버가 뜰 때 가장 먼저 건다(견본 · 처음 값을 넣기 전). H2 가 받지 못하는 문장은 건너뛰고 skipped 에 남긴다(지금은 없어야 한다).
  * 테스트 프로파일에서만 뜬다(src/test). DesignConstraintsOnH2Test 가 몇 개가 걸렸는지 본다.
  */
 @Component
@@ -51,6 +51,8 @@ public class DesignConstraintsOnH2 implements ApplicationRunner {
             // 표 접두사를 쓰는 테스트(TablePrefixContextTest)에서는 문장의 이름에도 붙인다
             String statement = TablePrefixer.apply(original, prefix);
             String sql = statement.endsWith(";") ? statement.substring(0, statement.length() - 1) : statement;
+            // 기본값: Oracle 의 "MODIFY (칸 DEFAULT 값)" 을 H2 의 문장으로 옮긴다
+            sql = sql.replaceAll("^ALTER TABLE (\\w+) MODIFY \\((\\w+) DEFAULT (.+)\\)$", "ALTER TABLE $1 ALTER COLUMN $2 SET DEFAULT $3");
             try {
                 jdbc.execute(sql);
                 applied.add(statement);

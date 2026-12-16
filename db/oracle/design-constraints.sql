@@ -1,8 +1,8 @@
 -- 새 DB 설계(docs/db-v2/20261204/*.sql)에는 있고 schema.sql 에는 없는 제약 · 인덱스 · 설명.
 -- 이 파일은 자동 생성된다. 직접 고치지 말고 ./gradlew generateDesignConstraints 를 실행한다.
 -- 언제: db/oracle/schema.sql 로 표를 만든 다음에 돌린다(표가 비어 있을 때가 가장 안전하다. 줄이 있으면 어긋난 줄 때문에 실패할 수 있다).
--- 왜: schema.sql 은 JPA 엔티티에서 나와 CHECK · 외래 키 · 함수 유니크 인덱스(지우지 않은 줄끼리만 겹치지 않음 등)가 없다.
---     이것들이 없으면 같은 줄이 동시에 두 번 들어가는 것 같은 일을 서버 검사만으로 막아야 한다.
+-- 왜: schema.sql 은 JPA 엔티티에서 나와 기본값 · CHECK · 외래 키가 없다.
+--     유니크는 쓰지 않는다(2026-12-17 결정). 같은 줄이 겹쳐 들어가지 않게 하는 것은 서버가 한다.
 -- 확인: 실제 Oracle 에서는 돌려 보지 못했다. H2 로 옮길 수 있는 것은 DesignConstraintsOnH2Test 가 테스트 전체에 걸어 본다.
 
 -- 시퀀스 설정(최댓값 · 순환 · 캐시) 4개
@@ -11,7 +11,87 @@ ALTER SEQUENCE experienced_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE question_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE common_sequence MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- CHECK 제약 204개
+-- 칸의 기본값 78개
+ALTER TABLE permission MODIFY (is_enabled DEFAULT 'Y');
+ALTER TABLE permission MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE permission_assignment MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE persona MODIFY (is_enabled DEFAULT 'Y');
+ALTER TABLE persona MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE agent MODIFY (is_enabled DEFAULT 'N');
+ALTER TABLE agent MODIFY (is_ai_enabled DEFAULT 'N');
+ALTER TABLE agent MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE question_generation_setting MODIFY (max_question_count DEFAULT 5);
+ALTER TABLE question_generation_setting MODIFY (expected_follow_up_count DEFAULT 2);
+ALTER TABLE question_generation_setting MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE question_type MODIFY (is_enabled DEFAULT 'Y');
+ALTER TABLE question_type MODIFY (is_fill_only DEFAULT 'N');
+ALTER TABLE question_type MODIFY (unsure_action DEFAULT 'SKIP');
+ALTER TABLE question_type MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE follow_up_setting MODIFY (recommendation_count DEFAULT 2);
+ALTER TABLE follow_up_setting MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE report_setting MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE report_item MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_recruitment MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_applicant MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_applicant_basic MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_applicant_education MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_applicant_course MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_applicant_certificate MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_applicant_award MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_applicant_activity MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_applicant_career MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_applicant_essay MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_interviewer_group MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_applicant_schedule MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_interviewer_schedule MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_pre_interview_report MODIFY (is_current DEFAULT 'N');
+ALTER TABLE new_grad_pre_interview_report MODIFY (needs_regeneration DEFAULT 'N');
+ALTER TABLE new_grad_pre_interview_report MODIFY (attempt_count DEFAULT 1);
+ALTER TABLE new_grad_pre_interview_report MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_interview_kind_report MODIFY (is_current DEFAULT 'N');
+ALTER TABLE new_grad_interview_kind_report MODIFY (needs_regeneration DEFAULT 'N');
+ALTER TABLE new_grad_interview_kind_report MODIFY (attempt_count DEFAULT 1);
+ALTER TABLE new_grad_interview_kind_report MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_question_set MODIFY (is_current DEFAULT 'N');
+ALTER TABLE new_grad_question_set MODIFY (needs_regeneration DEFAULT 'N');
+ALTER TABLE new_grad_question_set MODIFY (attempt_count DEFAULT 1);
+ALTER TABLE new_grad_question_set MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_question MODIFY (is_fallback DEFAULT 'N');
+ALTER TABLE new_grad_question MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE new_grad_question_asked_mark MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_applicant_import MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_applicant MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_applicant_education MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_applicant_work_career MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_applicant_research_career MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_applicant_language_certificate MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_applicant_activity MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_applicant_motivation MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_applicant_attachment MODIFY (extraction_status DEFAULT 'WAITING');
+ALTER TABLE experienced_applicant_attachment MODIFY (extraction_round DEFAULT 1);
+ALTER TABLE experienced_applicant_attachment MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_applicant_import_result MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_interview_schedule MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_interview_schedule_interviewer MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_pre_interview_report MODIFY (attempt_count DEFAULT 1);
+ALTER TABLE experienced_pre_interview_report MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_pre_interview_report_attachment MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_interview_kind_report MODIFY (is_current DEFAULT 'N');
+ALTER TABLE experienced_interview_kind_report MODIFY (attempt_count DEFAULT 1);
+ALTER TABLE experienced_interview_kind_report MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_question_set MODIFY (attempt_count DEFAULT 1);
+ALTER TABLE experienced_question_set MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_question MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_interview_session MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_interview_utterance MODIFY (transcript_source DEFAULT 'LIVE');
+ALTER TABLE experienced_interview_utterance MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_follow_up_recommendation MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_follow_up_adoption MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_question_asked_mark MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_interview_report MODIFY (is_deleted DEFAULT 'N');
+ALTER TABLE experienced_mail_delivery MODIFY (is_deleted DEFAULT 'N');
+
+-- CHECK 제약 205개
 ALTER TABLE permission ADD CONSTRAINT permission_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_2 CHECK (is_enabled IN ('Y', 'N'));
 ALTER TABLE permission ADD CONSTRAINT permission_check_3 CHECK (sort_order >= 1);
@@ -25,6 +105,7 @@ ALTER TABLE persona ADD CONSTRAINT persona_check_1 CHECK (is_deleted IN ('Y', 'N
 ALTER TABLE persona ADD CONSTRAINT persona_check_2 CHECK (REGEXP_LIKE(persona_id, '^PSN[0-9]{16}$'));
 ALTER TABLE persona ADD CONSTRAINT persona_check_3 CHECK (question_length IN ('SHORT', 'MEDIUM', 'LONG'));
 ALTER TABLE persona ADD CONSTRAINT persona_check_4 CHECK (is_enabled IN ('Y', 'N'));
+ALTER TABLE persona ADD CONSTRAINT persona_check_5 CHECK (badge_tone IN ('NAVY', 'GREEN', 'GRAY', 'TEAL', 'SKY', 'VIOLET', 'PLUM', 'OLIVE', 'BROWN', 'SLATE'));
 ALTER TABLE agent ADD CONSTRAINT agent_check_1 CHECK (is_deleted IN ('Y', 'N'));
 ALTER TABLE agent ADD CONSTRAINT agent_check_2 CHECK (REGEXP_LIKE(agent_id, '^AGT[0-9]{16}$'));
 ALTER TABLE agent ADD CONSTRAINT agent_check_3 CHECK (track IN ('NEW_GRAD', 'EXPERIENCED'));
@@ -217,29 +298,6 @@ ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_2 C
 ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_3 CHECK (attempt_count >= 0);
 ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_check_4 CHECK ((delivery_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (delivery_status <> 'RETRY' AND next_attempt_at IS NULL));
 
--- 유니크 인덱스(함수 인덱스 포함) 21개
-CREATE UNIQUE INDEX persona_persona_name_unique ON persona (CASE WHEN is_deleted = 'N' THEN persona_name END);
-CREATE UNIQUE INDEX agent_code_unique ON agent (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_code END);
-CREATE UNIQUE INDEX agent_name_unique ON agent (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_name END);
-CREATE UNIQUE INDEX question_type_name_unique ON question_type (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN question_type_name END);
-CREATE UNIQUE INDEX report_item_name_unique ON report_item (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN item_name END);
-CREATE UNIQUE INDEX new_grad_recruitment_recruitment_name_unique ON new_grad_recruitment (CASE WHEN is_deleted = 'N' THEN recruitment_name END);
-CREATE UNIQUE INDEX new_grad_pre_interview_report_current_unique ON new_grad_pre_interview_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END);
-CREATE UNIQUE INDEX new_grad_interview_kind_report_current_unique ON new_grad_interview_kind_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END);
-CREATE UNIQUE INDEX new_grad_question_set_current_unique ON new_grad_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN default_question_set_id IS NOT NULL THEN persona_id ELSE '-' END END);
-CREATE UNIQUE INDEX new_grad_question_order_unique ON new_grad_question (question_set_id, NVL(parent_question_id, '-'), sequence_number);
-CREATE UNIQUE INDEX exp_applicant_import_running_unique ON experienced_applicant_import (CASE WHEN import_status = 'RUNNING' THEN 'RUNNING' END);
-CREATE UNIQUE INDEX exp_applicant_attachment_sequence_unique ON experienced_applicant_attachment (CASE WHEN is_deleted = 'N' THEN applicant_number END, CASE WHEN is_deleted = 'N' THEN sequence_number END);
-CREATE UNIQUE INDEX exp_interview_schedule_matched_unique ON experienced_interview_schedule (CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN agent_id END);
-CREATE UNIQUE INDEX exp_pre_interview_report_current_unique ON experienced_pre_interview_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END);
-CREATE UNIQUE INDEX exp_interview_kind_report_current_unique ON experienced_interview_kind_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END);
-CREATE UNIQUE INDEX exp_question_set_current_unique ON experienced_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN default_question_set_id IS NOT NULL THEN persona_id ELSE '-' END END);
-CREATE UNIQUE INDEX exp_question_order_unique ON experienced_question (question_set_id, NVL(parent_question_id, '-'), sequence_number);
-CREATE UNIQUE INDEX exp_interview_session_schedule_unique ON experienced_interview_session (CASE WHEN is_deleted = 'N' THEN interview_id END);
-CREATE UNIQUE INDEX exp_follow_up_recommendation_agent_key_unique ON experienced_follow_up_recommendation (CASE WHEN agent_recommendation_key IS NOT NULL THEN interview_session_id END, agent_recommendation_key);
-CREATE UNIQUE INDEX exp_question_asked_mark_question_unique ON experienced_question_asked_mark (CASE WHEN question_id IS NOT NULL THEN employee_number END, question_id);
-CREATE UNIQUE INDEX exp_question_asked_mark_recommendation_unique ON experienced_question_asked_mark (CASE WHEN recommendation_id IS NOT NULL THEN employee_number END, recommendation_id);
-
 -- 인덱스 3개
 CREATE INDEX exp_applicant_attachment_extraction_status_last_attempted_at_index ON experienced_applicant_attachment (extraction_status, last_attempted_at);
 CREATE INDEX exp_follow_up_adoption_employee_number_index ON experienced_follow_up_adoption (employee_number);
@@ -312,7 +370,7 @@ ALTER TABLE experienced_question_asked_mark ADD CONSTRAINT exp_question_asked_ma
 ALTER TABLE experienced_interview_report ADD CONSTRAINT exp_interview_report_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
 ALTER TABLE experienced_mail_delivery ADD CONSTRAINT exp_mail_delivery_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_report(interview_id);
 
--- 표 · 칸 설명 856개
+-- 표 · 칸 설명 854개
 COMMENT ON TABLE permission IS '권한';
 COMMENT ON COLUMN permission.permission_code IS '권한 코드. 기본 키. 프로그램이 이 값으로 권한을 판단한다(ADMIN · INTERVIEWER)';
 COMMENT ON COLUMN permission.is_enabled IS '사용 여부';
@@ -599,7 +657,6 @@ COMMENT ON COLUMN new_grad_applicant_award.award_year_month IS '수상년월 ''Y
 COMMENT ON COLUMN new_grad_applicant_award.award_name IS '수상명';
 COMMENT ON COLUMN new_grad_applicant_award.award_organization IS '수상단체';
 COMMENT ON COLUMN new_grad_applicant_award.award_detail IS '수상상세설명';
-COMMENT ON COLUMN new_grad_applicant_award.season_id IS 'SEASONID(뜻 확인 필요)';
 COMMENT ON COLUMN new_grad_applicant_award.created_by IS '등록아이디. 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM';
 COMMENT ON COLUMN new_grad_applicant_award.created_at IS '등록일. 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다)';
 COMMENT ON COLUMN new_grad_applicant_award.updated_by IS '수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM';
@@ -643,7 +700,6 @@ COMMENT ON COLUMN new_grad_applicant_career.is_deleted IS '삭제 유무. N = �
 COMMENT ON TABLE new_grad_applicant_essay IS '에세이';
 COMMENT ON COLUMN new_grad_applicant_essay.recruitment_id IS '채용 시즌 → new_grad_recruitment.recruitment_id(3.1)';
 COMMENT ON COLUMN new_grad_applicant_essay.applicant_number IS '접수번호';
-COMMENT ON COLUMN new_grad_applicant_essay.rw IS 'RW(뜻 확인 필요)';
 COMMENT ON COLUMN new_grad_applicant_essay.essay_topic_1 IS '에세이주제1';
 COMMENT ON COLUMN new_grad_applicant_essay.essay_1 IS '에세이1';
 COMMENT ON COLUMN new_grad_applicant_essay.essay_topic_2 IS '에세이주제2';
@@ -817,7 +873,7 @@ COMMENT ON COLUMN experienced_applicant.name IS '이름';
 COMMENT ON COLUMN experienced_applicant.sourcing_channel IS '발굴경로(헤드헌터 · 추천 · 직접지원 등)';
 COMMENT ON COLUMN experienced_applicant.apply_department_code IS '지원부서코드. DB 뷰라 코드도 받는다(2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_applicant.apply_department_name IS '지원부서명. 화면에 보이는 값';
-COMMENT ON COLUMN experienced_applicant.recruiter_code IS '채용담당자 사번. 이름은 저장하지 않고 화면에서 사내 사람 정보로 찾는다(없으면 -. 2026-12-05 사용자)';
+COMMENT ON COLUMN experienced_applicant.recruiter_employee_number IS '채용담당자 사번. 이름은 저장하지 않고 화면에서 사내 사람 정보로 찾는다(없으면 -. 2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_applicant.data_base_at IS '데이터기준일';
 COMMENT ON COLUMN experienced_applicant.military_service_status IS '병역구분(채용 시스템 뷰의 military_status). 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다';
 COMMENT ON COLUMN experienced_applicant.military_period IS '병역기간(채용 시스템 뷰의 military_period. 글자 그대로). 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다';

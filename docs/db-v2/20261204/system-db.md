@@ -41,7 +41,7 @@
 | | `NAME` | 이름 |
 | | `MAIL` | 메일 주소(사용자 말 "mail이였을꺼야". 칸 이름 확인 필요 **(임시)**) |
 
-- **우리 표가 가리키는 칸**: 사번 칸(`created_by` · `employee_number` · `recruiter_code` 등)은 `USERS.EMP_NO`, 부서 칸(`department_code`)은 `DEPARTMENT.DEPT_CODE`. 사내 표로는 외래 키를 걸지 않는다.
+- **우리 표가 가리키는 칸**: 사번 칸(`created_by` · `employee_number` · `recruiter_employee_number` 등)은 `USERS.EMP_NO`, 부서 칸(`department_code`)은 `DEPARTMENT.DEPT_CODE`. 사내 표로는 외래 키를 걸지 않는다.
 - **이름 · 부서 보이기**: 읽을 때 `USERS` 에서 찾는다. 없으면(퇴사 등) 이름 자리에 `-`(`new-grad-db.md` 2절 8번). `SYSTEM` 은 "저장한 적 없음" 등 그 자리의 뜻으로 보인다.
 - **메일 주소**: 메일을 보낼 때 `USERS.MAIL` 을 읽어 메일 발송 줄(`experienced_mail_delivery.recipient_email`)에 남긴다.
 - **로그인**: 사내 인증으로 들어온 사번이 `USERS` 에 있고 쓸 수 있는 권한 줄(2절 1번)이 있어야 들어온다. `USERS` 에 없으면 들어오지 못한다.

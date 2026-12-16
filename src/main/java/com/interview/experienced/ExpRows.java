@@ -32,7 +32,7 @@ final class ExpRows {
         a.setSourcingChannel(cut(s(r, "sourcing_channel"), 50));
         a.setApplyDepartmentCode(cut(s(r, "apply_dept_code"), 20));
         a.setApplyDepartmentName(cut(s(r, "apply_dept_name"), 100));
-        a.setRecruiterCode(cut(s(r, "recruiter_code"), 30));
+        a.setRecruiterEmployeeNumber(cut(s(r, "recruiter_code"), 30));
         a.setDataBaseAt(day(s(r, "data_base_date")));
         // 병역은 저장만 한다(2026-12-15). 아래 row(ExpApplicant) 에는 넣지 않아 화면 · AI 로 가지 않는다
         a.setMilitaryServiceStatus(cut(s(r, "military_status"), 20));
@@ -116,7 +116,7 @@ final class ExpRows {
         r.put("sourcing_channel", a.getSourcingChannel());
         r.put("apply_dept_code", a.getApplyDepartmentCode());
         r.put("apply_dept_name", a.getApplyDepartmentName());
-        r.put("recruiter_code", a.getRecruiterCode());
+        r.put("recruiter_code", a.getRecruiterEmployeeNumber());
         r.put("applicant_type", a.getApplicantType());
         r.put("data_base_date", ymd(a.getDataBaseAt()));
         return r;

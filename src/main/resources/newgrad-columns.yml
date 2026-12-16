@@ -140,7 +140,6 @@ files:
     - { key: award_name, names: [수상명] }
     - { key: award_org, names: [수상단체], column: award_organization }
     - { key: award_detail, names: [수상상세설명] }
-    - { key: season_id, names: [SEASONID] }
   applicant_activity:
     - { key: applicant_no, names: [접수번호], required: true, column: applicant_number }
     - { key: seq, names: [입력순서], kind: int, column: sequence_number }
@@ -174,7 +173,6 @@ files:
     - { key: essay3, names: [에세이3], column: essay_3 }
     - { key: essay_topic4, names: [에세이주제4], column: essay_topic_4 }
     - { key: essay4, names: [에세이4], column: essay_4 }
-    - { key: rw, names: [RW] }
   # 면접 일정: 지원자 일정 파일
   SCHEDULE_APPLICANT:
     - { key: "no", names: [번호], kind: int }

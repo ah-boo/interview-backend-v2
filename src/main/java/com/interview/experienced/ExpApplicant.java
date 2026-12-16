@@ -43,7 +43,7 @@ public class ExpApplicant extends AuditedRow implements Persistable<String> {
     private String sourcingChannel;
 
     /** 지원부서코드 */
-    @Column(name = "apply_department_code", length = 20)
+    @Column(name = "apply_department_code", length = 30)
     private String applyDepartmentCode;
 
     /** 지원부서명 */
@@ -51,8 +51,8 @@ public class ExpApplicant extends AuditedRow implements Persistable<String> {
     private String applyDepartmentName;
 
     /** 채용담당자 사번. 이름은 저장하지 않는다(사내 사람 정보에서 찾는다) */
-    @Column(name = "recruiter_code", length = 30)
-    private String recruiterCode;
+    @Column(name = "recruiter_employee_number", length = 30)
+    private String recruiterEmployeeNumber;
 
     /** 병역구분(2026-12-15 블라인드에서 뺐다. 저장만 하고 화면 · AI 에는 주지 않는다: {@link ExpRows#row(ExpApplicant)} 에 넣지 않는다) */
     @Column(name = "military_service_status", length = 20)

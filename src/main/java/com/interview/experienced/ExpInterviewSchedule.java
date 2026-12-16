@@ -8,7 +8,6 @@ import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
 import javax.persistence.Index;
 import javax.persistence.Table;
-import javax.persistence.UniqueConstraint;
 
 import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.Parameter;
@@ -28,8 +27,9 @@ import lombok.Setter;
  * 맞췄을 때만 `agent_id` 가 있다. 지원자 한 명의 한 면접 종류에는 맞춘 일정이 하나뿐이다(서버가 지킨다. 둘째부터는 DUPLICATE).
  */
 @Entity
-@Table(name = "experienced_interview_schedule", uniqueConstraints = @UniqueConstraint(name = "exp_interview_schedule_source_unique", columnNames = "schedule_number"), indexes = {
-        @Index(name = "exp_interview_schedule_applicant_number_index", columnList = "applicant_number"),
+@Table(name = "experienced_interview_schedule", indexes = {
+        @Index(name = "exp_interview_schedule_schedule_number_index", columnList = "schedule_number"),
+        @Index(name = "exp_interview_schedule_applicant_number_index", columnList = "applicant_number, match_status, start_at"),
         @Index(name = "exp_interview_schedule_start_at_index", columnList = "start_at"),
         @Index(name = "exp_interview_schedule_agent_id_index", columnList = "agent_id") })
 @Getter

@@ -70,7 +70,6 @@ COMMENT ON COLUMN permission_assignment.updated_at IS '수정일. 처음 넣을 
 COMMENT ON COLUMN permission_assignment.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 -- ID: 'PMA' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0')
 ALTER TABLE permission_assignment ADD CONSTRAINT permission_assignment_permission_code_foreign_key FOREIGN KEY (permission_code) REFERENCES permission(permission_code);
-CREATE UNIQUE INDEX permission_assignment_target_unique ON permission_assignment (permission_code, NVL(employee_number, '-'), NVL(department_code, '-'), grant_source);
 CREATE INDEX permission_assignment_employee_number_index ON permission_assignment (employee_number);
 CREATE INDEX permission_assignment_department_code_index ON permission_assignment (department_code);
 

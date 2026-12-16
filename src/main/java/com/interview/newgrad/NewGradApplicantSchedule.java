@@ -5,9 +5,9 @@ import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.Id;
 import javax.persistence.IdClass;
+import javax.persistence.Index;
 import javax.persistence.Table;
 import javax.persistence.Transient;
-import javax.persistence.UniqueConstraint;
 
 import org.springframework.data.domain.Persistable;
 
@@ -23,8 +23,7 @@ import lombok.Setter;
  * 신입 지원자 표에 없는 접수번호도 받는다. 파일의 부문 · 직군 · 전공계열은 저장하지 않는다(신입 지원자 표에 있다).
  */
 @Entity
-@Table(name = "new_grad_applicant_schedule", uniqueConstraints = @UniqueConstraint(name = "new_grad_applicant_schedule_unique_1", columnNames = {
-        "recruitment_id", "interview_kind_code", "group_code", "interview_order" }))
+@Table(name = "new_grad_applicant_schedule", indexes = @Index(name = "new_grad_applicant_schedule_group_order_index", columnList = "recruitment_id, interview_kind_code, group_code, interview_order"))
 @IdClass(NewGradApplicantScheduleKey.class)
 @Getter
 @Setter

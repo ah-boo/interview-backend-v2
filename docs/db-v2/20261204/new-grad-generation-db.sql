@@ -19,7 +19,7 @@ CREATE TABLE new_grad_pre_interview_report (
   generation_status        VARCHAR2(20 CHAR) NOT NULL,
   creation_cause           VARCHAR2(30 CHAR) NOT NULL,
   needs_regeneration       VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  attempt_count            NUMBER(2) DEFAULT 1 NOT NULL,
+  attempt_count            NUMBER(3) DEFAULT 1 NOT NULL,
   last_attempted_at        TIMESTAMP NOT NULL,
   next_attempt_at          TIMESTAMP,
   content                  CLOB,
@@ -66,7 +66,6 @@ COMMENT ON COLUMN new_grad_pre_interview_report.updated_at IS '수정일. 마지
 COMMENT ON COLUMN new_grad_pre_interview_report.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 -- ID: 'NGP' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(new_grad_sequence.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
 ALTER TABLE new_grad_pre_interview_report ADD CONSTRAINT new_grad_pre_interview_report_recruitment_id_foreign_key FOREIGN KEY (recruitment_id) REFERENCES new_grad_recruitment(recruitment_id);
-CREATE UNIQUE INDEX new_grad_pre_interview_report_current_unique ON new_grad_pre_interview_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END);
 CREATE INDEX new_grad_pre_interview_report_recruitment_id_applicant_number_index ON new_grad_pre_interview_report (recruitment_id, applicant_number);
 CREATE INDEX new_grad_pre_interview_report_generation_status_next_attempt_at_index ON new_grad_pre_interview_report (generation_status, next_attempt_at);
 
@@ -81,7 +80,7 @@ CREATE TABLE new_grad_interview_kind_report (
   generation_status        VARCHAR2(20 CHAR) NOT NULL,
   creation_cause           VARCHAR2(30 CHAR) NOT NULL,
   needs_regeneration       VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  attempt_count            NUMBER(2) DEFAULT 1 NOT NULL,
+  attempt_count            NUMBER(3) DEFAULT 1 NOT NULL,
   last_attempted_at        TIMESTAMP NOT NULL,
   next_attempt_at          TIMESTAMP,
   failure_reason           VARCHAR2(1000 CHAR),
@@ -136,7 +135,6 @@ COMMENT ON COLUMN new_grad_interview_kind_report.is_deleted IS '삭제 유무. N
 ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_recruitment_id_foreign_key FOREIGN KEY (recruitment_id) REFERENCES new_grad_recruitment(recruitment_id);
 ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
 ALTER TABLE new_grad_interview_kind_report ADD CONSTRAINT new_grad_interview_kind_report_pre_interview_report_id_foreign_key FOREIGN KEY (pre_interview_report_id) REFERENCES new_grad_pre_interview_report(pre_interview_report_id);
-CREATE UNIQUE INDEX new_grad_interview_kind_report_current_unique ON new_grad_interview_kind_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END);
 CREATE INDEX new_grad_interview_kind_report_recruitment_id_applicant_number_index ON new_grad_interview_kind_report (recruitment_id, applicant_number);
 CREATE INDEX new_grad_interview_kind_report_agent_id_index ON new_grad_interview_kind_report (agent_id);
 CREATE INDEX new_grad_interview_kind_report_pre_interview_report_id_index ON new_grad_interview_kind_report (pre_interview_report_id);
@@ -159,7 +157,7 @@ CREATE TABLE new_grad_question_set (
   regeneration_scope          VARCHAR2(20 CHAR) NOT NULL,
   needs_regeneration          VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   target_question_count       NUMBER(2) NOT NULL,
-  attempt_count               NUMBER(2) DEFAULT 1 NOT NULL,
+  attempt_count               NUMBER(3) DEFAULT 1 NOT NULL,
   last_attempted_at           TIMESTAMP NOT NULL,
   next_attempt_at             TIMESTAMP,
   failure_reason              VARCHAR2(1000 CHAR),
@@ -223,7 +221,6 @@ ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_base_ques
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_default_question_set_id_foreign_key FOREIGN KEY (default_question_set_id) REFERENCES new_grad_question_set(question_set_id);
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_persona_id_foreign_key FOREIGN KEY (persona_id) REFERENCES persona(persona_id);
 ALTER TABLE new_grad_question_set ADD CONSTRAINT new_grad_question_set_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
-CREATE UNIQUE INDEX new_grad_question_set_current_unique ON new_grad_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN default_question_set_id IS NOT NULL THEN persona_id ELSE '-' END END);
 CREATE INDEX new_grad_question_set_recruitment_id_agent_id_applicant_number_index ON new_grad_question_set (recruitment_id, agent_id, applicant_number);
 CREATE INDEX new_grad_question_set_agent_id_index ON new_grad_question_set (agent_id);
 CREATE INDEX new_grad_question_set_generation_result_next_attempt_at_index ON new_grad_question_set (generation_result, next_attempt_at);
@@ -290,7 +287,7 @@ ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_parent_question_i
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_copied_from_question_id_foreign_key FOREIGN KEY (copied_from_question_id) REFERENCES new_grad_question(question_id);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_default_question_id_foreign_key FOREIGN KEY (default_question_id) REFERENCES new_grad_question(question_id);
 ALTER TABLE new_grad_question ADD CONSTRAINT new_grad_question_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
-CREATE UNIQUE INDEX new_grad_question_order_unique ON new_grad_question (question_set_id, NVL(parent_question_id, '-'), sequence_number);
+CREATE INDEX new_grad_question_set_index ON new_grad_question (question_set_id, parent_question_id, sequence_number);
 CREATE INDEX new_grad_question_parent_question_id_index ON new_grad_question (parent_question_id);
 CREATE INDEX new_grad_question_copied_from_question_id_index ON new_grad_question (copied_from_question_id);
 CREATE INDEX new_grad_question_default_question_id_index ON new_grad_question (default_question_id);

@@ -42,7 +42,6 @@ COMMENT ON COLUMN new_grad_recruitment.created_at IS '등록일. 만든 때';
 COMMENT ON COLUMN new_grad_recruitment.updated_by IS '수정아이디. 마지막으로 고친 관리자의 사번(마감 · 지우기 · 이 시즌의 올리기 · 조 고치기 · 다시 만들기). 만들 때는 등록아이디와 같다. 자동 마감 · 자동 삭제처럼 시스템이 고치면 SYSTEM';
 COMMENT ON COLUMN new_grad_recruitment.updated_at IS '수정일. 마지막으로 고친 때. 만들 때는 등록일과 같다';
 COMMENT ON COLUMN new_grad_recruitment.is_deleted IS '삭제 유무. N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 관리자가 지우거나, 마감한 시즌의 마감일 + 30일이 지나면 서버가 Y 로 바꾼다(수정아이디 SYSTEM. 2026-12-15). 지운 사람 · 때는 수정아이디 · 수정일에 남는다(지운 시즌은 더 고치지 않는다). 그 아래 지원자 · 일정 · 질문 줄은 바꾸지 않는다';
-CREATE UNIQUE INDEX new_grad_recruitment_recruitment_name_unique ON new_grad_recruitment (CASE WHEN is_deleted = 'N' THEN recruitment_name END);
 CREATE INDEX new_grad_recruitment_status_interview_end_date_index ON new_grad_recruitment (status, interview_end_date);
 -- ID: 'NGR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(new_grad_sequence.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
 
@@ -375,7 +374,6 @@ CREATE TABLE new_grad_applicant_award (
   award_name         VARCHAR2(200 CHAR),
   award_organization VARCHAR2(100 CHAR),
   award_detail       CLOB,
-  season_id          VARCHAR2(50 CHAR),
   created_by         VARCHAR2(30 CHAR) NOT NULL,
   created_at         TIMESTAMP NOT NULL,
   updated_by         VARCHAR2(30 CHAR) NOT NULL,
@@ -393,7 +391,6 @@ COMMENT ON COLUMN new_grad_applicant_award.award_year_month IS '수상년월 ''Y
 COMMENT ON COLUMN new_grad_applicant_award.award_name IS '수상명';
 COMMENT ON COLUMN new_grad_applicant_award.award_organization IS '수상단체';
 COMMENT ON COLUMN new_grad_applicant_award.award_detail IS '수상상세설명';
-COMMENT ON COLUMN new_grad_applicant_award.season_id IS 'SEASONID(뜻 확인 필요)';
 COMMENT ON COLUMN new_grad_applicant_award.created_by IS '등록아이디. 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM';
 COMMENT ON COLUMN new_grad_applicant_award.created_at IS '등록일. 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다)';
 COMMENT ON COLUMN new_grad_applicant_award.updated_by IS '수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM';
@@ -489,7 +486,6 @@ ALTER TABLE new_grad_applicant_career ADD CONSTRAINT new_grad_applicant_career_r
 CREATE TABLE new_grad_applicant_essay (
   recruitment_id   VARCHAR2(20 CHAR) NOT NULL,
   applicant_number VARCHAR2(20 CHAR) NOT NULL,
-  rw               VARCHAR2(50 CHAR),
   essay_topic_1    VARCHAR2(500 CHAR),
   essay_1          CLOB,
   essay_topic_2    VARCHAR2(500 CHAR),
@@ -509,7 +505,6 @@ CREATE TABLE new_grad_applicant_essay (
 COMMENT ON TABLE new_grad_applicant_essay IS '에세이';
 COMMENT ON COLUMN new_grad_applicant_essay.recruitment_id IS '채용 시즌 → new_grad_recruitment.recruitment_id(3.1)';
 COMMENT ON COLUMN new_grad_applicant_essay.applicant_number IS '접수번호';
-COMMENT ON COLUMN new_grad_applicant_essay.rw IS 'RW(뜻 확인 필요)';
 COMMENT ON COLUMN new_grad_applicant_essay.essay_topic_1 IS '에세이주제1';
 COMMENT ON COLUMN new_grad_applicant_essay.essay_1 IS '에세이1';
 COMMENT ON COLUMN new_grad_applicant_essay.essay_topic_2 IS '에세이주제2';

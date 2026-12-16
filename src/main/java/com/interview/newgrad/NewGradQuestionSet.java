@@ -108,7 +108,7 @@ public class NewGradQuestionSet extends AuditedRow {
     @Column(name = "generation_result", nullable = false, length = 20)
     private String generationResult = RUNNING;
 
-    @Column(name = "attempt_count", nullable = false, columnDefinition = "number(2)")
+    @Column(name = "attempt_count", nullable = false, columnDefinition = "number(3)")
     private Integer attemptCount = Integer.valueOf(1);
 
     @Column(name = "last_attempted_at", nullable = false)

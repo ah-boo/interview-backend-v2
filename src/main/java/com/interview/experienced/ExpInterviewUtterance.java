@@ -6,7 +6,6 @@ import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
 import javax.persistence.Index;
 import javax.persistence.Table;
-import javax.persistence.UniqueConstraint;
 
 import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.Parameter;
@@ -25,8 +24,9 @@ import lombok.Setter;
  * 방 안의 순번은 겹치지 않는다. 다시 받아 적은 말(POST)은 받을 때마다 앞의 줄을 실제로 지우고 새로 넣는다(순번이 다시 매겨진다).
  */
 @Entity
-@Table(name = "experienced_interview_utterance", uniqueConstraints = @UniqueConstraint(name = "exp_interview_utterance_order_unique", columnNames = {
-        "interview_session_id", "transcript_source", "sequence_number" }), indexes = @Index(name = "exp_interview_utterance_question_id_index", columnList = "question_id"))
+@Table(name = "experienced_interview_utterance", indexes = {
+        @Index(name = "exp_interview_utterance_order_index", columnList = "interview_session_id, transcript_source, sequence_number"),
+        @Index(name = "exp_interview_utterance_question_id_index", columnList = "question_id") })
 @Getter
 @Setter
 @NoArgsConstructor

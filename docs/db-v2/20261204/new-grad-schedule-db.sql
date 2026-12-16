@@ -44,7 +44,6 @@ CREATE TABLE new_grad_applicant_schedule (
   updated_at          TIMESTAMP NOT NULL,
   is_deleted          VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT new_grad_applicant_schedule_primary_key PRIMARY KEY (recruitment_id, interview_kind_code, applicant_number),
-  CONSTRAINT new_grad_applicant_schedule_unique_1 UNIQUE (recruitment_id, interview_kind_code, group_code, interview_order),
   CONSTRAINT new_grad_applicant_schedule_check_1 CHECK (is_deleted IN ('Y', 'N')),
   CONSTRAINT new_grad_applicant_schedule_check_2 CHECK (interview_kind_code IN ('PERSONALITY', 'JOB')),
   CONSTRAINT new_grad_applicant_schedule_check_3 CHECK (time_slot IS NULL OR time_slot IN ('오전', '오후'))
@@ -93,3 +92,4 @@ COMMENT ON COLUMN new_grad_interviewer_schedule.updated_at IS '수정일. 마지
 COMMENT ON COLUMN new_grad_interviewer_schedule.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 ALTER TABLE new_grad_interviewer_schedule ADD CONSTRAINT new_grad_interviewer_schedule_recruitment_id_foreign_key FOREIGN KEY (recruitment_id) REFERENCES new_grad_recruitment(recruitment_id);
 CREATE INDEX new_grad_interviewer_schedule_employee_number_index ON new_grad_interviewer_schedule (employee_number);
+CREATE INDEX new_grad_applicant_schedule_group_order_index ON new_grad_applicant_schedule (recruitment_id, interview_kind_code, group_code, interview_order);

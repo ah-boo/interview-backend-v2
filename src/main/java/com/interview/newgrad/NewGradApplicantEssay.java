@@ -22,10 +22,6 @@ import lombok.Setter;
 @NoArgsConstructor
 public class NewGradApplicantEssay extends NewGradApplicantRow {
 
-    /** RW(뜻 확인 필요) */
-    @Column(name = "rw", length = 50)
-    private String rw;
-
     /** 에세이주제1 */
     @Column(name = "essay_topic_1", length = 500)
     private String essayTopic1;

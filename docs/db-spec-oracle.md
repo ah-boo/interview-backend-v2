@@ -22,12 +22,12 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 51 |
-| 칸 | 805 |
+| 칸 | 803 |
 | 기본 키 | 51 |
 | 외래 키 | 65 |
-| 유니크 제약 | 4 |
-| CHECK 제약 | 204 |
-| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 99 |
+| 유니크 제약 | 0 |
+| CHECK 제약 | 205 |
+| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 81 |
 | 시퀀스 | 4 |
 
 ## 2. 공통 규칙
@@ -65,11 +65,8 @@ erDiagram
     }
     permission_assignment {
         VARCHAR2 permission_assignment_id PK
-        VARCHAR2 permission_code FK, UK
-        VARCHAR2 employee_number UK
-        VARCHAR2 department_code UK
-        VARCHAR2 grant_source UK
-        _ etc "그 밖의 칸 7개"
+        VARCHAR2 permission_code FK
+        _ etc "그 밖의 칸 10개"
     }
     permission ||--o{ permission_assignment : "permission_code"
 ```
@@ -138,7 +135,7 @@ erDiagram
         VARCHAR2 recruitment_id PK, FK
         VARCHAR2 applicant_number PK
         NUMBER sequence_number PK
-        _ etc "그 밖의 칸 11개"
+        _ etc "그 밖의 칸 10개"
     }
     new_grad_applicant_basic {
         VARCHAR2 recruitment_id PK, FK
@@ -172,15 +169,13 @@ erDiagram
     new_grad_applicant_essay {
         VARCHAR2 recruitment_id PK, FK
         VARCHAR2 applicant_number PK
-        _ etc "그 밖의 칸 14개"
+        _ etc "그 밖의 칸 13개"
     }
     new_grad_applicant_schedule {
-        VARCHAR2 recruitment_id PK, FK, UK
-        VARCHAR2 interview_kind_code PK, UK
+        VARCHAR2 recruitment_id PK, FK
+        VARCHAR2 interview_kind_code PK
         VARCHAR2 applicant_number PK
-        VARCHAR2 group_code UK
-        NUMBER interview_order UK
-        _ etc "그 밖의 칸 7개"
+        _ etc "그 밖의 칸 9개"
     }
     new_grad_interviewer_group {
         VARCHAR2 recruitment_id PK, FK
@@ -438,8 +433,7 @@ erDiagram
     experienced_interview_schedule {
         VARCHAR2 interview_id PK
         VARCHAR2 agent_id FK
-        VARCHAR2 schedule_number UK
-        _ etc "그 밖의 칸 11개"
+        _ etc "그 밖의 칸 12개"
     }
     experienced_interview_schedule_interviewer {
         VARCHAR2 interview_id PK, FK
@@ -453,11 +447,9 @@ erDiagram
     }
     experienced_interview_utterance {
         VARCHAR2 utterance_id PK
-        VARCHAR2 interview_session_id FK, UK
+        VARCHAR2 interview_session_id FK
         VARCHAR2 question_id FK
-        VARCHAR2 transcript_source UK
-        NUMBER sequence_number UK
-        _ etc "그 밖의 칸 11개"
+        _ etc "그 밖의 칸 13개"
     }
     experienced_mail_delivery {
         VARCHAR2 interview_id PK, FK
@@ -524,13 +516,13 @@ erDiagram
 | 에이전트 · 질문 설정 · 페르소나 | [`follow_up_setting`](#follow_up_setting) | 꼬리 질문 추천 | 9 | agent_id | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant`](#new_grad_applicant) | 신입 지원자 | 15 | recruitment_id, applicant_number | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_activity`](#new_grad_applicant_activity) | 대내외활동 | 15 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_award`](#new_grad_applicant_award) | 수상경력 | 14 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_award`](#new_grad_applicant_award) | 수상경력 | 13 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_basic`](#new_grad_applicant_basic) | 기본사항 | 64 | recruitment_id, applicant_number | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_career`](#new_grad_applicant_career) | 경력사항 | 18 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_certificate`](#new_grad_applicant_certificate) | 어학및자격사항 | 16 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_course`](#new_grad_applicant_course) | 입력과목 | 19 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_education`](#new_grad_applicant_education) | 학력사항 | 25 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_essay`](#new_grad_applicant_essay) | 에세이 | 16 | recruitment_id, applicant_number | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_essay`](#new_grad_applicant_essay) | 에세이 | 15 | recruitment_id, applicant_number | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_schedule`](#new_grad_applicant_schedule) | 지원자 일정 | 12 | recruitment_id, interview_kind_code, applicant_number | 1 | 0 |
 | 신입 리포트 · 질문 | [`new_grad_interview_kind_report`](#new_grad_interview_kind_report) | 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 24 | kind_report_id | 3 | 1 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_interviewer_group`](#new_grad_interviewer_group) | 평가위원조 | 9 | recruitment_id, interview_kind_code, group_code | 1 | 0 |
@@ -585,10 +577,10 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `permission_assignment_id` | 권한 연결 ID | VARCHAR2(20 CHAR) | N | PK | PMA + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 PMA2026120500000001. 공용 시퀀스 common_sequence |
-| 2 | `permission_code` | 준 권한 | VARCHAR2(30 CHAR) | N | FK, UK | → permission.permission_code |
-| 3 | `employee_number` | 받은 사람의 사번 | VARCHAR2(30 CHAR) | Y | UK | → 사내 USERS.EMP_NO(외래 키 없음). 개인에게 줄 때만 |
-| 4 | `department_code` | 받은 부서의 코드 | VARCHAR2(30 CHAR) | Y | UK | → 사내 DEPARTMENT.DEPT_CODE(외래 키 없음). 부서에 줄 때만 |
-| 5 | `grant_source` | 받은 곳 | VARCHAR2(30 CHAR) | N | UK | 받은 곳 MANUAL(관리자가 줌) · NEW_GRAD_SCHEDULE(신입 일정) · EXPERIENCED_SCHEDULE(경력 일정) |
+| 2 | `permission_code` | 준 권한 | VARCHAR2(30 CHAR) | N | FK | → permission.permission_code |
+| 3 | `employee_number` | 받은 사람의 사번 | VARCHAR2(30 CHAR) | Y |  | → 사내 USERS.EMP_NO(외래 키 없음). 개인에게 줄 때만 |
+| 4 | `department_code` | 받은 부서의 코드 | VARCHAR2(30 CHAR) | Y |  | → 사내 DEPARTMENT.DEPT_CODE(외래 키 없음). 부서에 줄 때만 |
+| 5 | `grant_source` | 받은 곳 | VARCHAR2(30 CHAR) | N |  | 받은 곳 MANUAL(관리자가 줌) · NEW_GRAD_SCHEDULE(신입 일정) · EXPERIENCED_SCHEDULE(경력 일정) |
 | 6 | `start_at` | 쓰기 시작하는 때 | TIMESTAMP | N |  |  |
 | 7 | `end_at` | 이때부터 못 쓴다(이 시각은 포함하지 않음) | TIMESTAMP | Y |  | 만료일이 12/18이면 12/19 00:00:00. NULL = 기한 없음 |
 | 8 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 SYSTEM |
@@ -599,7 +591,6 @@ erDiagram
 
 - 기본 키: (`permission_assignment_id`)
 - FK `permission_assignment_permission_code_foreign_key`: (permission_code) → `permission`(permission_code)
-- 유니크 `permission_assignment_target_unique`: (permission_code, employee_number, department_code, grant_source)
 - 인덱스 `permission_assignment_employee_number_index`: (employee_number)
 - 인덱스 `permission_assignment_department_code_index`: (department_code)
 - CHECK `permission_assignment_check_1`: `(is_deleted IN ('Y', 'N'))`
@@ -634,8 +625,6 @@ erDiagram
 
 - 기본 키: (`agent_id`)
 - 인덱스 `agent_applicant_type_index`: (applicant_type)
-- 유니크 인덱스 `agent_code_unique`: (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_code END)
-- 유니크 인덱스 `agent_name_unique`: (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_name END)
 - CHECK `agent_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `agent_check_2`: `(REGEXP_LIKE(agent_id, '^AGT[0-9]{16}$'))`
 - CHECK `agent_check_3`: `(track IN ('NEW_GRAD', 'EXPERIENCED'))`
@@ -690,11 +679,11 @@ erDiagram
 | 14 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 페르소나, Y = 지운 페르소나. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
 - 기본 키: (`persona_id`)
-- 유니크 인덱스 `persona_persona_name_unique`: (CASE WHEN is_deleted = 'N' THEN persona_name END)
 - CHECK `persona_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `persona_check_2`: `(REGEXP_LIKE(persona_id, '^PSN[0-9]{16}$'))`
 - CHECK `persona_check_3`: `(question_length IN ('SHORT', 'MEDIUM', 'LONG'))`
 - CHECK `persona_check_4`: `(is_enabled IN ('Y', 'N'))`
+- CHECK `persona_check_5`: `(badge_tone IN ('NAVY', 'GREEN', 'GRAY', 'TEAL', 'SKY', 'VIOLET', 'PLUM', 'OLIVE', 'BROWN', 'SLATE'))`
 
 <a id="question_generation_setting"></a>
 
@@ -754,7 +743,6 @@ erDiagram
 - 기본 키: (`question_type_id`)
 - FK `question_type_agent_id_foreign_key`: (agent_id) → `question_generation_setting`(agent_id)
 - 인덱스 `question_type_agent_id_sort_order_index`: (agent_id, sort_order)
-- 유니크 인덱스 `question_type_name_unique`: (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN question_type_name END)
 - CHECK `question_type_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `question_type_check_2`: `(REGEXP_LIKE(question_type_id, '^QTP[0-9]{16}$'))`
 - CHECK `question_type_check_3`: `(target_kind IN ('RULE', 'ALL'))`
@@ -787,7 +775,6 @@ erDiagram
 - 기본 키: (`report_item_id`)
 - FK `report_item_agent_id_foreign_key`: (agent_id) → `report_setting`(agent_id)
 - 인덱스 `report_item_agent_id_sort_order_index`: (agent_id, sort_order)
-- 유니크 인덱스 `report_item_name_unique`: (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN item_name END)
 - CHECK `report_item_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `report_item_check_2`: `(REGEXP_LIKE(report_item_id, '^RPI[0-9]{16}$'))`
 - CHECK `report_item_check_3`: `(sort_order >= 1)`
@@ -897,12 +884,11 @@ erDiagram
 | 6 | `award_name` | 수상명 | VARCHAR2(200 CHAR) | Y |  |  |
 | 7 | `award_organization` | 수상단체 | VARCHAR2(100 CHAR) | Y |  |  |
 | 8 | `award_detail` | 수상상세설명 | CLOB | Y |  |  |
-| 9 | `season_id` | SEASONID(뜻 확인 필요) | VARCHAR2(50 CHAR) | Y |  |  |
-| 10 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
-| 11 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
-| 12 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 13 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 14 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 9 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
+| 10 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
+| 11 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
+| 12 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 13 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
 - 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
 - FK `new_grad_applicant_award_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
@@ -1134,20 +1120,19 @@ erDiagram
 |---|---|---|---|---|---|---|
 | 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
 | 2 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
-| 3 | `rw` | RW(뜻 확인 필요) | VARCHAR2(50 CHAR) | Y |  |  |
-| 4 | `essay_topic_1` | 에세이주제1 | VARCHAR2(500 CHAR) | Y |  |  |
-| 5 | `essay_1` | 에세이1 | CLOB | Y |  |  |
-| 6 | `essay_topic_2` | 에세이주제2 | VARCHAR2(500 CHAR) | Y |  |  |
-| 7 | `essay_2` | 에세이2 | CLOB | Y |  |  |
-| 8 | `essay_topic_3` | 에세이주제3 | VARCHAR2(500 CHAR) | Y |  |  |
-| 9 | `essay_3` | 에세이3 | CLOB | Y |  |  |
-| 10 | `essay_topic_4` | 에세이주제4 | VARCHAR2(500 CHAR) | Y |  |  |
-| 11 | `essay_4` | 에세이4 | CLOB | Y |  |  |
-| 12 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
-| 13 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
-| 14 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 15 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 16 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 3 | `essay_topic_1` | 에세이주제1 | VARCHAR2(500 CHAR) | Y |  |  |
+| 4 | `essay_1` | 에세이1 | CLOB | Y |  |  |
+| 5 | `essay_topic_2` | 에세이주제2 | VARCHAR2(500 CHAR) | Y |  |  |
+| 6 | `essay_2` | 에세이2 | CLOB | Y |  |  |
+| 7 | `essay_topic_3` | 에세이주제3 | VARCHAR2(500 CHAR) | Y |  |  |
+| 8 | `essay_3` | 에세이3 | CLOB | Y |  |  |
+| 9 | `essay_topic_4` | 에세이주제4 | VARCHAR2(500 CHAR) | Y |  |  |
+| 10 | `essay_4` | 에세이4 | CLOB | Y |  |  |
+| 11 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
+| 12 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
+| 13 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
+| 14 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 15 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
 - 기본 키: (`recruitment_id`, `applicant_number`)
 - FK `new_grad_applicant_essay_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
@@ -1162,11 +1147,11 @@ erDiagram
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK, UK | → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1) |
-| 2 | `interview_kind_code` | 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접) | VARCHAR2(30 CHAR) | N | PK, UK | 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1) |
+| 2 | `interview_kind_code` | 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접) | VARCHAR2(30 CHAR) | N | PK | 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
 | 3 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK | 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(지원자는 면접 종류마다 한 조) |
-| 4 | `group_code` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | UK |  |
-| 5 | `interview_order` | 조 안의 순번(1부터) | NUMBER(5) | N | UK | 파일의 "평가조"로 본다 (확인 필요) |
+| 4 | `group_code` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N |  |  |
+| 5 | `interview_order` | 조 안의 순번(1부터) | NUMBER(5) | N |  | 파일의 "평가조"로 본다 (확인 필요) |
 | 6 | `time_slot` | 시각 | VARCHAR2(10 CHAR) | Y |  | 파일의 글자 "오전" · "오후"를 그대로 저장한다(2026-12-04 사용자 결정). 다른 글자면 파일을 거절한다(400 TIME_SLOT_INVALID (임시)). 빈 칸은 NULL. 화면에는 내지 않고 엑셀로 돌려줄 때 그대로 쓴다 |
 | 7 | `file_applicant_name` | 파일에 적힌 이름 | VARCHAR2(50 CHAR) | Y |  | 신입 지원자 표에 그 접수번호가 없을 때만 화면 · 내려받는 엑셀에 쓴다. 조 고치기로 넣은 지원자는 NULL |
 | 8 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
@@ -1177,7 +1162,7 @@ erDiagram
 
 - 기본 키: (`recruitment_id`, `interview_kind_code`, `applicant_number`)
 - FK `new_grad_applicant_schedule_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 유니크 `new_grad_applicant_schedule_unique_1`: (recruitment_id, interview_kind_code, group_code, interview_order)
+- 인덱스 `new_grad_applicant_schedule_group_order_index`: (recruitment_id, interview_kind_code, group_code, interview_order)
 - CHECK `new_grad_applicant_schedule_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `new_grad_applicant_schedule_check_2`: `(interview_kind_code IN ('PERSONALITY', 'JOB'))`
 - CHECK `new_grad_applicant_schedule_check_3`: `(time_slot IS NULL OR time_slot IN ('오전', '오후'))`
@@ -1255,7 +1240,6 @@ erDiagram
 
 - 기본 키: (`recruitment_id`)
 - 인덱스 `new_grad_recruitment_status_interview_end_date_index`: (status, interview_end_date)
-- 유니크 인덱스 `new_grad_recruitment_recruitment_name_unique`: (CASE WHEN is_deleted = 'N' THEN recruitment_name END)
 - CHECK `new_grad_recruitment_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `new_grad_recruitment_check_2`: `(REGEXP_LIKE(recruitment_id, '^NGR[0-9]{16}$'))`
 - CHECK `new_grad_recruitment_check_5`: `(status IN ('READY', 'OPEN', 'CLOSED'))`
@@ -1280,7 +1264,7 @@ erDiagram
 | 7 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
 | 8 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
 | 9 | `needs_regeneration` | 다시 만들 것인가(지원자 정보가 바뀜) | VARCHAR2(1 CHAR) | N |  |  |
-| 10 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
+| 10 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(3) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
 | 11 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
 | 12 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
 | 13 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
@@ -1304,7 +1288,6 @@ erDiagram
 - 인덱스 `new_grad_interview_kind_report_agent_id_index`: (agent_id)
 - 인덱스 `new_grad_interview_kind_report_pre_interview_report_id_index`: (pre_interview_report_id)
 - 인덱스 `new_grad_interview_kind_report_generation_status_next_attempt_at_index`: (generation_status, next_attempt_at)
-- 유니크 인덱스 `new_grad_interview_kind_report_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END)
 - CHECK `new_grad_interview_kind_report_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `new_grad_interview_kind_report_check_2`: `(REGEXP_LIKE(kind_report_id, '^NGK[0-9]{16}$'))`
 - CHECK `new_grad_interview_kind_report_check_3`: `(generation_status IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
@@ -1330,7 +1313,7 @@ erDiagram
 | 5 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패) |
 | 6 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
 | 7 | `needs_regeneration` | 다시 만들 것인가(2.3의 2번) | VARCHAR2(1 CHAR) | N |  |  |
-| 8 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번) |
+| 8 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(3) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번) |
 | 9 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  | 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
 | 10 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
 | 11 | `content` | 사전 리포트 전체(JSON 하나) | CLOB | Y |  | 모양은 ../20261201/ 3.27과 같다. 다 만들기 전 · 실패는 NULL |
@@ -1348,7 +1331,6 @@ erDiagram
 - FK `new_grad_pre_interview_report_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
 - 인덱스 `new_grad_pre_interview_report_recruitment_id_applicant_number_index`: (recruitment_id, applicant_number)
 - 인덱스 `new_grad_pre_interview_report_generation_status_next_attempt_at_index`: (generation_status, next_attempt_at)
-- 유니크 인덱스 `new_grad_pre_interview_report_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END)
 - CHECK `new_grad_pre_interview_report_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `new_grad_pre_interview_report_check_2`: `(REGEXP_LIKE(pre_interview_report_id, '^NGP[0-9]{16}$'))`
 - CHECK `new_grad_pre_interview_report_check_3`: `(generation_status IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
@@ -1398,7 +1380,6 @@ erDiagram
 - 인덱스 `new_grad_question_copied_from_question_id_index`: (copied_from_question_id)
 - 인덱스 `new_grad_question_default_question_id_index`: (default_question_id)
 - 인덱스 `new_grad_question_question_type_id_index`: (question_type_id)
-- 유니크 인덱스 `new_grad_question_order_unique`: (question_set_id, NVL(parent_question_id, '-'), sequence_number)
 - CHECK `new_grad_question_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `new_grad_question_check_2`: `(REGEXP_LIKE(question_id, '^NGI[0-9]{16}$'))`
 - CHECK `new_grad_question_check_3`: `(is_fallback IN ('Y', 'N'))`
@@ -1452,7 +1433,7 @@ erDiagram
 | 13 | `regeneration_scope` | 만든 범위 | VARCHAR2(20 CHAR) | N |  | ALL(전체. 처음 · 저녁 자동 생성도) · SELECTED(고른 질문만, ../20261201/ 3.26의 6번) |
 | 14 | `needs_regeneration` | 다시 만들 것인가(2.3의 2번) | VARCHAR2(1 CHAR) | N |  |  |
 | 15 | `target_question_count` | 목표 질문 수(1~10) | NUMBER(2) | N |  | 만들기 시작할 때 질문 준비의 최대 질문 수를 옮겨 적는다 |
-| 16 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번) |
+| 16 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(3) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번) |
 | 17 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  | 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
 | 18 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
 | 19 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류. 질문 묶음은 개수 부족의 까닭도 적는다 |
@@ -1481,7 +1462,6 @@ erDiagram
 - 인덱스 `new_grad_question_set_base_question_set_id_index`: (base_question_set_id)
 - 인덱스 `new_grad_question_set_persona_id_index`: (persona_id)
 - 인덱스 `new_grad_question_set_default_question_set_id_index`: (default_question_set_id)
-- 유니크 인덱스 `new_grad_question_set_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN default_question_set_id IS NOT NULL THEN persona_id ELSE '-' END END)
 - CHECK `new_grad_question_set_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `new_grad_question_set_check_2`: `(REGEXP_LIKE(question_set_id, '^NGQ[0-9]{16}$'))`
 - CHECK `new_grad_question_set_check_5`: `(regeneration_scope IN ('ALL', 'SELECTED'))`
@@ -1511,9 +1491,9 @@ erDiagram
 | 2 | `applicant_type` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL |
 | 3 | `name` | 이름 | VARCHAR2(50 CHAR) | N |  |  |
 | 4 | `sourcing_channel` | 발굴경로(헤드헌터 · 추천 · 직접지원 등) | VARCHAR2(50 CHAR) | Y |  |  |
-| 5 | `apply_department_code` | 지원부서코드 | VARCHAR2(20 CHAR) | Y |  | DB 뷰라 코드도 받는다(2026-12-05 사용자) |
+| 5 | `apply_department_code` | 지원부서코드 | VARCHAR2(30 CHAR) | Y |  | DB 뷰라 코드도 받는다(2026-12-05 사용자) |
 | 6 | `apply_department_name` | 지원부서명 | VARCHAR2(100 CHAR) | Y |  | 화면에 보이는 값 |
-| 7 | `recruiter_code` | 채용담당자 사번 | VARCHAR2(30 CHAR) | Y |  | 이름은 저장하지 않고 화면에서 사내 사람 정보로 찾는다(없으면 -. 2026-12-05 사용자) |
+| 7 | `recruiter_employee_number` | 채용담당자 사번 | VARCHAR2(30 CHAR) | Y |  | 이름은 저장하지 않고 화면에서 사내 사람 정보로 찾는다(없으면 -. 2026-12-05 사용자) |
 | 8 | `data_base_at` | 데이터기준일 | TIMESTAMP | Y |  |  |
 | 9 | `military_service_status` | 병역구분(채용 시스템 뷰의 military_status) | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다 |
 | 10 | `military_period` | 병역기간(채용 시스템 뷰의 military_period. 글자 그대로) | VARCHAR2(50 CHAR) | Y |  | 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다 |
@@ -1583,7 +1563,6 @@ erDiagram
 
 - 기본 키: (`attachment_id`)
 - 인덱스 `exp_applicant_attachment_applicant_number_index`: (applicant_number, sequence_number)
-- 유니크 인덱스 `exp_applicant_attachment_sequence_unique`: (CASE WHEN is_deleted = 'N' THEN applicant_number END, CASE WHEN is_deleted = 'N' THEN sequence_number END)
 - 인덱스 `exp_applicant_attachment_extraction_status_last_attempted_at_index`: (extraction_status, last_attempted_at)
 - CHECK `exp_applicant_attachment_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_applicant_attachment_check_2`: `(REGEXP_LIKE(attachment_id, '^EXA[0-9]{16}$'))`
@@ -1653,7 +1632,6 @@ erDiagram
 
 - 기본 키: (`import_id`)
 - 인덱스 `exp_applicant_import_created_at_index`: (created_at)
-- 유니크 인덱스 `exp_applicant_import_running_unique`: (CASE WHEN import_status = 'RUNNING' THEN 'RUNNING' END)
 - CHECK `exp_applicant_import_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_applicant_import_check_2`: `(REGEXP_LIKE(import_id, '^EXI[0-9]{16}$'))`
 - CHECK `exp_applicant_import_check_3`: `(import_status IN ('RUNNING', 'SUCCEEDED', 'FAILED'))`
@@ -1800,7 +1778,7 @@ erDiagram
 | 5 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다. (지원자ID, 에이전트)마다 하나 |
 | 6 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
 | 7 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
-| 8 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
+| 8 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(3) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
 | 9 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
 | 10 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
 | 11 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
@@ -1823,7 +1801,6 @@ erDiagram
 - 인덱스 `exp_interview_kind_report_agent_id_index`: (agent_id)
 - 인덱스 `exp_interview_kind_report_pre_interview_report_id_index`: (pre_interview_report_id)
 - 인덱스 `exp_interview_kind_report_generation_status_next_attempt_at_index`: (generation_status, next_attempt_at)
-- 유니크 인덱스 `exp_interview_kind_report_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END)
 - CHECK `exp_interview_kind_report_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_interview_kind_report_check_2`: `(REGEXP_LIKE(kind_report_id, '^EKR[0-9]{16}$'))`
 - CHECK `exp_interview_kind_report_check_3`: `(generation_status IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
@@ -1846,7 +1823,7 @@ erDiagram
 | 3 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y |
 | 4 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | 상태 RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패) |
 | 5 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | 만든 까닭 FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
-| 6 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
+| 6 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(3) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
 | 7 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
 | 8 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
 | 9 | `content` | 사전 리포트 전체(JSON 하나. 모양은 신입과 같다) | CLOB | Y |  | 다 만들기 전 · 실패는 NULL |
@@ -1863,7 +1840,6 @@ erDiagram
 - 기본 키: (`pre_interview_report_id`)
 - 인덱스 `exp_pre_interview_report_applicant_number_index`: (applicant_number)
 - 인덱스 `exp_pre_interview_report_generation_status_next_attempt_at_index`: (generation_status, next_attempt_at)
-- 유니크 인덱스 `exp_pre_interview_report_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END)
 - CHECK `exp_pre_interview_report_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_pre_interview_report_check_2`: `(REGEXP_LIKE(pre_interview_report_id, '^EPR[0-9]{16}$'))`
 - CHECK `exp_pre_interview_report_check_3`: `(generation_status IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
@@ -1939,7 +1915,6 @@ erDiagram
 - 인덱스 `exp_question_copied_from_question_id_index`: (copied_from_question_id)
 - 인덱스 `exp_question_default_question_id_index`: (default_question_id)
 - 인덱스 `exp_question_question_type_id_index`: (question_type_id)
-- 유니크 인덱스 `exp_question_order_unique`: (question_set_id, NVL(parent_question_id, '-'), sequence_number)
 - CHECK `exp_question_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_question_check_2`: `(REGEXP_LIKE(question_id, '^EQI[0-9]{16}$'))`
 - CHECK `exp_question_check_3`: `(is_fallback IN ('Y', 'N'))`
@@ -1970,7 +1945,7 @@ erDiagram
 | 11 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | 만든 까닭 FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
 | 12 | `regeneration_scope` | 만든 범위 ALL(전체) · SELECTED(고른 질문만) | VARCHAR2(20 CHAR) | N |  |  |
 | 13 | `target_question_count` | 목표 질문 수(1~10) | NUMBER(2) | N |  | 질문 준비의 최대 질문 수를 옮겨 적는다 |
-| 14 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
+| 14 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(3) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
 | 15 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
 | 16 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
 | 17 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 질문 묶음은 개수 부족의 까닭도 적는다 |
@@ -1998,7 +1973,6 @@ erDiagram
 - 인덱스 `exp_question_set_base_question_set_id_index`: (base_question_set_id)
 - 인덱스 `exp_question_set_persona_id_index`: (persona_id)
 - 인덱스 `exp_question_set_default_question_set_id_index`: (default_question_set_id)
-- 유니크 인덱스 `exp_question_set_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN default_question_set_id IS NOT NULL THEN persona_id ELSE '-' END END)
 - CHECK `exp_question_set_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_question_set_check_2`: `(REGEXP_LIKE(question_set_id, '^EQS[0-9]{16}$'))`
 - CHECK `exp_question_set_check_5`: `(regeneration_scope IN ('ALL', 'SELECTED'))`
@@ -2071,7 +2045,6 @@ erDiagram
 - 인덱스 `exp_follow_up_recommendation_utterance_id_index`: (utterance_id)
 - 인덱스 `exp_follow_up_recommendation_question_id_index`: (question_id)
 - 인덱스 `exp_follow_up_recommendation_prepared_question_id_index`: (prepared_question_id)
-- 유니크 인덱스 `exp_follow_up_recommendation_agent_key_unique`: (CASE WHEN agent_recommendation_key IS NOT NULL THEN interview_session_id END, agent_recommendation_key)
 - CHECK `exp_follow_up_recommendation_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_follow_up_recommendation_check_2`: `(REGEXP_LIKE(recommendation_id, '^EFR[0-9]{16}$'))`
 - CHECK `exp_follow_up_recommendation_check_3`: `(origin_kind IN ('PREPARED', 'ANSWER'))`
@@ -2124,7 +2097,7 @@ erDiagram
 | 3 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
 | 4 | `interview_kind_code` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N |  | 경력 에이전트의 면접 종류 코드(agent.interview_kind_code)와 견준다 |
 | 5 | `match_status` | 맞춘 결과 | VARCHAR2(20 CHAR) | N |  | 맞춘 결과 MATCHED(맞춤) · DUPLICATE(같은 지원자의 같은 면접 종류가 이미 있음) · UNKNOWN_KIND(그 유형에 없는 면접 종류) · NO_TYPE(지원자의 유형을 정하지 못함) · NO_APPLICANT(기본사항에 없는 지원자) |
-| 6 | `schedule_number` | 채용 면접 시스템의 면접ID | VARCHAR2(30 CHAR) | N | UK | 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다 |
+| 6 | `schedule_number` | 채용 면접 시스템의 면접ID | VARCHAR2(30 CHAR) | N |  | 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다 |
 | 7 | `start_at` | 시작 시각(면접일 포함) | TIMESTAMP | N |  |  |
 | 8 | `end_at` | 끝 시각(이 시각은 포함하지 않음) | TIMESTAMP | Y |  |  |
 | 9 | `place_name` | 장소 | VARCHAR2(100 CHAR) | Y |  |  |
@@ -2136,11 +2109,10 @@ erDiagram
 
 - 기본 키: (`interview_id`)
 - FK `exp_interview_schedule_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
-- 유니크 `exp_interview_schedule_source_unique`: (schedule_number)
-- 인덱스 `exp_interview_schedule_applicant_number_index`: (applicant_number)
+- 인덱스 `exp_interview_schedule_schedule_number_index`: (schedule_number)
+- 인덱스 `exp_interview_schedule_applicant_number_index`: (applicant_number, match_status, start_at)
 - 인덱스 `exp_interview_schedule_start_at_index`: (start_at)
 - 인덱스 `exp_interview_schedule_agent_id_index`: (agent_id)
-- 유니크 인덱스 `exp_interview_schedule_matched_unique`: (CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN agent_id END)
 - CHECK `exp_interview_schedule_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_interview_schedule_check_2`: `(REGEXP_LIKE(interview_id, '^EIV[0-9]{16}$'))`
 - CHECK `exp_interview_schedule_check_3`: `(match_status IN ('MATCHED', 'DUPLICATE', 'UNKNOWN_KIND', 'NO_TYPE', 'NO_APPLICANT'))`
@@ -2195,7 +2167,6 @@ erDiagram
 - 기본 키: (`interview_session_id`)
 - FK `exp_interview_session_interview_id_foreign_key`: (interview_id) → `experienced_interview_schedule`(interview_id)
 - 인덱스 `exp_interview_session_interview_id_index`: (interview_id)
-- 유니크 인덱스 `exp_interview_session_schedule_unique`: (CASE WHEN is_deleted = 'N' THEN interview_id END)
 - CHECK `exp_interview_session_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_interview_session_check_2`: `(REGEXP_LIKE(interview_session_id, '^ERM[0-9]{16}$'))`
 - CHECK `exp_interview_session_check_3`: `(session_status IN ('CREATED', 'LIVE', 'ENDED'))`
@@ -2211,10 +2182,10 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `utterance_id` | 받아 적은 말 ID | VARCHAR2(20 CHAR) | N | PK | EUT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EUT2026120500000001. 시퀀스 experienced_sequence |
-| 2 | `interview_session_id` | 어느 방의 말인가 | VARCHAR2(20 CHAR) | N | FK, UK | → experienced_interview_session.interview_session_id |
+| 2 | `interview_session_id` | 어느 방의 말인가 | VARCHAR2(20 CHAR) | N | FK | → experienced_interview_session.interview_session_id |
 | 3 | `question_id` | 어느 질문에 대한 말인가 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id. 모르면 NULL |
-| 4 | `transcript_source` | 어느 받아 적기의 결과인가 | VARCHAR2(10 CHAR) | N | UK | LIVE(면접 중 실시간) · POST(면접 뒤 전체 음성을 다시 받아 적음) (결정, 2026-12-05 사용자 "권장대로 하자") |
-| 5 | `sequence_number` | 방 · 출처 안의 순번(1부터) | NUMBER(10,0) | N | UK |  |
+| 4 | `transcript_source` | 어느 받아 적기의 결과인가 | VARCHAR2(10 CHAR) | N |  | LIVE(면접 중 실시간) · POST(면접 뒤 전체 음성을 다시 받아 적음) (결정, 2026-12-05 사용자 "권장대로 하자") |
+| 5 | `sequence_number` | 방 · 출처 안의 순번(1부터) | NUMBER(10,0) | N |  |  |
 | 6 | `speaker` | 말한 사람 | VARCHAR2(20 CHAR) | N |  | 말한 사람 INTERVIEWER(면접위원) · CANDIDATE(지원자) · UNKNOWN(미확인) |
 | 7 | `speaker_method` | 말한 사람 판정 방법 | VARCHAR2(20 CHAR) | Y |  | 말한 사람을 어떻게 알아냈나 MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL |
 | 8 | `raw_text` | 받아 적은 그대로의 글 | VARCHAR2(1000 CHAR) | Y |  | 서버는 빈 말을 넣지 않는다(Oracle 은 빈 글을 NULL 로 보아 NOT NULL 은 걸지 않는다). 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다 |
@@ -2230,7 +2201,7 @@ erDiagram
 - 기본 키: (`utterance_id`)
 - FK `exp_interview_utterance_interview_session_id_foreign_key`: (interview_session_id) → `experienced_interview_session`(interview_session_id)
 - FK `exp_interview_utterance_question_id_foreign_key`: (question_id) → `experienced_question`(question_id)
-- 유니크 `exp_interview_utterance_order_unique`: (interview_session_id, transcript_source, sequence_number)
+- 인덱스 `exp_interview_utterance_order_index`: (interview_session_id, transcript_source, sequence_number)
 - 인덱스 `exp_interview_utterance_question_id_index`: (question_id)
 - CHECK `exp_interview_utterance_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_interview_utterance_check_2`: `(REGEXP_LIKE(utterance_id, '^EUT[0-9]{16}$'))`
@@ -2296,8 +2267,6 @@ erDiagram
 - 인덱스 `exp_question_asked_mark_recommendation_index`: (employee_number, recommendation_id)
 - 인덱스 `exp_question_asked_mark_question_id_index`: (question_id)
 - 인덱스 `exp_question_asked_mark_recommendation_id_index`: (recommendation_id)
-- 유니크 인덱스 `exp_question_asked_mark_question_unique`: (CASE WHEN question_id IS NOT NULL THEN employee_number END, question_id)
-- 유니크 인덱스 `exp_question_asked_mark_recommendation_unique`: (CASE WHEN recommendation_id IS NOT NULL THEN employee_number END, recommendation_id)
 - CHECK `exp_question_asked_mark_check_1`: `(is_deleted IN ('Y', 'N'))`
 - CHECK `exp_question_asked_mark_check_2`: `(REGEXP_LIKE(asked_mark_id, '^EAM[0-9]{16}$'))`
 - CHECK `exp_question_asked_mark_check_3`: `((question_id IS NOT NULL AND recommendation_id IS NULL) OR (question_id IS NULL AND recommendation_id IS NOT NULL))`

@@ -61,7 +61,6 @@ COMMENT ON COLUMN experienced_applicant_import.updated_by IS '수정아이디. �
 COMMENT ON COLUMN experienced_applicant_import.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 COMMENT ON COLUMN experienced_applicant_import.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 -- ID: 'EXI' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')
-CREATE UNIQUE INDEX exp_applicant_import_running_unique ON experienced_applicant_import (CASE WHEN import_status = 'RUNNING' THEN 'RUNNING' END);
 CREATE INDEX exp_applicant_import_created_at_index ON experienced_applicant_import (created_at);
 
 -- 경력 기본사항
@@ -70,9 +69,9 @@ CREATE TABLE experienced_applicant (
   applicant_type        VARCHAR2(30 CHAR),
   name                  VARCHAR2(50 CHAR) NOT NULL,
   sourcing_channel      VARCHAR2(50 CHAR),
-  apply_department_code VARCHAR2(20 CHAR),
+  apply_department_code VARCHAR2(30 CHAR),
   apply_department_name VARCHAR2(100 CHAR),
-  recruiter_code        VARCHAR2(30 CHAR),
+  recruiter_employee_number VARCHAR2(30 CHAR),
   data_base_at          TIMESTAMP,
   military_service_status VARCHAR2(20 CHAR),
   military_period       VARCHAR2(50 CHAR),
@@ -91,7 +90,7 @@ COMMENT ON COLUMN experienced_applicant.name IS '이름';
 COMMENT ON COLUMN experienced_applicant.sourcing_channel IS '발굴경로(헤드헌터 · 추천 · 직접지원 등)';
 COMMENT ON COLUMN experienced_applicant.apply_department_code IS '지원부서코드. DB 뷰라 코드도 받는다(2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_applicant.apply_department_name IS '지원부서명. 화면에 보이는 값';
-COMMENT ON COLUMN experienced_applicant.recruiter_code IS '채용담당자 사번. 이름은 저장하지 않고 화면에서 사내 사람 정보로 찾는다(없으면 -. 2026-12-05 사용자)';
+COMMENT ON COLUMN experienced_applicant.recruiter_employee_number IS '채용담당자 사번. 이름은 저장하지 않고 화면에서 사내 사람 정보로 찾는다(없으면 -. 2026-12-05 사용자)';
 COMMENT ON COLUMN experienced_applicant.data_base_at IS '데이터기준일';
 COMMENT ON COLUMN experienced_applicant.military_service_status IS '병역구분(채용 시스템 뷰의 military_status). 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다';
 COMMENT ON COLUMN experienced_applicant.military_period IS '병역기간(채용 시스템 뷰의 military_period. 글자 그대로). 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다';
@@ -362,7 +361,6 @@ COMMENT ON COLUMN experienced_applicant_attachment.updated_by IS '수정아이�
 COMMENT ON COLUMN experienced_applicant_attachment.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 COMMENT ON COLUMN experienced_applicant_attachment.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 -- ID: 'EXA' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')
-CREATE UNIQUE INDEX exp_applicant_attachment_sequence_unique ON experienced_applicant_attachment (CASE WHEN is_deleted = 'N' THEN applicant_number END, CASE WHEN is_deleted = 'N' THEN sequence_number END);
 CREATE INDEX exp_applicant_attachment_applicant_number_index ON experienced_applicant_attachment (applicant_number);
 CREATE INDEX exp_applicant_attachment_extraction_status_last_attempted_at_index ON experienced_applicant_attachment (extraction_status, last_attempted_at);
 
@@ -437,9 +435,8 @@ COMMENT ON COLUMN experienced_interview_schedule.updated_at IS '수정일. 마�
 COMMENT ON COLUMN experienced_interview_schedule.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 -- ID: 'EIV' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')
 ALTER TABLE experienced_interview_schedule ADD CONSTRAINT exp_interview_schedule_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
-CREATE UNIQUE INDEX exp_interview_schedule_source_unique ON experienced_interview_schedule (schedule_number);
-CREATE UNIQUE INDEX exp_interview_schedule_matched_unique ON experienced_interview_schedule (CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN agent_id END);
-CREATE INDEX exp_interview_schedule_applicant_number_index ON experienced_interview_schedule (applicant_number);
+CREATE INDEX exp_interview_schedule_schedule_number_index ON experienced_interview_schedule (schedule_number);
+CREATE INDEX exp_interview_schedule_applicant_number_index ON experienced_interview_schedule (applicant_number, match_status, start_at);
 CREATE INDEX exp_interview_schedule_start_at_index ON experienced_interview_schedule (start_at);
 CREATE INDEX exp_interview_schedule_agent_id_index ON experienced_interview_schedule (agent_id);
 
@@ -475,7 +472,7 @@ CREATE TABLE experienced_pre_interview_report (
   is_current              VARCHAR2(1 CHAR) NOT NULL,
   generation_status       VARCHAR2(20 CHAR) NOT NULL,
   creation_cause          VARCHAR2(30 CHAR) NOT NULL,
-  attempt_count           NUMBER(2) NOT NULL,
+  attempt_count           NUMBER(3) DEFAULT 1 NOT NULL,
   last_attempted_at       TIMESTAMP NOT NULL,
   next_attempt_at         TIMESTAMP,
   content                 CLOB,
@@ -518,7 +515,6 @@ COMMENT ON COLUMN experienced_pre_interview_report.updated_by IS '수정아이�
 COMMENT ON COLUMN experienced_pre_interview_report.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 COMMENT ON COLUMN experienced_pre_interview_report.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 -- ID: 'EPR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')
-CREATE UNIQUE INDEX exp_pre_interview_report_current_unique ON experienced_pre_interview_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END);
 CREATE INDEX exp_pre_interview_report_applicant_number_index ON experienced_pre_interview_report (applicant_number);
 CREATE INDEX exp_pre_interview_report_generation_status_next_attempt_at_index ON experienced_pre_interview_report (generation_status, next_attempt_at);
 
@@ -563,7 +559,7 @@ CREATE TABLE experienced_interview_kind_report (
   is_current               VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   generation_status        VARCHAR2(20 CHAR) NOT NULL,
   creation_cause           VARCHAR2(30 CHAR) NOT NULL,
-  attempt_count            NUMBER(2) DEFAULT 1 NOT NULL,
+  attempt_count            NUMBER(3) DEFAULT 1 NOT NULL,
   last_attempted_at        TIMESTAMP NOT NULL,
   next_attempt_at          TIMESTAMP,
   failure_reason           VARCHAR2(1000 CHAR),
@@ -614,7 +610,6 @@ COMMENT ON COLUMN experienced_interview_kind_report.is_deleted IS '삭제 유무
 -- ID: 'EKR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
 ALTER TABLE experienced_interview_kind_report ADD CONSTRAINT exp_interview_kind_report_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES agent(agent_id);
 ALTER TABLE experienced_interview_kind_report ADD CONSTRAINT exp_interview_kind_report_pre_interview_report_id_foreign_key FOREIGN KEY (pre_interview_report_id) REFERENCES experienced_pre_interview_report(pre_interview_report_id);
-CREATE UNIQUE INDEX exp_interview_kind_report_current_unique ON experienced_interview_kind_report (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END);
 CREATE INDEX exp_interview_kind_report_applicant_number_index ON experienced_interview_kind_report (applicant_number);
 CREATE INDEX exp_interview_kind_report_agent_id_index ON experienced_interview_kind_report (agent_id);
 CREATE INDEX exp_interview_kind_report_pre_interview_report_id_index ON experienced_interview_kind_report (pre_interview_report_id);
@@ -635,7 +630,7 @@ CREATE TABLE experienced_question_set (
   creation_cause              VARCHAR2(30 CHAR) NOT NULL,
   regeneration_scope          VARCHAR2(20 CHAR) NOT NULL,
   target_question_count       NUMBER(2) NOT NULL,
-  attempt_count               NUMBER(2) NOT NULL,
+  attempt_count               NUMBER(3) DEFAULT 1 NOT NULL,
   last_attempted_at           TIMESTAMP NOT NULL,
   next_attempt_at             TIMESTAMP,
   failure_reason              VARCHAR2(1000 CHAR),
@@ -694,7 +689,6 @@ ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_pre_intervi
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_kind_report_id_foreign_key FOREIGN KEY (kind_report_id) REFERENCES experienced_interview_kind_report(kind_report_id);
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_base_question_set_id_foreign_key FOREIGN KEY (base_question_set_id) REFERENCES experienced_question_set(question_set_id);
 ALTER TABLE experienced_question_set ADD CONSTRAINT exp_question_set_default_question_set_id_foreign_key FOREIGN KEY (default_question_set_id) REFERENCES experienced_question_set(question_set_id);
-CREATE UNIQUE INDEX exp_question_set_current_unique ON experienced_question_set (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN default_question_set_id IS NOT NULL THEN persona_id ELSE '-' END END);
 CREATE INDEX exp_question_set_applicant_number_agent_id_index ON experienced_question_set (applicant_number, agent_id);
 CREATE INDEX exp_question_set_agent_id_index ON experienced_question_set (agent_id);
 CREATE INDEX exp_question_set_generation_result_next_attempt_at_index ON experienced_question_set (generation_result, next_attempt_at);
@@ -761,7 +755,7 @@ ALTER TABLE experienced_question ADD CONSTRAINT exp_question_parent_question_id_
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_copied_from_question_id_foreign_key FOREIGN KEY (copied_from_question_id) REFERENCES experienced_question(question_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_question_type_id_foreign_key FOREIGN KEY (question_type_id) REFERENCES question_type(question_type_id);
 ALTER TABLE experienced_question ADD CONSTRAINT exp_question_default_question_id_foreign_key FOREIGN KEY (default_question_id) REFERENCES experienced_question(question_id);
-CREATE UNIQUE INDEX exp_question_order_unique ON experienced_question (question_set_id, NVL(parent_question_id, '-'), sequence_number);
+CREATE INDEX exp_question_set_index ON experienced_question (question_set_id, parent_question_id, sequence_number);
 CREATE INDEX exp_question_parent_question_id_index ON experienced_question (parent_question_id);
 CREATE INDEX exp_question_copied_from_question_id_index ON experienced_question (copied_from_question_id);
 CREATE INDEX exp_question_question_type_id_index ON experienced_question (question_type_id);
@@ -807,7 +801,6 @@ COMMENT ON COLUMN experienced_interview_session.updated_at IS '수정일. 마지
 COMMENT ON COLUMN experienced_interview_session.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 -- ID: 'ERM' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')
 ALTER TABLE experienced_interview_session ADD CONSTRAINT exp_interview_session_interview_id_foreign_key FOREIGN KEY (interview_id) REFERENCES experienced_interview_schedule(interview_id);
-CREATE UNIQUE INDEX exp_interview_session_schedule_unique ON experienced_interview_session (CASE WHEN is_deleted = 'N' THEN interview_id END);
 CREATE INDEX exp_interview_session_interview_id_index ON experienced_interview_session (interview_id);
 
 -- 경력 받아 적은 말
@@ -855,7 +848,7 @@ COMMENT ON COLUMN experienced_interview_utterance.is_deleted IS '삭제 유무. 
 -- ID: 'EUT' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')
 ALTER TABLE experienced_interview_utterance ADD CONSTRAINT exp_interview_utterance_interview_session_id_foreign_key FOREIGN KEY (interview_session_id) REFERENCES experienced_interview_session(interview_session_id);
 ALTER TABLE experienced_interview_utterance ADD CONSTRAINT exp_interview_utterance_question_id_foreign_key FOREIGN KEY (question_id) REFERENCES experienced_question(question_id);
-CREATE UNIQUE INDEX exp_interview_utterance_order_unique ON experienced_interview_utterance (interview_session_id, transcript_source, sequence_number);
+CREATE INDEX exp_interview_utterance_order_index ON experienced_interview_utterance (interview_session_id, transcript_source, sequence_number);
 CREATE INDEX exp_interview_utterance_question_id_index ON experienced_interview_utterance (question_id);
 
 -- 경력 실시간 꼬리 질문 추천
@@ -904,7 +897,7 @@ ALTER TABLE experienced_follow_up_recommendation ADD CONSTRAINT exp_follow_up_re
 ALTER TABLE experienced_follow_up_recommendation ADD CONSTRAINT exp_follow_up_recommendation_utterance_id_foreign_key FOREIGN KEY (utterance_id) REFERENCES experienced_interview_utterance(utterance_id);
 ALTER TABLE experienced_follow_up_recommendation ADD CONSTRAINT exp_follow_up_recommendation_question_id_foreign_key FOREIGN KEY (question_id) REFERENCES experienced_question(question_id);
 ALTER TABLE experienced_follow_up_recommendation ADD CONSTRAINT exp_follow_up_recommendation_prepared_question_id_foreign_key FOREIGN KEY (prepared_question_id) REFERENCES experienced_question(question_id);
-CREATE UNIQUE INDEX exp_follow_up_recommendation_agent_key_unique ON experienced_follow_up_recommendation (CASE WHEN agent_recommendation_key IS NOT NULL THEN interview_session_id END, agent_recommendation_key);
+CREATE INDEX exp_follow_up_recommendation_agent_key_index ON experienced_follow_up_recommendation (interview_session_id, agent_recommendation_key);
 CREATE INDEX exp_follow_up_recommendation_utterance_id_index ON experienced_follow_up_recommendation (utterance_id);
 CREATE INDEX exp_follow_up_recommendation_question_id_index ON experienced_follow_up_recommendation (question_id);
 CREATE INDEX exp_follow_up_recommendation_prepared_question_id_index ON experienced_follow_up_recommendation (prepared_question_id);
@@ -966,8 +959,6 @@ COMMENT ON COLUMN experienced_question_asked_mark.is_deleted IS '삭제 유무. 
 -- ID: 'EAM' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(experienced_sequence.NEXTVAL, 8, '0')
 ALTER TABLE experienced_question_asked_mark ADD CONSTRAINT exp_question_asked_mark_question_id_foreign_key FOREIGN KEY (question_id) REFERENCES experienced_question(question_id);
 ALTER TABLE experienced_question_asked_mark ADD CONSTRAINT exp_question_asked_mark_recommendation_id_foreign_key FOREIGN KEY (recommendation_id) REFERENCES experienced_follow_up_recommendation(recommendation_id);
-CREATE UNIQUE INDEX exp_question_asked_mark_question_unique ON experienced_question_asked_mark (CASE WHEN question_id IS NOT NULL THEN employee_number END, question_id);
-CREATE UNIQUE INDEX exp_question_asked_mark_recommendation_unique ON experienced_question_asked_mark (CASE WHEN recommendation_id IS NOT NULL THEN employee_number END, recommendation_id);
 CREATE INDEX exp_question_asked_mark_question_id_index ON experienced_question_asked_mark (question_id);
 CREATE INDEX exp_question_asked_mark_recommendation_id_index ON experienced_question_asked_mark (recommendation_id);
 

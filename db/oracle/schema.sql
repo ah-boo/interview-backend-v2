@@ -28,9 +28,9 @@ create sequence question_sequence start with 1 increment by  1;
         applicant_type varchar2(30 char),
         name varchar2(50 char) not null,
         sourcing_channel varchar2(50 char),
-        apply_department_code varchar2(20 char),
+        apply_department_code varchar2(30 char),
         apply_department_name varchar2(100 char),
-        recruiter_code varchar2(30 char),
+        recruiter_employee_number varchar2(30 char),
         data_base_at timestamp,
         military_service_status varchar2(20 char),
         military_period varchar2(50 char),
@@ -245,7 +245,7 @@ create sequence question_sequence start with 1 increment by  1;
         is_current varchar2(1 char) not null,
         generation_status varchar2(20 char) not null,
         creation_cause varchar2(30 char) not null,
-        attempt_count number(2) not null,
+        attempt_count number(3) not null,
         last_attempted_at timestamp not null,
         next_attempt_at timestamp,
         failure_reason varchar2(1000 char),
@@ -375,7 +375,7 @@ create sequence question_sequence start with 1 increment by  1;
         is_current varchar2(1 char) not null,
         generation_status varchar2(20 char) not null,
         creation_cause varchar2(30 char) not null,
-        attempt_count number(2) not null,
+        attempt_count number(3) not null,
         last_attempted_at timestamp not null,
         next_attempt_at timestamp,
         content clob,
@@ -456,7 +456,7 @@ create sequence question_sequence start with 1 increment by  1;
         creation_cause varchar2(30 char) not null,
         regeneration_scope varchar2(20 char) not null,
         target_question_count number(2) not null,
-        attempt_count number(2) not null,
+        attempt_count number(3) not null,
         last_attempted_at timestamp not null,
         next_attempt_at timestamp,
         failure_reason varchar2(1000 char),
@@ -531,7 +531,6 @@ create sequence question_sequence start with 1 increment by  1;
         award_name varchar2(200 char),
         award_organization varchar2(100 char),
         award_detail clob,
-        season_id varchar2(50 char),
         created_by varchar2(30 char) not null,
         created_at timestamp not null,
         updated_by varchar2(30 char) not null,
@@ -705,7 +704,6 @@ create sequence question_sequence start with 1 increment by  1;
     create table new_grad_applicant_essay (
         recruitment_id varchar2(20 char) not null,
         applicant_number varchar2(20 char) not null,
-        rw varchar2(50 char),
         essay_topic_1 varchar2(500 char),
         essay_1 clob,
         essay_topic_2 varchar2(500 char),
@@ -748,7 +746,7 @@ create sequence question_sequence start with 1 increment by  1;
         generation_status varchar2(20 char) not null,
         creation_cause varchar2(30 char) not null,
         needs_regeneration varchar2(1 char) not null,
-        attempt_count number(2) not null,
+        attempt_count number(3) not null,
         last_attempted_at timestamp not null,
         next_attempt_at timestamp,
         failure_reason varchar2(1000 char),
@@ -801,7 +799,7 @@ create sequence question_sequence start with 1 increment by  1;
         generation_status varchar2(20 char) not null,
         creation_cause varchar2(30 char) not null,
         needs_regeneration varchar2(1 char) not null,
-        attempt_count number(2) not null,
+        attempt_count number(3) not null,
         last_attempted_at timestamp not null,
         next_attempt_at timestamp,
         content clob,
@@ -867,7 +865,7 @@ create sequence question_sequence start with 1 increment by  1;
         regeneration_scope varchar2(20 char) not null,
         needs_regeneration varchar2(1 char) not null,
         target_question_count number(2) not null,
-        attempt_count number(2) not null,
+        attempt_count number(3) not null,
         last_attempted_at timestamp not null,
         next_attempt_at timestamp,
         failure_reason varchar2(1000 char),
@@ -1028,18 +1026,14 @@ create index exp_interview_kind_report_agent_id_index on experienced_interview_k
 create index exp_interview_kind_report_pre_interview_report_id_index on experienced_interview_kind_report (pre_interview_report_id);
 create index exp_interview_kind_report_generation_status_next_attempt_at_index on experienced_interview_kind_report (generation_status, next_attempt_at);
 create index exp_interview_report_report_status_next_attempt_at_index on experienced_interview_report (report_status, next_attempt_at);
-create index exp_interview_schedule_applicant_number_index on experienced_interview_schedule (applicant_number);
+create index exp_interview_schedule_schedule_number_index on experienced_interview_schedule (schedule_number);
+create index exp_interview_schedule_applicant_number_index on experienced_interview_schedule (applicant_number, match_status, start_at);
 create index exp_interview_schedule_start_at_index on experienced_interview_schedule (start_at);
 create index exp_interview_schedule_agent_id_index on experienced_interview_schedule (agent_id);
-
-    alter table experienced_interview_schedule 
-       add constraint exp_interview_schedule_source_unique unique (schedule_number);
 create index exp_interview_schedule_interviewer_employee_number_index on experienced_interview_schedule_interviewer (employee_number);
 create index exp_interview_session_interview_id_index on experienced_interview_session (interview_id);
+create index exp_interview_utterance_order_index on experienced_interview_utterance (interview_session_id, transcript_source, sequence_number);
 create index exp_interview_utterance_question_id_index on experienced_interview_utterance (question_id);
-
-    alter table experienced_interview_utterance 
-       add constraint exp_interview_utterance_order_unique unique (interview_session_id, transcript_source, sequence_number);
 create index exp_mail_delivery_delivery_status_next_attempt_at_index on experienced_mail_delivery (delivery_status, next_attempt_at);
 create index exp_pre_interview_report_applicant_number_index on experienced_pre_interview_report (applicant_number);
 create index exp_pre_interview_report_generation_status_next_attempt_at_index on experienced_pre_interview_report (generation_status, next_attempt_at);
@@ -1070,9 +1064,7 @@ create index new_grad_applicant_certificate_created_at_index on new_grad_applica
 create index new_grad_applicant_course_created_at_index on new_grad_applicant_course (recruitment_id, created_at);
 create index new_grad_applicant_education_created_at_index on new_grad_applicant_education (recruitment_id, created_at);
 create index new_grad_applicant_essay_created_at_index on new_grad_applicant_essay (recruitment_id, created_at);
-
-    alter table new_grad_applicant_schedule 
-       add constraint new_grad_applicant_schedule_unique_1 unique (recruitment_id, interview_kind_code, group_code, interview_order);
+create index new_grad_applicant_schedule_group_order_index on new_grad_applicant_schedule (recruitment_id, interview_kind_code, group_code, interview_order);
 create index new_grad_interview_kind_report_recruitment_id_applicant_number_index on new_grad_interview_kind_report (recruitment_id, applicant_number);
 create index new_grad_interview_kind_report_agent_id_index on new_grad_interview_kind_report (agent_id);
 create index new_grad_interview_kind_report_pre_interview_report_id_index on new_grad_interview_kind_report (pre_interview_report_id);
@@ -1097,8 +1089,5 @@ create index new_grad_question_set_default_question_set_id_index on new_grad_que
 create index new_grad_recruitment_status_interview_end_date_index on new_grad_recruitment (status, interview_end_date);
 create index permission_assignment_employee_number_index on permission_assignment (employee_number);
 create index permission_assignment_department_code_index on permission_assignment (department_code);
-
-    alter table permission_assignment 
-       add constraint permission_assignment_target_unique unique (permission_code, employee_number, department_code, grant_source);
 create index question_type_agent_id_sort_order_index on question_type (agent_id, sort_order);
 create index report_item_agent_id_sort_order_index on report_item (agent_id, sort_order);

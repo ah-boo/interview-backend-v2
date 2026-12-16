@@ -41,8 +41,6 @@ COMMENT ON COLUMN agent.updated_by IS '수정아이디. 마지막으로 고친 �
 COMMENT ON COLUMN agent.updated_at IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 COMMENT ON COLUMN agent.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 -- ID: 'AGT' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0')
-CREATE UNIQUE INDEX agent_code_unique ON agent (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_code END);
-CREATE UNIQUE INDEX agent_name_unique ON agent (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_name END);
 CREATE INDEX agent_applicant_type_index ON agent (applicant_type);
 
 -- 질문 준비
@@ -133,7 +131,6 @@ COMMENT ON COLUMN question_type.updated_at IS '수정일. 마지막으로 고친
 COMMENT ON COLUMN question_type.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 -- ID: 'QTP' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0')
 ALTER TABLE question_type ADD CONSTRAINT question_type_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES question_generation_setting(agent_id);
-CREATE UNIQUE INDEX question_type_name_unique ON question_type (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN question_type_name END);
 CREATE INDEX question_type_agent_id_sort_order_index ON question_type (agent_id, sort_order);
 
 -- 꼬리 질문 추천
@@ -228,7 +225,6 @@ COMMENT ON COLUMN report_item.updated_at IS '수정일. 마지막으로 고친 �
 COMMENT ON COLUMN report_item.is_deleted IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 -- ID: 'RPI' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0')
 ALTER TABLE report_item ADD CONSTRAINT report_item_agent_id_foreign_key FOREIGN KEY (agent_id) REFERENCES report_setting(agent_id);
-CREATE UNIQUE INDEX report_item_name_unique ON report_item (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN item_name END);
 CREATE INDEX report_item_agent_id_sort_order_index ON report_item (agent_id, sort_order);
 
 -- 처음 값(목업의 에이전트 14개와 설정)

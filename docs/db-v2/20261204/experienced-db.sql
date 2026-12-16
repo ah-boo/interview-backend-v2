@@ -321,6 +321,7 @@ CREATE TABLE experienced_applicant_attachment (
   extracted_text            CLOB,
   failure_reason            VARCHAR2(1000 CHAR),
   extraction_round          NUMBER(5) DEFAULT 1 NOT NULL,
+  extracted_text_round      NUMBER(5),
   last_attempted_at         TIMESTAMP,
   extracted_at              TIMESTAMP,
   created_by                VARCHAR2(30 CHAR) NOT NULL,
@@ -352,7 +353,8 @@ COMMENT ON COLUMN experienced_applicant_attachment.storage_path IS '파일 저�
 COMMENT ON COLUMN experienced_applicant_attachment.extracted_text IS '뽑힌 글. 사람이 고치지 않는다(2026-11-27 사용자 결정)';
 COMMENT ON COLUMN experienced_applicant_attachment.failure_reason IS '받기 실패 · 추출 실패 · 글자 적음의 까닭';
 COMMENT ON COLUMN experienced_applicant_attachment.extraction_round IS '추출 회차. 처음 1, 다시 받거나 다시 추출할 때마다 1씩 늘린다';
-COMMENT ON COLUMN experienced_applicant_attachment.last_attempted_at IS '마지막으로 받기 · 추출을 시작한 때. 받기 전이면 NULL. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(2절 11번)';
+COMMENT ON COLUMN experienced_applicant_attachment.extracted_text_round IS '지금 글(extracted_text)을 처음 뽑은 회차. 글이 없으면 NULL. 다시 추출한 글이 앞과 같으면 그대로 둔다(사전 리포트가 쓴 글이 바뀌었는지 견줄 때 쓴다. 2026-12-16)';
+COMMENT ON COLUMN experienced_applicant_attachment.last_attempted_at IS '마지막으로 받기 · 추출을 시작한 때. 받기 전이거나 추출 순서를 기다리면 NULL. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(2절 11번)';
 COMMENT ON COLUMN experienced_applicant_attachment.extracted_at IS '마지막 추출이 끝난 때';
 COMMENT ON COLUMN experienced_applicant_attachment.created_by IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
 COMMENT ON COLUMN experienced_applicant_attachment.created_at IS '등록일. 넣은 때';

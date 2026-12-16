@@ -88,6 +88,7 @@ class ExpGeneration {
     private final ExperiencedProperties props;
     private final BriefingProperties briefingProps;
     private final ExpGenerationRunner runner;
+    private final ExpAutoGeneration autoGeneration;
     private final TransactionTemplate tx;
     /** 이 서버에서 지금 Agent 를 부르고 있는 줄(같은 줄을 두 번 돌리지 않게). */
     private final Set<String> working = ConcurrentHashMap.newKeySet();
@@ -102,7 +103,7 @@ class ExpGeneration {
             ExpInterviewScheduleRepository scheduleRepository, ExpStore store, AgentConfigService agentConfigService,
             QuestionPrepService questionPrepService, PersonaService personaService, AgentClient agentClient, ExperiencedProperties props,
             BriefingProperties briefingProps,
-            @Lazy ExpGenerationRunner runner, PlatformTransactionManager transactionManager) {
+            @Lazy ExpGenerationRunner runner, @Lazy ExpAutoGeneration autoGeneration, PlatformTransactionManager transactionManager) {
         this.reportRepository = reportRepository;
         this.reportFileRepository = reportFileRepository;
         this.setRepository = setRepository;
@@ -118,6 +119,7 @@ class ExpGeneration {
         this.props = props;
         this.briefingProps = briefingProps;
         this.runner = runner;
+        this.autoGeneration = autoGeneration;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -170,17 +172,23 @@ class ExpGeneration {
         boolean any = false;
         boolean usable = false;
         boolean renewing = false;
+        String currentReportId = null;
         for (ExpPreInterviewReport r : reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
             any = true;
             usable = usable || r.isInFlight() || r.isCurrent();
             renewing = renewing || r.isInFlight();
+            if (r.isCurrent()) {
+                currentReportId = r.getId();
+            }
         }
         if (!usable) {
             startReport(applicantId, who, any ? cause : ExpQuestionSet.CAUSE_FIRST);
             renewing = true;
         }
         // 공통 부분을 새로 만드는 중이면(처음 · 다시 추출 · 사전 리포트만 다시 만들기) 그것을 보고 만드는 면접 종류별 리포트도 새로 만든다(2026-12-15)
-        ExpKindReport kind = ensureKind(applicantId, agent.getId(), renewing, cause, who, now);
+        // 첨부파일이 바뀌어 다시 만들 때는 앞의 사전 리포트로 만든 면접 종류별 리포트도 쓰지 않는다(2026-12-16)
+        ExpKindReport kind = ensureKind(applicantId, agent.getId(), renewing,
+                ExpQuestionSet.CAUSE_ATTACHMENT_CHANGED.equals(cause) ? currentReportId : null, cause, who, now);
         final String setId = set.getId();
         final String kindId = kind == null ? null : kind.getId();
         afterCommit(new Runnable() {
@@ -206,10 +214,11 @@ class ExpGeneration {
     }
 
     /**
-     * 그 지원자 × 면접 종류의 리포트가 필요하면 만들기를 시작한다: 만드는 중인 것도 지금 쓰는 것도 없거나, 공통 부분을 새로 만드는 중일 때(commonRenewing).
+     * 그 지원자 × 면접 종류의 리포트가 필요하면 만들기를 시작한다: 만드는 중인 것도 지금 쓰는 것도 없거나, 공통 부분을 새로 만드는 중일 때(commonRenewing),
+     * 지금 것이 madeFrom(비어 있지 않으면) 말고 다른 사전 리포트로 만든 것일 때.
      * 새로 시작했으면 그 줄, 아니면 null. 질문만 다시 만들 때는 지금 것을 그대로 쓴다.
      */
-    private ExpKindReport ensureKind(String applicantId, String agentId, boolean commonRenewing, String cause, String who, LocalDateTime now) {
+    private ExpKindReport ensureKind(String applicantId, String agentId, boolean commonRenewing, String madeFrom, String cause, String who, LocalDateTime now) {
         ExpKindReport current = null;
         for (ExpKindReport k : kindRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
             if (!agentId.equals(k.getAgentId())) {
@@ -222,7 +231,7 @@ class ExpGeneration {
                 current = k;
             }
         }
-        if (current != null && !commonRenewing) {
+        if (current != null && !commonRenewing && (madeFrom == null || madeFrom.equals(current.getPreInterviewReportId()))) {
             return null;
         }
         return newKind(applicantId, agentId, current == null ? ExpQuestionSet.CAUSE_FIRST : cause, who, now);
@@ -308,13 +317,13 @@ class ExpGeneration {
         return null;
     }
 
-    /** 지금의 첨부파일들을 한 글자로(끝난 파일만. 쓴 파일은 추출 회차까지). 사전 리포트가 쓴 것과 견줄 때 쓴다. */
+    /** 지금의 첨부파일들을 한 글자로(끝난 파일만. 쓴 파일은 지금 글을 뽑은 회차까지. 다시 추출해도 글이 같으면 그대로다). 사전 리포트가 쓴 것과 견줄 때 쓴다. */
     static String signature(Collection<ExpAttachment> files) {
         Set<String> parts = new TreeSet<String>();
         for (ExpAttachment a : files) {
             String usage = usageOf(a);
             if (usage != null) {
-                parts.add(a.getId() + "=" + usage + (ExpPreInterviewReportAttachment.USED.equals(usage) ? "#" + a.getRound() : ""));
+                parts.add(a.getId() + "=" + usage + (ExpPreInterviewReportAttachment.USED.equals(usage) ? "#" + a.usedRound() : ""));
             }
         }
         return parts.toString();
@@ -348,7 +357,7 @@ class ExpGeneration {
             row.setAttachmentId(a.getId());
             row.setFileName(cut(a.getFileName(), 255));
             row.setUsageStatus(usage);
-            row.setUsedExtractionRound(ExpPreInterviewReportAttachment.USED.equals(usage) ? a.getRound() : null);
+            row.setUsedExtractionRound(ExpPreInterviewReportAttachment.USED.equals(usage) ? a.usedRound() : null);
             row.stamp(report.getCreatedBy(), now);
             reportFileRepository.save(row);
         }
@@ -446,6 +455,22 @@ class ExpGeneration {
             log.error("경력 사전 리포트 만들기가 실패했습니다: {}", reportId, e);
         } finally {
             working.remove(reportId);
+        }
+        recheck(reportRepository.findById(reportId).map(ExpPreInterviewReport::getApplicantNumber).orElse(null));
+    }
+
+    /**
+     * 사전 리포트나 질문 만들기가 끝났다: 만드는 사이에 다시 추출이 끝났으면 그때는 건너뛰었으므로 지금 다시 견준다(2026-12-16).
+     * 실패해도 만든 결과는 그대로다(로그만 남긴다).
+     */
+    private void recheck(String applicantId) {
+        if (applicantId == null) {
+            return;
+        }
+        try {
+            autoGeneration.generationSettled(applicantId);
+        } catch (RuntimeException e) {
+            log.warn("만들기가 끝난 뒤 바뀐 첨부파일을 확인하지 못했습니다: {}", applicantId, e);
         }
     }
 
@@ -801,6 +826,13 @@ class ExpGeneration {
         if (waiting && !reportInFlight(setId)) {
             kickSet(setId);
         }
+        if (!waiting) {
+            recheck(applicantOfSet(setId));
+        }
+    }
+
+    private String applicantOfSet(String setId) {
+        return setRepository.findById(setId).map(ExpQuestionSet::getApplicantNumber).orElse(null);
     }
 
     private boolean reportInFlight(final String setId) {
@@ -865,6 +897,7 @@ class ExpGeneration {
             selections.remove(setId);
             followUpResults.remove(setId);
         }
+        recheck(applicantOfSet(setId));
     }
 
     /** 고른 것 가운데 질문(예상 꼬리질문이 아닌 것)이 있는가. 예상 꼬리질문은 "질문 ID#f순번(0부터)"이다. */

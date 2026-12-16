@@ -73,6 +73,7 @@ create sequence question_sequence start with 1 increment by  1;
         extracted_text clob,
         failure_reason varchar2(1000 char),
         extraction_round number(5) not null,
+        extracted_text_round number(5),
         last_attempted_at timestamp,
         extracted_at timestamp,
         created_by varchar2(30 char) not null,

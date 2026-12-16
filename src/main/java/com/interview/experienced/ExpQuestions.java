@@ -329,7 +329,7 @@ class ExpQuestions {
                 }
                 ExpPreInterviewReportAttachment row = used.get(a.getId());
                 boolean same = row != null && usage.equals(row.getUsageStatus())
-                        && (!ExpPreInterviewReportAttachment.USED.equals(usage) || a.getRound().equals(row.getUsedExtractionRound()));
+                        && (!ExpPreInterviewReportAttachment.USED.equals(usage) || a.usedRound().equals(row.getUsedExtractionRound()));
                 if (!same) {
                     out.add(a.getFileName());
                 }

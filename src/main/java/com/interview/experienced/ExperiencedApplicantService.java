@@ -190,7 +190,7 @@ public class ExperiencedApplicantService {
         return out;
     }
 
-    private static boolean anyLocked(List<ExpQuestions.QSet> sets) {
+    static boolean anyLocked(List<ExpQuestions.QSet> sets) {
         for (ExpQuestions.QSet set : sets) {
             if (set.locked) {
                 return true;

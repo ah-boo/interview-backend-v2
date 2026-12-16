@@ -1,6 +1,6 @@
 # DB 명명 규칙 (초안)
 
-> 2026-12-16 초안. 팀 검토용이다. **아직 코드 · DB · 기존 문서에는 적용하지 않았다.**
+> 2026-12-16 초안(같은 날 고침: 연 · 월 · 일은 `YYYY` · `MM` · `DD`). 팀 검토용이다. **아직 코드 · DB · 기존 문서에는 적용하지 않았다.**
 > 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 51개, 칸 약 550개(이름 299가지).
 
 ## 1. 왜 바꾸나
@@ -44,7 +44,7 @@
 | `_TYPE` | 구분 · 종류 | `interview_kind_code`, `file_kind` | `INTV_TYPE_CD`, `FILE_TYPE` |
 | `_STAT` | 상태 | `generation_status` | `GEN_STAT` |
 | `_DT` | 일시 · 날짜 | `next_attempt_at` | `NEXT_ATMPT_DT` |
-| `_YM` · `_YR` | 연월 · 연도 | `award_year_month` | `AWD_YM` |
+| `_YYYY` · `_MM` · `_DD` · `_YYYYMM` | 연 · 월 · 일 · 연월 | `recruitment_year`, `award_year_month` | `RECRT_YYYY`, `AWD_YYYYMM` |
 | `_YN` | 여부(Y/N) | `is_main_career` | `MAIN_CARR_YN` |
 | `_CNT` | 개수 | `attempt_count` | `ATMPT_CNT` |
 | `_SEQ` | 순번 | `sort_order` | `SORT_SEQ` |
@@ -79,91 +79,92 @@
 
 ## 3. 약어 사전 (초안)
 
-낱말 240개다. **약어는 이번에 지은 것이다. 사내 표준 용어 사전이 있으면 그쪽 약어로 바꾼다.**
+낱말 241개다. **약어는 이번에 지은 것이다. 사내 표준 용어 사전이 있으면 그쪽 약어로 바꾼다.**
 
 
 | 낱말 | 약어 | 낱말 | 약어 | 낱말 | 약어 |
 |---|---|---|---|---|---|
-| academic | `ACAD` | fill | `FILL` | question | `QST` |
-| acquired | `ACQ` | final | `FINAL` | quote | `QUOTE` |
-| action | `ACTN` | finished | `FIN` | rank | `RANK` |
-| activities | `ACT` | first | `FIRST` | rationale | `RATNL` |
-| activity | `ACT` | from | `FROM` | raw | `RAW` |
-| admission | `ADMS` | generated | `GEN` | reason | `RSN` |
-| adoption | `ADPT` | generation | `GEN` | received | `RCV` |
-| advisor | `ADVSR` | good | `GOOD` | recipient | `RCPT` |
-| agent | `AGENT` | grade | `GRD` | recognition | `RECOG` |
-| ai | `AI` | graduate | `GRAD` | recommendation | `RCMD` |
-| alert | `ALERT` | graduation | `GRDT` | recruiter | `RECRTR` |
-| answer | `ANS` | grant | `GRANT` | recruitment | `RECRT` |
-| applicant | `APLCNT` | group | `GRP` | refined | `RFN` |
-| apply | `APLY` | guard | `GUARD` | regeneration | `REGEN` |
-| asked | `ASK` | guide | `GUIDE` | region | `RGN` |
-| assignment | `ASGN` | hobby | `HOBBY` | remark | `RMK` |
-| attachment | `ATCH` | id | `ID` | report | `RPT` |
-| attempt | `ATMPT` | import | `IMP` | requested | `REQ` |
-| attempted | `ATMPT` | include | `INCL` | required | `REQD` |
-| average | `AVG` | integrated | `INTG` | research | `RSCH` |
-| award | `AWD` | intern | `INTERN` | respect | `RSPCT` |
-| badge | `BADGE` | interview | `INTV` | respected | `RSPCT` |
-| banned | `BAN` | interviewer | `INTVR` | responsibilities | `RESP` |
-| base | `BASE` | item | `ITM` | result | `RSLT` |
-| branch | `BRANCH` | items | `ITM` | round | `RND` |
-| career | `CARR` | job | `JOB` | rule | `RULE` |
-| category | `CTGR` | join | `ENTR` | rw | `RW` |
-| cause | `CAUSE` | key | `KEY` | schedule | `SCHD` |
-| certificate | `CERT` | kind | `TYPE` | scheduled | `SCHD` |
-| channel | `CHNL` | knox | `KNOX` | school | `SCHL` |
-| check | `CHK` | lab | `LAB` | scope | `SCOPE` |
-| code | `CD` | language | `LANG` | score | `SCORE` |
-| college | `COLG` | last | `LAST` | season | `SEASON` |
-| company | `CMPNY` | leave | `RETR` | semester | `SEM` |
-| content | `CONT` | length | `LEN` | sent | `SEND` |
-| converted | `CONV` | level | `LVL` | sequence | `SEQ` |
-| copied | `COPY` | liberal | `LBRL` | service | `SVC` |
-| count | `CNT` | location | `LOC` | session | `SESS` |
-| country | `CNTRY` | main | `MAIN` | set | `SET` |
-| course | `CRS` | major | `MAJOR` | size | `SIZE` |
-| created | `REG` | mark | `MARK` | skill | `SKILL` |
-| creation | `CRT` | match | `MATCH` | skip | `SKIP` |
-| credit | `CRDT` | max | `MAX` | slot | `SLOT` |
-| criteria | `CRIT` | maximum | `MAX` | sort | `SORT` |
-| current | `CUR` | method | `MTHD` | source | `SRC` |
-| data | `DATA` | military | `MIL` | sourcing | `SRCNG` |
-| date | `DT` | milliseconds | `MS` | speaker | `SPKR` |
-| default | `DFLT` | model | `MODEL` | speech | `SPEECH` |
-| deleted | `DEL` | month | `MM` | stage | `STAGE` |
-| delivery | `SEND` | motivation | `MOTV` | start | `STRT` |
-| department | `DEPT` | name | `NM` | started | `STRT` |
-| description | `DSCR` | needs | `NEED` | status | `STAT` |
-| desired | `DSRD` | new | `NEW` | storage | `STRG` |
-| detail | `DTL` | next | `NEXT` | style | `STYLE` |
-| discharge | `DSCHG` | note | `NOTE` | summary | `SUMM` |
-| discharged | `DSCHG` | number | `NO` | target | `TRGT` |
-| division | `DIV` | offset | `OFST` | test | `TEST` |
-| document | `DOC` | only | `ONLY` | text | `TXT` |
-| duty | `DUTY` | order | `SEQ` | thesis | `THESIS` |
-| earned | `EARN` | organization | `ORG` | time | `TIME` |
-| education | `EDU` | origin | `ORGN` | title | `TITLE` |
-| email | `EMAIL` | parent | `PRNT` | tone | `TONE` |
-| employed | `EMPL` | pass | `PASS` | topic | `TOPIC` |
-| employee | `EMP` | path | `PATH` | total | `TOT` |
-| enabled | `USE` | period | `PERIOD` | track | `TRACK` |
-| end | `END` | permission | `PERM` | transcript | `TRNSCR` |
-| ended | `END` | person | `PERSON` | type | `TYPE` |
-| enlisted | `ENLST` | persona | `PERSONA` | types | `TYPE` |
-| essay | `ESSAY` | phd | `PHD` | unknown | `UNKN` |
-| evaluation | `EVAL` | place | `PLACE` | unsure | `UNSURE` |
-| examples | `EXMPL` | point | `PNT` | untyped | `NOTYPE` |
-| exemption | `EXMP` | points | `PNT` | updated | `UPD` |
-| existing | `EXIST` | position | `POS` | usage | `USE` |
-| expected | `EXPT` | posting | `POST` | used | `USED` |
-| extracted | `EXTR` | pre | `PRE` | utterance | `UTTR` |
-| extraction | `EXTR` | prepared | `PREP` | version | `VER` |
-| failure | `FAIL` | priority | `PRIO` | weak | `WEAK` |
-| fallback | `FLBK` | progress | `PROG` | work | `WORK` |
-| field | `FIELD` | prompt | `PROMPT` | writing | `WRT` |
-| file | `FILE` | purpose | `PURP` | year | `YR` |
+| academic | `ACAD` | fill | `FILL` | quote | `QUOTE` |
+| acquired | `ACQ` | final | `FINAL` | rank | `RANK` |
+| action | `ACTN` | finished | `FIN` | rationale | `RATNL` |
+| activities | `ACT` | first | `FIRST` | raw | `RAW` |
+| activity | `ACT` | from | `FROM` | reason | `RSN` |
+| admission | `ADMS` | generated | `GEN` | received | `RCV` |
+| adoption | `ADPT` | generation | `GEN` | recipient | `RCPT` |
+| advisor | `ADVSR` | good | `GOOD` | recognition | `RECOG` |
+| agent | `AGENT` | grade | `GRD` | recommendation | `RCMD` |
+| ai | `AI` | graduate | `GRAD` | recruiter | `RECRTR` |
+| alert | `ALERT` | graduation | `GRDT` | recruitment | `RECRT` |
+| answer | `ANS` | grant | `GRANT` | refined | `RFN` |
+| applicant | `APLCNT` | group | `GRP` | regeneration | `REGEN` |
+| apply | `APLY` | guard | `GUARD` | region | `RGN` |
+| asked | `ASK` | guide | `GUIDE` | remark | `RMK` |
+| assignment | `ASGN` | hobby | `HOBBY` | report | `RPT` |
+| attachment | `ATCH` | id | `ID` | requested | `REQ` |
+| attempt | `ATMPT` | import | `IMP` | required | `REQD` |
+| attempted | `ATMPT` | include | `INCL` | research | `RSCH` |
+| average | `AVG` | integrated | `INTG` | respect | `RSPCT` |
+| award | `AWD` | intern | `INTERN` | respected | `RSPCT` |
+| badge | `BADGE` | interview | `INTV` | responsibilities | `RESP` |
+| banned | `BAN` | interviewer | `INTVR` | result | `RSLT` |
+| base | `BASE` | item | `ITM` | round | `RND` |
+| branch | `BRANCH` | items | `ITM` | rule | `RULE` |
+| career | `CARR` | job | `JOB` | rw | `RW` |
+| category | `CTGR` | join | `ENTR` | schedule | `SCHD` |
+| cause | `CAUSE` | key | `KEY` | scheduled | `SCHD` |
+| certificate | `CERT` | kind | `TYPE` | school | `SCHL` |
+| channel | `CHNL` | knox | `KNOX` | scope | `SCOPE` |
+| check | `CHK` | lab | `LAB` | score | `SCORE` |
+| code | `CD` | language | `LANG` | season | `SEASON` |
+| college | `COLG` | last | `LAST` | semester | `SEM` |
+| company | `CMPNY` | leave | `RETR` | sent | `SEND` |
+| content | `CONT` | length | `LEN` | sequence | `SEQ` |
+| converted | `CONV` | level | `LVL` | service | `SVC` |
+| copied | `COPY` | liberal | `LBRL` | session | `SESS` |
+| count | `CNT` | location | `LOC` | set | `SET` |
+| country | `CNTRY` | main | `MAIN` | size | `SIZE` |
+| course | `CRS` | major | `MAJOR` | skill | `SKILL` |
+| created | `REG` | mark | `MARK` | skip | `SKIP` |
+| creation | `CRT` | match | `MATCH` | slot | `SLOT` |
+| credit | `CRDT` | max | `MAX` | sort | `SORT` |
+| criteria | `CRIT` | maximum | `MAX` | source | `SRC` |
+| current | `CUR` | method | `MTHD` | sourcing | `SRCNG` |
+| data | `DATA` | military | `MIL` | speaker | `SPKR` |
+| date | `DT` | milliseconds | `MS` | speech | `SPEECH` |
+| day | `DD` | model | `MODEL` | stage | `STAGE` |
+| default | `DFLT` | month | `MM` | start | `STRT` |
+| deleted | `DEL` | motivation | `MOTV` | started | `STRT` |
+| delivery | `SEND` | name | `NM` | status | `STAT` |
+| department | `DEPT` | needs | `NEED` | storage | `STRG` |
+| description | `DSCR` | new | `NEW` | style | `STYLE` |
+| desired | `DSRD` | next | `NEXT` | summary | `SUMM` |
+| detail | `DTL` | note | `NOTE` | target | `TRGT` |
+| discharge | `DSCHG` | number | `NO` | test | `TEST` |
+| discharged | `DSCHG` | offset | `OFST` | text | `TXT` |
+| division | `DIV` | only | `ONLY` | thesis | `THESIS` |
+| document | `DOC` | order | `SEQ` | time | `TIME` |
+| duty | `DUTY` | organization | `ORG` | title | `TITLE` |
+| earned | `EARN` | origin | `ORGN` | tone | `TONE` |
+| education | `EDU` | parent | `PRNT` | topic | `TOPIC` |
+| email | `EMAIL` | pass | `PASS` | total | `TOT` |
+| employed | `EMPL` | path | `PATH` | track | `TRACK` |
+| employee | `EMP` | period | `PERIOD` | transcript | `TRNSCR` |
+| enabled | `USE` | permission | `PERM` | type | `TYPE` |
+| end | `END` | person | `PERSON` | types | `TYPE` |
+| ended | `END` | persona | `PERSONA` | unknown | `UNKN` |
+| enlisted | `ENLST` | phd | `PHD` | unsure | `UNSURE` |
+| essay | `ESSAY` | place | `PLACE` | untyped | `NOTYPE` |
+| evaluation | `EVAL` | point | `PNT` | updated | `UPD` |
+| examples | `EXMPL` | points | `PNT` | usage | `USE` |
+| exemption | `EXMP` | position | `POS` | used | `USED` |
+| existing | `EXIST` | posting | `POST` | utterance | `UTTR` |
+| expected | `EXPT` | pre | `PRE` | version | `VER` |
+| extracted | `EXTR` | prepared | `PREP` | weak | `WEAK` |
+| extraction | `EXTR` | priority | `PRIO` | work | `WORK` |
+| failure | `FAIL` | progress | `PROG` | writing | `WRT` |
+| fallback | `FLBK` | prompt | `PROMPT` | year | `YYYY` |
+| field | `FIELD` | purpose | `PURP` |  |  |
+| file | `FILE` | question | `QST` |  |  |
 
 낱말 묶음과 따로 정한 것:
 
@@ -172,7 +173,9 @@
 | `…_at`, `…_date` | `…_DT` | 일시와 날짜를 같은 끝말로 쓴다 |
 | `…_by` | `…_ID` | 값이 사번이다 |
 | `is_…` | `…_YN` | 여부 |
-| `year_month` | `YM` | 연월 |
+| `year` · `month` · `day` | `YYYY` · `MM` · `DD` | 사내 다른 시스템이 이렇게 쓴다 |
+| `year_month` | `YYYYMM` | 연월 |
+| `grade_year` | `SCHL_GRD` | 학년이다(연도가 아니라서 `YYYY` 를 쓰지 않는다) |
 | `grade_point` | `GPA` | 학점 |
 | `follow_up` | `FLW` | 꼬리 질문 |
 | `pre_interview_report` | `PRE_RPT` | 사전 리포트 |
@@ -281,7 +284,7 @@
 | `activity_name` | `ACT_NM` | 활동명 | 2 |
 | `activity_type` | `ACT_TYPE` | 활동구분 | 2 |
 | `admission_at` | `ADMS_DT` | 입학일 | 1 |
-| `admission_year_month` | `ADMS_YM` | 입학년월 ''YYYYMM'' | 2 |
+| `admission_year_month` | `ADMS_YYYYMM` | 입학년월 'YYYYMM' | 2 |
 | `adoption_method` | `ADPT_MTHD` | 채택 방법 CLICK | 1 |
 | `advisor` | `ADVSR` | 지도교수 | 3 |
 | `agent_id` | `AGENT_ID` | 에이전트 ID | 11 |
@@ -303,7 +306,7 @@
 | `award_name` | `AWD_NM` | 수상명 | 1 |
 | `award_organization` | `AWD_ORG` | 수상단체 | 1 |
 | `award_type` | `AWD_TYPE` | 구분 | 1 |
-| `award_year_month` | `AWD_YM` | 수상년월 ''YYYYMM'' | 1 |
+| `award_year_month` | `AWD_YYYYMM` | 수상년월 'YYYYMM' | 1 |
 | `badge_tone` | `BADGE_TONE` | 이름 배지의 색 | 1 |
 | `banned_question` | `BAN_QST` | 공통 금지 질문 | 3 |
 | `base_question_set_id` | `BASE_QST_SET_ID` | 고른 질문만 다시 만들 때 바탕 묶음 → experie | 2 |
@@ -321,7 +324,7 @@
 | `copied_from_question_id` | `COPY_FROM_QST_ID` | 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 | 2 |
 | `course_name` | `CRS_NM` | 전공과목명 | 1 |
 | `course_type` | `CRS_TYPE` | 구분 | 1 |
-| `course_year` | `CRS_YR` | 수강년도 | 1 |
+| `course_year` | `CRS_YYYY` | 수강년도 | 1 |
 | `created_at` | `REG_DT` | 등록일 | 51 |
 | `created_by` | `REG_ID` | 등록아이디 | 51 |
 | `creation_cause` | `CRT_CAUSE` | 만든 까닭 FIRST | 6 |
@@ -344,7 +347,7 @@
 | `employee_number` | `EMP_NO` | 면접위원 사번 | 7 |
 | `end_at` | `END_DT` | 종료일 | 4 |
 | `end_offset_milliseconds` | `END_OFST_MS` | 방을 시작한 때부터 말이 끝난 때까지 | 1 |
-| `end_year_month` | `END_YM` | 종료년월 ''YYYYMM'' | 1 |
+| `end_year_month` | `END_YYYYMM` | 종료년월 'YYYYMM' | 1 |
 | `ended_at` | `END_DT` | 끝낸 때 | 1 |
 | `ended_by` | `END_ID` | 끝내기를 누른 면접위원의 사번 | 1 |
 | `essay_1` | `ESSAY_1` | 에세이1 | 1 |
@@ -384,12 +387,12 @@
 | `grade_point_earned` | `GPA_EARN` | 취득학점 | 2 |
 | `grade_point_maximum` | `GPA_MAX` | 만점학점 | 2 |
 | `grade_score` | `GRD_SCORE` | 등급점수 | 1 |
-| `grade_year` | `GRD_YR` | 학년 | 1 |
+| `grade_year` | `SCHL_GRD` | 학년 | 1 |
 | `graduate_detail_major` | `GRAD_DTL_MAJOR` | 석사이상세부전공 | 2 |
 | `graduate_thesis_title` | `GRAD_THESIS_TITLE` | 석사이상논문명 | 2 |
 | `graduation_at` | `GRDT_DT` | 졸업일 | 1 |
 | `graduation_status` | `GRDT_STAT` | 졸업여부 | 3 |
-| `graduation_year_month` | `GRDT_YM` | 졸업년월 ''YYYYMM'' | 2 |
+| `graduation_year_month` | `GRDT_YYYYMM` | 졸업년월 'YYYYMM' | 2 |
 | `grant_source` | `GRANT_SRC` | 받은 곳 MANUAL | 1 |
 | `group_code` | `GRP_CD` | 평가위원조 코드 | 3 |
 | `group_name` | `GRP_NM` | 묶음 이름 | 1 |
@@ -430,14 +433,14 @@
 | `job_posting_number` | `JOB_POST_NO` | 지원공고번호 | 1 |
 | `job_title` | `JOB_TITLE` | 직책 | 1 |
 | `join_at` | `ENTR_DT` | 입사일 | 1 |
-| `join_year_month` | `ENTR_YM` | 입사년월 ''YYYYMM'' | 1 |
+| `join_year_month` | `ENTR_YYYYMM` | 입사년월 'YYYYMM' | 1 |
 | `kind_report_id` | `TYPE_RPT_ID` | 면접 종류별 리포트 ID | 4 |
 | `knox_id` | `KNOX_ID` | 녹스아이디 | 2 |
 | `lab_name` | `LAB_NM` | 연구실 | 1 |
 | `language` | `LANG` | 언어 | 1 |
 | `last_attempted_at` | `LAST_ATMPT_DT` | 마지막으로 받기 · 추출을 시작한 때 | 9 |
 | `leave_at` | `RETR_DT` | 퇴사일 | 1 |
-| `leave_year_month` | `RETR_YM` | 퇴직년월 ''YYYYMM'' | 1 |
+| `leave_year_month` | `RETR_YYYYMM` | 퇴직년월 'YYYYMM' | 1 |
 | `liberal_credit` | `LBRL_CRDT` | 교양기타이수학점 | 1 |
 | `liberal_grade_point_average` | `LBRL_GPA_AVG` | 교양기타평균평점 | 1 |
 | `liberal_grade_point_converted` | `LBRL_GPA_CONV` | 교양기타환산학점 | 1 |
@@ -505,7 +508,7 @@
 | `recruitment_id` | `RECRT_ID` | 채용 시즌 ID | 16 |
 | `recruitment_name` | `RECRT_NM` | 채용 시즌 이름 | 1 |
 | `recruitment_round` | `RECRT_RND` | 채용차수 | 1 |
-| `recruitment_year` | `RECRT_YR` | 채용년도 | 1 |
+| `recruitment_year` | `RECRT_YYYY` | 채용년도 | 1 |
 | `refined_text` | `RFN_TXT` | 다듬은 글 | 1 |
 | `regeneration_requested_at` | `REGEN_REQ_DT` | 그 예약을 한 때 | 1 |
 | `regeneration_requested_by` | `REGEN_REQ_ID` | 그 예약을 한 관리자의 사번 | 1 |
@@ -547,7 +550,7 @@
 | `speech_recognition_model_name` | `STT_MODEL_NM` | 받아 적기에 쓴 음성 인식 모델 이름 | 1 |
 | `start_at` | `STRT_DT` | 시작일 | 4 |
 | `start_offset_milliseconds` | `STRT_OFST_MS` | 방을 시작한 때부터 말이 시작된 때까지 | 1 |
-| `start_year_month` | `STRT_YM` | 시작년월 ''YYYYMM'' | 1 |
+| `start_year_month` | `STRT_YYYYMM` | 시작년월 'YYYYMM' | 1 |
 | `started_at` | `STRT_DT` | 시작한 때 | 1 |
 | `started_by` | `STRT_ID` | 시작을 누른 면접위원의 사번 | 1 |
 | `status` | `STAT` | 상태 READY | 1 |

@@ -113,7 +113,7 @@ public class ExpApplicantList {
                     ks = new KindSummary(set.agent.getName());
                     kindSummaries.put(t, ks);
                 }
-                ks.add(set);
+                ks.add(set, set.matched && set.interviewDate != null);
                 kindCheck = kindCheck || (t.equals(kind) && !set.inFlight() && set.needsCheck());
             }
             if (anyLocked) {
@@ -217,6 +217,9 @@ public class ExpApplicantList {
         summary.putNull("lastBatchAt");
         summary.putNull("nextBatchAt");
 
+        // 지원자 탭의 요약(2026-12-16): 사전 리포트 생성 상태. 거르기 전 전체(숨기지 않는 지원자)
+        new ExpBriefSummary(queryMapper.findReportStates()).write(out.putObject("briefSummary"), allIds);
+
         ObjectNode fs = out.putObject("attachmentSummary");
         fs.put("total", fileTotal);
         ObjectNode fb = fs.putObject("byStatus");
@@ -261,14 +264,19 @@ public class ExpApplicantList {
         int running;
         int generated;
         int locked;
+        /** 그 면접 종류에 맞춰진 면접 일정이 있는 지원자 수(2026-12-16). */
+        int scheduled;
         final Map<String, Integer> byStatus = statusCounts();
 
         KindSummary(String name) {
             this.name = name;
         }
 
-        void add(ExpQuestions.QSet set) {
+        void add(ExpQuestions.QSet set, boolean hasSchedule) {
             total++;
+            if (hasSchedule) {
+                scheduled++;
+            }
             byStatus.put(set.status, Integer.valueOf(byStatus.get(set.status).intValue() + 1));
             if (set.inFlight()) {
                 running++;
@@ -297,6 +305,7 @@ public class ExpApplicantList {
                 by.put(e.getKey(), e.getValue().intValue());
             }
             o.put("locked", locked);
+            o.put("scheduled", scheduled);
         }
     }
 

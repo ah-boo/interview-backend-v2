@@ -17,4 +17,16 @@
        AND s.is_deleted = 'N'
      GROUP BY s.question_set_id
   </select>
+
+  <!-- 시즌 전체의 사전 리포트 줄을 상태 칸만 읽는다(내용 CLOB 은 읽지 않는다). 지원자 탭의 "사전 리포트 생성 상태" 요약(2026-12-16) -->
+  <select id="findReportStatesOfSeason" resultType="com.interview.newgrad.NewGradReportStateRow">
+    SELECT r.applicant_number,
+           r.pre_interview_report_id,
+           r.generation_status,
+           r.is_current,
+           r.created_at
+      FROM ${tablePrefix}new_grad_pre_interview_report r
+     WHERE r.recruitment_id = #{recruitmentId}
+       AND r.is_deleted = 'N'
+  </select>
 </mapper>

@@ -39,6 +39,7 @@ public class NewGradApplicantList {
 
     private final NewGradStore store;
     private final NewGradQuestions questions;
+    private final NewGradQuestionQueryMapper questionQueryMapper;
 
     /**
      * 지원자 목록. q(이름 · 접수번호), applicantType(유형 코드), applyDivision(지원부문. 같은 값만), questionState=CHECK(확인이 필요한 지원자만)로 거른다.
@@ -68,7 +69,9 @@ public class NewGradApplicantList {
         List<String> picked = new ArrayList<String>();
         Map<String, List<NewGradQuestions.QSet>> setsOf = new HashMap<String, List<NewGradQuestions.QSet>>();
         List<ObjectNode> all = states.rows(NewGradKinds.APPLICANT);
+        List<String> allNos = new ArrayList<String>();
         for (ObjectNode r : all) {
+            allNos.add(s(r, "applicant_no"));
             List<NewGradQuestions.QSet> sets = ctx.setsOf(r);
             boolean anyLocked = false;
             boolean kindCheck = false;
@@ -84,7 +87,7 @@ public class NewGradApplicantList {
                     ks = new KindSummary(set.agent.getName());
                     kindSummaries.put(t, ks);
                 }
-                ks.add(set);
+                ks.add(set, states.scheduledDate(s(r, "applicant_no"), t) != null);
                 kindCheck = kindCheck || (t.equals(kind) && !set.inFlight() && set.needsCheck());
             }
             if (anyLocked) {
@@ -158,6 +161,9 @@ public class NewGradApplicantList {
         summary.putNull("lastBatchAt");
         summary.putNull("nextBatchAt");
         out.set("questionSummary", summary);
+        // 지원자 탭의 요약(2026-12-16): 사전 리포트 생성 상태. 거르기 전 시즌 전체
+        new NewGradBriefSummary(season == null || season.getId() == null ? new ArrayList<NewGradReportStateRow>()
+                : questionQueryMapper.findReportStatesOfSeason(season.getId())).write(out.putObject("briefSummary"), allNos);
         ArrayNode ds = out.putArray("applyDivisions");
         for (String d : divisions) {
             ds.add(d);
@@ -189,14 +195,19 @@ public class NewGradApplicantList {
         int running;
         int generated;
         int locked;
+        /** 그 면접 종류의 면접 일정이 있는 지원자 수(2026-12-16). */
+        int scheduled;
         final Map<String, Integer> byStatus = statusCounts();
 
         KindSummary(String name) {
             this.name = name;
         }
 
-        void add(NewGradQuestions.QSet set) {
+        void add(NewGradQuestions.QSet set, boolean hasSchedule) {
             total++;
+            if (hasSchedule) {
+                scheduled++;
+            }
             byStatus.put(set.status, Integer.valueOf(byStatus.get(set.status).intValue() + 1));
             if (set.inFlight()) {
                 running++;
@@ -225,6 +236,7 @@ public class NewGradApplicantList {
                 by.put(e.getKey(), e.getValue().intValue());
             }
             o.put("locked", locked);
+            o.put("scheduled", scheduled);
         }
     }
 

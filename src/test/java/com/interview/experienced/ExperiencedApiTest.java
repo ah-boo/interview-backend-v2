@@ -113,6 +113,12 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(list.get("interviewKinds").size()).isGreaterThan(0);
         JsonNode firstKind = list.get("interviewKinds").get(0);
         assertThat(firstKind.get("total").asInt()).isEqualTo(firstKind.get("ok").asInt() + firstKind.get("check").asInt() + firstKind.get("running").asInt());
+        // 지원자 탭의 요약(2026-12-16): 사전 리포트 생성 상태(전체 지원자), 면접 종류마다 일정이 있는 지원자 수
+        JsonNode briefSummary = list.get("briefSummary");
+        assertThat(briefSummary.get("total").asInt()).isEqualTo(list.get("questionSummary").get("total").asInt());
+        assertThat(briefSummary.get("ready").asInt() + briefSummary.get("running").asInt() + briefSummary.get("failed").asInt()
+                + briefSummary.get("none").asInt()).isEqualTo(briefSummary.get("total").asInt());
+        assertThat(firstKind.get("scheduled").asInt()).isBetween(1, firstKind.get("total").asInt());
         JsonNode kindCheck = apiGet(admin, BASE + "/applicants?questionState=CHECK&interviewType=" + firstKind.get("interviewType").asText() + "&size=50").expect(200).json;
         assertThat(kindCheck.get("total").asInt()).isEqualTo(firstKind.get("check").asInt());
         // 유형이 없는 지원자만(applicantType=NONE)

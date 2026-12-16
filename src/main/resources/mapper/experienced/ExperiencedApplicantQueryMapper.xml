@@ -54,6 +54,18 @@
        AND <include refid="visibleApplicant"/>
      ORDER BY f.applicant_number, f.sequence_number
   </select>
+
+  <!-- 사전 리포트 줄을 상태 칸만 읽는다(내용 CLOB 은 읽지 않는다). 지원자 탭의 "사전 리포트 생성 상태" 요약(2026-12-16).
+       숨기는 지원자의 줄도 함께 읽힌다: 세는 쪽(ExpBriefSummary)이 목록의 지원자만 센다 -->
+  <select id="findReportStates" resultType="com.interview.experienced.ExpReportStateRow">
+    SELECT r.applicant_number,
+           r.pre_interview_report_id,
+           r.generation_status,
+           r.is_current,
+           r.created_at
+      FROM ${tablePrefix}experienced_pre_interview_report r
+     WHERE r.is_deleted = 'N'
+  </select>
   <!-- 숨기는 지원자의 번호(visibleApplicant 의 반대: 유형이 있고 맞춰진 일정의 가장 늦은 시작이 hideBefore 앞이다) -->
   <sql id="hiddenApplicantNumbers">
     SELECT h.applicant_number

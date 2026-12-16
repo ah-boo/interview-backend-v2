@@ -225,6 +225,13 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(jobKind.get("total").asInt()).isEqualTo(jobKind.get("ok").asInt() + jobKind.get("check").asInt() + jobKind.get("running").asInt());
         assertThat(jobKind.get("generated").asInt()).as("QG-0002 의 직무 질문").isGreaterThanOrEqualTo(1);
         assertThat(jobKind.get("byStatus").get("OK").asInt()).isGreaterThanOrEqualTo(1);
+        // 지원자 탭의 요약(2026-12-16): 사전 리포트 생성 상태(시즌 전체), 면접 종류마다 일정이 있는 지원자 수
+        JsonNode briefSummary = kindList.get("briefSummary");
+        assertThat(briefSummary.get("total").asInt()).isEqualTo(kindList.get("questionSummary").get("total").asInt());
+        assertThat(briefSummary.get("ready").asInt() + briefSummary.get("running").asInt() + briefSummary.get("failed").asInt()
+                + briefSummary.get("none").asInt()).isEqualTo(briefSummary.get("total").asInt());
+        assertThat(briefSummary.get("ready").asInt()).as("질문을 만든 지원자는 사전 리포트가 있다").isGreaterThanOrEqualTo(1);
+        assertThat(jobKind.get("scheduled").asInt()).isBetween(0, jobKind.get("total").asInt());
         assertThat(jobKind.get("check").asInt()).isGreaterThanOrEqualTo(2);
         assertThat(apiGet(admin, BASE + "/applicants?q=QG-&interviewType=JOB&questionState=CHECK").expect(200).json.get("total").asInt())
                 .as("QG-0001 · QG-0003(QG-0002 는 직무가 정상)").isEqualTo(2);

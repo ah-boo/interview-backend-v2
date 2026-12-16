@@ -1,0 +1,21 @@
+package com.interview.experienced;
+
+import java.time.LocalDateTime;
+
+import lombok.Getter;
+import lombok.Setter;
+
+/**
+ * 조회 줄: 경력 사전 리포트 한 줄의 상태만(내용은 읽지 않는다). 지원자 탭의 "사전 리포트 생성 상태" 요약이 전체 지원자를 셀 때 쓴다(2026-12-16).
+ */
+@Getter
+@Setter
+public class ExpReportStateRow {
+
+    private String applicantNumber;
+    private String preInterviewReportId;
+    private String generationStatus;
+    /** 지금 쓰는 줄인가(Y · N). */
+    private String isCurrent;
+    private LocalDateTime createdAt;
+}

@@ -23,6 +23,9 @@ public interface ExperiencedApplicantQueryMapper {
     /** 그 지원자들의 첨부파일(지우지 않은 것), 지원자 ID · 순번 순: applicantNumber, sequenceNumber, extractionStatus, extractionMethod, fileKind, failureReason. 뽑은 글은 읽지 않는다. */
     List<ExpApplicantStateRow> findAttachments(@Param("hideBefore") LocalDateTime hideBefore);
 
+    /** 사전 리포트 줄(지우지 않은 것)의 상태 칸만. 지원자 탭의 "사전 리포트 생성 상태" 요약이 쓴다. */
+    List<ExpReportStateRow> findReportStates();
+
     /**
      * 불러오기 카드의 수(2026-12-07): 보이는 지원자 · 유형 없는 지원자 · 숨긴 지원자 · 면접일이 지난 지원자, 표마다 보이는 지원자의 줄 수.
      * todayStart = 오늘 0시(마지막 면접일이 오늘 전인가).

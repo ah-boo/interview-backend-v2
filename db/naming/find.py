@@ -7,7 +7,8 @@
   python db/naming/find.py STRT_DT             새 칸 이름으로 찾기(그 칸이 있는 표를 모두 보인다)
   python db/naming/find.py ITV_EXP_INTV_SESS   표 이름을 주면 그 표의 칸을 모두 보인다
   python db/naming/find.py 면접 방 상태         낱말을 여럿 주면 모두 들어 있는 것만
-  python db/naming/find.py --full STRT_DT      설명을 자르지 않고 보인다
+  python db/naming/find.py DEL_YN 경력          칸 이름과 한글 낱말을 섞어 줘도 된다
+  python db/naming/find.py --full STRT_DT      설명을 자르지 않고 보인다(칸이 10개 이하로 나오면 늘 자르지 않는다)
 
 읽는 파일: db/oracle/schema.sql(표 · 칸 · 타입), docs/db-v2/20261204/*.sql(칸 설명 "논리명. 설명"),
 db/naming/names.tsv(옛 이름 → 새 이름), db/naming/abbreviations.tsv(약어 사전).
@@ -78,10 +79,10 @@ def main(argv):
     tables, col_doc, tab_doc, old_table, old_column, abbreviations = load()
     out = []
 
-    def show_column(table, col, kind, nullable):
+    def show_column(table, col, kind, nullable, cut):
         name, rest = logical(col_doc.get((table, col), ''))
-        if not full and len(rest) > 110:
-            rest = rest[:110] + ' …'
+        if cut and len(rest) > 110:
+            rest = rest[:110] + ' … (잘렸다. --full 로 모두 본다)'
         out.append('  %s.%s  %s%s  [%s]' % (table, col, kind, '' if nullable else ' NOT NULL', name))
         if rest:
             out.append('      ' + rest)
@@ -95,7 +96,7 @@ def main(argv):
         if rest:
             out.append('  ' + rest)
         for col, kind, nullable in tables[table]:
-            show_column(table, col, kind, nullable)
+            show_column(table, col, kind, nullable, not full)
         print('\n'.join(out))
         return 0
 
@@ -125,14 +126,15 @@ def main(argv):
                 by_name.append(row)
             elif hit(name, logical(tab_doc.get(t, ''))[0] if len(low) > 1 else ''):
                 by_logical.append(row)
-            elif hit(doc, t, logical(tab_doc.get(t, ''))[0]):
+            elif hit(doc, col, olds, t, logical(tab_doc.get(t, ''))[0]):  # 칸 이름과 한글 낱말을 섞어 줘도 찾는다(DEL_YN 경력)
                 by_text.append(row)
     limit = 400 if full else 40
+    cut = not full and len(by_name) + len(by_logical) + len(by_text) > 10  # 몇 개 안 나오면 값 목록이 끊기지 않게 다 보인다
     for title, rows in (('칸 이름 · 옛 이름이 맞는 것', by_name), ('논리명이 맞는 것', by_logical), ('설명에 나오는 것', by_text)):
         if rows:
             out.append('== %s %d개 ==' % (title, len(rows)))
             for row in rows[:limit]:
-                show_column(*row)
+                show_column(*(row + (cut,)))
             if len(rows) > limit:
                 out.append('  … %d개 더 있다. 낱말을 더 주거나 --full 을 쓴다' % (len(rows) - limit))
     found_abbr = [a for a in abbreviations if hit(a[0], a[1], a[2])]

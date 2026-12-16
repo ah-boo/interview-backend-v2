@@ -879,14 +879,14 @@ erDiagram
 | 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 3 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 파일의 "순서"(수상 · 활동은 "입력순서", 경력은 "경력입력순서") 값. 비었거나 그 지원자 안에서 겹치면 서버가 다음 번호를 매긴다 |
 | 4 | `CMPNY_NM` | 근무처 | VARCHAR2(100 CHAR) | Y |  |  |
-| 5 | `EMPL_YN` | 재직여부 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
+| 5 | `EMPL_YN` | 재직여부 | VARCHAR2(1 CHAR) | Y |  | Y · N |
 | 6 | `ENTR_YYYYMM` | 입사년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM' |
 | 7 | `RETR_YYYYMM` | 퇴직년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM'. 재직 중이면 NULL |
 | 8 | `DEPT` | 부서명 | VARCHAR2(100 CHAR) | Y |  |  |
 | 9 | `POS` | 직위 | VARCHAR2(50 CHAR) | Y |  |  |
 | 10 | `JOB_DUTY` | 직무 | VARCHAR2(100 CHAR) | Y |  |  |
 | 11 | `LOC` | 소재지 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 12 | `INTERN_YN` | 인턴여부 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
+| 12 | `INTERN_YN` | 인턴여부 | VARCHAR2(1 CHAR) | Y |  | Y · N |
 | 13 | `CARR_DTL` | 경력상세설명 | CLOB | Y |  |  |
 | 14 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
 | 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
@@ -981,7 +981,7 @@ erDiagram
 | 7 | `GRDT_STAT` | 졸업여부 | VARCHAR2(20 CHAR) | Y |  |  |
 | 8 | `SCHL_CD` | 학교코드 | VARCHAR2(20 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 9 | `SCHL_NM` | 학교명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 10 | `APLY_EDU_YN` | 지원학력여부 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
+| 10 | `APLY_EDU_YN` | 지원학력여부 | VARCHAR2(1 CHAR) | Y |  | Y · N |
 | 11 | `MAJOR_FIELD` | 전공계열 | VARCHAR2(50 CHAR) | Y |  |  |
 | 12 | `MAJOR_NM` | 전공명 | VARCHAR2(100 CHAR) | Y |  |  |
 | 13 | `COLG_NM` | 단과대학 | VARCHAR2(100 CHAR) | Y |  |  |
@@ -1202,7 +1202,7 @@ erDiagram
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
 | 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
 | 3 | `GRP_CD` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK |  |
-| 4 | `EMP_NO` | 사번 | VARCHAR2(30 CHAR) | N | PK | → 사내 유저 표(외래 키 없음) |
+| 4 | `EMP_NO` | 면접위원 사번 | VARCHAR2(30 CHAR) | N | PK | 사내 유저 표 USERS.EMP_NO 의 값(외래 키 없음) |
 | 5 | `KNOX_ID` | 녹스아이디 | VARCHAR2(50 CHAR) | Y |  | 면접위원 파일의 "녹스아이디" 열. 화면에서 더한 사람은 사내 사람 정보의 값. 없으면 NULL |
 | 6 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
 | 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
@@ -1300,7 +1300,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | N | PK, FK | 물은 질문(준비된 질문 · 예상 꼬리 질문) → ITV_NEW_QST_DTL.QST_ID |
-| 2 | `EMP_NO` | 사번 | VARCHAR2(30 CHAR) | N | PK | 표시한 면접위원의 사번(사내 유저 표 USERS.EMP_NO, 외래 키 없음). 그 면접의 면접위원만 |
+| 2 | `EMP_NO` | 면접위원 사번 | VARCHAR2(30 CHAR) | N | PK | 누구의 표시인가. 그 면접의 면접위원만. 사내 유저 표 USERS.EMP_NO 의 값(외래 키 없음) |
 | 3 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번 |
 | 4 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 표시한 때 |
 | 5 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 등록아이디와 같다(표시는 고치지 않고, 끄면 줄을 지운다) |
@@ -1448,7 +1448,7 @@ erDiagram
 | 11 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 |
 | 12 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다 |
 | 13 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
-| 14 | `SUMM_ITM` | 요약 | CLOB | Y |  | 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. |
+| 14 | `SUMM_ITM` | 요약 | CLOB | Y |  | 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15) |
 | 15 | `CHK_PNT` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
 | 16 | `CARR_SUMM` | 학력 · 경력 요약 | CLOB | Y |  | 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15) |
 | 17 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
@@ -1744,10 +1744,10 @@ erDiagram
 | 1 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
 | 2 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 뷰가 준 값. 없거나 그 지원자 안에서 겹치면 서버가 이어서 매긴다 |
 | 3 | `CMPNY_NM` | 기업명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 4 | `EMPL_YN` | 재직여부 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
+| 4 | `EMPL_YN` | 재직여부 | VARCHAR2(1 CHAR) | Y |  | Y · N |
 | 5 | `ENTR_DT` | 입사일 | TIMESTAMP | Y |  |  |
 | 6 | `RETR_DT` | 퇴사일 | TIMESTAMP | Y |  | 재직 중이면 NULL |
-| 7 | `MAIN_CARR_YN` | 대표경력 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
+| 7 | `MAIN_CARR_YN` | 대표경력 | VARCHAR2(1 CHAR) | Y |  | Y · N |
 | 8 | `JOB_TITLE` | 직책 | VARCHAR2(50 CHAR) | Y |  |  |
 | 9 | `JOB_DUTY` | 직무 | VARCHAR2(100 CHAR) | Y |  |  |
 | 10 | `WORK_CNTRY` | 근무국가 | VARCHAR2(50 CHAR) | Y |  |  |
@@ -1960,7 +1960,7 @@ erDiagram
 | 9 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 |
 | 10 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다 |
 | 11 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
-| 12 | `SUMM_ITM` | 요약 | CLOB | Y |  | 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. |
+| 12 | `SUMM_ITM` | 요약 | CLOB | Y |  | 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15) |
 | 13 | `CHK_PNT` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
 | 14 | `CARR_SUMM` | 학력 · 경력 요약 | CLOB | Y |  | 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15) |
 | 15 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
@@ -2025,7 +2025,7 @@ erDiagram
 | 2 | `INTV_SESS_ID` | 면접 방 ID | VARCHAR2(20 CHAR) | N | FK | 어느 방의 추천인가 → ITV_EXP_INTV_SESS.INTV_SESS_ID |
 | 3 | `UTTR_ID` | 받아 적은 말 ID | VARCHAR2(20 CHAR) | Y | FK | 보고 만든 말 → ITV_EXP_INTV_UTTR.UTTR_ID |
 | 4 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | Y | FK | 이어 묻는 질문 → ITV_EXP_QST_DTL.QST_ID. 모르면 NULL |
-| 5 | `PREP_QST_ID` | 추천한 예상 꼬리 질문 | VARCHAR2(20 CHAR) | Y | FK | → ITV_EXP_QST_DTL.QST_ID. PREPARED 일 때만 |
+| 5 | `PREP_QST_ID` | 추천한 예상 꼬리 질문 | VARCHAR2(20 CHAR) | Y | FK | ITV_EXP_QST_DTL.QST_ID 를 가리킨다. 출처가 PREPARED 일 때만 |
 | 6 | `ORGN_TYPE` | 출처 | VARCHAR2(20 CHAR) | N |  | PREPARED(예상 꼬리 질문을 추천) · ANSWER(답변에서 새로 만듦) |
 | 7 | `AGENT_RCMD_KEY` | Agent 추천 번호 | VARCHAR2(50 CHAR) | Y |  | Agent 가 실시간 이벤트에 붙인 번호(예 f-3-1-0). 같은 추천을 다시 보내도 한 번만 넣는 데 쓴다 |
 | 8 | `RCMD_TXT` | 추천한 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |

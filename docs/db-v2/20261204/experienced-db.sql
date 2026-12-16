@@ -174,10 +174,10 @@ COMMENT ON TABLE ITV_EXP_APLCNT_WORK_CARR IS '경력 근무경력. 지원자당 
 COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.APLCNT_NO IS '지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.SEQ IS '순번. 뷰가 준 값. 없거나 그 지원자 안에서 겹치면 서버가 이어서 매긴다';
 COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.CMPNY_NM IS '기업명';
-COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.EMPL_YN IS '재직여부 Y · N';
+COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.EMPL_YN IS '재직여부. Y · N';
 COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.ENTR_DT IS '입사일';
 COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.RETR_DT IS '퇴사일. 재직 중이면 NULL';
-COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.MAIN_CARR_YN IS '대표경력 Y · N';
+COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.MAIN_CARR_YN IS '대표경력. Y · N';
 COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.JOB_TITLE IS '직책';
 COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.JOB_DUTY IS '직무';
 COMMENT ON COLUMN ITV_EXP_APLCNT_WORK_CARR.WORK_CNTRY IS '근무국가';
@@ -597,7 +597,7 @@ COMMENT ON COLUMN ITV_EXP_TYPE_RPT.ATMPT_CNT IS '시도 횟수. 이 한 번 만�
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류';
-COMMENT ON COLUMN ITV_EXP_TYPE_RPT.SUMM_ITM IS '요약. 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15.';
+COMMENT ON COLUMN ITV_EXP_TYPE_RPT.SUMM_ITM IS '요약. 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CHK_PNT IS '면접 중 핵심 검증사항. JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CARR_SUMM IS '학력 · 경력 요약. 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
@@ -881,7 +881,7 @@ COMMENT ON COLUMN ITV_EXP_FLW_RCMD.RCMD_ID IS '추천 ID. EFR + 만든 날짜 8�
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.INTV_SESS_ID IS '면접 방 ID. 어느 방의 추천인가 → ITV_EXP_INTV_SESS.INTV_SESS_ID';
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.UTTR_ID IS '받아 적은 말 ID. 보고 만든 말 → ITV_EXP_INTV_UTTR.UTTR_ID';
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.QST_ID IS '질문 ID. 이어 묻는 질문 → ITV_EXP_QST_DTL.QST_ID. 모르면 NULL';
-COMMENT ON COLUMN ITV_EXP_FLW_RCMD.PREP_QST_ID IS '추천한 예상 꼬리 질문 → ITV_EXP_QST_DTL.QST_ID. PREPARED 일 때만';
+COMMENT ON COLUMN ITV_EXP_FLW_RCMD.PREP_QST_ID IS '추천한 예상 꼬리 질문. ITV_EXP_QST_DTL.QST_ID 를 가리킨다. 출처가 PREPARED 일 때만';
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.ORGN_TYPE IS '출처. PREPARED(예상 꼬리 질문을 추천) · ANSWER(답변에서 새로 만듦)';
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.AGENT_RCMD_KEY IS 'Agent 추천 번호. Agent 가 실시간 이벤트에 붙인 번호(예 f-3-1-0). 같은 추천을 다시 보내도 한 번만 넣는 데 쓴다';
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.RCMD_TXT IS '추천한 질문 글';

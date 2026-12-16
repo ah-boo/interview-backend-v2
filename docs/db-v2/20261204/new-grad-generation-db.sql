@@ -120,7 +120,7 @@ COMMENT ON COLUMN ITV_NEW_TYPE_RPT.ATMPT_CNT IS '시도 횟수. 이 한 번 만�
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류';
-COMMENT ON COLUMN ITV_NEW_TYPE_RPT.SUMM_ITM IS '요약. 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15.';
+COMMENT ON COLUMN ITV_NEW_TYPE_RPT.SUMM_ITM IS '요약. 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15)';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.CHK_PNT IS '면접 중 핵심 검증사항. JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15)';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.CARR_SUMM IS '학력 · 경력 요약. 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15)';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
@@ -307,7 +307,7 @@ CREATE TABLE ITV_NEW_QST_ASK (
 );
 COMMENT ON TABLE ITV_NEW_QST_ASK IS '신입 물었음 표시. 면접위원이 질문에 "물었음"을 표시한 것이 한 줄. 표시를 끄면 줄을 실제로 지운다';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.QST_ID IS '질문 ID. 물은 질문(준비된 질문 · 예상 꼬리 질문) → ITV_NEW_QST_DTL.QST_ID';
-COMMENT ON COLUMN ITV_NEW_QST_ASK.EMP_NO IS '표시한 면접위원의 사번(사내 유저 표 USERS.EMP_NO, 외래 키 없음). 그 면접의 면접위원만';
+COMMENT ON COLUMN ITV_NEW_QST_ASK.EMP_NO IS '면접위원 사번. 누구의 표시인가. 그 면접의 면접위원만. 사내 유저 표 USERS.EMP_NO 의 값(외래 키 없음)';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.REG_ID IS '등록아이디. 표시한 면접위원의 사번';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.REG_DT IS '등록일. 표시한 때';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.UPD_ID IS '수정아이디. 등록아이디와 같다(표시는 고치지 않고, 끄면 줄을 지운다)';

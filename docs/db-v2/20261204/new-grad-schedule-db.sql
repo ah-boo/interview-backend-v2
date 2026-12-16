@@ -83,7 +83,7 @@ COMMENT ON TABLE ITV_NEW_INTVR_SCHD IS '신입 면접위원 일정. 조마다 �
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.GRP_CD IS '평가위원조 코드';
-COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.EMP_NO IS '사번 → 사내 유저 표(외래 키 없음)';
+COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.EMP_NO IS '면접위원 사번. 사내 유저 표 USERS.EMP_NO 의 값(외래 키 없음)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.KNOX_ID IS '녹스아이디. 면접위원 파일의 "녹스아이디" 열. 화면에서 더한 사람은 사내 사람 정보의 값. 없으면 NULL';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.REG_ID IS '등록아이디. 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.REG_DT IS '등록일. 넣은 때';

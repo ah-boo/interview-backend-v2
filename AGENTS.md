@@ -78,7 +78,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 
 **표 · 칸 이름이 바뀔 때**
 
-- `OracleSchemaTest` 와 `validate` 는 엔티티만 본다. 매퍼 XML 의 표 이름은 `TablePrefixTest` 가 `schema.sql` 과 비교하지만(2026-12-17) 칸 이름은 `MapperColumnTest` 가 그 표에 있는지 본다(2026-12-17. 칸은 늘 `별칭.칸` 으로 적는다). **별칭(`AS …`)과 뜻이 맞는지는 검사되지 않는다**(그 문장을 돌리는 테스트가 있어야 잡힌다). 칸은 skill `find-db-column` 으로 찾아 쓴다. 엔티티(표 · 칸)를 바꾸면 `src/main/resources/mapper` 에서 그 이름을 찾아 함께 고친다.
+- `OracleSchemaTest` 와 `validate` 는 엔티티만 본다. 매퍼 XML 의 표 이름은 `TablePrefixTest` 가 `schema.sql` 과 비교하지만(2026-12-17) 칸 이름은 `MapperColumnTest` 가 그 표에 있는지 본다(2026-12-17. 칸은 늘 대문자로 `별칭.칸` 이라고 적는다. 별칭은 괄호 범위로 찾는다). **별칭(`AS …`)과 뜻이 맞는지는 검사되지 않는다**(그 문장을 돌리는 테스트가 있어야 잡힌다). 칸은 skill `find-db-column` 으로 찾아 쓴다. 엔티티(표 · 칸)를 바꾸면 `src/main/resources/mapper` 에서 그 이름을 찾아 함께 고친다.
 - 매퍼마다 H2 에서 실제로 실행하는 테스트를 둔다(조건 분기마다 한 번). Oracle 에서의 확인은 Oracle 확인 때 한다(`docs/database.md`).
 
 **채용 시스템 뷰 매퍼(예외. 2026-12-09)**

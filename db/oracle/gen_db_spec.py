@@ -109,18 +109,8 @@ def describe(t, c):
     return AUDIT.get(c, '')
 
 
-LOGICAL = {  # 주석이 문장으로 시작해 논리명을 뽑지 못한 칸(설명의 첫 말에서 옮김)
-    'AGENT_ID': '에이전트 ID', 'AI_MODEL_NM': 'AI 모델 이름', 'CONT': '내용', 'CRT_CAUSE': '만든 까닭',
-    'EMP_NO': '사번', 'EXTR_STAT': '추출 상태', 'GEN_RSLT': '상태 · 결과', 'GEN_STAT': '상태',
-    'GRANT_SRC': '받은 곳', 'IMP_STAT': '불러오기 상태', 'QUOTE_INCL_YN': '인용 넣기', 'UNKN_INCL_YN': '확인 안 됨 넣기',
-    'MATCH_STAT': '맞춘 결과', 'ORGN_TYPE': '출처', 'PROMPT_VER': '지시문 판', 'RPT_STAT': '상태',
-    'SESS_STAT': '상태', 'SKIP_RSN': '만들지 않은 까닭', 'SPKR': '말한 사람', 'SPKR_MTHD': '말한 사람 판정 방법',
-    'NOTYPE_APLCNT_CNT': '유형 없는 지원자 수', 'USE_STAT': '쓴 결과',
-}
-
-
 def split_logical(txt):
-    """'에이전트 ID. AGT + ...' → ('에이전트 ID', 'AGT + ...'). 괄호 밖 첫 마침표에서 자른다."""
+    """'에이전트 ID. AGT + ...' → ('에이전트 ID', 'AGT + ...'). 괄호 밖 첫 마침표에서 자른다(db/naming/find.py 의 logical 과 같다)."""
     depth = 0
     for i, ch in enumerate(txt):
         if ch in '([':
@@ -128,28 +118,20 @@ def split_logical(txt):
         elif ch in ')]':
             depth = max(0, depth - 1)
         elif ch == '.' and depth == 0 and (i + 1 == len(txt) or txt[i + 1] == ' '):
-            head = txt[:i].strip()
-            if len(head) <= 40:
-                if '→' in head:
-                    a, b = head.split('→', 1)
-                    return a.strip(), ('→' + b + '. ' + txt[i + 1:].strip()).strip()
-                return head, txt[i + 1:].strip()
-            break
-    if len(txt) <= 40:
-        return txt, ''
-    if '→' in txt:
-        head = txt.split('→', 1)[0].strip()
-        if 0 < len(head) <= 40:
-            return head, '→' + txt.split('→', 1)[1]
-    return '', txt
+            return txt[:i].strip(), txt[i + 1:].strip()
+    return txt.strip(), ''
+
+
+def check_logical(where, name):
+    """논리명은 짧은 명사다: 비었거나, 20자를 넘거나, 괄호 · 화살표 · 값 목록(Y · N)이 들면 멈춘다(2026-12-17)."""
+    if not name or len(name) > 20 or '(' in name or '→' in name or 'Y · N' in name:
+        raise SystemExit('논리명이 비었거나 규칙에 맞지 않는다(설계 SQL 의 COMMENT 를 "논리명. 설명" 꼴로. 20자까지, 괄호 · 화살표 · 값 목록 없이): %s [%s]' % (where, name))
+    return name
 
 
 def table_logical(t):
-    """표 설명 '논리명. 설명' 의 논리명. 비었거나 길면 멈춘다(2026-12-17)."""
-    name = split_logical(short_table_doc(t))[0]
-    if not name or len(name) > 20 or '(' in name:
-        raise SystemExit('표 논리명이 비었거나 길다(설계 SQL 의 COMMENT ON TABLE 을 "논리명. 설명" 꼴로): %s [%s]' % (t, name))
-    return name
+    """표 설명 '논리명. 설명' 의 논리명."""
+    return check_logical(t, split_logical(short_table_doc(t))[0])
 
 
 def cell(s):
@@ -354,13 +336,7 @@ for i, (title, key, _) in enumerate(AREAS, 1):
             if not txt:
                 missing.append((t, c['name']))
             logical, rest = split_logical(txt)
-            if '→' in logical:
-                logical, more = logical.split('→', 1)
-                logical, rest = logical.strip(), ('→' + more + ('. ' + rest if rest else '')).strip()
-            if not logical:
-                logical = LOGICAL.get(c['name'], '')
-            if not logical or len(logical) > 20 or '(' in logical:
-                raise SystemExit('논리명이 비었거나 길다(설계 SQL 의 COMMENT 를 "논리명. 설명" 꼴로): %s.%s [%s]' % (t, c['name'], logical))
+            check_logical('%s.%s' % (t, c['name']), logical)
             w('| %d | `%s` | %s | %s | %s | %s | %s |' % (n, c['name'], cell(logical), c['type'], 'N' if c['notnull'] else 'Y',
                                                      ', '.join(keys_of(t, c['name'])), cell(rest)))
         w('')

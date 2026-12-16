@@ -23,7 +23,8 @@ description: DB 표나 칸을 읽거나 쓰는 코드를 만들기 전에 쓴다
    python db/naming/find.py STRT_DT             # 새 칸 이름. 그 칸이 있는 표를 모두 보인다
    python db/naming/find.py ITV_EXP_INTV_SESS   # 표 이름. 그 표의 칸을 모두 보인다
    python db/naming/find.py 면접 방 상태         # 낱말 여럿 = 모두 들어 있는 것만
-   python db/naming/find.py --full STRT_DT      # 설명을 자르지 않고
+   python db/naming/find.py DEL_YN 경력          # 칸 이름과 한글 낱말을 섞어도 된다
+   python db/naming/find.py --full STRT_DT      # 설명을 자르지 않고(`잘렸다` 가 보이면 이것으로 다시 본다)
    ```
 
    결과 한 줄은 `표.칸  타입  [논리명]` 이고 그 아래가 설명이다.
@@ -45,9 +46,11 @@ description: DB 표나 칸을 읽거나 쓰는 코드를 만들기 전에 쓴다
 
 | | 잡는 것 | 못 잡는 것 |
 |---|---|---|
-| `MapperColumnTest` | 매퍼 XML 에 그 표에 없는 칸을 적은 것, 별칭 없이 적은 칸 | 있는 칸을 뜻을 잘못 알고 쓴 것 |
+| `MapperColumnTest` | 매퍼 XML 에 그 표에 없는 칸을 적은 것, 별칭 없이 적은 칸, 소문자로 적은 칸, 그 자리에서 보이지 않는 별칭 | 있는 칸을 뜻을 잘못 알고 쓴 것, FROM 안의 SELECT · WITH 의 별칭으로 읽은 칸 |
 | `OracleSchemaTest` | 규칙 · 약어 사전에 없는 표 · 칸 이름(엔티티) | 위와 같다 |
 | `TablePrefixTest` | 매퍼의 없는 표 이름, `${tablePrefix}` 빠짐 | |
+
+`MapperColumnTest` 가 정상 SQL 낱말을 막으면 그 테스트의 `WORDS` 에 더한다(칸 이름이면 `별칭.칸` 으로 고친다). `JOIN … USING (칸)` 은 별칭을 붙일 수 없어 쓰지 않고 `ON` 으로 적는다.
 
 뜻이 맞는지는 검사가 보지 못한다. 그래서 2번(설명 읽기)을 건너뛰지 않고, 새 조회에는 그 조회를 돌려 값을 확인하는 테스트를 같이 쓴다.
 

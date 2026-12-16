@@ -33,6 +33,8 @@ class ExperiencedApiTest extends ApiTestSupport {
     @Autowired
     private ExpStore store;
     @Autowired
+    private ExpAutoSync autoSync;
+    @Autowired
     private ExpAttachmentRepository attachmentRepository;
     @Autowired
     private ExpApplicantRepository applicantRepository;
@@ -64,6 +66,30 @@ class ExperiencedApiTest extends ApiTestSupport {
             hideProps.setHideDays(hide);
         }
         assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("hiddenCount").asInt()).isZero();
+    }
+
+    /** 정해진 때의 가져오기(매일 19:30)는 관리자가 단추를 누른 것과 같다. 누른 사람은 시스템으로 남는다(2026-12-17). */
+    @Test
+    void scheduledSyncDoesTheSameAsTheButton() throws Exception {
+        String admin = login("E1001");
+        // 서버가 뜬 직후 놓친 차례를 채울 때 보는 "가장 최근의 정해진 때": 19:30 전이면 어제, 지났으면 오늘
+        assertThat(ExpAutoSync.lastDue("0 30 19 * * *", java.time.LocalDateTime.of(2026, 12, 17, 8, 0)))
+                .isEqualTo(java.time.LocalDateTime.of(2026, 12, 16, 19, 30));
+        assertThat(ExpAutoSync.lastDue("0 30 19 * * *", java.time.LocalDateTime.of(2026, 12, 17, 19, 30)))
+                .isEqualTo(java.time.LocalDateTime.of(2026, 12, 17, 19, 30));
+        assertThat(ExpAutoSync.lastDue("-", Times.now())).isNull();
+        assertThat(autoSync.runOnce()).isTrue();
+        // 방금 가져왔으므로 놓친 것이 없다. 다음 정해진 때가 지나면(내일 이 시각 + 하루) 놓친 것으로 본다
+        assertThat(autoSync.missed(Times.now())).isFalse();
+        assertThat(autoSync.missed(Times.now().plusDays(2))).isTrue();
+        JsonNode view = apiGet(admin, BASE + "/applicant-sync").expect(200).json;
+        assertThat(view.get("lastSync").get("by").asText()).isEqualTo("시스템");
+        assertThat(view.get("lastSync").get("applicants").asInt()).isEqualTo(24);
+        assertThat(view.get("applicantCount").asInt()).isEqualTo(24);
+        assertThat(view.get("running").asBoolean()).isFalse();
+        // 단추로 다시 가져와도 새 지원자는 없다(이미 받았다)
+        JsonNode again = api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200).json;
+        assertThat(again.get("lastSync").get("existing").asInt()).isEqualTo(24);
     }
 
     @Test

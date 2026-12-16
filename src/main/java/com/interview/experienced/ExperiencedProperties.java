@@ -38,6 +38,12 @@ public class ExperiencedProperties {
      */
     private boolean generateOnSync = true;
 
+    /** 정해진 때(app.experienced.auto-sync-cron. 매일 19:30)에 지원자 정보를 스스로 가져온다(2026-12-17). false 면 화면의 단추로만 가져온다. */
+    private boolean autoSync = true;
+
+    /** 스스로 가져오는 때(cron. 업무 시간대). 서버가 뜬 직후 놓친 차례가 있는지 볼 때도 쓴다. */
+    private String autoSyncCron = "0 30 19 * * *";
+
     /** 뽑힌 글자(빈칸 빼고)가 이보다 적으면 "글자 적음"으로 본다. */
     private int lowChars = 50;
 

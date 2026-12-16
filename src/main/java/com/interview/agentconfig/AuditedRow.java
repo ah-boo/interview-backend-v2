@@ -25,21 +25,21 @@ public abstract class AuditedRow {
     public static final String SYSTEM = "SYSTEM";
 
     @Convert(converter = YnConverter.class)
-    @Column(name = "is_deleted", nullable = false, length = 1)
+    @Column(name = "DEL_YN", nullable = false, length = 1)
     private Boolean deleted = Boolean.FALSE;
 
     /** 등록아이디(사번). */
-    @Column(name = "created_by", nullable = false, length = 30)
+    @Column(name = "REG_ID", nullable = false, length = 30)
     private String createdBy;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "REG_DT", nullable = false)
     private LocalDateTime createdAt;
 
     /** 수정아이디(사번). 마지막으로 고친(지우기 포함) 사람. */
-    @Column(name = "updated_by", nullable = false, length = 30)
+    @Column(name = "UPD_ID", nullable = false, length = 30)
     private String updatedBy;
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "UPD_DT", nullable = false)
     private LocalDateTime updatedAt;
 
     public boolean isDeleted() {

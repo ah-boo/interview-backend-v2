@@ -69,9 +69,9 @@ class TablePrefixTest {
 
         assertThat(names(prefixed)).isNotEmpty().allSatisfy(name -> assertThat(name).startsWith(PREFIX));
         assertThat(prefixed.replace(PREFIX, "")).isEqualTo(original);
-        assertThat(prefixed).contains("ALTER SEQUENCE " + PREFIX + "common_sequence ");
+        assertThat(prefixed).contains("ALTER SEQUENCE " + PREFIX + "ITV_CMN_SEQ ");
         // 설명 문장의 표 이름에도 붙는다
-        assertThat(prefixed).contains("COMMENT ON TABLE " + PREFIX + "agent IS ").contains("COMMENT ON COLUMN " + PREFIX + "agent.agent_id IS ");
+        assertThat(prefixed).contains("COMMENT ON TABLE " + PREFIX + "ITV_AGENT_MST IS ").contains("COMMENT ON COLUMN " + PREFIX + "ITV_AGENT_MST.AGENT_ID IS ");
         assertThat(Pattern.compile("(?m)^COMMENT ON (?:TABLE|COLUMN) (?!" + PREFIX + ")").matcher(prefixed).find()).isFalse();
         // 주석 줄은 그대로다
         assertThat(prefixed).contains("-- 새 DB 설계(docs/db-v2/20261204/*.sql)에는 있고 schema.sql 에는 없는 제약 · 인덱스 · 설명.");
@@ -90,6 +90,7 @@ class TablePrefixTest {
     void mapperXmlAlwaysWritesThePrefixVariableBeforeATable() throws IOException {
         Set<String> tables = tables();
         List<String> bare = new ArrayList<String>();
+        List<String> unknown = new ArrayList<String>();
         int prefixed = 0;
         File[] folders = new File("src/main/resources/mapper").listFiles();
         assertThat(folders).isNotNull();
@@ -100,6 +101,12 @@ class TablePrefixTest {
             }
             for (File file : files) {
                 String xml = read(file.getPath()).replaceAll("(?s)<!--.*?-->", "");
+                Matcher after = Pattern.compile("\\$\\{tablePrefix\\}(\\w*)").matcher(xml);
+                while (after.find()) {
+                    if (!tables.contains(after.group(1))) {
+                        unknown.add(file.getName() + ": " + after.group(1));
+                    }
+                }
                 Matcher m = Pattern.compile("(\\$\\{tablePrefix\\})?\\b(\\w+)\\b").matcher(xml);
                 while (m.find()) {
                     if (!tables.contains(m.group(2))) {
@@ -114,6 +121,8 @@ class TablePrefixTest {
             }
         }
         assertThat(bare).as("`${tablePrefix}` 없이 적은 표 이름").isEmpty();
+        // 접두사 뒤에는 실제로 있는 표만 온다(2026-12-17. 매퍼의 표 이름은 엔티티와 달리 다른 검사에 걸리지 않는다)
+        assertThat(unknown).as("schema.sql 에 없는 표 이름").isEmpty();
         assertThat(prefixed).isPositive();
     }
 

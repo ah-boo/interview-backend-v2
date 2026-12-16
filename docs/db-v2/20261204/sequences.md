@@ -12,10 +12,10 @@
 
 | 시퀀스 | 쓰는 곳 | 쓰는 표(ID 머리글자) |
 |---|---|---|
-| `new_grad_sequence` | 신입용 | 채용 시즌 `new_grad_recruitment`(`NGR`), 사전 리포트 `new_grad_pre_interview_report`(`NGP`) |
-| `experienced_sequence` | 경력용 | 경력 첨부파일(`EXA`), 불러오기 기록(`EXI`), 면접(`EIV`), 사전 리포트(`EPR`), 면접 방(`ERM`), 받아 적은 말(`EUT`), 꼬리 질문 추천(`EFR`), 물었음 표시(`EAM`)(`experienced-db.md`). 경력 지원자 · 면접 일정은 뷰의 ID를 키로 쓴다 |
-| `question_sequence` | 질문용 | 질문 묶음 `new_grad_question_set`(`NGQ`), 면접 질문 `new_grad_question`(`NGI`), 경력 질문 묶음 `experienced_question_set`(`EQS`), 경력 면접 질문 `experienced_question`(`EQI`). 경력의 질문 표도 여기를 쓴다 **(권장)** |
-| `common_sequence` | 공용 | 페르소나 `persona`(`PSN`), 에이전트 `agent`(`AGT`), 질문 유형 `question_type`(`QTP`), 리포트 항목 `report_item`(`RPI`), 권한 연결 `permission_assignment`(`PMA`). 질문 은행 `question_bank`(`QBK`)은 2026-12-15 에 없앴다 |
+| `ITV_NEW_SEQ` | 신입용 | 채용 시즌 `ITV_NEW_RECRT_MST`(`NGR`), 사전 리포트 `ITV_NEW_PRE_RPT`(`NGP`) |
+| `ITV_EXP_SEQ` | 경력용 | 경력 첨부파일(`EXA`), 불러오기 기록(`EXI`), 면접(`EIV`), 사전 리포트(`EPR`), 면접 방(`ERM`), 받아 적은 말(`EUT`), 꼬리 질문 추천(`EFR`), 물었음 표시(`EAM`)(`experienced-db.md`). 경력 지원자 · 면접 일정은 뷰의 ID를 키로 쓴다 |
+| `ITV_QST_SEQ` | 질문용 | 질문 묶음 `ITV_NEW_QST_MST`(`NGQ`), 면접 질문 `ITV_NEW_QST_DTL`(`NGI`), 경력 질문 묶음 `ITV_EXP_QST_MST`(`EQS`), 경력 면접 질문 `ITV_EXP_QST_DTL`(`EQI`). 경력의 질문 표도 여기를 쓴다 **(권장)** |
+| `ITV_CMN_SEQ` | 공용 | 페르소나 `ITV_PERSONA_MST`(`PSN`), 에이전트 `ITV_AGENT_MST`(`AGT`), 질문 유형 `ITV_QST_TYPE`(`QTP`), 리포트 항목 `ITV_RPT_ITM`(`RPI`), 권한 연결 `ITV_PERM_ASGN`(`PMA`). 질문 은행 `question_bank`(`QBK`)은 2026-12-15 에 없앴다 |
 
 - 어느 표가 어느 시퀀스를 쓰는지는 **(권장)** 이다. 사전 리포트는 신입 전용 표라 신입용에, 질문 묶음은 "질문"이라 질문용에 두었다.
 - 시퀀스 이름은 **(임시)** 다.
@@ -25,7 +25,7 @@
 모든 글자 ID는 같은 모양이다: **머리글자 3자리 + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움)** = 19자리, `VARCHAR2(20 CHAR)`.
 
 ```sql
-'NGP' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(new_grad_sequence.NEXTVAL, 8, '0')   -- 예 NGP2026120400000001
+'NGP' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_NEW_SEQ.NEXTVAL, 8, '0')   -- 예 NGP2026120400000001
 ```
 
 - **날짜는 YYYYMMDD(결정, 2026-12-04)**: 연 4자리 · 월 · 일. 오늘(2026-12-04)이면 `20261204`. 경위: 처음 연월 6자리(YYYYMM) → 사용자 "YYYDDMM으로 하자" → 글자순 정렬이 날짜순이 되도록 권장안 YYYMMDD(사용자 "권장안으로 고치자") → 사용자 "그럴꺼면 YYYYMMDD로 바꿔".
@@ -44,4 +44,4 @@ ID가 겹치려면 **머리글자 · 날짜 · 번호가 모두 같아야** 한�
 
 - **번호가 띄엄띄엄이다.** 여러 표가 나눠 쓰고, Oracle이 번호를 미리 20개씩 꺼내 두므로(`CACHE 20`) DB를 다시 켜면 남은 번호를 건너뛴다. 실패한 만들기도 번호를 쓴다. 번호는 겹치지 않게 하는 데만 쓰고, 순서나 개수의 뜻을 두지 않는다.
 - ID의 날짜는 **만든 때** 기준이다(채용 시즌의 연도 · 반기와 다를 수 있다).
-- 물었음 표시(`new_grad_question_asked_mark`)처럼 다른 표가 가리키지 않는 표는 ID를 두지 않고 시퀀스도 쓰지 않는다. 지원자 정보 표 · 면접 일정 표도 (시즌, 접수번호) 등 글자 키라 시퀀스를 쓰지 않는다. 에이전트 설정 세 표(질문 생성 · 꼬리 질문 · 리포트 설정)는 에이전트 ID를 그대로 기본 키로 써서 시퀀스를 쓰지 않는다.
+- 물었음 표시(`ITV_NEW_QST_ASK`)처럼 다른 표가 가리키지 않는 표는 ID를 두지 않고 시퀀스도 쓰지 않는다. 지원자 정보 표 · 면접 일정 표도 (시즌, 접수번호) 등 글자 키라 시퀀스를 쓰지 않는다. 에이전트 설정 세 표(질문 생성 · 꼬리 질문 · 리포트 설정)는 에이전트 ID를 그대로 기본 키로 써서 시퀀스를 쓰지 않는다.

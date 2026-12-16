@@ -8,46 +8,46 @@
        (ExpStore.Snapshot.hidden 과 같은 규칙. 규칙을 바꾸면 둘을 함께 고친다). 맞춰진 일정이 없으면 숨기지 않는다(NULL 을 hideBefore 로 바꿔 견준다).
        유형이 빈 것은 LENGTH 로 본다(Oracle 은 빈 글이 NULL 이라 = '' 로 견줄 수 없다) -->
   <select id="findMyInterviews" resultType="com.interview.experienced.ExpMyInterviewRow">
-    SELECT s.interview_id,
-           s.schedule_number,
-           s.applicant_number,
-           s.interview_kind_code,
-           s.agent_id,
-           s.match_status,
-           s.start_at,
-           s.end_at,
-           s.place_name,
-           a.applicant_number      AS found_applicant_number,
-           a.name                  AS applicant_name,
-           a.applicant_type,
-           a.apply_department_code,
-           a.apply_department_name,
-           r.session_status,
-           r.ended_at              AS session_ended_at,
-           p.interview_id          AS report_interview_id,
-           p.report_status,
-           p.attempt_count         AS report_attempt_count,
-           p.generated_at          AS report_generated_at,
-           p.failure_reason        AS report_failure_reason,
-           p.skip_reason           AS report_skip_reason,
-           p.next_attempt_at       AS report_next_attempt_at
-      FROM ${tablePrefix}experienced_interview_schedule s
-      JOIN ${tablePrefix}experienced_interview_schedule_interviewer m ON m.interview_id = s.interview_id
-                                                       AND m.is_deleted = 'N'
-                                                       AND m.employee_number = #{employeeNo}
-      LEFT JOIN ${tablePrefix}experienced_applicant a ON a.applicant_number = s.applicant_number
-                                       AND a.is_deleted = 'N'
-      LEFT JOIN ${tablePrefix}experienced_interview_session r ON r.interview_id = s.interview_id
-                                               AND r.is_deleted = 'N'
-      LEFT JOIN ${tablePrefix}experienced_interview_report p ON p.interview_id = s.interview_id
-                                              AND p.is_deleted = 'N'
-     WHERE s.is_deleted = 'N'
-       AND (COALESCE(LENGTH(a.applicant_type), 0) = 0
-            OR COALESCE((SELECT MAX(s2.start_at)
-                           FROM ${tablePrefix}experienced_interview_schedule s2
-                          WHERE s2.applicant_number = s.applicant_number
-                            AND s2.is_deleted = 'N'
-                            AND s2.match_status = 'MATCHED'), #{hideBefore}) &gt;= #{hideBefore})
-     ORDER BY s.schedule_number
+    SELECT s.INTV_ID AS interview_id,
+           s.SCHD_NO AS schedule_number,
+           s.APLCNT_NO AS applicant_number,
+           s.INTV_TYPE_CD AS interview_kind_code,
+           s.AGENT_ID AS agent_id,
+           s.MATCH_STAT AS match_status,
+           s.STRT_DT AS start_at,
+           s.END_DT AS end_at,
+           s.PLACE_NM AS place_name,
+           a.APLCNT_NO      AS found_applicant_number,
+           a.NM                  AS applicant_name,
+           a.APLCNT_TYPE AS applicant_type,
+           a.APLY_DEPT_CD AS apply_department_code,
+           a.APLY_DEPT_NM AS apply_department_name,
+           r.SESS_STAT AS session_status,
+           r.END_DT              AS session_ended_at,
+           p.INTV_ID          AS report_interview_id,
+           p.RPT_STAT AS report_status,
+           p.ATMPT_CNT         AS report_attempt_count,
+           p.GEN_DT          AS report_generated_at,
+           p.FAIL_RSN        AS report_failure_reason,
+           p.SKIP_RSN           AS report_skip_reason,
+           p.NEXT_ATMPT_DT       AS report_next_attempt_at
+      FROM ${tablePrefix}ITV_EXP_INTV_SCHD s
+      JOIN ${tablePrefix}ITV_EXP_INTV_SCHD_INTVR m ON m.INTV_ID = s.INTV_ID
+                                                       AND m.DEL_YN = 'N'
+                                                       AND m.EMP_NO = #{employeeNo}
+      LEFT JOIN ${tablePrefix}ITV_EXP_APLCNT_MST a ON a.APLCNT_NO = s.APLCNT_NO
+                                       AND a.DEL_YN = 'N'
+      LEFT JOIN ${tablePrefix}ITV_EXP_INTV_SESS r ON r.INTV_ID = s.INTV_ID
+                                               AND r.DEL_YN = 'N'
+      LEFT JOIN ${tablePrefix}ITV_EXP_INTV_RPT p ON p.INTV_ID = s.INTV_ID
+                                              AND p.DEL_YN = 'N'
+     WHERE s.DEL_YN = 'N'
+       AND (COALESCE(LENGTH(a.APLCNT_TYPE), 0) = 0
+            OR COALESCE((SELECT MAX(s2.STRT_DT)
+                           FROM ${tablePrefix}ITV_EXP_INTV_SCHD s2
+                          WHERE s2.APLCNT_NO = s.APLCNT_NO
+                            AND s2.DEL_YN = 'N'
+                            AND s2.MATCH_STAT = 'MATCHED'), #{hideBefore}) &gt;= #{hideBefore})
+     ORDER BY s.SCHD_NO
   </select>
 </mapper>

@@ -32,7 +32,7 @@ import com.interview.agentconfig.Track;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 경력 지원자 × 면접 종류의 질문 생성 결과를 새 표(`experienced_pre_interview_report` · `experienced_question_set` · `experienced_question`)에서 읽어
+ * 경력 지원자 × 면접 종류의 질문 생성 결과를 새 표(`ITV_EXP_PRE_RPT` · `ITV_EXP_QST_MST` · `ITV_EXP_QST_DTL`)에서 읽어
  * 화면에 보일 상태로 만든다(`docs/db-v2/20261204/experienced-db.md` 2절 9번. 신입의 NewGradQuestions 와 같은 방식).
  * - 면접 종류: 에이전트 관리에서 그 유형(경력 · 유형 코드)에 등록된 것 가운데 사용 여부가 Y이거나, N이라도 이 면접 종류로 만든 질문이 있는 것(2026-12-15).
  * - 질문은 면접 일정이 맞춰진(MATCHED) 면접 종류에만 만든다. 맞춰진 일정이 없고 만든 적도 없으면 SKIPPED(만들지 않음)다.
@@ -41,7 +41,7 @@ import lombok.RequiredArgsConstructor;
  * - 잠금: 그 면접 종류의 면접일이 오늘이거나 지났거나, 면접을 시작했거나, 지원자의 마지막 면접일이 지났으면 다시 만들 수 없다.
  * - 첨부파일: 질문에 쓴 사전 리포트가 못 쓴 파일(missingAttachments), 그 뒤에 추출 결과가 바뀐 파일(changedAttachments)을 계산해 보인다.
  * 지금 질문을 만들 수 있는 면접 종류는 코드가 기존 면접 유형(JOB, PERSONALITY)과 같은 것뿐이다(Agent 요청의 면접 종류 칸).
- * 면접 방(`experienced_interview_session`)은 면접 키(EIV…)로 함께 읽어 둔다(잠금과 일정 화면).
+ * 면접 방(`ITV_EXP_INTV_SESS`)은 면접 키(EIV…)로 함께 읽어 둔다(잠금과 일정 화면).
  */
 @Component
 @RequiredArgsConstructor

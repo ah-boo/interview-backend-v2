@@ -26,7 +26,7 @@ class ExpMyInterviewListMixedDataTest extends ExpMixedDataSupport {
     void listsMyInterviewsForEveryInterviewerOnMixedData() throws Exception {
         prepareMixedData();
 
-        List<String> interviewers = jdbc.queryForList("SELECT DISTINCT EMPLOYEE_NUMBER FROM EXPERIENCED_INTERVIEW_SCHEDULE_INTERVIEWER ORDER BY 1", String.class);
+        List<String> interviewers = jdbc.queryForList("SELECT DISTINCT EMP_NO FROM ITV_EXP_INTV_SCHD_INTVR ORDER BY 1", String.class);
         assertThat(interviewers).isNotEmpty();
         interviewers.add("T9102"); // 면접이 없는 사람
         int rows = 0;

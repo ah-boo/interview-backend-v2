@@ -10,40 +10,40 @@
 
 ## 1. 구성
 
-페르소나는 **표 하나**(`persona`)다(2026-12-01 사용자 결정, 그대로). 신입 · 경력과 모든 면접 종류가 같이 쓴다. 관리자가 페르소나 메뉴에서 더하고 고친다. 면접위원은 고른 질문을 다시 만들 때 하나를 고르고(고르지 않으면 페르소나 없이), 페르소나는 다시 만든 **질문 줄마다** 남는다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘").
+페르소나는 **표 하나**(`ITV_PERSONA_MST`)다(2026-12-01 사용자 결정, 그대로). 신입 · 경력과 모든 면접 종류가 같이 쓴다. 관리자가 페르소나 메뉴에서 더하고 고친다. 면접위원은 고른 질문을 다시 만들 때 하나를 고르고(고르지 않으면 페르소나 없이), 페르소나는 다시 만든 **질문 줄마다** 남는다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘").
 
 ```mermaid
 erDiagram
-    persona |o--o{ new_grad_question : "persona_id"
-    persona |o--o{ experienced_question : "persona_id"
+    ITV_PERSONA_MST |o--o{ ITV_NEW_QST_DTL : "PERSONA_ID"
+    ITV_PERSONA_MST |o--o{ ITV_EXP_QST_DTL : "PERSONA_ID"
 
-    persona {
-        VARCHAR2 persona_id PK "PSN + 날짜 + 순번"
-        VARCHAR2 persona_name "지우지 않은 것끼리 겹치지 않음"
-        VARCHAR2 description
-        VARCHAR2 interview_style "AI 지시문"
-        VARCHAR2 question_length "SHORT MEDIUM LONG"
-        VARCHAR2 follow_up_guide
-        VARCHAR2 guard_rule
-        VARCHAR2 badge_tone "코드 BADGE_COLOR"
-        VARCHAR2 is_enabled
-        VARCHAR2 is_deleted
+    ITV_PERSONA_MST {
+        VARCHAR2 PERSONA_ID PK "PSN + 날짜 + 순번"
+        VARCHAR2 PERSONA_NM "지우지 않은 것끼리 겹치지 않음"
+        VARCHAR2 DSCR
+        VARCHAR2 INTV_STYLE "AI 지시문"
+        VARCHAR2 QST_LEN "SHORT MEDIUM LONG"
+        VARCHAR2 FLW_GUIDE
+        VARCHAR2 GUARD_RULE
+        VARCHAR2 BADGE_TONE "코드 BADGE_COLOR"
+        VARCHAR2 USE_YN
+        VARCHAR2 DEL_YN
     }
 ```
 
 ## 2. 규칙
 
-1. **ID**: `PSN` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리, 공용 시퀀스 `common_sequence` 를 쓴다(`sequences.md`). 머리글자 `PSN` 은 **(임시)**. 질문 줄의 `persona_id` 도 같은 형식(`VARCHAR2(20 CHAR)`)으로 두고 외래 키를 건다(`new-grad-generation-db.md` 3.3, `experienced-db.md` 3.16. 2026-12-09에 묶음 칸에서 질문 줄 칸으로 옮겼다).
+1. **ID**: `PSN` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리, 공용 시퀀스 `ITV_CMN_SEQ` 를 쓴다(`sequences.md`). 머리글자 `PSN` 은 **(임시)**. 질문 줄의 `PERSONA_ID` 도 같은 형식(`VARCHAR2(20 CHAR)`)으로 두고 외래 키를 건다(`new-grad-generation-db.md` 3.3, `experienced-db.md` 3.16. 2026-12-09에 묶음 칸에서 질문 줄 칸으로 옮겼다).
 2. **칸은 목업 그대로**: 이름 · 설명(필수) · 면접 스타일(필수, AI 지시문) · 질문 길이(짧게 · 보통 · 자세히) · 꼬리 질문 가이드 · 지침 · 이름 배지 색(2026-12-04부터 관리자가 고른다, 7번) · 사용 여부. `../20261201/` 3.22와 같고, 끝 다섯 칸(삭제 유무 · 등록 · 수정)을 새 공통 규칙대로 붙였다. 미리보기(원래 질문 → 바꾼 질문 → 예시 답변 → 꼬리 질문)는 화면에서 그때 만들어 보여 주므로 저장하지 않는다.
 3. **지우기는 목업과 같다(2026-12-04 사용자 "목업에 맞춰 디비를 다시 설계해보자")**: 면접위원이 이 페르소나로 만든 질문 묶음이 하나라도 있으면(지난 묶음 포함, 지움 표시한 묶음은 빼고) 지우지 못한다. 409 `PERSONA_IN_USE` "면접위원이 이 페르소나로 만든 질문이 있어 삭제할 수 없습니다. 더 쓰지 않으려면 사용을 꺼 주세요." 쓰지 않는 페르소나는 견본(처음 값)이어도 지울 수 있다.
-   - 지울 때는 새 공통 규칙대로 줄을 실제로 지우지 않고 `is_deleted` = `Y` 로 바꾼다. 화면에서는 목업처럼 목록에서 사라지고 고를 수 없다. 지운 것을 되살리는 화면은 없다.
+   - 지울 때는 새 공통 규칙대로 줄을 실제로 지우지 않고 `DEL_YN` = `Y` 로 바꾼다. 화면에서는 목업처럼 목록에서 사라지고 고를 수 없다. 지운 것을 되살리는 화면은 없다.
    - 지운 페르소나와 같은 이름은 다시 쓸 수 있다(이름 유니크는 지우지 않은 줄끼리만). 목업도 지운 이름을 다시 쓸 수 있다.
-   - **쓰는지 검사는 지금 쓰는 질문만 본다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘")**: 지금 쓰는 묶음(`is_current` = `Y`)과 만드는 중 · 다시 시도 기다림 묶음(`RUNNING` · `RETRY`)의 질문 줄에 이 페르소나가 있으면 막는다. 지난 묶음은 보지 않는다(목업과 같다: "처음 질문으로" 되돌리면 지울 수 있다). 페르소나는 지움 표시만 하므로 지난 묶음의 질문도 이름을 계속 찾는다. 2026-12-04의 "지난 묶음 포함"을 바꿨다.
-     `SELECT 1 FROM new_grad_question q JOIN new_grad_question_set s ON s.question_set_id = q.question_set_id WHERE q.persona_id = :id AND q.is_deleted = 'N' AND s.is_deleted = 'N' AND (s.is_current = 'Y' OR s.generation_result IN ('RUNNING', 'RETRY'))` 와 경력 표(`experienced_question` · `experienced_question_set`)의 같은 문장. 만드는 중인 묶음은 질문 줄이 아직 없으므로, 그 요청의 페르소나를 서버가 함께 본다(만드는 중인 작업이 가진 값) **(권장)**.
-4. **사용 끄기**(`is_enabled` = `N`): 언제나 된다. 목록에는 보이지만 면접위원이 고를 수 없다(질문을 다시 만들 때 400 `PERSONA_NOT_AVAILABLE` "쓸 수 없는 페르소나입니다."). 그 페르소나로 이미 만든 질문 묶음은 그대로다. 모두 끄면 페르소나 없이만 다시 만들 수 있다(2026-12-09. "페르소나 적용하기"와 400 `PERSONA_REQUIRED` 는 없어졌다). 그전 글: 고른 질문만 다시 만들기는 된다(지금 적용한 페르소나로, 없으면 페르소나 없이).
+   - **쓰는지 검사는 지금 쓰는 질문만 본다 (결정, 2026-12-09 사용자 "권장안대로 수정해줘")**: 지금 쓰는 묶음(`CUR_YN` = `Y`)과 만드는 중 · 다시 시도 기다림 묶음(`RUNNING` · `RETRY`)의 질문 줄에 이 페르소나가 있으면 막는다. 지난 묶음은 보지 않는다(목업과 같다: "처음 질문으로" 되돌리면 지울 수 있다). 페르소나는 지움 표시만 하므로 지난 묶음의 질문도 이름을 계속 찾는다. 2026-12-04의 "지난 묶음 포함"을 바꿨다.
+     `SELECT 1 FROM ITV_NEW_QST_DTL q JOIN ITV_NEW_QST_MST s ON s.QST_SET_ID = q.QST_SET_ID WHERE q.PERSONA_ID = :id AND q.DEL_YN = 'N' AND s.DEL_YN = 'N' AND (s.CUR_YN = 'Y' OR s.GEN_RSLT IN ('RUNNING', 'RETRY'))` 와 경력 표(`ITV_EXP_QST_DTL` · `ITV_EXP_QST_MST`)의 같은 문장. 만드는 중인 묶음은 질문 줄이 아직 없으므로, 그 요청의 페르소나를 서버가 함께 본다(만드는 중인 작업이 가진 값) **(권장)**.
+4. **사용 끄기**(`USE_YN` = `N`): 언제나 된다. 목록에는 보이지만 면접위원이 고를 수 없다(질문을 다시 만들 때 400 `PERSONA_NOT_AVAILABLE` "쓸 수 없는 페르소나입니다."). 그 페르소나로 이미 만든 질문 묶음은 그대로다. 모두 끄면 페르소나 없이만 다시 만들 수 있다(2026-12-09. "페르소나 적용하기"와 400 `PERSONA_REQUIRED` 는 없어졌다). 그전 글: 고른 질문만 다시 만들기는 된다(지금 적용한 페르소나로, 없으면 페르소나 없이).
 5. **질문 줄은 페르소나 ID만 가리킨다(목업과 같다. 2026-12-09에 묶음에서 질문 줄로)**: 화면은 페르소나의 지금 이름 · 색을 읽어 보여 준다. 쓰고 있는 페르소나는 지울 수 없으므로 늘 찾을 수 있다. 이름을 고치면 지난 묶음에도 고친 이름이 보인다(목업과 같다). 만든 때의 이름을 따로 옮겨 적지 않는다.
 6. **입력 검사**(목업과 같은 오류 코드): 이름이 비면 400 `PERSONA_NAME_REQUIRED`, 설명이 비면 400 `PERSONA_DESCRIPTION_REQUIRED`, 면접 스타일이 비면 400 `PERSONA_STYLE_REQUIRED`, 이름이 겹치면 409 `PERSONA_NAME_TAKEN`, 글이 길면 400 `TEXT_TOO_LONG`(화면 길이: 이름 20자 · 설명 120자). DB 칸은 이름 100자 · 글 1000자로 넉넉히 둔다(2026-12-04 DB 대조 점검 C-9 그대로).
-7. **이름 배지의 색은 코드로 관리하고 관리자가 고른다(결정, 2026-12-04 사용자 "배지색을 코드값으로 관리하고 선택하는 화면을 만들자")**: `badge_tone` 에 코드 그룹 `BADGE_COLOR`(`codes.md` 2.12, 열 가지)의 코드를 저장한다.
+7. **이름 배지의 색은 코드로 관리하고 관리자가 고른다(결정, 2026-12-04 사용자 "배지색을 코드값으로 관리하고 선택하는 화면을 만들자")**: `BADGE_TONE` 에 코드 그룹 `BADGE_COLOR`(`codes.md` 2.12, 열 가지)의 코드를 저장한다.
    - 페르소나 추가 · 수정 팝업에 "배지 색" 칸을 두고, 사용 중인 색을 순서대로 점 견본으로 보여 주어 하나를 고르게 한다 **(권장: 화면 모양)**. 새로 만들 때는 미리 골라 둔다: 사용 중인 색 가운데 지우지 않은 페르소나 수 번째(끝나면 처음부터). 지금 목업의 자동 순서(파랑 → 초록 → 회색)를 열 가지로 늘린 것이다.
    - 색은 필수다. 없는 코드, 또는 **새로 고른** 색이 사용을 끈 색이면 400 `BADGE_COLOR_INVALID` "쓸 수 없는 배지 색입니다." **(임시)**. 같은 색을 여러 페르소나가 써도 된다.
    - 코드 관리에서 그 색의 사용을 꺼도 이미 그 색인 페르소나는 그대로 보이고, **색을 바꾸지 않고 다른 칸만 고쳐 저장할 수 있다**(지금 색과 같은 값이면 사용 여부를 보지 않는다). 고르는 칸에는 꺼진 지금 색을 맨 뒤에 "사용 안 함" 표시로 함께 보여 준다 **(권장)**. 2026-12-04 점검: 처음 글은 "고칠 때 다른 색을 고르게 한다"였는데, 그러면 이름만 고쳐도 400이 나 막혔다.
@@ -59,36 +59,36 @@ erDiagram
 
 <!-- 표 칸: tools/db/build-persona-20261204.js 가 만든다. 손으로 고치지 않는다 -->
 
-### 3.1 `persona` — 페르소나
+### 3.1 `ITV_PERSONA_MST` — 페르소나
 
 이미 만든 질문을 어떻게 물을지 바꾸는 방식. 신입 · 경력과 모든 면접 종류가 같이 쓴다. 질문 줄이 만들 때 쓴 페르소나를 가리킨다(2026-12-09에 질문 묶음에서 질문 줄로 옮김).
 
 | 칸 | 형식 | NULL | 기본값 | 뜻 |
 |---|---|---|---|---|
-| `persona_id` | VARCHAR2(20 CHAR) | N |  | 페르소나 ID. `PSN` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 `PSN2026120400000001`. 공용 시퀀스 `common_sequence` 를 쓴다(`sequences.md`) |
-| `persona_name` | VARCHAR2(100 CHAR) | N |  | 페르소나 이름. 지우지 않은 페르소나끼리 겹치지 않는다. 화면은 20자까지 받는다 |
-| `description` | VARCHAR2(1000 CHAR) | N |  | 설명. 면접위원이 페르소나를 고를 때 보는 문장. 화면은 120자까지 받는다 |
-| `interview_style` | VARCHAR2(1000 CHAR) | N |  | 면접 스타일. AI에게 그대로 주는 지시문("~를 묻고, ~하면 ~를 다시 묻는다") |
-| `question_length` | VARCHAR2(10 CHAR) | N |  | 질문 길이 `SHORT`(짧게) · `MEDIUM`(보통) · `LONG`(자세히). 코드 그룹 `QUESTION_LENGTH`(codes.md 2.10) |
-| `follow_up_guide` | VARCHAR2(1000 CHAR) | Y |  | 꼬리 질문 가이드. 경우별(답변이 모호하면 · 성과가 과해 보이면 · 답변이 충분하면) 여러 줄 |
-| `guard_rule` | VARCHAR2(1000 CHAR) | Y |  | 이 페르소나만의 지침(예: 모든 지원자에게 같은 표현으로 묻는다) |
-| `badge_tone` | VARCHAR2(30 CHAR) | N |  | 이름 배지의 색. 코드 그룹 `BADGE_COLOR`(codes.md 2.12)의 코드(예 `NAVY`). 관리자가 페르소나를 더하거나 고칠 때 고른다. 처음 값은 사용 중인 색 가운데 다음 차례(persona-db.md 2절 7번) |
-| `is_enabled` | VARCHAR2(1 CHAR) | N | `'Y'` | 사용 여부. `N` 이면 면접위원이 고를 수 없다 |
-| `is_deleted` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 페르소나, `Y` = 지운 페르소나. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-| `created_by` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 만든 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
-| `created_at` | TIMESTAMP | N |  | 등록일. 만든 때 |
-| `updated_by` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친(끄기 · 지우기 포함) 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
-| `updated_at` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| `PERSONA_ID` | VARCHAR2(20 CHAR) | N |  | 페르소나 ID. `PSN` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 `PSN2026120400000001`. 공용 시퀀스 `ITV_CMN_SEQ` 를 쓴다(`sequences.md`) |
+| `PERSONA_NM` | VARCHAR2(100 CHAR) | N |  | 페르소나 이름. 지우지 않은 페르소나끼리 겹치지 않는다. 화면은 20자까지 받는다 |
+| `DSCR` | VARCHAR2(1000 CHAR) | N |  | 설명. 면접위원이 페르소나를 고를 때 보는 문장. 화면은 120자까지 받는다 |
+| `INTV_STYLE` | VARCHAR2(1000 CHAR) | N |  | 면접 스타일. AI에게 그대로 주는 지시문("~를 묻고, ~하면 ~를 다시 묻는다") |
+| `QST_LEN` | VARCHAR2(10 CHAR) | N |  | 질문 길이 `SHORT`(짧게) · `MEDIUM`(보통) · `LONG`(자세히). 코드 그룹 `QUESTION_LENGTH`(codes.md 2.10) |
+| `FLW_GUIDE` | VARCHAR2(1000 CHAR) | Y |  | 꼬리 질문 가이드. 경우별(답변이 모호하면 · 성과가 과해 보이면 · 답변이 충분하면) 여러 줄 |
+| `GUARD_RULE` | VARCHAR2(1000 CHAR) | Y |  | 이 페르소나만의 지침(예: 모든 지원자에게 같은 표현으로 묻는다) |
+| `BADGE_TONE` | VARCHAR2(30 CHAR) | N |  | 이름 배지의 색. 코드 그룹 `BADGE_COLOR`(codes.md 2.12)의 코드(예 `NAVY`). 관리자가 페르소나를 더하거나 고칠 때 고른다. 처음 값은 사용 중인 색 가운데 다음 차례(persona-db.md 2절 7번) |
+| `USE_YN` | VARCHAR2(1 CHAR) | N | `'Y'` | 사용 여부. `N` 이면 면접위원이 고를 수 없다 |
+| `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 페르소나, `Y` = 지운 페르소나. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 만든 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
+| `REG_DT` | TIMESTAMP | N |  | 등록일. 만든 때 |
+| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친(끄기 · 지우기 포함) 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
-  - 기본 키 `persona_id`
-  - `CHECK (is_deleted IN ('Y', 'N'))`
-  - `CHECK (REGEXP_LIKE(persona_id, '^PSN[0-9]{16}$'))`
-  - `CHECK (question_length IN ('SHORT', 'MEDIUM', 'LONG'))`
-  - `CHECK (is_enabled IN ('Y', 'N'))`
-- ID 매기기: `'PSN' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(common_sequence.NEXTVAL, 8, '0')`.
-- 함수 유니크 인덱스 `persona_persona_name_unique` `(CASE WHEN is_deleted = 'N' THEN persona_name END)`: 지우지 않은 페르소나끼리 이름이 겹치지 않는다. 지운 페르소나와 같은 이름은 다시 쓸 수 있다.
-- 외래 키: 없음. 질문 줄(`new_grad_question.persona_id` · `experienced_question.persona_id`)이 이 표를 가리킨다.
+  - 기본 키 `PERSONA_ID`
+  - `CHECK (DEL_YN IN ('Y', 'N'))`
+  - `CHECK (REGEXP_LIKE(PERSONA_ID, '^PSN[0-9]{16}$'))`
+  - `CHECK (QST_LEN IN ('SHORT', 'MEDIUM', 'LONG'))`
+  - `CHECK (USE_YN IN ('Y', 'N'))`
+- ID 매기기: `'PSN' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_CMN_SEQ.NEXTVAL, 8, '0')`.
+- 함수 유니크 인덱스 `persona_persona_name_unique` `(CASE WHEN DEL_YN = 'N' THEN PERSONA_NM END)`: 지우지 않은 페르소나끼리 이름이 겹치지 않는다. 지운 페르소나와 같은 이름은 다시 쓸 수 있다.
+- 외래 키: 없음. 질문 줄(`ITV_NEW_QST_DTL.PERSONA_ID` · `ITV_EXP_QST_DTL.PERSONA_ID`)이 이 표를 가리킨다.
 
 처음 값(설치할 때 `SYSTEM` 으로 넣는다. 모두 사용 `Y`):
 
@@ -112,7 +112,7 @@ erDiagram
 
 ## 5. `../20261201/` 설계와 다른 점
 
-- 기본 키를 `id` NUMBER(19)에서 `persona_id` VARCHAR2(20 CHAR)(`PSN` + 날짜 + 순번)로 바꿨다.
+- 기본 키를 `id` NUMBER(19)에서 `PERSONA_ID` VARCHAR2(20 CHAR)(`PSN` + 날짜 + 순번)로 바꿨다.
 - 끝 다섯 칸을 붙이고 모두 비우지 않는다. 처음 값의 등록아이디는 `SYSTEM`.
 - 지우기를 실제 삭제에서 지움 표시로 바꿨다(새 공통 규칙). "쓰고 있으면 못 지움"(409 `PERSONA_IN_USE`)은 목업과 같이 그대로다.
 - 이름 유니크를 지우지 않은 줄끼리만으로 바꿨다(함수 유니크 인덱스).

@@ -30,7 +30,7 @@ import lombok.RequiredArgsConstructor;
  * - 질문은 관리자 화면(경력 > 지원자 · 질문)의 기본 질문 묶음이다. personaId 를 주면 그 페르소나의 질문(페르소나 묶음. API 명세 12.2 "페르소나 칩").
  *   면접 방의 질문 목록(GET /interviews/{id}/questions)도 기본 질문 묶음을 읽는다(물었음은 면접위원마다 따로다).
  * - 면접위원의 질문 다시 만들기 · 처음 질문으로는 2026-12-15 에 없앴다(신입과 같다). 앞에 만든 면접위원 묶음은 DB 에 남지만 보이지 않는다.
- * - 끝난 면접에는 AI 리포트(새 표 `experienced_interview_report`) · 내게 보내는 메일의 상태 · 내 평가(리포트 항목마다 적는 글. 나만 본다)가 붙는다.
+ * - 끝난 면접에는 AI 리포트(새 표 `ITV_EXP_INTV_RPT`) · 내게 보내는 메일의 상태 · 내 평가(리포트 항목마다 적는 글. 나만 본다)가 붙는다.
  */
 @Service
 @RequiredArgsConstructor

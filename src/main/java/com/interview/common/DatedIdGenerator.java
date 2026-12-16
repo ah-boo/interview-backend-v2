@@ -20,11 +20,11 @@ import org.hibernate.type.Type;
  * <pre>
  * &#64;GeneratedValue(generator = "personaId")
  * &#64;GenericGenerator(name = "personaId", strategy = DatedIdGenerator.STRATEGY, parameters = {
- *         &#64;Parameter(name = "sequence_name", value = "common_sequence"),
+ *         &#64;Parameter(name = "sequence_name", value = "ITV_CMN_SEQ"),
  *         &#64;Parameter(name = "increment_size", value = "1"),
  *         &#64;Parameter(name = "prefix", value = "PSN") })
  * </pre>
- * - 시퀀스는 공유 시퀀스 넷(new_grad_sequence · experienced_sequence · question_sequence · common_sequence) 가운데 하나다. 1씩 늘어난다(increment_size 1).
+ * - 시퀀스는 공유 시퀀스 넷(ITV_NEW_SEQ · ITV_EXP_SEQ · ITV_QST_SEQ · ITV_CMN_SEQ) 가운데 하나다. 1씩 늘어난다(increment_size 1).
  * - 날짜는 업무 시간대의 오늘이다({@link Times#today()}).
  * - 시퀀스는 99,999,999 다음 1로 돌아가므로(운영 DB 의 CYCLE) 번호가 8자리를 넘지 않는다. 로컬 H2 의 시퀀스는 돌지 않아 여기서도 8자리로 맞춘다.
  */

@@ -20,7 +20,7 @@ import com.interview.common.json.Json;
  * 경력 지원자의 사전 리포트(화면의 모양).
  * - 이력(history)은 가져온 줄에서 그대로 만든다(학력, 근무경력, 연구경력, 활동, 첨부파일).
  * - 한 줄 요약(headline) · 주요 내용(points) · 확인할 점(checks)은 AI 가 만든 요약(브리핑의 headline · keyPoints · checkPoints)에서 온다.
- *   (새 표 `experienced_pre_interview_report` 의 내용. 2026-12-05)
+ *   (새 표 `ITV_EXP_PRE_RPT` 의 내용. 2026-12-05)
  *   아직 만들지 않았으면 headline 은 가져온 줄로 만들고(최종 학력 · 대표 경력) points 와 checks 는 비운다.
  * - excluded 는 저장하지 않은 블라인드 항목의 이름이다.
  * - finalEducation · totalCareer(2026-12-15. API 명세 11.2): 가져온 학력 · 근무경력 줄에서 만든 글. 사전 리포트 칸 맨 위에 보인다(신입과 같은 자리).

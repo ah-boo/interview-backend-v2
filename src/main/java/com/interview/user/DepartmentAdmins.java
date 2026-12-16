@@ -13,7 +13,7 @@ import com.interview.common.Times;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 부서로 받은 관리자 권한(API 명세 8장 · 새 DB 구상 system-db.md 2절. 2026-12-06): 표 permission_assignment 의 부서 줄(권한 ADMIN, 받은 곳 MANUAL).
+ * 부서로 받은 관리자 권한(API 명세 8장 · 새 DB 구상 system-db.md 2절. 2026-12-06): 표 ITV_PERM_ASGN 의 부서 줄(권한 ADMIN, 받은 곳 MANUAL).
  * 사람의 관리자 권한은 개인으로 받은 줄(PermissionService)과 그 사람의 부서로 받은 줄을 합친다.
  */
 @Component

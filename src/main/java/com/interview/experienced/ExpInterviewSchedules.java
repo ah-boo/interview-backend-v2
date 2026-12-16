@@ -31,7 +31,7 @@ import com.interview.user.PersonDirectory;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 경력 면접 일정의 저장(표 둘: `experienced_interview_schedule`, `experienced_interview_schedule_interviewer`).
+ * 경력 면접 일정의 저장(표 둘: `ITV_EXP_INTV_SCHD`, `ITV_EXP_INTV_SCHD_INTVR`).
  * 규칙은 `docs/db-v2/20261204/experienced-db.md` 2절 6번 · 3.11 · 3.12절(2026-12-05):
  * - 불러올 때마다 갱신한다. 면접ID로 견주어 바뀐 줄은 고치고, 새 줄은 넣고, 오지 않은 줄은 지움 표시한다.
  * - 면접일이 지났거나 면접 방을 시작한 일정은 바꾸지 않는다(오지 않아도 지우지 않는다).

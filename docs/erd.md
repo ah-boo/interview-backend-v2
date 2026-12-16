@@ -1,6 +1,6 @@
 # DB 구조 그림 (ERD)
 
-> 다루는 것: 표와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30. 2026-12-06 에 옛 `IV_` 표를 걷어낸 것을, 2026-12-15 에 12/14 ~ 15 의 바뀜(면접 종류별 리포트 · 확인할 점, 페르소나 묶음, 면접위원 묶음 · 만든 쪽 칸 없앰, 경력 기본사항 `import_id` 없앰, 질문 은행 표 · `agent.has_been_enabled` · `follow_up_setting.use_persona_tone` 없앰)을, 2026-12-16 에 경력 면접 평가 표 `experienced_interview_evaluation` · 면접위원 메모 표 `experienced_interviewer_memo` 없앰을 반영했다). 표와 칸의 설명은 [database.md](database.md).
+> 다루는 것: 표와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30. 2026-12-06 에 옛 `IV_` 표를 걷어낸 것을, 2026-12-15 에 12/14 ~ 15 의 바뀜(면접 종류별 리포트 · 확인할 점, 페르소나 묶음, 면접위원 묶음 · 만든 쪽 칸 없앰, 경력 기본사항 `IMP_ID` 없앰, 질문 은행 표 · `ITV_AGENT_MST.has_been_enabled` · `ITV_FLW_SET.use_persona_tone` 없앰)을, 2026-12-16 에 경력 면접 평가 표 `experienced_interview_evaluation` · 면접위원 메모 표 `experienced_interviewer_memo` 없앰을 반영했다). 표와 칸의 설명은 [database.md](database.md).
 >
 > **`schema.sql` 에는 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계다. 설계의 외래 키 65개는 `db/oracle/design-constraints.sql` 이 건다(그 밖의 관계는 코드가 지킨다).
 >
@@ -8,7 +8,9 @@
 >
 > 스키마를 바꾸면 `./gradlew generateOracleSchema` 로 `schema.sql` 을 다시 만든 뒤 이 그림도 고친다.
 >
-> `persona` 는 새 DB 설계(`docs/db-v2/`)로 옮긴 표라 이름이 소문자이고 IV_ 가 없다(2026-12-04). 2026-12-05에 새 구상(`docs/db-v2/20261204/persona-db.md`)으로 다시 옮겨 ID 가 글자(`persona_id`)이고 삭제 유무 칸이 있다. 페르소나를 가리키는 `PERSONA_ID` 칸도 모두 글자다. 같은 날 더한 코드 표 `common_code_group` · `common_code` 는 2026-12-15 에 없앴다. 권한 표 `permission` · `permission_assignment` 와 신입 물었음 표 `new_grad_question_asked_mark` 도 그림에는 없고 6절 표 목록에만 있다.
+> **2026-12-17: 표 · 칸 이름을 명명 규칙([db-naming-rule.md](db-naming-rule.md))의 이름으로 모두 바꿨다**(`ITV_NEW_APLCNT_MST`, `REG_DT` 등. 옛 이름과의 짝은 `db/naming/names.tsv`). 같은 날 유니크(UK)를 모두 뺐다: 아래에서 "겹치지 않는다"고 적은 것은 서버가 지키는 규칙이고 DB 제약이 아니다. 영역별 그림은 자동으로 만드는 [db-spec-oracle.md](db-spec-oracle.md) 3장에도 있다.
+>
+> 페르소나 표(`ITV_PERSONA_MST`)는 새 DB 설계(`docs/db-v2/`)로 맨 먼저 옮긴 표다(2026-12-04). 2026-12-05에 새 구상(`docs/db-v2/20261204/persona-db.md`)으로 다시 옮겨 ID 가 글자(`PERSONA_ID`)이고 삭제 유무 칸이 있다. 페르소나를 가리키는 `PERSONA_ID` 칸도 모두 글자다. 같은 날 더한 코드 표 `common_code_group` · `common_code` 는 2026-12-15 에 없앴다. 권한 표 `permission` · `ITV_PERM_ASGN` 와 신입 물었음 표 `ITV_NEW_QST_ASK` 도 그림에는 없고 6절 표 목록에만 있다.
 
 ## 1. 한눈에
 
@@ -16,108 +18,108 @@
 
 - 에이전트 관리(2절): `agent` 와 설정 다섯 표. 신입 · 경력의 질문 묶음이 에이전트(면접 종류)를 가리킨다.
 - 관리자 신입(3절): 채용 시즌 → 지원자 · 면접 일정 · 사전 리포트 · 질문. 신입은 면접 방이 없다.
-- 관리자 경력(4절): 지원자 · 첨부파일 · 불러오기 → 면접 일정(면접 키 `EIV…`) → 사전 리포트 · 질문 → 면접 방(`experienced_interview_session`) · 받아 적은 말 · 꼬리 질문 추천 · 채택 · 물었음 · AI 리포트 · 메일.
-- 사용자 · 권한: `permission`, `permission_assignment`. 사람은 사내 `USERS`(읽기만)의 사번 글자로 이어진다(5절). 사용자 표 `IV_USER_ACCOUNT` 는 2026-12-06 에 없앴다.
+- 관리자 경력(4절): 지원자 · 첨부파일 · 불러오기 → 면접 일정(면접 키 `EIV…`) → 사전 리포트 · 질문 → 면접 방(`ITV_EXP_INTV_SESS`) · 받아 적은 말 · 꼬리 질문 추천 · 채택 · 물었음 · AI 리포트 · 메일.
+- 사용자 · 권한: `permission`, `ITV_PERM_ASGN`. 사람은 사내 `USERS`(읽기만)의 사번 글자로 이어진다(5절). 사용자 표 `IV_USER_ACCOUNT` 는 2026-12-06 에 없앴다.
 
 ## 2. 에이전트 관리
 
 에이전트(구분 × 지원자 유형 × 면접 종류) → 질문 생성 설정 · 질문 유형 · 꼬리 질문 추천 설정 · 리포트 작성 설정 · 리포트 항목.
 새 구상(`docs/db-v2/20261204/agent-db.md`)을 따르는 표 여섯이다(2026-12-05): 이름이 소문자이고 IV_ 가 없다. ID 는 글자(`AGT` · `QTP` · `RPI` + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리),
-지우면 줄을 지우지 않고 `is_deleted` 를 `Y` 로 바꾸며, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`). 설정 세 표는 에이전트마다 줄이 하나씩 반드시 있어 기본 키가 `agent_id` 다.
+지우면 줄을 지우지 않고 `DEL_YN` 를 `Y` 로 바꾸며, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`). 설정 세 표는 에이전트마다 줄이 하나씩 반드시 있어 기본 키가 `AGENT_ID` 다.
 지원자 유형은 표가 아니라 enum `ApplicantType`(2026-12-15)의 이름( 공채 · 인턴 · 장학생 · 신입박사 · 기업경력 · 기업경력+박사 · 기업경력+석사)다. 표에 `CHECK` 를 두지 않고 서버가 고정 목록으로 확인한다.
-리포트 항목은 이름 유니크(지우지 않은 줄에서 에이전트 + 이름) 때문에 지움 표시 → 임시 이름(그 줄의 ID) → 최종 이름 순서로 저장하고, 저장 처음에 `report_setting` 의 그 줄을 잠근다.
+리포트 항목은 이름이 겹치지 않게(지우지 않은 줄에서 에이전트 + 이름. 서버가 검사한다) 지움 표시 → 임시 이름(그 줄의 ID) → 최종 이름 순서로 저장하고, 저장 처음에 `ITV_RPT_SET` 의 그 줄을 잠근다.
 
 ```mermaid
 erDiagram
-    agent ||--|| question_generation_setting : "agent_id"
-    agent ||--o{ question_type : "agent_id"
-    agent ||--|| follow_up_setting : "agent_id"
-    agent ||--|| report_setting : "agent_id"
-    agent ||--o{ report_item : "agent_id"
-    agent {
-        string agent_id PK
-        string track
-        string applicant_type
-        string interview_kind_code
-        string interview_kind_name
-        string is_ai_enabled
-        string is_enabled
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_AGENT_MST ||--|| ITV_QST_GEN_SET : "AGENT_ID"
+    ITV_AGENT_MST ||--o{ ITV_QST_TYPE : "AGENT_ID"
+    ITV_AGENT_MST ||--|| ITV_FLW_SET : "AGENT_ID"
+    ITV_AGENT_MST ||--|| ITV_RPT_SET : "AGENT_ID"
+    ITV_AGENT_MST ||--o{ ITV_RPT_ITM : "AGENT_ID"
+    ITV_AGENT_MST {
+        string AGENT_ID PK
+        string TRACK
+        string APLCNT_TYPE
+        string INTV_TYPE_CD
+        string INTV_TYPE_NM
+        string AI_USE_YN
+        string USE_YN
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    question_generation_setting {
-        string agent_id PK
-        number max_question_count
-        number expected_follow_up_count
-        string banned_question
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_QST_GEN_SET {
+        string AGENT_ID PK
+        number MAX_QST_CNT
+        number EXPT_FLW_CNT
+        string BAN_QST
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    question_type {
-        string question_type_id PK
-        string agent_id FK
-        number sort_order
-        number priority_rank
-        string group_name
-        string question_type_name
-        string description
-        string purpose
-        text generation_criteria
-        string target_kind
-        string target_rule
-        string unsure_action
-        string question_examples
-        string fallback_question
-        string banned_question
-        string is_fill_only
-        string is_enabled
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_QST_TYPE {
+        string QST_TYPE_ID PK
+        string AGENT_ID FK
+        number SORT_SEQ
+        number PRIO_RANK
+        string GRP_NM
+        string QST_TYPE_NM
+        string DSCR
+        string PURP
+        text GEN_CRIT
+        string TRGT_TYPE
+        string TRGT_RULE
+        string UNSURE_ACTN
+        string QST_EXMPL
+        string FLBK_QST
+        string BAN_QST
+        string FILL_ONLY_YN
+        string USE_YN
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    follow_up_setting {
-        string agent_id PK
-        text generation_guide
-        number recommendation_count
-        string banned_question
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_FLW_SET {
+        string AGENT_ID PK
+        text GEN_GUIDE
+        number RCMD_CNT
+        string BAN_QST
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    report_setting {
-        string agent_id PK
-        string include_good
-        string include_weak
-        string include_unknown
-        string include_quote
-        text writing_guide
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_RPT_SET {
+        string AGENT_ID PK
+        string GOOD_INCL_YN
+        string WEAK_INCL_YN
+        string UNKN_INCL_YN
+        string QUOTE_INCL_YN
+        text WRT_GUIDE
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    report_item {
-        string report_item_id PK
-        string agent_id FK
-        number sort_order
-        string item_name
-        string description
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_RPT_ITM {
+        string RPT_ITM_ID PK
+        string AGENT_ID FK
+        number SORT_SEQ
+        string ITM_NM
+        string DSCR
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
 ```
 
@@ -129,318 +131,318 @@ erDiagram
 
 ```mermaid
 erDiagram
-    new_grad_recruitment ||--o{ new_grad_applicant : "recruitment_id"
-    new_grad_applicant ||..|| new_grad_applicant_basic : "접수번호"
-    new_grad_applicant ||..o{ new_grad_applicant_education : "접수번호"
-    new_grad_applicant ||..o{ new_grad_applicant_course : "접수번호"
-    new_grad_applicant ||..o{ new_grad_applicant_certificate : "접수번호"
-    new_grad_applicant ||..o{ new_grad_applicant_award : "접수번호"
-    new_grad_applicant ||..o{ new_grad_applicant_activity : "접수번호"
-    new_grad_applicant ||..o{ new_grad_applicant_career : "접수번호"
-    new_grad_applicant ||..o| new_grad_applicant_essay : "접수번호"
-    new_grad_recruitment {
-        string recruitment_id PK
-        string recruitment_name
-        string status
-        date interview_start_date
-        date interview_end_date
-        datetime regeneration_scheduled_at
-        datetime regeneration_requested_at
-        string regeneration_requested_by
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_MST : "RECRT_ID"
+    ITV_NEW_APLCNT_MST ||..|| ITV_NEW_APLCNT_INFO : "접수번호"
+    ITV_NEW_APLCNT_MST ||..o{ ITV_NEW_APLCNT_EDU : "접수번호"
+    ITV_NEW_APLCNT_MST ||..o{ ITV_NEW_APLCNT_CRS : "접수번호"
+    ITV_NEW_APLCNT_MST ||..o{ ITV_NEW_APLCNT_CERT : "접수번호"
+    ITV_NEW_APLCNT_MST ||..o{ ITV_NEW_APLCNT_AWD : "접수번호"
+    ITV_NEW_APLCNT_MST ||..o{ ITV_NEW_APLCNT_ACT : "접수번호"
+    ITV_NEW_APLCNT_MST ||..o{ ITV_NEW_APLCNT_CARR : "접수번호"
+    ITV_NEW_APLCNT_MST ||..o| ITV_NEW_APLCNT_ESSAY : "접수번호"
+    ITV_NEW_RECRT_MST {
+        string RECRT_ID PK
+        string RECRT_NM
+        string STAT
+        date INTV_STRT_DT
+        date INTV_END_DT
+        datetime REGEN_SCHD_DT
+        datetime REGEN_REQ_DT
+        string REGEN_REQ_ID
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    new_grad_applicant {
-        string recruitment_id PK
-        string applicant_number PK
-        string name
-        string company_name
-        number recruitment_year
-        string recruitment_category
-        string recruitment_round
-        string apply_division
-        string job_group
-        string job_category
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_NEW_APLCNT_MST {
+        string RECRT_ID PK
+        string APLCNT_NO PK
+        string NM
+        string CMPNY_NM
+        number RECRT_YYYY
+        string RECRT_CTGR
+        string RECRT_RND
+        string APLY_DIV
+        string JOB_GRP
+        string JOB_CTGR
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    new_grad_applicant_basic {
-        string recruitment_id PK
-        string applicant_number PK
-        string major_field
-        string final_education
-        string apply_education
-        text main_activities
+    ITV_NEW_APLCNT_INFO {
+        string RECRT_ID PK
+        string APLCNT_NO PK
+        string MAJOR_FIELD
+        string FINAL_EDU
+        string APLY_EDU
+        text MAIN_ACT
         string etc "나머지 54칸"
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    new_grad_applicant_education {
-        string recruitment_id PK
-        string applicant_number PK
-        number sequence_number PK
-        string education_level
-        string school_name
-        string major_name
+    ITV_NEW_APLCNT_EDU {
+        string RECRT_ID PK
+        string APLCNT_NO PK
+        number SEQ PK
+        string EDU_LVL
+        string SCHL_NM
+        string MAJOR_NM
         string etc "나머지 16칸"
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    new_grad_applicant_course {
-        string recruitment_id PK
-        string applicant_number PK
-        number sequence_number PK
-        string course_name
-        number credit
-        string grade
+    ITV_NEW_APLCNT_CRS {
+        string RECRT_ID PK
+        string APLCNT_NO PK
+        number SEQ PK
+        string CRS_NM
+        number CRDT
+        string GRD
         string etc "나머지 8칸"
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    new_grad_applicant_certificate {
-        string recruitment_id PK
-        string applicant_number PK
-        number sequence_number PK
-        string category
-        string certificate_name
-        string certificate_grade
-        number score
-        number maximum_score
-        datetime acquired_at
-        string certificate_number
-        string test_location
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_NEW_APLCNT_CERT {
+        string RECRT_ID PK
+        string APLCNT_NO PK
+        number SEQ PK
+        string CTGR
+        string CERT_NM
+        string CERT_GRD
+        number SCORE
+        number MAX_SCORE
+        datetime ACQ_DT
+        string CERT_NO
+        string TEST_LOC
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    new_grad_applicant_award {
-        string recruitment_id PK
-        string applicant_number PK
-        number sequence_number PK
-        string award_type
-        string award_year_month
-        string award_name
-        string award_organization
-        text award_detail
+    ITV_NEW_APLCNT_AWD {
+        string RECRT_ID PK
+        string APLCNT_NO PK
+        number SEQ PK
+        string AWD_TYPE
+        string AWD_YYYYMM
+        string AWD_NM
+        string AWD_ORG
+        text AWD_DTL
         string season_id
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    new_grad_applicant_activity {
-        string recruitment_id PK
-        string applicant_number PK
-        number sequence_number PK
-        string category_code
-        string category
-        string activity_type
-        string start_year_month
-        string end_year_month
-        string activity_name
-        text activity_detail
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_NEW_APLCNT_ACT {
+        string RECRT_ID PK
+        string APLCNT_NO PK
+        number SEQ PK
+        string CTGR_CD
+        string CTGR
+        string ACT_TYPE
+        string STRT_YYYYMM
+        string END_YYYYMM
+        string ACT_NM
+        text ACT_DTL
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    new_grad_applicant_career {
-        string recruitment_id PK
-        string applicant_number PK
-        number sequence_number PK
-        string company_name
-        string department
-        string position
-        string job_duty
-        text career_detail
+    ITV_NEW_APLCNT_CARR {
+        string RECRT_ID PK
+        string APLCNT_NO PK
+        number SEQ PK
+        string CMPNY_NM
+        string DEPT
+        string POS
+        string JOB_DUTY
+        text CARR_DTL
         string etc "나머지 5칸"
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    new_grad_applicant_essay {
-        string recruitment_id PK
-        string applicant_number PK
+    ITV_NEW_APLCNT_ESSAY {
+        string RECRT_ID PK
+        string APLCNT_NO PK
         string rw
-        string essay_topic_1
-        text essay_1
+        string ESSAY_TOPIC_1
+        text ESSAY_1
         string etc "주제 · 에세이 2 ~ 4"
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
 ```
 
 면접 일정도 새 구상(`docs/db-v2/20261204/new-grad-schedule-db.md`)의 표 셋이다(2026-12-05): 평가위원조 → 지원자 일정 · 면접위원 일정.
 일정은 채용 시즌 · 면접 종류(`PERSONALITY` 인성 · `JOB` 직무)마다 따로다. 같은 조 코드라도 인성 A1 과 직무 A1 은 다른 조다. 조의 면접일은 조 표에 하나만 둔다.
 다시 올리거나 화면에서 조를 고치면 달라진 줄만 실제로 지우고 새로 넣는다. 조의 내용이 바뀌면 조의 수정일이 바뀐다(화면이 읽은 뒤에 다른 사람이 고쳤는지 이 값으로 안다).
-지원자 · 면접위원 표와는 외래 키 없이 접수번호 · 사번 글자로 잇는다. 한 조 안에서 면접 순서는 겹치지 않는다(유니크).
+지원자 · 면접위원 표와는 외래 키 없이 접수번호 · 사번 글자로 잇는다. 한 조 안에서 면접 순서는 겹치지 않는다(서버가 맞춘다. 인덱스만 있다).
 
 ```mermaid
 erDiagram
-    new_grad_recruitment ||--o{ new_grad_interviewer_group : "recruitment_id"
-    new_grad_interviewer_group ||..o{ new_grad_applicant_schedule : "면접 종류 + 조 코드"
-    new_grad_interviewer_group ||..o{ new_grad_interviewer_schedule : "면접 종류 + 조 코드"
-    new_grad_interviewer_group {
-        string recruitment_id PK
-        string interview_kind_code PK
-        string group_code PK
-        datetime interview_at
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_INTVR_GRP : "RECRT_ID"
+    ITV_NEW_INTVR_GRP ||..o{ ITV_NEW_APLCNT_SCHD : "면접 종류 + 조 코드"
+    ITV_NEW_INTVR_GRP ||..o{ ITV_NEW_INTVR_SCHD : "면접 종류 + 조 코드"
+    ITV_NEW_INTVR_GRP {
+        string RECRT_ID PK
+        string INTV_TYPE_CD PK
+        string GRP_CD PK
+        datetime INTV_DT
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    new_grad_applicant_schedule {
-        string recruitment_id PK
-        string interview_kind_code PK
-        string applicant_number PK
-        string group_code
-        number interview_order
-        string time_slot
-        string file_applicant_name
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_NEW_APLCNT_SCHD {
+        string RECRT_ID PK
+        string INTV_TYPE_CD PK
+        string APLCNT_NO PK
+        string GRP_CD
+        number INTV_SEQ
+        string TIME_SLOT
+        string FILE_APLCNT_NM
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
-    new_grad_interviewer_schedule {
-        string recruitment_id PK
-        string interview_kind_code PK
-        string group_code PK
-        string employee_number PK
-        string knox_id
-        string is_deleted
-        string created_by
-        datetime created_at
-        string updated_by
-        datetime updated_at
+    ITV_NEW_INTVR_SCHD {
+        string RECRT_ID PK
+        string INTV_TYPE_CD PK
+        string GRP_CD PK
+        string EMP_NO PK
+        string KNOX_ID
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
     }
 ```
 
 ### 신입 질문 만들기
 
-사전 리포트(공통)는 지원자마다, 면접 종류별 리포트(요약 + 확인할 점)와 질문 묶음은 지원자 × 에이전트(면접 종류)마다 있고 다시 만들면 줄이 는다. 화면에는 "지금 쓰는 줄"(`is_current` = Y)이 보인다(2026-12-14 ~ 15 갱신).
+사전 리포트(공통)는 지원자마다, 면접 종류별 리포트(요약 + 확인할 점)와 질문 묶음은 지원자 × 에이전트(면접 종류)마다 있고 다시 만들면 줄이 는다. 화면에는 "지금 쓰는 줄"(`CUR_YN` = Y)이 보인다(2026-12-14 ~ 15 갱신).
 
-- 만드는 순서: 공통 사전 리포트 → 면접 종류별 리포트(`new_grad_interview_kind_report`. 질문 유형마다 요약 `summary_items` 와 확인할 점 `check_points` 를 JSON 칸 둘에. 2026-12-15) → 확인할 점에서 질문(기본 묶음. 질문은 질문 유형으로 확인할 점을 찾는다) → 사용 중인 페르소나마다 말투만 바꾼 페르소나 묶음.
-- 기본 묶음 · 페르소나 묶음은 `default_question_set_id` 로 가른다(NULL = 기본 묶음). 페르소나 묶음의 줄은 `default_question_id` 로 짝인 기본 줄을 가리킨다. 면접위원이 다시 만든 묶음과 만든 쪽 칸(`creator_kind`)은 2026-12-15 에 없앴다.
-- 고른 질문만 다시 만들면 그대로 둔 질문은 새 묶음에 옮겨 적고 `copied_from_question_id` 로 바탕 줄을 가리킨다(2026-12-15 `generated_question_set_id` · `referenced_information` 을 지웠다).
+- 만드는 순서: 공통 사전 리포트 → 면접 종류별 리포트(`ITV_NEW_TYPE_RPT`. 질문 유형마다 요약 `SUMM_ITM` 와 확인할 점 `CHK_PNT` 를 JSON 칸 둘에. 2026-12-15) → 확인할 점에서 질문(기본 묶음. 질문은 질문 유형으로 확인할 점을 찾는다) → 사용 중인 페르소나마다 말투만 바꾼 페르소나 묶음.
+- 기본 묶음 · 페르소나 묶음은 `DFLT_QST_SET_ID` 로 가른다(NULL = 기본 묶음). 페르소나 묶음의 줄은 `DFLT_QST_ID` 로 짝인 기본 줄을 가리킨다. 면접위원이 다시 만든 묶음과 만든 쪽 칸(`creator_kind`)은 2026-12-15 에 없앴다.
+- 고른 질문만 다시 만들면 그대로 둔 질문은 새 묶음에 옮겨 적고 `COPY_FROM_QST_ID` 로 바탕 줄을 가리킨다(2026-12-15 `generated_question_set_id` · `referenced_information` 을 지웠다).
 
 ```mermaid
 erDiagram
-    new_grad_recruitment ||--o{ new_grad_pre_interview_report : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_question_set : "recruitment_id"
-    agent ||--o{ new_grad_question_set : "agent_id"
-    new_grad_pre_interview_report ||--o{ new_grad_question_set : "pre_interview_report_id"
-    new_grad_pre_interview_report ||--o{ new_grad_interview_kind_report : "pre_interview_report_id"
-    agent ||--o{ new_grad_interview_kind_report : "agent_id"
-    new_grad_interview_kind_report |o--o{ new_grad_question_set : "kind_report_id"
-    new_grad_question_set |o--o{ new_grad_question_set : "default_question_set_id"
-    new_grad_question_set ||--o{ new_grad_question : "question_set_id"
-    new_grad_question ||--o{ new_grad_question : "parent_question_id"
-    new_grad_question |o--o{ new_grad_question : "default_question_id"
-    new_grad_pre_interview_report {
-        string pre_interview_report_id PK
-        string recruitment_id FK
-        string applicant_number
-        string generation_status
-        number attempt_count
-        datetime last_attempted_at
-        datetime next_attempt_at
-        text content
-        string failure_reason
-        string ai_model_name
-        string creation_cause
-        string is_current
-        string needs_regeneration
-        datetime generated_at
-        string prompt_version
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_PRE_RPT : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_QST_MST : "RECRT_ID"
+    ITV_AGENT_MST ||--o{ ITV_NEW_QST_MST : "AGENT_ID"
+    ITV_NEW_PRE_RPT ||--o{ ITV_NEW_QST_MST : "PRE_RPT_ID"
+    ITV_NEW_PRE_RPT ||--o{ ITV_NEW_TYPE_RPT : "PRE_RPT_ID"
+    ITV_AGENT_MST ||--o{ ITV_NEW_TYPE_RPT : "AGENT_ID"
+    ITV_NEW_TYPE_RPT |o--o{ ITV_NEW_QST_MST : "TYPE_RPT_ID"
+    ITV_NEW_QST_MST |o--o{ ITV_NEW_QST_MST : "DFLT_QST_SET_ID"
+    ITV_NEW_QST_MST ||--o{ ITV_NEW_QST_DTL : "QST_SET_ID"
+    ITV_NEW_QST_DTL ||--o{ ITV_NEW_QST_DTL : "PRNT_QST_ID"
+    ITV_NEW_QST_DTL |o--o{ ITV_NEW_QST_DTL : "DFLT_QST_ID"
+    ITV_NEW_PRE_RPT {
+        string PRE_RPT_ID PK
+        string RECRT_ID FK
+        string APLCNT_NO
+        string GEN_STAT
+        number ATMPT_CNT
+        datetime LAST_ATMPT_DT
+        datetime NEXT_ATMPT_DT
+        text CONT
+        string FAIL_RSN
+        string AI_MODEL_NM
+        string CRT_CAUSE
+        string CUR_YN
+        string REGEN_NEED_YN
+        datetime GEN_DT
+        string PROMPT_VER
     }
-    new_grad_interview_kind_report {
-        string kind_report_id PK
-        string recruitment_id FK
-        string applicant_number
-        string agent_id FK
-        string pre_interview_report_id FK
-        text summary_items
-        text check_points
-        text career_summary
-        string generation_status
-        number attempt_count
-        datetime last_attempted_at
-        datetime next_attempt_at
-        string failure_reason
-        string ai_model_name
-        string prompt_version
-        string creation_cause
-        string is_current
-        string needs_regeneration
-        datetime generated_at
+    ITV_NEW_TYPE_RPT {
+        string TYPE_RPT_ID PK
+        string RECRT_ID FK
+        string APLCNT_NO
+        string AGENT_ID FK
+        string PRE_RPT_ID FK
+        text SUMM_ITM
+        text CHK_PNT
+        text CARR_SUMM
+        string GEN_STAT
+        number ATMPT_CNT
+        datetime LAST_ATMPT_DT
+        datetime NEXT_ATMPT_DT
+        string FAIL_RSN
+        string AI_MODEL_NM
+        string PROMPT_VER
+        string CRT_CAUSE
+        string CUR_YN
+        string REGEN_NEED_YN
+        datetime GEN_DT
     }
-    new_grad_question_set {
-        string question_set_id PK
-        string recruitment_id FK
-        string agent_id FK
-        string applicant_number
-        string persona_id FK
-        string pre_interview_report_id FK
-        string regeneration_scope
-        string base_question_set_id FK
-        number target_question_count
-        string generation_result
-        number attempt_count
-        datetime last_attempted_at
-        datetime next_attempt_at
-        string failure_reason
-        string creation_cause
-        string is_current
-        string needs_regeneration
-        datetime generated_at
-        string ai_model_name
-        string default_question_set_id FK
-        string kind_report_id FK
-        string prompt_version
+    ITV_NEW_QST_MST {
+        string QST_SET_ID PK
+        string RECRT_ID FK
+        string AGENT_ID FK
+        string APLCNT_NO
+        string PERSONA_ID FK
+        string PRE_RPT_ID FK
+        string REGEN_SCOPE
+        string BASE_QST_SET_ID FK
+        number TRGT_QST_CNT
+        string GEN_RSLT
+        number ATMPT_CNT
+        datetime LAST_ATMPT_DT
+        datetime NEXT_ATMPT_DT
+        string FAIL_RSN
+        string CRT_CAUSE
+        string CUR_YN
+        string REGEN_NEED_YN
+        datetime GEN_DT
+        string AI_MODEL_NM
+        string DFLT_QST_SET_ID FK
+        string TYPE_RPT_ID FK
+        string PROMPT_VER
     }
-    new_grad_question {
-        string question_id PK
-        string question_set_id FK
-        string parent_question_id FK
-        string question_type_id FK
-        string question_type_name
-        number question_type_priority
-        number sequence_number
-        string question_text
-        string is_fallback
-        string copied_from_question_id FK
-        string default_question_id FK
-        string evaluation_guide
-        string expected_answer_types
-        number first_question_score
+    ITV_NEW_QST_DTL {
+        string QST_ID PK
+        string QST_SET_ID FK
+        string PRNT_QST_ID FK
+        string QST_TYPE_ID FK
+        string QST_TYPE_NM
+        number QST_TYPE_PRIO
+        number SEQ
+        string QST_TXT
+        string FLBK_YN
+        string COPY_FROM_QST_ID FK
+        string DFLT_QST_ID FK
+        string EVAL_GUIDE
+        string EXPT_ANS_TYPE
+        number FIRST_QST_SCORE
     }
 ```
 
@@ -454,247 +456,247 @@ erDiagram
 
 ```mermaid
 erDiagram
-    experienced_applicant_import ||--o{ experienced_applicant_import_result : "import_id"
-    experienced_applicant ||..o{ experienced_applicant_education : "applicant_number"
-    experienced_applicant ||..o{ experienced_applicant_work_career : "applicant_number"
-    experienced_applicant ||..o{ experienced_applicant_research_career : "applicant_number"
-    experienced_applicant ||..o{ experienced_applicant_language_certificate : "applicant_number"
-    experienced_applicant ||..o{ experienced_applicant_activity : "applicant_number"
-    experienced_applicant ||..o{ experienced_applicant_motivation : "applicant_number"
-    experienced_applicant ||..o{ experienced_applicant_attachment : "applicant_number"
-    experienced_applicant ||..o{ experienced_interview_schedule : "applicant_number"
-    experienced_interview_schedule ||--o{ experienced_interview_schedule_interviewer : "interview_id"
-    experienced_applicant ||..o{ experienced_pre_interview_report : "applicant_number"
-    experienced_pre_interview_report ||--o{ experienced_pre_interview_report_attachment : "pre_interview_report_id"
-    experienced_applicant_attachment ||..o{ experienced_pre_interview_report_attachment : "attachment_id"
-    experienced_applicant ||..o{ experienced_question_set : "applicant_number"
-    experienced_pre_interview_report ||..o{ experienced_question_set : "pre_interview_report_id"
-    experienced_pre_interview_report ||--o{ experienced_interview_kind_report : "pre_interview_report_id"
-    experienced_interview_kind_report |o--o{ experienced_question_set : "kind_report_id"
-    experienced_question_set |o--o{ experienced_question_set : "default_question_set_id"
-    experienced_question_set ||--o{ experienced_question : "question_set_id"
-    experienced_question |o--o{ experienced_question : "default_question_id"
-    experienced_interview_schedule ||..o| experienced_interview_session : "interview_id"
-    experienced_interview_session ||..o{ experienced_interview_utterance : "interview_session_id"
-    experienced_interview_session ||..o{ experienced_follow_up_recommendation : "interview_session_id"
-    experienced_follow_up_recommendation ||..o{ experienced_follow_up_adoption : "recommendation_id"
-    experienced_question |o..o{ experienced_question_asked_mark : "question_id"
-    experienced_interview_schedule ||..o| experienced_interview_report : "interview_id"
-    experienced_interview_report ||..o{ experienced_mail_delivery : "interview_id"
-    experienced_applicant {
-        string applicant_number PK
-        string name
-        string apply_department_code
-        string apply_department_name
+    ITV_EXP_APLCNT_IMP ||--o{ ITV_EXP_APLCNT_IMP_RSLT : "IMP_ID"
+    ITV_EXP_APLCNT_MST ||..o{ ITV_EXP_APLCNT_EDU : "APLCNT_NO"
+    ITV_EXP_APLCNT_MST ||..o{ ITV_EXP_APLCNT_WORK_CARR : "APLCNT_NO"
+    ITV_EXP_APLCNT_MST ||..o{ ITV_EXP_APLCNT_RSCH_CARR : "APLCNT_NO"
+    ITV_EXP_APLCNT_MST ||..o{ ITV_EXP_APLCNT_LANG_CERT : "APLCNT_NO"
+    ITV_EXP_APLCNT_MST ||..o{ ITV_EXP_APLCNT_ACT : "APLCNT_NO"
+    ITV_EXP_APLCNT_MST ||..o{ ITV_EXP_APLCNT_MOTV : "APLCNT_NO"
+    ITV_EXP_APLCNT_MST ||..o{ ITV_EXP_APLCNT_ATCH : "APLCNT_NO"
+    ITV_EXP_APLCNT_MST ||..o{ ITV_EXP_INTV_SCHD : "APLCNT_NO"
+    ITV_EXP_INTV_SCHD ||--o{ ITV_EXP_INTV_SCHD_INTVR : "INTV_ID"
+    ITV_EXP_APLCNT_MST ||..o{ ITV_EXP_PRE_RPT : "APLCNT_NO"
+    ITV_EXP_PRE_RPT ||--o{ ITV_EXP_PRE_RPT_ATCH : "PRE_RPT_ID"
+    ITV_EXP_APLCNT_ATCH ||..o{ ITV_EXP_PRE_RPT_ATCH : "ATCH_ID"
+    ITV_EXP_APLCNT_MST ||..o{ ITV_EXP_QST_MST : "APLCNT_NO"
+    ITV_EXP_PRE_RPT ||..o{ ITV_EXP_QST_MST : "PRE_RPT_ID"
+    ITV_EXP_PRE_RPT ||--o{ ITV_EXP_TYPE_RPT : "PRE_RPT_ID"
+    ITV_EXP_TYPE_RPT |o--o{ ITV_EXP_QST_MST : "TYPE_RPT_ID"
+    ITV_EXP_QST_MST |o--o{ ITV_EXP_QST_MST : "DFLT_QST_SET_ID"
+    ITV_EXP_QST_MST ||--o{ ITV_EXP_QST_DTL : "QST_SET_ID"
+    ITV_EXP_QST_DTL |o--o{ ITV_EXP_QST_DTL : "DFLT_QST_ID"
+    ITV_EXP_INTV_SCHD ||..o| ITV_EXP_INTV_SESS : "INTV_ID"
+    ITV_EXP_INTV_SESS ||..o{ ITV_EXP_INTV_UTTR : "INTV_SESS_ID"
+    ITV_EXP_INTV_SESS ||..o{ ITV_EXP_FLW_RCMD : "INTV_SESS_ID"
+    ITV_EXP_FLW_RCMD ||..o{ ITV_EXP_FLW_ADPT : "RCMD_ID"
+    ITV_EXP_QST_DTL |o..o{ ITV_EXP_QST_ASK : "QST_ID"
+    ITV_EXP_INTV_SCHD ||..o| ITV_EXP_INTV_RPT : "INTV_ID"
+    ITV_EXP_INTV_RPT ||..o{ ITV_EXP_MAIL_SEND : "INTV_ID"
+    ITV_EXP_APLCNT_MST {
+        string APLCNT_NO PK
+        string NM
+        string APLY_DEPT_CD
+        string APLY_DEPT_NM
         string recruiter_code
-        string applicant_type
+        string APLCNT_TYPE
     }
-    experienced_applicant_education {
-        string applicant_number PK
-        number sequence_number PK
-        string education_level
-        string graduation_status
-        string is_integrated_phd
+    ITV_EXP_APLCNT_EDU {
+        string APLCNT_NO PK
+        number SEQ PK
+        string EDU_LVL
+        string GRDT_STAT
+        string INTG_PHD_YN
     }
-    experienced_applicant_work_career {
-        string applicant_number PK
-        number sequence_number PK
-        string company_name
-        string is_employed
-        text responsibilities
+    ITV_EXP_APLCNT_WORK_CARR {
+        string APLCNT_NO PK
+        number SEQ PK
+        string CMPNY_NM
+        string EMPL_YN
+        text RESP
     }
-    experienced_applicant_research_career {
-        string applicant_number PK
-        number sequence_number PK
-        string research_title
-        text research_detail
+    ITV_EXP_APLCNT_RSCH_CARR {
+        string APLCNT_NO PK
+        number SEQ PK
+        string RSCH_TITLE
+        text RSCH_DTL
     }
-    experienced_applicant_language_certificate {
-        string applicant_number PK
-        number sequence_number PK
-        string certificate_name
-        string grade_score
+    ITV_EXP_APLCNT_LANG_CERT {
+        string APLCNT_NO PK
+        number SEQ PK
+        string CERT_NM
+        string GRD_SCORE
     }
-    experienced_applicant_activity {
-        string applicant_number PK
-        number sequence_number PK
-        string activity_name
-        text activity_detail
+    ITV_EXP_APLCNT_ACT {
+        string APLCNT_NO PK
+        number SEQ PK
+        string ACT_NM
+        text ACT_DTL
     }
-    experienced_applicant_motivation {
-        string applicant_number PK
-        number sequence_number PK
-        string item_name
-        text content
+    ITV_EXP_APLCNT_MOTV {
+        string APLCNT_NO PK
+        number SEQ PK
+        string ITM_NM
+        text CONT
     }
-    experienced_applicant_attachment {
-        string attachment_id PK
-        string applicant_number
-        number sequence_number
-        string source_file_key
-        string file_kind
-        string storage_path
-        string extraction_status
-        number extraction_round
-        text extracted_text
-        number extracted_text_round
+    ITV_EXP_APLCNT_ATCH {
+        string ATCH_ID PK
+        string APLCNT_NO
+        number SEQ
+        string SRC_FILE_KEY
+        string FILE_TYPE
+        string STRG_PATH
+        string EXTR_STAT
+        number EXTR_RND
+        text EXTR_TXT
+        number EXTR_TXT_RND
     }
-    experienced_interview_schedule {
-        string interview_id PK
-        string schedule_number
-        string applicant_number
-        string interview_kind_code
-        datetime start_at
-        datetime end_at
-        string place_name
-        string agent_id
-        string match_status
+    ITV_EXP_INTV_SCHD {
+        string INTV_ID PK
+        string SCHD_NO
+        string APLCNT_NO
+        string INTV_TYPE_CD
+        datetime STRT_DT
+        datetime END_DT
+        string PLACE_NM
+        string AGENT_ID
+        string MATCH_STAT
     }
-    experienced_interview_schedule_interviewer {
-        string interview_id PK
-        string employee_number PK
-        string knox_id
+    ITV_EXP_INTV_SCHD_INTVR {
+        string INTV_ID PK
+        string EMP_NO PK
+        string KNOX_ID
     }
-    experienced_pre_interview_report {
-        string pre_interview_report_id PK
-        string applicant_number
-        string generation_status
-        number attempt_count
-        datetime last_attempted_at
-        datetime next_attempt_at
-        text content
-        string failure_reason
-        string ai_model_name
-        string creation_cause
-        string is_current
-        datetime generated_at
-        string prompt_version
+    ITV_EXP_PRE_RPT {
+        string PRE_RPT_ID PK
+        string APLCNT_NO
+        string GEN_STAT
+        number ATMPT_CNT
+        datetime LAST_ATMPT_DT
+        datetime NEXT_ATMPT_DT
+        text CONT
+        string FAIL_RSN
+        string AI_MODEL_NM
+        string CRT_CAUSE
+        string CUR_YN
+        datetime GEN_DT
+        string PROMPT_VER
     }
-    experienced_pre_interview_report_attachment {
-        string pre_interview_report_id PK
-        string attachment_id PK
-        string file_name
-        string usage_status
-        number used_extraction_round
+    ITV_EXP_PRE_RPT_ATCH {
+        string PRE_RPT_ID PK
+        string ATCH_ID PK
+        string FILE_NM
+        string USE_STAT
+        number USED_EXTR_RND
     }
-    experienced_interview_kind_report {
-        string kind_report_id PK
-        string applicant_number
-        string agent_id
-        string pre_interview_report_id
-        text summary_items
-        text check_points
-        text career_summary
-        string generation_status
-        number attempt_count
-        datetime last_attempted_at
-        datetime next_attempt_at
-        string failure_reason
-        string ai_model_name
-        string prompt_version
-        string creation_cause
-        string is_current
-        datetime generated_at
+    ITV_EXP_TYPE_RPT {
+        string TYPE_RPT_ID PK
+        string APLCNT_NO
+        string AGENT_ID
+        string PRE_RPT_ID
+        text SUMM_ITM
+        text CHK_PNT
+        text CARR_SUMM
+        string GEN_STAT
+        number ATMPT_CNT
+        datetime LAST_ATMPT_DT
+        datetime NEXT_ATMPT_DT
+        string FAIL_RSN
+        string AI_MODEL_NM
+        string PROMPT_VER
+        string CRT_CAUSE
+        string CUR_YN
+        datetime GEN_DT
     }
-    experienced_question_set {
-        string question_set_id PK
-        string applicant_number
-        string agent_id
-        string persona_id
-        string pre_interview_report_id
-        string regeneration_scope
-        string base_question_set_id
-        number target_question_count
-        string generation_result
-        number attempt_count
-        datetime last_attempted_at
-        datetime next_attempt_at
-        string failure_reason
-        string ai_model_name
-        string creation_cause
-        string is_current
-        datetime generated_at
-        string default_question_set_id
-        string kind_report_id
-        string prompt_version
+    ITV_EXP_QST_MST {
+        string QST_SET_ID PK
+        string APLCNT_NO
+        string AGENT_ID
+        string PERSONA_ID
+        string PRE_RPT_ID
+        string REGEN_SCOPE
+        string BASE_QST_SET_ID
+        number TRGT_QST_CNT
+        string GEN_RSLT
+        number ATMPT_CNT
+        datetime LAST_ATMPT_DT
+        datetime NEXT_ATMPT_DT
+        string FAIL_RSN
+        string AI_MODEL_NM
+        string CRT_CAUSE
+        string CUR_YN
+        datetime GEN_DT
+        string DFLT_QST_SET_ID
+        string TYPE_RPT_ID
+        string PROMPT_VER
     }
-    experienced_question {
-        string question_id PK
-        string question_set_id
-        string parent_question_id
-        string question_type_id
-        string question_type_name
-        number question_type_priority
-        string copied_from_question_id
-        number sequence_number
-        string question_text
-        string is_fallback
-        string default_question_id
-        string evaluation_guide
-        string expected_answer_types
-        number first_question_score
+    ITV_EXP_QST_DTL {
+        string QST_ID PK
+        string QST_SET_ID
+        string PRNT_QST_ID
+        string QST_TYPE_ID
+        string QST_TYPE_NM
+        number QST_TYPE_PRIO
+        string COPY_FROM_QST_ID
+        number SEQ
+        string QST_TXT
+        string FLBK_YN
+        string DFLT_QST_ID
+        string EVAL_GUIDE
+        string EXPT_ANS_TYPE
+        number FIRST_QST_SCORE
     }
-    experienced_interview_session {
-        string interview_session_id PK
-        string interview_id
-        string session_status
-        datetime started_at
-        datetime ended_at
+    ITV_EXP_INTV_SESS {
+        string INTV_SESS_ID PK
+        string INTV_ID
+        string SESS_STAT
+        datetime STRT_DT
+        datetime END_DT
     }
-    experienced_interview_utterance {
-        string utterance_id PK
-        string interview_session_id
-        number sequence_number
-        string speaker
-        string question_id
+    ITV_EXP_INTV_UTTR {
+        string UTTR_ID PK
+        string INTV_SESS_ID
+        number SEQ
+        string SPKR
+        string QST_ID
     }
-    experienced_follow_up_recommendation {
-        string recommendation_id PK
-        string interview_session_id
-        string origin_kind
-        string agent_recommendation_key
-        string ai_model_name
-        string prompt_version
+    ITV_EXP_FLW_RCMD {
+        string RCMD_ID PK
+        string INTV_SESS_ID
+        string ORGN_TYPE
+        string AGENT_RCMD_KEY
+        string AI_MODEL_NM
+        string PROMPT_VER
     }
-    experienced_follow_up_adoption {
-        string recommendation_id PK
-        string employee_number PK
-        string adoption_method
+    ITV_EXP_FLW_ADPT {
+        string RCMD_ID PK
+        string EMP_NO PK
+        string ADPT_MTHD
     }
-    experienced_question_asked_mark {
-        string asked_mark_id PK
-        string employee_number
-        string question_id
-        string recommendation_id
+    ITV_EXP_QST_ASK {
+        string ASK_MARK_ID PK
+        string EMP_NO
+        string QST_ID
+        string RCMD_ID
     }
-    experienced_interview_report {
-        string interview_id PK
-        string report_status
-        clob content
-        datetime generated_at
-        string ai_model_name
-        string prompt_version
+    ITV_EXP_INTV_RPT {
+        string INTV_ID PK
+        string RPT_STAT
+        clob CONT
+        datetime GEN_DT
+        string AI_MODEL_NM
+        string PROMPT_VER
     }
-    experienced_mail_delivery {
-        string interview_id PK
-        string employee_number PK
-        string delivery_status
-        datetime sent_at
+    ITV_EXP_MAIL_SEND {
+        string INTV_ID PK
+        string EMP_NO PK
+        string SEND_STAT
+        datetime SEND_DT
     }
-    experienced_applicant_import {
-        string import_id PK
-        string import_status
-        number received_applicant_count
-        number new_applicant_count
-        number existing_applicant_count
-        number untyped_applicant_count
-        datetime finished_at
+    ITV_EXP_APLCNT_IMP {
+        string IMP_ID PK
+        string IMP_STAT
+        number RCV_APLCNT_CNT
+        number NEW_APLCNT_CNT
+        number EXIST_APLCNT_CNT
+        number NOTYPE_APLCNT_CNT
+        datetime FIN_DT
     }
-    experienced_applicant_import_result {
-        string import_id PK
-        string applicant_number PK
-        string result_code
-        string applicant_type
+    ITV_EXP_APLCNT_IMP_RSLT {
+        string IMP_ID PK
+        string APLCNT_NO PK
+        string RSLT_CD
+        string APLCNT_TYPE
     }
 ```
 
@@ -704,65 +706,65 @@ erDiagram
 
 | 어디 | 무엇으로 이어지나 |
 | --- | --- |
-| `new_grad_applicant_schedule.applicant_number`, `new_grad_interviewer_schedule.employee_number` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사내 `USERS` 의 사번과 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
-| `new_grad_applicant_*.applicant_number` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 채용 시즌으로만 외래 키를 걸고 지원자 표끼리는 걸지 않는다 |
-| `new_grad_applicant_schedule.group_code`, `new_grad_interviewer_schedule.group_code` | 같은 시즌 · 같은 면접 종류의 평가위원조(`new_grad_interviewer_group`) |
-| `experienced_interview_schedule_interviewer.employee_number`, `experienced_follow_up_adoption.employee_number`, `experienced_question_asked_mark.employee_number`, `experienced_mail_delivery.employee_number` | 사내 `USERS` 의 사번과 글자로 이어진다 |
-| `agent.applicant_type`, `agent.interview_kind_code` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
-| `created_by` · `updated_by` 칸(`regeneration_requested_by` 같은 `…_by` 칸 포함) | 사람의 사번을 글자로 적어 둔 것이다(서버가 넣은 줄은 `SYSTEM`). 사내 `USERS` 의 사번과 글자로 이어진다 |
+| `ITV_NEW_APLCNT_SCHD.APLCNT_NO`, `ITV_NEW_INTVR_SCHD.EMP_NO` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사내 `USERS` 의 사번과 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
+| `new_grad_applicant_*.APLCNT_NO` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 채용 시즌으로만 외래 키를 걸고 지원자 표끼리는 걸지 않는다 |
+| `ITV_NEW_APLCNT_SCHD.GRP_CD`, `ITV_NEW_INTVR_SCHD.GRP_CD` | 같은 시즌 · 같은 면접 종류의 평가위원조(`ITV_NEW_INTVR_GRP`) |
+| `ITV_EXP_INTV_SCHD_INTVR.EMP_NO`, `ITV_EXP_FLW_ADPT.EMP_NO`, `ITV_EXP_QST_ASK.EMP_NO`, `ITV_EXP_MAIL_SEND.EMP_NO` | 사내 `USERS` 의 사번과 글자로 이어진다 |
+| `ITV_AGENT_MST.APLCNT_TYPE`, `ITV_AGENT_MST.INTV_TYPE_CD` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
+| `REG_ID` · `UPD_ID` 칸(`REGEN_REQ_ID` 같은 `…_by` 칸 포함) | 사람의 사번을 글자로 적어 둔 것이다(서버가 넣은 줄은 `SYSTEM`). 사내 `USERS` 의 사번과 글자로 이어진다 |
 
 ## 6. 표 목록
 
 | 표 | 칸 수 | 번호로 가리키는 표 |
 | --- | --- | --- |
-| `experienced_applicant` | 13 | - |
-| `experienced_applicant_education` | 19 | - |
-| `experienced_applicant_work_career` | 16 | - |
-| `experienced_applicant_research_career` | 12 | - |
-| `experienced_applicant_language_certificate` | 11 | - |
-| `experienced_applicant_activity` | 12 | - |
-| `experienced_applicant_motivation` | 9 | - |
-| `experienced_applicant_attachment` | 23 | - |
-| `experienced_interview_schedule` | 14 | - |
-| `experienced_interview_schedule_interviewer` | 8 | - |
-| `experienced_pre_interview_report` | 18 | - |
-| `experienced_pre_interview_report_attachment` | 10 | - |
-| `experienced_interview_kind_report` | 22 | - |
-| `experienced_question_set` | 25 | - |
-| `experienced_question` | 19 | - |
-| `experienced_interview_session` | 14 | - |
-| `experienced_interview_utterance` | 16 | - |
-| `experienced_follow_up_recommendation` | 16 | - |
-| `experienced_follow_up_adoption` | 8 | - |
-| `experienced_question_asked_mark` | 10 | - |
-| `experienced_interview_report` | 17 | - |
-| `experienced_mail_delivery` | 14 | - |
-| `experienced_applicant_import` | 16 | - |
-| `experienced_applicant_import_result` | 10 | `experienced_applicant_import` |
+| `ITV_EXP_APLCNT_MST` | 13 | - |
+| `ITV_EXP_APLCNT_EDU` | 19 | - |
+| `ITV_EXP_APLCNT_WORK_CARR` | 16 | - |
+| `ITV_EXP_APLCNT_RSCH_CARR` | 12 | - |
+| `ITV_EXP_APLCNT_LANG_CERT` | 11 | - |
+| `ITV_EXP_APLCNT_ACT` | 12 | - |
+| `ITV_EXP_APLCNT_MOTV` | 9 | - |
+| `ITV_EXP_APLCNT_ATCH` | 23 | - |
+| `ITV_EXP_INTV_SCHD` | 14 | - |
+| `ITV_EXP_INTV_SCHD_INTVR` | 8 | - |
+| `ITV_EXP_PRE_RPT` | 18 | - |
+| `ITV_EXP_PRE_RPT_ATCH` | 10 | - |
+| `ITV_EXP_TYPE_RPT` | 22 | - |
+| `ITV_EXP_QST_MST` | 25 | - |
+| `ITV_EXP_QST_DTL` | 19 | - |
+| `ITV_EXP_INTV_SESS` | 14 | - |
+| `ITV_EXP_INTV_UTTR` | 16 | - |
+| `ITV_EXP_FLW_RCMD` | 16 | - |
+| `ITV_EXP_FLW_ADPT` | 8 | - |
+| `ITV_EXP_QST_ASK` | 10 | - |
+| `ITV_EXP_INTV_RPT` | 17 | - |
+| `ITV_EXP_MAIL_SEND` | 14 | - |
+| `ITV_EXP_APLCNT_IMP` | 16 | - |
+| `ITV_EXP_APLCNT_IMP_RSLT` | 10 | `ITV_EXP_APLCNT_IMP` |
 | `persona` | 14 | - |
 | `agent` | 12 | - |
-| `question_generation_setting` | 9 | `agent` |
-| `question_type` | 23 | `agent` |
-| `follow_up_setting` | 9 | `agent` |
-| `report_setting` | 11 | `agent` |
-| `report_item` | 10 | `agent` |
-| `new_grad_recruitment` | 15 | - |
-| `new_grad_applicant` | 15 | `new_grad_recruitment` |
-| `new_grad_applicant_basic` | 65 | `new_grad_recruitment` |
-| `new_grad_applicant_education` | 27 | `new_grad_recruitment` |
-| `new_grad_applicant_course` | 19 | `new_grad_recruitment` |
-| `new_grad_applicant_certificate` | 16 | `new_grad_recruitment` |
-| `new_grad_applicant_award` | 14 | `new_grad_recruitment` |
-| `new_grad_applicant_activity` | 15 | `new_grad_recruitment` |
-| `new_grad_applicant_career` | 18 | `new_grad_recruitment` |
-| `new_grad_applicant_essay` | 16 | `new_grad_recruitment` |
-| `new_grad_interviewer_group` | 9 | `new_grad_recruitment` |
-| `new_grad_applicant_schedule` | 12 | `new_grad_recruitment`, `new_grad_interviewer_group` |
-| `new_grad_interviewer_schedule` | 10 | `new_grad_recruitment`, `new_grad_interviewer_group` |
-| `new_grad_pre_interview_report` | 20 | `new_grad_recruitment`, `new_grad_applicant` |
-| `new_grad_interview_kind_report` | 24 | `new_grad_recruitment`, `agent`, `new_grad_pre_interview_report` |
-| `new_grad_question_set` | 27 | `new_grad_recruitment`, `agent`, `new_grad_applicant`, `persona`, `new_grad_pre_interview_report`, `new_grad_interview_kind_report`, `new_grad_question_set` |
-| `new_grad_question` | 19 | `new_grad_question_set`, `new_grad_question`, `question_type` |
+| `ITV_QST_GEN_SET` | 9 | `agent` |
+| `ITV_QST_TYPE` | 23 | `agent` |
+| `ITV_FLW_SET` | 9 | `agent` |
+| `ITV_RPT_SET` | 11 | `agent` |
+| `ITV_RPT_ITM` | 10 | `agent` |
+| `ITV_NEW_RECRT_MST` | 15 | - |
+| `ITV_NEW_APLCNT_MST` | 15 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_INFO` | 65 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_EDU` | 27 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_CRS` | 19 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_CERT` | 16 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_AWD` | 14 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_ACT` | 15 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_CARR` | 18 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_ESSAY` | 16 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_INTVR_GRP` | 9 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_SCHD` | 12 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
+| `ITV_NEW_INTVR_SCHD` | 10 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
+| `ITV_NEW_PRE_RPT` | 20 | `ITV_NEW_RECRT_MST`, `ITV_NEW_APLCNT_MST` |
+| `ITV_NEW_TYPE_RPT` | 24 | `ITV_NEW_RECRT_MST`, `agent`, `ITV_NEW_PRE_RPT` |
+| `ITV_NEW_QST_MST` | 27 | `ITV_NEW_RECRT_MST`, `agent`, `ITV_NEW_APLCNT_MST`, `persona`, `ITV_NEW_PRE_RPT`, `ITV_NEW_TYPE_RPT`, `ITV_NEW_QST_MST` |
+| `ITV_NEW_QST_DTL` | 19 | `ITV_NEW_QST_MST`, `ITV_NEW_QST_DTL`, `ITV_QST_TYPE` |
 | `permission` | 10 | - |
-| `permission_assignment` | 12 | `permission` |
-| `new_grad_question_asked_mark` | 7 | `new_grad_question` |
+| `ITV_PERM_ASGN` | 12 | `permission` |
+| `ITV_NEW_QST_ASK` | 7 | `ITV_NEW_QST_DTL` |

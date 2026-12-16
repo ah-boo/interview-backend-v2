@@ -3,7 +3,7 @@
 -- 언제 쓰나: DB 모양이 바뀌는 이식 단위(P012 ~)를 사내에 얹을 때마다 한 번. 순서는
 --            (1) 이 파일 → (2) 그 판의 schema.sql → (3) design-constraints.sql → (4) 앱을 띄운다(처음 값은 앱이 넣는다).
 --            2026-12-14 사용자 결정: 사내 DB 에는 개발 · 시험 데이터뿐이라 지워도 된다. 실제로 써야 하는 데이터가 생기면 쓰지 않는다.
--- 무엇을:   아래 목록의 표(지금 schema.sql 의 표 모두)와 시퀀스 넷. 데이터도 함께 사라진다. 되돌릴 수 없다.
+-- 무엇을:   아래 목록의 표(지금 schema.sql 의 표 모두 + 이름을 바꾸기 전의 표)와 시퀀스(새 이름 넷 + 옛 이름 넷). 데이터도 함께 사라진다. 되돌릴 수 없다.
 --            사내 사용자 · 부서 표처럼 목록에 없는 표는 건드리지 않는다. 표를 더하거나 없애는 단위는 이 목록도 고친다
 --            (없앤 표는 목록에 남겨 둔다: 옛 DB 에서 지우게).
 -- 개발 DB:  표 이름에 접두사가 붙어 있으면(DEV_ 등) 아래 prefix 값을 바꾼다.
@@ -34,8 +34,21 @@ DECLARE
     'NEW_GRAD_QUESTION', 'NEW_GRAD_QUESTION_ASKED_MARK', 'NEW_GRAD_QUESTION_SET', 'NEW_GRAD_QUESTION_TYPE_JUDGMENT',
     'NEW_GRAD_RECRUITMENT', 'PERMISSION', 'PERMISSION_ASSIGNMENT',
     'PERSONA', 'QUESTION_BANK', 'QUESTION_GENERATION_SETTING',
-    'QUESTION_TYPE', 'REPORT_ITEM', 'REPORT_SETTING');
-  app_sequences names := names('COMMON_SEQUENCE', 'EXPERIENCED_SEQUENCE', 'NEW_GRAD_SEQUENCE', 'QUESTION_SEQUENCE');
+    'QUESTION_TYPE', 'REPORT_ITEM', 'REPORT_SETTING',
+    -- 2026-12-17 명명 규칙을 적용한 이름(지금 schema.sql 의 표 51개). 위는 그 전의 이름이다(옛 DB 에서 지우게 남겨 둔다)
+    'ITV_AGENT_MST', 'ITV_EXP_APLCNT_ACT', 'ITV_EXP_APLCNT_ATCH', 'ITV_EXP_APLCNT_EDU', 'ITV_EXP_APLCNT_IMP',
+    'ITV_EXP_APLCNT_IMP_RSLT', 'ITV_EXP_APLCNT_LANG_CERT', 'ITV_EXP_APLCNT_MOTV', 'ITV_EXP_APLCNT_MST', 'ITV_EXP_APLCNT_RSCH_CARR',
+    'ITV_EXP_APLCNT_WORK_CARR', 'ITV_EXP_FLW_ADPT', 'ITV_EXP_FLW_RCMD', 'ITV_EXP_INTV_RPT', 'ITV_EXP_INTV_SCHD',
+    'ITV_EXP_INTV_SCHD_INTVR', 'ITV_EXP_INTV_SESS', 'ITV_EXP_INTV_UTTR', 'ITV_EXP_MAIL_SEND', 'ITV_EXP_PRE_RPT',
+    'ITV_EXP_PRE_RPT_ATCH', 'ITV_EXP_QST_ASK', 'ITV_EXP_QST_DTL', 'ITV_EXP_QST_MST', 'ITV_EXP_TYPE_RPT',
+    'ITV_FLW_SET', 'ITV_NEW_APLCNT_ACT', 'ITV_NEW_APLCNT_AWD', 'ITV_NEW_APLCNT_CARR', 'ITV_NEW_APLCNT_CERT',
+    'ITV_NEW_APLCNT_CRS', 'ITV_NEW_APLCNT_EDU', 'ITV_NEW_APLCNT_ESSAY', 'ITV_NEW_APLCNT_INFO', 'ITV_NEW_APLCNT_MST',
+    'ITV_NEW_APLCNT_SCHD', 'ITV_NEW_INTVR_GRP', 'ITV_NEW_INTVR_SCHD', 'ITV_NEW_PRE_RPT', 'ITV_NEW_QST_ASK',
+    'ITV_NEW_QST_DTL', 'ITV_NEW_QST_MST', 'ITV_NEW_RECRT_MST', 'ITV_NEW_TYPE_RPT', 'ITV_PERM_ASGN',
+    'ITV_PERM_MST', 'ITV_PERSONA_MST', 'ITV_QST_GEN_SET', 'ITV_QST_TYPE', 'ITV_RPT_ITM',
+    'ITV_RPT_SET');
+  app_sequences names := names('COMMON_SEQUENCE', 'EXPERIENCED_SEQUENCE', 'NEW_GRAD_SEQUENCE', 'QUESTION_SEQUENCE',
+    'ITV_CMN_SEQ', 'ITV_EXP_SEQ', 'ITV_NEW_SEQ', 'ITV_QST_SEQ');
   n NUMBER;
   dropped NUMBER := 0;
 BEGIN

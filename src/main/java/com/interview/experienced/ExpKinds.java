@@ -6,8 +6,8 @@ import java.util.List;
 
 /**
  * 가져오는 경력 지원자 정보의 종류(키 = 가져온 줄의 종류 이름).
- * 지원자 정보 일곱 가지({@link #INFO})는 새 DB 구상의 표(`experienced_applicant` 와 그 아래 여섯 표)에 칸마다 저장한다(2026-12-05).
- * 첨부파일은 새 구상의 표 `experienced_applicant_attachment` 에 저장한다(2026-12-05. 목록과 추출 결과가 한 줄에 있다).
+ * 지원자 정보 일곱 가지({@link #INFO})는 새 DB 구상의 표(`ITV_EXP_APLCNT_MST` 와 그 아래 여섯 표)에 칸마다 저장한다(2026-12-05).
+ * 첨부파일은 새 구상의 표 `ITV_EXP_APLCNT_ATCH` 에 저장한다(2026-12-05. 목록과 추출 결과가 한 줄에 있다).
  * 면접 일정은 새 구상의 표 둘에 저장한다({@link ExpInterviewSchedules}).
  */
 final class ExpKinds {

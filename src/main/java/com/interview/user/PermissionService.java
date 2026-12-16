@@ -19,7 +19,7 @@ import com.interview.common.Times;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 권한 표(새 DB 구상 `system-db.md` 2절 · 3.1 · 3.2): 권한 종류 `permission` 과 권한 연결 `permission_assignment`.
+ * 권한 표(새 DB 구상 `system-db.md` 2절 · 3.1 · 3.2): 권한 종류 `permission` 과 권한 연결 `ITV_PERM_ASGN`.
  * <ul>
  * <li>쓸 수 있는 줄: 시작 ≤ 지금 &lt; 끝(끝이 비면 기한 없음).</li>
  * <li>개인 관리자 = (ADMIN, 사번, MANUAL) 줄. 관리자가 주고 빼면 줄을 넣고 지운다.</li>

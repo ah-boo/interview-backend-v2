@@ -22,7 +22,7 @@ import com.interview.common.json.Json;
  * <li>예상 꼬리 질문: 그 질문을 부모로 둔다. 실시간 기능을 쓰는 면접에서는 추천되어 내가 채택하기 전까지 숨긴다(hidden).</li>
  * <li>채택한 꼬리 질문(답변에서 만든 추천): id 는 추천 ID(`EFR…`), 부모 없음.</li>
  * </ul>
- * 물었음은 표 `experienced_question_asked_mark` 의 내 줄이다.
+ * 물었음은 표 `ITV_EXP_QST_ASK` 의 내 줄이다.
  */
 @Component
 public class ExpRoomQuestions {

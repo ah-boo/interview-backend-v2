@@ -18,7 +18,7 @@ import com.interview.common.Times;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 역할과 면접위원 권한(새 DB 구상 system-db.md 2절). 원본은 권한 표 `permission_assignment` 다({@link PermissionService}).
+ * 역할과 면접위원 권한(새 DB 구상 system-db.md 2절). 원본은 권한 표 `ITV_PERM_ASGN` 다({@link PermissionService}).
  * 사람은 사번으로 가리키고, 이름 · 부서는 사내 사람 정보({@link PersonDirectory})에서 읽는다(2026-12-06).
  * <ul>
  * <li>관리자 = 개인 관리자 줄 또는 그 사람의 부서 관리자 줄({@link DepartmentAdmins}). 관리자는 면접위원 기한을 받지 않는다(grant null).</li>

@@ -59,7 +59,7 @@ class ListScaleProbe extends ApiTestSupport {
             }
             return Boolean.TRUE;
         });
-        String seasonId = jdbc.queryForObject("SELECT MIN(RECRUITMENT_ID) FROM NEW_GRAD_RECRUITMENT WHERE IS_DELETED = 'N'", String.class);
+        String seasonId = jdbc.queryForObject("SELECT MIN(RECRT_ID) FROM ITV_NEW_RECRT_MST WHERE DEL_YN = 'N'", String.class);
         endTodaysInterviews(admin);
 
         Map<String, String[]> screens = new LinkedHashMap<String, String[]>();
@@ -78,9 +78,9 @@ class ListScaleProbe extends ApiTestSupport {
         screens.put("내 신입 조", new String[] { interviewer, "/api/v1/me/new-grad/groups" });
         // 2026-12-07: 목록 밖의 화면도 잰다(상세 · 화면이 처음 열릴 때 부르는 것 · 관리 화면)
         String expApplicant = "EX-2026-0005";
-        String ngApplicant = jdbc.queryForObject("SELECT MIN(APPLICANT_NUMBER) FROM NEW_GRAD_APPLICANT WHERE RECRUITMENT_ID = ? AND IS_DELETED = 'N'",
+        String ngApplicant = jdbc.queryForObject("SELECT MIN(APLCNT_NO) FROM ITV_NEW_APLCNT_MST WHERE RECRT_ID = ? AND DEL_YN = 'N'",
                 String.class, seasonId);
-        String agentId = jdbc.queryForObject("SELECT MIN(AGENT_ID) FROM AGENT WHERE IS_DELETED = 'N'", String.class);
+        String agentId = jdbc.queryForObject("SELECT MIN(AGENT_ID) FROM ITV_AGENT_MST WHERE DEL_YN = 'N'", String.class);
         JsonNode mine = apiGet(interviewer, "/api/v1/me/experienced/interviews").expect(200).json.get("items");
         String myInterview = mine.size() == 0 ? null : mine.get(0).get("interviewId").asText();
         JsonNode reports = apiGet(admin, "/api/v1/experienced/reports?page=1&size=1").expect(200).json.get("items");
@@ -134,9 +134,9 @@ class ListScaleProbe extends ApiTestSupport {
                 multiplier.multiplyExperienced(scale - 1);
                 multiplier.multiplyNewGrad(scale - 1);
             }
-            long expApplicants = count("EXPERIENCED_APPLICANT");
-            long expSchedules = count("EXPERIENCED_INTERVIEW_SCHEDULE");
-            long ngApplicants = count("NEW_GRAD_APPLICANT");
+            long expApplicants = count("ITV_EXP_APLCNT_MST");
+            long expSchedules = count("ITV_EXP_INTV_SCHD");
+            long ngApplicants = count("ITV_NEW_APLCNT_MST");
             for (Map.Entry<String, String[]> screen : screens.entrySet()) {
                 long[] best = null;
                 String failed = null;

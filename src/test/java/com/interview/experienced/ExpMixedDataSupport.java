@@ -22,7 +22,7 @@ abstract class ExpMixedDataSupport extends ApiTestSupport {
 
     protected static final String ADMIN_BASE = "/api/v1/experienced";
     /** 다른 테스트가 만든 방이 복제되어 이미 있는 면접은 건너뛴다. */
-    private static final String NO_ROOM = " AND NOT EXISTS (SELECT 1 FROM EXPERIENCED_INTERVIEW_SESSION R WHERE R.INTERVIEW_ID = S.INTERVIEW_ID)";
+    private static final String NO_ROOM = " AND NOT EXISTS (SELECT 1 FROM ITV_EXP_INTV_SESS R WHERE R.INTV_ID = S.INTV_ID)";
 
     @Autowired
     protected DataMultiplier multiplier;
@@ -57,9 +57,9 @@ abstract class ExpMixedDataSupport extends ApiTestSupport {
         await("질문 만들기가 모두 끝남", new Callable<Boolean>() {
             @Override
             public Boolean call() {
-                long running = count("EXPERIENCED_PRE_INTERVIEW_REPORT WHERE GENERATION_STATUS = 'RUNNING'")
-                        + count("EXPERIENCED_QUESTION_SET WHERE GENERATION_RESULT = 'RUNNING'");
-                long rows = count("EXPERIENCED_PRE_INTERVIEW_REPORT") * 100000L + count("EXPERIENCED_QUESTION_SET");
+                long running = count("ITV_EXP_PRE_RPT WHERE GEN_STAT = 'RUNNING'")
+                        + count("ITV_EXP_QST_MST WHERE GEN_RSLT = 'RUNNING'");
+                long rows = count("ITV_EXP_PRE_RPT") * 100000L + count("ITV_EXP_QST_MST");
                 seen[1] = running == 0 && rows == seen[0] ? seen[1] + 1 : 0;
                 seen[0] = rows;
                 return seen[1] >= 10 ? Boolean.TRUE : Boolean.FALSE;
@@ -73,40 +73,40 @@ abstract class ExpMixedDataSupport extends ApiTestSupport {
         // 끝난 면접 · 진행 중인 면접을 사본에만 만든다(원본의 오늘 면접은 다른 테스트가 방을 여는 데 쓰므로 건드리지 않는다).
         // 방 ID 는 사본의 면접 키에서 머리글자만 바꾼 것(ERM9…)이라 사본 지우기가 함께 지운다
         String audit = "'N', 'SYSTEM', CURRENT_TIMESTAMP, 'SYSTEM', CURRENT_TIMESTAMP";
-        jdbc.update("INSERT INTO EXPERIENCED_INTERVIEW_SESSION (INTERVIEW_SESSION_ID, INTERVIEW_ID, SESSION_STATUS, STARTED_AT, STARTED_BY, ENDED_AT, ENDED_BY,"
-                + " IS_DELETED, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT)"
-                + " SELECT 'ERM' || SUBSTR(INTERVIEW_ID, 4), INTERVIEW_ID, 'ENDED', START_AT, 'K1001', DATEADD(MINUTE, 47, START_AT), 'K1001', " + audit
-                + " FROM EXPERIENCED_INTERVIEW_SCHEDULE S WHERE (REGEXP_LIKE(INTERVIEW_ID, '^EIV9000000(1|2|3|4|6|7|8|9)')"
-                + " OR REGEXP_LIKE(INTERVIEW_ID, '^EIV900000(10|12)'))" + NO_ROOM);
-        jdbc.update("INSERT INTO EXPERIENCED_INTERVIEW_SESSION (INTERVIEW_SESSION_ID, INTERVIEW_ID, SESSION_STATUS, STARTED_AT, STARTED_BY,"
-                + " IS_DELETED, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT)"
-                + " SELECT 'ERM' || SUBSTR(INTERVIEW_ID, 4), INTERVIEW_ID, 'LIVE', START_AT, 'K1001', " + audit
-                + " FROM EXPERIENCED_INTERVIEW_SCHEDULE S WHERE REGEXP_LIKE(INTERVIEW_ID, '^EIV900000(11)')" + NO_ROOM);
+        jdbc.update("INSERT INTO ITV_EXP_INTV_SESS (INTV_SESS_ID, INTV_ID, SESS_STAT, STRT_DT, STRT_ID, END_DT, END_ID,"
+                + " DEL_YN, REG_ID, REG_DT, UPD_ID, UPD_DT)"
+                + " SELECT 'ERM' || SUBSTR(INTV_ID, 4), INTV_ID, 'ENDED', STRT_DT, 'K1001', DATEADD(MINUTE, 47, STRT_DT), 'K1001', " + audit
+                + " FROM ITV_EXP_INTV_SCHD S WHERE (REGEXP_LIKE(INTV_ID, '^EIV9000000(1|2|3|4|6|7|8|9)')"
+                + " OR REGEXP_LIKE(INTV_ID, '^EIV900000(10|12)'))" + NO_ROOM);
+        jdbc.update("INSERT INTO ITV_EXP_INTV_SESS (INTV_SESS_ID, INTV_ID, SESS_STAT, STRT_DT, STRT_ID,"
+                + " DEL_YN, REG_ID, REG_DT, UPD_ID, UPD_DT)"
+                + " SELECT 'ERM' || SUBSTR(INTV_ID, 4), INTV_ID, 'LIVE', STRT_DT, 'K1001', " + audit
+                + " FROM ITV_EXP_INTV_SCHD S WHERE REGEXP_LIKE(INTV_ID, '^EIV900000(11)')" + NO_ROOM);
         // 끝난 면접의 AI 리포트 작업 줄(기다림). 사본 12 는 줄 없이 둔다(줄이 없을 때의 모양을 본다)
-        jdbc.update("INSERT INTO EXPERIENCED_INTERVIEW_REPORT (INTERVIEW_ID, REPORT_STATUS, ATTEMPT_COUNT, IS_DELETED, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT)"
-                + " SELECT INTERVIEW_ID, 'PENDING', 0, " + audit + " FROM EXPERIENCED_INTERVIEW_SCHEDULE S"
-                + " WHERE (REGEXP_LIKE(INTERVIEW_ID, '^EIV9000000(1|2|3|4|6|7|8|9)') OR REGEXP_LIKE(INTERVIEW_ID, '^EIV900000(10)'))"
-                + " AND NOT EXISTS (SELECT 1 FROM EXPERIENCED_INTERVIEW_REPORT P WHERE P.INTERVIEW_ID = S.INTERVIEW_ID)");
+        jdbc.update("INSERT INTO ITV_EXP_INTV_RPT (INTV_ID, RPT_STAT, ATMPT_CNT, DEL_YN, REG_ID, REG_DT, UPD_ID, UPD_DT)"
+                + " SELECT INTV_ID, 'PENDING', 0, " + audit + " FROM ITV_EXP_INTV_SCHD S"
+                + " WHERE (REGEXP_LIKE(INTV_ID, '^EIV9000000(1|2|3|4|6|7|8|9)') OR REGEXP_LIKE(INTV_ID, '^EIV900000(10)'))"
+                + " AND NOT EXISTS (SELECT 1 FROM ITV_EXP_INTV_RPT P WHERE P.INTV_ID = S.INTV_ID)");
         // 더 섞는다(사본에만): 지원자 줄만 지운 것, 면접위원 줄을 지운 것, 유형이 없는 지원자, 끝 시각이 없는 일정, 리포트 작업의 여러 상태
-        jdbc.update("UPDATE EXPERIENCED_APPLICANT SET IS_DELETED = 'Y' WHERE APPLICANT_NUMBER LIKE '%~7'");
-        jdbc.update("UPDATE EXPERIENCED_INTERVIEW_SCHEDULE_INTERVIEWER SET IS_DELETED = 'Y' WHERE INTERVIEW_ID LIKE '___90000004%'"
-                + " AND EMPLOYEE_NUMBER = (SELECT MIN(EMPLOYEE_NUMBER) FROM EXPERIENCED_INTERVIEW_SCHEDULE_INTERVIEWER)");
-        jdbc.update("UPDATE EXPERIENCED_APPLICANT SET APPLICANT_TYPE = NULL WHERE APPLICANT_NUMBER LIKE '%~8'");
-        jdbc.update("UPDATE EXPERIENCED_INTERVIEW_SCHEDULE SET END_AT = NULL WHERE APPLICANT_NUMBER LIKE '%~9'");
-        jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET REPORT_STATUS = 'FAILED', FAILURE_REASON = '  모델이 응답하지 않았습니다  ', NEXT_ATTEMPT_AT = NULL,"
-                + " ATTEMPT_COUNT = 3 WHERE INTERVIEW_ID LIKE '___90000001%' OR INTERVIEW_ID LIKE '___90000004%'");
-        jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET REPORT_STATUS = 'RETRY', NEXT_ATTEMPT_AT = CREATED_AT, ATTEMPT_COUNT = 1"
-                + " WHERE INTERVIEW_ID LIKE '___90000002%' OR INTERVIEW_ID LIKE '___90000008%'");
-        jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET REPORT_STATUS = 'SUCCEEDED', GENERATED_AT = CREATED_AT, NEXT_ATTEMPT_AT = NULL, ATTEMPT_COUNT = 2"
-                + " WHERE INTERVIEW_ID LIKE '___90000003%'");
-        jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET IS_DELETED = 'Y' WHERE INTERVIEW_ID LIKE '___90000006%'");
-        jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET REPORT_STATUS = 'SKIPPED', SKIP_REASON = 'LIVE_OFF' WHERE INTERVIEW_ID LIKE '___90000009%'");
+        jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET DEL_YN = 'Y' WHERE APLCNT_NO LIKE '%~7'");
+        jdbc.update("UPDATE ITV_EXP_INTV_SCHD_INTVR SET DEL_YN = 'Y' WHERE INTV_ID LIKE '___90000004%'"
+                + " AND EMP_NO = (SELECT MIN(EMP_NO) FROM ITV_EXP_INTV_SCHD_INTVR)");
+        jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET APLCNT_TYPE = NULL WHERE APLCNT_NO LIKE '%~8'");
+        jdbc.update("UPDATE ITV_EXP_INTV_SCHD SET END_DT = NULL WHERE APLCNT_NO LIKE '%~9'");
+        jdbc.update("UPDATE ITV_EXP_INTV_RPT SET RPT_STAT = 'FAILED', FAIL_RSN = '  모델이 응답하지 않았습니다  ', NEXT_ATMPT_DT = NULL,"
+                + " ATMPT_CNT = 3 WHERE INTV_ID LIKE '___90000001%' OR INTV_ID LIKE '___90000004%'");
+        jdbc.update("UPDATE ITV_EXP_INTV_RPT SET RPT_STAT = 'RETRY', NEXT_ATMPT_DT = REG_DT, ATMPT_CNT = 1"
+                + " WHERE INTV_ID LIKE '___90000002%' OR INTV_ID LIKE '___90000008%'");
+        jdbc.update("UPDATE ITV_EXP_INTV_RPT SET RPT_STAT = 'SUCCEEDED', GEN_DT = REG_DT, NEXT_ATMPT_DT = NULL, ATMPT_CNT = 2"
+                + " WHERE INTV_ID LIKE '___90000003%'");
+        jdbc.update("UPDATE ITV_EXP_INTV_RPT SET DEL_YN = 'Y' WHERE INTV_ID LIKE '___90000006%'");
+        jdbc.update("UPDATE ITV_EXP_INTV_RPT SET RPT_STAT = 'SKIPPED', SKIP_RSN = 'LIVE_OFF' WHERE INTV_ID LIKE '___90000009%'");
         // 방이 지워진 면접은 시작 전으로 보인다
-        jdbc.update("UPDATE EXPERIENCED_INTERVIEW_SESSION SET IS_DELETED = 'Y' WHERE INTERVIEW_ID LIKE '___90000007%'");
+        jdbc.update("UPDATE ITV_EXP_INTV_SESS SET DEL_YN = 'Y' WHERE INTV_ID LIKE '___90000007%'");
         // 섞인 것이 실제로 있는지(빈 목록만 보고 통과하지 않게)
-        assertThat(count("EXPERIENCED_INTERVIEW_SESSION WHERE SESSION_STATUS = 'ENDED'")).isGreaterThan(12);
-        assertThat(count("EXPERIENCED_INTERVIEW_SCHEDULE WHERE START_AT < DATEADD(DAY, -31, CURRENT_TIMESTAMP)")).isGreaterThan(0);
-        assertThat(count("EXPERIENCED_INTERVIEW_SCHEDULE WHERE IS_DELETED = 'Y'")).isGreaterThan(0);
+        assertThat(count("ITV_EXP_INTV_SESS WHERE SESS_STAT = 'ENDED'")).isGreaterThan(12);
+        assertThat(count("ITV_EXP_INTV_SCHD WHERE STRT_DT < DATEADD(DAY, -31, CURRENT_TIMESTAMP)")).isGreaterThan(0);
+        assertThat(count("ITV_EXP_INTV_SCHD WHERE DEL_YN = 'Y'")).isGreaterThan(0);
     }
 
     protected long count(String fromWhere) {

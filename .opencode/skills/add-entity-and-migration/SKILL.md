@@ -9,44 +9,43 @@ local 은 H2(Oracle 호환 모드)라 Oracle 에서만 나는 문제가 로컬�
 
 ## 1. 엔티티 틀
 
-모든 표가 새 DB 설계(글자 ID, `is_deleted`, 등록 · 수정 네 칸)를 따른다. 실제 예는 `agentconfig/Agent.java`, `user/PermissionAssignment.java` 다(2026-12-06 에 마지막 `IV_` 표를 걷어냈다).
+모든 표가 새 DB 설계(글자 ID, `DEL_YN`, 등록 · 수정 네 칸)와 **명명 규칙(`docs/db-naming-rule.md`. 2026-12-17)**을 따른다. 이름은 짓지 않고 찾는다: 표 · 칸 이름은 규칙 문서의 부록 A · B 에 먼저 올리고(약어는 3장의 사전에서 고른다. 사전에 없는 낱말이면 사람에게 묻는다), `python db/naming/build_names.py` 로 `db/naming/*.tsv` 를 다시 만든 뒤 엔티티에 적는다. 실제 예는 `agentconfig/Agent.java`, `user/PermissionAssignment.java` 다(2026-12-06 에 마지막 `IV_` 표를 걷어냈다).
 
 ```java
 @Entity
-@Table(name = "something",
-        uniqueConstraints = @UniqueConstraint(name = "something_target_unique", columnNames = { "agent_id", "item_name" }),
-        indexes = @Index(name = "something_agent_id_index", columnList = "agent_id"))
+@Table(name = "ITV_SMTH_MST",                       // ITV_ + 영역(NEW · EXP · 없음) + 주제 + 끝말(MST · INFO · DTL · ITM · SET). 26자까지
+        indexes = @Index(name = "IX_ITV_SMTH_MST_01", columnList = "AGENT_ID"))   // IX_표_번호. 유니크는 쓰지 않는다
 @Getter
 @Setter
 @NoArgsConstructor
-public class Something extends AuditedRow {         // is_deleted 와 등록 · 수정 네 칸(stamp · touch 로 채운다)
+public class Something extends AuditedRow {         // DEL_YN 와 등록 · 수정 네 칸(stamp · touch 로 채운다)
 
     @Id
     @GeneratedValue(generator = "somethingId")
     @GenericGenerator(name = "somethingId", strategy = DatedIdGenerator.STRATEGY, parameters = {
-            @Parameter(name = "sequence_name", value = "common_sequence"),
+            @Parameter(name = "sequence_name", value = "ITV_CMN_SEQ"),
             @Parameter(name = "increment_size", value = "1"),
             @Parameter(name = DatedIdGenerator.PREFIX, value = "SMT") })   // 머리글자 3 + 날짜 8 + 번호 8
-    @Column(name = "something_id", length = 20)
+    @Column(name = "SMTH_ID", length = 20)
     private String id;
 
-    @Column(name = "agent_id", nullable = false, length = 20)
+    @Column(name = "AGENT_ID", nullable = false, length = 20)
     private String agentId;                         // 다른 표는 글자 ID 로만 가리킨다(@ManyToOne 금지)
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Column(name = "SMTH_STAT", nullable = false, length = 20)
     private SomethingStatus status;
 
-    @Column(name = "item_name", length = 200)
+    @Column(name = "ITM_NM", length = 200)
     private String itemName;
 
     @Lob
-    @Column(name = "body_text")
+    @Column(name = "BODY_TXT")
     private String bodyText;                        // 1000자를 넘을 수 있는 글
 
     @Lob
     @Convert(converter = JsonNodeConverter.class)
-    @Column(name = "detail_json")
+    @Column(name = "DTL_JSON")
     private JsonNode detail;                        // JSON 모양 데이터
 }
 ```
@@ -55,15 +54,18 @@ public class Something extends AuditedRow {         // is_deleted 와 등록 · 
 
 | 규칙 | 이유 |
 | --- | --- |
-| 테이블 이름에 `IV_` 접두사를 붙이지 않는다(새 DB 설계의 이름. 2026-12-06 에 마지막 `IV_` 표를 걷어냈다) | 새 DB 설계(`docs/db-v2/`)를 따른다 |
-| 테이블·컬럼·인덱스·유니크·시퀀스 이름은 **128자 이내** | Oracle 12.2 부터의 한도. `@Column(name=…)`, `@Index(name=…)`, `@UniqueConstraint(name=…)` 를 직접 적는다 |
-| 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE, KEY, TEXT, START, SESSION, RESOURCE, ACCESS ... | DDL·쿼리가 깨진다. `INTERVIEW_TYPE`, `ROW_NO`, `SOURCE_KIND`, `QUESTION_TEXT`, `ORDER_NO` 처럼 바꾼다 |
+| 표 이름은 `ITV_` 로 시작하는 대문자 이름, **26자 이내**. 칸 이름은 **30자 이내** | 명명 규칙(`docs/db-naming-rule.md`). 개발 DB 의 접두사 `DEV_` 를 붙여도 30자다. `@Table(name=…)`, `@Column(name=…)`, `@Index(name=…)` 를 대문자로 직접 적는다 |
+| 이름의 낱말은 모두 약어 사전(`db/naming/abbreviations.tsv`)에 있어야 한다. 새 약어를 짓지 않는다 | 같은 낱말이 표마다 다른 약어가 되지 않게 한다. `OracleSchemaTest` 가 사전에 없는 낱말을 잡는다 |
+| 칸 이름의 끝말: `_ID` · `_NO` · `_NM` · `_CD` · `_TYPE` · `_STAT` · `_DT`(날짜 · 시각 모두) · `_YN` · `_CNT` · `_SEQ` · `_TXT` | 규칙 2.3절. 한 낱말 칸(`TRACK` 등)은 끝말 없이 쓴다 |
+| **유니크(UK)를 쓰지 않는다**: `unique = true`, `@UniqueConstraint`, 설계 SQL 의 `UNIQUE` 모두 금지 | 2026-12-17 결정. 겹치면 안 되는 값은 서버가 저장 전에 조회로 확인한다(예: `persona/PersonaService`, `user/GrantService`). 빨리 찾아야 하면 일반 인덱스를 둔다 |
+| 제약 · 인덱스 이름: `PK_표`, `FK_표_번호`, `CK_표_번호`, `IX_표_번호`(번호 두 자리) | 규칙 2.5절. 번호는 설계 SQL 에 적힌 순서다 |
+| 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE, KEY, TEXT, START, SESSION, RESOURCE, ACCESS ... | DDL·쿼리가 깨진다. `INTV_TYPE_CD`, `SORT_SEQ`, `ORGN_TYPE`, `QST_TXT` 처럼 끝말을 붙인 이름을 쓴다 |
 | PK 는 새 DB 설계의 글자 ID(`common.DatedIdGenerator` 와 공유 시퀀스. `agentconfig/Agent.java` 를 본뜬다). `GenerationType.IDENTITY`, `AUTO` 금지 | Oracle·H2 모두에서 같은 동작 |
 | 문자열 `length` 는 **1000 이하**. 더 길면 `@Lob` | VARCHAR2 한도는 4000바이트, 한글은 3바이트 |
 | 자유 입력 문자열 컬럼에 `nullable = false` 를 걸지 않는다 | Oracle 에서 빈 문자열은 NULL 이라 `""` 저장이 실패한다 |
 | enum 은 `@Enumerated(EnumType.STRING)`, `length = 20` 정도 | 순서(ORDINAL)로 저장하면 값 추가 때 깨진다 |
-| `boolean` 칸은 이름을 `is_…` 로 하고 `@Convert(converter = YnConverter.class)` 를 단다 | `Y` · `N` 한 글자로 저장한다(설계의 CHECK) |
-| 시각은 `LocalDateTime`, 날짜는 `LocalDate`. 컬럼 이름은 `…_AT`, `…_DT` | `DATE` 를 이름으로 못 쓴다. 시간대는 `Times` 가 처리한다 |
+| `boolean` 칸은 이름을 `…_YN` 으로 하고 `@Convert(converter = YnConverter.class)` 를 단다 | `Y` · `N` 한 글자로 저장한다(설계의 CHECK) |
+| 시각은 `LocalDateTime`, 날짜는 `LocalDate`. 컬럼 이름은 둘 다 `…_DT` | `DATE` 를 이름으로 못 쓴다. 시간대는 `Times` 가 처리한다 |
 | `@ManyToOne` / `@OneToMany` 를 쓰지 않는다 | 이 레포의 규칙(패키지 간 결합, 지연 로딩 문제 방지). FK 제약도 만들지 않는다 |
 | JSON 은 CLOB + `JsonNodeConverter`. DB 에서 JSON 내부를 조건으로 조회하지 않는다 | Oracle 버전에 따라 JSON 함수가 다르다. 조회 조건이 될 값은 별도 컬럼으로 뺀다 |
 | CLOB 컬럼을 `where`, `order by`, `distinct`, `group by` 에 쓰지 않는다 | Oracle 이 허용하지 않는다 |
@@ -71,7 +73,7 @@ public class Something extends AuditedRow {         // is_deleted 와 등록 · 
 쿼리를 함께 만든다면:
 
 - 저장 · 한 표 조회는 JPQL·파생 쿼리·`Specification`. 여러 표를 묶는 조회는 MyBatis 조회 매퍼(skill `add-query-mapper`). 그 밖의 SQL 은 쓰지 않는다.
-- 표 · 칸 이름을 바꾸면 매퍼 XML(`src/main/resources/mapper`)에서 그 이름을 찾아 함께 고친다. `OracleSchemaTest` 는 XML 을 보지 않는다.
+- 표 · 칸 이름을 바꾸면 매퍼 XML(`src/main/resources/mapper`)에서 그 이름을 찾아 함께 고친다. 표 이름은 `TablePrefixTest` 가 `schema.sql` 과 비교하지만 칸 이름은 그 문장을 돌리는 테스트가 있어야 잡힌다.
 - `IN (:ids)` 는 `Chunks.of(ids)` 로 나눈다(1000개 한도).
 - 빈 문자열과의 비교(`= ''`)에 기대지 않는다. 파라미터가 null 일 수 있는 조건은 `Specification` 으로 조립한다.
 - 대량 삭제는 `@Modifying(clearAutomatically = true, flushAutomatically = true) @Query("delete from …")`.
@@ -90,7 +92,7 @@ public class Something extends AuditedRow {         // is_deleted 와 등록 · 
 
 - 엔티티의 `@Table` · 시퀀스 이름과 `schema.sql` 에는 환경 접두사(`DEV_`)를 적지 않는다. 접두사는 설정(`app.db.table-prefix`)이 붙인다. 개발 DB 에 돌릴 스크립트는 `./gradlew generatePrefixedSchema` 로 만든다(`build/db/oracle-prefixed`).
 - `schema.sql` 은 손으로 고치지 않는다. 병합 충돌이 나면 양쪽 엔티티를 살린 뒤 다시 생성한다.
-- `OracleSchemaTest` 가 검사하는 것: 옛 접두사 `IV_` 를 쓰지 않았는지, 이름 128자, 예약어, VARCHAR 길이 1000, `schema.sql` 이 엔티티와 같은지.
+- `OracleSchemaTest` 가 검사하는 것: 명명 규칙(`ITV_` 시작, 대문자, 표 26자 · 칸 30자, 규칙 문서에 올린 이름, 약어 사전에 있는 낱말, 인덱스 · 시퀀스 이름 모양), 유니크가 없는지, 예약어, VARCHAR 길이 1000, 칸 순서(기본 키 → … → 공통 다섯 칸), `schema.sql` 이 엔티티와 같은지.
 - local DB(`./data/`. 표 이름 앞에 `DEV_` 가 붙는다)는 `ddl-auto=update` 라 **컬럼 추가**는 자동 반영된다. 이름 변경·삭제·타입 변경은 반영되지 않으니 `data/` 를 지우고 다시 띄운다.
 
 ## 5. 사내 DB 에 반영 (통째로 다시 만들기)
@@ -98,14 +100,15 @@ public class Something extends AuditedRow {         // is_deleted 와 등록 · 
 2026-12-15 부터 사내 DB 는 지운 뒤 통째로 다시 만든다(`docs/database.md` 3장). ALTER 문이나 변경 SQL(`db/oracle/changes/`)을 만들지 않는다.
 
 1. `./gradlew generateOracleSchema generateDesignConstraints` 로 `schema.sql` · `design-constraints.sql` 을 다시 만든다.
-2. 표 · 칸 · 제약 · 칸 설명이 바뀌었으면 설계 SQL(`docs/db-v2/20261204/*.sql`)도 같이 고친다(제약은 여기서 나오고, 명세서의 칸 설명도 여기 `COMMENT` 에서 읽는다). 새 칸은 순서에 맞는 자리에 넣는다: 기본 키 → 외래 키 → 구분자 → 나머지 → 공통 다섯 칸(`created_by` · `created_at` · `updated_by` · `updated_at` · `is_deleted`).
+2. 표 · 칸 · 제약 · 칸 설명 · 기본값(DEFAULT)이 바뀌었으면 설계 SQL(`docs/db-v2/20261204/*.sql`)도 같이 고친다(제약 · 기본값은 여기서 나오고, 명세서의 칸 설명도 여기 `COMMENT` 에서 읽는다). 새 칸은 순서에 맞는 자리에 넣는다: 기본 키 → 외래 키 → 구분자 → 나머지 → 공통 다섯 칸(`REG_ID` · `REG_DT` · `UPD_ID` · `UPD_DT` · `DEL_YN`).
 3. 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 `docs/db-spec-oracle.md` 를 다시 만든다.
-4. 표를 더하거나 없앴으면 `db/oracle/reset-app-tables.sql` 의 목록을 고친다(없앤 표는 목록에 남긴다).
+4. 표를 더하거나 없앴거나 이름을 바꿨으면 `db/oracle/reset-app-tables.sql` 의 목록을 고친다(없앤 표 · 옛 이름은 목록에 남긴다).
 5. 사내에서 `reset-app-tables.sql` → `schema.sql` → `design-constraints.sql` 순으로 돌린다(데이터가 모두 사라진다).
 
 ## 6. 체크리스트
 
-- [ ] 이름 규칙(`IV_` 접두사 없음, 128자, 예약어 아님)을 지켰다
+- [ ] 이름을 규칙 문서(`docs/db-naming-rule.md` 부록 A · B)에 올리고 `python db/naming/build_names.py` 를 돌렸다(약어는 사전에서. 예약어 아님)
+- [ ] 유니크를 쓰지 않았다(겹침은 서버가 저장 전에 확인한다)
 - [ ] 글자 ID PK(`DatedIdGenerator`)
 - [ ] 문자열 길이 1000 이하 또는 `@Lob`
 - [ ] 연관 매핑 없이 id 로만 가리킨다

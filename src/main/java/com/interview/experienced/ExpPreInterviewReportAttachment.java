@@ -17,11 +17,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * 사전 리포트 하나가 첨부파일 하나를 어떻게 썼는지. 새 DB 구상의 표 `experienced_pre_interview_report_attachment`
+ * 사전 리포트 하나가 첨부파일 하나를 어떻게 썼는지. 새 DB 구상의 표 `ITV_EXP_PRE_RPT_ATCH`
  * (`docs/db-v2/20261204/experienced-db.md` 3.14절. 2026-12-05). 사전 리포트를 만들기 시작할 때 그 지원자의 첨부파일마다 한 줄씩 넣는다.
  */
 @Entity
-@Table(name = "experienced_pre_interview_report_attachment", indexes = @Index(name = "exp_pre_interview_report_attachment_attachment_id_index", columnList = "attachment_id"))
+@Table(name = "ITV_EXP_PRE_RPT_ATCH", indexes = @Index(name = "IX_ITV_EXP_PRE_RPT_ATCH_01", columnList = "ATCH_ID"))
 @IdClass(ExpPreInterviewReportAttachmentKey.class)
 @Getter
 @Setter
@@ -34,23 +34,23 @@ public class ExpPreInterviewReportAttachment extends AuditedRow implements Persi
     public static final String DOWNLOAD_FAILED = "DOWNLOAD_FAILED";
 
     @Id
-    @Column(name = "pre_interview_report_id", length = 20)
+    @Column(name = "PRE_RPT_ID", length = 20)
     private String preInterviewReportId;
 
     @Id
-    @Column(name = "attachment_id", length = 20)
+    @Column(name = "ATCH_ID", length = 20)
     private String attachmentId;
 
     /** 그때의 파일명 */
-    @Column(name = "file_name", nullable = false, length = 255)
+    @Column(name = "FILE_NM", nullable = false, length = 255)
     private String fileName;
 
     /** 어떻게 썼나 USED(썼다) · FAILED(추출 실패라 뺌) · LOW(글자 적음이라 뺌) · DOWNLOAD_FAILED(받지 못해 뺌) */
-    @Column(name = "usage_status", nullable = false, length = 20)
+    @Column(name = "USE_STAT", nullable = false, length = 20)
     private String usageStatus;
 
     /** 쓴 추출 회차. 쓰지 못했으면 NULL */
-    @Column(name = "used_extraction_round", columnDefinition = "number(5)")
+    @Column(name = "USED_EXTR_RND", columnDefinition = "number(5)")
     private Integer usedExtractionRound;
 
     @Transient

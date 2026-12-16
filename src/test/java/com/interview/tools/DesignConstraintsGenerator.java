@@ -191,7 +191,7 @@ public final class DesignConstraintsGenerator {
         return result;
     }
 
-    /** 설계의 기본 키: 표 이름(소문자) → 칸 순서. 복합 키의 순서가 곧 인덱스의 순서라 schema.sql 도 이 순서로 적는다(OracleSchemaGenerator). */
+    /** 설계의 기본 키: 표 이름 → 칸 순서(설계에 적은 대문자 그대로). 복합 키의 순서가 곧 인덱스의 순서라 schema.sql 도 이 순서로 적는다(OracleSchemaGenerator). */
     static Map<String, List<String>> primaryKeys(File projectDir) throws IOException {
         Map<String, List<String>> keys = new HashMap<String, List<String>>();
         for (String name : FILES) {
@@ -199,19 +199,19 @@ public final class DesignConstraintsGenerator {
             for (String line : read(new File(projectDir, DESIGN_DIR + "/" + name)).split("\n")) {
                 Matcher create = CREATE_TABLE.matcher(line);
                 if (create.matches()) {
-                    table = create.group(1).toLowerCase(Locale.ROOT);
+                    table = create.group(1);
                     continue;
                 }
                 Matcher primaryKey = PRIMARY_KEY.matcher(line);
                 if (table != null && primaryKey.matches()) {
-                    keys.put(table, Arrays.asList(primaryKey.group(1).toLowerCase(Locale.ROOT).trim().split("\\s*,\\s*")));
+                    keys.put(table, Arrays.asList(primaryKey.group(1).trim().split("\\s*,\\s*")));
                 }
             }
         }
         return keys;
     }
 
-    /** 설계의 칸 순서: 표 이름(소문자) → 칸 이름. schema.sql 의 표도 이 순서로 적는다(OracleSchemaGenerator). */
+    /** 설계의 칸 순서: 표 이름 → 칸 이름(설계에 적은 대문자 그대로). schema.sql 의 표도 이 순서로 적는다(OracleSchemaGenerator). */
     static Map<String, List<String>> columns(File projectDir) throws IOException {
         Map<String, List<String>> columns = new HashMap<String, List<String>>();
         for (String name : FILES) {
@@ -220,11 +220,11 @@ public final class DesignConstraintsGenerator {
                 Matcher create = CREATE_TABLE.matcher(line);
                 if (create.matches()) {
                     current = new ArrayList<String>();
-                    columns.put(create.group(1).toLowerCase(Locale.ROOT), current);
+                    columns.put(create.group(1), current);
                 } else if (line.startsWith(");")) {
                     current = null;
                 } else if (current != null && !line.trim().startsWith("CONSTRAINT ")) {
-                    current.add(line.trim().split("\\s+")[0].toLowerCase(Locale.ROOT));
+                    current.add(line.trim().split("\\s+")[0]);
                 }
             }
         }

@@ -23,7 +23,7 @@ import com.interview.mail.MailSender;
 import com.interview.user.PersonDirectory;
 
 /**
- * 경력 면접의 AI 리포트를 면접위원에게 메일로 보낸다(2026-11-28 사용자 결정. 2026-12-06 부터 새 표 `experienced_mail_delivery` 가 원본이다).
+ * 경력 면접의 AI 리포트를 면접위원에게 메일로 보낸다(2026-11-28 사용자 결정. 2026-12-06 부터 새 표 `ITV_EXP_MAIL_SEND` 가 원본이다).
  * <ul>
  * <li>면접 뒤 다시 받아 적은 말로 만든 리포트(REFINED)가 저장되면 그 면접의 면접위원마다 한 줄(PENDING)을 넣는다. 면접 직후의 초안(LIVE)으로는 보내지 않는다.</li>
  * <li>가져가기는 조건을 단 고치기다(PENDING · 기다림이 지난 RETRY → RUNNING). 실패하면 app.mail.max-attempts 번까지 retry-delay-seconds 뒤에 다시 보낸다.</li>

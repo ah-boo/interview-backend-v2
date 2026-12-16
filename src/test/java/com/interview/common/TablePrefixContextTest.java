@@ -86,8 +86,8 @@ class TablePrefixContextTest {
         assertThat(tables).hasSize(51).allSatisfy(name -> assertThat(name).startsWith("DEV_"));
         List<String> sequences = jdbc.queryForList(
                 "SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema = 'PUBLIC'", String.class);
-        assertThat(sequences).containsExactlyInAnyOrder("DEV_NEW_GRAD_SEQUENCE", "DEV_EXPERIENCED_SEQUENCE",
-                "DEV_QUESTION_SEQUENCE", "DEV_COMMON_SEQUENCE");
+        assertThat(sequences).containsExactlyInAnyOrder("DEV_ITV_NEW_SEQ", "DEV_ITV_EXP_SEQ",
+                "DEV_ITV_QST_SEQ", "DEV_ITV_CMN_SEQ");
     }
 
     /** 엔티티마다 JPA 로 읽어 본다: 모두 접두사 붙은 표로 간다(접두사 없는 표는 이 DB 에 없다). 시퀀스도 접두사 붙은 것에서 번호가 나온다. */
@@ -99,7 +99,7 @@ class TablePrefixContextTest {
             entities++;
         }
         assertThat(entities).isEqualTo(51);
-        assertThat(jdbc.queryForObject("SELECT DEV_common_sequence.NEXTVAL FROM DUAL", Long.class)).isPositive();
+        assertThat(jdbc.queryForObject("SELECT DEV_ITV_CMN_SEQ.NEXTVAL FROM DUAL", Long.class)).isPositive();
     }
 
     /** 설계의 제약 · 인덱스도 접두사 붙은 이름으로 걸린다(스크립트를 만드는 것과 같은 변환이다). */
@@ -107,7 +107,7 @@ class TablePrefixContextTest {
     void designConstraintsApplyWithThePrefix() {
         assertThat(constraints.applied()).hasSizeGreaterThan(250)
                 .allSatisfy(statement -> assertThat(statement).contains("DEV_"));
-        assertThat(constraints.applied()).anySatisfy(statement -> assertThat(statement).startsWith("ALTER SEQUENCE DEV_common_sequence "));
+        assertThat(constraints.applied()).anySatisfy(statement -> assertThat(statement).startsWith("ALTER SEQUENCE DEV_ITV_CMN_SEQ "));
     }
 
     /** 조회 매퍼 일곱의 모든 문장이 접두사 붙은 표를 읽는다(접두사가 빠진 표가 있으면 "표가 없다"로 실패한다). */

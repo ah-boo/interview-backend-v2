@@ -121,6 +121,26 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(firstKind.get("scheduled").asInt()).isBetween(1, firstKind.get("total").asInt());
         JsonNode kindCheck = apiGet(admin, BASE + "/applicants?questionState=CHECK&interviewType=" + firstKind.get("interviewType").asText() + "&size=50").expect(200).json;
         assertThat(kindCheck.get("total").asInt()).isEqualTo(firstKind.get("check").asInt());
+        // 고르기(2026-12-16. 신입과 같다): 정상만, 사전 리포트 생성 · 미생성, 지원부서
+        JsonNode kindOk = apiGet(admin, BASE + "/applicants?questionState=OK&interviewType=" + firstKind.get("interviewType").asText() + "&size=1").expect(200).json;
+        assertThat(kindOk.get("total").asInt()).as("화면의 비율 줄 \"정상\"과 같은 수").isEqualTo(firstKind.get("byStatus").get("OK").asInt());
+        assertThat(apiGet(admin, BASE + "/applicants?briefState=READY&size=1").expect(200).json.get("total").asInt()).isEqualTo(briefSummary.get("ready").asInt());
+        assertThat(apiGet(admin, BASE + "/applicants?briefState=NOT_READY&size=1").expect(200).json.get("total").asInt())
+                .isEqualTo(briefSummary.get("total").asInt() - briefSummary.get("ready").asInt());
+        assertThat(list.get("applyDepts").size()).isGreaterThan(0);
+        // NEW 표시(2026-12-16): 처음 받은 날과 그다음 날까지. 방금 가져온 지원자는 모두 NEW 다
+        for (JsonNode item : list.get("items")) {
+            assertThat(item.get("isNew").asBoolean()).as(item.get("applicantId").asText()).isTrue();
+        }
+        int byDept = 0;
+        for (JsonNode d : list.get("applyDepts")) {
+            JsonNode part = apiGet(admin, BASE + "/applicants?size=50&applyDeptName=" + d.asText()).expect(200).json;
+            for (JsonNode item : part.get("items")) {
+                assertThat(item.get("applyDeptName").asText()).isEqualTo(d.asText());
+            }
+            byDept += part.get("total").asInt();
+        }
+        assertThat(byDept).isLessThanOrEqualTo(list.get("questionSummary").get("total").asInt());
         // 유형이 없는 지원자만(applicantType=NONE)
         JsonNode none = apiGet(admin, BASE + "/applicants?applicantType=NONE&size=50").expect(200).json;
         assertThat(none.get("total").asInt()).isEqualTo(second.get("untypedCount").asInt());

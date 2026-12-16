@@ -20,7 +20,9 @@
   <select id="findApplicants" resultType="com.interview.experienced.ExpApplicantStateRow">
     SELECT a.applicant_number,
            a.name,
-           a.applicant_type
+           a.applicant_type,
+           a.apply_department_name,
+           a.created_at AS first_received_at
       FROM ${tablePrefix}experienced_applicant a
      WHERE <include refid="visibleApplicant"/>
      ORDER BY a.applicant_number

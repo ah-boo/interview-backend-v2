@@ -51,6 +51,11 @@ public class ExperiencedApplicantService {
         return applicantList.list(q, applicantType, questionState, needsCheck, interviewType, page, size);
     }
 
+    public ObjectNode list(String q, String applicantType, String applyDeptName, String briefState, String questionState, String needsCheck,
+            String interviewType, Integer page, Integer size) {
+        return applicantList.list(q, applicantType, applyDeptName, briefState, questionState, needsCheck, interviewType, page, size);
+    }
+
     private static ObjectNode requireApplicant(ExpStore.Snapshot data, String applicantId) {
         ObjectNode row = data.applicant(applicantId);
         if (row == null) {

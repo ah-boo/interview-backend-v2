@@ -51,7 +51,21 @@ public class ExpApplicantList {
      */
     @Transactional(readOnly = true)
     public ObjectNode list(String q, String applicantType, String questionState, String needsCheck, String interviewType, Integer page, Integer size) {
+        return list(q, applicantType, null, null, questionState, needsCheck, interviewType, page, size);
+    }
+
+    /**
+     * 2026-12-16(신입 목록과 같은 고르기): applyDeptName(지원부서 이름. 같은 값만), briefState(READY · RUNNING · FAILED · NONE,
+     * NOT_READY 는 READY 가 아닌 모두), questionState=OK(정상인 지원자만. 면접 종류를 주면 그 면접 종류의 것)를 더했다.
+     * 응답의 applyDepts 는 거르기 전 전체의 지원부서 이름이다(고를 값).
+     */
+    @Transactional(readOnly = true)
+    public ObjectNode list(String q, String applicantType, String applyDeptName, String briefState, String questionState, String needsCheck,
+            String interviewType, Integer page, Integer size) {
         String k = q == null ? "" : q.trim().toLowerCase();
+        String dept = applyDeptName == null ? "" : applyDeptName.trim();
+        String briefWant = briefState == null ? "" : briefState.trim();
+        java.util.TreeSet<String> depts = new java.util.TreeSet<String>();
         String type = applicantType == null ? "" : applicantType.trim();
         String kind = interviewType == null ? "" : interviewType.trim();
         // 면접 종류 탭 · 요약 카드: 면접 종류마다의 요약. 처음 나온 차례(= 에이전트 순서)
@@ -98,12 +112,19 @@ public class ExpApplicantList {
         int fileLocked = 0;
         int lockedIssues = 0;
 
+        ExpBriefSummary briefs = new ExpBriefSummary(queryMapper.findReportStates());
         List<String> picked = new ArrayList<String>();
+        final Map<String, String> receivedOf = new HashMap<String, String>();
         for (ObjectNode r : all) {
             String id = s(r, "applicant_id");
+            receivedOf.put(id, s(r, "first_received_at"));
+            if (!s(r, "apply_dept_name").isEmpty()) {
+                depts.add(s(r, "apply_dept_name"));
+            }
             List<ExpQuestions.QSet> sets = ctx.setsOf(r);
             boolean anyLocked = false;
             boolean kindCheck = false;
+            boolean kindOk = false;
             for (ExpQuestions.QSet set : sets) {
                 byStatus.put(set.status, Integer.valueOf(byStatus.get(set.status).intValue() + 1));
                 anyLocked = anyLocked || set.locked;
@@ -115,6 +136,7 @@ public class ExpApplicantList {
                 }
                 ks.add(set, set.matched && set.interviewDate != null);
                 kindCheck = kindCheck || (t.equals(kind) && !set.inFlight() && set.needsCheck());
+                kindOk = kindOk || (t.equals(kind) && "OK".equals(set.status));
             }
             if (anyLocked) {
                 locked++;
@@ -170,8 +192,25 @@ public class ExpApplicantList {
             if ("CHECK".equals(questionState) && !(kind.isEmpty() ? "CHECK".equals(state) : kindCheck)) {
                 continue;
             }
+            if ("OK".equals(questionState) && !(kind.isEmpty() ? "OK".equals(state) : kindOk)) {
+                continue;
+            }
+            if (!dept.isEmpty() && !dept.equals(s(r, "apply_dept_name"))) {
+                continue;
+            }
+            if (!briefWant.isEmpty() && ("NOT_READY".equals(briefWant) ? "READY".equals(briefs.stateOf(id)) : !briefWant.equals(briefs.stateOf(id)))) {
+                continue;
+            }
             picked.add(id);
         }
+        // 정렬(2026-12-16 사용자 결정): 처음 받은 때가 최신인 지원자가 먼저. 같으면 지원자ID 순서
+        java.util.Collections.sort(picked, new java.util.Comparator<String>() {
+            @Override
+            public int compare(String a, String b) {
+                int c = receivedOf.get(b).compareTo(receivedOf.get(a));
+                return c != 0 ? c : a.compareTo(b);
+            }
+        });
 
         // 2. 화면에 보일 쪽의 지원자만 자세히 읽는다
         PageResponse<String> sliced = PageResponse.slice(picked, page, size);
@@ -180,6 +219,8 @@ public class ExpApplicantList {
         if (!sliced.getItems().isEmpty()) {
             List<String> ids = sliced.getItems();
             ExpStore.Snapshot data = store.snapshot(ids);
+            // NEW 표시(2026-12-16 사용자 결정 "최초 등록일 +1일"): 처음 받은 날과 그다음 날까지
+            String newSince = Times.today().minusDays(1).toString();
             ExpQuestions.Ctx pageCtx = questions.context(data, ids);
             Map<String, ExpAttachment> records = attachments.of(ids);
             for (String id : ids) {
@@ -188,6 +229,8 @@ public class ExpApplicantList {
                     continue;
                 }
                 ObjectNode item = ExpViews.applicantRow(data, r);
+                String first = receivedOf.get(id);
+                item.put("isNew", first != null && first.length() >= 10 && first.substring(0, 10).compareTo(newSince) >= 0);
                 item.set("attachments", ExpAttachments.brief(attachments.filesOf(data, records, id)));
                 ArrayNode qs = item.putArray("questions");
                 List<ExpQuestions.QSet> sets = pageCtx.setsOf(r);
@@ -218,7 +261,11 @@ public class ExpApplicantList {
         summary.putNull("nextBatchAt");
 
         // 지원자 탭의 요약(2026-12-16): 사전 리포트 생성 상태. 거르기 전 전체(숨기지 않는 지원자)
-        new ExpBriefSummary(queryMapper.findReportStates()).write(out.putObject("briefSummary"), allIds);
+        briefs.write(out.putObject("briefSummary"), allIds);
+        ArrayNode deptNames = out.putArray("applyDepts");
+        for (String d : depts) {
+            deptNames.add(d);
+        }
 
         ObjectNode fs = out.putObject("attachmentSummary");
         fs.put("total", fileTotal);

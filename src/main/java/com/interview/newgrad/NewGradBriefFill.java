@@ -42,10 +42,17 @@ public class NewGradBriefFill {
 
     private static final Logger log = LoggerFactory.getLogger(NewGradBriefFill.class);
 
+    /** 접수가 잇달아 이만큼 오류가 나면 그 요청을 끝낸다(끝없이 되풀이하지 않는다. 2026-12-16 점검) */
+    private static final int MAX_ERRORS = 5;
+
     /** 누른 것 하나(시즌마다 하나). */
     private static final class Request {
         final LocalDateTime requestedAt;
         final String who;
+        /** 접수하려다 건너뛴 지원자(그 사이에 다른 경로로 접수됐다). 이 요청에서는 다시 고르지 않는다 */
+        final java.util.Set<String> skipped = new java.util.HashSet<String>();
+        /** 잇달아 오류가 난 횟수. MAX_ERRORS 번이면 이 요청을 끝낸다 */
+        int errors;
 
         Request(LocalDateTime requestedAt, String who) {
             this.requestedAt = requestedAt;
@@ -107,9 +114,15 @@ public class NewGradBriefFill {
         for (Target t : targets) {
             sets += t.sets;
         }
-        requests.put(season.getId(), new Request(now, NewGradNames.who(user)));
-        // 첫 지원자는 기다리지 않고 접수한다. 나머지는 차례로 접수된다
-        submitNext(season.getId());
+        Request request = new Request(now, NewGradNames.who(user));
+        requests.put(season.getId(), request);
+        // 첫 지원자는 기다리지 않고 접수한다. 나머지는 차례로 접수된다. 접수하다 오류가 나면 적어 둔 것을 지운다(남겨 두면 되풀이한다)
+        try {
+            submitNext(season.getId());
+        } catch (RuntimeException e) {
+            requests.remove(season.getId(), request);
+            throw e;
+        }
         ObjectNode out = Json.object();
         out.put("applicants", targets.size());
         out.put("sets", sets);
@@ -122,7 +135,7 @@ public class NewGradBriefFill {
         requests.remove(recruitmentId);
     }
 
-    @Scheduled(initialDelayString = "${app.new-grad.regen-plan.poll-millis:5000}", fixedDelayString = "${app.new-grad.regen-plan.poll-millis:5000}")
+    @Scheduled(initialDelayString = "${app.new-grad.regen-plan.poll-millis:15000}", fixedDelayString = "${app.new-grad.regen-plan.poll-millis:15000}")
     public void poll() {
         if (!enabled || requests.isEmpty()) {
             return;
@@ -146,58 +159,82 @@ public class NewGradBriefFill {
             if (failedAt != null && !failedAt.isBefore(request.requestedAt) && Duration.between(failedAt, now).toMinutes() < failurePauseMinutes) {
                 continue;
             }
-            while (generation.activeCount() < parallel) {
-                if (!submitNext(recruitmentId)) {
-                    break;
+            try {
+                while (generation.activeCount() < parallel) {
+                    if (!submitNext(recruitmentId)) {
+                        break;
+                    }
+                    submitted++;
                 }
-                submitted++;
+                request.errors = 0;
+            } catch (RuntimeException e) {
+                request.errors++;
+                log.error("사전 리포트가 없는 지원자 접수가 실패했습니다({}번째): {}", Integer.valueOf(request.errors), recruitmentId, e);
+                if (request.errors >= MAX_ERRORS) {
+                    requests.remove(recruitmentId, request);
+                    log.error("잇달아 실패해 그만둡니다. 남은 지원자는 단추를 다시 눌러야 합니다: {}", recruitmentId);
+                }
             }
         }
         return submitted;
     }
 
-    /** 다음 지원자 한 명을 접수한다: 면접일이 가장 가까운 지원자. 접수했으면 true, 더 없으면 적어 둔 것을 지우고 false. */
-    boolean submitNext(final String recruitmentId) {
+    /**
+     * 다음 지원자 한 명을 접수한다: 면접일이 가장 가까운 지원자. 접수했으면 true, 더 없으면 적어 둔 것을 지우고 false.
+     * 한 번에 하나만 돈다(synchronized. 2026-12-16 점검): 누른 요청과 주기 작업, 두 번 누른 것이 겹치면 같은 지원자를 두 번 접수한다.
+     * 서버가 한 대일 때의 막음이다(적어 둔 것이 메모리에 있어 여러 대에서는 쓰지 않는다).
+     * 고른 지원자가 그 사이에 다른 경로로 접수됐으면 그 지원자만 건너뛰고 다음 지원자를 본다.
+     */
+    synchronized boolean submitNext(final String recruitmentId) {
         final Request request = requests.get(recruitmentId);
         if (request == null) {
             return false;
         }
-        Boolean done = tx.execute(status -> {
-            NewGradRecruitment season = seasons.find(recruitmentId);
-            if (season == null || season.isClosed()) {
-                return Boolean.FALSE;
-            }
-            List<Target> targets = targets(season, request.requestedAt, new int[1]);
-            if (targets.isEmpty()) {
-                return Boolean.FALSE;
-            }
-            Target best = targets.get(0);
-            for (Target t : targets) {
-                if (t.interviewDate != null && (best.interviewDate == null || t.interviewDate.compareTo(best.interviewDate) < 0)) {
-                    best = t;
+        while (true) {
+            // null: 더 없다(끝). "": 접수했다. 그 밖: 건너뛸 지원자의 접수번호
+            String result = tx.execute(status -> {
+                NewGradRecruitment season = seasons.find(recruitmentId);
+                if (season == null || season.isClosed()) {
+                    return null;
                 }
-            }
-            // 그 지원자만 온전히 읽어 다시 찾아 접수한다(그 사이에 달라졌으면 접수하지 않는다)
-            NewGradStore.Snapshot one = store.snapshot(season, Collections.singletonList(best.applicantNo));
-            List<ObjectNode> rows = one.of(NewGradKinds.APPLICANT, best.applicantNo);
-            int count = 0;
-            if (!rows.isEmpty()) {
-                NewGradQuestions.Ctx ctx = questions.context(one, Collections.singletonList(best.applicantNo));
-                for (NewGradQuestions.QSet set : ctx.setsOf(rows.get(0))) {
-                    if (set.generatable() && !set.locked && !set.inFlight()) {
-                        questions.submit(ctx, set, request.who, NewGradQuestionSet.CAUSE_MANUAL);
-                        count++;
+                Target best = null;
+                for (Target t : targets(season, request.requestedAt, new int[1])) {
+                    if (request.skipped.contains(t.applicantNo)) {
+                        continue;
+                    }
+                    if (best == null || (t.interviewDate != null && (best.interviewDate == null || t.interviewDate.compareTo(best.interviewDate) < 0))) {
+                        best = t;
                     }
                 }
+                if (best == null) {
+                    return null;
+                }
+                // 그 지원자만 온전히 읽어 다시 찾아 접수한다(그 사이에 달라졌으면 접수하지 않는다)
+                NewGradStore.Snapshot one = store.snapshot(season, Collections.singletonList(best.applicantNo));
+                List<ObjectNode> rows = one.of(NewGradKinds.APPLICANT, best.applicantNo);
+                int count = 0;
+                if (!rows.isEmpty()) {
+                    NewGradQuestions.Ctx ctx = questions.context(one, Collections.singletonList(best.applicantNo));
+                    for (NewGradQuestions.QSet set : ctx.setsOf(rows.get(0))) {
+                        if (set.generatable() && !set.locked && !set.inFlight()) {
+                            questions.submit(ctx, set, request.who, NewGradQuestionSet.CAUSE_MANUAL);
+                            count++;
+                        }
+                    }
+                }
+                return count > 0 ? "" : best.applicantNo;
+            });
+            if (result == null) {
+                // 내가 보던 그 요청일 때만 지운다(끝나는 순간 다시 누른 새 요청은 남긴다)
+                requests.remove(recruitmentId, request);
+                log.info("사전 리포트가 없는 지원자를 모두 접수했습니다: {}", recruitmentId);
+                return false;
             }
-            return Boolean.valueOf(count > 0);
-        });
-        if (!Boolean.TRUE.equals(done)) {
-            requests.remove(recruitmentId);
-            log.info("사전 리포트가 없는 지원자를 모두 접수했습니다: {}", recruitmentId);
-            return false;
+            if (result.isEmpty()) {
+                return true;
+            }
+            request.skipped.add(result);
         }
-        return true;
     }
 
     /**

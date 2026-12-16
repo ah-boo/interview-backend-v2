@@ -532,6 +532,31 @@ class NewGradGenerationTest extends ApiTestSupport {
             JsonNode accepted = api(HttpMethod.POST, admin, BASE + "/pre-interview-reports/regenerate-missing", null).expect(200).json;
             assertThat(accepted.get("applicants").asInt()).isGreaterThanOrEqualTo(2);
             assertThat(accepted.get("sets").asInt()).isGreaterThanOrEqualTo(4);
+            // 누른 요청과 주기 작업, 두 번 누른 것이 겹쳐도 같은 지원자를 두 번 접수하지 않는다(2026-12-16 점검): 여러 곳에서 한꺼번에 다음 지원자를 접수시킨다
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+            try {
+                List<java.util.concurrent.Future<Boolean>> calls = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+                for (int i = 0; i < 8; i++) {
+                    calls.add(pool.submit(new Callable<Boolean>() {
+                        @Override
+                        public Boolean call() {
+                            return Boolean.valueOf(briefFill.submitNext(seasonId));
+                        }
+                    }));
+                }
+                for (java.util.concurrent.Future<Boolean> c : calls) {
+                    c.get();
+                }
+            } finally {
+                pool.shutdown();
+            }
+            java.util.Map<String, Integer> reportsOf = new java.util.HashMap<String, Integer>();
+            for (NewGradPreInterviewReport r : reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(seasonId, java.util.Arrays.asList("BF-0001", "BF-0002"))) {
+                Integer n = reportsOf.get(r.getApplicantNumber());
+                reportsOf.put(r.getApplicantNumber(), Integer.valueOf(n == null ? 1 : n.intValue() + 1));
+            }
+            assertThat(reportsOf.get("BF-0001")).as("사전 리포트 줄은 지원자마다 하나").isEqualTo(Integer.valueOf(1));
+            assertThat(reportsOf.get("BF-0002")).as("사전 리포트 줄은 지원자마다 하나").isEqualTo(Integer.valueOf(1));
             await("사전 리포트와 질문을 차례로 만듦", new Callable<Boolean>() {
                 @Override
                 public Boolean call() throws Exception {

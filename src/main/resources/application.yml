@@ -179,7 +179,7 @@ app:
     # 지금 바로 누른 것은 누른 때부터, 시각을 정한 것은 그 시각부터. poll-millis 는 앞의 것이 끝났는지 보는 간격
     regen-plan:
       enabled: true
-      poll-millis: 5000
+      poll-millis: 15000
     # 사전 리포트 · 질문 만들기의 다시 시도(임시 값). 오류가 나면 retry-seconds 뒤에 같은 줄로 다시 시도하고, max-attempts 번 모두 실패하면 실패로 둔다.
     # 만드는 중인 채 stale-minutes 가 지난 줄(서버가 멈췄다)은 오류로 친다. poll-millis 는 다시 시도할 때가 됐는지 보는 간격
     generation:

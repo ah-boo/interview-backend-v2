@@ -1024,6 +1024,12 @@ class NewGradGeneration {
             }
         }
         Prepared p = new Prepared();
+        // 2026-12-16(사용자 결정): 사전 리포트를 만들지 못했으면 질문도 만들지 않는다(다시 시도하지 않는다. 앞에는 리포트 없이 질문을 만들었다).
+        // 여기까지 왔으면 만드는 중인 사전 리포트는 없다: 지금 쓰는 줄이 없으면 방금 만들기가 실패한 것이다
+        if (current == null && set.isDefaultSet() && !NewGradQuestionSet.SCOPE_SELECTED.equals(set.getRegenerationScope())) {
+            p.blocked = "사전 리포트를 만들지 못해 질문을 만들지 않았습니다.";
+            return p;
+        }
         NewGradRecruitment season = seasonRepository.findById(set.getRecruitmentId()).orElse(null);
         NewGradStore.Snapshot data = season == null ? null : store.snapshot(season, java.util.Collections.singletonList(set.getApplicantNumber()));
         List<ObjectNode> rows = data == null ? new ArrayList<ObjectNode>() : data.of(NewGradKinds.APPLICANT, set.getApplicantNumber());

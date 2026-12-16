@@ -222,7 +222,7 @@ public class ExperiencedApplicantService {
         ObjectNode row = requireApplicant(data, applicantId);
         ExpQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantId));
         if (data.closed(applicantId) || anyLocked(ctx.setsOf(row))) {
-            throw ApiException.conflict("BRIEF_LOCKED", "면접일부터는 사전 리포트를 다시 만들 수 없습니다.");
+            throw ApiException.conflict("BRIEF_LOCKED", "면접일이 지났거나 면접을 시작해 사전 리포트를 다시 만들 수 없습니다.");
         }
         ExpPreInterviewReport latest = ctx.reportsOf(applicantId).latest;
         List<ExpQuestions.QSet> sets = ctx.setsOf(row);
@@ -290,7 +290,7 @@ public class ExperiencedApplicantService {
             throw ApiException.badRequest("VALIDATION", "면접 종류를 확인해 주세요.");
         }
         if (target.locked) {
-            throw ApiException.conflict("QUESTION_LOCKED", "면접일부터는 질문을 다시 만들 수 없습니다.");
+            throw ApiException.conflict("QUESTION_LOCKED", "면접일이 지났거나 면접을 시작해 질문을 다시 만들 수 없습니다.");
         }
         if (target.type != null && !target.kindOff && !target.matched) {
             throw ApiException.conflict("QUESTION_NO_SCHEDULE", "이 면접 종류에 맞춰진 면접 일정이 없어 질문을 만들 수 없습니다.");

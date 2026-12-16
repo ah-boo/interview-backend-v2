@@ -56,6 +56,12 @@ final class NewGradBriefSummary {
         return "FAILED".equals(of.latestStatus) ? "FAILED" : "NONE";
     }
 
+    /** 그 지원자의 가장 최근 사전 리포트 줄을 만든 때(없으면 null). */
+    java.time.LocalDateTime latestAt(String applicantNumber) {
+        One of = byApplicant.get(applicantNumber);
+        return of == null ? null : of.latestAt;
+    }
+
     /** 그 지원자들의 수를 세어 { total, ready, running, failed, none } 을 적는다. */
     void write(ObjectNode out, List<String> applicantNumbers) {
         int ready = 0;

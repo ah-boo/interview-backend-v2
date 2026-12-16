@@ -177,9 +177,10 @@ class NewGradApiTest extends ApiTestSupport {
         uploadSchedule(admin, "APPLICANT", "일정.xlsx", scheduleApplicants(
                 new String[] { "QG-0001", "질문하나", "QA1", "1", future }, new String[] { "QG-0002", "오늘면접", "QB1", "1", today })).expect(200);
         uploadTable(admin, "applicant", "기본사항.xlsx", sheet(
-                new String[] { "applicant_no", "name", "applicant_type", "job_category", "final_education" },
-                new String[][] { { "QG-0001", "질문하나", "OPEN", "질문검증직군", "학사" }, { "QG-0002", "오늘면접", "OPEN", "질문검증직군", "학사" },
-                        { "QG-0003", "일정없음", "OPEN", "질문검증직군", "학사" } })).expect(200);
+                new String[] { "applicant_no", "name", "applicant_type", "job_category", "final_education", "major_field" },
+                new String[][] { { "QG-0001", "질문하나", "OPEN", "질문검증직군", "학사", "검증전공A" },
+                        { "QG-0002", "오늘면접", "OPEN", "질문검증직군", "학사", "검증전공B" },
+                        { "QG-0003", "일정없음", "OPEN", "질문검증직군", "학사", "검증전공B" } })).expect(200);
         uploadTable(admin, "applicant_education", "학력.xlsx", sheet(new String[] { "applicant_no", "seq", "edu_level", "school_name", "major_name" },
                 new String[][] { { "QG-0001", "1", "학사", "한빛대학교", "전자공학" } })).expect(200);
         uploadTable(admin, "applicant_essay", "에세이.xlsx", sheet(new String[] { "applicant_no", "essay_topic1", "essay1" },
@@ -194,7 +195,7 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(one.get("questions").get(0).get("check").asBoolean()).isTrue();
         assertThat(one.get("questions").get(0).get("interviewDate").asText()).isEqualTo(future);
         assertThat(one.get("questionState").asText()).isEqualTo("CHECK");
-        // 면접일이 오늘인 지원자: 질문이 하나도 없으면 잠기지 않고 확인 필요로 센다(면접 전에 바로 만들 수 있어야 한다)
+        // 면접일이 오늘인 지원자: 잠기지 않는다(2026-12-16. 면접일 다음 날부터 잠근다). 질문이 하나도 없으면 까닭에 오늘이 면접일임을 적는다
         JsonNode todays = find(list.get("items"), "applicantNo", "QG-0002");
         assertThat(todays.get("questions").get(0).get("locked").asBoolean()).isFalse();
         assertThat(todays.get("questions").get(0).get("check").asBoolean()).isTrue();
@@ -207,12 +208,12 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(summary.get("byStatus").get("NONE").asInt()).isEqualTo(6);
         assertThat(apiGet(admin, BASE + "/applicants?q=QG-&questionState=CHECK").expect(200).json.get("total").asInt()).isEqualTo(3);
 
-        // 오늘 면접인 지원자의 질문을 바로 만든다. 질문이 생긴 뒤에는 잠긴다(면접에 쓸 질문을 바꾸지 않는다)
+        // 오늘 면접인 지원자의 질문을 바로 만든다. 질문이 생긴 뒤에도 당일에는 잠기지 않는다(2026-12-16. 급하게 다시 만들 수 있다)
         api(HttpMethod.POST, admin, BASE + "/applicants/QG-0002/questions/regenerate", "{}").expect(200);
         await("오늘 면접인 지원자의 질문 만들기", () -> "OK".equals(apiGet(admin, BASE + "/applicants/QG-0002").json.path("questionState").asText()));
         JsonNode todayJob = find(apiGet(admin, BASE + "/applicants/QG-0002").json.get("interviews"), "interviewType", "JOB");
         assertThat(todayJob.get("status").asText()).isEqualTo("OK");
-        assertThat(todayJob.get("locked").asBoolean()).isTrue();
+        assertThat(todayJob.get("locked").asBoolean()).isFalse();
         // 질문 탭의 면접 종류 탭(2026-12-14): interviewKinds 는 면접 종류마다의 요약, interviewType 은 "확인 필요만"을 그 면접 종류로 거른다
         JsonNode kindList = apiGet(admin, BASE + "/applicants?q=QG-&interviewType=JOB").expect(200).json;
         assertThat(kindList.get("questionSummary").get("generated").asInt()).as("요약은 시즌 전체: 지원자 × 면접 종류").isGreaterThanOrEqualTo(2);
@@ -232,11 +233,43 @@ class NewGradApiTest extends ApiTestSupport {
                 + briefSummary.get("none").asInt()).isEqualTo(briefSummary.get("total").asInt());
         assertThat(briefSummary.get("ready").asInt()).as("질문을 만든 지원자는 사전 리포트가 있다").isGreaterThanOrEqualTo(1);
         assertThat(jobKind.get("scheduled").asInt()).isBetween(0, jobKind.get("total").asInt());
+        // 지원자 탭의 고르기(2026-12-16): 지원 직군 · 전공계열 · 사전 리포트 생성 상태. 고를 값은 거르기 전 시즌 전체의 것
+        JsonNode whole = apiGet(admin, BASE + "/applicants?size=1").expect(200).json;
+        assertThat(whole.get("jobCategories").size()).isGreaterThan(0);
+        assertThat(whole.get("majorFields").size()).isGreaterThan(0);
+        String oneJob = whole.get("jobCategories").get(0).asText();
+        JsonNode byJob = apiGet(admin, BASE + "/applicants?size=50&jobCategory=" + oneJob).expect(200).json;
+        assertThat(byJob.get("total").asInt()).isBetween(1, whole.get("total").asInt());
+        assertThat(byJob.get("jobCategories").size()).as("고를 값은 거르기 전").isEqualTo(whole.get("jobCategories").size());
+        for (JsonNode item : byJob.get("items")) {
+            assertThat(item.get("jobCategory").asText()).isEqualTo(oneJob);
+        }
+        String oneMajor = whole.get("majorFields").get(0).asText();
+        assertThat(apiGet(admin, BASE + "/applicants?q=QG-&majorField=검증전공B").expect(200).json.get("total").asInt()).isEqualTo(2);
+        for (JsonNode item : apiGet(admin, BASE + "/applicants?size=50&majorField=" + oneMajor).expect(200).json.get("items")) {
+            assertThat(item.get("majorField").asText()).isEqualTo(oneMajor);
+        }
+        int byBrief = 0;
+        for (String st : new String[] { "READY", "RUNNING", "FAILED", "NONE" }) {
+            JsonNode part = apiGet(admin, BASE + "/applicants?size=50&briefState=" + st).expect(200).json;
+            assertThat(part.get("total").asInt()).as(st).isEqualTo(whole.get("briefSummary").get(st.toLowerCase()).asInt());
+            for (JsonNode item : part.get("items")) {
+                assertThat(item.get("briefState").asText()).isEqualTo(st);
+            }
+            byBrief += part.get("total").asInt();
+        }
+        assertThat(byBrief).isEqualTo(whole.get("total").asInt());
+        // 화면의 고르기는 생성 · 미생성 두 가지: NOT_READY 는 READY 가 아닌 모두
+        assertThat(apiGet(admin, BASE + "/applicants?size=1&briefState=NOT_READY").expect(200).json.get("total").asInt())
+                .isEqualTo(whole.get("total").asInt() - whole.get("briefSummary").get("ready").asInt());
         assertThat(jobKind.get("check").asInt()).isGreaterThanOrEqualTo(2);
         assertThat(apiGet(admin, BASE + "/applicants?q=QG-&interviewType=JOB&questionState=CHECK").expect(200).json.get("total").asInt())
                 .as("QG-0001 · QG-0003(QG-0002 는 직무가 정상)").isEqualTo(2);
         assertThat(apiGet(admin, BASE + "/applicants?q=QG-&interviewType=NOPE&questionState=CHECK").expect(200).json.get("total").asInt()).isZero();
-        // 잠긴 지원자, 없는 면접 종류, 없는 지원자
+        // 잠긴 지원자(면접일이 지났다. 일정을 어제로 다시 올린다), 없는 면접 종류, 없는 지원자
+        String yesterday = Times.today().minusDays(1).toString();
+        uploadSchedule(admin, "APPLICANT", "일정.xlsx", scheduleApplicants(
+                new String[] { "QG-0001", "질문하나", "QA1", "1", future }, new String[] { "QG-0002", "오늘면접", "QB1", "1", yesterday })).expect(200);
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0002/questions/regenerate", "{\"interviewType\":\"JOB\"}")
                 .expect(409).json.get("code").asText()).isEqualTo("QUESTION_LOCKED");
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0002/questions/regenerate", "{}").expect(409).json.get("code").asText())
@@ -335,7 +368,7 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(beforeBrief.get("briefInfo").get("locked").asBoolean()).isFalse();
         assertThat(find(beforeBrief.get("interviews"), "interviewType", "JOB").get("briefChanged").asBoolean()).isFalse();
         assertThat(apiGet(admin, BASE + "/applicants/QG-0002").expect(200).json.get("briefInfo").get("lockedDate").asText())
-                .isEqualTo(Times.today().toString());
+                .isEqualTo(yesterday);
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/QG-0002/pre-interview-report/regenerate", null).expect(409).json.get("code")
                 .asText()).isEqualTo("BRIEF_LOCKED");
         api(HttpMethod.POST, admin, BASE + "/applicants/QG-0001/pre-interview-report/regenerate", null).expect(200);

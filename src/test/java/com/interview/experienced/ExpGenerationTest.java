@@ -238,9 +238,9 @@ class ExpGenerationTest extends ApiTestSupport {
         });
     }
 
-    /** 질문이 잠긴 면접 종류가 있으면(면접 당일) 글이 달라져도 사전 리포트와 질문을 그대로 둔다(2026-12-16. BRIEF_LOCKED 와 같은 규칙). */
+    /** 질문이 잠긴 면접 종류가 있으면(면접일이 지났다. 당일은 잠기지 않는다) 글이 달라져도 사전 리포트와 질문을 그대로 둔다(2026-12-16. BRIEF_LOCKED 와 같은 규칙). */
     @Test
-    void nothingIsRemadeFromTheInterviewDay() throws Exception {
+    void nothingIsRemadeAfterTheInterviewDay() throws Exception {
         final String admin = login("E1001");
         api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
         applicant = PERSONA_APPLICANT;
@@ -255,14 +255,14 @@ class ExpGenerationTest extends ApiTestSupport {
         }
         LocalDateTime before = today.getStartAt();
         try {
-            // 면접 종류 하나만 오늘이다. 다른 하나는 아직 남았다
-            today.setStartAt(Times.now().toLocalDate().atTime(before.toLocalTime()));
+            // 면접 종류 하나만 어제였다. 다른 하나는 아직 남았다
+            today.setStartAt(Times.now().toLocalDate().minusDays(1).atTime(before.toLocalTime()));
             scheduleRepository.save(today);
             ExpAttachment file = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(PERSONA_APPLICANT).get(0);
-            changeText(file, "면접 당일에 고친 글입니다.");
+            changeText(file, "면접일이 지난 뒤에 고친 글입니다.");
             api(HttpMethod.POST, admin, BASE + "/applicants/" + PERSONA_APPLICANT + "/attachments/re-extract",
                     "{\"seq\":" + file.getSequenceNumber() + "}").expect(200);
-            assertThat(attachmentRepository.findById(file.getId()).get().getText()).contains("면접 당일에 고친 글");
+            assertThat(attachmentRepository.findById(file.getId()).get().getText()).contains("면접일이 지난 뒤에 고친 글");
             assertThat(reports()).hasSize(reports);
             assertThat(defaultSets()).hasSize(sets);
         } finally {

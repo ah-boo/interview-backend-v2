@@ -322,7 +322,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + NO_SCHEDULE + "/questions/regenerate", "{\"interviewType\":\"JOB\"}")
                 .expect(409).json.get("code").asText()).isEqualTo("QUESTION_NO_SCHEDULE");
 
-        // 오늘 면접인 지원자: 질문이 없으면 잠기지 않아 가져올 때 만든다. 질문이 생긴 뒤에는 잠겨 다시 만들 수 없다
+        // 오늘 면접인 지원자: 가져올 때 만든다. 질문이 생긴 뒤에도 당일에는 잠기지 않는다(2026-12-16. 면접일 다음 날부터 잠근다. 면접을 시작하면 잠근다)
         await("오늘 면접인 지원자의 직무 질문", new Callable<Boolean>() {
             @Override
             public Boolean call() throws Exception {
@@ -331,11 +331,9 @@ class ExperiencedApiTest extends ApiTestSupport {
         });
         JsonNode today = set(apiGet(admin, BASE + "/applicants/" + TODAY).expect(200).json, "JOB");
         assertThat(today.get("status").asText()).isEqualTo("OK");
-        assertThat(today.get("locked").asBoolean()).isTrue();
+        assertThat(today.get("locked").asBoolean()).isFalse();
         assertThat(today.get("check").asBoolean()).isFalse();
         assertThat(today.get("interviewDate").asText()).isEqualTo(Times.today().toString());
-        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + TODAY + "/questions/regenerate", "{\"interviewType\":\"JOB\"}")
-                .expect(409).json.get("code").asText()).isEqualTo("QUESTION_LOCKED");
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + PAST + "/questions/regenerate", "{\"interviewType\":\"JOB\"}")
                 .expect(409).json.get("code").asText()).isEqualTo("QUESTION_LOCKED");
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + NEXT + "/questions/regenerate", "{\"interviewType\":\"NOPE\"}")
@@ -360,10 +358,8 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(redone.get("briefInfo").get("locked").asBoolean()).isFalse();
         assertThat(set(redone, "JOB").get("briefChanged").asBoolean()).isFalse();
         JsonNode todayInfo = apiGet(admin, BASE + "/applicants/" + TODAY).expect(200).json.get("briefInfo");
-        assertThat(todayInfo.get("locked").asBoolean()).isTrue();
-        assertThat(todayInfo.get("lockedDate").asText()).isEqualTo(Times.today().toString());
-        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + TODAY + "/pre-interview-report/regenerate", null)
-                .expect(409).json.get("code").asText()).isEqualTo("BRIEF_LOCKED");
+        assertThat(todayInfo.get("locked").asBoolean()).as("면접일 당일은 잠기지 않는다").isFalse();
+        assertThat(apiGet(admin, BASE + "/applicants/" + PAST).expect(200).json.get("briefInfo").get("locked").asBoolean()).isTrue();
         assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + PAST + "/pre-interview-report/regenerate", null)
                 .expect(409).json.get("code").asText()).isEqualTo("BRIEF_LOCKED");
         String questionBefore = set(redone, "JOB").get("questions").get(0).get("id").asText();

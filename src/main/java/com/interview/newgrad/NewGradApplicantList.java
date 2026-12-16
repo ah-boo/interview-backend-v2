@@ -40,6 +40,7 @@ public class NewGradApplicantList {
     private final NewGradStore store;
     private final NewGradQuestions questions;
     private final NewGradQuestionQueryMapper questionQueryMapper;
+    private final NewGradBriefFill briefFill;
 
     /**
      * 지원자 목록. q(이름 · 접수번호), applicantType(유형 코드), applyDivision(지원부문. 같은 값만), questionState=CHECK(확인이 필요한 지원자만)로 거른다.
@@ -49,6 +50,16 @@ public class NewGradApplicantList {
     @Transactional(readOnly = true)
     public ObjectNode list(NewGradRecruitment season, String q, String applicantType, String applyDivision, String questionState, String interviewType,
             Integer page, Integer size) {
+        return list(season, q, applicantType, applyDivision, null, null, null, questionState, interviewType, page, size);
+    }
+
+    /**
+     * 지원자 탭의 고르기(2026-12-16)를 더한 목록: jobCategory(지원 직군. 같은 값만), majorField(전공계열. 같은 값만),
+     * briefState(사전 리포트 생성 상태. READY · RUNNING · FAILED · NONE, NOT_READY 는 READY 가 아닌 모두). 고를 값 jobCategories · majorFields 는 거르기 전 시즌 전체의 것이다.
+     */
+    @Transactional(readOnly = true)
+    public ObjectNode list(NewGradRecruitment season, String q, String applicantType, String applyDivision, String jobCategory, String majorField,
+            String briefState, String questionState, String interviewType, Integer page, Integer size) {
         // 1. 시즌 전체의 상태(지원자는 좁은 칸만, 질문 묶음만)
         NewGradStore.Snapshot states = store.scheduleSnapshot(season);
         NewGradQuestions.Ctx ctx = questions.stateContext(states);
@@ -56,7 +67,15 @@ public class NewGradApplicantList {
         String type = applicantType == null ? "" : applicantType.trim();
         String division = applyDivision == null ? "" : applyDivision.trim();
         String kind = interviewType == null ? "" : interviewType.trim();
+        String job = jobCategory == null ? "" : jobCategory.trim();
+        String major = majorField == null ? "" : majorField.trim();
+        String brief = briefState == null ? "" : briefState.trim();
         TreeSet<String> divisions = new TreeSet<String>();
+        TreeSet<String> jobs = new TreeSet<String>();
+        TreeSet<String> majors = new TreeSet<String>();
+        // 사전 리포트 생성 상태(요약과 거르기에 쓴다): 상태 칸만 읽는다
+        NewGradBriefSummary briefs = new NewGradBriefSummary(season == null || season.getId() == null ? new ArrayList<NewGradReportStateRow>()
+                : questionQueryMapper.findReportStatesOfSeason(season.getId()));
 
         int ok = 0;
         int check = 0;
@@ -103,6 +122,23 @@ public class NewGradApplicantList {
             }
             if (!s(r, "apply_division").isEmpty()) {
                 divisions.add(s(r, "apply_division"));
+            }
+            if (!s(r, "job_category").isEmpty()) {
+                jobs.add(s(r, "job_category"));
+            }
+            if (!s(r, "major_field").isEmpty()) {
+                majors.add(s(r, "major_field"));
+            }
+            if (!job.isEmpty() && !job.equals(s(r, "job_category"))) {
+                continue;
+            }
+            if (!major.isEmpty() && !major.equals(s(r, "major_field"))) {
+                continue;
+            }
+            // NOT_READY: 생성(READY)이 아닌 모두(미생성 · 만드는 중 · 실패). 화면의 고르기는 생성 · 미생성 두 가지다
+            if (!brief.isEmpty() && ("NOT_READY".equals(brief) ? "READY".equals(briefs.stateOf(s(r, "applicant_no")))
+                    : !brief.equals(briefs.stateOf(s(r, "applicant_no"))))) {
+                continue;
             }
             if (!type.isEmpty() && !type.equals(s(r, "applicant_type"))) {
                 continue;
@@ -162,11 +198,21 @@ public class NewGradApplicantList {
         summary.putNull("nextBatchAt");
         out.set("questionSummary", summary);
         // 지원자 탭의 요약(2026-12-16): 사전 리포트 생성 상태. 거르기 전 시즌 전체
-        new NewGradBriefSummary(season == null || season.getId() == null ? new ArrayList<NewGradReportStateRow>()
-                : questionQueryMapper.findReportStatesOfSeason(season.getId())).write(out.putObject("briefSummary"), allNos);
+        ObjectNode briefSummary = out.putObject("briefSummary");
+        briefs.write(briefSummary, allNos);
+        // 미생성 · 실패를 차례로 만들고 있는가(2026-12-16. "모두 만들기"를 누른 뒤)
+        briefSummary.put("filling", season != null && briefFill.filling(season.getId()));
         ArrayNode ds = out.putArray("applyDivisions");
         for (String d : divisions) {
             ds.add(d);
+        }
+        ArrayNode js = out.putArray("jobCategories");
+        for (String d : jobs) {
+            js.add(d);
+        }
+        ArrayNode ms = out.putArray("majorFields");
+        for (String d : majors) {
+            ms.add(d);
         }
         ArrayNode ks = out.putArray("interviewKinds");
         for (Map.Entry<String, KindSummary> e : kindSummaries.entrySet()) {

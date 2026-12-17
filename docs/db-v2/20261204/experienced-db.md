@@ -661,7 +661,7 @@ erDiagram
 | `NEXT_ATMPT_DT` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |
 | `FAIL_RSN` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭 | - |
 | `AI_MODEL_NM` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 | - |
-| `PROMPT_VER` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, `kind-report-v1`) | - |
+| `PROMPT_VER` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 지금 `kind-report-v4`) | - |
 | `CRT_CAUSE` | VARCHAR2(30 CHAR) | N |  | 만든 까닭 `FIRST` · `ATTACHMENT_CHANGED` · `MANUAL`(질문 묶음과 같은 값. 처음 만들면 늘 `FIRST`) | - |
 | `CUR_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 지금 쓰는 줄인가. 다 만든 줄만 `Y`. (지원자ID, 에이전트)마다 하나 | - |
 | `GEN_DT` | TIMESTAMP | Y |  | 다 만든 때 | - |

@@ -29,21 +29,6 @@ final class AgentConfigDefaults {
     private AgentConfigDefaults() {
     }
 
-    /**
-     * 처음 면접 종류 둘의 이름. 구분마다 다르다: 신입은 인성 면접 · 직무 면접, 경력은 HR면접 · 기술면접(2026-12-17 고객 요청. 코드는 그대로다).
-     * 모르는 코드면 코드 그대로. 관리자가 고친 이름은 에이전트에 있으므로, 에이전트가 있으면 그 이름을 쓴다.
-     */
-    static String kindName(Track track, String kindCode) {
-        boolean experienced = track == Track.EXPERIENCED;
-        if (KIND_JOB.equals(kindCode)) {
-            return experienced ? "기술면접" : "직무 면접";
-        }
-        if (KIND_PERSONALITY.equals(kindCode)) {
-            return experienced ? "HR면접" : "인성 면접";
-        }
-        return kindCode;
-    }
-
     static String followUpBan(Track track) {
         return track == Track.EXPERIENCED ? FOLLOW_UP_BAN_EXPERIENCED : "";
     }
@@ -84,8 +69,8 @@ final class AgentConfigDefaults {
         for (String typeCode : types.codes()) {
             Track track = types.trackOf(typeCode);
             if (track != null) {
-                list.add(agent(track, typeCode, KIND_PERSONALITY, kindName(track, KIND_PERSONALITY)));
-                list.add(agent(track, typeCode, KIND_JOB, kindName(track, KIND_JOB)));
+                list.add(agent(track, typeCode, KIND_PERSONALITY, InterviewType.firstName(track, KIND_PERSONALITY)));
+                list.add(agent(track, typeCode, KIND_JOB, InterviewType.firstName(track, KIND_JOB)));
             }
         }
         return list;

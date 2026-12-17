@@ -137,14 +137,9 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 
 실제 운영을 시작해 운영 데이터를 지켜야 하게 되면, 그때 ALTER 문을 쓰는 방식을 다시 정한다: 엔티티를 고치고 `./gradlew generateOracleSchema` → `git diff db/oracle/schema.sql` 로 차이를 보고 ALTER 문으로 옮긴다. 필수 칸은 NULL 허용으로 더하고 → 값을 채우고 → NOT NULL 로 바꾼다. 칸 이름 바꾸기 · 지우기는 두 번에 나눈다. 배포는 ALTER → 앱.
 
-**경력 면접 이름만 바꾸기(2026-12-17)**: 경력의 처음 이름이 HR면접(`PERSONALITY`) · 기술면접(`JOB`)으로 바뀌었다. 이름은 에이전트 표에 저장돼 있어, 이미 값이 든 DB 는 앱을 새로 띄워도 옛 이름 그대로다. 통째로 다시 만들면 새 이름으로 들어가므로 아래 SQL 은 필요 없다. 데이터를 남긴 채 이름만 바꿀 때 돌린다(개발 DB 는 표 이름 앞에 `DEV_` 를 붙인다). 처음 값 그대로인 줄만 바꾸고, 관리자가 고친 이름 · 기준과 신입은 건드리지 않는다. 같은 유형에 새 이름이 이미 있으면 그 줄은 건너뛴다. 이미 만든 리포트의 글은 바뀌지 않는다.
+**경력 면접 이름만 바꾸기(2026-12-17)**: 경력의 처음 이름이 HR면접(`PERSONALITY`) · 기술면접(`JOB`)으로 바뀌었다. 이름은 에이전트 표에 저장돼 있어, 이미 값이 든 DB 는 앱을 새로 띄워도 옛 이름 그대로다. 통째로 다시 만들면 새 이름으로 들어가므로 아래 SQL 은 필요 없다. 데이터를 남긴 채 이름만 바꿀 때 돌린다(개발 DB 는 표 이름 앞에 `DEV_` 를 붙인다). 처음 값 그대로인 줄만 바꾸고, 관리자가 고친 이름 · 기준과 신입은 건드리지 않는다. 같은 유형에 새 이름이 이미 있으면 그 에이전트는 건너뛴다. "종합의견" 기준은 이름이 새 이름인 에이전트의 것만 바꾼다(그래서 차례를 지킨다: 이름 → 기준). 이미 만든 리포트의 글은 바뀌지 않는다.
 
 ```sql
-UPDATE ITV_RPT_ITM i
-   SET DSCR = CASE DSCR WHEN '직무 면접 전체를 종합한 의견' THEN '기술면접 전체를 종합한 의견' ELSE 'HR면접 전체를 종합한 의견' END
- WHERE DSCR IN ('직무 면접 전체를 종합한 의견', '인성 면접 전체를 종합한 의견')
-   AND AGENT_ID IN (SELECT AGENT_ID FROM ITV_AGENT_MST WHERE TRACK = 'EXPERIENCED');
-
 UPDATE ITV_AGENT_MST a
    SET INTV_TYPE_NM = CASE INTV_TYPE_CD WHEN 'JOB' THEN '기술면접' ELSE 'HR면접' END
  WHERE TRACK = 'EXPERIENCED'
@@ -152,6 +147,15 @@ UPDATE ITV_AGENT_MST a
    AND NOT EXISTS (SELECT 1 FROM ITV_AGENT_MST b
                     WHERE b.TRACK = a.TRACK AND b.APLCNT_TYPE = a.APLCNT_TYPE AND b.DEL_YN = 'N'
                       AND b.INTV_TYPE_NM = CASE a.INTV_TYPE_CD WHEN 'JOB' THEN '기술면접' ELSE 'HR면접' END);
+
+UPDATE ITV_RPT_ITM
+   SET DSCR = CASE DSCR WHEN '직무 면접 전체를 종합한 의견' THEN '기술면접 전체를 종합한 의견' ELSE 'HR면접 전체를 종합한 의견' END
+ WHERE (DSCR = '직무 면접 전체를 종합한 의견' AND AGENT_ID IN (SELECT AGENT_ID FROM ITV_AGENT_MST WHERE TRACK = 'EXPERIENCED' AND INTV_TYPE_NM = '기술면접'))
+    OR (DSCR = '인성 면접 전체를 종합한 의견' AND AGENT_ID IN (SELECT AGENT_ID FROM ITV_AGENT_MST WHERE TRACK = 'EXPERIENCED' AND INTV_TYPE_NM = 'HR면접'));
+
+-- 옛 이름으로 남은 경력 에이전트. 나오면 같은 유형에 새 이름이 이미 있어 건너뛴 것이다. 화면(에이전트 관리)에서 고친다
+SELECT APLCNT_TYPE, INTV_TYPE_CD, INTV_TYPE_NM FROM ITV_AGENT_MST
+ WHERE TRACK = 'EXPERIENCED' AND DEL_YN = 'N' AND INTV_TYPE_NM IN ('직무 면접', '인성 면접');
 
 COMMIT;
 ```

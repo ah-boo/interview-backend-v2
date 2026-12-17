@@ -31,7 +31,7 @@ import io.jsonwebtoken.security.Keys;
 
 /**
  * 경력 면접 방(API 명세 17장. 2026-12-06): 방 열기 · 시작 · 끝 · 입장권 · 받아 적은 말 · 꼬리 질문 추천과 채택 · 내 질문 목록과 물었음 · 내 메모.
- * 방 · 받아 적은 말 · 추천 · 채택 · 물었음 · 메모는 새 표(`experienced_interview_session` 등)에 바로 쓴다. 옛 공통 면접 방(IV_ROOM)은 쓰지 않는다.
+ * 방 · 받아 적은 말 · 추천 · 채택 · 물었음 · 메모는 새 표(`ITV_EXP_INTV_SESS` 등)에 바로 쓴다. 옛 공통 면접 방(IV_ROOM)은 쓰지 않는다.
  */
 @Service
 public class ExpRoomService {

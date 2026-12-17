@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -125,15 +124,10 @@ public class PersonaService {
     }
 
     /**
-     * 바로 DB 에 쓴다. 같은 이름을 동시에 저장해 이름 유니크 인덱스(설계의 `persona_persona_name_unique`. 이 표의 하나뿐인 유니크)에 걸리면
-     * 미리 검사했을 때와 같은 409 PERSONA_NAME_TAKEN 으로 답한다. 로컬 H2 에는 그 인덱스가 없어 미리 하는 검사만 있다.
+     * 바로 DB 에 쓴다. 이름이 겹치는지는 저장 전에 서버가 검사한다(DB 에는 유니크를 두지 않는다. 2026-12-17).
      */
     private Persona flushName(Persona p) {
-        try {
-            return repository.saveAndFlush(p);
-        } catch (DataIntegrityViolationException e) {
-            throw ApiException.conflict("PERSONA_NAME_TAKEN", "같은 이름의 페르소나가 이미 있습니다.");
-        }
+        return repository.saveAndFlush(p);
     }
 
     @Transactional

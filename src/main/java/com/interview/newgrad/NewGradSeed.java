@@ -54,7 +54,7 @@ public class NewGradSeed implements ApplicationRunner {
             { "설비/제조직", "품질·신뢰성", "산업공학", "산업공학" } };
     private static final String[] DIVISIONS = { "가상사업부", "견본사업부", "예시연구소" };
     private static final String[] SCHOOLS = { "한빛대학교", "새솔대학교", "가람대학교", "누리대학교" };
-    // 유형(공채 · 인턴 · 장학생)은 2026-12-14 부터 채용 시즌이 하나로 정한다(new_grad_recruitment.applicant_type). 견본은 공채 시즌 하나라 지원자마다 유형을 두지 않는다(2026-12-16)
+    // 유형(공채 · 인턴 · 장학생)은 2026-12-14 부터 채용 시즌이 하나로 정한다(ITV_NEW_RECRT_MST.APLCNT_TYPE). 견본은 공채 시즌 하나라 지원자마다 유형을 두지 않는다(2026-12-16)
     /** 견본 면접위원: [사번, 이름, 부서, 녹스 아이디]. 사람 정보 견본(people/sample-people.tsv)과 같은 값이다. 앞의 다섯은 사용자 시드의 면접위원과 같은 사번이다. */
     private static final String[][] MEMBERS = { { "E1002", "박준호", "SW개발1팀", "junho.park" }, { "E1003", "이하린", "HW설계팀", "harin.lee" },
             { "E1004", "최민재", "AI연구소", "minjae.choi" }, { "E1005", "정유진", "경영지원팀", "yujin.jung" }, { "E1006", "한지후", "플랫폼개발팀", "jihoo.han" },

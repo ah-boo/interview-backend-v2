@@ -48,42 +48,42 @@ class DataMultiplierTest extends ApiTestSupport {
                 return items.size() > 0;
             }
         });
-        long applicants = count("EXPERIENCED_APPLICANT");
-        long schedules = count("EXPERIENCED_INTERVIEW_SCHEDULE");
-        long questions = count("EXPERIENCED_QUESTION");
+        long applicants = count("ITV_EXP_APLCNT_MST");
+        long schedules = count("ITV_EXP_INTV_SCHD");
+        long questions = count("ITV_EXP_QST_DTL");
         JsonNode before = apiGet(admin, ADMIN_BASE + "/applicants?size=200").expect(200).json;
         assertThat(applicants).isGreaterThan(0);
         assertThat(questions).isGreaterThan(0);
 
         // 사본 3개씩: 줄 수가 네 배가 된다
         multiplier.multiplyExperienced(3);
-        assertThat(count("EXPERIENCED_APPLICANT")).isEqualTo(applicants * 4);
-        assertThat(count("EXPERIENCED_INTERVIEW_SCHEDULE")).isEqualTo(schedules * 4);
-        assertThat(count("EXPERIENCED_QUESTION")).isEqualTo(questions * 4);
+        assertThat(count("ITV_EXP_APLCNT_MST")).isEqualTo(applicants * 4);
+        assertThat(count("ITV_EXP_INTV_SCHD")).isEqualTo(schedules * 4);
+        assertThat(count("ITV_EXP_QST_DTL")).isEqualTo(questions * 4);
         // 사본끼리 이어져 있다: 부모가 없는 줄이 없다(복제하는 동안 꺼 둔 외래 키를 여기서 직접 본다)
-        assertThat(orphans("EXPERIENCED_INTERVIEW_SCHEDULE_INTERVIEWER", "INTERVIEW_ID", "EXPERIENCED_INTERVIEW_SCHEDULE", "INTERVIEW_ID")).isZero();
-        assertThat(orphans("EXPERIENCED_INTERVIEW_SCHEDULE", "APPLICANT_NUMBER", "EXPERIENCED_APPLICANT", "APPLICANT_NUMBER")).isZero();
-        assertThat(orphans("EXPERIENCED_QUESTION", "QUESTION_SET_ID", "EXPERIENCED_QUESTION_SET", "QUESTION_SET_ID")).isZero();
-        assertThat(orphans("EXPERIENCED_QUESTION_SET", "APPLICANT_NUMBER", "EXPERIENCED_APPLICANT", "APPLICANT_NUMBER")).isZero();
+        assertThat(orphans("ITV_EXP_INTV_SCHD_INTVR", "INTV_ID", "ITV_EXP_INTV_SCHD", "INTV_ID")).isZero();
+        assertThat(orphans("ITV_EXP_INTV_SCHD", "APLCNT_NO", "ITV_EXP_APLCNT_MST", "APLCNT_NO")).isZero();
+        assertThat(orphans("ITV_EXP_QST_DTL", "QST_SET_ID", "ITV_EXP_QST_MST", "QST_SET_ID")).isZero();
+        assertThat(orphans("ITV_EXP_QST_MST", "APLCNT_NO", "ITV_EXP_APLCNT_MST", "APLCNT_NO")).isZero();
         // 복제하지 않는 표(에이전트)를 가리키는 칸은 그대로다
-        assertThat(orphans("EXPERIENCED_QUESTION_SET", "AGENT_ID", "AGENT", "AGENT_ID")).isZero();
+        assertThat(orphans("ITV_EXP_QST_MST", "AGENT_ID", "ITV_AGENT_MST", "AGENT_ID")).isZero();
         // 화면도 불린 줄을 읽는다
         assertThat(apiGet(admin, ADMIN_BASE + "/applicants?size=1").expect(200).json.get("total").asLong()).isEqualTo(applicants * 4);
 
         // 면접일을 흩고 일부를 지우면 지난 면접 · 지운 줄이 섞인다
         multiplier.spreadExperiencedDates();
         multiplier.markSomeExperiencedDeleted(3);
-        assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT CAST(START_AT AS DATE)) FROM EXPERIENCED_INTERVIEW_SCHEDULE", Long.class))
-                .isGreaterThan(jdbc.queryForObject("SELECT COUNT(DISTINCT CAST(START_AT AS DATE)) FROM EXPERIENCED_INTERVIEW_SCHEDULE"
-                        + " WHERE APPLICANT_NUMBER NOT LIKE '%~%'", Long.class));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM EXPERIENCED_APPLICANT WHERE IS_DELETED = 'Y' AND APPLICANT_NUMBER LIKE '%~3'", Long.class))
+        assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT CAST(STRT_DT AS DATE)) FROM ITV_EXP_INTV_SCHD", Long.class))
+                .isGreaterThan(jdbc.queryForObject("SELECT COUNT(DISTINCT CAST(STRT_DT AS DATE)) FROM ITV_EXP_INTV_SCHD"
+                        + " WHERE APLCNT_NO NOT LIKE '%~%'", Long.class));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ITV_EXP_APLCNT_MST WHERE DEL_YN = 'Y' AND APLCNT_NO LIKE '%~3'", Long.class))
                 .isEqualTo(applicants);
 
         // 사본을 지우면 처음과 같다(화면의 응답까지)
         multiplier.removeCopies();
-        assertThat(count("EXPERIENCED_APPLICANT")).isEqualTo(applicants);
-        assertThat(count("EXPERIENCED_INTERVIEW_SCHEDULE")).isEqualTo(schedules);
-        assertThat(count("EXPERIENCED_QUESTION")).isEqualTo(questions);
+        assertThat(count("ITV_EXP_APLCNT_MST")).isEqualTo(applicants);
+        assertThat(count("ITV_EXP_INTV_SCHD")).isEqualTo(schedules);
+        assertThat(count("ITV_EXP_QST_DTL")).isEqualTo(questions);
         ListParity.assertSame("사본을 지운 뒤의 경력 지원자 목록", before, apiGet(admin, ADMIN_BASE + "/applicants?size=200").expect(200).json);
     }
 

@@ -12,34 +12,34 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * 경력 연구경력. 새 DB 구상의 표 `experienced_applicant_research_career`(`docs/db-v2/20261204/experienced-db.md` 3.4절. 2026-12-05).
+ * 경력 연구경력. 새 DB 구상의 표 `ITV_EXP_APLCNT_RSCH_CARR`(`docs/db-v2/20261204/experienced-db.md` 3.4절. 2026-12-05).
  * 키는 (지원자ID, 순번)이다. 유형 판정에는 쓰지 않는다(근무경력이 아니다).
  */
 @Entity
-@Table(name = "experienced_applicant_research_career")
+@Table(name = "ITV_EXP_APLCNT_RSCH_CARR")
 @Getter
 @Setter
 @NoArgsConstructor
 public class ExpApplicantResearchCareer extends ExpApplicantSeqRow {
 
     /** 연구기관 */
-    @Column(name = "research_organization", length = 100)
+    @Column(name = "RSCH_ORG", length = 100)
     private String researchOrganization;
 
     /** 시작일 */
-    @Column(name = "start_at")
+    @Column(name = "STRT_DT")
     private LocalDateTime startAt;
 
     /** 종료일 */
-    @Column(name = "end_at")
+    @Column(name = "END_DT")
     private LocalDateTime endAt;
 
     /** 연구제목 */
-    @Column(name = "research_title", length = 300)
+    @Column(name = "RSCH_TITLE", length = 300)
     private String researchTitle;
 
     /** 연구내용 */
     @Lob
-    @Column(name = "research_detail")
+    @Column(name = "RSCH_DTL")
     private String researchDetail;
 }

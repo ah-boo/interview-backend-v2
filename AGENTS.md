@@ -15,16 +15,20 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 - **Java 8 문법만.** `var`, `record`, text block(`"""`), switch 식, `List.of`/`Map.of`, `String.isBlank()`, `Optional.isEmpty()`, `stream().toList()` 금지. `javax.*` 를 쓴다(`jakarta.*` 아님).
 - **SQL 은 MyBatis XML 매퍼의 조회에만 쓴다.** `@Query(nativeQuery = true)`, `JdbcTemplate`, `createNativeQuery`, MyBatis 애너테이션 SQL(`@Select` 등), MyBatis 로 하는 쓰기(`insert` · `update` · `delete`)는 쓰지 않는다. 쓰기와 한 표 조회는 JPA(파생 쿼리 · JPQL · `Specification`)로 한다. 규칙은 2.1절.
 - **Oracle 에서 깨지는 것 금지** (이름 규칙과 VARCHAR 길이는 `OracleSchemaTest` 가 검사한다):
-  - 테이블 이름에 `IV_` 접두사를 붙이지 않는다(새 DB 설계의 이름).
-  - **환경 접두사(개발 · 로컬 `DEV_`)는 설정으로만 붙는다**(2026-12-07. 개발과 운영이 같은 DB 계정을 쓴다). 엔티티의 `@Table` · 시퀀스 이름, 원본 스크립트(`db/oracle`), 설계 문서에는 접두사를 적지 않는다. 값은 `app.db.table-prefix`(`DB_TABLE_PREFIX`. dev · local 의 기본 `DEV_`, prod · 테스트는 빈 값) 하나이고 `common/TablePrefixConfig` 가 JPA 와 MyBatis 에 넣는다. **매퍼 XML 의 표 이름 앞에는 늘 `${tablePrefix}` 를 쓴다**(`FROM ${tablePrefix}new_grad_applicant a`. `TablePrefixTest` 가 검사한다. 채용 시스템 뷰 매퍼는 예외다: 2.1절). 개발 DB 에 돌릴 스크립트는 `./gradlew generatePrefixedSchema` 로 만든다(`build/db/oracle-prefixed`).
-  - 테이블·컬럼·인덱스·유니크·시퀀스 이름은 128자 이내(Oracle 12.2 부터).
-  - 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE ... (`INTERVIEW_TYPE`, `ROW_NO`, `SOURCE_KIND` 처럼 바꾼다)
-  - PK 는 새 DB 설계의 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스)다. 기준 표는 설계의 키를 그대로 쓴다(예: `permission.permission_code`). `IDENTITY` 금지.
+  - **표 · 칸 · 제약 · 인덱스 이름은 명명 규칙(`docs/db-naming-rule.md`. 2026-12-17 확정)을 따른다.** 표는 `ITV_` + 영역(`NEW` 신입 · `EXP` 경력 · 없음) + 주제 + 끝말(`MST` · `INFO` · `DTL` · `ITM` · `SET`)이고 26자까지, 칸은 대문자 약어 + 종류 끝말(`_ID` · `_NO` · `_NM` · `_CD` · `_TYPE` · `_STAT` · `_DT` · `_YN` · `_CNT` · `_SEQ` · `_TXT`)이고 30자까지다. 공통 칸은 `REG_ID` · `REG_DT` · `UPD_ID` · `UPD_DT` · `DEL_YN`(표의 맨 끝), 제약 · 인덱스는 `PK_표` · `FK_표_번호` · `CK_표_번호` · `IX_표_번호`, 시퀀스는 `ITV_NEW_SEQ` · `ITV_EXP_SEQ` · `ITV_QST_SEQ` · `ITV_CMN_SEQ` 다.
+  - **이름을 지어내지 않는다. 사전을 먼저 본다.** 약어는 `db/naming/abbreviations.tsv`(규칙 문서 3장)에서 고르고, 새 표 · 칸 이름은 규칙 문서의 부록 A · B 에 올린 뒤 `python db/naming/build_names.py` 로 `db/naming/names.tsv` 를 다시 만든다. 사전에 없는 낱말이 필요하면 사람에게 묻는다(`OracleSchemaTest` 가 사전 · 문서에 없는 이름을 막는다).
+  - **유니크(UK)를 쓰지 않는다**(2026-12-17 결정): `unique = true`, `@UniqueConstraint`, 설계 SQL 의 `UNIQUE` 제약 · 유니크 인덱스 모두. 겹치면 안 되는 값은 서버가 저장 전에 조회로 확인하고(한 서버 안에서는 잠금으로 차례를 세운다), 찾는 속도가 필요하면 일반 인덱스를 둔다. DB 가 겹침을 막지 않으므로 서버를 여러 대 띄우면 겹칠 수 있다(`docs/setup.md`).
+  - **칸의 기본값(DEFAULT)은 설계 SQL 에 적는다.** `design-constraints.sql` 이 `ALTER TABLE … MODIFY (칸 DEFAULT 값)` 으로 DB 에 건다(2026-12-17). 엔티티의 처음 값과 같게 둔다.
+  - **환경 접두사(개발 · 로컬 `DEV_`)는 설정으로만 붙는다**(2026-12-07. 개발과 운영이 같은 DB 계정을 쓴다). 엔티티의 `@Table` · 시퀀스 이름, 원본 스크립트(`db/oracle`), 설계 문서에는 접두사를 적지 않는다. 값은 `app.db.table-prefix`(`DB_TABLE_PREFIX`. dev · local 의 기본 `DEV_`, prod · 테스트는 빈 값) 하나이고 `common/TablePrefixConfig` 가 JPA 와 MyBatis 에 넣는다. **매퍼 XML 의 표 이름 앞에는 늘 `${tablePrefix}` 를 쓴다**(`FROM ${tablePrefix}ITV_NEW_APLCNT_MST a`. `TablePrefixTest` 가 검사한다. 채용 시스템 뷰 매퍼는 예외다: 2.1절). 개발 DB 에 돌릴 스크립트는 `./gradlew generatePrefixedSchema` 로 만든다(`build/db/oracle-prefixed`).
+  - **표 · 칸 설명(`COMMENT ON TABLE` · `COMMENT ON COLUMN`)은 `논리명. 설명` 꼴로 쓴다**(2026-12-17): 첫 마침표 앞이 논리명이다. 표 설명에는 한 줄이 무엇인지 · 생기는 때 · 비슷한 표와의 차이를 적는다. 논리명은 짧은 명사로 쓰고(`에이전트 ID`, `실패 까닭`. 문장 · 값 목록 · 괄호를 넣지 않는다. 20자까지), 값 목록 · 누가 언제 넣는지 · 쓰이는 곳은 설명에 적는다. 같은 칸은 표가 달라도 같은 논리명을 쓴다(파일 · 뷰의 열 이름을 그대로 옮긴 칸은 그 이름). 코드가 바뀌어 값 목록 · 넣는 때 · 지시문 판이 달라지면 설명도 함께 고친다. 논리명이 비었거나 길면 `gen_db_spec.py` 가 멈춘다.
+  - **이미 있는 표 · 칸을 쓸 때는 이름을 추측하지 않는다**(2026-12-17): 약어 이름은 뜻이 보이지 않는다(`STRT_DT` 시작 시각, `STRT_ID` 시작을 누른 사람). 쓰기 전에 `python db/naming/find.py 낱말`(한글 뜻 · 옛 이름 · 새 이름 · 표 이름)로 찾고 칸 설명의 값 목록 · 넣는 때 · 쓰임을 읽는다. 없으면 지어내지 않는다. 절차는 skill `find-db-column`.
+  - 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE ... (`INTV_TYPE_CD`, `SORT_SEQ`, `ORGN_TYPE` 처럼 끝말을 붙인다)
+  - PK 는 새 DB 설계의 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스)다. 기준 표는 설계의 키를 그대로 쓴다(예: `ITV_PERM_MST.PERM_CD`). `IDENTITY` 금지.
   - `VARCHAR` 길이는 1000 이하(한글 3바이트 × 1000 < Oracle 한도 4000바이트). 더 길면 `@Lob`.
   - 빈 문자열은 Oracle 에서 NULL 이다. 자유 입력 문자열 컬럼에 `nullable = false` 를 걸지 않는다. `'' = ''` 같은 비교에 기대지 않는다.
   - `IN (...)` 에 1000개 넘게 넣지 않는다 → `Chunks.of(ids)` 로 나눈다.
   - **모든 표가 새 DB 설계(`docs/db-v2/`)를 따른다**(2026-12-06 에 마지막 `IV_` 표를 걷어냈다). 예 · 아니오는 `YnConverter`. 새 표도 같은 규칙으로 만든다(`OracleSchemaTest` 가 모든 표를 이 규칙으로 검사한다).
-  - **새 구상(`docs/db-v2/20261204/`)이 있는 표는 그 구상을 따른다**(2026-12-05. 예전 설계 `docs/db-v2/db-design.md` 등은 2026-12-15 에 지웠다). 지금은 `persona`, 에이전트 관리의 여섯 표(`docs/db-v2/20261204/agent-db.md`), 신입의 채용 시즌과 지원자 표 아홉(`docs/db-v2/20261204/new-grad-db.md`), 신입 면접 일정의 표 셋(`docs/db-v2/20261204/new-grad-schedule-db.md`), 신입 질문 만들기의 표 다섯(`docs/db-v2/20261204/new-grad-generation-db.md`), 경력의 지원자 표 일곱과 불러오기 표 둘· 첨부파일 표 · 면접 일정 표 둘 · 질문 만들기의 표 다섯 · 면접 중 · 뒤의 표 일곱(`docs/db-v2/20261204/experienced-db.sql` 의 24개 모두. 면접 방 · 받아 적기 · 리포트 작업 · 메일 발송도 `experienced` 패키지가 이 표로 스스로 돌린다. 아래 `experienced` 줄)이다. 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스 넷), 지우기는 줄을 지우지 않고 `is_deleted` 를 `Y` 로, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`).
+  - **새 구상(`docs/db-v2/20261204/`)이 있는 표는 그 구상을 따른다**(2026-12-05. 예전 설계 `docs/db-v2/db-design.md` 등은 2026-12-15 에 지웠다). 지금은 `persona`, 에이전트 관리의 여섯 표(`docs/db-v2/20261204/agent-db.md`), 신입의 채용 시즌과 지원자 표 아홉(`docs/db-v2/20261204/new-grad-db.md`), 신입 면접 일정의 표 셋(`docs/db-v2/20261204/new-grad-schedule-db.md`), 신입 질문 만들기의 표 다섯(`docs/db-v2/20261204/new-grad-generation-db.md`), 경력의 지원자 표 일곱과 불러오기 표 둘· 첨부파일 표 · 면접 일정 표 둘 · 질문 만들기의 표 다섯 · 면접 중 · 뒤의 표 일곱(`docs/db-v2/20261204/experienced-db.sql` 의 24개 모두. 면접 방 · 받아 적기 · 리포트 작업 · 메일 발송도 `experienced` 패키지가 이 표로 스스로 돌린다. 아래 `experienced` 줄)이다. 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스 넷), 지우기는 줄을 지우지 않고 `DEL_YN` 를 `Y` 로, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`).
 - **엔티티 사이에 `@ManyToOne` 등 연관을 걸지 않는다.** 다른 엔티티는 `Long xxxId`(글자 ID 인 표는 `String xxxId`)로만 가리킨다(기능 패키지 간 결합과 지연 로딩 문제를 피한다).
 - JSON 모양 데이터(profile, summary, content, scores)는 `@Lob @Convert(converter = JsonNodeConverter.class)` 로 CLOB 에 저장한다.
 - **블라인드 항목(성별, 생년월일, 가족, 주소 등)을 저장·응답·Agent 요청에 넣지 않는다.** Agent 로 가는 DTO(`agent/dto/AgentDtos`, `FollowUpRedoDtos`)와 방 context 에 면접자 이름·수험번호를 넣지 않는다. 바꿨으면 `BlindFieldTest` 를 돌린다.
@@ -50,7 +54,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 
 - 매퍼 인터페이스는 주인 기능 패키지에 `…QueryMapper` 로 둔다(`@Mapper`). 예: `newgrad` 의 `NewGradScheduleQueryMapper`.
 - SQL 은 XML 에만 쓴다: `src/main/resources/mapper/<기능>/<매퍼 이름>.xml`. `namespace` 는 매퍼 인터페이스의 전체 이름.
-- 결과는 그 패키지의 조회 전용 DTO(`…Row`)로 받는다. **엔티티로 받지 않는다**(JPA 영속성 컨텍스트와 어긋난다). `resultType` 에 DTO 를 쓰고, 열 이름은 `map-underscore-to-camel-case` 로 필드에 맞춘다. `association` · `collection` 으로 중첩해 받지 않고 평평한 줄로 받아 서비스에서 묶는다.
+- 결과는 그 패키지의 조회 전용 DTO(`…Row`)로 받는다. **엔티티로 받지 않는다**(JPA 영속성 컨텍스트와 어긋난다). `resultType` 에 DTO 를 쓴다. **SELECT 의 칸마다 `AS 필드를_밑줄로_쓴_이름` 별칭을 단다**(`a.APLCNT_NO AS applicant_number`. 2026-12-17): DB 칸 이름은 약어라 필드와 저절로 맞지 않고, `map-underscore-to-camel-case` 는 별칭을 필드에 맞춘다. 별칭이 빠지면 그 필드는 오류 없이 null 이 된다. `association` · `collection` 으로 중첩해 받지 않고 평평한 줄로 받아 서비스에서 묶는다.
 - 매퍼는 그 기능의 service 만 부른다. 다른 기능의 데이터가 필요하면 지금처럼 그 기능의 service 를 부른다(다른 기능의 표를 조인하는 것은 된다. 그 매퍼의 주인은 화면의 주인 기능이다).
 
 **Oracle 19c 와 H2(Oracle 호환 모드) 양쪽에서 돌아가는 SQL 만**
@@ -74,7 +78,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 
 **표 · 칸 이름이 바뀔 때**
 
-- `OracleSchemaTest` 와 `validate` 는 엔티티만 본다. **매퍼 XML 의 표 · 칸 이름은 검사되지 않는다.** 엔티티(표)를 바꾸면 `src/main/resources/mapper` 에서 그 표 이름을 찾아 함께 고친다.
+- `OracleSchemaTest` 와 `validate` 는 엔티티만 본다. 매퍼 XML 의 표 이름은 `TablePrefixTest` 가 `schema.sql` 과 비교하지만(2026-12-17) 칸 이름은 `MapperColumnTest` 가 그 표에 있는지 본다(2026-12-17. 칸은 늘 대문자로 `별칭.칸` 이라고 적는다. 별칭은 괄호 범위로 찾는다). **별칭(`AS …`)과 뜻이 맞는지는 검사되지 않는다**(그 문장을 돌리는 테스트가 있어야 잡힌다). 칸은 skill `find-db-column` 으로 찾아 쓴다. 엔티티(표 · 칸)를 바꾸면 `src/main/resources/mapper` 에서 그 이름을 찾아 함께 고친다.
 - 매퍼마다 H2 에서 실제로 실행하는 테스트를 둔다(조건 분기마다 한 번). Oracle 에서의 확인은 Oracle 확인 때 한다(`docs/database.md`).
 
 **채용 시스템 뷰 매퍼(예외. 2026-12-09)**
@@ -112,7 +116,7 @@ mybatis:
 | `internal` | Agent 콜백의 인증(`InternalKeyFilter`, X-Internal-Key). 콜백 컨트롤러는 `experienced.ExpInternalRoomController` |
 | `agent` | Agent 클라이언트(`AgentClient`: HTTP, Fake) |
 | `seed` | local 시드(질문 유형 견본. 질문 은행은 2026-12-15 에 없앴다. 사용자 표는 2026-12-06 에 없앴다: 사람은 `user.PersonDirectory`, 처음 관리자는 `app.permission.initial-admins`) |
-| `mail` | 메일을 보내는 곳(`MailSender`, `MailMessage`, `MailProperties`). 발송 기록 · 다시 시도와 무엇을 누구에게 보낼지는 부르는 기능이 정한다(지금은 `experienced.ExpMailWork`: 경력 면접의 리포트, 표 `experienced_mail_delivery`) |
+| `mail` | 메일을 보내는 곳(`MailSender`, `MailMessage`, `MailProperties`). 발송 기록 · 다시 시도와 무엇을 누구에게 보낼지는 부르는 기능이 정한다(지금은 `experienced.ExpMailWork`: 경력 면접의 리포트, 표 `ITV_EXP_MAIL_SEND`) |
 | `systemstatus` | 시스템 상태(서비스 연결, AI 리포트 작업 대기, 일별 면접 방 수)와 AI 모델 보기(`/admin/models`, Agent `/health` 의 `models` 를 옮긴다). 읽기 전용. `experienced.ExperiencedStatusService` 의 집계와 `AgentClient.health()` 를 읽어 조립한다 |
 | `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |
 | `apidocs` | API 문서 화면(Swagger UI)의 설정. `springdoc.api-docs.enabled` 가 켜져 있을 때만 뜬다(local 의 기본). API 명세의 원본은 여전히 `docs/contract/api-contract.md` 다. 컨트롤러에 Swagger 애너테이션을 달지 않는다(설명은 문서에 쓴다) |
@@ -153,7 +157,7 @@ mybatis:
 7. 문서를 고친다(`docs/` 의 해당 파일, 필요하면 이 파일).
 8. `./gradlew build` 가 통과하는지 확인한다.
 
-자세한 절차는 `.opencode/skills/` 에 있다: `add-api-endpoint`, `add-entity-and-migration`, `add-query-mapper`, `change-api-contract`, `add-candidate-source`, `port-legacy-feature`. 하려는 일에 맞는 것을 모르겠으면 `dsinterview-skills` 를 본다.
+자세한 절차는 `.opencode/skills/` 에 있다: `add-api-endpoint`, `add-entity-and-migration`, `find-db-column`, `add-query-mapper`, `change-api-contract`, `add-candidate-source`, `port-legacy-feature`. 하려는 일에 맞는 것을 모르겠으면 `dsinterview-skills` 를 본다.
 
 ## 6. API 변경 절차
 

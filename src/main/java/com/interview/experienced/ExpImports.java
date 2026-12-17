@@ -13,7 +13,7 @@ import com.interview.common.Times;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 경력 불러오기 기록(`experienced_applicant_import`)의 시작과 실패 남기기.
+ * 경력 불러오기 기록(`ITV_EXP_APLCNT_IMP`)의 시작과 실패 남기기.
  * 불러오기 본문은 한 트랜잭션이라 실패하면 모두 되돌아간다. 기록은 그와 따로 남아야 하므로 여기서는 자기 트랜잭션을 연다.
  * - 한 번에 하나만 돈다: 불러오는 중인 줄이 있으면 409 IMPORT_RUNNING.
  *   (설계의 함수 유니크 인덱스는 JPA 와 H2 로 적을 수 없어 서버 검사만 있다. 서버 한 대 안에서는 {@link ExperiencedSyncService} 가 차례로 들어오게 한다.)

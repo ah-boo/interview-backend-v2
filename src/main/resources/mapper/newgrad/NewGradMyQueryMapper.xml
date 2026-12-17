@@ -5,70 +5,70 @@
   <!-- 내 조 g: 지우지 않은 조이고, 마감하지 않았고(면접 준비 · 면접 진행. 2026-12-15) 지우지 않은 채용 시즌의 것이고, 그 사번이 면접위원 줄(지우지 않은 것)에 있다.
        전에는 진행 중인 시즌마다 일정 표 셋과 지원자 표를 통째로 읽어 서버에서 골랐다(NewGradMyService 의 옛 구현) -->
   <sql id="myGroup">
-      FROM ${tablePrefix}new_grad_interviewer_group g
-      JOIN ${tablePrefix}new_grad_recruitment r ON r.recruitment_id = g.recruitment_id
-                                 AND r.is_deleted = 'N'
-                                 AND r.status &lt;&gt; 'CLOSED'
-     WHERE g.is_deleted = 'N'
+      FROM ${tablePrefix}ITV_NEW_INTVR_GRP g
+      JOIN ${tablePrefix}ITV_NEW_RECRT_MST r ON r.RECRT_ID = g.RECRT_ID
+                                 AND r.DEL_YN = 'N'
+                                 AND r.STAT &lt;&gt; 'CLOSED'
+     WHERE g.DEL_YN = 'N'
        AND EXISTS (SELECT 1
-                     FROM ${tablePrefix}new_grad_interviewer_schedule mine
-                    WHERE mine.recruitment_id = g.recruitment_id
-                      AND mine.interview_kind_code = g.interview_kind_code
-                      AND mine.group_code = g.group_code
-                      AND mine.employee_number = #{employeeNo}
-                      AND mine.is_deleted = 'N')
+                     FROM ${tablePrefix}ITV_NEW_INTVR_SCHD mine
+                    WHERE mine.RECRT_ID = g.RECRT_ID
+                      AND mine.INTV_TYPE_CD = g.INTV_TYPE_CD
+                      AND mine.GRP_CD = g.GRP_CD
+                      AND mine.EMP_NO = #{employeeNo}
+                      AND mine.DEL_YN = 'N')
   </sql>
 
   <select id="findMyGroups" resultType="com.interview.newgrad.NewGradMyGroupRow">
-    SELECT g.recruitment_id,
-           g.interview_kind_code,
-           g.group_code,
-           g.interview_at
+    SELECT g.RECRT_ID AS recruitment_id,
+           g.INTV_TYPE_CD AS interview_kind_code,
+           g.GRP_CD AS group_code,
+           g.INTV_DT AS interview_at
     <include refid="myGroup"/>
-     ORDER BY g.recruitment_id, g.interview_kind_code, g.group_code
+     ORDER BY g.RECRT_ID, g.INTV_TYPE_CD, g.GRP_CD
   </select>
 
   <!-- 이름 · 부문 · 직군은 신입 지원자 표, 전공계열은 기본사항 표에 있다(둘 다 지우지 않은 줄. 없을 수 있다) -->
   <select id="findSeats" resultType="com.interview.newgrad.NewGradMyGroupRow">
-    SELECT s.recruitment_id,
-           s.interview_kind_code,
-           s.group_code,
-           s.applicant_number,
-           s.interview_order,
-           s.file_applicant_name,
-           a.applicant_number AS found_applicant_number,
-           a.name             AS applicant_name,
-           a.apply_division,
-           a.job_category,
-           b.major_field
-      FROM ${tablePrefix}new_grad_applicant_schedule s
-      LEFT JOIN ${tablePrefix}new_grad_applicant a ON a.recruitment_id = s.recruitment_id
-                                    AND a.applicant_number = s.applicant_number
-                                    AND a.is_deleted = 'N'
-      LEFT JOIN ${tablePrefix}new_grad_applicant_basic b ON b.recruitment_id = a.recruitment_id
-                                          AND b.applicant_number = a.applicant_number
-                                          AND b.is_deleted = 'N'
-     WHERE s.is_deleted = 'N'
+    SELECT s.RECRT_ID AS recruitment_id,
+           s.INTV_TYPE_CD AS interview_kind_code,
+           s.GRP_CD AS group_code,
+           s.APLCNT_NO AS applicant_number,
+           s.INTV_SEQ AS interview_order,
+           s.FILE_APLCNT_NM AS file_applicant_name,
+           a.APLCNT_NO AS found_applicant_number,
+           a.NM             AS applicant_name,
+           a.APLY_DIV AS apply_division,
+           a.JOB_CTGR AS job_category,
+           b.MAJOR_FIELD AS major_field
+      FROM ${tablePrefix}ITV_NEW_APLCNT_SCHD s
+      LEFT JOIN ${tablePrefix}ITV_NEW_APLCNT_MST a ON a.RECRT_ID = s.RECRT_ID
+                                    AND a.APLCNT_NO = s.APLCNT_NO
+                                    AND a.DEL_YN = 'N'
+      LEFT JOIN ${tablePrefix}ITV_NEW_APLCNT_INFO b ON b.RECRT_ID = a.RECRT_ID
+                                          AND b.APLCNT_NO = a.APLCNT_NO
+                                          AND b.DEL_YN = 'N'
+     WHERE s.DEL_YN = 'N'
        AND EXISTS (SELECT 1
                    <include refid="myGroup"/>
-                      AND g.recruitment_id = s.recruitment_id
-                      AND g.interview_kind_code = s.interview_kind_code
-                      AND g.group_code = s.group_code)
-     ORDER BY s.recruitment_id, s.interview_kind_code, s.group_code, s.interview_order
+                      AND g.RECRT_ID = s.RECRT_ID
+                      AND g.INTV_TYPE_CD = s.INTV_TYPE_CD
+                      AND g.GRP_CD = s.GRP_CD)
+     ORDER BY s.RECRT_ID, s.INTV_TYPE_CD, s.GRP_CD, s.INTV_SEQ
   </select>
 
   <select id="findMembers" resultType="com.interview.newgrad.NewGradMyGroupRow">
-    SELECT m.recruitment_id,
-           m.interview_kind_code,
-           m.group_code,
-           m.employee_number
-      FROM ${tablePrefix}new_grad_interviewer_schedule m
-     WHERE m.is_deleted = 'N'
+    SELECT m.RECRT_ID AS recruitment_id,
+           m.INTV_TYPE_CD AS interview_kind_code,
+           m.GRP_CD AS group_code,
+           m.EMP_NO AS employee_number
+      FROM ${tablePrefix}ITV_NEW_INTVR_SCHD m
+     WHERE m.DEL_YN = 'N'
        AND EXISTS (SELECT 1
                    <include refid="myGroup"/>
-                      AND g.recruitment_id = m.recruitment_id
-                      AND g.interview_kind_code = m.interview_kind_code
-                      AND g.group_code = m.group_code)
-     ORDER BY m.recruitment_id, m.interview_kind_code, m.group_code, m.employee_number
+                      AND g.RECRT_ID = m.RECRT_ID
+                      AND g.INTV_TYPE_CD = m.INTV_TYPE_CD
+                      AND g.GRP_CD = m.GRP_CD)
+     ORDER BY m.RECRT_ID, m.INTV_TYPE_CD, m.GRP_CD, m.EMP_NO
   </select>
 </mapper>

@@ -5,7 +5,7 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
 
 # 조회 매퍼(MyBatis) 만들기
 
-이 레포는 **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 다(2026-12-04 결정). 규칙의 원본은 `AGENTS.md` 2.1절이다. 이 문서와 다르면 `AGENTS.md` 가 맞다.
+이 레포는 **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 다(2026-12-04 결정). **칸 이름은 추측하지 않고 skill `find-db-column`(`python db/naming/find.py 낱말`)으로 찾아 쓴다**: `MapperColumnTest` 가 없는 칸과 별칭 없는 칸을 잡지만 뜻이 맞는지는 보지 못한다. 규칙의 원본은 `AGENTS.md` 2.1절이다. 이 문서와 다르면 `AGENTS.md` 가 맞다.
 
 ## 0. 이 skill 을 쓰는지 먼저 본다
 
@@ -29,7 +29,7 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
 ## 2. 만드는 순서
 
 1. **화면이 받는 모양을 확인한다**: API 명세(`docs/contract/api-contract.md`)의 응답 필드. 응답 DTO 는 바꾸지 않는다. 필요한 값이 명세에 없으면 멈추고 skill `change-api-contract`.
-2. **조회 DTO 를 만든다**: 주인 기능 패키지에 `…Row`(DB 한 줄의 모양). 필드는 칸 이름을 camelCase 로 바꾼 것. `@Getter @Setter` + 기본 생성자.
+2. **조회 DTO 를 만든다**: 주인 기능 패키지에 `…Row`(DB 한 줄의 모양). 필드는 뜻을 풀어 쓴 camelCase(`applicantNumber`). DB 칸 이름은 약어(`APLCNT_NO`)라 필드와 저절로 맞지 않으므로 **SELECT 의 칸마다 `AS 필드를_밑줄로_쓴_이름` 별칭을 단다**(`a.APLCNT_NO AS applicant_number`. `map-underscore-to-camel-case` 가 별칭을 필드에 맞춘다. 2026-12-17). 별칭이 빠지면 그 필드는 오류 없이 null 이 된다. `@Getter @Setter` + 기본 생성자.
 3. **매퍼 인터페이스를 만든다**: 같은 패키지에 `@Mapper` 를 단 `…QueryMapper`. 메서드 인자는 `@Param` 으로 이름을 단다. 조건이 많으면 조건 객체 하나(`…Condition`)를 넘긴다.
 4. **XML 을 만든다**: `src/main/resources/mapper/<기능>/<매퍼 이름>.xml`.
 5. **서비스에서 부른다**: `@Transactional(readOnly = true)`. `Row` 를 응답 DTO 로 바꾸고, 여러 줄을 묶는 일(한 지원자의 면접 둘 등)은 여기서 한다. `IN` 목록은 `Chunks.of(ids)` 로 나눠 부른다.
@@ -45,17 +45,18 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
 
   <!-- 면접 일정 화면이 지원자에서 쓰는 칸만 읽는다 -->
   <select id="findApplicants" resultType="com.interview.newgrad.NewGradApplicantRefRow">
-    SELECT a.applicant_number,
-           a.name,
-           a.applicant_type,
-           b.major_field
-      FROM ${tablePrefix}new_grad_applicant a
-      LEFT JOIN ${tablePrefix}new_grad_applicant_basic b ON b.recruitment_id = a.recruitment_id
-                                          AND b.applicant_number = a.applicant_number
-                                          AND b.is_deleted = 'N'
-     WHERE a.recruitment_id = #{recruitmentId}
-       AND a.is_deleted = 'N'
-     ORDER BY a.applicant_number
+    SELECT a.APLCNT_NO AS applicant_number,
+           a.NM AS name,
+           a.APLY_DIV AS apply_division,
+           a.JOB_CTGR AS job_category,
+           b.MAJOR_FIELD AS major_field
+      FROM ${tablePrefix}ITV_NEW_APLCNT_MST a
+      LEFT JOIN ${tablePrefix}ITV_NEW_APLCNT_INFO b ON b.RECRT_ID = a.RECRT_ID
+                                          AND b.APLCNT_NO = a.APLCNT_NO
+                                          AND b.DEL_YN = 'N'
+     WHERE a.RECRT_ID = #{recruitmentId}
+       AND a.DEL_YN = 'N'
+     ORDER BY a.APLCNT_NO
   </select>
 </mapper>
 ```
@@ -69,8 +70,9 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
 - `SYSDATE`, `CONNECT BY`, `PIVOT`, 힌트를 쓰지 않는다. 지금 시각은 `#{now}` 로 받는다(`Times.now()`).
 - `NVL` · `DECODE` 대신 `COALESCE` · `CASE`.
 - `insert` · `update` · `delete` 요소를 쓰지 않는다. 애너테이션 SQL(`@Select`)을 쓰지 않는다.
+- 표 · 칸 이름은 명명 규칙의 대문자 이름(`docs/db-naming-rule.md` 부록. 엔티티의 `@Table` · `@Column` 과 같다)으로 적고, SELECT 의 칸에는 별칭을 단다(2절 2번).
 - 결과는 `Row` DTO 로만. `resultMap` 의 `association` · `collection` 으로 중첩하지 않는다.
-- 공통 조건(지운 시즌 빼기, `is_current = 'Y'`)은 같은 XML 안의 `<sql id>` 로 묶을 수 있다. 여러 기능이 같이 쓰는 공용 XML 은 만들지 않는다.
+- 공통 조건(지운 시즌 빼기, `CUR_YN = 'Y'`)은 같은 XML 안의 `<sql id>` 로 묶을 수 있다. 여러 기능이 같이 쓰는 공용 XML 은 만들지 않는다.
 
 ## 4. 테스트
 

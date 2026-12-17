@@ -26,21 +26,21 @@ class ExpReportListMixedDataTest extends ExpMixedDataSupport {
         prepareMixedData();
         // 메일 줄을 섞는다(사본의 끝난 면접에만): 모두 보냄(사본 3) · 한 명 실패(사본 10) · 다시 시도 기다림(사본 8) · 지운 줄(사본 4)
         String audit = "'N', 'SYSTEM', CURRENT_TIMESTAMP, 'SYSTEM', CURRENT_TIMESTAMP";
-        String insert = "INSERT INTO EXPERIENCED_MAIL_DELIVERY (INTERVIEW_ID, EMPLOYEE_NUMBER, DELIVERY_STATUS, ATTEMPT_COUNT, SENT_AT, FAILURE_REASON,"
-                + " NEXT_ATTEMPT_AT, RECIPIENT_EMAIL, IS_DELETED, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT) SELECT M.INTERVIEW_ID, M.EMPLOYEE_NUMBER, ";
-        String from = " FROM EXPERIENCED_INTERVIEW_SCHEDULE_INTERVIEWER M WHERE M.IS_DELETED = 'N' AND NOT EXISTS (SELECT 1 FROM EXPERIENCED_MAIL_DELIVERY D"
-                + " WHERE D.INTERVIEW_ID = M.INTERVIEW_ID AND D.EMPLOYEE_NUMBER = M.EMPLOYEE_NUMBER) AND M.INTERVIEW_ID LIKE ";
+        String insert = "INSERT INTO ITV_EXP_MAIL_SEND (INTV_ID, EMP_NO, SEND_STAT, ATMPT_CNT, SEND_DT, FAIL_RSN,"
+                + " NEXT_ATMPT_DT, RCPT_EMAIL, DEL_YN, REG_ID, REG_DT, UPD_ID, UPD_DT) SELECT M.INTV_ID, M.EMP_NO, ";
+        String from = " FROM ITV_EXP_INTV_SCHD_INTVR M WHERE M.DEL_YN = 'N' AND NOT EXISTS (SELECT 1 FROM ITV_EXP_MAIL_SEND D"
+                + " WHERE D.INTV_ID = M.INTV_ID AND D.EMP_NO = M.EMP_NO) AND M.INTV_ID LIKE ";
         jdbc.update(insert + "'SUCCEEDED', 1, CURRENT_TIMESTAMP, NULL, NULL, 'a@example.com', " + audit + from + "'___90000003%'");
         jdbc.update(insert + "'RETRY', 1, NULL, '  잠시 뒤 다시 보냅니다  ', CURRENT_TIMESTAMP, 'a@example.com', " + audit + from + "'___90000008%'");
         jdbc.update(insert + "'SUCCEEDED', 2, CURRENT_TIMESTAMP, NULL, NULL, 'a@example.com', " + audit + from + "'___90000010%'");
-        jdbc.update("UPDATE EXPERIENCED_MAIL_DELIVERY SET DELIVERY_STATUS = 'FAILED', SENT_AT = NULL, FAILURE_REASON = '주소가 없습니다', ATTEMPT_COUNT = 3"
-                + " WHERE INTERVIEW_ID LIKE '___90000010%' AND EMPLOYEE_NUMBER = (SELECT MIN(EMPLOYEE_NUMBER) FROM EXPERIENCED_MAIL_DELIVERY"
-                + " WHERE INTERVIEW_ID LIKE '___90000010%')");
+        jdbc.update("UPDATE ITV_EXP_MAIL_SEND SET SEND_STAT = 'FAILED', SEND_DT = NULL, FAIL_RSN = '주소가 없습니다', ATMPT_CNT = 3"
+                + " WHERE INTV_ID LIKE '___90000010%' AND EMP_NO = (SELECT MIN(EMP_NO) FROM ITV_EXP_MAIL_SEND"
+                + " WHERE INTV_ID LIKE '___90000010%')");
         jdbc.update(insert + "'SUCCEEDED', 1, CURRENT_TIMESTAMP, NULL, NULL, 'a@example.com', 'Y', 'SYSTEM', CURRENT_TIMESTAMP, 'SYSTEM', CURRENT_TIMESTAMP"
                 + from + "'___90000004%'");
         // 사본 10 의 리포트는 다 만든 것으로(메일 한 명 실패 → 확인 필요)
-        jdbc.update("UPDATE EXPERIENCED_INTERVIEW_REPORT SET REPORT_STATUS = 'SUCCEEDED', GENERATED_AT = CREATED_AT, ATTEMPT_COUNT = 1"
-                + " WHERE INTERVIEW_ID LIKE '___90000010%'");
+        jdbc.update("UPDATE ITV_EXP_INTV_RPT SET RPT_STAT = 'SUCCEEDED', GEN_DT = REG_DT, ATMPT_CNT = 1"
+                + " WHERE INTV_ID LIKE '___90000010%'");
 
         JsonNode whole = scheduleService.reports(null, null, null, null);
         assertThat(whole.get("total").asInt()).isGreaterThan(40);

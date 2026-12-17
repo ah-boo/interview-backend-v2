@@ -23,9 +23,9 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 관리자 > 경력 > 면접 일정(가져온 일정을 보기만 한다) · 면접 평가(끝난 면접마다 AI 리포트의 상태와 내용).
- * - AI 리포트는 표 `experienced_interview_report`(면접마다 한 줄)를 읽어 보여 준다. 여기서 만들지 않는다:
+ * - AI 리포트는 표 `ITV_EXP_INTV_RPT`(면접마다 한 줄)를 읽어 보여 준다. 여기서 만들지 않는다:
  *   면접 방을 끝내면 {@link ExpReportWork} 가 줄을 넣고 만든다(실패하면 정해 둔 횟수까지 다시 시도한다).
- * - 메일: 다시 받아 적은 전사로 만든 리포트가 저장되면 면접위원에게 보낸다({@link ExpMailWork}). 여기서는 표 `experienced_mail_delivery` 를 읽어 보여 준다.
+ * - 메일: 다시 받아 적은 전사로 만든 리포트가 저장되면 면접위원에게 보낸다({@link ExpMailWork}). 여기서는 표 `ITV_EXP_MAIL_SEND` 를 읽어 보여 준다.
  *   메일 설정이 꺼져 있으면(app.mail.mode=off. 기본) 면접위원마다 "보내지 않음"(SKIPPED, 까닭 MAIL_OFF)으로 응답한다.
  */
 @Service

@@ -23,14 +23,14 @@ import lombok.Setter;
 @Setter
 public abstract class NewGradApplicantRow extends AuditedRow implements Persistable<NewGradApplicantKey> {
 
-    /** 채용 시즌 → new_grad_recruitment.recruitment_id */
+    /** 채용 시즌 → ITV_NEW_RECRT_MST.RECRT_ID */
     @Id
-    @Column(name = "recruitment_id", length = 20)
+    @Column(name = "RECRT_ID", length = 20)
     private String recruitmentId;
 
     /** 접수번호 */
     @Id
-    @Column(name = "applicant_number", length = 20)
+    @Column(name = "APLCNT_NO", length = 20)
     private String applicantNumber;
 
     /** 아직 DB 에 없는 줄인가(올리기가 만든 줄). DB 에서 읽은 줄은 false. */

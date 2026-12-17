@@ -31,7 +31,7 @@ import com.interview.agentconfig.Track;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 지원자 × 면접 종류의 질문 생성 결과를 새 표(`new_grad_pre_interview_report` · `new_grad_question_set` · `new_grad_question`)에서 읽어
+ * 지원자 × 면접 종류의 질문 생성 결과를 새 표(`ITV_NEW_PRE_RPT` · `ITV_NEW_QST_MST` · `ITV_NEW_QST_DTL`)에서 읽어
  * 화면에 보일 상태로 만든다(`docs/db-v2/20261204/new-grad-generation-db.md` 2.5절). 채용 시즌마다 따로다.
  * - 면접 종류: 에이전트 관리에서 그 유형(신입 · 유형 코드)에 등록된 것 가운데 사용 여부가 Y이거나, N이라도 이 면접 종류로 만든 질문이 있는 것(2026-12-15).
  * - 상태: 가장 최근 줄이 만드는 중이면 RUNNING, 다시 시도 기다림이면 RETRY, 실패면 FAILED(앞의 지금 쓰는 줄이 있으면 그 질문을 그대로 보여 준다),

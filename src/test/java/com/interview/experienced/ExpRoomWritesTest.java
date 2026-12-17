@@ -131,6 +131,24 @@ class ExpRoomWritesTest extends ApiTestSupport {
                 .findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId, ExpInterviewUtterance.POST);
         assertThat(post).hasSize(1);
         assertThat(post.get(0).getSpeakerMethod()).isEqualTo("CHANNEL");
+
+        // 유니크가 없어도(2026-12-17) 겹쳐 들어온 것이 두 줄이 되지 않는다: 통째로 바꾸기 넷을 한꺼번에, 한 묶음 안의 같은 순번
+        final String again = "{\"sttModel\":\"fake-stt\",\"items\":[" + line(1, "INTERVIEWER", "CHANNEL", "다시 보정", "다시 보정.") + ","
+                + line(2, "CANDIDATE", "CHANNEL", "둘째 말", "둘째 말.") + "," + line(2, "CANDIDATE", "CHANNEL", "겹친 순번", "겹친 순번.") + "]}";
+        for (Result r : together(4, new Call() {
+            @Override
+            public Result call(int i) throws Exception {
+                return internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript", again);
+            }
+        })) {
+            assertThat(r.expect(200).json.get("saved").asInt()).isEqualTo(2);
+        }
+        List<Integer> seqs = new ArrayList<Integer>();
+        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId,
+                ExpInterviewUtterance.POST)) {
+            seqs.add(u.getSequenceNumber());
+        }
+        assertThat(seqs).containsExactly(1, 2);
     }
 
     private static String line(int seq, String speaker, String method, String raw, String refined) {

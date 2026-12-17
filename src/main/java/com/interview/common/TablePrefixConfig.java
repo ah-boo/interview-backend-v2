@@ -25,7 +25,7 @@ import org.springframework.core.env.Environment;
 @Configuration
 public class TablePrefixConfig {
 
-    /** 매퍼 XML 에서 쓰는 변수 이름: `FROM ${tablePrefix}new_grad_applicant a`. */
+    /** 매퍼 XML 에서 쓰는 변수 이름: `FROM ${tablePrefix}ITV_NEW_APLCNT_MST a`. */
     public static final String VARIABLE = "tablePrefix";
 
     private final String prefix;

@@ -15,7 +15,7 @@ import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.common.json.Json;
 
 /**
- * 가져온 면접 일정의 줄을 면접 방(`experienced_interview_session`) · 에이전트와 이어 화면의 한 줄로 만든다. 일정 탭과 면접 평가 탭이 같이 쓴다.
+ * 가져온 면접 일정의 줄을 면접 방(`ITV_EXP_INTV_SESS`) · 에이전트와 이어 화면의 한 줄로 만든다. 일정 탭과 면접 평가 탭이 같이 쓴다.
  * 면접은 면접 키(EIV…)로 가리킨다. 상태는 그 면접의 방에서 온다: SCHEDULED(방이 없거나 시작 전) · IN_PROGRESS(진행 중) · DONE(끝남).
  * 아무도 시작하지 않은 면접은 면접 시간이 지나도 SCHEDULED 로 남는다.
  */

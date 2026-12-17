@@ -30,7 +30,7 @@ import com.interview.common.Times;
 import com.interview.common.json.Json;
 
 /**
- * 경력 면접 뒤의 AI 리포트(2026-12-06. 새 표 `experienced_interview_report` 가 원본이다. 옛 AI 작업 표 · 리포트 표를 쓰지 않는다).
+ * 경력 면접 뒤의 AI 리포트(2026-12-06. 새 표 `ITV_EXP_INTV_RPT` 가 원본이다. 옛 AI 작업 표 · 리포트 표를 쓰지 않는다).
  * <ul>
  * <li>방을 끝내면 리포트 줄을 PENDING 으로 넣는다. 실시간 기능을 쓰지 않는 면접은 SKIPPED(까닭 NO_AGENT · AGENT_OFF · LIVE_OFF).</li>
  * <li>가져가기는 조건을 단 고치기다(새 DB 구상 2절 11번): PENDING · 기다림이 지난 RETRY → RUNNING. 바뀐 줄이 1이면 이 서버가 한다.</li>

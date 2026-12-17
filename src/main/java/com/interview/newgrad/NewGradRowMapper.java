@@ -56,8 +56,8 @@ class NewGradRowMapper {
         t.put(NewGradKinds.ESSAY, new Class<?>[] { NewGradApplicantEssay.class });
         TABLES = Collections.unmodifiableMap(t);
     }
-    private static final String KEY_COLUMN = "applicant_number";
-    private static final String SEQ_COLUMN = "sequence_number";
+    private static final String KEY_COLUMN = "APLCNT_NO";
+    private static final String SEQ_COLUMN = "SEQ";
     private static final Pattern YEAR_MONTH = Pattern.compile("^(\\d{4})\\D{0,3}(\\d{1,2})");
 
     private final NewGradColumns columns;

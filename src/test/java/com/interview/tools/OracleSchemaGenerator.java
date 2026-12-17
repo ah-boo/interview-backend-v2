@@ -19,7 +19,7 @@ import javax.persistence.Entity;
 
 import org.hibernate.boot.Metadata;
 import org.hibernate.boot.MetadataSources;
-import org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy;
+import com.interview.common.TablePrefixNamingStrategy;
 import org.hibernate.boot.registry.StandardServiceRegistry;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.tool.hbm2ddl.SchemaExport;
@@ -36,7 +36,7 @@ import org.springframework.core.type.filter.AnnotationTypeFilter;
  * 엔티티를 바꾸면 반드시 다시 실행한다. 안 하면 OracleSchemaTest 가 실패한다.
  *
  * 표의 칸과 복합 기본 키의 칸은 설계 SQL 의 순서로 적는다(2026-12-16). Hibernate 는 알파벳순으로 적어, 그대로 두면 앞 칸으로 찾는 조회가 인덱스를 타지 못한다.
- * 이름 규칙은 운영과 같다(Spring Boot 기본: CamelCaseToUnderscoresNamingStrategy + SpringImplicitNamingStrategy).
+ * 이름 규칙은 운영과 같다(common.TablePrefixNamingStrategy 에 접두사 없이 + SpringImplicitNamingStrategy). 이름은 엔티티에 적은 대문자 그대로 나온다.
  */
 public final class OracleSchemaGenerator {
 
@@ -89,7 +89,7 @@ public final class OracleSchemaGenerator {
             }
         }
         return sources.getMetadataBuilder()
-                .applyPhysicalNamingStrategy(new CamelCaseToUnderscoresNamingStrategy())
+                .applyPhysicalNamingStrategy(new TablePrefixNamingStrategy(""))
                 .applyImplicitNamingStrategy(new SpringImplicitNamingStrategy())
                 .build();
     }
@@ -145,6 +145,17 @@ public final class OracleSchemaGenerator {
         return out.toString();
     }
 
+    /** 기본 키에 이름을 붙인다: PK_표(명명 규칙 2.5절. Hibernate 는 이름 없이 적어 Oracle 이 SYS_C… 로 짓는다). */
+    static String primaryKeyNames(String ddl) {
+        Matcher m = TABLE.matcher(ddl);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            m.appendReplacement(out, Matcher.quoteReplacement(m.group().replace("\n        primary key (", "\n        constraint PK_" + m.group(1) + " primary key (")));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
     /** DDL 전체(머리말 포함). 줄바꿈은 \n. */
     public static String generate() throws IOException {
         StandardServiceRegistry registry = registry();
@@ -159,7 +170,7 @@ public final class OracleSchemaGenerator {
                 export.setOutputFile(temp.getAbsolutePath());
                 export.createOnly(EnumSet.of(TargetType.SCRIPT), metadata);
                 String ddl = new String(Files.readAllBytes(temp.toPath()), StandardCharsets.UTF_8);
-                return HEADER + designColumnOrder(designKeyOrder(ddl.replace("\r\n", "\n").trim())) + "\n";
+                return HEADER + primaryKeyNames(designColumnOrder(designKeyOrder(ddl.replace("\r\n", "\n").trim()))) + "\n";
             } finally {
                 Files.deleteIfExists(temp.toPath());
             }

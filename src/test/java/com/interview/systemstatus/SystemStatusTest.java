@@ -25,7 +25,7 @@ import com.interview.support.ApiTestSupport;
 
 /**
  * 시스템 상태(API 명세 2.13)의 모양과 서비스 상태 규칙.
- * 대기열 · 기다리는 시간은 경력 AI 리포트(experienced_interview_report), 일별 면접 방 수는 경력 면접 방(experienced_interview_session)의 시작 시각을 읽는다.
+ * 대기열 · 기다리는 시간은 경력 AI 리포트(ITV_EXP_INTV_RPT), 일별 면접 방 수는 경력 면접 방(ITV_EXP_INTV_SESS)의 시작 시각을 읽는다.
  */
 class SystemStatusTest extends ApiTestSupport {
 

@@ -22,22 +22,22 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * 신입 지원자 한 명 × 면접 종류(에이전트) 하나의 질문을 한 번 만든 것. 새 DB 구상의 표 `new_grad_question_set`
+ * 신입 지원자 한 명 × 면접 종류(에이전트) 하나의 질문을 한 번 만든 것. 새 DB 구상의 표 `ITV_NEW_QST_MST`
  * (`docs/db-v2/20261204/new-grad-generation-db.md` 3.2절. 2026-12-05). 기본 묶음(관리자 · 저녁 자동 생성)과 페르소나 묶음(2026-12-15)은
- * `default_question_set_id` 로 가른다: NULL 이면 기본 묶음, 값이 있으면 그 기본 묶음의 말투를 바꾼 페르소나 묶음(만든 쪽 칸 `creator_kind` 는 2026-12-15 에 없앴다).
- * 다시 만들면 새 줄, 다시 시도하면 같은 줄을 고친다. 지금 쓰는 줄(`is_current` = Y)은 다 만든 줄(OK · SHORT · FALLBACK)만 될 수 있고
+ * `DFLT_QST_SET_ID` 로 가른다: NULL 이면 기본 묶음, 값이 있으면 그 기본 묶음의 말투를 바꾼 페르소나 묶음(만든 쪽 칸 `creator_kind` 는 2026-12-15 에 없앴다).
+ * 다시 만들면 새 줄, 다시 시도하면 같은 줄을 고친다. 지금 쓰는 줄(`CUR_YN` = Y)은 다 만든 줄(OK · SHORT · FALLBACK)만 될 수 있고
  * (시즌, 에이전트, 접수번호, 페르소나 묶음이면 페르소나)마다 하나다(코드가 지킨다). 질문 줄은 결과가 나올 때 한꺼번에 넣는다.
  */
 @Entity
-@Table(name = "new_grad_question_set", indexes = {
-        @Index(name = "new_grad_question_set_recruitment_id_agent_id_applicant_number_index", columnList = "recruitment_id, agent_id, applicant_number"),
-        @Index(name = "new_grad_question_set_agent_id_index", columnList = "agent_id"),
-        @Index(name = "new_grad_question_set_generation_result_next_attempt_at_index", columnList = "generation_result, next_attempt_at"),
-        @Index(name = "new_grad_question_set_pre_interview_report_id_index", columnList = "pre_interview_report_id"),
-        @Index(name = "new_grad_question_set_kind_report_id_index", columnList = "kind_report_id"),
-        @Index(name = "new_grad_question_set_base_question_set_id_index", columnList = "base_question_set_id"),
-        @Index(name = "new_grad_question_set_persona_id_index", columnList = "persona_id"),
-        @Index(name = "new_grad_question_set_default_question_set_id_index", columnList = "default_question_set_id") })
+@Table(name = "ITV_NEW_QST_MST", indexes = {
+        @Index(name = "IX_ITV_NEW_QST_MST_01", columnList = "RECRT_ID, AGENT_ID, APLCNT_NO"),
+        @Index(name = "IX_ITV_NEW_QST_MST_02", columnList = "AGENT_ID"),
+        @Index(name = "IX_ITV_NEW_QST_MST_03", columnList = "GEN_RSLT, NEXT_ATMPT_DT"),
+        @Index(name = "IX_ITV_NEW_QST_MST_04", columnList = "PRE_RPT_ID"),
+        @Index(name = "IX_ITV_NEW_QST_MST_05", columnList = "TYPE_RPT_ID"),
+        @Index(name = "IX_ITV_NEW_QST_MST_06", columnList = "BASE_QST_SET_ID"),
+        @Index(name = "IX_ITV_NEW_QST_MST_07", columnList = "PERSONA_ID"),
+        @Index(name = "IX_ITV_NEW_QST_MST_08", columnList = "DFLT_QST_SET_ID") })
 @Getter
 @Setter
 @NoArgsConstructor
@@ -61,86 +61,86 @@ public class NewGradQuestionSet extends AuditedRow {
     @Id
     @GeneratedValue(generator = "newGradQuestionSetId")
     @GenericGenerator(name = "newGradQuestionSetId", strategy = DatedIdGenerator.STRATEGY, parameters = {
-            @Parameter(name = "sequence_name", value = "question_sequence"),
+            @Parameter(name = "sequence_name", value = "ITV_QST_SEQ"),
             @Parameter(name = "increment_size", value = "1"),
             @Parameter(name = DatedIdGenerator.PREFIX, value = "NGQ") })
-    @Column(name = "question_set_id", length = 20)
+    @Column(name = "QST_SET_ID", length = 20)
     private String id;
 
-    @Column(name = "recruitment_id", nullable = false, length = 20)
+    @Column(name = "RECRT_ID", nullable = false, length = 20)
     private String recruitmentId;
 
-    /** 어느 에이전트(유형 × 면접 종류)로 만든 질문인가 → agent.agent_id */
-    @Column(name = "agent_id", nullable = false, length = 20)
+    /** 어느 에이전트(유형 × 면접 종류)로 만든 질문인가 → ITV_AGENT_MST.AGENT_ID */
+    @Column(name = "AGENT_ID", nullable = false, length = 20)
     private String agentId;
 
-    @Column(name = "applicant_number", nullable = false, length = 20)
+    @Column(name = "APLCNT_NO", nullable = false, length = 20)
     private String applicantNumber;
 
     /** 만들 때 쓴 페르소나. NULL = 페르소나 없이. */
-    @Column(name = "persona_id", length = 20)
+    @Column(name = "PERSONA_ID", length = 20)
     private String personaId;
 
     /** 만들 때 쓴 사전 리포트(공통 부분). 리포트가 실패했으면 NULL. */
-    @Column(name = "pre_interview_report_id", length = 20)
+    @Column(name = "PRE_RPT_ID", length = 20)
     private String preInterviewReportId;
 
-    /** 만들 때 쓴 면접 종류별 리포트 → new_grad_interview_kind_report(2026-12-14). 없었거나 실패했으면 NULL(확인할 점 없이 만든 묶음). */
-    @Column(name = "kind_report_id", length = 20)
+    /** 만들 때 쓴 면접 종류별 리포트 → ITV_NEW_TYPE_RPT(2026-12-14). 없었거나 실패했으면 NULL(확인할 점 없이 만든 묶음). */
+    @Column(name = "TYPE_RPT_ID", length = 20)
     private String kindReportId;
 
     /** 만든 범위 ALL(전체) · SELECTED(고른 질문만). */
-    @Column(name = "regeneration_scope", nullable = false, length = 20)
+    @Column(name = "REGEN_SCOPE", nullable = false, length = 20)
     private String regenerationScope = SCOPE_ALL;
 
     /** 페르소나 묶음이 말투를 바꾼 기본 묶음(2026-12-15). 페르소나 묶음만 채운다. */
-    @Column(name = "default_question_set_id", length = 20)
+    @Column(name = "DFLT_QST_SET_ID", length = 20)
     private String defaultQuestionSetId;
 
-    @Column(name = "base_question_set_id", length = 20)
+    @Column(name = "BASE_QST_SET_ID", length = 20)
     private String baseQuestionSetId;
 
     /** 목표 질문 수(1 ~ 10). 만들기 시작할 때 에이전트의 최대 질문 수를 옮겨 적는다. */
-    @Column(name = "target_question_count", nullable = false, columnDefinition = "number(2)")
+    @Column(name = "TRGT_QST_CNT", nullable = false, columnDefinition = "number(2)")
     private Integer targetQuestionCount;
 
     /** 상태 · 결과 RUNNING · RETRY · OK · SHORT · FALLBACK · FAILED. */
-    @Column(name = "generation_result", nullable = false, length = 20)
+    @Column(name = "GEN_RSLT", nullable = false, length = 20)
     private String generationResult = RUNNING;
 
-    @Column(name = "attempt_count", nullable = false, columnDefinition = "number(2)")
+    @Column(name = "ATMPT_CNT", nullable = false, columnDefinition = "number(3)")
     private Integer attemptCount = Integer.valueOf(1);
 
-    @Column(name = "last_attempted_at", nullable = false)
+    @Column(name = "LAST_ATMPT_DT", nullable = false)
     private LocalDateTime lastAttemptedAt;
 
-    @Column(name = "next_attempt_at")
+    @Column(name = "NEXT_ATMPT_DT")
     private LocalDateTime nextAttemptAt;
 
     /** 실패 까닭(마지막 오류). 개수 부족 · 대체 질문의 까닭도 적는다. */
-    @Column(name = "failure_reason", length = 1000)
+    @Column(name = "FAIL_RSN", length = 1000)
     private String failureReason;
 
-    @Column(name = "ai_model_name", length = 100)
+    @Column(name = "AI_MODEL_NM", length = 100)
     private String aiModelName;
 
     /** 만들 때 쓴 지시문 판(서버가 정한 글자, 기본 묶음 questions-v1, 페르소나 묶음 restyle-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. */
-    @Column(name = "prompt_version", length = 30)
+    @Column(name = "PROMPT_VER", length = 30)
     private String promptVersion;
 
-    @Column(name = "creation_cause", nullable = false, length = 30)
+    @Column(name = "CRT_CAUSE", nullable = false, length = 30)
     private String creationCause;
 
     @Convert(converter = YnConverter.class)
-    @Column(name = "is_current", nullable = false, length = 1)
+    @Column(name = "CUR_YN", nullable = false, length = 1)
     private Boolean current = Boolean.FALSE;
 
     @Convert(converter = YnConverter.class)
-    @Column(name = "needs_regeneration", nullable = false, length = 1)
+    @Column(name = "REGEN_NEED_YN", nullable = false, length = 1)
     private Boolean needsRegeneration = Boolean.FALSE;
 
 
-    @Column(name = "generated_at")
+    @Column(name = "GEN_DT")
     private LocalDateTime generatedAt;
 
     public boolean isCurrent() {

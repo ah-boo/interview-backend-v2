@@ -31,27 +31,27 @@ import org.springframework.stereotype.Component;
 public class DataMultiplier {
 
     /** 경력의 표(불러오기 기록 둘은 뺀다: 지원자를 불린다고 불러오기 기록이 늘지는 않는다). */
-    private static final List<String> EXPERIENCED = Arrays.asList("EXPERIENCED_APPLICANT", "EXPERIENCED_APPLICANT_EDUCATION",
-            "EXPERIENCED_APPLICANT_WORK_CAREER", "EXPERIENCED_APPLICANT_RESEARCH_CAREER", "EXPERIENCED_APPLICANT_LANGUAGE_CERTIFICATE",
-            "EXPERIENCED_APPLICANT_ACTIVITY", "EXPERIENCED_APPLICANT_MOTIVATION", "EXPERIENCED_APPLICANT_ATTACHMENT",
-            "EXPERIENCED_INTERVIEW_SCHEDULE", "EXPERIENCED_INTERVIEW_SCHEDULE_INTERVIEWER", "EXPERIENCED_PRE_INTERVIEW_REPORT",
-            "EXPERIENCED_PRE_INTERVIEW_REPORT_ATTACHMENT", "EXPERIENCED_INTERVIEW_KIND_REPORT",
-            "EXPERIENCED_QUESTION_SET", "EXPERIENCED_QUESTION",
-            "EXPERIENCED_INTERVIEW_SESSION", "EXPERIENCED_INTERVIEW_UTTERANCE",
-            "EXPERIENCED_FOLLOW_UP_RECOMMENDATION", "EXPERIENCED_FOLLOW_UP_ADOPTION", "EXPERIENCED_QUESTION_ASKED_MARK",
-            "EXPERIENCED_INTERVIEW_REPORT", "EXPERIENCED_MAIL_DELIVERY");
+    private static final List<String> EXPERIENCED = Arrays.asList("ITV_EXP_APLCNT_MST", "ITV_EXP_APLCNT_EDU",
+            "ITV_EXP_APLCNT_WORK_CARR", "ITV_EXP_APLCNT_RSCH_CARR", "ITV_EXP_APLCNT_LANG_CERT",
+            "ITV_EXP_APLCNT_ACT", "ITV_EXP_APLCNT_MOTV", "ITV_EXP_APLCNT_ATCH",
+            "ITV_EXP_INTV_SCHD", "ITV_EXP_INTV_SCHD_INTVR", "ITV_EXP_PRE_RPT",
+            "ITV_EXP_PRE_RPT_ATCH", "ITV_EXP_TYPE_RPT",
+            "ITV_EXP_QST_MST", "ITV_EXP_QST_DTL",
+            "ITV_EXP_INTV_SESS", "ITV_EXP_INTV_UTTR",
+            "ITV_EXP_FLW_RCMD", "ITV_EXP_FLW_ADPT", "ITV_EXP_QST_ASK",
+            "ITV_EXP_INTV_RPT", "ITV_EXP_MAIL_SEND");
     private static final String EXPERIENCED_IDS = "EAM|EFR|EIV|EKR|EPR|EQI|EQS|ERM|EUT|EXA";
-    private static final List<String> EXPERIENCED_LABELS = Arrays.asList("APPLICANT_NUMBER", "SCHEDULE_NUMBER");
+    private static final List<String> EXPERIENCED_LABELS = Arrays.asList("APLCNT_NO", "SCHD_NO");
 
     /** 신입의 표(채용 시즌 표는 뺀다: 한 시즌 안에서 지원자와 조를 불린다). */
-    private static final List<String> NEW_GRAD = Arrays.asList("NEW_GRAD_APPLICANT", "NEW_GRAD_APPLICANT_BASIC", "NEW_GRAD_APPLICANT_EDUCATION",
-            "NEW_GRAD_APPLICANT_COURSE", "NEW_GRAD_APPLICANT_CERTIFICATE", "NEW_GRAD_APPLICANT_AWARD", "NEW_GRAD_APPLICANT_ACTIVITY",
-            "NEW_GRAD_APPLICANT_CAREER", "NEW_GRAD_APPLICANT_ESSAY", "NEW_GRAD_INTERVIEWER_GROUP", "NEW_GRAD_APPLICANT_SCHEDULE",
-            "NEW_GRAD_INTERVIEWER_SCHEDULE", "NEW_GRAD_PRE_INTERVIEW_REPORT", "NEW_GRAD_INTERVIEW_KIND_REPORT",
-            "NEW_GRAD_QUESTION_SET", "NEW_GRAD_QUESTION",
-            "NEW_GRAD_QUESTION_ASKED_MARK");
+    private static final List<String> NEW_GRAD = Arrays.asList("ITV_NEW_APLCNT_MST", "ITV_NEW_APLCNT_INFO", "ITV_NEW_APLCNT_EDU",
+            "ITV_NEW_APLCNT_CRS", "ITV_NEW_APLCNT_CERT", "ITV_NEW_APLCNT_AWD", "ITV_NEW_APLCNT_ACT",
+            "ITV_NEW_APLCNT_CARR", "ITV_NEW_APLCNT_ESSAY", "ITV_NEW_INTVR_GRP", "ITV_NEW_APLCNT_SCHD",
+            "ITV_NEW_INTVR_SCHD", "ITV_NEW_PRE_RPT", "ITV_NEW_TYPE_RPT",
+            "ITV_NEW_QST_MST", "ITV_NEW_QST_DTL",
+            "ITV_NEW_QST_ASK");
     private static final String NEW_GRAD_IDS = "NGI|NGK|NGP|NGQ";
-    private static final List<String> NEW_GRAD_LABELS = Arrays.asList("APPLICANT_NUMBER", "GROUP_CODE");
+    private static final List<String> NEW_GRAD_LABELS = Arrays.asList("APLCNT_NO", "GRP_CD");
 
     private final JdbcTemplate jdbc;
 
@@ -75,16 +75,16 @@ public class DataMultiplier {
      */
     public void spreadExperiencedDates() {
         // 사본 번호 × 7 을 75 로 나눈 나머지: 번호가 이웃한 사본끼리도 날짜가 멀리 떨어진다(사본이 열두 개뿐이어도 숨기는 것과 보이는 것이 섞인다)
-        String shift = "MOD(CAST(SUBSTR(APPLICANT_NUMBER, LOCATE('~', APPLICANT_NUMBER) + 1) AS INT) * 7, 75) - 45";
-        jdbc.update("UPDATE EXPERIENCED_INTERVIEW_SCHEDULE SET START_AT = DATEADD(DAY, " + shift + ", START_AT),"
-                + " END_AT = DATEADD(DAY, " + shift + ", END_AT) WHERE APPLICANT_NUMBER LIKE '%~%'");
+        String shift = "MOD(CAST(SUBSTR(APLCNT_NO, LOCATE('~', APLCNT_NO) + 1) AS INT) * 7, 75) - 45";
+        jdbc.update("UPDATE ITV_EXP_INTV_SCHD SET STRT_DT = DATEADD(DAY, " + shift + ", STRT_DT),"
+                + " END_DT = DATEADD(DAY, " + shift + ", END_DT) WHERE APLCNT_NO LIKE '%~%'");
     }
 
     /** 경력 사본 가운데 일부를 지움 표시한다(지원자 번호의 사본 번호가 divisor 의 배수인 지원자와 그 면접 일정). 지운 줄이 목록에서 빠지는지 볼 때 쓴다. */
     public void markSomeExperiencedDeleted(int divisor) {
-        String picked = "APPLICANT_NUMBER LIKE '%~%' AND MOD(CAST(SUBSTR(APPLICANT_NUMBER, LOCATE('~', APPLICANT_NUMBER) + 1) AS INT), " + divisor + ") = 0";
-        jdbc.update("UPDATE EXPERIENCED_INTERVIEW_SCHEDULE SET IS_DELETED = 'Y' WHERE " + picked);
-        jdbc.update("UPDATE EXPERIENCED_APPLICANT SET IS_DELETED = 'Y' WHERE " + picked);
+        String picked = "APLCNT_NO LIKE '%~%' AND MOD(CAST(SUBSTR(APLCNT_NO, LOCATE('~', APLCNT_NO) + 1) AS INT), " + divisor + ") = 0";
+        jdbc.update("UPDATE ITV_EXP_INTV_SCHD SET DEL_YN = 'Y' WHERE " + picked);
+        jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET DEL_YN = 'Y' WHERE " + picked);
     }
 
     /** 불린 사본을 모두 지운다(원본은 남는다). 다른 테스트가 같은 DB 를 쓰므로 견주기가 끝나면 부른다. */

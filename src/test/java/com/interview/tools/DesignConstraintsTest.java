@@ -47,8 +47,8 @@ class DesignConstraintsTest extends ApiTestSupport {
         // 견주는 것이 실제로 돈다: schema.sql 의 인덱스 · 유니크 제약 · 기본 키를 읽었다
         String schema = new String(Files.readAllBytes(new File(DesignConstraintsGenerator.SCHEMA).toPath()), StandardCharsets.UTF_8).toLowerCase();
         assertThat(DesignConstraintsGenerator.indexedColumns(schema))
-                .contains(DesignConstraintsGenerator.columnsKey("new_grad_question_set", "(recruitment_id, agent_id, applicant_number)"))
-                .contains(DesignConstraintsGenerator.columnsKey("agent", "(agent_id)")).hasSizeGreaterThan(100);
+                .contains(DesignConstraintsGenerator.columnsKey("ITV_NEW_QST_MST", "(RECRT_ID, AGENT_ID, APLCNT_NO)"))
+                .contains(DesignConstraintsGenerator.columnsKey("ITV_AGENT_MST", "(AGENT_ID)")).hasSizeGreaterThan(100);
     }
 
     /** 표와 칸마다 설명이 하나씩 있고, 없는 칸의 설명은 없다(Oracle 은 없는 칸의 COMMENT 에서 멈춘다). */
@@ -61,7 +61,7 @@ class DesignConstraintsTest extends ApiTestSupport {
             expected.add("TABLE " + table.group(1));
             for (String line : table.group(2).trim().split("\n")) {
                 String column = line.trim().split(" ")[0];
-                if (!"primary".equals(column)) {
+                if (!"constraint".equals(column)) {
                     expected.add("COLUMN " + table.group(1) + "." + column);
                 }
             }
@@ -82,14 +82,13 @@ class DesignConstraintsTest extends ApiTestSupport {
         // 시퀀스 넷을 설계의 설정으로 바꾼다(99,999,999 다음은 1. sequences.sql). H2 도 받는다
         assertThat(design.sequences).hasSize(4).allSatisfy(statement -> assertThat(statement).endsWith(" MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;"));
         assertThat(onH2.applied()).containsAll(design.sequences);
-        // CHECK · 외래 키 · 보통 인덱스 · 설명은 H2 에 모두 걸린다
-        assertThat(onH2.applied()).containsAll(design.checks).containsAll(design.foreignKeys).containsAll(design.indexes)
+        // 기본값: 모든 표의 삭제 여부('N')를 비롯해 설계에 적힌 것이 모두 나온다(schema.sql 에는 기본값이 없다)
+        assertThat(design.defaults).hasSizeGreaterThan(70).contains("ALTER TABLE ITV_PERSONA_MST MODIFY (DEL_YN DEFAULT 'N');");
+        // 기본값 · CHECK · 외래 키 · 인덱스 · 설명은 H2 에 모두 걸린다. 유니크는 쓰지 않으므로(2026-12-17) 건너뛰는 문장이 없다
+        assertThat(onH2.applied()).containsAll(design.defaults).containsAll(design.checks).containsAll(design.foreignKeys).containsAll(design.indexes)
                 .containsAll(design.comments);
-        // H2 가 받지 못하는 것은 함수 유니크 인덱스뿐이다(CASE WHEN · NVL). 이것은 Oracle 에서만 걸린다: 서버 검사와 잠금으로 지킨다
-        assertThat(onH2.skipped()).allSatisfy(statement -> {
-            assertThat(statement).startsWith("CREATE UNIQUE INDEX ");
-            assertThat(statement.contains("CASE WHEN") || statement.contains("NVL(")).isTrue();
-        });
+        assertThat(onH2.skipped()).isEmpty();
+        assertThat(design.sql).doesNotContainIgnoringCase("unique");
         assertThat(onH2.applied().size() + onH2.skipped().size()).isEqualTo(design.statements().size());
     }
 }

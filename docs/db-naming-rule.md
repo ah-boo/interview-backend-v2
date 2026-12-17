@@ -1,13 +1,15 @@
-# DB 명명 규칙 (초안)
+# DB 명명 규칙
 
-> 2026-12-16 초안(같은 날 고침: 연 · 월 · 일은 `YYYY` · `MM` · `DD`). 팀 검토용이다. **아직 코드 · DB · 기존 문서에는 적용하지 않았다.**
-> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 51개, 칸 약 550개(이름 299가지).
+> 2026-12-16 초안, **2026-12-17 확정 · 적용**(초안의 선택을 그대로 확정했다. 4장).
+> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 51개, 칸 약 550개(이름 298가지).
+> **이름의 정본은 이 문서의 표다.** 3장과 부록 A · B 를 고친 뒤 `python db/naming/build_names.py` 를 돌리면 `db/naming/abbreviations.tsv` · `names.tsv` 가 다시 만들어지고, 빌드(`OracleSchemaTest`)가 엔티티의 이름을 이 파일로 검사한다.
+> "지금" 열은 2026-12-17 까지 쓰던 옛 이름이다(옛 문서 · 옛 DB 를 읽을 때 찾아보는 용도).
 
 ## 1. 왜 바꾸나
 
 - 지금 이름은 LLM 과 사람이 바로 읽도록 영어 낱말을 풀어 썼다(`new_grad_applicant.next_attempt_at`).
 - 사내 다른 시스템은 "대문자 + 표준 약어 + 종류 끝말" 규칙을 쓴다(`WWR_WORKWEAR_MST`, `REG_DT`, `USE_YN`). 이 규칙에 맞추라는 요청을 받았다.
-- 이 문서는 그 규칙을 우리 DB 에 적용하면 이름이 어떻게 되는지 보여 준다. 4장의 "정해야 할 것"에 의견을 달아 주면 된다.
+- 이 문서는 그 규칙과, 규칙을 우리 DB 에 적용한 이름을 적는다.
 
 ## 2. 규칙
 
@@ -64,20 +66,24 @@
 
 사용 여부(`is_enabled`)는 `USE_YN` 이다.
 
-### 2.5 제약 · 인덱스 · 시퀀스 (제안)
+### 2.5 제약 · 인덱스 · 시퀀스
 
-받은 예시에는 없어서 제안으로 적는다. 지금은 `…_foreign_key`, `…_index` 처럼 풀어 써서 가장 긴 이름이 71자다.
+받은 예시에는 없어서 우리가 정했다. **유니크(UK)는 쓰지 않는다**(2026-12-17 결정. 겹치면 안 되는 것은 서버가 저장 전에 확인한다).
 
 | 종류 | 규칙 | 예 |
 |---|---|---|
 | 기본 키 | `PK_` + 표 | `PK_ITV_NEW_APLCNT_MST` |
 | 외래 키 | `FK_` + 표 + `_번호` | `FK_ITV_NEW_QST_DTL_01` |
-| 유니크 | `UK_` + 표 + `_번호` | `UK_ITV_PERSONA_MST_01` |
 | CHECK | `CK_` + 표 + `_번호` | `CK_ITV_PERSONA_MST_01` |
 | 인덱스 | `IX_` + 표 + `_번호` | `IX_ITV_EXP_INTV_SCHD_01` |
+
+번호는 설계 SQL(`docs/db-v2/20261204/*.sql`)에 적힌 순서다. **인덱스는 엔티티의 `@Index` 와 설계 SQL 양쪽에 같은 이름 · 같은 칸으로 적는다**(2026-12-17. 번호 이름은 겹치기 쉬워, 이름만 같고 칸이 다르면 `generateDesignConstraints` 가 멈춘다). 엔티티로 적을 수 없는 인덱스만 설계 SQL 에만 둔다.
+
+| 종류 | 규칙 | 예 |
+|---|---|---|
 | 시퀀스 | `ITV_` + 영역 + `_SEQ` | `ITV_NEW_SEQ`, `ITV_EXP_SEQ`, `ITV_QST_SEQ`, `ITV_CMN_SEQ` |
 
-## 3. 약어 사전 (초안)
+## 3. 약어 사전
 
 낱말 241개다. **약어는 이번에 지은 것이다. 사내 표준 용어 사전이 있으면 그쪽 약어로 바꾼다.** 한글은 그 낱말이 우리 칸 이름에서 쓰이는 뜻이다.
 
@@ -150,7 +156,7 @@
 | employed | 재직 | `EMPL` | result | 결과 | `RSLT` |
 | employee | 사원 | `EMP` | round | 차수 | `RND` |
 | enabled | 사용 | `USE` | rule | 규칙 | `RULE` |
-| end | 종료 | `END` | rw | (뜻 확인 필요) | `RW` |
+| end | 종료 | `END` | mail | 메일 | `MAIL` |
 | ended | 종료 | `END` | schedule | 일정 | `SCHD` |
 | enlisted | 입대 | `ENLST` | scheduled | 예약 | `SCHD` |
 | essay | 에세이 | `ESSAY` | school | 학교 | `SCHL` |
@@ -224,9 +230,11 @@
 | `speech_recognition_model_name` | `STT_MODEL_NM` | 길이 |
 | `join_…` / `leave_…` | `ENTR_…` / `RETR_…` | 입사 · 퇴사(`JOIN` 은 SQL 낱말) |
 
-## 4. 정해야 할 것
+## 4. 정한 것 (2026-12-17)
 
-| # | 물음 | 초안의 선택 |
+초안의 물음 여덟 가지를 초안의 선택대로 확정했다. 사내 표준 용어 사전이 나오면 3장의 약어만 바꿔 다시 적용한다.
+
+| # | 물음 | 정한 것 |
 |---|---|---|
 | 1 | 시스템 코드 `ITV` 를 써도 되나(사내에서 코드를 배정받아야 하나) | `ITV` |
 | 2 | 사내 표준 용어 사전이 있나. 있으면 3장의 약어를 그것으로 바꾼다 | 없다고 보고 지음 |
@@ -235,24 +243,30 @@
 | 5 | 일시(TIMESTAMP)와 날짜를 모두 `_DT` 로 써도 되나(`_DTM` 을 따로 쓰는 곳도 있다) | 모두 `_DT` |
 | 6 | 낱말 하나짜리 칸(`name` → `NM`, `status` → `STAT`, `content` → `CONT`)을 그대로 둘까, 앞에 주제를 붙일까(`APLCNT_NM`) | 그대로 |
 | 7 | 제약 · 인덱스 이름을 2.5절처럼 번호로 붙여도 되나 | 번호 |
-| 8 | 뜻을 모르는 칸 `rw`, `season_id` 는 이름을 바꾸기 전에 지울까 | 미정(설계 점검의 후보) |
+| 8 | 뜻을 모르는 칸 `rw`, `season_id` 는 이름을 바꾸기 전에 지울까 | 지웠다(저장만 하고 읽는 곳이 없었다) |
 
-## 5. 적용하면 바뀌는 것
+함께 정한 것: 유니크(UK)를 쓰지 않는다. 설계의 기본값(DEFAULT)은 DB 에도 건다. 날짜 칸의 형은 그대로 둔다. `recruiter_code` 는 값이 사번이라 `RECRTR_EMP_NO` 로, 리포트 설정의 포함 여부 넷은 여부 칸이라 `…_INCL_YN` 으로 한다.
+
+## 5. 적용해서 바뀐 것
 
 - **바뀌는 곳:** 엔티티의 표 · 칸 이름(51개 클래스), 조회 SQL(MyBatis XML 8개), 설계 SQL 7개, 생성물(`schema.sql` · `design-constraints.sql` · DB 명세서), 다시 만들기 스크립트, 이름을 다루는 도구와 테스트, 문서.
 - **바뀌지 않는 곳:** Java 필드 이름(`nextAttemptAt`), API 응답의 필드 이름, 화면, Agent. DB 이름만 바꾼다.
 - **DB:** 사내 DB 는 통째로 다시 만든다(데이터가 모두 지워진다). 옛 이름의 표는 지우는 목록에 남긴다.
-- **조회 SQL:** 지금은 칸 이름을 필드 이름에 자동으로 맞춘다. 이름이 달라지므로 SQL 마다 별칭을 적어야 한다(`a.APLCNT_NO AS applicant_number`).
+- **조회 SQL:** 전에는 칸 이름이 필드 이름과 같아 자동으로 맞았다. 이름이 달라져 SELECT 의 칸마다 별칭을 적었다(`a.APLCNT_NO AS applicant_number`). 새 조회도 그렇게 쓴다(skill `add-query-mapper`).
+- **이름이 대문자 그대로 나온다:** `common/TablePrefixNamingStrategy` 가 엔티티에 적은 이름의 대소문자를 바꾸지 않는다(Spring Boot 기본은 소문자로 바꾼다). `schema.sql` 에 규칙의 이름이 그대로 보인다.
+- **기본 키에 이름이 붙는다:** `schema.sql` 이 `constraint PK_표 primary key (…)` 로 적는다(전에는 이름이 없어 Oracle 이 `SYS_C…` 로 지었다).
+- **바꾼 방법:** 이 문서의 표 → `python db/naming/build_names.py` → `db/naming/abbreviations.tsv` · `names.tsv` → `python db/naming/apply_names.py`(한 번 돌렸다. 이미 새 이름이면 아무것도 하지 않는다).
 
 ## 6. LLM 과 함께 일할 때
 
-약어는 LLM 이 뜻을 추측하거나 같은 낱말을 다르게 줄일 위험이 있다. 적용할 때 아래를 함께 만든다.
+약어는 LLM 이 뜻을 추측하거나 같은 낱말을 다르게 줄일 위험이 있다. 그래서 아래를 함께 두었다.
 
 | 장치 | 역할 |
 |---|---|
-| 약어 사전 파일 | 낱말 → 약어의 정본. 새 이름은 여기서만 찾는다 |
-| 자동 검사 | 사전에 없는 약어가 이름에 들어가면 빌드가 실패한다(`OracleSchemaTest` 에 더한다) |
-| 작업 지침 | `AGENTS.md` 와 엔티티 추가 절차에 "사전을 먼저 본다"를 적는다 |
+| 약어 사전 파일 `db/naming/abbreviations.tsv` | 낱말 → 약어. 이 문서 3장에서 `build_names.py` 가 뽑는다(정본은 이 문서). 새 이름은 여기서만 찾는다 |
+| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 51개, 칸 298가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
+| 자동 검사 | `OracleSchemaTest`: 사전에 없는 낱말, 부록에 없는 이름, 소문자, 길이(표 26 · 칸 30), `ITV_` 없는 표, 모양이 다른 인덱스 · 시퀀스 이름, 유니크가 있으면 빌드가 실패한다. `TablePrefixTest`: 매퍼 XML 의 표 이름이 `schema.sql` 에 있는지 본다 |
+| 작업 지침 | `AGENTS.md` 2장과 엔티티 추가 절차(skill `add-entity-and-migration`)에 "이름을 지어내지 않는다. 사전을 먼저 본다"를 적었다 |
 | 칸 설명 | 모든 칸의 한글 설명(COMMENT)과 DB 명세서는 그대로 둔다. 약어 옆에 뜻이 늘 있다 |
 | Java 이름 | 엔티티의 필드 이름은 풀어 쓴 영어로 둔다. LLM 이 주로 읽는 코드는 지금과 같다 |
 
@@ -260,34 +274,34 @@
 
 | 영역 | 지금 | 바꾼 이름 | 내용 |
 |---|---|---|---|
-| 공통 | `agent` | `ITV_AGENT_MST` | 에이전트(면접 종류) |
+| 공통 | `agent` | `ITV_AGENT_MST` | 에이전트 |
 | 공통 | `persona` | `ITV_PERSONA_MST` | 페르소나 |
 | 공통 | `permission` | `ITV_PERM_MST` | 권한 |
 | 공통 | `permission_assignment` | `ITV_PERM_ASGN` | 권한 연결 |
 | 공통 | `question_type` | `ITV_QST_TYPE` | 질문 유형 |
-| 공통 | `question_generation_setting` | `ITV_QST_GEN_SET` | 질문 준비 |
-| 공통 | `follow_up_setting` | `ITV_FLW_SET` | 꼬리 질문 추천 |
-| 공통 | `report_setting` | `ITV_RPT_SET` | 리포트 작성 |
+| 공통 | `question_generation_setting` | `ITV_QST_GEN_SET` | 질문 준비 설정 |
+| 공통 | `follow_up_setting` | `ITV_FLW_SET` | 꼬리 질문 추천 설정 |
+| 공통 | `report_setting` | `ITV_RPT_SET` | 리포트 작성 설정 |
 | 공통 | `report_item` | `ITV_RPT_ITM` | 리포트 항목 |
 | 신입 | `new_grad_recruitment` | `ITV_NEW_RECRT_MST` | 채용 시즌 |
 | 신입 | `new_grad_applicant` | `ITV_NEW_APLCNT_MST` | 신입 지원자 |
-| 신입 | `new_grad_applicant_basic` | `ITV_NEW_APLCNT_INFO` | 기본사항 |
-| 신입 | `new_grad_applicant_education` | `ITV_NEW_APLCNT_EDU` | 학력사항 |
-| 신입 | `new_grad_applicant_course` | `ITV_NEW_APLCNT_CRS` | 입력과목 |
-| 신입 | `new_grad_applicant_certificate` | `ITV_NEW_APLCNT_CERT` | 어학및자격사항 |
-| 신입 | `new_grad_applicant_award` | `ITV_NEW_APLCNT_AWD` | 수상경력 |
-| 신입 | `new_grad_applicant_activity` | `ITV_NEW_APLCNT_ACT` | 대내외활동 |
-| 신입 | `new_grad_applicant_career` | `ITV_NEW_APLCNT_CARR` | 경력사항 |
-| 신입 | `new_grad_applicant_essay` | `ITV_NEW_APLCNT_ESSAY` | 에세이 |
-| 신입 | `new_grad_applicant_schedule` | `ITV_NEW_APLCNT_SCHD` | 지원자 일정 |
+| 신입 | `new_grad_applicant_basic` | `ITV_NEW_APLCNT_INFO` | 신입 기본사항 |
+| 신입 | `new_grad_applicant_education` | `ITV_NEW_APLCNT_EDU` | 신입 학력사항 |
+| 신입 | `new_grad_applicant_course` | `ITV_NEW_APLCNT_CRS` | 신입 입력과목 |
+| 신입 | `new_grad_applicant_certificate` | `ITV_NEW_APLCNT_CERT` | 신입 어학및자격사항 |
+| 신입 | `new_grad_applicant_award` | `ITV_NEW_APLCNT_AWD` | 신입 수상경력 |
+| 신입 | `new_grad_applicant_activity` | `ITV_NEW_APLCNT_ACT` | 신입 대내외활동 |
+| 신입 | `new_grad_applicant_career` | `ITV_NEW_APLCNT_CARR` | 신입 경력사항 |
+| 신입 | `new_grad_applicant_essay` | `ITV_NEW_APLCNT_ESSAY` | 신입 에세이 |
+| 신입 | `new_grad_applicant_schedule` | `ITV_NEW_APLCNT_SCHD` | 신입 지원자 일정 |
 | 신입 | `new_grad_interviewer_group` | `ITV_NEW_INTVR_GRP` | 평가위원조 |
-| 신입 | `new_grad_interviewer_schedule` | `ITV_NEW_INTVR_SCHD` | 면접위원 일정 |
-| 신입 | `new_grad_pre_interview_report` | `ITV_NEW_PRE_RPT` | 사전 리포트 |
-| 신입 | `new_grad_interview_kind_report` | `ITV_NEW_TYPE_RPT` | 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 |
-| 신입 | `new_grad_question_set` | `ITV_NEW_QST_MST` | 질문 묶음 |
-| 신입 | `new_grad_question` | `ITV_NEW_QST_DTL` | 면접 질문 |
-| 신입 | `new_grad_question_asked_mark` | `ITV_NEW_QST_ASK` | 물었음 표시 |
-| 경력 | `experienced_applicant` | `ITV_EXP_APLCNT_MST` | 경력 기본사항 |
+| 신입 | `new_grad_interviewer_schedule` | `ITV_NEW_INTVR_SCHD` | 신입 면접위원 일정 |
+| 신입 | `new_grad_pre_interview_report` | `ITV_NEW_PRE_RPT` | 신입 사전 리포트 |
+| 신입 | `new_grad_interview_kind_report` | `ITV_NEW_TYPE_RPT` | 신입 면접 종류별 리포트 |
+| 신입 | `new_grad_question_set` | `ITV_NEW_QST_MST` | 신입 질문 묶음 |
+| 신입 | `new_grad_question` | `ITV_NEW_QST_DTL` | 신입 면접 질문 |
+| 신입 | `new_grad_question_asked_mark` | `ITV_NEW_QST_ASK` | 신입 물었음 표시 |
+| 경력 | `experienced_applicant` | `ITV_EXP_APLCNT_MST` | 경력 지원자 |
 | 경력 | `experienced_applicant_education` | `ITV_EXP_APLCNT_EDU` | 경력 학력 |
 | 경력 | `experienced_applicant_work_career` | `ITV_EXP_APLCNT_WORK_CARR` | 경력 근무경력 |
 | 경력 | `experienced_applicant_research_career` | `ITV_EXP_APLCNT_RSCH_CARR` | 경력 연구경력 |
@@ -296,23 +310,23 @@
 | 경력 | `experienced_applicant_motivation` | `ITV_EXP_APLCNT_MOTV` | 경력 지원동기 |
 | 경력 | `experienced_applicant_attachment` | `ITV_EXP_APLCNT_ATCH` | 경력 첨부파일 |
 | 경력 | `experienced_applicant_import` | `ITV_EXP_APLCNT_IMP` | 경력 불러오기 기록 |
-| 경력 | `experienced_applicant_import_result` | `ITV_EXP_APLCNT_IMP_RSLT` | 경력 불러오기 결과(지원자별) |
+| 경력 | `experienced_applicant_import_result` | `ITV_EXP_APLCNT_IMP_RSLT` | 경력 불러오기 결과 |
 | 경력 | `experienced_interview_schedule` | `ITV_EXP_INTV_SCHD` | 경력 면접 일정 |
-| 경력 | `experienced_interview_schedule_interviewer` | `ITV_EXP_INTV_SCHD_INTVR` | 경력 면접 일정 × 면접위원 |
+| 경력 | `experienced_interview_schedule_interviewer` | `ITV_EXP_INTV_SCHD_INTVR` | 경력 면접 일정 면접위원 |
 | 경력 | `experienced_interview_session` | `ITV_EXP_INTV_SESS` | 경력 면접 방 |
 | 경력 | `experienced_interview_utterance` | `ITV_EXP_INTV_UTTR` | 경력 받아 적은 말 |
 | 경력 | `experienced_interview_report` | `ITV_EXP_INTV_RPT` | 경력 AI 리포트 |
 | 경력 | `experienced_pre_interview_report` | `ITV_EXP_PRE_RPT` | 경력 사전 리포트 |
-| 경력 | `experienced_pre_interview_report_attachment` | `ITV_EXP_PRE_RPT_ATCH` | 경력 사전 리포트 × 첨부파일 |
-| 경력 | `experienced_interview_kind_report` | `ITV_EXP_TYPE_RPT` | 경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을  |
+| 경력 | `experienced_pre_interview_report_attachment` | `ITV_EXP_PRE_RPT_ATCH` | 경력 사전 리포트 첨부파일 |
+| 경력 | `experienced_interview_kind_report` | `ITV_EXP_TYPE_RPT` | 경력 면접 종류별 리포트 |
 | 경력 | `experienced_question_set` | `ITV_EXP_QST_MST` | 경력 질문 묶음 |
 | 경력 | `experienced_question` | `ITV_EXP_QST_DTL` | 경력 면접 질문 |
 | 경력 | `experienced_question_asked_mark` | `ITV_EXP_QST_ASK` | 경력 물었음 표시 |
-| 경력 | `experienced_follow_up_recommendation` | `ITV_EXP_FLW_RCMD` | 경력 실시간 꼬리 질문 추천 |
+| 경력 | `experienced_follow_up_recommendation` | `ITV_EXP_FLW_RCMD` | 경력 꼬리 질문 추천 |
 | 경력 | `experienced_follow_up_adoption` | `ITV_EXP_FLW_ADPT` | 경력 꼬리 질문 채택 |
 | 경력 | `experienced_mail_delivery` | `ITV_EXP_MAIL_SEND` | 경력 메일 발송 |
 
-## 부록 B. 칸 이름 (299가지)
+## 부록 B. 칸 이름 (298가지)
 
 같은 이름의 칸은 어느 표에서나 같은 새 이름을 쓴다. 한글 이름은 설계의 칸 설명에서 가져왔고, 설명이 길면 약어 사전의 한글 뜻을 이어 적었다. 자세한 뜻은 DB 명세서에 있다.
 
@@ -404,6 +418,7 @@
 | `expected_follow_up_count` | `EXPT_FLW_CNT` | 예상 꼬리질문 수 | 1 |
 | `extracted_at` | `EXTR_DT` | 추출 일시 | 1 |
 | `extracted_text` | `EXTR_TXT` | 추출한 글 | 1 |
+| `extracted_text_round` | `EXTR_TXT_RND` | 추출한 글의 회차 | 1 |
 | `extraction_method` | `EXTR_MTHD` | 추출 방식 | 1 |
 | `extraction_round` | `EXTR_RND` | 추출 회차 | 1 |
 | `extraction_status` | `EXTR_STAT` | 추출 상태 | 1 |
@@ -440,10 +455,10 @@
 | `hobby_and_skill` | `HOBBY_SKILL` | 취미 · 특기 | 1 |
 | `import_id` | `IMP_ID` | 가져오기 ID | 2 |
 | `import_status` | `IMP_STAT` | 가져오기 상태 | 1 |
-| `include_good` | `INCL_GOOD` | 우수 포함 | 1 |
-| `include_quote` | `INCL_QUOTE` | 인용 포함 | 1 |
-| `include_unknown` | `INCL_UNKN` | 미확인 포함 | 1 |
-| `include_weak` | `INCL_WEAK` | 미흡 포함 | 1 |
+| `include_good` | `GOOD_INCL_YN` | 우수 포함 | 1 |
+| `include_quote` | `QUOTE_INCL_YN` | 인용 포함 | 1 |
+| `include_unknown` | `UNKN_INCL_YN` | 미확인 포함 | 1 |
+| `include_weak` | `WEAK_INCL_YN` | 미흡 포함 | 1 |
 | `interview_at` | `INTV_DT` | 면접일 | 1 |
 | `interview_end_date` | `INTV_END_DT` | 면접 종료일 | 1 |
 | `interview_id` | `INTV_ID` | 면접 ID | 5 |
@@ -543,7 +558,7 @@
 | `recommendation_count` | `RCMD_CNT` | 추천 횟수 | 1 |
 | `recommendation_id` | `RCMD_ID` | 추천 ID | 3 |
 | `recommendation_text` | `RCMD_TXT` | 추천 질문 내용 | 1 |
-| `recruiter_code` | `RECRTR_CD` | 채용담당자 사번 | 1 |
+| `recruiter_employee_number` | `RECRTR_EMP_NO` | 채용담당자 사번 | 1 |
 | `recruitment_category` | `RECRT_CTGR` | 채용구분 | 1 |
 | `recruitment_id` | `RECRT_ID` | 채용 시즌 ID | 16 |
 | `recruitment_name` | `RECRT_NM` | 채용 시즌 이름 | 1 |
@@ -569,14 +584,12 @@
 | `respected_reason` | `RSPCT_RSN` | 존경이유 | 1 |
 | `responsibilities` | `RESP` | 담당업무 | 1 |
 | `result_code` | `RSLT_CD` | 결과 코드 | 1 |
-| `rw` | `RW` | (뜻 확인 필요) | 1 |
 | `schedule_alert_count` | `SCHD_ALERT_CNT` | 일정 알림 수 | 1 |
 | `schedule_number` | `SCHD_NO` | 일정 번호 | 1 |
 | `school_code` | `SCHL_CD` | 학교코드 | 1 |
 | `school_location` | `SCHL_LOC` | 학교 소재지 | 1 |
 | `school_name` | `SCHL_NM` | 학교명 | 4 |
 | `score` | `SCORE` | 점수 | 1 |
-| `season_id` | `SEASON_ID` | (뜻 확인 필요) | 1 |
 | `semester` | `SEM` | 학기 | 1 |
 | `sent_at` | `SEND_DT` | 발송 일시 | 1 |
 | `sequence_number` | `SEQ` | 순번 | 16 |

@@ -1,0 +1,350 @@
+kind	old_name	new_name	korean
+table	agent	ITV_AGENT_MST	에이전트
+table	persona	ITV_PERSONA_MST	페르소나
+table	permission	ITV_PERM_MST	권한
+table	permission_assignment	ITV_PERM_ASGN	권한 연결
+table	question_type	ITV_QST_TYPE	질문 유형
+table	question_generation_setting	ITV_QST_GEN_SET	질문 준비 설정
+table	follow_up_setting	ITV_FLW_SET	꼬리 질문 추천 설정
+table	report_setting	ITV_RPT_SET	리포트 작성 설정
+table	report_item	ITV_RPT_ITM	리포트 항목
+table	new_grad_recruitment	ITV_NEW_RECRT_MST	채용 시즌
+table	new_grad_applicant	ITV_NEW_APLCNT_MST	신입 지원자
+table	new_grad_applicant_basic	ITV_NEW_APLCNT_INFO	신입 기본사항
+table	new_grad_applicant_education	ITV_NEW_APLCNT_EDU	신입 학력사항
+table	new_grad_applicant_course	ITV_NEW_APLCNT_CRS	신입 입력과목
+table	new_grad_applicant_certificate	ITV_NEW_APLCNT_CERT	신입 어학및자격사항
+table	new_grad_applicant_award	ITV_NEW_APLCNT_AWD	신입 수상경력
+table	new_grad_applicant_activity	ITV_NEW_APLCNT_ACT	신입 대내외활동
+table	new_grad_applicant_career	ITV_NEW_APLCNT_CARR	신입 경력사항
+table	new_grad_applicant_essay	ITV_NEW_APLCNT_ESSAY	신입 에세이
+table	new_grad_applicant_schedule	ITV_NEW_APLCNT_SCHD	신입 지원자 일정
+table	new_grad_interviewer_group	ITV_NEW_INTVR_GRP	평가위원조
+table	new_grad_interviewer_schedule	ITV_NEW_INTVR_SCHD	신입 면접위원 일정
+table	new_grad_pre_interview_report	ITV_NEW_PRE_RPT	신입 사전 리포트
+table	new_grad_interview_kind_report	ITV_NEW_TYPE_RPT	신입 면접 종류별 리포트
+table	new_grad_question_set	ITV_NEW_QST_MST	신입 질문 묶음
+table	new_grad_question	ITV_NEW_QST_DTL	신입 면접 질문
+table	new_grad_question_asked_mark	ITV_NEW_QST_ASK	신입 물었음 표시
+table	experienced_applicant	ITV_EXP_APLCNT_MST	경력 지원자
+table	experienced_applicant_education	ITV_EXP_APLCNT_EDU	경력 학력
+table	experienced_applicant_work_career	ITV_EXP_APLCNT_WORK_CARR	경력 근무경력
+table	experienced_applicant_research_career	ITV_EXP_APLCNT_RSCH_CARR	경력 연구경력
+table	experienced_applicant_language_certificate	ITV_EXP_APLCNT_LANG_CERT	경력 어학자격
+table	experienced_applicant_activity	ITV_EXP_APLCNT_ACT	경력 면담지원활동
+table	experienced_applicant_motivation	ITV_EXP_APLCNT_MOTV	경력 지원동기
+table	experienced_applicant_attachment	ITV_EXP_APLCNT_ATCH	경력 첨부파일
+table	experienced_applicant_import	ITV_EXP_APLCNT_IMP	경력 불러오기 기록
+table	experienced_applicant_import_result	ITV_EXP_APLCNT_IMP_RSLT	경력 불러오기 결과
+table	experienced_interview_schedule	ITV_EXP_INTV_SCHD	경력 면접 일정
+table	experienced_interview_schedule_interviewer	ITV_EXP_INTV_SCHD_INTVR	경력 면접 일정 면접위원
+table	experienced_interview_session	ITV_EXP_INTV_SESS	경력 면접 방
+table	experienced_interview_utterance	ITV_EXP_INTV_UTTR	경력 받아 적은 말
+table	experienced_interview_report	ITV_EXP_INTV_RPT	경력 AI 리포트
+table	experienced_pre_interview_report	ITV_EXP_PRE_RPT	경력 사전 리포트
+table	experienced_pre_interview_report_attachment	ITV_EXP_PRE_RPT_ATCH	경력 사전 리포트 첨부파일
+table	experienced_interview_kind_report	ITV_EXP_TYPE_RPT	경력 면접 종류별 리포트
+table	experienced_question_set	ITV_EXP_QST_MST	경력 질문 묶음
+table	experienced_question	ITV_EXP_QST_DTL	경력 면접 질문
+table	experienced_question_asked_mark	ITV_EXP_QST_ASK	경력 물었음 표시
+table	experienced_follow_up_recommendation	ITV_EXP_FLW_RCMD	경력 꼬리 질문 추천
+table	experienced_follow_up_adoption	ITV_EXP_FLW_ADPT	경력 꼬리 질문 채택
+table	experienced_mail_delivery	ITV_EXP_MAIL_SEND	경력 메일 발송
+column	academic_note	ACAD_NOTE	학업과정중특기사항
+column	acquired_at	ACQ_DT	취득일자
+column	activity_detail	ACT_DTL	활동내용
+column	activity_name	ACT_NM	활동명
+column	activity_type	ACT_TYPE	활동구분
+column	admission_at	ADMS_DT	입학일
+column	admission_year_month	ADMS_YYYYMM	입학 연월
+column	adoption_method	ADPT_MTHD	채택 방식
+column	advisor	ADVSR	지도교수
+column	agent_id	AGENT_ID	에이전트 ID
+column	agent_recommendation_key	AGENT_RCMD_KEY	에이전트 추천 번호
+column	ai_model_name	AI_MODEL_NM	AI 모델명
+column	applicant_name	APLCNT_NM	지원자 이름
+column	applicant_number	APLCNT_NO	지원자 번호(접수번호)
+column	applicant_type	APLCNT_TYPE	지원자 유형
+column	apply_department_code	APLY_DEPT_CD	지원부서코드
+column	apply_department_name	APLY_DEPT_NM	지원부서명
+column	apply_division	APLY_DIV	지원부문
+column	apply_division_1	APLY_DIV_1	지원부문_1
+column	apply_education	APLY_EDU	지원학력
+column	asked_at_sequence_number	ASK_SEQ	물은 때의 발화 순번
+column	asked_mark_id	ASK_MARK_ID	물었음 표시 ID
+column	attachment_id	ATCH_ID	첨부파일 ID
+column	attempt_count	ATMPT_CNT	시도 횟수
+column	award_detail	AWD_DTL	수상상세설명
+column	award_name	AWD_NM	수상명
+column	award_organization	AWD_ORG	수상단체
+column	award_type	AWD_TYPE	수상 구분
+column	award_year_month	AWD_YYYYMM	수상 연월
+column	badge_tone	BADGE_TONE	이름 배지의 색
+column	banned_question	BAN_QST	공통 금지 질문
+column	base_question_set_id	BASE_QST_SET_ID	기준 질문 묶음 ID
+column	career_detail	CARR_DTL	경력상세설명
+column	career_summary	CARR_SUMM	경력 요약
+column	category	CTGR	분류
+column	category_code	CTGR_CD	분류 코드
+column	certificate_grade	CERT_GRD	자격등급
+column	certificate_name	CERT_NM	자격명
+column	certificate_number	CERT_NO	취득번호
+column	check_points	CHK_PNT	핵심 검증사항
+column	college_name	COLG_NM	단과대학
+column	company_name	CMPNY_NM	기업명
+column	content	CONT	내용
+column	copied_from_question_id	COPY_FROM_QST_ID	복사 출처 질문 ID
+column	course_name	CRS_NM	전공과목명
+column	course_type	CRS_TYPE	과목 구분
+column	course_year	CRS_YYYY	수강년도
+column	created_at	REG_DT	등록일
+column	created_by	REG_ID	등록자 사번
+column	creation_cause	CRT_CAUSE	생성 원인
+column	credit	CRDT	취득학점
+column	data_base_at	DATA_BASE_DT	데이터기준일
+column	default_question_id	DFLT_QST_ID	기본 질문 ID
+column	default_question_set_id	DFLT_QST_SET_ID	기본 질문 묶음 ID
+column	delivery_status	SEND_STAT	발송 상태
+column	department	DEPT	부서명
+column	department_code	DEPT_CD	부서 코드
+column	description	DSCR	설명
+column	desired_job_1	DSRD_JOB_1	희망직군1
+column	desired_job_2	DSRD_JOB_2	희망직군2
+column	desired_job_3	DSRD_JOB_3	희망직군3
+column	desired_region_1	DSRD_RGN_1	희망지역1
+column	desired_region_2	DSRD_RGN_2	희망지역2
+column	desired_region_3	DSRD_RGN_3	희망지역3
+column	document_type	DOC_TYPE	문서유형
+column	education_level	EDU_LVL	학력 구분
+column	employee_number	EMP_NO	사번
+column	end_at	END_DT	종료일
+column	end_offset_milliseconds	END_OFST_MS	종료 위치(밀리초)
+column	end_year_month	END_YYYYMM	종료 연월
+column	ended_at	END_DT	종료 일시
+column	ended_by	END_ID	종료한 사람 사번
+column	essay_1	ESSAY_1	에세이1
+column	essay_2	ESSAY_2	에세이2
+column	essay_3	ESSAY_3	에세이3
+column	essay_4	ESSAY_4	에세이4
+column	essay_topic_1	ESSAY_TOPIC_1	에세이주제1
+column	essay_topic_2	ESSAY_TOPIC_2	에세이주제2
+column	essay_topic_3	ESSAY_TOPIC_3	에세이주제3
+column	essay_topic_4	ESSAY_TOPIC_4	에세이주제4
+column	evaluation_guide	EVAL_GUIDE	평가 가이드
+column	existing_applicant_count	EXIST_APLCNT_CNT	기존 지원자 수
+column	expected_answer_types	EXPT_ANS_TYPE	예상 답변 유형
+column	expected_follow_up_count	EXPT_FLW_CNT	예상 꼬리질문 수
+column	extracted_at	EXTR_DT	추출 일시
+column	extracted_text	EXTR_TXT	추출한 글
+column	extracted_text_round	EXTR_TXT_RND	추출한 글의 회차
+column	extraction_method	EXTR_MTHD	추출 방식
+column	extraction_round	EXTR_RND	추출 회차
+column	extraction_status	EXTR_STAT	추출 상태
+column	failure_reason	FAIL_RSN	실패 사유
+column	fallback_question	FLBK_QST	대체 질문
+column	file_applicant_name	FILE_APLCNT_NM	파일에 적힌 이름
+column	file_kind	FILE_TYPE	파일 종류
+column	file_name	FILE_NM	파일명
+column	file_size	FILE_SIZE	파일크기
+column	final_education	FINAL_EDU	최종학력
+column	finished_at	FIN_DT	완료 일시
+column	first_question_score	FIRST_QST_SCORE	첫 질문 점수
+column	follow_up_guide	FLW_GUIDE	꼬리 질문 가이드
+column	generated_at	GEN_DT	생성 일시
+column	generation_criteria	GEN_CRIT	질문 생성 기준
+column	generation_guide	GEN_GUIDE	생성 가이드
+column	generation_result	GEN_RSLT	생성 결과
+column	generation_status	GEN_STAT	생성 상태
+column	grade	GRD	취득학점_1(파일의 열 이름)
+column	grade_point_converted	GPA_CONV	환산학점
+column	grade_point_earned	GPA_EARN	취득학점
+column	grade_point_maximum	GPA_MAX	만점학점
+column	grade_score	GRD_SCORE	등급점수
+column	grade_year	SCHL_GRD	학년
+column	graduate_detail_major	GRAD_DTL_MAJOR	석사이상세부전공
+column	graduate_thesis_title	GRAD_THESIS_TITLE	석사이상논문명
+column	graduation_at	GRDT_DT	졸업일
+column	graduation_status	GRDT_STAT	졸업여부
+column	graduation_year_month	GRDT_YYYYMM	졸업 연월
+column	grant_source	GRANT_SRC	부여 근거
+column	group_code	GRP_CD	평가위원조 코드
+column	group_name	GRP_NM	조 이름
+column	guard_rule	GUARD_RULE	지침
+column	hobby_and_skill	HOBBY_SKILL	취미 · 특기
+column	import_id	IMP_ID	가져오기 ID
+column	import_status	IMP_STAT	가져오기 상태
+column	include_good	GOOD_INCL_YN	우수 포함
+column	include_quote	QUOTE_INCL_YN	인용 포함
+column	include_unknown	UNKN_INCL_YN	미확인 포함
+column	include_weak	WEAK_INCL_YN	미흡 포함
+column	interview_at	INTV_DT	면접일
+column	interview_end_date	INTV_END_DT	면접 종료일
+column	interview_id	INTV_ID	면접 ID
+column	interview_kind_code	INTV_TYPE_CD	면접 종류 코드
+column	interview_kind_name	INTV_TYPE_NM	면접 종류 이름
+column	interview_order	INTV_SEQ	조 안의 순번
+column	interview_session_id	INTV_SESS_ID	면접 진행 ID
+column	interview_start_date	INTV_STRT_DT	면접 시작일
+column	interview_style	INTV_STYLE	면접 스타일
+column	is_ai_enabled	AI_USE_YN	AI 사용 여부
+column	is_apply_education	APLY_EDU_YN	지원 학력 여부
+column	is_current	CUR_YN	현재 여부
+column	is_deleted	DEL_YN	삭제 여부
+column	is_employed	EMPL_YN	재직 여부
+column	is_enabled	USE_YN	사용 여부
+column	is_fallback	FLBK_YN	대체 질문 여부
+column	is_fill_only	FILL_ONLY_YN	채움 전용 여부
+column	is_final_education	FINAL_EDU_YN	최종 학력 여부
+column	is_integrated_phd	INTG_PHD_YN	통합 박사 여부
+column	is_intern	INTERN_YN	인턴 여부
+column	is_main_career	MAIN_CARR_YN	주 경력 여부
+column	item_name	ITM_NM	리포트 항목 이름
+column	job_category	JOB_CTGR	지원직군
+column	job_duty	JOB_DUTY	직무
+column	job_group	JOB_GRP	그룹직군
+column	job_group_1	JOB_GRP_1	그룹직군_1
+column	job_posting_number	JOB_POST_NO	지원공고번호
+column	job_title	JOB_TITLE	직책
+column	join_at	ENTR_DT	입사일
+column	join_year_month	ENTR_YYYYMM	입사 연월
+column	kind_report_id	TYPE_RPT_ID	종류별 리포트 ID
+column	knox_id	KNOX_ID	녹스아이디
+column	lab_name	LAB_NM	연구실
+column	language	LANG	언어
+column	last_attempted_at	LAST_ATMPT_DT	마지막 시도 일시
+column	leave_at	RETR_DT	퇴사일
+column	leave_year_month	RETR_YYYYMM	퇴사 연월
+column	liberal_credit	LBRL_CRDT	교양기타이수학점
+column	liberal_grade_point_average	LBRL_GPA_AVG	교양기타평균평점
+column	liberal_grade_point_converted	LBRL_GPA_CONV	교양기타환산학점
+column	liberal_grade_point_maximum	LBRL_GPA_MAX	교양기타만점
+column	location	LOC	소재지
+column	main_activities	MAIN_ACT	주요활동사항
+column	main_interviewer_employee_number	MAIN_INTVR_EMP_NO	주 면접위원 사번
+column	major_credit	MAJOR_CRDT	전공이수학점
+column	major_field	MAJOR_FIELD	전공계열
+column	major_grade_point_average	MAJOR_GPA_AVG	전공평균평점
+column	major_grade_point_converted	MAJOR_GPA_CONV	전공환산학점
+column	major_grade_point_maximum	MAJOR_GPA_MAX	전공만점
+column	major_name	MAJOR_NM	전공
+column	match_status	MATCH_STAT	매칭 상태
+column	max_question_count	MAX_QST_CNT	최대 질문 수
+column	maximum_score	MAX_SCORE	자격만점
+column	military_branch	MIL_BRANCH	군별
+column	military_discharge_rank	MIL_DSCHG_RANK	전역계급
+column	military_discharge_type	MIL_DSCHG_TYPE	전역구분
+column	military_discharged_at	MIL_DSCHG_DT	전역일
+column	military_enlisted_at	MIL_ENLST_DT	입대일
+column	military_exemption_reason	MIL_EXMP_RSN	면제세부사유
+column	military_exemption_type	MIL_EXMP_TYPE	비대상면제구분
+column	military_period	MIL_PERIOD	병역기간
+column	military_service_status	MIL_SVC_STAT	병역구분
+column	name	NM	이름
+column	needs_regeneration	REGEN_NEED_YN	재생성 필요 여부
+column	new_applicant_count	NEW_APLCNT_CNT	신규 지원자 수
+column	new_attachment_count	NEW_ATCH_CNT	신규 첨부 수
+column	next_attempt_at	NEXT_ATMPT_DT	다음 시도 일시
+column	origin_kind	ORGN_TYPE	출처 종류
+column	parent_question_id	PRNT_QST_ID	상위 질문 ID
+column	pass_status	PASS_STAT	합불상태
+column	permission_assignment_id	PERM_ASGN_ID	권한 연결 ID
+column	permission_code	PERM_CD	권한 코드
+column	permission_name	PERM_NM	권한명
+column	persona_id	PERSONA_ID	페르소나 ID
+column	persona_name	PERSONA_NM	페르소나 이름
+column	place_name	PLACE_NM	장소명
+column	position	POS	직위
+column	pre_interview_report_id	PRE_RPT_ID	사전 리포트 ID
+column	prepared_question_id	PREP_QST_ID	준비 질문 ID
+column	priority_rank	PRIO_RANK	순위
+column	progress_stage	PROG_STAGE	진행단계
+column	prompt_version	PROMPT_VER	프롬프트 버전
+column	purpose	PURP	확인 목적
+column	question_examples	QST_EXMPL	질문 예시
+column	question_id	QST_ID	질문 ID
+column	question_length	QST_LEN	질문 길이
+column	question_set_id	QST_SET_ID	질문 묶음 ID
+column	question_text	QST_TXT	질문 내용
+column	question_type_id	QST_TYPE_ID	질문 유형 ID
+column	question_type_name	QST_TYPE_NM	질문 유형 이름
+column	question_type_priority	QST_TYPE_PRIO	질문 유형 우선순위
+column	rationale	RATNL	추천 근거
+column	raw_text	RAW_TXT	원본 글
+column	received_applicant_count	RCV_APLCNT_CNT	받은 지원자 수
+column	received_schedule_count	RCV_SCHD_CNT	받은 일정 수
+column	recipient_email	RCPT_EMAIL	수신자 이메일
+column	recommendation_count	RCMD_CNT	추천 횟수
+column	recommendation_id	RCMD_ID	추천 ID
+column	recommendation_text	RCMD_TXT	추천 질문 내용
+column	recruiter_employee_number	RECRTR_EMP_NO	채용담당자 사번
+column	recruitment_category	RECRT_CTGR	채용구분
+column	recruitment_id	RECRT_ID	채용 시즌 ID
+column	recruitment_name	RECRT_NM	채용 시즌 이름
+column	recruitment_round	RECRT_RND	채용차수
+column	recruitment_year	RECRT_YYYY	채용년도
+column	refined_text	RFN_TXT	다듬은 글
+column	regeneration_requested_at	REGEN_REQ_DT	재생성 요청 일시
+column	regeneration_requested_by	REGEN_REQ_ID	재생성 요청자 사번
+column	regeneration_scheduled_at	REGEN_SCHD_DT	재생성 예약 일시
+column	regeneration_scope	REGEN_SCOPE	재생성 범위
+column	remark	RMK	비고
+column	report_item_id	RPT_ITM_ID	리포트 항목 ID
+column	report_status	RPT_STAT	리포트 상태
+column	required_language	REQD_LANG	필수어학
+column	required_language_certificate_number	REQD_LANG_CERT_NO	필수어학 자격번호
+column	required_language_grade	REQD_LANG_GRD	필수어학 등급
+column	required_language_test_at	REQD_LANG_TEST_DT	필수어학 응시일자
+column	required_language_test_location	REQD_LANG_TEST_LOC	필수어학 응시장소
+column	research_detail	RSCH_DTL	연구내용
+column	research_organization	RSCH_ORG	연구기관
+column	research_title	RSCH_TITLE	연구제목
+column	respected_person	RSPCT_PERSON	존경인물
+column	respected_reason	RSPCT_RSN	존경이유
+column	responsibilities	RESP	담당업무
+column	result_code	RSLT_CD	결과 코드
+column	schedule_alert_count	SCHD_ALERT_CNT	일정 알림 수
+column	schedule_number	SCHD_NO	일정 번호
+column	school_code	SCHL_CD	학교코드
+column	school_location	SCHL_LOC	학교 소재지
+column	school_name	SCHL_NM	학교명
+column	score	SCORE	점수
+column	semester	SEM	학기
+column	sent_at	SEND_DT	발송 일시
+column	sequence_number	SEQ	순번
+column	session_status	SESS_STAT	진행 상태
+column	skip_reason	SKIP_RSN	건너뜀 사유
+column	sort_order	SORT_SEQ	정렬 순번
+column	source_file_key	SRC_FILE_KEY	원본 파일 키
+column	sourcing_channel	SRCNG_CHNL	발굴경로
+column	speaker	SPKR	화자
+column	speaker_method	SPKR_MTHD	화자 방식
+column	speech_recognition_model_name	STT_MODEL_NM	음성 인식 모델명
+column	start_at	STRT_DT	시작일
+column	start_offset_milliseconds	STRT_OFST_MS	시작 위치(밀리초)
+column	start_year_month	STRT_YYYYMM	시작 연월
+column	started_at	STRT_DT	시작 일시
+column	started_by	STRT_ID	시작한 사람 사번
+column	status	STAT	상태
+column	storage_path	STRG_PATH	저장 경로
+column	summary_items	SUMM_ITM	요약 항목
+column	target_kind	TRGT_TYPE	대상 종류
+column	target_question_count	TRGT_QST_CNT	목표 질문 수
+column	target_rule	TRGT_RULE	대상 조건
+column	test_location	TEST_LOC	응시장소
+column	test_type	TEST_TYPE	검사유형
+column	time_slot	TIME_SLOT	시간 구간
+column	total_credit	TOT_CRDT	전체이수학점
+column	total_grade_point_average	TOT_GPA_AVG	전체평균평점
+column	total_grade_point_converted	TOT_GPA_CONV	전체환산학점
+column	total_grade_point_maximum	TOT_GPA_MAX	전체만점
+column	track	TRACK	트랙
+column	transcript_source	TRNSCR_SRC	전사 출처
+column	unsure_action	UNSURE_ACTN	불확실 처리
+column	untyped_applicant_count	NOTYPE_APLCNT_CNT	유형없음 지원자 수
+column	updated_at	UPD_DT	수정일
+column	updated_by	UPD_ID	수정자 사번
+column	usage_status	USE_STAT	사용 상태
+column	used_extraction_round	USED_EXTR_RND	사용한 추출 회차
+column	utterance_id	UTTR_ID	발화 ID
+column	work_country	WORK_CNTRY	근무국가
+column	writing_guide	WRT_GUIDE	리포트 작성 지침

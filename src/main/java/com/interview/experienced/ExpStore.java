@@ -28,7 +28,7 @@ import lombok.RequiredArgsConstructor;
  * 가져온 경력 지원자 정보를 읽고 쓴다.
  * - 지원자 정보 일곱 가지({@link ExpKinds#INFO})는 새 DB 구상의 표에 칸마다 저장한다(`docs/db-v2/20261204/experienced-db.md`. 2026-12-05).
  *   읽는 쪽에는 앞과 같은 칸 이름의 줄로 돌려준다({@link ExpRows}).
- * - 첨부파일은 새 구상의 표 `experienced_applicant_attachment` 에 있다({@link ExpAttachments}). 목록의 줄은 그 표에서 만들어 돌려준다.
+ * - 첨부파일은 새 구상의 표 `ITV_EXP_APLCNT_ATCH` 에 있다({@link ExpAttachments}). 목록의 줄은 그 표에서 만들어 돌려준다.
  * - 면접 일정은 새 구상의 표 둘에 있다({@link ExpInterviewSchedules}). 줄은 그 표에서 만들어 돌려준다.
  * 요청 하나를 처리하는 동안에는 {@link Snapshot} 하나를 만들어 같은 줄을 여러 번 읽지 않는다.
  */

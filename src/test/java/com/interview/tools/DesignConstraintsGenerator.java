@@ -38,8 +38,10 @@ public final class DesignConstraintsGenerator {
 
     private static final Pattern CREATE_TABLE = Pattern.compile("^CREATE TABLE (\\w+) \\($");
     private static final Pattern CHECK = Pattern.compile("^\\s+CONSTRAINT (\\w+) CHECK (\\(.*\\)),?$");
+    /** 설계의 기본값: 표 안의 칸 줄 "칸 형 DEFAULT 값 [NOT NULL]". 값은 글자('N')나 숫자다. */
+    private static final Pattern DEFAULT = Pattern.compile("^\\s+(\\w+)\\s+\\w+(?:\\([^)]*\\))?\\s+DEFAULT ('[^']*'|\\d+)(?: NOT NULL)?,?$");
     private static final Pattern FOREIGN_KEY = Pattern.compile("^ALTER TABLE (\\w+) ADD CONSTRAINT (\\w+) FOREIGN KEY .*;$");
-    private static final Pattern INDEX = Pattern.compile("^CREATE (UNIQUE )?INDEX (\\w+) ON (\\w+) (\\(.*\\));$");
+    private static final Pattern INDEX = Pattern.compile("^CREATE INDEX (\\w+) ON (\\w+) (\\(.*\\));$");
     /** 설계의 시퀀스 설정(sequences.sql). schema.sql 의 시퀀스는 Hibernate 가 "start with 1 increment by 1" 로만 만든다. */
     static final String SEQUENCES = "sequences.sql";
     private static final Pattern SEQUENCE = Pattern
@@ -67,7 +69,8 @@ public final class DesignConstraintsGenerator {
         public final String sql;
         public final List<String> checks = new ArrayList<String>();
         public final List<String> foreignKeys = new ArrayList<String>();
-        public final List<String> uniqueIndexes = new ArrayList<String>();
+        /** 칸의 기본값을 거는 문장(ALTER TABLE … MODIFY). schema.sql 은 엔티티에서 나와 기본값이 없다(2026-12-17). */
+        public final List<String> defaults = new ArrayList<String>();
         public final List<String> indexes = new ArrayList<String>();
         /** 표 · 칸 설명(COMMENT ON). */
         public final List<String> comments = new ArrayList<String>();
@@ -80,11 +83,11 @@ public final class DesignConstraintsGenerator {
             this.sql = sql;
         }
 
-        /** 모든 문장, 파일에 적힌 순서(시퀀스 → CHECK → 유니크 인덱스 → 인덱스 → 외래 키 → 설명). */
+        /** 모든 문장, 파일에 적힌 순서(시퀀스 → 기본값 → CHECK → 인덱스 → 외래 키 → 설명). */
         public List<String> statements() {
             List<String> all = new ArrayList<String>(sequences);
+            all.addAll(defaults);
             all.addAll(checks);
-            all.addAll(uniqueIndexes);
             all.addAll(indexes);
             all.addAll(foreignKeys);
             all.addAll(comments);
@@ -96,7 +99,7 @@ public final class DesignConstraintsGenerator {
         String schema = read(new File(projectDir, SCHEMA)).toLowerCase(Locale.ROOT);
         List<String> checks = new ArrayList<String>();
         List<String> foreignKeys = new ArrayList<String>();
-        List<String> uniqueIndexes = new ArrayList<String>();
+        List<String> defaults = new ArrayList<String>();
         List<String> indexes = new ArrayList<String>();
         List<String> comments = new ArrayList<String>();
         List<String> sameColumns = new ArrayList<String>();
@@ -120,6 +123,17 @@ public final class DesignConstraintsGenerator {
                     comments.add(line);
                     continue;
                 }
+                if (line.startsWith("CREATE UNIQUE INDEX") || line.matches("^\\s+CONSTRAINT \\w+ UNIQUE .*")) {
+                    throw new IllegalStateException(name + " 에 유니크가 있습니다. 이 설계는 유니크를 쓰지 않습니다(2026-12-17 결정. 겹침은 서버가 막는다): " + line);
+                }
+                Matcher dflt = DEFAULT.matcher(line);
+                if (table != null && dflt.matches()) {
+                    defaults.add("ALTER TABLE " + table + " MODIFY (" + dflt.group(1) + " DEFAULT " + dflt.group(2) + ");");
+                    continue;
+                }
+                if (table != null && line.contains(" DEFAULT ")) {
+                    throw new IllegalStateException(name + " 의 기본값 줄을 읽지 못했습니다(값은 '글자' 나 숫자로 적는다): " + line);
+                }
                 Matcher check = CHECK.matcher(line);
                 if (table != null && check.matches()) {
                     if (!inSchema(schema, check.group(1))) {
@@ -135,12 +149,16 @@ public final class DesignConstraintsGenerator {
                     continue;
                 }
                 Matcher index = INDEX.matcher(line);
-                if (index.matches() && !inSchema(schema, index.group(2))) {
+                // 이름이 같은데 칸이 다르면 설계의 인덱스가 조용히 빠진다(번호 이름 IX_표_NN 은 겹치기 쉽다). 만들지 않고 멈춘다
+                if (index.matches() && inSchema(schema, index.group(1)) && !indexed.contains(columnsKey(index.group(2), index.group(3)))) {
+                    throw new IllegalStateException("설계의 인덱스 " + index.group(1) + " 과 같은 이름의 인덱스가 엔티티에 다른 칸으로 있습니다. 번호를 바꾸세요: " + line);
+                }
+                if (index.matches() && !inSchema(schema, index.group(1))) {
                     // 이름은 달라도 같은 표 · 같은 칸의 인덱스가 이미 있으면 Oracle 이 받지 않는다(ORA-01408). 넣지 않고 따로 알린다
-                    if (indexed.contains(columnsKey(index.group(3), index.group(4)))) {
+                    if (indexed.contains(columnsKey(index.group(2), index.group(3)))) {
                         sameColumns.add(line);
                     } else {
-                        (index.group(1) != null ? uniqueIndexes : indexes).add(line);
+                        indexes.add(line);
                     }
                 }
             }
@@ -157,12 +175,12 @@ public final class DesignConstraintsGenerator {
         sql.append("-- 새 DB 설계(").append(DESIGN_DIR).append("/*.sql)에는 있고 schema.sql 에는 없는 제약 · 인덱스 · 설명.\n");
         sql.append("-- 이 파일은 자동 생성된다. 직접 고치지 말고 ./gradlew generateDesignConstraints 를 실행한다.\n");
         sql.append("-- 언제: db/oracle/schema.sql 로 표를 만든 다음에 돌린다(표가 비어 있을 때가 가장 안전하다. 줄이 있으면 어긋난 줄 때문에 실패할 수 있다).\n");
-        sql.append("-- 왜: schema.sql 은 JPA 엔티티에서 나와 CHECK · 외래 키 · 함수 유니크 인덱스(지우지 않은 줄끼리만 겹치지 않음 등)가 없다.\n");
-        sql.append("--     이것들이 없으면 같은 줄이 동시에 두 번 들어가는 것 같은 일을 서버 검사만으로 막아야 한다.\n");
+        sql.append("-- 왜: schema.sql 은 JPA 엔티티에서 나와 기본값 · CHECK · 외래 키가 없다.\n");
+        sql.append("--     유니크는 쓰지 않는다(2026-12-17 결정). 같은 줄이 겹쳐 들어가지 않게 하는 것은 서버가 한다.\n");
         sql.append("-- 확인: 실제 Oracle 에서는 돌려 보지 못했다. H2 로 옮길 수 있는 것은 DesignConstraintsOnH2Test 가 테스트 전체에 걸어 본다.\n\n");
         section(sql, "시퀀스 설정(최댓값 · 순환 · 캐시)", sequences);
+        section(sql, "칸의 기본값", defaults);
         section(sql, "CHECK 제약", checks);
-        section(sql, "유니크 인덱스(함수 인덱스 포함)", uniqueIndexes);
         section(sql, "인덱스", indexes);
         section(sql, "외래 키", foreignKeys);
         section(sql, "표 · 칸 설명", comments);
@@ -171,13 +189,13 @@ public final class DesignConstraintsGenerator {
         result.comments.addAll(comments);
         result.checks.addAll(checks);
         result.foreignKeys.addAll(foreignKeys);
-        result.uniqueIndexes.addAll(uniqueIndexes);
+        result.defaults.addAll(defaults);
         result.indexes.addAll(indexes);
         result.sameColumnsUnderAnotherName.addAll(sameColumns);
         return result;
     }
 
-    /** 설계의 기본 키: 표 이름(소문자) → 칸 순서. 복합 키의 순서가 곧 인덱스의 순서라 schema.sql 도 이 순서로 적는다(OracleSchemaGenerator). */
+    /** 설계의 기본 키: 표 이름 → 칸 순서(설계에 적은 대문자 그대로). 복합 키의 순서가 곧 인덱스의 순서라 schema.sql 도 이 순서로 적는다(OracleSchemaGenerator). */
     static Map<String, List<String>> primaryKeys(File projectDir) throws IOException {
         Map<String, List<String>> keys = new HashMap<String, List<String>>();
         for (String name : FILES) {
@@ -185,19 +203,19 @@ public final class DesignConstraintsGenerator {
             for (String line : read(new File(projectDir, DESIGN_DIR + "/" + name)).split("\n")) {
                 Matcher create = CREATE_TABLE.matcher(line);
                 if (create.matches()) {
-                    table = create.group(1).toLowerCase(Locale.ROOT);
+                    table = create.group(1);
                     continue;
                 }
                 Matcher primaryKey = PRIMARY_KEY.matcher(line);
                 if (table != null && primaryKey.matches()) {
-                    keys.put(table, Arrays.asList(primaryKey.group(1).toLowerCase(Locale.ROOT).trim().split("\\s*,\\s*")));
+                    keys.put(table, Arrays.asList(primaryKey.group(1).trim().split("\\s*,\\s*")));
                 }
             }
         }
         return keys;
     }
 
-    /** 설계의 칸 순서: 표 이름(소문자) → 칸 이름. schema.sql 의 표도 이 순서로 적는다(OracleSchemaGenerator). */
+    /** 설계의 칸 순서: 표 이름 → 칸 이름(설계에 적은 대문자 그대로). schema.sql 의 표도 이 순서로 적는다(OracleSchemaGenerator). */
     static Map<String, List<String>> columns(File projectDir) throws IOException {
         Map<String, List<String>> columns = new HashMap<String, List<String>>();
         for (String name : FILES) {
@@ -206,11 +224,11 @@ public final class DesignConstraintsGenerator {
                 Matcher create = CREATE_TABLE.matcher(line);
                 if (create.matches()) {
                     current = new ArrayList<String>();
-                    columns.put(create.group(1).toLowerCase(Locale.ROOT), current);
+                    columns.put(create.group(1), current);
                 } else if (line.startsWith(");")) {
                     current = null;
                 } else if (current != null && !line.trim().startsWith("CONSTRAINT ")) {
-                    current.add(line.trim().split("\\s+")[0].toLowerCase(Locale.ROOT));
+                    current.add(line.trim().split("\\s+")[0]);
                 }
             }
         }

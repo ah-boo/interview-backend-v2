@@ -18,7 +18,7 @@ import com.interview.common.json.Json;
 /**
  * 지원자의 사전 리포트: { headline, points[], checks[], history[{ label, text }], excluded[] }.
  * - 이력(history)은 올린 줄에서 그대로 만든다(학력, 경력, 대내외활동, 수상, 어학 · 자격).
- * - 한 줄 요약(headline) · 주요 내용(points) · 확인할 점(checks)은 AI 가 만든 사전 리포트(new_grad_pre_interview_report 의 headline · keyPoints · checkPoints)에서 온다.
+ * - 한 줄 요약(headline) · 주요 내용(points) · 확인할 점(checks)은 AI 가 만든 사전 리포트(ITV_NEW_PRE_RPT 의 headline · keyPoints · checkPoints)에서 온다.
  *   아직 만들지 않았으면 headline 은 올린 줄로 만들고(전공 · 학력 · 지원 직군 · 학점) points 와 checks 는 비운다.
  * - excluded 는 읽지 않은 블라인드 항목의 이름이다.
  * - finalEducation · totalCareer(2026-12-15. API 명세 10.2): 올린 학력 · 경력 줄에서 만든 글. 사전 리포트 칸 맨 위에 보인다.

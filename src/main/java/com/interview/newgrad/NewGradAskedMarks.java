@@ -15,7 +15,7 @@ import com.interview.common.Times;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 신입 조 면접의 "물었음" 표시를 읽고 쓴다(표 `new_grad_question_asked_mark`. 면접위원마다 따로).
+ * 신입 조 면접의 "물었음" 표시를 읽고 쓴다(표 `ITV_NEW_QST_ASK`. 면접위원마다 따로).
  * 표시를 끄면 줄을 실제로 지운다(새 DB 구상 3.5절의 예외). 어느 질문에 표시할 수 있는지는 부르는 쪽({@link NewGradMyService})이 본다.
  */
 @Component

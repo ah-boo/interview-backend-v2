@@ -1,11 +1,11 @@
 # DB 명세서 (Oracle): ERD · 테이블 명세서
 
-> 기준: 2026-12-16 `디비변경-화면변경` 브랜치. **Oracle 19c 에 만들어지는 모양 그대로** 적었다: 타입은 Oracle 타입, 제약 · 인덱스 이름은 Oracle 에 걸리는 이름이다.
+> 기준: 2026-12-17 `명명규칙-테이블재설계` 브랜치(명명 규칙 [db-naming-rule.md](db-naming-rule.md) 적용, 유니크 없음). **Oracle 19c 에 만들어지는 모양 그대로** 적었다: 타입은 Oracle 타입, 제약 · 인덱스 이름은 Oracle 에 걸리는 이름이다.
 >
 > 만든 법: 아래 파일에서 뽑아 만들었다(손으로 쓰지 않는다). 스키마가 바뀌면 `./gradlew generateOracleSchema generateDesignConstraints` 뒤에 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 다시 뽑는다.
-> - 표 · 칸 · 타입 · NOT NULL · 기본 키 · 유니크 · 인덱스: `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema` 로 나온 것)
-> - CHECK · 외래 키 · 함수 인덱스 · 시퀀스 설정 · 칸 설명: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)
-> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 설계 SQL(`docs/db-v2/20261204/*.sql`)에서 읽는다(같은 주석을 `design-constraints.sql` 이 Oracle 에 건다). 주석이 없는 칸은 엔티티의 설명을 옮겼다.
+> - 표 · 칸 · 타입 · NOT NULL · 기본 키 · 인덱스: `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema` 로 나온 것)
+> - CHECK · 외래 키 · 기본값 · 엔티티로 적지 못한 인덱스 · 시퀀스 설정 · 칸 설명: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)
+> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 설계 SQL(`docs/db-v2/20261204/*.sql`)에서 읽는다(같은 주석을 `design-constraints.sql` 이 Oracle 에 건다). 주석은 `논리명. 설명` 꼴로 쓴다: 첫 마침표 앞이 논리명(짧은 명사)이고 뒤가 설명이다(2026-12-17 에 시스템과 비교해 고쳤다).
 >
 > 개발 DB 처럼 표 이름에 접두사(`DEV_` 등)를 붙인 곳은 표 · 제약 · 인덱스 이름 앞에 그 접두사가 붙는다. 표와 칸이 왜 그런 모양인지(결정 · 이력)는 [database.md](database.md), 업무 흐름으로 본 그림은 [erd.md](erd.md).
 
@@ -22,19 +22,20 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 51 |
-| 칸 | 805 |
+| 칸 | 803 |
 | 기본 키 | 51 |
 | 외래 키 | 65 |
-| 유니크 제약 | 4 |
-| CHECK 제약 | 204 |
-| 인덱스(유니크 인덱스 포함, 기본 키 · 유니크 제약의 인덱스 제외) | 99 |
+| 유니크 제약(쓰지 않는다. 2026-12-17) | 0 |
+| CHECK 제약 | 205 |
+| 인덱스(기본 키의 인덱스 제외) | 82 |
 | 시퀀스 | 4 |
 
 ## 2. 공통 규칙
 
 - **타입**: 글자는 `VARCHAR2(n CHAR)`(글자 수 기준), 긴 글은 `CLOB`, 숫자는 `NUMBER(p)` · `NUMBER(p,s)`, 때는 `TIMESTAMP`. 참 · 거짓은 `VARCHAR2(1 CHAR)` 에 `Y` · `N` 을 넣고 CHECK 로 막는다.
-- **공통 칸**(거의 모든 표): `created_at` 등록일시, `created_by` 등록아이디(사번, 서버가 넣은 줄은 `SYSTEM`), `updated_at` 수정일시, `updated_by` 수정아이디, `is_deleted` 삭제 유무(Y/N). 줄은 지우지 않고 `is_deleted = Y` 로 표시한다.
-- **기본 키 제약 이름**: `schema.sql` 이 이름 없이 만들어 Oracle 이 `SYS_C…` 로 붙인다. 아래 명세의 "기본 키"에는 칸만 적었다.
+- **공통 칸**(거의 모든 표): `REG_ID` 등록아이디(사번, 서버가 넣은 줄은 `SYSTEM`), `REG_DT` 등록일시, `UPD_ID` 수정아이디, `UPD_DT` 수정일시, `DEL_YN` 삭제 유무(Y/N). 표의 맨 끝에 이 순서로 둔다. 줄은 지우지 않고 `DEL_YN = Y` 로 표시한다.
+- **이름**: 표 `ITV_…`, 기본 키 `PK_표`, 외래 키 `FK_표_번호`, CHECK `CK_표_번호`, 인덱스 `IX_표_번호`. 유니크(UK)는 쓰지 않는다(겹침은 서버가 막는다). 아래 명세의 "기본 키"에는 칸만 적었다.
+- **기본값**: 칸의 DEFAULT 는 `design-constraints.sql` 이 건다(`ALTER TABLE … MODIFY`). 값은 설계 SQL(`docs/db-v2/20261204/*.sql`)에 있다.
 - **글자 ID**: 접두사 3자 + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 8자리(예 `NGK2026121500000001`). 접두사와 형식은 표마다 CHECK(`REGEXP_LIKE`)로 막는다.
 - **외래 키**: 엔티티끼리 연관을 두지 않고 번호만 저장한다. 외래 키는 `design-constraints.sql` 이 건다(이 문서의 FK).
 
@@ -42,2263 +43,2233 @@
 
 | 시퀀스 | 설정 | 쓰는 ID 접두사 |
 |---|---|---|
-| `common_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여) |
-| `experienced_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | EXI(불러오기) · EXA(첨부) · EPR(사전 리포트) · EKR(면접 종류별 리포트) · EIV(면접 일정) · ERM(면접 방) · EUT(발화) · EFR(꼬리 질문 추천) · EAM(물었음) |
-| `new_grad_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트) |
-| `question_sequence` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGQ · NGI(신입 묶음 · 질문), EQS · EQI(경력 묶음 · 질문) |
+| `ITV_CMN_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여) |
+| `ITV_EXP_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | EXI(불러오기) · EXA(첨부) · EPR(사전 리포트) · EKR(면접 종류별 리포트) · EIV(면접 일정) · ERM(면접 방) · EUT(발화) · EFR(꼬리 질문 추천) · EAM(물었음) |
+| `ITV_NEW_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트) |
+| `ITV_QST_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGQ · NGI(신입 묶음 · 질문), EQS · EQI(경력 묶음 · 질문) |
 
 ## 3. ERD
 
-영역마다 그림 하나다. 칸은 키(PK · FK · UK)만 그렸고, 나머지 칸은 "그 밖의 칸 n개"로 줄였다(전체는 5절). 다른 영역의 표는 기본 키만 있는 상자로 그렸다.
+영역마다 그림 하나다. 칸은 키(PK · FK)만 그렸고, 나머지 칸은 "그 밖의 칸 n개"로 줄였다(전체는 5절). 다른 영역의 표는 기본 키만 있는 상자로 그렸다.
 
 선: `||--o{` 는 "하나에 여러 개"(FK 칸 NOT NULL), `|o--o{` 는 FK 칸이 비어 있을 수 있음. 선의 글은 FK 칸이다.
 
 ### 3.1 공통 · 시스템
 
-표 2개: `permission`, `permission_assignment`
+표 2개: `ITV_PERM_ASGN`, `ITV_PERM_MST`
 
 ```mermaid
 erDiagram
-    permission {
-        VARCHAR2 permission_code PK
+    ITV_PERM_ASGN {
+        VARCHAR2 PERM_ASGN_ID PK
+        VARCHAR2 PERM_CD FK
+        _ etc "그 밖의 칸 10개"
+    }
+    ITV_PERM_MST {
+        VARCHAR2 PERM_CD PK
         _ etc "그 밖의 칸 9개"
     }
-    permission_assignment {
-        VARCHAR2 permission_assignment_id PK
-        VARCHAR2 permission_code FK, UK
-        VARCHAR2 employee_number UK
-        VARCHAR2 department_code UK
-        VARCHAR2 grant_source UK
-        _ etc "그 밖의 칸 7개"
-    }
-    permission ||--o{ permission_assignment : "permission_code"
+    ITV_PERM_MST ||--o{ ITV_PERM_ASGN : "PERM_CD"
 ```
 
 ### 3.2 에이전트 · 질문 설정 · 페르소나
 
-표 7개: `agent`, `follow_up_setting`, `persona`, `question_generation_setting`, `question_type`, `report_item`, `report_setting`
+표 7개: `ITV_AGENT_MST`, `ITV_FLW_SET`, `ITV_PERSONA_MST`, `ITV_QST_GEN_SET`, `ITV_QST_TYPE`, `ITV_RPT_ITM`, `ITV_RPT_SET`
 
 ```mermaid
 erDiagram
-    agent {
-        VARCHAR2 agent_id PK
+    ITV_AGENT_MST {
+        VARCHAR2 AGENT_ID PK
         _ etc "그 밖의 칸 11개"
     }
-    follow_up_setting {
-        VARCHAR2 agent_id PK, FK
+    ITV_FLW_SET {
+        VARCHAR2 AGENT_ID PK, FK
         _ etc "그 밖의 칸 8개"
     }
-    persona {
-        VARCHAR2 persona_id PK
+    ITV_PERSONA_MST {
+        VARCHAR2 PERSONA_ID PK
         _ etc "그 밖의 칸 13개"
     }
-    question_generation_setting {
-        VARCHAR2 agent_id PK, FK
+    ITV_QST_GEN_SET {
+        VARCHAR2 AGENT_ID PK, FK
         _ etc "그 밖의 칸 8개"
     }
-    question_type {
-        VARCHAR2 question_type_id PK
-        VARCHAR2 agent_id FK
+    ITV_QST_TYPE {
+        VARCHAR2 QST_TYPE_ID PK
+        VARCHAR2 AGENT_ID FK
         _ etc "그 밖의 칸 20개"
     }
-    report_item {
-        VARCHAR2 report_item_id PK
-        VARCHAR2 agent_id FK
+    ITV_RPT_ITM {
+        VARCHAR2 RPT_ITM_ID PK
+        VARCHAR2 AGENT_ID FK
         _ etc "그 밖의 칸 8개"
     }
-    report_setting {
-        VARCHAR2 agent_id PK, FK
+    ITV_RPT_SET {
+        VARCHAR2 AGENT_ID PK, FK
         _ etc "그 밖의 칸 10개"
     }
-    agent ||--o{ follow_up_setting : "agent_id"
-    agent ||--o{ question_generation_setting : "agent_id"
-    question_generation_setting ||--o{ question_type : "agent_id"
-    report_setting ||--o{ report_item : "agent_id"
-    agent ||--o{ report_setting : "agent_id"
+    ITV_AGENT_MST ||--o{ ITV_FLW_SET : "AGENT_ID"
+    ITV_AGENT_MST ||--o{ ITV_QST_GEN_SET : "AGENT_ID"
+    ITV_QST_GEN_SET ||--o{ ITV_QST_TYPE : "AGENT_ID"
+    ITV_RPT_SET ||--o{ ITV_RPT_ITM : "AGENT_ID"
+    ITV_AGENT_MST ||--o{ ITV_RPT_SET : "AGENT_ID"
 ```
 
 ### 3.3 신입 채용 시즌 · 지원자 · 일정
 
-표 13개: `new_grad_applicant`, `new_grad_applicant_activity`, `new_grad_applicant_award`, `new_grad_applicant_basic`, `new_grad_applicant_career`, `new_grad_applicant_certificate`, `new_grad_applicant_course`, `new_grad_applicant_education`, `new_grad_applicant_essay`, `new_grad_applicant_schedule`, `new_grad_interviewer_group`, `new_grad_interviewer_schedule`, `new_grad_recruitment`
+표 13개: `ITV_NEW_APLCNT_ACT`, `ITV_NEW_APLCNT_AWD`, `ITV_NEW_APLCNT_CARR`, `ITV_NEW_APLCNT_CERT`, `ITV_NEW_APLCNT_CRS`, `ITV_NEW_APLCNT_EDU`, `ITV_NEW_APLCNT_ESSAY`, `ITV_NEW_APLCNT_INFO`, `ITV_NEW_APLCNT_MST`, `ITV_NEW_APLCNT_SCHD`, `ITV_NEW_INTVR_GRP`, `ITV_NEW_INTVR_SCHD`, `ITV_NEW_RECRT_MST`
 
 ```mermaid
 erDiagram
-    new_grad_applicant {
-        VARCHAR2 recruitment_id PK, FK
-        VARCHAR2 applicant_number PK
-        _ etc "그 밖의 칸 13개"
-    }
-    new_grad_applicant_activity {
-        VARCHAR2 recruitment_id PK, FK
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
+    ITV_NEW_APLCNT_ACT {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
         _ etc "그 밖의 칸 12개"
     }
-    new_grad_applicant_award {
-        VARCHAR2 recruitment_id PK, FK
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
-        _ etc "그 밖의 칸 11개"
+    ITV_NEW_APLCNT_AWD {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
+        _ etc "그 밖의 칸 10개"
     }
-    new_grad_applicant_basic {
-        VARCHAR2 recruitment_id PK, FK
-        VARCHAR2 applicant_number PK
-        _ etc "그 밖의 칸 62개"
-    }
-    new_grad_applicant_career {
-        VARCHAR2 recruitment_id PK, FK
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
+    ITV_NEW_APLCNT_CARR {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
         _ etc "그 밖의 칸 15개"
     }
-    new_grad_applicant_certificate {
-        VARCHAR2 recruitment_id PK, FK
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
+    ITV_NEW_APLCNT_CERT {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
         _ etc "그 밖의 칸 13개"
     }
-    new_grad_applicant_course {
-        VARCHAR2 recruitment_id PK, FK
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
+    ITV_NEW_APLCNT_CRS {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
         _ etc "그 밖의 칸 16개"
     }
-    new_grad_applicant_education {
-        VARCHAR2 recruitment_id PK, FK
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
+    ITV_NEW_APLCNT_EDU {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
         _ etc "그 밖의 칸 22개"
     }
-    new_grad_applicant_essay {
-        VARCHAR2 recruitment_id PK, FK
-        VARCHAR2 applicant_number PK
-        _ etc "그 밖의 칸 14개"
-    }
-    new_grad_applicant_schedule {
-        VARCHAR2 recruitment_id PK, FK, UK
-        VARCHAR2 interview_kind_code PK, UK
-        VARCHAR2 applicant_number PK
-        VARCHAR2 group_code UK
-        NUMBER interview_order UK
-        _ etc "그 밖의 칸 7개"
-    }
-    new_grad_interviewer_group {
-        VARCHAR2 recruitment_id PK, FK
-        VARCHAR2 interview_kind_code PK
-        VARCHAR2 group_code PK
-        _ etc "그 밖의 칸 6개"
-    }
-    new_grad_interviewer_schedule {
-        VARCHAR2 recruitment_id PK, FK
-        VARCHAR2 interview_kind_code PK
-        VARCHAR2 group_code PK
-        VARCHAR2 employee_number PK
-        _ etc "그 밖의 칸 6개"
-    }
-    new_grad_recruitment {
-        VARCHAR2 recruitment_id PK
+    ITV_NEW_APLCNT_ESSAY {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 APLCNT_NO PK
         _ etc "그 밖의 칸 13개"
     }
-    new_grad_recruitment ||--o{ new_grad_applicant : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_applicant_activity : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_applicant_award : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_applicant_basic : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_applicant_career : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_applicant_certificate : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_applicant_course : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_applicant_education : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_applicant_essay : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_applicant_schedule : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_interviewer_group : "recruitment_id"
-    new_grad_recruitment ||--o{ new_grad_interviewer_schedule : "recruitment_id"
+    ITV_NEW_APLCNT_INFO {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 APLCNT_NO PK
+        _ etc "그 밖의 칸 62개"
+    }
+    ITV_NEW_APLCNT_MST {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 APLCNT_NO PK
+        _ etc "그 밖의 칸 13개"
+    }
+    ITV_NEW_APLCNT_SCHD {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 INTV_TYPE_CD PK
+        VARCHAR2 APLCNT_NO PK
+        _ etc "그 밖의 칸 9개"
+    }
+    ITV_NEW_INTVR_GRP {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 INTV_TYPE_CD PK
+        VARCHAR2 GRP_CD PK
+        _ etc "그 밖의 칸 6개"
+    }
+    ITV_NEW_INTVR_SCHD {
+        VARCHAR2 RECRT_ID PK, FK
+        VARCHAR2 INTV_TYPE_CD PK
+        VARCHAR2 GRP_CD PK
+        VARCHAR2 EMP_NO PK
+        _ etc "그 밖의 칸 6개"
+    }
+    ITV_NEW_RECRT_MST {
+        VARCHAR2 RECRT_ID PK
+        _ etc "그 밖의 칸 13개"
+    }
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_ACT : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_AWD : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_CARR : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_CERT : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_CRS : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_EDU : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_ESSAY : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_INFO : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_MST : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_SCHD : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_INTVR_GRP : "RECRT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_INTVR_SCHD : "RECRT_ID"
 ```
 
 ### 3.4 신입 리포트 · 질문
 
-표 5개: `new_grad_interview_kind_report`, `new_grad_pre_interview_report`, `new_grad_question`, `new_grad_question_asked_mark`, `new_grad_question_set`
+표 5개: `ITV_NEW_PRE_RPT`, `ITV_NEW_QST_ASK`, `ITV_NEW_QST_DTL`, `ITV_NEW_QST_MST`, `ITV_NEW_TYPE_RPT`
 
 ```mermaid
 erDiagram
-    new_grad_interview_kind_report {
-        VARCHAR2 kind_report_id PK
-        VARCHAR2 recruitment_id FK
-        VARCHAR2 agent_id FK
-        VARCHAR2 pre_interview_report_id FK
-        _ etc "그 밖의 칸 20개"
-    }
-    new_grad_pre_interview_report {
-        VARCHAR2 pre_interview_report_id PK
-        VARCHAR2 recruitment_id FK
+    ITV_NEW_PRE_RPT {
+        VARCHAR2 PRE_RPT_ID PK
+        VARCHAR2 RECRT_ID FK
         _ etc "그 밖의 칸 18개"
     }
-    new_grad_question {
-        VARCHAR2 question_id PK
-        VARCHAR2 question_set_id FK
-        VARCHAR2 parent_question_id FK
-        VARCHAR2 question_type_id FK
-        VARCHAR2 default_question_id FK
-        VARCHAR2 copied_from_question_id FK
-        _ etc "그 밖의 칸 13개"
-    }
-    new_grad_question_asked_mark {
-        VARCHAR2 question_id PK, FK
-        VARCHAR2 employee_number PK
+    ITV_NEW_QST_ASK {
+        VARCHAR2 QST_ID PK, FK
+        VARCHAR2 EMP_NO PK
         _ etc "그 밖의 칸 5개"
     }
-    new_grad_question_set {
-        VARCHAR2 question_set_id PK
-        VARCHAR2 recruitment_id FK
-        VARCHAR2 agent_id FK
-        VARCHAR2 persona_id FK
-        VARCHAR2 default_question_set_id FK
-        VARCHAR2 base_question_set_id FK
-        VARCHAR2 pre_interview_report_id FK
-        VARCHAR2 kind_report_id FK
+    ITV_NEW_QST_DTL {
+        VARCHAR2 QST_ID PK
+        VARCHAR2 QST_SET_ID FK
+        VARCHAR2 PRNT_QST_ID FK
+        VARCHAR2 QST_TYPE_ID FK
+        VARCHAR2 DFLT_QST_ID FK
+        VARCHAR2 COPY_FROM_QST_ID FK
+        _ etc "그 밖의 칸 13개"
+    }
+    ITV_NEW_QST_MST {
+        VARCHAR2 QST_SET_ID PK
+        VARCHAR2 RECRT_ID FK
+        VARCHAR2 AGENT_ID FK
+        VARCHAR2 PERSONA_ID FK
+        VARCHAR2 DFLT_QST_SET_ID FK
+        VARCHAR2 BASE_QST_SET_ID FK
+        VARCHAR2 PRE_RPT_ID FK
+        VARCHAR2 TYPE_RPT_ID FK
         _ etc "그 밖의 칸 19개"
     }
-    new_grad_recruitment {
-        VARCHAR2 recruitment_id PK
+    ITV_NEW_TYPE_RPT {
+        VARCHAR2 TYPE_RPT_ID PK
+        VARCHAR2 RECRT_ID FK
+        VARCHAR2 AGENT_ID FK
+        VARCHAR2 PRE_RPT_ID FK
+        _ etc "그 밖의 칸 20개"
     }
-    agent {
-        VARCHAR2 agent_id PK
+    ITV_NEW_RECRT_MST {
+        VARCHAR2 RECRT_ID PK
     }
-    question_type {
-        VARCHAR2 question_type_id PK
+    ITV_QST_TYPE {
+        VARCHAR2 QST_TYPE_ID PK
     }
-    persona {
-        VARCHAR2 persona_id PK
+    ITV_PERSONA_MST {
+        VARCHAR2 PERSONA_ID PK
     }
-    new_grad_recruitment ||--o{ new_grad_interview_kind_report : "recruitment_id"
-    agent ||--o{ new_grad_interview_kind_report : "agent_id"
-    new_grad_pre_interview_report |o--o{ new_grad_interview_kind_report : "pre_interview_report_id"
-    new_grad_recruitment ||--o{ new_grad_pre_interview_report : "recruitment_id"
-    new_grad_question_set ||--o{ new_grad_question : "question_set_id"
-    new_grad_question |o--o{ new_grad_question : "parent_question_id"
-    new_grad_question |o--o{ new_grad_question : "copied_from_question_id"
-    new_grad_question |o--o{ new_grad_question : "default_question_id"
-    question_type |o--o{ new_grad_question : "question_type_id"
-    new_grad_question ||--o{ new_grad_question_asked_mark : "question_id"
-    new_grad_recruitment ||--o{ new_grad_question_set : "recruitment_id"
-    new_grad_pre_interview_report |o--o{ new_grad_question_set : "pre_interview_report_id"
-    new_grad_interview_kind_report |o--o{ new_grad_question_set : "kind_report_id"
-    new_grad_question_set |o--o{ new_grad_question_set : "base_question_set_id"
-    new_grad_question_set |o--o{ new_grad_question_set : "default_question_set_id"
-    persona |o--o{ new_grad_question_set : "persona_id"
-    agent ||--o{ new_grad_question_set : "agent_id"
+    ITV_AGENT_MST {
+        VARCHAR2 AGENT_ID PK
+    }
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_PRE_RPT : "RECRT_ID"
+    ITV_NEW_QST_DTL ||--o{ ITV_NEW_QST_ASK : "QST_ID"
+    ITV_NEW_QST_MST ||--o{ ITV_NEW_QST_DTL : "QST_SET_ID"
+    ITV_NEW_QST_DTL |o--o{ ITV_NEW_QST_DTL : "PRNT_QST_ID"
+    ITV_NEW_QST_DTL |o--o{ ITV_NEW_QST_DTL : "COPY_FROM_QST_ID"
+    ITV_NEW_QST_DTL |o--o{ ITV_NEW_QST_DTL : "DFLT_QST_ID"
+    ITV_QST_TYPE |o--o{ ITV_NEW_QST_DTL : "QST_TYPE_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_QST_MST : "RECRT_ID"
+    ITV_NEW_PRE_RPT |o--o{ ITV_NEW_QST_MST : "PRE_RPT_ID"
+    ITV_NEW_TYPE_RPT |o--o{ ITV_NEW_QST_MST : "TYPE_RPT_ID"
+    ITV_NEW_QST_MST |o--o{ ITV_NEW_QST_MST : "BASE_QST_SET_ID"
+    ITV_NEW_QST_MST |o--o{ ITV_NEW_QST_MST : "DFLT_QST_SET_ID"
+    ITV_PERSONA_MST |o--o{ ITV_NEW_QST_MST : "PERSONA_ID"
+    ITV_AGENT_MST ||--o{ ITV_NEW_QST_MST : "AGENT_ID"
+    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_TYPE_RPT : "RECRT_ID"
+    ITV_AGENT_MST ||--o{ ITV_NEW_TYPE_RPT : "AGENT_ID"
+    ITV_NEW_PRE_RPT |o--o{ ITV_NEW_TYPE_RPT : "PRE_RPT_ID"
 ```
 
 ### 3.5 경력 지원자 · 가져오기
 
-표 10개: `experienced_applicant`, `experienced_applicant_activity`, `experienced_applicant_attachment`, `experienced_applicant_education`, `experienced_applicant_import`, `experienced_applicant_import_result`, `experienced_applicant_language_certificate`, `experienced_applicant_motivation`, `experienced_applicant_research_career`, `experienced_applicant_work_career`
+표 10개: `ITV_EXP_APLCNT_ACT`, `ITV_EXP_APLCNT_ATCH`, `ITV_EXP_APLCNT_EDU`, `ITV_EXP_APLCNT_IMP`, `ITV_EXP_APLCNT_IMP_RSLT`, `ITV_EXP_APLCNT_LANG_CERT`, `ITV_EXP_APLCNT_MOTV`, `ITV_EXP_APLCNT_MST`, `ITV_EXP_APLCNT_RSCH_CARR`, `ITV_EXP_APLCNT_WORK_CARR`
 
 ```mermaid
 erDiagram
-    experienced_applicant {
-        VARCHAR2 applicant_number PK
-        _ etc "그 밖의 칸 14개"
-    }
-    experienced_applicant_activity {
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
+    ITV_EXP_APLCNT_ACT {
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
         _ etc "그 밖의 칸 10개"
     }
-    experienced_applicant_attachment {
-        VARCHAR2 attachment_id PK
+    ITV_EXP_APLCNT_ATCH {
+        VARCHAR2 ATCH_ID PK
         _ etc "그 밖의 칸 21개"
     }
-    experienced_applicant_education {
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
+    ITV_EXP_APLCNT_EDU {
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
         _ etc "그 밖의 칸 17개"
     }
-    experienced_applicant_import {
-        VARCHAR2 import_id PK
+    ITV_EXP_APLCNT_IMP {
+        VARCHAR2 IMP_ID PK
         _ etc "그 밖의 칸 15개"
     }
-    experienced_applicant_import_result {
-        VARCHAR2 import_id PK, FK
-        VARCHAR2 applicant_number PK
+    ITV_EXP_APLCNT_IMP_RSLT {
+        VARCHAR2 IMP_ID PK, FK
+        VARCHAR2 APLCNT_NO PK
         _ etc "그 밖의 칸 8개"
     }
-    experienced_applicant_language_certificate {
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
+    ITV_EXP_APLCNT_LANG_CERT {
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
         _ etc "그 밖의 칸 9개"
     }
-    experienced_applicant_motivation {
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
+    ITV_EXP_APLCNT_MOTV {
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
         _ etc "그 밖의 칸 7개"
     }
-    experienced_applicant_research_career {
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
-        _ etc "그 밖의 칸 10개"
-    }
-    experienced_applicant_work_career {
-        VARCHAR2 applicant_number PK
-        NUMBER sequence_number PK
+    ITV_EXP_APLCNT_MST {
+        VARCHAR2 APLCNT_NO PK
         _ etc "그 밖의 칸 14개"
     }
-    experienced_applicant_import ||--o{ experienced_applicant_import_result : "import_id"
+    ITV_EXP_APLCNT_RSCH_CARR {
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
+        _ etc "그 밖의 칸 10개"
+    }
+    ITV_EXP_APLCNT_WORK_CARR {
+        VARCHAR2 APLCNT_NO PK
+        NUMBER SEQ PK
+        _ etc "그 밖의 칸 14개"
+    }
+    ITV_EXP_APLCNT_IMP ||--o{ ITV_EXP_APLCNT_IMP_RSLT : "IMP_ID"
 ```
 
 ### 3.6 경력 리포트 · 질문
 
-표 5개: `experienced_interview_kind_report`, `experienced_pre_interview_report`, `experienced_pre_interview_report_attachment`, `experienced_question`, `experienced_question_set`
+표 5개: `ITV_EXP_PRE_RPT`, `ITV_EXP_PRE_RPT_ATCH`, `ITV_EXP_QST_DTL`, `ITV_EXP_QST_MST`, `ITV_EXP_TYPE_RPT`
 
 ```mermaid
 erDiagram
-    experienced_interview_kind_report {
-        VARCHAR2 kind_report_id PK
-        VARCHAR2 agent_id FK
-        VARCHAR2 pre_interview_report_id FK
-        _ etc "그 밖의 칸 19개"
-    }
-    experienced_pre_interview_report {
-        VARCHAR2 pre_interview_report_id PK
+    ITV_EXP_PRE_RPT {
+        VARCHAR2 PRE_RPT_ID PK
         _ etc "그 밖의 칸 17개"
     }
-    experienced_pre_interview_report_attachment {
-        VARCHAR2 pre_interview_report_id PK, FK
-        VARCHAR2 attachment_id PK, FK
+    ITV_EXP_PRE_RPT_ATCH {
+        VARCHAR2 PRE_RPT_ID PK, FK
+        VARCHAR2 ATCH_ID PK, FK
         _ etc "그 밖의 칸 8개"
     }
-    experienced_question {
-        VARCHAR2 question_id PK
-        VARCHAR2 question_set_id FK
-        VARCHAR2 parent_question_id FK
-        VARCHAR2 question_type_id FK
-        VARCHAR2 default_question_id FK
-        VARCHAR2 copied_from_question_id FK
+    ITV_EXP_QST_DTL {
+        VARCHAR2 QST_ID PK
+        VARCHAR2 QST_SET_ID FK
+        VARCHAR2 PRNT_QST_ID FK
+        VARCHAR2 QST_TYPE_ID FK
+        VARCHAR2 DFLT_QST_ID FK
+        VARCHAR2 COPY_FROM_QST_ID FK
         _ etc "그 밖의 칸 13개"
     }
-    experienced_question_set {
-        VARCHAR2 question_set_id PK
-        VARCHAR2 agent_id FK
-        VARCHAR2 persona_id FK
-        VARCHAR2 default_question_set_id FK
-        VARCHAR2 base_question_set_id FK
-        VARCHAR2 pre_interview_report_id FK
-        VARCHAR2 kind_report_id FK
+    ITV_EXP_QST_MST {
+        VARCHAR2 QST_SET_ID PK
+        VARCHAR2 AGENT_ID FK
+        VARCHAR2 PERSONA_ID FK
+        VARCHAR2 DFLT_QST_SET_ID FK
+        VARCHAR2 BASE_QST_SET_ID FK
+        VARCHAR2 PRE_RPT_ID FK
+        VARCHAR2 TYPE_RPT_ID FK
         _ etc "그 밖의 칸 18개"
     }
-    agent {
-        VARCHAR2 agent_id PK
+    ITV_EXP_TYPE_RPT {
+        VARCHAR2 TYPE_RPT_ID PK
+        VARCHAR2 AGENT_ID FK
+        VARCHAR2 PRE_RPT_ID FK
+        _ etc "그 밖의 칸 19개"
     }
-    experienced_applicant_attachment {
-        VARCHAR2 attachment_id PK
+    ITV_EXP_APLCNT_ATCH {
+        VARCHAR2 ATCH_ID PK
     }
-    question_type {
-        VARCHAR2 question_type_id PK
+    ITV_QST_TYPE {
+        VARCHAR2 QST_TYPE_ID PK
     }
-    persona {
-        VARCHAR2 persona_id PK
+    ITV_AGENT_MST {
+        VARCHAR2 AGENT_ID PK
     }
-    agent ||--o{ experienced_interview_kind_report : "agent_id"
-    experienced_pre_interview_report |o--o{ experienced_interview_kind_report : "pre_interview_report_id"
-    experienced_pre_interview_report ||--o{ experienced_pre_interview_report_attachment : "pre_interview_report_id"
-    experienced_applicant_attachment ||--o{ experienced_pre_interview_report_attachment : "attachment_id"
-    experienced_question_set ||--o{ experienced_question : "question_set_id"
-    experienced_question |o--o{ experienced_question : "parent_question_id"
-    experienced_question |o--o{ experienced_question : "copied_from_question_id"
-    question_type |o--o{ experienced_question : "question_type_id"
-    experienced_question |o--o{ experienced_question : "default_question_id"
-    agent ||--o{ experienced_question_set : "agent_id"
-    persona |o--o{ experienced_question_set : "persona_id"
-    experienced_pre_interview_report |o--o{ experienced_question_set : "pre_interview_report_id"
-    experienced_interview_kind_report |o--o{ experienced_question_set : "kind_report_id"
-    experienced_question_set |o--o{ experienced_question_set : "base_question_set_id"
-    experienced_question_set |o--o{ experienced_question_set : "default_question_set_id"
+    ITV_PERSONA_MST {
+        VARCHAR2 PERSONA_ID PK
+    }
+    ITV_EXP_PRE_RPT ||--o{ ITV_EXP_PRE_RPT_ATCH : "PRE_RPT_ID"
+    ITV_EXP_APLCNT_ATCH ||--o{ ITV_EXP_PRE_RPT_ATCH : "ATCH_ID"
+    ITV_EXP_QST_MST ||--o{ ITV_EXP_QST_DTL : "QST_SET_ID"
+    ITV_EXP_QST_DTL |o--o{ ITV_EXP_QST_DTL : "PRNT_QST_ID"
+    ITV_EXP_QST_DTL |o--o{ ITV_EXP_QST_DTL : "COPY_FROM_QST_ID"
+    ITV_QST_TYPE |o--o{ ITV_EXP_QST_DTL : "QST_TYPE_ID"
+    ITV_EXP_QST_DTL |o--o{ ITV_EXP_QST_DTL : "DFLT_QST_ID"
+    ITV_AGENT_MST ||--o{ ITV_EXP_QST_MST : "AGENT_ID"
+    ITV_PERSONA_MST |o--o{ ITV_EXP_QST_MST : "PERSONA_ID"
+    ITV_EXP_PRE_RPT |o--o{ ITV_EXP_QST_MST : "PRE_RPT_ID"
+    ITV_EXP_TYPE_RPT |o--o{ ITV_EXP_QST_MST : "TYPE_RPT_ID"
+    ITV_EXP_QST_MST |o--o{ ITV_EXP_QST_MST : "BASE_QST_SET_ID"
+    ITV_EXP_QST_MST |o--o{ ITV_EXP_QST_MST : "DFLT_QST_SET_ID"
+    ITV_AGENT_MST ||--o{ ITV_EXP_TYPE_RPT : "AGENT_ID"
+    ITV_EXP_PRE_RPT |o--o{ ITV_EXP_TYPE_RPT : "PRE_RPT_ID"
 ```
 
 ### 3.7 경력 면접 일정 · 면접 방 · 면접 후
 
-표 9개: `experienced_follow_up_adoption`, `experienced_follow_up_recommendation`, `experienced_interview_report`, `experienced_interview_schedule`, `experienced_interview_schedule_interviewer`, `experienced_interview_session`, `experienced_interview_utterance`, `experienced_mail_delivery`, `experienced_question_asked_mark`
+표 9개: `ITV_EXP_FLW_ADPT`, `ITV_EXP_FLW_RCMD`, `ITV_EXP_INTV_RPT`, `ITV_EXP_INTV_SCHD`, `ITV_EXP_INTV_SCHD_INTVR`, `ITV_EXP_INTV_SESS`, `ITV_EXP_INTV_UTTR`, `ITV_EXP_MAIL_SEND`, `ITV_EXP_QST_ASK`
 
 ```mermaid
 erDiagram
-    experienced_follow_up_adoption {
-        VARCHAR2 recommendation_id PK, FK
-        VARCHAR2 employee_number PK
+    ITV_EXP_FLW_ADPT {
+        VARCHAR2 RCMD_ID PK, FK
+        VARCHAR2 EMP_NO PK
         _ etc "그 밖의 칸 6개"
     }
-    experienced_follow_up_recommendation {
-        VARCHAR2 recommendation_id PK
-        VARCHAR2 interview_session_id FK
-        VARCHAR2 utterance_id FK
-        VARCHAR2 question_id FK
-        VARCHAR2 prepared_question_id FK
+    ITV_EXP_FLW_RCMD {
+        VARCHAR2 RCMD_ID PK
+        VARCHAR2 INTV_SESS_ID FK
+        VARCHAR2 UTTR_ID FK
+        VARCHAR2 QST_ID FK
+        VARCHAR2 PREP_QST_ID FK
         _ etc "그 밖의 칸 11개"
     }
-    experienced_interview_report {
-        VARCHAR2 interview_id PK, FK
+    ITV_EXP_INTV_RPT {
+        VARCHAR2 INTV_ID PK, FK
         _ etc "그 밖의 칸 15개"
     }
-    experienced_interview_schedule {
-        VARCHAR2 interview_id PK
-        VARCHAR2 agent_id FK
-        VARCHAR2 schedule_number UK
-        _ etc "그 밖의 칸 11개"
+    ITV_EXP_INTV_SCHD {
+        VARCHAR2 INTV_ID PK
+        VARCHAR2 AGENT_ID FK
+        _ etc "그 밖의 칸 12개"
     }
-    experienced_interview_schedule_interviewer {
-        VARCHAR2 interview_id PK, FK
-        VARCHAR2 employee_number PK
+    ITV_EXP_INTV_SCHD_INTVR {
+        VARCHAR2 INTV_ID PK, FK
+        VARCHAR2 EMP_NO PK
         _ etc "그 밖의 칸 6개"
     }
-    experienced_interview_session {
-        VARCHAR2 interview_session_id PK
-        VARCHAR2 interview_id FK
+    ITV_EXP_INTV_SESS {
+        VARCHAR2 INTV_SESS_ID PK
+        VARCHAR2 INTV_ID FK
         _ etc "그 밖의 칸 12개"
     }
-    experienced_interview_utterance {
-        VARCHAR2 utterance_id PK
-        VARCHAR2 interview_session_id FK, UK
-        VARCHAR2 question_id FK
-        VARCHAR2 transcript_source UK
-        NUMBER sequence_number UK
-        _ etc "그 밖의 칸 11개"
+    ITV_EXP_INTV_UTTR {
+        VARCHAR2 UTTR_ID PK
+        VARCHAR2 INTV_SESS_ID FK
+        VARCHAR2 QST_ID FK
+        _ etc "그 밖의 칸 13개"
     }
-    experienced_mail_delivery {
-        VARCHAR2 interview_id PK, FK
-        VARCHAR2 employee_number PK
+    ITV_EXP_MAIL_SEND {
+        VARCHAR2 INTV_ID PK, FK
+        VARCHAR2 EMP_NO PK
         _ etc "그 밖의 칸 12개"
     }
-    experienced_question_asked_mark {
-        VARCHAR2 asked_mark_id PK
-        VARCHAR2 question_id FK
-        VARCHAR2 recommendation_id FK
+    ITV_EXP_QST_ASK {
+        VARCHAR2 ASK_MARK_ID PK
+        VARCHAR2 QST_ID FK
+        VARCHAR2 RCMD_ID FK
         _ etc "그 밖의 칸 7개"
     }
-    experienced_question {
-        VARCHAR2 question_id PK
+    ITV_EXP_QST_DTL {
+        VARCHAR2 QST_ID PK
     }
-    agent {
-        VARCHAR2 agent_id PK
+    ITV_AGENT_MST {
+        VARCHAR2 AGENT_ID PK
     }
-    experienced_follow_up_recommendation ||--o{ experienced_follow_up_adoption : "recommendation_id"
-    experienced_interview_session ||--o{ experienced_follow_up_recommendation : "interview_session_id"
-    experienced_interview_utterance |o--o{ experienced_follow_up_recommendation : "utterance_id"
-    experienced_question |o--o{ experienced_follow_up_recommendation : "question_id"
-    experienced_question |o--o{ experienced_follow_up_recommendation : "prepared_question_id"
-    experienced_interview_schedule ||--o{ experienced_interview_report : "interview_id"
-    agent |o--o{ experienced_interview_schedule : "agent_id"
-    experienced_interview_schedule ||--o{ experienced_interview_schedule_interviewer : "interview_id"
-    experienced_interview_schedule ||--o{ experienced_interview_session : "interview_id"
-    experienced_interview_session ||--o{ experienced_interview_utterance : "interview_session_id"
-    experienced_question |o--o{ experienced_interview_utterance : "question_id"
-    experienced_interview_report ||--o{ experienced_mail_delivery : "interview_id"
-    experienced_question |o--o{ experienced_question_asked_mark : "question_id"
-    experienced_follow_up_recommendation |o--o{ experienced_question_asked_mark : "recommendation_id"
+    ITV_EXP_FLW_RCMD ||--o{ ITV_EXP_FLW_ADPT : "RCMD_ID"
+    ITV_EXP_INTV_SESS ||--o{ ITV_EXP_FLW_RCMD : "INTV_SESS_ID"
+    ITV_EXP_INTV_UTTR |o--o{ ITV_EXP_FLW_RCMD : "UTTR_ID"
+    ITV_EXP_QST_DTL |o--o{ ITV_EXP_FLW_RCMD : "QST_ID"
+    ITV_EXP_QST_DTL |o--o{ ITV_EXP_FLW_RCMD : "PREP_QST_ID"
+    ITV_EXP_INTV_SCHD ||--o{ ITV_EXP_INTV_RPT : "INTV_ID"
+    ITV_AGENT_MST |o--o{ ITV_EXP_INTV_SCHD : "AGENT_ID"
+    ITV_EXP_INTV_SCHD ||--o{ ITV_EXP_INTV_SCHD_INTVR : "INTV_ID"
+    ITV_EXP_INTV_SCHD ||--o{ ITV_EXP_INTV_SESS : "INTV_ID"
+    ITV_EXP_INTV_SESS ||--o{ ITV_EXP_INTV_UTTR : "INTV_SESS_ID"
+    ITV_EXP_QST_DTL |o--o{ ITV_EXP_INTV_UTTR : "QST_ID"
+    ITV_EXP_INTV_RPT ||--o{ ITV_EXP_MAIL_SEND : "INTV_ID"
+    ITV_EXP_QST_DTL |o--o{ ITV_EXP_QST_ASK : "QST_ID"
+    ITV_EXP_FLW_RCMD |o--o{ ITV_EXP_QST_ASK : "RCMD_ID"
 ```
 
 ## 4. 테이블 목록
 
 | 영역 | 표 | 논리명 | 칸 | 기본 키 | FK | 참조됨 |
 |---|---|---|---|---|---|---|
-| 에이전트 · 질문 설정 · 페르소나 | [`agent`](#agent) | 에이전트(면접 종류) | 12 | agent_id | 0 | 8 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant`](#experienced_applicant) | 경력 기본사항 | 15 | applicant_number | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_activity`](#experienced_applicant_activity) | 경력 면담지원활동 | 12 | applicant_number, sequence_number | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_attachment`](#experienced_applicant_attachment) | 경력 첨부파일 | 22 | attachment_id | 0 | 1 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_education`](#experienced_applicant_education) | 경력 학력 | 19 | applicant_number, sequence_number | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_import`](#experienced_applicant_import) | 경력 불러오기 기록 | 16 | import_id | 0 | 1 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_import_result`](#experienced_applicant_import_result) | 경력 불러오기 결과(지원자별) | 10 | import_id, applicant_number | 1 | 0 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_language_certificate`](#experienced_applicant_language_certificate) | 경력 어학자격 | 11 | applicant_number, sequence_number | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_motivation`](#experienced_applicant_motivation) | 경력 지원동기 | 9 | applicant_number, sequence_number | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_research_career`](#experienced_applicant_research_career) | 경력 연구경력 | 12 | applicant_number, sequence_number | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`experienced_applicant_work_career`](#experienced_applicant_work_career) | 경력 근무경력 | 16 | applicant_number, sequence_number | 0 | 0 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_follow_up_adoption`](#experienced_follow_up_adoption) | 경력 꼬리 질문 채택 | 8 | recommendation_id, employee_number | 1 | 0 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_follow_up_recommendation`](#experienced_follow_up_recommendation) | 경력 실시간 꼬리 질문 추천 | 16 | recommendation_id | 4 | 2 |
-| 경력 리포트 · 질문 | [`experienced_interview_kind_report`](#experienced_interview_kind_report) | 경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 22 | kind_report_id | 2 | 1 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_report`](#experienced_interview_report) | 경력 AI 리포트 | 16 | interview_id | 1 | 1 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule`](#experienced_interview_schedule) | 경력 면접 일정 | 14 | interview_id | 1 | 3 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_schedule_interviewer`](#experienced_interview_schedule_interviewer) | 경력 면접 일정 × 면접위원 | 8 | interview_id, employee_number | 1 | 0 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_session`](#experienced_interview_session) | 경력 면접 방 | 14 | interview_session_id | 1 | 2 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_interview_utterance`](#experienced_interview_utterance) | 경력 받아 적은 말 | 16 | utterance_id | 2 | 1 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_mail_delivery`](#experienced_mail_delivery) | 경력 메일 발송 | 14 | interview_id, employee_number | 1 | 0 |
-| 경력 리포트 · 질문 | [`experienced_pre_interview_report`](#experienced_pre_interview_report) | 경력 사전 리포트 | 18 | pre_interview_report_id | 0 | 3 |
-| 경력 리포트 · 질문 | [`experienced_pre_interview_report_attachment`](#experienced_pre_interview_report_attachment) | 경력 사전 리포트 × 첨부파일 | 10 | pre_interview_report_id, attachment_id | 2 | 0 |
-| 경력 리포트 · 질문 | [`experienced_question`](#experienced_question) | 경력 면접 질문 | 19 | question_id | 5 | 7 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`experienced_question_asked_mark`](#experienced_question_asked_mark) | 경력 물었음 표시 | 10 | asked_mark_id | 2 | 0 |
-| 경력 리포트 · 질문 | [`experienced_question_set`](#experienced_question_set) | 경력 질문 묶음 | 25 | question_set_id | 6 | 3 |
-| 에이전트 · 질문 설정 · 페르소나 | [`follow_up_setting`](#follow_up_setting) | 꼬리 질문 추천 | 9 | agent_id | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant`](#new_grad_applicant) | 신입 지원자 | 15 | recruitment_id, applicant_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_activity`](#new_grad_applicant_activity) | 대내외활동 | 15 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_award`](#new_grad_applicant_award) | 수상경력 | 14 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_basic`](#new_grad_applicant_basic) | 기본사항 | 64 | recruitment_id, applicant_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_career`](#new_grad_applicant_career) | 경력사항 | 18 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_certificate`](#new_grad_applicant_certificate) | 어학및자격사항 | 16 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_course`](#new_grad_applicant_course) | 입력과목 | 19 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_education`](#new_grad_applicant_education) | 학력사항 | 25 | recruitment_id, applicant_number, sequence_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_essay`](#new_grad_applicant_essay) | 에세이 | 16 | recruitment_id, applicant_number | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_applicant_schedule`](#new_grad_applicant_schedule) | 지원자 일정 | 12 | recruitment_id, interview_kind_code, applicant_number | 1 | 0 |
-| 신입 리포트 · 질문 | [`new_grad_interview_kind_report`](#new_grad_interview_kind_report) | 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것) | 24 | kind_report_id | 3 | 1 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_interviewer_group`](#new_grad_interviewer_group) | 평가위원조 | 9 | recruitment_id, interview_kind_code, group_code | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_interviewer_schedule`](#new_grad_interviewer_schedule) | 면접위원 일정 | 10 | recruitment_id, interview_kind_code, group_code, employee_number | 1 | 0 |
-| 신입 리포트 · 질문 | [`new_grad_pre_interview_report`](#new_grad_pre_interview_report) | 사전 리포트 | 20 | pre_interview_report_id | 1 | 2 |
-| 신입 리포트 · 질문 | [`new_grad_question`](#new_grad_question) | 면접 질문 | 19 | question_id | 5 | 4 |
-| 신입 리포트 · 질문 | [`new_grad_question_asked_mark`](#new_grad_question_asked_mark) | 물었음 표시 | 7 | question_id, employee_number | 1 | 0 |
-| 신입 리포트 · 질문 | [`new_grad_question_set`](#new_grad_question_set) | 질문 묶음 | 27 | question_set_id | 7 | 3 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`new_grad_recruitment`](#new_grad_recruitment) | 채용 시즌 | 14 | recruitment_id | 0 | 15 |
-| 공통 · 시스템 | [`permission`](#permission) | 권한 | 10 | permission_code | 0 | 1 |
-| 공통 · 시스템 | [`permission_assignment`](#permission_assignment) | 권한 연결 | 12 | permission_assignment_id | 1 | 0 |
-| 에이전트 · 질문 설정 · 페르소나 | [`persona`](#persona) | 페르소나 | 14 | persona_id | 0 | 2 |
-| 에이전트 · 질문 설정 · 페르소나 | [`question_generation_setting`](#question_generation_setting) | 질문 준비 | 9 | agent_id | 1 | 1 |
-| 에이전트 · 질문 설정 · 페르소나 | [`question_type`](#question_type) | 질문 유형 | 22 | question_type_id | 1 | 2 |
-| 에이전트 · 질문 설정 · 페르소나 | [`report_item`](#report_item) | 리포트 항목 | 10 | report_item_id | 1 | 0 |
-| 에이전트 · 질문 설정 · 페르소나 | [`report_setting`](#report_setting) | 리포트 작성 | 11 | agent_id | 1 | 1 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_AGENT_MST`](#ITV_AGENT_MST) | 에이전트 | 12 | AGENT_ID | 0 | 8 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_ACT`](#ITV_EXP_APLCNT_ACT) | 경력 면담지원활동 | 12 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_ATCH`](#ITV_EXP_APLCNT_ATCH) | 경력 첨부파일 | 22 | ATCH_ID | 0 | 1 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_EDU`](#ITV_EXP_APLCNT_EDU) | 경력 학력 | 19 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP`](#ITV_EXP_APLCNT_IMP) | 경력 불러오기 기록 | 16 | IMP_ID | 0 | 1 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP_RSLT`](#ITV_EXP_APLCNT_IMP_RSLT) | 경력 불러오기 결과 | 10 | IMP_ID, APLCNT_NO | 1 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_LANG_CERT`](#ITV_EXP_APLCNT_LANG_CERT) | 경력 어학자격 | 11 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MOTV`](#ITV_EXP_APLCNT_MOTV) | 경력 지원동기 | 9 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MST`](#ITV_EXP_APLCNT_MST) | 경력 지원자 | 15 | APLCNT_NO | 0 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_RSCH_CARR`](#ITV_EXP_APLCNT_RSCH_CARR) | 경력 연구경력 | 12 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_WORK_CARR`](#ITV_EXP_APLCNT_WORK_CARR) | 경력 근무경력 | 16 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_ADPT`](#ITV_EXP_FLW_ADPT) | 경력 꼬리 질문 채택 | 8 | RCMD_ID, EMP_NO | 1 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_RCMD`](#ITV_EXP_FLW_RCMD) | 경력 꼬리 질문 추천 | 16 | RCMD_ID | 4 | 2 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_RPT`](#ITV_EXP_INTV_RPT) | 경력 AI 리포트 | 16 | INTV_ID | 1 | 1 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD`](#ITV_EXP_INTV_SCHD) | 경력 면접 일정 | 14 | INTV_ID | 1 | 3 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD_INTVR`](#ITV_EXP_INTV_SCHD_INTVR) | 경력 면접 일정 면접위원 | 8 | INTV_ID, EMP_NO | 1 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SESS`](#ITV_EXP_INTV_SESS) | 경력 면접 방 | 14 | INTV_SESS_ID | 1 | 2 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_UTTR`](#ITV_EXP_INTV_UTTR) | 경력 받아 적은 말 | 16 | UTTR_ID | 2 | 1 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_MAIL_SEND`](#ITV_EXP_MAIL_SEND) | 경력 메일 발송 | 14 | INTV_ID, EMP_NO | 1 | 0 |
+| 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT`](#ITV_EXP_PRE_RPT) | 경력 사전 리포트 | 18 | PRE_RPT_ID | 0 | 3 |
+| 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT_ATCH`](#ITV_EXP_PRE_RPT_ATCH) | 경력 사전 리포트 첨부파일 | 10 | PRE_RPT_ID, ATCH_ID | 2 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_QST_ASK`](#ITV_EXP_QST_ASK) | 경력 물었음 표시 | 10 | ASK_MARK_ID | 2 | 0 |
+| 경력 리포트 · 질문 | [`ITV_EXP_QST_DTL`](#ITV_EXP_QST_DTL) | 경력 면접 질문 | 19 | QST_ID | 5 | 7 |
+| 경력 리포트 · 질문 | [`ITV_EXP_QST_MST`](#ITV_EXP_QST_MST) | 경력 질문 묶음 | 25 | QST_SET_ID | 6 | 3 |
+| 경력 리포트 · 질문 | [`ITV_EXP_TYPE_RPT`](#ITV_EXP_TYPE_RPT) | 경력 면접 종류별 리포트 | 22 | TYPE_RPT_ID | 2 | 1 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_FLW_SET`](#ITV_FLW_SET) | 꼬리 질문 추천 설정 | 9 | AGENT_ID | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_ACT`](#ITV_NEW_APLCNT_ACT) | 신입 대내외활동 | 15 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_AWD`](#ITV_NEW_APLCNT_AWD) | 신입 수상경력 | 13 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CARR`](#ITV_NEW_APLCNT_CARR) | 신입 경력사항 | 18 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CERT`](#ITV_NEW_APLCNT_CERT) | 신입 어학및자격사항 | 16 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CRS`](#ITV_NEW_APLCNT_CRS) | 신입 입력과목 | 19 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_EDU`](#ITV_NEW_APLCNT_EDU) | 신입 학력사항 | 25 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_ESSAY`](#ITV_NEW_APLCNT_ESSAY) | 신입 에세이 | 15 | RECRT_ID, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_INFO`](#ITV_NEW_APLCNT_INFO) | 신입 기본사항 | 64 | RECRT_ID, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_MST`](#ITV_NEW_APLCNT_MST) | 신입 지원자 | 15 | RECRT_ID, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_SCHD`](#ITV_NEW_APLCNT_SCHD) | 신입 지원자 일정 | 12 | RECRT_ID, INTV_TYPE_CD, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_GRP`](#ITV_NEW_INTVR_GRP) | 평가위원조 | 9 | RECRT_ID, INTV_TYPE_CD, GRP_CD | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_SCHD`](#ITV_NEW_INTVR_SCHD) | 신입 면접위원 일정 | 10 | RECRT_ID, INTV_TYPE_CD, GRP_CD, EMP_NO | 1 | 0 |
+| 신입 리포트 · 질문 | [`ITV_NEW_PRE_RPT`](#ITV_NEW_PRE_RPT) | 신입 사전 리포트 | 20 | PRE_RPT_ID | 1 | 2 |
+| 신입 리포트 · 질문 | [`ITV_NEW_QST_ASK`](#ITV_NEW_QST_ASK) | 신입 물었음 표시 | 7 | QST_ID, EMP_NO | 1 | 0 |
+| 신입 리포트 · 질문 | [`ITV_NEW_QST_DTL`](#ITV_NEW_QST_DTL) | 신입 면접 질문 | 19 | QST_ID | 5 | 4 |
+| 신입 리포트 · 질문 | [`ITV_NEW_QST_MST`](#ITV_NEW_QST_MST) | 신입 질문 묶음 | 27 | QST_SET_ID | 7 | 3 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_RECRT_MST`](#ITV_NEW_RECRT_MST) | 채용 시즌 | 14 | RECRT_ID | 0 | 15 |
+| 신입 리포트 · 질문 | [`ITV_NEW_TYPE_RPT`](#ITV_NEW_TYPE_RPT) | 신입 면접 종류별 리포트 | 24 | TYPE_RPT_ID | 3 | 1 |
+| 공통 · 시스템 | [`ITV_PERM_ASGN`](#ITV_PERM_ASGN) | 권한 연결 | 12 | PERM_ASGN_ID | 1 | 0 |
+| 공통 · 시스템 | [`ITV_PERM_MST`](#ITV_PERM_MST) | 권한 | 10 | PERM_CD | 0 | 1 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_PERSONA_MST`](#ITV_PERSONA_MST) | 페르소나 | 14 | PERSONA_ID | 0 | 2 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_QST_GEN_SET`](#ITV_QST_GEN_SET) | 질문 준비 설정 | 9 | AGENT_ID | 1 | 1 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_QST_TYPE`](#ITV_QST_TYPE) | 질문 유형 | 22 | QST_TYPE_ID | 1 | 2 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_RPT_ITM`](#ITV_RPT_ITM) | 리포트 항목 | 10 | RPT_ITM_ID | 1 | 0 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_RPT_SET`](#ITV_RPT_SET) | 리포트 작성 설정 | 11 | AGENT_ID | 1 | 1 |
 
 ## 5. 테이블 명세
 
 ### 5.1 공통 · 시스템
 
-<a id="permission"></a>
+<a id="ITV_PERM_ASGN"></a>
 
-#### `permission`
+#### `ITV_PERM_ASGN`
 
-권한
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `permission_code` | 권한 코드 | VARCHAR2(30 CHAR) | N | PK | 기본 키. 프로그램이 이 값으로 권한을 판단한다(ADMIN · INTERVIEWER) |
-| 2 | `is_enabled` | 사용 여부 | VARCHAR2(1 CHAR) | N |  |  |
-| 3 | `permission_name` | 화면에 보이는 이름 | VARCHAR2(100 CHAR) | N |  |  |
-| 4 | `description` | 이 권한으로 할 수 있는 일 | VARCHAR2(1000 CHAR) | Y |  |  |
-| 5 | `sort_order` | 화면에 보이는 순서 | NUMBER(10,0) | N |  |  |
-| 6 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 SYSTEM |
-| 7 | `created_at` | 등록일 | TIMESTAMP | N |  |  |
-| 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 처음 넣을 때는 등록아이디와 같다 |
-| 9 | `updated_at` | 수정일 | TIMESTAMP | N |  | 처음 넣을 때는 등록일과 같다 |
-| 10 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-
-- 기본 키: (`permission_code`)
-- CHECK `permission_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `permission_check_2`: `(is_enabled IN ('Y', 'N'))`
-- CHECK `permission_check_3`: `(sort_order >= 1)`
-
-<a id="permission_assignment"></a>
-
-#### `permission_assignment`
-
-권한 연결
+**권한 연결** · 사람 또는 부서에 권한을 준 것 하나가 한 줄. 거두거나 만료되면 줄을 실제로 지운다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `permission_assignment_id` | 권한 연결 ID | VARCHAR2(20 CHAR) | N | PK | PMA + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 PMA2026120500000001. 공용 시퀀스 common_sequence |
-| 2 | `permission_code` | 준 권한 | VARCHAR2(30 CHAR) | N | FK, UK | → permission.permission_code |
-| 3 | `employee_number` | 받은 사람의 사번 | VARCHAR2(30 CHAR) | Y | UK | → 사내 USERS.EMP_NO(외래 키 없음). 개인에게 줄 때만 |
-| 4 | `department_code` | 받은 부서의 코드 | VARCHAR2(30 CHAR) | Y | UK | → 사내 DEPARTMENT.DEPT_CODE(외래 키 없음). 부서에 줄 때만 |
-| 5 | `grant_source` | 받은 곳 | VARCHAR2(30 CHAR) | N | UK | 받은 곳 MANUAL(관리자가 줌) · NEW_GRAD_SCHEDULE(신입 일정) · EXPERIENCED_SCHEDULE(경력 일정) |
-| 6 | `start_at` | 쓰기 시작하는 때 | TIMESTAMP | N |  |  |
-| 7 | `end_at` | 이때부터 못 쓴다(이 시각은 포함하지 않음) | TIMESTAMP | Y |  | 만료일이 12/18이면 12/19 00:00:00. NULL = 기한 없음 |
-| 8 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 SYSTEM |
-| 9 | `created_at` | 등록일 | TIMESTAMP | N |  |  |
-| 10 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 처음 넣을 때는 등록아이디와 같다 |
-| 11 | `updated_at` | 수정일 | TIMESTAMP | N |  | 처음 넣을 때는 등록일과 같다 |
-| 12 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 1 | `PERM_ASGN_ID` | 권한 연결 ID | VARCHAR2(20 CHAR) | N | PK | PMA + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 PMA2026120500000001. 공용 시퀀스 ITV_CMN_SEQ |
+| 2 | `PERM_CD` | 권한 코드 | VARCHAR2(30 CHAR) | N | FK | 준 권한 → ITV_PERM_MST.PERM_CD |
+| 3 | `EMP_NO` | 사번 | VARCHAR2(30 CHAR) | Y |  | 받은 사람의 사번 → 사내 USERS.EMP_NO(외래 키 없음). 개인에게 줄 때만 |
+| 4 | `DEPT_CD` | 부서 코드 | VARCHAR2(30 CHAR) | Y |  | 받은 부서의 코드 → 사내 DEPARTMENT.DEPT_CODE(외래 키 없음). 부서에 줄 때만 |
+| 5 | `GRANT_SRC` | 받은 곳 | VARCHAR2(30 CHAR) | N |  | MANUAL(관리자가 줌) · NEW_GRAD_SCHEDULE(신입 일정) · EXPERIENCED_SCHEDULE(경력 일정) |
+| 6 | `STRT_DT` | 시작 일시 | TIMESTAMP | N |  | 쓰기 시작하는 때 |
+| 7 | `END_DT` | 종료 일시 | TIMESTAMP | Y |  | 이때부터 못 쓴다(이 시각은 포함하지 않음). 만료일이 12/18이면 12/19 00:00:00. NULL = 기한 없음 |
+| 8 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 SYSTEM |
+| 9 | `REG_DT` | 등록일 | TIMESTAMP | N |  |  |
+| 10 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 처음 넣을 때는 등록아이디와 같다 |
+| 11 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 처음 넣을 때는 등록일과 같다 |
+| 12 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(거두기 · 만료는 줄을 실제로 지운다. 공통 칸이라 둔다) |
 
-- 기본 키: (`permission_assignment_id`)
-- FK `permission_assignment_permission_code_foreign_key`: (permission_code) → `permission`(permission_code)
-- 유니크 `permission_assignment_target_unique`: (permission_code, employee_number, department_code, grant_source)
-- 인덱스 `permission_assignment_employee_number_index`: (employee_number)
-- 인덱스 `permission_assignment_department_code_index`: (department_code)
-- CHECK `permission_assignment_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `permission_assignment_check_2`: `(REGEXP_LIKE(permission_assignment_id, '^PMA[0-9]{16}$'))`
-- CHECK `permission_assignment_check_3`: `((employee_number IS NOT NULL AND department_code IS NULL) OR (employee_number IS NULL AND department_code IS NOT NULL))`
-- CHECK `permission_assignment_check_4`: `(department_code IS NULL OR grant_source = 'MANUAL')`
-- CHECK `permission_assignment_check_5`: `(grant_source IN ('MANUAL', 'NEW_GRAD_SCHEDULE', 'EXPERIENCED_SCHEDULE'))`
-- CHECK `permission_assignment_check_6`: `(end_at IS NULL OR end_at > start_at)`
+- 기본 키 `PK_ITV_PERM_ASGN`: (`PERM_ASGN_ID`)
+- FK `FK_ITV_PERM_ASGN_01`: (PERM_CD) → `ITV_PERM_MST`(PERM_CD)
+- 인덱스 `IX_ITV_PERM_ASGN_01`: (EMP_NO)
+- 인덱스 `IX_ITV_PERM_ASGN_02`: (DEPT_CD)
+- CHECK `CK_ITV_PERM_ASGN_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_PERM_ASGN_02`: `(REGEXP_LIKE(PERM_ASGN_ID, '^PMA[0-9]{16}$'))`
+- CHECK `CK_ITV_PERM_ASGN_03`: `((EMP_NO IS NOT NULL AND DEPT_CD IS NULL) OR (EMP_NO IS NULL AND DEPT_CD IS NOT NULL))`
+- CHECK `CK_ITV_PERM_ASGN_04`: `(DEPT_CD IS NULL OR GRANT_SRC = 'MANUAL')`
+- CHECK `CK_ITV_PERM_ASGN_05`: `(GRANT_SRC IN ('MANUAL', 'NEW_GRAD_SCHEDULE', 'EXPERIENCED_SCHEDULE'))`
+- CHECK `CK_ITV_PERM_ASGN_06`: `(END_DT IS NULL OR END_DT > STRT_DT)`
+
+<a id="ITV_PERM_MST"></a>
+
+#### `ITV_PERM_MST`
+
+**권한** · 권한 하나가 한 줄(ADMIN · INTERVIEWER 두 줄). 서버가 뜰 때 넣는다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `PERM_CD` | 권한 코드 | VARCHAR2(30 CHAR) | N | PK | 기본 키. 프로그램이 이 값으로 권한을 판단한다(ADMIN · INTERVIEWER) |
+| 2 | `USE_YN` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | 서버가 뜰 때 넣기만 하고 지금은 읽는 곳이 없다 |
+| 3 | `PERM_NM` | 권한 이름 | VARCHAR2(100 CHAR) | N |  | 서버가 뜰 때 넣기만 하고 지금은 읽는 곳이 없다 |
+| 4 | `DSCR` | 설명 | VARCHAR2(1000 CHAR) | Y |  | 이 권한으로 할 수 있는 일. 서버가 뜰 때 넣기만 하고 지금은 읽는 곳이 없다 |
+| 5 | `SORT_SEQ` | 보이는 순서 | NUMBER(10,0) | N |  | 서버가 뜰 때 넣기만 하고 지금은 읽는 곳이 없다 |
+| 6 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 늘 SYSTEM(서버가 뜰 때 넣는다) |
+| 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  |  |
+| 8 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 처음 넣을 때는 등록아이디와 같다 |
+| 9 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 처음 넣을 때는 등록일과 같다 |
+| 10 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+
+- 기본 키 `PK_ITV_PERM_MST`: (`PERM_CD`)
+- CHECK `CK_ITV_PERM_MST_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_PERM_MST_02`: `(USE_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_PERM_MST_03`: `(SORT_SEQ >= 1)`
 
 ### 5.2 에이전트 · 질문 설정 · 페르소나
 
-<a id="agent"></a>
+<a id="ITV_AGENT_MST"></a>
 
-#### `agent`
+#### `ITV_AGENT_MST`
 
-에이전트(면접 종류)
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `agent_id` | 에이전트 ID | VARCHAR2(20 CHAR) | N | PK | AGT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 AGT2026120400000001. 공용 시퀀스 common_sequence |
-| 2 | `track` | 구분 NEW_GRAD(신입) · EXPERIENCED(경력) | VARCHAR2(20 CHAR) | N |  |  |
-| 3 | `applicant_type` | 유형 코드 | VARCHAR2(30 CHAR) | N |  | 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER |
-| 4 | `interview_kind_code` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N |  | 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 붙인다(2절 3번) |
-| 5 | `interview_kind_name` | 면접 종류 이름(예 인성 면접) | VARCHAR2(100 CHAR) | N |  | 화면은 20자까지 받는다 |
-| 6 | `is_enabled` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 새 질문을 만들지 않는다(이미 만든 질문은 계속 보인다). 새로 더하면 N |
-| 7 | `is_ai_enabled` | 면접 AI 사용 여부 | VARCHAR2(1 CHAR) | N |  | Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다. 신입은 면접 방이 없어 늘 N(서버가 막는다. 2026-12-15) |
-| 8 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
-| 9 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 10 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
-| 11 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 12 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`agent_id`)
-- 인덱스 `agent_applicant_type_index`: (applicant_type)
-- 유니크 인덱스 `agent_code_unique`: (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_code END)
-- 유니크 인덱스 `agent_name_unique`: (CASE WHEN is_deleted = 'N' THEN applicant_type END, CASE WHEN is_deleted = 'N' THEN interview_kind_name END)
-- CHECK `agent_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `agent_check_2`: `(REGEXP_LIKE(agent_id, '^AGT[0-9]{16}$'))`
-- CHECK `agent_check_3`: `(track IN ('NEW_GRAD', 'EXPERIENCED'))`
-- CHECK `agent_check_4`: `(REGEXP_LIKE(interview_kind_code, '^[A-Z0-9_-]{1,30}$'))`
-- CHECK `agent_check_6`: `(is_ai_enabled IN ('Y', 'N'))`
-- CHECK `agent_check_7`: `(is_enabled IN ('Y', 'N'))`
-
-<a id="follow_up_setting"></a>
-
-#### `follow_up_setting`
-
-꼬리 질문 추천
+**에이전트** · 구분(신입 · 경력) × 지원자 유형 × 면접 종류 하나가 한 줄. 질문 준비 · 꼬리 질문 추천 · 리포트 작성 설정의 주인이다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `agent_id` | 기본 키 | VARCHAR2(20 CHAR) | N | PK, FK | 어느 에이전트의 설정인가(1 : 1) → agent.agent_id |
-| 2 | `generation_guide` | AI에게 주는 지침 | CLOB | N |  |  |
-| 3 | `recommendation_count` | 한 번에 추천할 꼬리 질문 수(1~3) | NUMBER(1) | N |  |  |
-| 4 | `banned_question` | 금지 질문(면접 중) | VARCHAR2(1000 CHAR) | Y |  |  |
-| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
-| 6 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
-| 8 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 9 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | PK | AGT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 AGT2026120400000001. 공용 시퀀스 ITV_CMN_SEQ |
+| 2 | `TRACK` | 구분 | VARCHAR2(20 CHAR) | N |  | NEW_GRAD(신입) · EXPERIENCED(경력) |
+| 3 | `APLCNT_TYPE` | 유형 코드 | VARCHAR2(30 CHAR) | N |  | 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER |
+| 4 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N |  | 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 KIND_ + 에이전트 ID 의 숫자 16자리로 붙인다 |
+| 5 | `INTV_TYPE_NM` | 면접 종류 이름 | VARCHAR2(100 CHAR) | N |  | 예 인성 면접. 화면은 20자까지 받는다 |
+| 6 | `USE_YN` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 새 질문을 만들지 않는다(이미 만든 질문은 계속 보인다). 새로 더하면 N. 경력은 면접 방 · AI 리포트도 막는다 |
+| 7 | `AI_USE_YN` | 면접 AI 사용 여부 | VARCHAR2(1 CHAR) | N |  | Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천하고 면접 뒤 AI 리포트를 만든다. 신입은 면접 방이 없어 늘 N(서버가 막는다. 2026-12-15) |
+| 8 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
+| 9 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 10 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| 11 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 12 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`agent_id`)
-- FK `follow_up_setting_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
-- CHECK `follow_up_setting_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `follow_up_setting_check_2`: `(recommendation_count BETWEEN 1 AND 3)`
+- 기본 키 `PK_ITV_AGENT_MST`: (`AGENT_ID`)
+- 인덱스 `IX_ITV_AGENT_MST_01`: (APLCNT_TYPE)
+- CHECK `CK_ITV_AGENT_MST_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_AGENT_MST_02`: `(REGEXP_LIKE(AGENT_ID, '^AGT[0-9]{16}$'))`
+- CHECK `CK_ITV_AGENT_MST_03`: `(TRACK IN ('NEW_GRAD', 'EXPERIENCED'))`
+- CHECK `CK_ITV_AGENT_MST_04`: `(REGEXP_LIKE(INTV_TYPE_CD, '^[A-Z0-9_-]{1,30}$'))`
+- CHECK `CK_ITV_AGENT_MST_05`: `(AI_USE_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_AGENT_MST_06`: `(USE_YN IN ('Y', 'N'))`
 
-<a id="persona"></a>
+<a id="ITV_FLW_SET"></a>
 
-#### `persona`
+#### `ITV_FLW_SET`
 
-페르소나
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `persona_id` | 페르소나 ID | VARCHAR2(20 CHAR) | N | PK | PSN + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 PSN2026120400000001. 공용 시퀀스 common_sequence 를 쓴다(sequences.md) |
-| 2 | `is_enabled` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 칩에 보이지 않고 페르소나 묶음을 만들지 않는다. Y 인 것은 다섯까지(서버가 검사. 2026-12-15) |
-| 3 | `persona_name` | 페르소나 이름 | VARCHAR2(100 CHAR) | N |  | 지우지 않은 페르소나끼리 겹치지 않는다. 화면은 20자까지 받는다 |
-| 4 | `description` | 설명 | VARCHAR2(1000 CHAR) | N |  | 면접위원이 페르소나를 고를 때 보는 문장. 화면은 120자까지 받는다 |
-| 5 | `interview_style` | 면접 스타일 | VARCHAR2(1000 CHAR) | N |  | AI에게 그대로 주는 지시문("~를 묻고, ~하면 ~를 다시 묻는다") |
-| 6 | `question_length` | 질문 길이 SHORT(짧게) · MEDIUM(보통) · LONG(자세히) | VARCHAR2(10 CHAR) | N |  |  |
-| 7 | `follow_up_guide` | 꼬리 질문 가이드 | VARCHAR2(1000 CHAR) | Y |  | 경우별(답변이 모호하면 · 성과가 과해 보이면 · 답변이 충분하면) 여러 줄 |
-| 8 | `guard_rule` | 이 페르소나만의 지침(예: 모든 지원자에게 같은 표현으로 묻는다) | VARCHAR2(1000 CHAR) | Y |  |  |
-| 9 | `badge_tone` | 이름 배지의 색 | VARCHAR2(30 CHAR) | N |  | NAVY · GREEN · GRAY · TEAL · SKY · VIOLET · PLUM · OLIVE · BROWN · SLATE(서버 enum BadgeColor). 관리자가 페르소나를 더하거나 고칠 때 고른다. 처음 값은 다음 차례 색(persona-db.md 2절 7번) |
-| 10 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만든 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
-| 11 | `created_at` | 등록일 | TIMESTAMP | N |  | 만든 때 |
-| 12 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친(끄기 · 지우기 포함) 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
-| 13 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 14 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 페르소나, Y = 지운 페르소나. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`persona_id`)
-- 유니크 인덱스 `persona_persona_name_unique`: (CASE WHEN is_deleted = 'N' THEN persona_name END)
-- CHECK `persona_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `persona_check_2`: `(REGEXP_LIKE(persona_id, '^PSN[0-9]{16}$'))`
-- CHECK `persona_check_3`: `(question_length IN ('SHORT', 'MEDIUM', 'LONG'))`
-- CHECK `persona_check_4`: `(is_enabled IN ('Y', 'N'))`
-
-<a id="question_generation_setting"></a>
-
-#### `question_generation_setting`
-
-질문 준비
+**꼬리 질문 추천 설정** · 에이전트마다 한 줄. 면접 중 실시간 추천의 개수 · 지침
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `agent_id` | 기본 키 | VARCHAR2(20 CHAR) | N | PK, FK | 어느 에이전트의 질문 준비인가(1 : 1) → agent.agent_id |
-| 2 | `max_question_count` | 최대 질문 수(1~10) | NUMBER(2) | N |  | 처음 5 |
-| 3 | `expected_follow_up_count` | 질문마다 예상 꼬리 질문 수(0~4) | NUMBER(1) | N |  | 처음 2 |
-| 4 | `banned_question` | 공통 금지 질문 | VARCHAR2(1000 CHAR) | Y |  | 이 에이전트의 모든 질문 유형에 쓴다 |
-| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
-| 6 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
-| 8 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 9 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | PK, FK | 기본 키. 어느 에이전트의 설정인가(1 : 1) → ITV_AGENT_MST.AGENT_ID |
+| 2 | `GEN_GUIDE` | 꼬리 질문 생성 지침 | CLOB | N |  | AI에게 주는 지침 |
+| 3 | `RCMD_CNT` | 추천 꼬리 질문 수 | NUMBER(1) | N |  | 1~3 |
+| 4 | `BAN_QST` | 금지 질문 | VARCHAR2(1000 CHAR) | Y |  | 면접 중 |
+| 5 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
+| 6 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 7 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| 8 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 9 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`agent_id`)
-- FK `question_generation_setting_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
-- CHECK `question_generation_setting_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `question_generation_setting_check_2`: `(max_question_count BETWEEN 1 AND 10)`
-- CHECK `question_generation_setting_check_3`: `(expected_follow_up_count BETWEEN 0 AND 4)`
+- 기본 키 `PK_ITV_FLW_SET`: (`AGENT_ID`)
+- FK `FK_ITV_FLW_SET_01`: (AGENT_ID) → `ITV_AGENT_MST`(AGENT_ID)
+- CHECK `CK_ITV_FLW_SET_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_FLW_SET_02`: `(RCMD_CNT BETWEEN 1 AND 3)`
 
-<a id="question_type"></a>
+<a id="ITV_PERSONA_MST"></a>
 
-#### `question_type`
+#### `ITV_PERSONA_MST`
 
-질문 유형
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `question_type_id` | 질문 유형 ID | VARCHAR2(20 CHAR) | N | PK | QTP + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 QTP2026120400000001. 공용 시퀀스 common_sequence |
-| 2 | `agent_id` | 에이전트 ID | VARCHAR2(20 CHAR) | N | FK | 어느 질문 준비의 질문 유형인가(2026-12-01 사용자 결정: 질문 유형은 질문 준비에 연결) → question_generation_setting.agent_id |
-| 3 | `is_enabled` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 질문을 만들 때 건너뛴다. 새로 더하면 Y(목업과 같다) |
-| 4 | `is_fill_only` | 모자랄 때만 | VARCHAR2(1 CHAR) | N |  | Y 면 다른 질문 유형으로 최대 질문 수를 채우지 못할 때만 쓴다 |
-| 5 | `sort_order` | 보이는 순서(1부터) | NUMBER(10,0) | N |  | 서버가 빈틈없이 다시 매긴다 |
-| 6 | `priority_rank` | 순위(1부터) | NUMBER(10,0) | N |  | 같은 수면 같은 순위 묶음(묶음 안의 차례는 뜻이 없다). sort_order 순으로 줄지 않고 하나씩만 는다 |
-| 7 | `group_name` | 묶음 이름 | VARCHAR2(50 CHAR) | Y |  | 같은 순위의 줄은 같은 값. 묶음이 한 줄이면 비워도 된다. 예 경험 심층형 |
-| 8 | `question_type_name` | 질문 유형 이름 | VARCHAR2(100 CHAR) | N |  | 지우지 않은 것끼리, 같은 에이전트 안에서 겹치지 않는다 |
-| 9 | `description` | 설명(어떤 지원자에게 맞는 질문인가) | VARCHAR2(500 CHAR) | N |  |  |
-| 10 | `purpose` | 확인하려는 것 | VARCHAR2(200 CHAR) | Y |  | 신입은 이 글로 지원자마다 확인할 점을 쓴다. 예 개인 역할, 협업 |
-| 11 | `generation_criteria` | 질문 생성 기준("이렇게 물어라") | CLOB | N |  |  |
-| 12 | `target_kind` | 질문 대상 RULE(조건에 해당하는 지원자) · ALL(모든 지원자) | VARCHAR2(10 CHAR) | N |  |  |
-| 13 | `target_rule` | 대상 조건 | VARCHAR2(1000 CHAR) | Y |  | 「지원자 정보.항목」을 넣은 글 그대로. ALL 이면 NULL |
-| 14 | `unsure_action` | 판단이 애매하면 SKIP(질문 만들지 않음) · ASK(질문 만들기) | VARCHAR2(10 CHAR) | N |  |  |
-| 15 | `question_examples` | 질문 예시 | VARCHAR2(1000 CHAR) | Y |  | 한 줄에 하나 |
-| 16 | `fallback_question` | 대체 질문 | VARCHAR2(500 CHAR) | Y |  | AI가 질문을 못 만들 때 넣는다 |
-| 17 | `banned_question` | 이 질문 유형의 금지 질문 | VARCHAR2(1000 CHAR) | Y |  |  |
-| 18 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
-| 19 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 20 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
-| 21 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 22 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`question_type_id`)
-- FK `question_type_agent_id_foreign_key`: (agent_id) → `question_generation_setting`(agent_id)
-- 인덱스 `question_type_agent_id_sort_order_index`: (agent_id, sort_order)
-- 유니크 인덱스 `question_type_name_unique`: (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN question_type_name END)
-- CHECK `question_type_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `question_type_check_2`: `(REGEXP_LIKE(question_type_id, '^QTP[0-9]{16}$'))`
-- CHECK `question_type_check_3`: `(target_kind IN ('RULE', 'ALL'))`
-- CHECK `question_type_check_4`: `(unsure_action IN ('SKIP', 'ASK'))`
-- CHECK `question_type_check_5`: `((target_kind = 'RULE' AND target_rule IS NOT NULL) OR (target_kind = 'ALL' AND target_rule IS NULL))`
-- CHECK `question_type_check_6`: `(sort_order >= 1)`
-- CHECK `question_type_check_7`: `(is_enabled IN ('Y', 'N'))`
-- CHECK `question_type_check_8`: `(priority_rank >= 1)`
-- CHECK `question_type_check_9`: `(is_fill_only IN ('Y', 'N'))`
-
-<a id="report_item"></a>
-
-#### `report_item`
-
-리포트 항목
+**페르소나** · 면접 페르소나 하나가 한 줄(말투 · 질문 길이 · 지침). 질문의 페르소나 묶음을 만들 때 쓴다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `report_item_id` | 리포트 항목 ID | VARCHAR2(20 CHAR) | N | PK | RPI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 RPI2026120400000001. 공용 시퀀스 common_sequence |
-| 2 | `agent_id` | 어느 리포트 작성의 항목인가 | VARCHAR2(20 CHAR) | N | FK | → report_setting.agent_id |
-| 3 | `sort_order` | 리포트에 나오는 순서(1부터) | NUMBER(10,0) | N |  |  |
-| 4 | `item_name` | 리포트 항목 이름 | VARCHAR2(100 CHAR) | N |  | 지우지 않은 것끼리, 같은 에이전트 안에서 겹치지 않는다 |
-| 5 | `description` | 무엇을 보는 항목인가(화면 "기준") | VARCHAR2(500 CHAR) | Y |  |  |
-| 6 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
-| 7 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
-| 9 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 10 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `PERSONA_ID` | 페르소나 ID | VARCHAR2(20 CHAR) | N | PK | PSN + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 PSN2026120400000001. 공용 시퀀스 ITV_CMN_SEQ 를 쓴다(sequences.md) |
+| 2 | `USE_YN` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 칩에 보이지 않고 페르소나 묶음을 만들지 않는다. Y 인 것은 다섯까지(서버가 검사. 2026-12-15) |
+| 3 | `PERSONA_NM` | 페르소나 이름 | VARCHAR2(100 CHAR) | N |  | 지우지 않은 페르소나끼리 겹치지 않는다. 화면은 20자까지 받는다 |
+| 4 | `DSCR` | 설명 | VARCHAR2(1000 CHAR) | N |  | 면접위원이 페르소나를 고를 때 보는 문장. 화면은 120자까지 받는다 |
+| 5 | `INTV_STYLE` | 면접 스타일 | VARCHAR2(1000 CHAR) | N |  | AI에게 그대로 주는 지시문("~를 묻고, ~하면 ~를 다시 묻는다") |
+| 6 | `QST_LEN` | 질문 길이 | VARCHAR2(10 CHAR) | N |  | SHORT(짧게) · MEDIUM(보통) · LONG(자세히) |
+| 7 | `FLW_GUIDE` | 꼬리 질문 가이드 | VARCHAR2(1000 CHAR) | Y |  | 경우별(답변이 모호하면 · 성과가 과해 보이면 · 답변이 충분하면) 여러 줄 |
+| 8 | `GUARD_RULE` | 지침 | VARCHAR2(1000 CHAR) | Y |  | 이 페르소나만의 지침(예: 모든 지원자에게 같은 표현으로 묻는다) |
+| 9 | `BADGE_TONE` | 이름 배지의 색 | VARCHAR2(30 CHAR) | N |  | NAVY · GREEN · GRAY · TEAL · SKY · VIOLET · PLUM · OLIVE · BROWN · SLATE(서버 enum BadgeColor). 관리자가 페르소나를 더하거나 고칠 때 고른다. 처음 값은 다음 차례 색(persona-db.md 2절 7번) |
+| 10 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만든 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
+| 11 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만든 때 |
+| 12 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친(끄기 · 지우기 포함) 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| 13 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 14 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 페르소나, Y = 지운 페르소나. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`report_item_id`)
-- FK `report_item_agent_id_foreign_key`: (agent_id) → `report_setting`(agent_id)
-- 인덱스 `report_item_agent_id_sort_order_index`: (agent_id, sort_order)
-- 유니크 인덱스 `report_item_name_unique`: (CASE WHEN is_deleted = 'N' THEN agent_id END, CASE WHEN is_deleted = 'N' THEN item_name END)
-- CHECK `report_item_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `report_item_check_2`: `(REGEXP_LIKE(report_item_id, '^RPI[0-9]{16}$'))`
-- CHECK `report_item_check_3`: `(sort_order >= 1)`
+- 기본 키 `PK_ITV_PERSONA_MST`: (`PERSONA_ID`)
+- CHECK `CK_ITV_PERSONA_MST_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_PERSONA_MST_02`: `(REGEXP_LIKE(PERSONA_ID, '^PSN[0-9]{16}$'))`
+- CHECK `CK_ITV_PERSONA_MST_03`: `(QST_LEN IN ('SHORT', 'MEDIUM', 'LONG'))`
+- CHECK `CK_ITV_PERSONA_MST_04`: `(USE_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_PERSONA_MST_05`: `(BADGE_TONE IN ('NAVY', 'GREEN', 'GRAY', 'TEAL', 'SKY', 'VIOLET', 'PLUM', 'OLIVE', 'BROWN', 'SLATE'))`
 
-<a id="report_setting"></a>
+<a id="ITV_QST_GEN_SET"></a>
 
-#### `report_setting`
+#### `ITV_QST_GEN_SET`
 
-리포트 작성
+**질문 준비 설정** · 에이전트마다 한 줄. 최대 질문 수 · 예상 꼬리 질문 수 · 공통 금지 질문
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `agent_id` | 기본 키 | VARCHAR2(20 CHAR) | N | PK, FK | 어느 에이전트의 설정인가(1 : 1) → agent.agent_id |
-| 2 | `include_good` | 리포트 항목마다 "잘 드러남"을 쓰는가(목업 include.good) | VARCHAR2(1 CHAR) | N |  |  |
-| 3 | `include_weak` | 리포트 항목마다 "미흡"을 쓰는가(목업 include.bad) | VARCHAR2(1 CHAR) | N |  |  |
-| 4 | `include_unknown` | 확인 안 됨 넣기 | VARCHAR2(1 CHAR) | N |  | 리포트 항목마다 "확인 안 됨"을 쓰는가(목업 include.unknown) |
-| 5 | `include_quote` | 인용 넣기 | VARCHAR2(1 CHAR) | N |  | 리포트 항목마다 근거가 된 답변을 인용하는가(목업 include.quote) |
-| 6 | `writing_guide` | 리포트 작성 지침 | CLOB | N |  |  |
-| 7 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
-| 8 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 9 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
-| 10 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 11 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | PK, FK | 기본 키. 어느 에이전트의 질문 준비인가(1 : 1) → ITV_AGENT_MST.AGENT_ID |
+| 2 | `MAX_QST_CNT` | 최대 질문 수 | NUMBER(2) | N |  | 1~10. 처음 5 |
+| 3 | `EXPT_FLW_CNT` | 예상 꼬리 질문 수 | NUMBER(1) | N |  | 0~4. 처음 2 |
+| 4 | `BAN_QST` | 금지 질문 | VARCHAR2(1000 CHAR) | Y |  | 공통 금지 질문. 이 에이전트의 모든 질문 유형에 쓴다 |
+| 5 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
+| 6 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 7 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| 8 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 9 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`agent_id`)
-- FK `report_setting_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
-- CHECK `report_setting_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `report_setting_check_2`: `(include_good IN ('Y', 'N'))`
-- CHECK `report_setting_check_3`: `(include_weak IN ('Y', 'N'))`
-- CHECK `report_setting_check_4`: `(include_unknown IN ('Y', 'N'))`
-- CHECK `report_setting_check_5`: `(include_quote IN ('Y', 'N'))`
-- CHECK `report_setting_check_6`: `(include_good = 'Y' OR include_weak = 'Y' OR include_unknown = 'Y' OR include_quote = 'Y')`
+- 기본 키 `PK_ITV_QST_GEN_SET`: (`AGENT_ID`)
+- FK `FK_ITV_QST_GEN_SET_01`: (AGENT_ID) → `ITV_AGENT_MST`(AGENT_ID)
+- CHECK `CK_ITV_QST_GEN_SET_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_QST_GEN_SET_02`: `(MAX_QST_CNT BETWEEN 1 AND 10)`
+- CHECK `CK_ITV_QST_GEN_SET_03`: `(EXPT_FLW_CNT BETWEEN 0 AND 4)`
+
+<a id="ITV_QST_TYPE"></a>
+
+#### `ITV_QST_TYPE`
+
+**질문 유형** · 에이전트의 질문 유형 하나가 한 줄(대상 조건 · 생성 기준 · 우선순위). 질문을 만들 때 유형마다 질문이 나온다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `QST_TYPE_ID` | 질문 유형 ID | VARCHAR2(20 CHAR) | N | PK | QTP + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 QTP2026120400000001. 공용 시퀀스 ITV_CMN_SEQ |
+| 2 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | FK | 어느 질문 준비의 질문 유형인가(2026-12-01 사용자 결정: 질문 유형은 질문 준비에 연결) → ITV_QST_GEN_SET.AGENT_ID |
+| 3 | `USE_YN` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 질문을 만들 때 건너뛴다. 새로 더하면 Y(목업과 같다) |
+| 4 | `FILL_ONLY_YN` | 모자랄 때만 | VARCHAR2(1 CHAR) | N |  | Y 면 다른 질문 유형으로 최대 질문 수를 채우지 못할 때만 쓴다 |
+| 5 | `SORT_SEQ` | 보이는 순서 | NUMBER(10,0) | N |  | 1부터. 서버가 빈틈없이 다시 매긴다 |
+| 6 | `PRIO_RANK` | 순위 | NUMBER(10,0) | N |  | 1부터. 같은 수면 같은 순위 묶음(묶음 안의 차례는 뜻이 없다). SORT_SEQ 순으로 줄지 않고 하나씩만 는다 |
+| 7 | `GRP_NM` | 묶음 이름 | VARCHAR2(50 CHAR) | Y |  | 같은 순위의 줄은 같은 값. 묶음이 한 줄이면 비워도 된다. 예 경험 심층형 |
+| 8 | `QST_TYPE_NM` | 질문 유형 이름 | VARCHAR2(100 CHAR) | N |  | 지우지 않은 것끼리, 같은 에이전트 안에서 겹치지 않는다 |
+| 9 | `DSCR` | 설명 | VARCHAR2(500 CHAR) | N |  | 어떤 지원자에게 맞는 질문인가 |
+| 10 | `PURP` | 확인하려는 것 | VARCHAR2(200 CHAR) | Y |  | 신입은 이 글로 지원자마다 확인할 점을 쓴다. 예 개인 역할, 협업 |
+| 11 | `GEN_CRIT` | 질문 생성 기준 | CLOB | N |  | "이렇게 물어라" |
+| 12 | `TRGT_TYPE` | 질문 대상 | VARCHAR2(10 CHAR) | N |  | RULE(조건에 해당하는 지원자) · ALL(모든 지원자) |
+| 13 | `TRGT_RULE` | 대상 조건 | VARCHAR2(1000 CHAR) | Y |  | 「지원자 정보.항목」을 넣은 글 그대로. ALL 이면 NULL |
+| 14 | `UNSURE_ACTN` | 애매할 때 처리 | VARCHAR2(10 CHAR) | N |  | SKIP(질문 만들지 않음) · ASK(질문 만들기) |
+| 15 | `QST_EXMPL` | 질문 예시 | VARCHAR2(1000 CHAR) | Y |  | 한 줄에 하나 |
+| 16 | `FLBK_QST` | 대체 질문 | VARCHAR2(500 CHAR) | Y |  | AI가 질문을 못 만들 때 넣는다 |
+| 17 | `BAN_QST` | 금지 질문 | VARCHAR2(1000 CHAR) | Y |  | 이 질문 유형의 금지 질문 |
+| 18 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
+| 19 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 20 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| 21 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 22 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_QST_TYPE`: (`QST_TYPE_ID`)
+- FK `FK_ITV_QST_TYPE_01`: (AGENT_ID) → `ITV_QST_GEN_SET`(AGENT_ID)
+- 인덱스 `IX_ITV_QST_TYPE_01`: (AGENT_ID, SORT_SEQ)
+- CHECK `CK_ITV_QST_TYPE_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_QST_TYPE_02`: `(REGEXP_LIKE(QST_TYPE_ID, '^QTP[0-9]{16}$'))`
+- CHECK `CK_ITV_QST_TYPE_03`: `(TRGT_TYPE IN ('RULE', 'ALL'))`
+- CHECK `CK_ITV_QST_TYPE_04`: `(UNSURE_ACTN IN ('SKIP', 'ASK'))`
+- CHECK `CK_ITV_QST_TYPE_05`: `((TRGT_TYPE = 'RULE' AND TRGT_RULE IS NOT NULL) OR (TRGT_TYPE = 'ALL' AND TRGT_RULE IS NULL))`
+- CHECK `CK_ITV_QST_TYPE_06`: `(SORT_SEQ >= 1)`
+- CHECK `CK_ITV_QST_TYPE_07`: `(USE_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_QST_TYPE_08`: `(PRIO_RANK >= 1)`
+- CHECK `CK_ITV_QST_TYPE_09`: `(FILL_ONLY_YN IN ('Y', 'N'))`
+
+<a id="ITV_RPT_ITM"></a>
+
+#### `ITV_RPT_ITM`
+
+**리포트 항목** · 리포트 작성 설정의 항목 하나가 한 줄. 지금은 저장 · 조회만 한다(나중에 쓸 예정)
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `RPT_ITM_ID` | 리포트 항목 ID | VARCHAR2(20 CHAR) | N | PK | RPI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 RPI2026120400000001. 공용 시퀀스 ITV_CMN_SEQ |
+| 2 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | FK | 어느 리포트 작성의 항목인가 → ITV_RPT_SET.AGENT_ID |
+| 3 | `SORT_SEQ` | 보이는 순서 | NUMBER(10,0) | N |  | 리포트에 나오는 순서(1부터) |
+| 4 | `ITM_NM` | 리포트 항목 이름 | VARCHAR2(100 CHAR) | N |  | 지우지 않은 것끼리, 같은 에이전트 안에서 겹치지 않는다. 지금은 관리자 화면에서 저장 · 조회만 한다(AI 리포트 요청에 싣지 않는다. 나중에 쓸 예정) |
+| 5 | `DSCR` | 기준 | VARCHAR2(500 CHAR) | Y |  | 무엇을 보는 항목인가(화면 "기준") |
+| 6 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
+| 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 8 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| 9 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 10 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_RPT_ITM`: (`RPT_ITM_ID`)
+- FK `FK_ITV_RPT_ITM_01`: (AGENT_ID) → `ITV_RPT_SET`(AGENT_ID)
+- 인덱스 `IX_ITV_RPT_ITM_01`: (AGENT_ID, SORT_SEQ)
+- CHECK `CK_ITV_RPT_ITM_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_RPT_ITM_02`: `(REGEXP_LIKE(RPT_ITM_ID, '^RPI[0-9]{16}$'))`
+- CHECK `CK_ITV_RPT_ITM_03`: `(SORT_SEQ >= 1)`
+
+<a id="ITV_RPT_SET"></a>
+
+#### `ITV_RPT_SET`
+
+**리포트 작성 설정** · 에이전트마다 한 줄. 지금은 관리자 화면에서 저장 · 조회만 한다(나중에 쓸 예정)
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | PK, FK | 기본 키. 어느 에이전트의 설정인가(1 : 1) → ITV_AGENT_MST.AGENT_ID |
+| 2 | `GOOD_INCL_YN` | 잘 드러남 넣기 | VARCHAR2(1 CHAR) | N |  | 리포트 항목마다 "잘 드러남"을 쓰는가(API include.good) |
+| 3 | `WEAK_INCL_YN` | 미흡 넣기 | VARCHAR2(1 CHAR) | N |  | 리포트 항목마다 "미흡"을 쓰는가(API include.bad) |
+| 4 | `UNKN_INCL_YN` | 확인 안 됨 넣기 | VARCHAR2(1 CHAR) | N |  | 리포트 항목마다 "확인 안 됨"을 쓰는가(API include.unknown) |
+| 5 | `QUOTE_INCL_YN` | 인용 넣기 | VARCHAR2(1 CHAR) | N |  | 리포트 항목마다 근거가 된 답변을 인용하는가(API include.quote) |
+| 6 | `WRT_GUIDE` | 리포트 작성 지침 | CLOB | N |  | 지금은 관리자 화면에서 저장 · 조회만 한다(AI 리포트 요청에 싣지 않는다. 나중에 쓸 예정) |
+| 7 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM |
+| 8 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 9 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| 10 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 11 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_RPT_SET`: (`AGENT_ID`)
+- FK `FK_ITV_RPT_SET_01`: (AGENT_ID) → `ITV_AGENT_MST`(AGENT_ID)
+- CHECK `CK_ITV_RPT_SET_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_RPT_SET_02`: `(GOOD_INCL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_RPT_SET_03`: `(WEAK_INCL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_RPT_SET_04`: `(UNKN_INCL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_RPT_SET_05`: `(QUOTE_INCL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_RPT_SET_06`: `(GOOD_INCL_YN = 'Y' OR WEAK_INCL_YN = 'Y' OR UNKN_INCL_YN = 'Y' OR QUOTE_INCL_YN = 'Y')`
 
 ### 5.3 신입 채용 시즌 · 지원자 · 일정
 
-<a id="new_grad_applicant"></a>
+<a id="ITV_NEW_APLCNT_ACT"></a>
 
-#### `new_grad_applicant`
+#### `ITV_NEW_APLCNT_ACT`
 
-신입 지원자
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 2 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
-| 3 | `name` | 이름 | VARCHAR2(50 CHAR) | N |  |  |
-| 4 | `company_name` | 지원회사명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 5 | `recruitment_year` | 채용년도 | NUMBER(4) | Y |  |  |
-| 6 | `recruitment_category` | 채용구분 | VARCHAR2(50 CHAR) | Y |  |  |
-| 7 | `recruitment_round` | 채용차수 | VARCHAR2(20 CHAR) | Y |  |  |
-| 8 | `apply_division` | 지원부문 | VARCHAR2(50 CHAR) | Y |  |  |
-| 9 | `job_group` | 그룹직군 | VARCHAR2(50 CHAR) | Y |  |  |
-| 10 | `job_category` | 지원직군 | VARCHAR2(50 CHAR) | Y |  |  |
-| 11 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
-| 12 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
-| 13 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 14 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 15 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
-
-- 기본 키: (`recruitment_id`, `applicant_number`)
-- FK `new_grad_applicant_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 인덱스 `new_grad_applicant_created_at_index`: (recruitment_id, created_at)
-- CHECK `new_grad_applicant_check_1`: `(is_deleted IN ('Y', 'N'))`
-
-<a id="new_grad_applicant_activity"></a>
-
-#### `new_grad_applicant_activity`
-
-대내외활동
+**신입 대내외활동** · 지원자당 여러 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 2 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
-| 3 | `sequence_number` | 순번(파일의 "입력순서") | NUMBER(10,0) | N | PK |  |
-| 4 | `category_code` | GBNCD(구분의 코드로 본다. 확인 필요) | VARCHAR2(20 CHAR) | Y |  |  |
-| 5 | `category` | 구분 | VARCHAR2(20 CHAR) | Y |  |  |
-| 6 | `activity_type` | 활동구분 | VARCHAR2(30 CHAR) | Y |  |  |
-| 7 | `start_year_month` | 시작년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  |  |
-| 8 | `end_year_month` | 종료년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  |  |
-| 9 | `activity_name` | 활동명 | VARCHAR2(200 CHAR) | Y |  |  |
-| 10 | `activity_detail` | 활동상세설명 | CLOB | Y |  |  |
-| 11 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
-| 12 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
-| 13 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 14 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 15 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
+| 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
+| 3 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 파일의 "순서"(수상 · 활동은 "입력순서", 경력은 "경력입력순서") 값. 비었거나 그 지원자 안에서 겹치면 서버가 다음 번호를 매긴다 |
+| 4 | `CTGR_CD` | 구분코드 | VARCHAR2(20 CHAR) | Y |  | 파일의 GBNCD 열. 구분의 코드로 본다(확인 필요). 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 5 | `CTGR` | 구분 | VARCHAR2(20 CHAR) | Y |  |  |
+| 6 | `ACT_TYPE` | 활동구분 | VARCHAR2(30 CHAR) | Y |  |  |
+| 7 | `STRT_YYYYMM` | 시작년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM' |
+| 8 | `END_YYYYMM` | 종료년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM' |
+| 9 | `ACT_NM` | 활동명 | VARCHAR2(200 CHAR) | Y |  |  |
+| 10 | `ACT_DTL` | 활동상세설명 | CLOB | Y |  |  |
+| 11 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 12 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 13 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 14 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 15 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
-- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
-- FK `new_grad_applicant_activity_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 인덱스 `new_grad_applicant_activity_created_at_index`: (recruitment_id, created_at)
-- CHECK `new_grad_applicant_activity_check_1`: `(is_deleted IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_NEW_APLCNT_ACT`: (`RECRT_ID`, `APLCNT_NO`, `SEQ`)
+- FK `FK_ITV_NEW_APLCNT_ACT_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_APLCNT_ACT_01`: (RECRT_ID, REG_DT)
+- CHECK `CK_ITV_NEW_APLCNT_ACT_01`: `(DEL_YN IN ('Y', 'N'))`
 
-<a id="new_grad_applicant_award"></a>
+<a id="ITV_NEW_APLCNT_AWD"></a>
 
-#### `new_grad_applicant_award`
+#### `ITV_NEW_APLCNT_AWD`
 
-수상경력
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 2 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
-| 3 | `sequence_number` | 순번(파일의 "입력순서") | NUMBER(10,0) | N | PK |  |
-| 4 | `award_type` | 구분 | VARCHAR2(20 CHAR) | Y |  |  |
-| 5 | `award_year_month` | 수상년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  |  |
-| 6 | `award_name` | 수상명 | VARCHAR2(200 CHAR) | Y |  |  |
-| 7 | `award_organization` | 수상단체 | VARCHAR2(100 CHAR) | Y |  |  |
-| 8 | `award_detail` | 수상상세설명 | CLOB | Y |  |  |
-| 9 | `season_id` | SEASONID(뜻 확인 필요) | VARCHAR2(50 CHAR) | Y |  |  |
-| 10 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
-| 11 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
-| 12 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 13 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 14 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
-
-- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
-- FK `new_grad_applicant_award_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 인덱스 `new_grad_applicant_award_created_at_index`: (recruitment_id, created_at)
-- CHECK `new_grad_applicant_award_check_1`: `(is_deleted IN ('Y', 'N'))`
-
-<a id="new_grad_applicant_basic"></a>
-
-#### `new_grad_applicant_basic`
-
-기본사항
+**신입 수상경력** · 지원자당 여러 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 2 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
-| 3 | `progress_stage` | 진행단계 | VARCHAR2(50 CHAR) | Y |  |  |
-| 4 | `pass_status` | 합불상태 | VARCHAR2(50 CHAR) | Y |  |  |
-| 5 | `apply_division_1` | 지원부문_1(지원부문과 별도 항목. 뜻 확인 필요) | VARCHAR2(50 CHAR) | Y |  |  |
-| 6 | `job_group_1` | 그룹직군_1(그룹직군과 별도 항목. 뜻 확인 필요) | VARCHAR2(50 CHAR) | Y |  |  |
-| 7 | `major_field` | 전공계열 | VARCHAR2(50 CHAR) | Y |  |  |
-| 8 | `desired_job_1` | 희망직군1 | VARCHAR2(50 CHAR) | Y |  |  |
-| 9 | `desired_job_2` | 희망직군2 | VARCHAR2(50 CHAR) | Y |  |  |
-| 10 | `desired_job_3` | 희망직군3 | VARCHAR2(50 CHAR) | Y |  |  |
-| 11 | `desired_region_1` | 희망지역1 | VARCHAR2(50 CHAR) | Y |  |  |
-| 12 | `desired_region_2` | 희망지역2 | VARCHAR2(50 CHAR) | Y |  |  |
-| 13 | `desired_region_3` | 희망지역3 | VARCHAR2(50 CHAR) | Y |  |  |
-| 14 | `hobby_and_skill` | 취미및특기 | VARCHAR2(200 CHAR) | Y |  |  |
-| 15 | `respected_person` | 존경인물 | VARCHAR2(100 CHAR) | Y |  |  |
-| 16 | `respected_reason` | 존경이유 | CLOB | Y |  |  |
-| 17 | `test_type` | 검사유형 | VARCHAR2(50 CHAR) | Y |  |  |
-| 18 | `job_posting_number` | 지원공고번호 | VARCHAR2(50 CHAR) | Y |  |  |
-| 19 | `final_education` | 최종학력 | VARCHAR2(50 CHAR) | Y |  |  |
-| 20 | `apply_education` | 지원학력 | VARCHAR2(50 CHAR) | Y |  |  |
-| 21 | `admission_year_month` | 입학년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  |  |
-| 22 | `graduation_year_month` | 졸업년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  |  |
-| 23 | `graduation_status` | 졸업여부 | VARCHAR2(20 CHAR) | Y |  |  |
-| 24 | `school_name` | 학교명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 25 | `major_name` | 전공명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 26 | `college_name` | 단과대학 | VARCHAR2(100 CHAR) | Y |  |  |
-| 27 | `grade_point_maximum` | 만점학점 | NUMBER(3,2) | Y |  |  |
-| 28 | `grade_point_earned` | 취득학점 | NUMBER(3,2) | Y |  |  |
-| 29 | `grade_point_converted` | 환산학점 | NUMBER(5,2) | Y |  |  |
-| 30 | `academic_note` | 학업과정중특기사항 | CLOB | Y |  |  |
-| 31 | `graduate_detail_major` | 석사이상세부전공 | VARCHAR2(100 CHAR) | Y |  |  |
-| 32 | `graduate_thesis_title` | 석사이상논문명 | VARCHAR2(300 CHAR) | Y |  |  |
-| 33 | `advisor` | 지도교수 | VARCHAR2(50 CHAR) | Y |  |  |
-| 34 | `major_credit` | 전공이수학점 | NUMBER(5,1) | Y |  |  |
-| 35 | `major_grade_point_average` | 전공평균평점 | NUMBER(5,2) | Y |  |  |
-| 36 | `major_grade_point_maximum` | 전공만점 | NUMBER(5,2) | Y |  |  |
-| 37 | `major_grade_point_converted` | 전공환산학점 | NUMBER(5,2) | Y |  |  |
-| 38 | `liberal_credit` | 교양기타이수학점 | NUMBER(5,1) | Y |  |  |
-| 39 | `liberal_grade_point_average` | 교양기타평균평점 | NUMBER(5,2) | Y |  |  |
-| 40 | `liberal_grade_point_maximum` | 교양기타만점 | NUMBER(5,2) | Y |  |  |
-| 41 | `liberal_grade_point_converted` | 교양기타환산학점 | NUMBER(5,2) | Y |  |  |
-| 42 | `total_credit` | 전체이수학점 | NUMBER(5,1) | Y |  |  |
-| 43 | `total_grade_point_average` | 전체평균평점 | NUMBER(5,2) | Y |  |  |
-| 44 | `total_grade_point_maximum` | 전체만점 | NUMBER(5,2) | Y |  |  |
-| 45 | `total_grade_point_converted` | 전체환산학점 | NUMBER(5,2) | Y |  |  |
-| 46 | `main_activities` | 주요활동사항 | CLOB | Y |  |  |
-| 47 | `military_service_status` | 병역사항(군필 · 미필 · 면제 · 비대상) | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
-| 48 | `military_exemption_type` | 비대상면제구분 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
-| 49 | `military_exemption_reason` | 면제세부사유 | VARCHAR2(200 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
-| 50 | `military_branch` | 군별 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
-| 51 | `military_discharge_type` | 전역구분 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
-| 52 | `military_discharge_rank` | 전역계급 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
-| 53 | `military_enlisted_at` | 입대일 | TIMESTAMP | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
-| 54 | `military_discharged_at` | 전역일 | TIMESTAMP | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다 |
-| 55 | `required_language` | 필수어학 | VARCHAR2(100 CHAR) | Y |  |  |
-| 56 | `required_language_test_at` | 필수어학 응시일자 | TIMESTAMP | Y |  |  |
-| 57 | `required_language_grade` | 필수어학 등급 | VARCHAR2(30 CHAR) | Y |  |  |
-| 58 | `required_language_test_location` | 필수어학 응시장소 | VARCHAR2(100 CHAR) | Y |  |  |
-| 59 | `required_language_certificate_number` | 필수어학 자격번호 | VARCHAR2(50 CHAR) | Y |  |  |
-| 60 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
-| 61 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
-| 62 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 63 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 64 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
+| 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
+| 3 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 파일의 "순서"(수상 · 활동은 "입력순서", 경력은 "경력입력순서") 값. 비었거나 그 지원자 안에서 겹치면 서버가 다음 번호를 매긴다 |
+| 4 | `AWD_TYPE` | 구분 | VARCHAR2(20 CHAR) | Y |  |  |
+| 5 | `AWD_YYYYMM` | 수상년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM' |
+| 6 | `AWD_NM` | 수상명 | VARCHAR2(200 CHAR) | Y |  |  |
+| 7 | `AWD_ORG` | 수상단체 | VARCHAR2(100 CHAR) | Y |  |  |
+| 8 | `AWD_DTL` | 수상상세설명 | CLOB | Y |  |  |
+| 9 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 10 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 11 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 12 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 13 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
-- 기본 키: (`recruitment_id`, `applicant_number`)
-- FK `new_grad_applicant_basic_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 인덱스 `new_grad_applicant_basic_created_at_index`: (recruitment_id, created_at)
-- CHECK `new_grad_applicant_basic_check_1`: `(is_deleted IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_NEW_APLCNT_AWD`: (`RECRT_ID`, `APLCNT_NO`, `SEQ`)
+- FK `FK_ITV_NEW_APLCNT_AWD_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_APLCNT_AWD_01`: (RECRT_ID, REG_DT)
+- CHECK `CK_ITV_NEW_APLCNT_AWD_01`: `(DEL_YN IN ('Y', 'N'))`
 
-<a id="new_grad_applicant_career"></a>
+<a id="ITV_NEW_APLCNT_CARR"></a>
 
-#### `new_grad_applicant_career`
+#### `ITV_NEW_APLCNT_CARR`
 
-경력사항
+**신입 경력사항** · 지원자당 여러 줄. 인턴 · 재직 경력(경력 채용의 근무경력 표와 다른 표다)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 2 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
-| 3 | `sequence_number` | 순번(파일의 "경력입력순서") | NUMBER(10,0) | N | PK |  |
-| 4 | `company_name` | 근무처 | VARCHAR2(100 CHAR) | Y |  |  |
-| 5 | `is_employed` | 재직여부 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
-| 6 | `join_year_month` | 입사년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  |  |
-| 7 | `leave_year_month` | 퇴직년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  | 재직 중이면 NULL |
-| 8 | `department` | 부서명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 9 | `position` | 직위 | VARCHAR2(50 CHAR) | Y |  |  |
-| 10 | `job_duty` | 직무 | VARCHAR2(100 CHAR) | Y |  |  |
-| 11 | `location` | 소재지 | VARCHAR2(100 CHAR) | Y |  |  |
-| 12 | `is_intern` | 인턴여부 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
-| 13 | `career_detail` | 경력상세설명 | CLOB | Y |  |  |
-| 14 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
-| 15 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
-| 16 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 17 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 18 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
+| 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
+| 3 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 파일의 "순서"(수상 · 활동은 "입력순서", 경력은 "경력입력순서") 값. 비었거나 그 지원자 안에서 겹치면 서버가 다음 번호를 매긴다 |
+| 4 | `CMPNY_NM` | 근무처 | VARCHAR2(100 CHAR) | Y |  |  |
+| 5 | `EMPL_YN` | 재직여부 | VARCHAR2(1 CHAR) | Y |  | Y · N |
+| 6 | `ENTR_YYYYMM` | 입사년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM' |
+| 7 | `RETR_YYYYMM` | 퇴직년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM'. 재직 중이면 NULL |
+| 8 | `DEPT` | 부서명 | VARCHAR2(100 CHAR) | Y |  |  |
+| 9 | `POS` | 직위 | VARCHAR2(50 CHAR) | Y |  |  |
+| 10 | `JOB_DUTY` | 직무 | VARCHAR2(100 CHAR) | Y |  |  |
+| 11 | `LOC` | 소재지 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 12 | `INTERN_YN` | 인턴여부 | VARCHAR2(1 CHAR) | Y |  | Y · N |
+| 13 | `CARR_DTL` | 경력상세설명 | CLOB | Y |  |  |
+| 14 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 16 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 17 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 18 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
-- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
-- FK `new_grad_applicant_career_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 인덱스 `new_grad_applicant_career_created_at_index`: (recruitment_id, created_at)
-- CHECK `new_grad_applicant_career_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `new_grad_applicant_career_check_2`: `(is_employed IS NULL OR is_employed IN ('Y', 'N'))`
-- CHECK `new_grad_applicant_career_check_3`: `(is_intern IS NULL OR is_intern IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_NEW_APLCNT_CARR`: (`RECRT_ID`, `APLCNT_NO`, `SEQ`)
+- FK `FK_ITV_NEW_APLCNT_CARR_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_APLCNT_CARR_01`: (RECRT_ID, REG_DT)
+- CHECK `CK_ITV_NEW_APLCNT_CARR_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_APLCNT_CARR_02`: `(EMPL_YN IS NULL OR EMPL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_APLCNT_CARR_03`: `(INTERN_YN IS NULL OR INTERN_YN IN ('Y', 'N'))`
 
-<a id="new_grad_applicant_certificate"></a>
+<a id="ITV_NEW_APLCNT_CERT"></a>
 
-#### `new_grad_applicant_certificate`
+#### `ITV_NEW_APLCNT_CERT`
 
-어학및자격사항
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 2 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
-| 3 | `sequence_number` | 순번(올릴 때 파일의 줄 순서대로 매김) | NUMBER(10,0) | N | PK |  |
-| 4 | `category` | GBN(어학 · 자격증 구분으로 본다. 확인 필요) | VARCHAR2(20 CHAR) | Y |  |  |
-| 5 | `certificate_name` | 자격종류 | VARCHAR2(100 CHAR) | Y |  |  |
-| 6 | `certificate_grade` | 자격등급 | VARCHAR2(30 CHAR) | Y |  |  |
-| 7 | `score` | 자격취득점수 | NUMBER(6,1) | Y |  |  |
-| 8 | `maximum_score` | 자격만점 | NUMBER(6,1) | Y |  |  |
-| 9 | `acquired_at` | 취득일자 | TIMESTAMP | Y |  |  |
-| 10 | `certificate_number` | 취득번호 | VARCHAR2(50 CHAR) | Y |  |  |
-| 11 | `test_location` | 응시장소 | VARCHAR2(100 CHAR) | Y |  |  |
-| 12 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
-| 13 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
-| 14 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 15 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 16 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
-
-- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
-- FK `new_grad_applicant_certificate_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 인덱스 `new_grad_applicant_certificate_created_at_index`: (recruitment_id, created_at)
-- CHECK `new_grad_applicant_certificate_check_1`: `(is_deleted IN ('Y', 'N'))`
-
-<a id="new_grad_applicant_course"></a>
-
-#### `new_grad_applicant_course`
-
-입력과목
+**신입 어학및자격사항** · 지원자당 여러 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 2 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
-| 3 | `sequence_number` | 순번(올릴 때 파일의 줄 순서대로 매김) | NUMBER(10,0) | N | PK |  |
-| 4 | `course_type` | 구분(전공필수 · 전공선택 등) | VARCHAR2(20 CHAR) | Y |  |  |
-| 5 | `grade_year` | 학년 | NUMBER(2) | Y |  |  |
-| 6 | `course_year` | 수강년도 | NUMBER(4) | Y |  |  |
-| 7 | `semester` | 학기 | VARCHAR2(10 CHAR) | Y |  |  |
-| 8 | `course_name` | 전공과목명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 9 | `credit` | 취득학점(이수학점, 예 3) | NUMBER(3,1) | Y |  |  |
-| 10 | `grade` | 취득학점_1(성적, 예 A+) | VARCHAR2(5 CHAR) | Y |  |  |
-| 11 | `remark` | 비고 | VARCHAR2(200 CHAR) | Y |  |  |
-| 12 | `school_name` | 학교 | VARCHAR2(100 CHAR) | Y |  |  |
-| 13 | `major_field` | 전공계열 | VARCHAR2(50 CHAR) | Y |  |  |
-| 14 | `major_name` | 전공 | VARCHAR2(100 CHAR) | Y |  |  |
-| 15 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
-| 16 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
-| 17 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 18 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 19 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
+| 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
+| 3 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 파일에 순서 열이 없어 지원자마다 파일의 줄 순서대로 1부터 매긴다 |
+| 4 | `CTGR` | 구분값 | VARCHAR2(20 CHAR) | Y |  | 파일의 "구분값"(또는 "GBN") 열. 값이 어학이면 사전 리포트의 이력에 어학, 아니면 자격으로 보인다(열의 뜻은 확인 필요) |
+| 5 | `CERT_NM` | 자격종류 | VARCHAR2(100 CHAR) | Y |  |  |
+| 6 | `CERT_GRD` | 자격등급 | VARCHAR2(30 CHAR) | Y |  |  |
+| 7 | `SCORE` | 자격취득점수 | NUMBER(6,1) | Y |  |  |
+| 8 | `MAX_SCORE` | 자격만점 | NUMBER(6,1) | Y |  |  |
+| 9 | `ACQ_DT` | 취득일자 | TIMESTAMP | Y |  |  |
+| 10 | `CERT_NO` | 취득번호 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 11 | `TEST_LOC` | 응시장소 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 12 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 13 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 14 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 15 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 16 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
-- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
-- FK `new_grad_applicant_course_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 인덱스 `new_grad_applicant_course_created_at_index`: (recruitment_id, created_at)
-- CHECK `new_grad_applicant_course_check_1`: `(is_deleted IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_NEW_APLCNT_CERT`: (`RECRT_ID`, `APLCNT_NO`, `SEQ`)
+- FK `FK_ITV_NEW_APLCNT_CERT_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_APLCNT_CERT_01`: (RECRT_ID, REG_DT)
+- CHECK `CK_ITV_NEW_APLCNT_CERT_01`: `(DEL_YN IN ('Y', 'N'))`
 
-<a id="new_grad_applicant_education"></a>
+<a id="ITV_NEW_APLCNT_CRS"></a>
 
-#### `new_grad_applicant_education`
+#### `ITV_NEW_APLCNT_CRS`
 
-학력사항
+**신입 입력과목** · 지원자당 여러 줄. 수강 과목과 학점 · 성적
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 2 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
-| 3 | `sequence_number` | 순번(파일의 "순서") | NUMBER(10,0) | N | PK |  |
-| 4 | `education_level` | 학력 | VARCHAR2(30 CHAR) | Y |  |  |
-| 5 | `admission_year_month` | 입학년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  |  |
-| 6 | `graduation_year_month` | 졸업년월 'YYYYMM' | VARCHAR2(6 CHAR) | Y |  |  |
-| 7 | `graduation_status` | 졸업여부 | VARCHAR2(20 CHAR) | Y |  |  |
-| 8 | `school_code` | 학교코드 | VARCHAR2(20 CHAR) | Y |  |  |
-| 9 | `school_name` | 학교명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 10 | `is_apply_education` | 지원학력여부 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
-| 11 | `major_field` | 전공계열 | VARCHAR2(50 CHAR) | Y |  |  |
-| 12 | `major_name` | 전공명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 13 | `college_name` | 단과대학 | VARCHAR2(100 CHAR) | Y |  |  |
-| 14 | `grade_point_maximum` | 만점학점 | NUMBER(3,2) | Y |  |  |
-| 15 | `grade_point_earned` | 취득학점 | NUMBER(3,2) | Y |  |  |
-| 16 | `grade_point_converted` | 환산학점 | NUMBER(5,2) | Y |  |  |
-| 17 | `academic_note` | 학업과정중특기사항 | CLOB | Y |  |  |
-| 18 | `graduate_detail_major` | 석사이상세부전공 | VARCHAR2(100 CHAR) | Y |  |  |
-| 19 | `graduate_thesis_title` | 석사이상논문명 | VARCHAR2(300 CHAR) | Y |  |  |
-| 20 | `advisor` | 지도교수 | VARCHAR2(50 CHAR) | Y |  |  |
-| 21 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
-| 22 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
-| 23 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 24 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 25 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
+| 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
+| 3 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 파일에 순서 열이 없어 지원자마다 파일의 줄 순서대로 1부터 매긴다 |
+| 4 | `CRS_TYPE` | 구분 | VARCHAR2(20 CHAR) | Y |  | 전공필수 · 전공선택 등 |
+| 5 | `SCHL_GRD` | 학년 | NUMBER(2) | Y |  |  |
+| 6 | `CRS_YYYY` | 수강년도 | NUMBER(4) | Y |  |  |
+| 7 | `SEM` | 학기 | VARCHAR2(10 CHAR) | Y |  |  |
+| 8 | `CRS_NM` | 전공과목명 | VARCHAR2(100 CHAR) | Y |  |  |
+| 9 | `CRDT` | 이수학점 | NUMBER(3,1) | Y |  | 파일의 "취득학점" 열(예 3) |
+| 10 | `GRD` | 성적 | VARCHAR2(5 CHAR) | Y |  | 파일의 "취득학점_1" 열(예 A+) |
+| 11 | `RMK` | 비고 | VARCHAR2(200 CHAR) | Y |  |  |
+| 12 | `SCHL_NM` | 학교 | VARCHAR2(100 CHAR) | Y |  |  |
+| 13 | `MAJOR_FIELD` | 전공계열 | VARCHAR2(50 CHAR) | Y |  |  |
+| 14 | `MAJOR_NM` | 전공 | VARCHAR2(100 CHAR) | Y |  |  |
+| 15 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 16 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 17 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 18 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 19 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
-- 기본 키: (`recruitment_id`, `applicant_number`, `sequence_number`)
-- FK `new_grad_applicant_education_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 인덱스 `new_grad_applicant_education_created_at_index`: (recruitment_id, created_at)
-- CHECK `new_grad_applicant_education_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `new_grad_applicant_education_check_2`: `(is_apply_education IS NULL OR is_apply_education IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_NEW_APLCNT_CRS`: (`RECRT_ID`, `APLCNT_NO`, `SEQ`)
+- FK `FK_ITV_NEW_APLCNT_CRS_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_APLCNT_CRS_01`: (RECRT_ID, REG_DT)
+- CHECK `CK_ITV_NEW_APLCNT_CRS_01`: `(DEL_YN IN ('Y', 'N'))`
 
-<a id="new_grad_applicant_essay"></a>
+<a id="ITV_NEW_APLCNT_EDU"></a>
 
-#### `new_grad_applicant_essay`
+#### `ITV_NEW_APLCNT_EDU`
 
-에세이
+**신입 학력사항** · 지원자당 여러 줄(파일의 한 줄이 한 줄)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(3.1) |
-| 2 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
-| 3 | `rw` | RW(뜻 확인 필요) | VARCHAR2(50 CHAR) | Y |  |  |
-| 4 | `essay_topic_1` | 에세이주제1 | VARCHAR2(500 CHAR) | Y |  |  |
-| 5 | `essay_1` | 에세이1 | CLOB | Y |  |  |
-| 6 | `essay_topic_2` | 에세이주제2 | VARCHAR2(500 CHAR) | Y |  |  |
-| 7 | `essay_2` | 에세이2 | CLOB | Y |  |  |
-| 8 | `essay_topic_3` | 에세이주제3 | VARCHAR2(500 CHAR) | Y |  |  |
-| 9 | `essay_3` | 에세이3 | CLOB | Y |  |  |
-| 10 | `essay_topic_4` | 에세이주제4 | VARCHAR2(500 CHAR) | Y |  |  |
-| 11 | `essay_4` | 에세이4 | CLOB | Y |  |  |
-| 12 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 넣은 관리자(마지막으로 올린 사람)의 사번. 다시 올리면 새로 넣으므로 바뀐다. 시스템이 넣으면 SYSTEM |
-| 13 | `created_at` | 등록일 | TIMESTAMP | N |  | 이 줄을 넣은 때(마지막으로 올린 때. 다시 올리면 새로 넣으므로 바뀐다) |
-| 14 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 15 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 16 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
+| 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
+| 3 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 파일의 "순서"(수상 · 활동은 "입력순서", 경력은 "경력입력순서") 값. 비었거나 그 지원자 안에서 겹치면 서버가 다음 번호를 매긴다 |
+| 4 | `EDU_LVL` | 학력 | VARCHAR2(30 CHAR) | Y |  |  |
+| 5 | `ADMS_YYYYMM` | 입학년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM' |
+| 6 | `GRDT_YYYYMM` | 졸업년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM' |
+| 7 | `GRDT_STAT` | 졸업여부 | VARCHAR2(20 CHAR) | Y |  |  |
+| 8 | `SCHL_CD` | 학교코드 | VARCHAR2(20 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 9 | `SCHL_NM` | 학교명 | VARCHAR2(100 CHAR) | Y |  |  |
+| 10 | `APLY_EDU_YN` | 지원학력여부 | VARCHAR2(1 CHAR) | Y |  | Y · N |
+| 11 | `MAJOR_FIELD` | 전공계열 | VARCHAR2(50 CHAR) | Y |  |  |
+| 12 | `MAJOR_NM` | 전공명 | VARCHAR2(100 CHAR) | Y |  |  |
+| 13 | `COLG_NM` | 단과대학 | VARCHAR2(100 CHAR) | Y |  |  |
+| 14 | `GPA_MAX` | 만점학점 | NUMBER(3,2) | Y |  |  |
+| 15 | `GPA_EARN` | 취득학점 | NUMBER(3,2) | Y |  |  |
+| 16 | `GPA_CONV` | 환산학점 | NUMBER(5,2) | Y |  |  |
+| 17 | `ACAD_NOTE` | 학업과정중특기사항 | CLOB | Y |  | 고객 엑셀의 열 이름을 따른다(파일에 따라 "학업과정중특이사항"으로도 와서 둘 다 받는다. 실제 이름은 확인 필요) |
+| 18 | `GRAD_DTL_MAJOR` | 석사이상세부전공 | VARCHAR2(100 CHAR) | Y |  |  |
+| 19 | `GRAD_THESIS_TITLE` | 석사이상논문명 | VARCHAR2(300 CHAR) | Y |  |  |
+| 20 | `ADVSR` | 지도교수 | VARCHAR2(50 CHAR) | Y |  |  |
+| 21 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 22 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 23 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 24 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 25 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
-- 기본 키: (`recruitment_id`, `applicant_number`)
-- FK `new_grad_applicant_essay_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 인덱스 `new_grad_applicant_essay_created_at_index`: (recruitment_id, created_at)
-- CHECK `new_grad_applicant_essay_check_1`: `(is_deleted IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_NEW_APLCNT_EDU`: (`RECRT_ID`, `APLCNT_NO`, `SEQ`)
+- FK `FK_ITV_NEW_APLCNT_EDU_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_APLCNT_EDU_01`: (RECRT_ID, REG_DT)
+- CHECK `CK_ITV_NEW_APLCNT_EDU_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_APLCNT_EDU_02`: `(APLY_EDU_YN IS NULL OR APLY_EDU_YN IN ('Y', 'N'))`
 
-<a id="new_grad_applicant_schedule"></a>
+<a id="ITV_NEW_APLCNT_ESSAY"></a>
 
-#### `new_grad_applicant_schedule`
+#### `ITV_NEW_APLCNT_ESSAY`
 
-지원자 일정
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK, UK | → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1) |
-| 2 | `interview_kind_code` | 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접) | VARCHAR2(30 CHAR) | N | PK, UK | 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
-| 3 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N | PK | 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(지원자는 면접 종류마다 한 조) |
-| 4 | `group_code` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | UK |  |
-| 5 | `interview_order` | 조 안의 순번(1부터) | NUMBER(5) | N | UK | 파일의 "평가조"로 본다 (확인 필요) |
-| 6 | `time_slot` | 시각 | VARCHAR2(10 CHAR) | Y |  | 파일의 글자 "오전" · "오후"를 그대로 저장한다(2026-12-04 사용자 결정). 다른 글자면 파일을 거절한다(400 TIME_SLOT_INVALID (임시)). 빈 칸은 NULL. 화면에는 내지 않고 엑셀로 돌려줄 때 그대로 쓴다 |
-| 7 | `file_applicant_name` | 파일에 적힌 이름 | VARCHAR2(50 CHAR) | Y |  | 신입 지원자 표에 그 접수번호가 없을 때만 화면 · 내려받는 엑셀에 쓴다. 조 고치기로 넣은 지원자는 NULL |
-| 8 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
-| 9 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 10 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 11 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 12 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-
-- 기본 키: (`recruitment_id`, `interview_kind_code`, `applicant_number`)
-- FK `new_grad_applicant_schedule_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 유니크 `new_grad_applicant_schedule_unique_1`: (recruitment_id, interview_kind_code, group_code, interview_order)
-- CHECK `new_grad_applicant_schedule_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `new_grad_applicant_schedule_check_2`: `(interview_kind_code IN ('PERSONALITY', 'JOB'))`
-- CHECK `new_grad_applicant_schedule_check_3`: `(time_slot IS NULL OR time_slot IN ('오전', '오후'))`
-
-<a id="new_grad_interviewer_group"></a>
-
-#### `new_grad_interviewer_group`
-
-평가위원조
+**신입 에세이** · 지원자당 한 줄. 주제 넷과 에세이 넷
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1) |
-| 2 | `interview_kind_code` | 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접) | VARCHAR2(30 CHAR) | N | PK | 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
-| 3 | `group_code` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK | 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(인성 A1과 직무 A1은 다른 조) |
-| 4 | `interview_at` | 면접일(그날 00:00) | TIMESTAMP | Y |  | 지원자 일정 파일의 면접일자에서 정한다. 면접위원 파일만 들어와 아직 모르면 NULL |
-| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
-| 6 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 8 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 9 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
+| 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
+| 3 | `ESSAY_TOPIC_1` | 에세이주제1 | VARCHAR2(500 CHAR) | Y |  |  |
+| 4 | `ESSAY_1` | 에세이1 | CLOB | Y |  |  |
+| 5 | `ESSAY_TOPIC_2` | 에세이주제2 | VARCHAR2(500 CHAR) | Y |  |  |
+| 6 | `ESSAY_2` | 에세이2 | CLOB | Y |  |  |
+| 7 | `ESSAY_TOPIC_3` | 에세이주제3 | VARCHAR2(500 CHAR) | Y |  |  |
+| 8 | `ESSAY_3` | 에세이3 | CLOB | Y |  |  |
+| 9 | `ESSAY_TOPIC_4` | 에세이주제4 | VARCHAR2(500 CHAR) | Y |  |  |
+| 10 | `ESSAY_4` | 에세이4 | CLOB | Y |  |  |
+| 11 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 12 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 13 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 14 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 15 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
-- 기본 키: (`recruitment_id`, `interview_kind_code`, `group_code`)
-- FK `new_grad_interviewer_group_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- CHECK `new_grad_interviewer_group_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `new_grad_interviewer_group_check_2`: `(interview_kind_code IN ('PERSONALITY', 'JOB'))`
+- 기본 키 `PK_ITV_NEW_APLCNT_ESSAY`: (`RECRT_ID`, `APLCNT_NO`)
+- FK `FK_ITV_NEW_APLCNT_ESSAY_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_APLCNT_ESSAY_01`: (RECRT_ID, REG_DT)
+- CHECK `CK_ITV_NEW_APLCNT_ESSAY_01`: `(DEL_YN IN ('Y', 'N'))`
 
-<a id="new_grad_interviewer_schedule"></a>
+<a id="ITV_NEW_APLCNT_INFO"></a>
 
-#### `new_grad_interviewer_schedule`
+#### `ITV_NEW_APLCNT_INFO`
 
-면접위원 일정
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1) |
-| 2 | `interview_kind_code` | 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접) | VARCHAR2(30 CHAR) | N | PK | 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
-| 3 | `group_code` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK |  |
-| 4 | `employee_number` | 사번 | VARCHAR2(30 CHAR) | N | PK | → 사내 유저 표(외래 키 없음) |
-| 5 | `knox_id` | 녹스아이디 | VARCHAR2(50 CHAR) | Y |  |  |
-| 6 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
-| 7 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 9 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 10 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-
-- 기본 키: (`recruitment_id`, `interview_kind_code`, `group_code`, `employee_number`)
-- FK `new_grad_interviewer_schedule_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 인덱스 `new_grad_interviewer_schedule_employee_number_index`: (employee_number)
-- CHECK `new_grad_interviewer_schedule_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `new_grad_interviewer_schedule_check_2`: `(interview_kind_code IN ('PERSONALITY', 'JOB'))`
-
-<a id="new_grad_recruitment"></a>
-
-#### `new_grad_recruitment`
-
-채용 시즌
+**신입 기본사항** · 지원자당 한 줄. 기본사항 파일의 나머지 칸(지원자 표와 함께 바뀐다)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `recruitment_id` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK | NGR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGR2026120400000001. 만들 때 매기고 바꾸지 않는다 |
-| 2 | `applicant_type` |  | VARCHAR2(30 CHAR) | N |  | 신입 유형 코드 OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다 |
-| 3 | `status` |  | VARCHAR2(20 CHAR) | N |  | 상태 READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). 면접 날짜로만 바뀐다: 면접 시작일 전이거나 일정이 없으면 READY, 오늘이 면접 시작일 ~ 종료일이면 OPEN, 종료일 다음 날 CLOSED(하루 한 번 00:10 작업. 수정아이디 SYSTEM). 관리자가 직접 CLOSED 로 바꿀 수 있고(날짜는 그대로. 마감한 시즌은 자동 작업이 건드리지 않는다) 다시 열지 않는다(2026-12-15) |
-| 4 | `recruitment_name` | 채용 시즌 이름(예 "2026년 하반기 신입 채용") | VARCHAR2(60 CHAR) | N |  | 지우지 않은 시즌끼리 겹치지 않는다 |
-| 5 | `interview_start_date` | 면접 시작일 | DATE | Y |  | 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL. 관리자가 직접 마감해도 바꾸지 않는다(2026-12-15) |
-| 6 | `interview_end_date` | 면접 종료일 | DATE | Y |  | 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣는다(관리자가 직접 마감해도 바꾸지 않는다). 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다(일정 없이 마감했으면 마감한 날 + 30일). 일정이 없으면 NULL(2026-12-15. 마감일 closed_at 을 대신한다) |
-| 7 | `regeneration_scheduled_at` | 예약한 "확인 필요 모두 다시 만들기"를 시작할 때 | TIMESTAMP | Y |  | 예약이 없으면 NULL |
-| 8 | `regeneration_requested_at` | 그 예약을 한 때 | TIMESTAMP | Y |  |  |
-| 9 | `regeneration_requested_by` | 그 예약을 한 관리자의 사번 | VARCHAR2(30 CHAR) | Y |  |  |
-| 10 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만든 관리자의 사번 |
-| 11 | `created_at` | 등록일 | TIMESTAMP | N |  | 만든 때 |
-| 12 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번(마감 · 지우기 · 이 시즌의 올리기 · 조 고치기 · 다시 만들기). 만들 때는 등록아이디와 같다. 자동 마감 · 자동 삭제처럼 시스템이 고치면 SYSTEM |
-| 13 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 만들 때는 등록일과 같다 |
-| 14 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 관리자가 지우거나, 마감한 시즌의 마감일 + 30일이 지나면 서버가 Y 로 바꾼다(수정아이디 SYSTEM. 2026-12-15). 지운 사람 · 때는 수정아이디 · 수정일에 남는다(지운 시즌은 더 고치지 않는다). 그 아래 지원자 · 일정 · 질문 줄은 바꾸지 않는다 |
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
+| 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
+| 3 | `PROG_STAGE` | 진행단계 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 4 | `PASS_STAT` | 합불상태 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 5 | `APLY_DIV_1` | 지원부문_1 | VARCHAR2(50 CHAR) | Y |  | 파일의 "지원부문_1" 열. 지원부문과 별도 항목(뜻 확인 필요). 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 6 | `JOB_GRP_1` | 그룹직군_1 | VARCHAR2(50 CHAR) | Y |  | 파일의 "그룹직군_1" 열. 그룹직군과 별도 항목(뜻 확인 필요). 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 7 | `MAJOR_FIELD` | 전공계열 | VARCHAR2(50 CHAR) | Y |  |  |
+| 8 | `DSRD_JOB_1` | 희망직군1 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 9 | `DSRD_JOB_2` | 희망직군2 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 10 | `DSRD_JOB_3` | 희망직군3 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 11 | `DSRD_RGN_1` | 희망지역1 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 12 | `DSRD_RGN_2` | 희망지역2 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 13 | `DSRD_RGN_3` | 희망지역3 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 14 | `HOBBY_SKILL` | 취미및특기 | VARCHAR2(200 CHAR) | Y |  |  |
+| 15 | `RSPCT_PERSON` | 존경인물 | VARCHAR2(100 CHAR) | Y |  |  |
+| 16 | `RSPCT_RSN` | 존경이유 | CLOB | Y |  |  |
+| 17 | `TEST_TYPE` | 검사유형 | VARCHAR2(50 CHAR) | Y |  |  |
+| 18 | `JOB_POST_NO` | 지원공고번호 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 19 | `FINAL_EDU` | 최종학력 | VARCHAR2(50 CHAR) | Y |  |  |
+| 20 | `APLY_EDU` | 지원학력 | VARCHAR2(50 CHAR) | Y |  |  |
+| 21 | `ADMS_YYYYMM` | 입학년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM'. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 22 | `GRDT_YYYYMM` | 졸업년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM'. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 23 | `GRDT_STAT` | 졸업여부 | VARCHAR2(20 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 24 | `SCHL_NM` | 학교명 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 25 | `MAJOR_NM` | 전공명 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 26 | `COLG_NM` | 단과대학 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 27 | `GPA_MAX` | 만점학점 | NUMBER(3,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 28 | `GPA_EARN` | 취득학점 | NUMBER(3,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 29 | `GPA_CONV` | 환산학점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 30 | `ACAD_NOTE` | 학업과정중특기사항 | CLOB | Y |  | 고객 엑셀의 열 이름을 따른다(파일에 따라 "학업과정중특이사항"으로도 와서 둘 다 받는다. 실제 이름은 확인 필요). 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 31 | `GRAD_DTL_MAJOR` | 석사이상세부전공 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 32 | `GRAD_THESIS_TITLE` | 석사이상논문명 | VARCHAR2(300 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 33 | `ADVSR` | 지도교수 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 34 | `MAJOR_CRDT` | 전공이수학점 | NUMBER(5,1) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 35 | `MAJOR_GPA_AVG` | 전공평균평점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 36 | `MAJOR_GPA_MAX` | 전공만점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 37 | `MAJOR_GPA_CONV` | 전공환산학점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 38 | `LBRL_CRDT` | 교양기타이수학점 | NUMBER(5,1) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 39 | `LBRL_GPA_AVG` | 교양기타평균평점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 40 | `LBRL_GPA_MAX` | 교양기타만점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 41 | `LBRL_GPA_CONV` | 교양기타환산학점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 42 | `TOT_CRDT` | 전체이수학점 | NUMBER(5,1) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 43 | `TOT_GPA_AVG` | 전체평균평점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 44 | `TOT_GPA_MAX` | 전체만점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 45 | `TOT_GPA_CONV` | 전체환산학점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 46 | `MAIN_ACT` | 주요활동사항 | CLOB | Y |  |  |
+| 47 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 군필 · 미필 · 면제 · 비대상. 2026-12-15 블라인드에서 뺐다: 화면 · AI 에 값을 주지 않고, 서버가 최대 공백 기간(개월)을 셀 때만 쓴다 |
+| 48 | `MIL_EXMP_TYPE` | 비대상면제구분 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 49 | `MIL_EXMP_RSN` | 면제세부사유 | VARCHAR2(200 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 50 | `MIL_BRANCH` | 군별 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 51 | `MIL_DSCHG_TYPE` | 전역구분 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 52 | `MIL_DSCHG_RANK` | 전역계급 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 53 | `MIL_ENLST_DT` | 입대일 | TIMESTAMP | Y |  | 2026-12-15 블라인드에서 뺐다: 화면 · AI 에 값을 주지 않고, 서버가 최대 공백 기간(개월)을 셀 때만 쓴다 |
+| 54 | `MIL_DSCHG_DT` | 전역일 | TIMESTAMP | Y |  | 2026-12-15 블라인드에서 뺐다: 화면 · AI 에 값을 주지 않고, 서버가 최대 공백 기간(개월)을 셀 때만 쓴다 |
+| 55 | `REQD_LANG` | 필수어학 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 56 | `REQD_LANG_TEST_DT` | 필수어학 응시일자 | TIMESTAMP | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 57 | `REQD_LANG_GRD` | 필수어학 등급 | VARCHAR2(30 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 58 | `REQD_LANG_TEST_LOC` | 필수어학 응시장소 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 59 | `REQD_LANG_CERT_NO` | 필수어학 자격번호 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 60 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 61 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 62 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 63 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 64 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
-- 기본 키: (`recruitment_id`)
-- 인덱스 `new_grad_recruitment_status_interview_end_date_index`: (status, interview_end_date)
-- 유니크 인덱스 `new_grad_recruitment_recruitment_name_unique`: (CASE WHEN is_deleted = 'N' THEN recruitment_name END)
-- CHECK `new_grad_recruitment_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `new_grad_recruitment_check_2`: `(REGEXP_LIKE(recruitment_id, '^NGR[0-9]{16}$'))`
-- CHECK `new_grad_recruitment_check_5`: `(status IN ('READY', 'OPEN', 'CLOSED'))`
-- CHECK `new_grad_recruitment_check_6`: `((regeneration_scheduled_at IS NULL AND regeneration_requested_at IS NULL AND regeneration_requested_by IS NULL) OR (regeneration_scheduled_at IS NOT NULL AND regeneration_requested_at IS NOT NULL AND regeneration_requested_by IS NOT NULL))`
+- 기본 키 `PK_ITV_NEW_APLCNT_INFO`: (`RECRT_ID`, `APLCNT_NO`)
+- FK `FK_ITV_NEW_APLCNT_INFO_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_APLCNT_INFO_01`: (RECRT_ID, REG_DT)
+- CHECK `CK_ITV_NEW_APLCNT_INFO_01`: `(DEL_YN IN ('Y', 'N'))`
+
+<a id="ITV_NEW_APLCNT_MST"></a>
+
+#### `ITV_NEW_APLCNT_MST`
+
+**신입 지원자** · 시즌마다 지원자 한 명이 한 줄. 기본사항 파일을 올릴 때 생긴다. 다시 올리면 지우고 새로 넣는다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
+| 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
+| 3 | `NM` | 이름 | VARCHAR2(50 CHAR) | N |  | 파일에 비어 있으면 접수번호를 넣는다 |
+| 4 | `CMPNY_NM` | 지원회사명 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 5 | `RECRT_YYYY` | 채용년도 | NUMBER(4) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 6 | `RECRT_CTGR` | 채용구분 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 7 | `RECRT_RND` | 채용차수 | VARCHAR2(20 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 8 | `APLY_DIV` | 지원부문 | VARCHAR2(50 CHAR) | Y |  |  |
+| 9 | `JOB_GRP` | 그룹직군 | VARCHAR2(50 CHAR) | Y |  |  |
+| 10 | `JOB_CTGR` | 지원직군 | VARCHAR2(50 CHAR) | Y |  |  |
+| 11 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 12 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 13 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 14 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 15 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+
+- 기본 키 `PK_ITV_NEW_APLCNT_MST`: (`RECRT_ID`, `APLCNT_NO`)
+- FK `FK_ITV_NEW_APLCNT_MST_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_APLCNT_MST_01`: (RECRT_ID, REG_DT)
+- CHECK `CK_ITV_NEW_APLCNT_MST_01`: `(DEL_YN IN ('Y', 'N'))`
+
+<a id="ITV_NEW_APLCNT_SCHD"></a>
+
+#### `ITV_NEW_APLCNT_SCHD`
+
+**신입 지원자 일정** · 시즌 · 면접 종류마다 지원자 한 명이 한 줄. 어느 조의 몇 번째인가
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
+| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 3 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK | 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(지원자는 면접 종류마다 한 조) |
+| 4 | `GRP_CD` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N |  |  |
+| 5 | `INTV_SEQ` | 조 안의 순번 | NUMBER(5) | N |  | 1부터. 파일의 "평가조" 열로 읽는다(열의 뜻은 확인 필요). 화면에서 조를 고치면 서버가 1부터 다시 매긴다 |
+| 6 | `TIME_SLOT` | 시간 | VARCHAR2(10 CHAR) | Y |  | 파일의 "시간" 열 글자 "오전" · "오후" 그대로. 다른 글자면 파일을 받지 않는다(400 TIME_SLOT_INVALID). 빈 칸은 NULL. 화면에는 내지 않고 엑셀로 돌려줄 때 쓴다 |
+| 7 | `FILE_APLCNT_NM` | 파일에 적힌 이름 | VARCHAR2(50 CHAR) | Y |  | 신입 지원자 표에 그 접수번호가 없을 때만 화면 · 내려받는 엑셀에 쓴다. 조 고치기로 넣은 지원자는 NULL |
+| 8 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
+| 9 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 10 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
+| 11 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 12 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+
+- 기본 키 `PK_ITV_NEW_APLCNT_SCHD`: (`RECRT_ID`, `INTV_TYPE_CD`, `APLCNT_NO`)
+- FK `FK_ITV_NEW_APLCNT_SCHD_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_APLCNT_SCHD_01`: (RECRT_ID, INTV_TYPE_CD, GRP_CD, INTV_SEQ)
+- CHECK `CK_ITV_NEW_APLCNT_SCHD_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_APLCNT_SCHD_02`: `(INTV_TYPE_CD IN ('PERSONALITY', 'JOB'))`
+- CHECK `CK_ITV_NEW_APLCNT_SCHD_03`: `(TIME_SLOT IS NULL OR TIME_SLOT IN ('오전', '오후'))`
+
+<a id="ITV_NEW_INTVR_GRP"></a>
+
+#### `ITV_NEW_INTVR_GRP`
+
+**평가위원조** · 시즌 · 면접 종류마다 조 하나가 한 줄(면접일). 일정 파일을 올릴 때 생긴다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
+| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 3 | `GRP_CD` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK | 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(인성 A1과 직무 A1은 다른 조) |
+| 4 | `INTV_DT` | 면접일 | TIMESTAMP | Y |  | 그날 00:00. 지원자 일정 파일의 면접일자에서 정한다. 면접위원 파일만 들어와 아직 모르면 NULL |
+| 5 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
+| 6 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 7 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
+| 8 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다. 조의 지원자 · 면접위원 줄이 바뀔 때에도 고친다(화면이 그사이 다른 사람이 고쳤는지 볼 때 쓴다) |
+| 9 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+
+- 기본 키 `PK_ITV_NEW_INTVR_GRP`: (`RECRT_ID`, `INTV_TYPE_CD`, `GRP_CD`)
+- FK `FK_ITV_NEW_INTVR_GRP_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- CHECK `CK_ITV_NEW_INTVR_GRP_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_INTVR_GRP_02`: `(INTV_TYPE_CD IN ('PERSONALITY', 'JOB'))`
+
+<a id="ITV_NEW_INTVR_SCHD"></a>
+
+#### `ITV_NEW_INTVR_SCHD`
+
+**신입 면접위원 일정** · 조마다 면접위원 한 명이 한 줄. 면접위원 권한의 근거다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
+| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 3 | `GRP_CD` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK |  |
+| 4 | `EMP_NO` | 면접위원 사번 | VARCHAR2(30 CHAR) | N | PK | 사내 유저 표 USERS.EMP_NO 의 값(외래 키 없음) |
+| 5 | `KNOX_ID` | 녹스아이디 | VARCHAR2(50 CHAR) | Y |  | 면접위원 파일의 "녹스아이디" 열. 화면에서 더한 사람은 사내 사람 정보의 값. 없으면 NULL |
+| 6 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
+| 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 8 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
+| 9 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 10 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+
+- 기본 키 `PK_ITV_NEW_INTVR_SCHD`: (`RECRT_ID`, `INTV_TYPE_CD`, `GRP_CD`, `EMP_NO`)
+- FK `FK_ITV_NEW_INTVR_SCHD_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_INTVR_SCHD_01`: (EMP_NO)
+- CHECK `CK_ITV_NEW_INTVR_SCHD_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_INTVR_SCHD_02`: `(INTV_TYPE_CD IN ('PERSONALITY', 'JOB'))`
+
+<a id="ITV_NEW_RECRT_MST"></a>
+
+#### `ITV_NEW_RECRT_MST`
+
+**채용 시즌** · 신입 채용 한 번이 한 줄. 지원자 · 일정 · 리포트 · 질문이 모두 시즌 아래에 있다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK | NGR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGR2026120400000001. 만들 때 매기고 바꾸지 않는다 |
+| 2 | `APLCNT_TYPE` | 신입 유형 코드 | VARCHAR2(30 CHAR) | N |  | OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다 |
+| 3 | `STAT` | 상태 | VARCHAR2(20 CHAR) | N |  | READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). 만들 때 READY. 면접 일정을 올리거나 고칠 때 바로 READY · OPEN 을 맞추고(시작일 전이거나 일정이 없으면 READY), 하루 한 번(00:10 과 서버가 뜬 직후) 날짜로 맞춘다: 종료일 다음 날 CLOSED(수정아이디 SYSTEM). 관리자가 직접 CLOSED 로 바꿀 수 있고(날짜는 그대로) 다시 열지 않는다. 마감하면 다시 만들기 예약을 비운다 |
+| 4 | `RECRT_NM` | 채용 시즌 이름 | VARCHAR2(60 CHAR) | N |  | 예 "2026년 하반기 신입 채용". 60자까지. 지우지 않은 시즌끼리 겹치지 않는다(서버가 저장 전에 확인한다. DB 제약은 없다) |
+| 5 | `INTV_STRT_DT` | 면접 시작일 | DATE | Y |  | 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL. 관리자가 직접 마감해도 바꾸지 않는다(2026-12-15) |
+| 6 | `INTV_END_DT` | 면접 종료일 | DATE | Y |  | 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣는다(관리자가 직접 마감해도 바꾸지 않는다). 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다(일정 없이 마감했으면 마감한 날 + 30일). 일정이 없으면 NULL |
+| 7 | `REGEN_SCHD_DT` | 다시 만들기 예약 시작일시 | TIMESTAMP | Y |  | "확인 필요 모두 다시 만들기"를 시작할 때. 시작 시각을 주지 않으면 누른 때, 주면 그 시각(지났으면 내일). 예약이 없으면 NULL. 다 접수했거나 취소 · 마감 · 지우면 세 칸을 함께 비운다 |
+| 8 | `REGEN_REQ_DT` | 다시 만들기 예약 요청일시 | TIMESTAMP | Y |  | 그 예약을 한 때. 이 뒤에 만든 질문 묶음은 다시 접수하지 않는다 |
+| 9 | `REGEN_REQ_ID` | 다시 만들기 예약 요청자 사번 | VARCHAR2(30 CHAR) | Y |  | 그 예약을 한 관리자. 예약이 접수하는 질문 묶음의 만든 사람이 된다 |
+| 10 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만든 관리자의 사번. 서버가 만든 기본 시즌은 SYSTEM |
+| 11 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만든 때 |
+| 12 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번(마감 · 지우기 · 지원자 파일 올리기 · 면접 일정 올리기 · 조 고치기 · 모두 다시 만들기 예약). 만들 때는 등록아이디와 같다. 자동 상태 바꾸기 · 자동 삭제 · 견본 넣기는 SYSTEM |
+| 13 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 만들 때는 등록일과 같다 |
+| 14 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 관리자가 지우거나, 마감한 시즌의 면접 종료일 + 30일(일정 없이 마감했으면 마감한 날 + 30일)이 지나면 서버가 Y 로 바꾼다(수정아이디 SYSTEM). 지울 때 다시 만들기 예약 세 칸도 비운다. 지운 사람 · 때는 수정아이디 · 수정일에 남는다. 그 아래 지원자 · 일정 · 질문 줄은 바꾸지 않는다 |
+
+- 기본 키 `PK_ITV_NEW_RECRT_MST`: (`RECRT_ID`)
+- 인덱스 `IX_ITV_NEW_RECRT_MST_01`: (STAT, INTV_END_DT)
+- CHECK `CK_ITV_NEW_RECRT_MST_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_RECRT_MST_02`: `(REGEXP_LIKE(RECRT_ID, '^NGR[0-9]{16}$'))`
+- CHECK `CK_ITV_NEW_RECRT_MST_03`: `(STAT IN ('READY', 'OPEN', 'CLOSED'))`
+- CHECK `CK_ITV_NEW_RECRT_MST_04`: `((REGEN_SCHD_DT IS NULL AND REGEN_REQ_DT IS NULL AND REGEN_REQ_ID IS NULL) OR (REGEN_SCHD_DT IS NOT NULL AND REGEN_REQ_DT IS NOT NULL AND REGEN_REQ_ID IS NOT NULL))`
 
 ### 5.4 신입 리포트 · 질문
 
-<a id="new_grad_interview_kind_report"></a>
+<a id="ITV_NEW_PRE_RPT"></a>
 
-#### `new_grad_interview_kind_report`
+#### `ITV_NEW_PRE_RPT`
 
-면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것)
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `kind_report_id` | 면접 종류별 리포트 ID | VARCHAR2(20 CHAR) | N | PK | NGK + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGK2026121400000001 |
-| 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | FK | → new_grad_recruitment.recruitment_id |
-| 3 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N |  | 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음) |
-| 4 | `agent_id` | 면접 종류 | VARCHAR2(20 CHAR) | N | FK | → agent.agent_id. 지원자 × 면접 종류마다 따로 만든다 |
-| 5 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → new_grad_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
-| 6 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다. (시즌, 접수번호, 에이전트)마다 하나 |
-| 7 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
-| 8 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
-| 9 | `needs_regeneration` | 다시 만들 것인가(지원자 정보가 바뀜) | VARCHAR2(1 CHAR) | N |  |  |
-| 10 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
-| 11 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
-| 12 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
-| 13 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
-| 14 | `summary_items` | 요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 new_grad_check_point) |
-| 15 | `check_points` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
-| 16 | `career_summary` | 그 면접 종류에서 볼 학력 · 경력 요약 | CLOB | Y |  | JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15) |
-| 17 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 시작하기 전에 실패했으면 NULL |
-| 18 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v2). 시작하기 전에 실패했으면 NULL |
-| 19 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
-| 20 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM |
-| 21 | `created_at` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
-| 22 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
-| 23 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 24 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-
-- 기본 키: (`kind_report_id`)
-- FK `new_grad_interview_kind_report_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- FK `new_grad_interview_kind_report_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
-- FK `new_grad_interview_kind_report_pre_interview_report_id_foreign_key`: (pre_interview_report_id) → `new_grad_pre_interview_report`(pre_interview_report_id)
-- 인덱스 `new_grad_interview_kind_report_recruitment_id_applicant_number_index`: (recruitment_id, applicant_number)
-- 인덱스 `new_grad_interview_kind_report_agent_id_index`: (agent_id)
-- 인덱스 `new_grad_interview_kind_report_pre_interview_report_id_index`: (pre_interview_report_id)
-- 인덱스 `new_grad_interview_kind_report_generation_status_next_attempt_at_index`: (generation_status, next_attempt_at)
-- 유니크 인덱스 `new_grad_interview_kind_report_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END)
-- CHECK `new_grad_interview_kind_report_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `new_grad_interview_kind_report_check_2`: `(REGEXP_LIKE(kind_report_id, '^NGK[0-9]{16}$'))`
-- CHECK `new_grad_interview_kind_report_check_3`: `(generation_status IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
-- CHECK `new_grad_interview_kind_report_check_4`: `((generation_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (generation_status <> 'RETRY' AND next_attempt_at IS NULL))`
-- CHECK `new_grad_interview_kind_report_check_5`: `(is_current = 'N' OR generation_status = 'SUCCEEDED')`
-- CHECK `new_grad_interview_kind_report_check_6`: `(attempt_count >= 1)`
-- CHECK `new_grad_interview_kind_report_check_7`: `(creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
-- CHECK `new_grad_interview_kind_report_check_9`: `(is_current IN ('Y', 'N'))`
-- CHECK `new_grad_interview_kind_report_check_10`: `(needs_regeneration IN ('Y', 'N'))`
-
-<a id="new_grad_pre_interview_report"></a>
-
-#### `new_grad_pre_interview_report`
-
-사전 리포트
+**신입 사전 리포트** · 지원자의 사전 리포트를 한 번 만든 것이 한 줄(면접 종류와 무관한 공통 부분). 다시 만들면 줄이 늘고 지금 쓰는 줄은 현재 여부 Y
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `pre_interview_report_id` | 사전 리포트 ID | VARCHAR2(20 CHAR) | N | PK | NGP + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGP2026120400000001. 만들 때 매기고 바꾸지 않는다 |
-| 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | FK | → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1) |
-| 3 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N |  | 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음, 2.3의 1번) |
-| 4 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다(2.2의 1번) |
-| 5 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패) |
-| 6 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
-| 7 | `needs_regeneration` | 다시 만들 것인가(2.3의 2번) | VARCHAR2(1 CHAR) | N |  |  |
-| 8 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번) |
-| 9 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  | 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
-| 10 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
-| 11 | `content` | 사전 리포트 전체(JSON 하나) | CLOB | Y |  | 모양은 ../20261201/ 3.27과 같다. 다 만들기 전 · 실패는 NULL |
-| 12 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류. 질문 묶음은 개수 부족의 까닭도 적는다 |
-| 13 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 시작하기 전에 실패했으면 NULL |
-| 14 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 common-report-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL |
-| 15 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
-| 16 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM |
-| 17 | `created_at` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
-| 18 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
-| 19 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 20 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 1 | `PRE_RPT_ID` | 사전 리포트 ID | VARCHAR2(20 CHAR) | N | PK | NGP + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGP2026120400000001. 만들 때 매기고 바꾸지 않는다 |
+| 2 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
+| 3 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N |  | 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음, 2.3의 1번) |
+| 4 | `CUR_YN` | 현재 여부 | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다 |
+| 5 | `GEN_STAT` | 생성 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패) |
+| 6 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
+| 7 | `REGEN_NEED_YN` | 다시 만들기 필요 여부 | VARCHAR2(1 CHAR) | N |  | 다시 만들 것인가 |
+| 8 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
+| 9 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때. 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
+| 10 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다 |
+| 11 | `CONT` | 내용 | CLOB | Y |  | 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded). 다 만들기 전 · 실패는 NULL |
+| 12 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류. 다 만들면 NULL |
+| 13 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 14 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자. 지금 common-report-v2). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 15 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때. 결과가 나오면 채운다 |
+| 16 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM |
+| 17 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
+| 18 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
+| 19 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 20 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
 
-- 기본 키: (`pre_interview_report_id`)
-- FK `new_grad_pre_interview_report_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- 인덱스 `new_grad_pre_interview_report_recruitment_id_applicant_number_index`: (recruitment_id, applicant_number)
-- 인덱스 `new_grad_pre_interview_report_generation_status_next_attempt_at_index`: (generation_status, next_attempt_at)
-- 유니크 인덱스 `new_grad_pre_interview_report_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END)
-- CHECK `new_grad_pre_interview_report_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `new_grad_pre_interview_report_check_2`: `(REGEXP_LIKE(pre_interview_report_id, '^NGP[0-9]{16}$'))`
-- CHECK `new_grad_pre_interview_report_check_3`: `(generation_status IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
-- CHECK `new_grad_pre_interview_report_check_4`: `((generation_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (generation_status <> 'RETRY' AND next_attempt_at IS NULL))`
-- CHECK `new_grad_pre_interview_report_check_5`: `(is_current = 'N' OR generation_status = 'SUCCEEDED')`
-- CHECK `new_grad_pre_interview_report_check_6`: `(attempt_count >= 1)`
-- CHECK `new_grad_pre_interview_report_check_7`: `(creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
-- CHECK `new_grad_pre_interview_report_check_9`: `(is_current IN ('Y', 'N'))`
-- CHECK `new_grad_pre_interview_report_check_10`: `(needs_regeneration IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_NEW_PRE_RPT`: (`PRE_RPT_ID`)
+- FK `FK_ITV_NEW_PRE_RPT_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_NEW_PRE_RPT_01`: (RECRT_ID, APLCNT_NO)
+- 인덱스 `IX_ITV_NEW_PRE_RPT_02`: (GEN_STAT, NEXT_ATMPT_DT)
+- CHECK `CK_ITV_NEW_PRE_RPT_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_PRE_RPT_02`: `(REGEXP_LIKE(PRE_RPT_ID, '^NGP[0-9]{16}$'))`
+- CHECK `CK_ITV_NEW_PRE_RPT_03`: `(GEN_STAT IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
+- CHECK `CK_ITV_NEW_PRE_RPT_04`: `((GEN_STAT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_STAT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
+- CHECK `CK_ITV_NEW_PRE_RPT_05`: `(CUR_YN = 'N' OR GEN_STAT = 'SUCCEEDED')`
+- CHECK `CK_ITV_NEW_PRE_RPT_06`: `(ATMPT_CNT >= 1)`
+- CHECK `CK_ITV_NEW_PRE_RPT_07`: `(CRT_CAUSE IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
+- CHECK `CK_ITV_NEW_PRE_RPT_08`: `(CUR_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_PRE_RPT_09`: `(REGEN_NEED_YN IN ('Y', 'N'))`
 
-<a id="new_grad_question"></a>
+<a id="ITV_NEW_QST_ASK"></a>
 
-#### `new_grad_question`
+#### `ITV_NEW_QST_ASK`
 
-면접 질문
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `question_id` | 질문 ID | VARCHAR2(20 CHAR) | N | PK | NGI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGI2026120400000001. 만들 때 매기고 바꾸지 않는다 |
-| 2 | `question_set_id` | 어느 묶음의 질문인가 | VARCHAR2(20 CHAR) | N | FK | → new_grad_question_set.question_set_id |
-| 3 | `parent_question_id` | 예상 꼬리 질문이면 위 질문 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question.question_id. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 비어 있다(check_10. 2026-12-15) |
-| 4 | `question_type_id` | 어느 질문 유형으로 만들었나 | VARCHAR2(20 CHAR) | Y | FK | → question_type.question_type_id(agent-db.md). 예상 꼬리 질문이나 질문 유형 없이 만든 질문은 NULL. 질문 유형을 지워도(지움 표시) 그대로 가리킨다 |
-| 5 | `default_question_id` | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question.question_id(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
-| 6 | `copied_from_question_id` | 고른 질문만 다시 만들 때 바탕 묶음에서 그대로 옮겨 적은 줄이면 그 줄 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question.question_id. NULL = 이 묶음에서 AI가 만든 줄 |
-| 7 | `is_fallback` | 대체 질문인가(AI가 못 만들어 질문 유형의 대체 질문을 넣음) | VARCHAR2(1 CHAR) | N |  |  |
-| 8 | `sequence_number` | 순서 | NUMBER(3) | N |  | 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 |
-| 9 | `question_type_name` | 만든 때의 질문 유형 이름 | VARCHAR2(100 CHAR) | Y |  | 질문 유형을 고치거나 지워도 남는다 |
-| 10 | `question_type_priority` | 만든 때의 질문 유형 우선순위(화면의 "우선순위 n") | NUMBER(10,0) | Y |  | 예상 꼬리 질문이거나 질문 유형 없이 만들었으면 NULL |
-| 11 | `question_text` | 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
-| 12 | `first_question_score` | 첫 질문 지수 0 ~ 100 | NUMBER(3) | Y |  | 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. v9 목업의 질문 상세) |
-| 13 | `expected_answer_types` | 예상 답변 유형 | VARCHAR2(400 CHAR) | Y |  | AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
-| 14 | `evaluation_guide` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
-| 15 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM |
-| 16 | `created_at` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
-| 17 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
-| 18 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 19 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-
-- 기본 키: (`question_id`)
-- FK `new_grad_question_question_set_id_foreign_key`: (question_set_id) → `new_grad_question_set`(question_set_id)
-- FK `new_grad_question_parent_question_id_foreign_key`: (parent_question_id) → `new_grad_question`(question_id)
-- FK `new_grad_question_copied_from_question_id_foreign_key`: (copied_from_question_id) → `new_grad_question`(question_id)
-- FK `new_grad_question_default_question_id_foreign_key`: (default_question_id) → `new_grad_question`(question_id)
-- FK `new_grad_question_question_type_id_foreign_key`: (question_type_id) → `question_type`(question_type_id)
-- 인덱스 `new_grad_question_set_index`: (question_set_id, parent_question_id, sequence_number)
-- 인덱스 `new_grad_question_parent_question_id_index`: (parent_question_id)
-- 인덱스 `new_grad_question_copied_from_question_id_index`: (copied_from_question_id)
-- 인덱스 `new_grad_question_default_question_id_index`: (default_question_id)
-- 인덱스 `new_grad_question_question_type_id_index`: (question_type_id)
-- 유니크 인덱스 `new_grad_question_order_unique`: (question_set_id, NVL(parent_question_id, '-'), sequence_number)
-- CHECK `new_grad_question_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `new_grad_question_check_2`: `(REGEXP_LIKE(question_id, '^NGI[0-9]{16}$'))`
-- CHECK `new_grad_question_check_3`: `(is_fallback IN ('Y', 'N'))`
-- CHECK `new_grad_question_check_4`: `(sequence_number >= 1)`
-- CHECK `new_grad_question_check_5`: `(parent_question_id IS NULL OR parent_question_id <> question_id)`
-- CHECK `new_grad_question_check_7`: `(first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100))`
-- CHECK `new_grad_question_check_8`: `(default_question_id IS NULL OR default_question_id <> question_id)`
-- CHECK `new_grad_question_check_10`: `(parent_question_id IS NULL OR (question_type_id IS NULL AND question_type_name IS NULL AND question_type_priority IS NULL AND is_fallback = 'N' AND first_question_score IS NULL AND expected_answer_types IS NULL AND evaluation_guide IS NULL))`
-
-<a id="new_grad_question_asked_mark"></a>
-
-#### `new_grad_question_asked_mark`
-
-물었음 표시
+**신입 물었음 표시** · 면접위원이 질문에 "물었음"을 표시한 것이 한 줄. 표시를 끄면 줄을 실제로 지운다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `question_id` | 물은 질문(준비된 질문 · 예상 꼬리 질문) | VARCHAR2(20 CHAR) | N | PK, FK | → new_grad_question.question_id |
-| 2 | `employee_number` | 사번 | VARCHAR2(30 CHAR) | N | PK | 표시한 면접위원의 사번(사내 유저 표 USERS.EMP_NO, 외래 키 없음). 그 면접의 면접위원만 |
-| 3 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번 |
-| 4 | `created_at` | 등록일 | TIMESTAMP | N |  | 표시한 때 |
-| 5 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 등록아이디와 같다(표시는 고치지 않고, 끄면 줄을 지운다) |
-| 6 | `updated_at` | 수정일 | TIMESTAMP | N |  | 등록일과 같다(표시는 고치지 않고, 끄면 줄을 지운다) |
-| 7 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(표시를 끄면 줄을 실제로 지운다. 공통 칸이라 둔다) |
+| 1 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | N | PK, FK | 물은 질문(준비된 질문 · 예상 꼬리 질문) → ITV_NEW_QST_DTL.QST_ID |
+| 2 | `EMP_NO` | 면접위원 사번 | VARCHAR2(30 CHAR) | N | PK | 누구의 표시인가. 그 면접의 면접위원만. 사내 유저 표 USERS.EMP_NO 의 값(외래 키 없음) |
+| 3 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번 |
+| 4 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 표시한 때 |
+| 5 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 등록아이디와 같다(표시는 고치지 않고, 끄면 줄을 지운다) |
+| 6 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 등록일과 같다(표시는 고치지 않고, 끄면 줄을 지운다) |
+| 7 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(표시를 끄면 줄을 실제로 지운다. 공통 칸이라 둔다) |
 
-- 기본 키: (`question_id`, `employee_number`)
-- FK `new_grad_question_asked_mark_question_id_foreign_key`: (question_id) → `new_grad_question`(question_id)
-- 인덱스 `new_grad_question_asked_mark_employee_number_index`: (employee_number)
-- CHECK `new_grad_question_asked_mark_check_1`: `(is_deleted IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_NEW_QST_ASK`: (`QST_ID`, `EMP_NO`)
+- FK `FK_ITV_NEW_QST_ASK_01`: (QST_ID) → `ITV_NEW_QST_DTL`(QST_ID)
+- 인덱스 `IX_ITV_NEW_QST_ASK_01`: (EMP_NO)
+- CHECK `CK_ITV_NEW_QST_ASK_01`: `(DEL_YN IN ('Y', 'N'))`
 
-<a id="new_grad_question_set"></a>
+<a id="ITV_NEW_QST_DTL"></a>
 
-#### `new_grad_question_set`
+#### `ITV_NEW_QST_DTL`
 
-질문 묶음
+**신입 면접 질문** · 묶음 안의 질문 하나 또는 예상 꼬리 질문 하나가 한 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `question_set_id` | 질문 묶음 ID | VARCHAR2(20 CHAR) | N | PK | NGQ + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGQ2026120400000001. 만들 때 매기고 바꾸지 않는다 |
-| 2 | `recruitment_id` | 채용 시즌 | VARCHAR2(20 CHAR) | N | FK | → new_grad_recruitment.recruitment_id(new-grad-db.md 3.1) |
-| 3 | `applicant_number` | 접수번호 | VARCHAR2(20 CHAR) | N |  | 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음, 2.3의 1번) |
-| 4 | `agent_id` | 어느 에이전트(유형 × 면접 종류)로 만든 질문인가 | VARCHAR2(20 CHAR) | N | FK | → agent.agent_id(agent-db.md). 면접 일정과는 agent.interview_kind_code 로 잇는다(2026-12-04 에이전트 설계: 신입에도 새 면접 종류를 더할 수 있어 면접 종류 코드 대신) |
-| 5 | `persona_id` | 만들 때 쓴 페르소나 | VARCHAR2(20 CHAR) | Y | FK | → persona.persona_id(persona-db.md). NULL = 페르소나 없이(2026-12-15 부터 기본 묶음은 늘 NULL). 페르소나 묶음은 반드시 |
-| 6 | `default_question_set_id` | 페르소나 묶음이 말투를 바꾼 기본 묶음 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question_set.question_set_id(2026-12-15). 페르소나 묶음만 채운다. NULL = 기본 묶음, 값이 있으면 페르소나 묶음(만든 쪽 칸 creator_kind 는 2026-12-15 에 없앴다) |
-| 7 | `base_question_set_id` | 고른 질문만 다시 만들 때 바탕 묶음 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_question_set.question_set_id. ALL 이면 NULL |
-| 8 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_pre_interview_report.pre_interview_report_id. 리포트가 실패했으면 NULL |
-| 9 | `kind_report_id` | 만들 때 쓴 면접 종류별 리포트 | VARCHAR2(20 CHAR) | Y | FK | → new_grad_interview_kind_report.kind_report_id. 없었거나 실패했으면 NULL(확인할 점 없이 만든 묶음) |
-| 10 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다(2.2의 1번) |
-| 11 | `generation_result` | 상태 · 결과 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 들어감) · FAILED(실패) |
-| 12 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
-| 13 | `regeneration_scope` | 만든 범위 | VARCHAR2(20 CHAR) | N |  | ALL(전체. 처음 · 저녁 자동 생성도) · SELECTED(고른 질문만, ../20261201/ 3.26의 6번) |
-| 14 | `needs_regeneration` | 다시 만들 것인가(2.3의 2번) | VARCHAR2(1 CHAR) | N |  |  |
-| 15 | `target_question_count` | 목표 질문 수(1~10) | NUMBER(2) | N |  | 만들기 시작할 때 질문 준비의 최대 질문 수를 옮겨 적는다 |
-| 16 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번) |
-| 17 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  | 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
-| 18 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
-| 19 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류. 질문 묶음은 개수 부족의 까닭도 적는다 |
-| 20 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 시작하기 전에 실패했으면 NULL |
-| 21 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자. 기본 묶음 questions-v1, 페르소나 묶음 restyle-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL |
-| 22 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
-| 23 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM |
-| 24 | `created_at` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
-| 25 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
-| 26 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 27 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 1 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | N | PK | NGI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGI2026120400000001. 만들 때 매기고 바꾸지 않는다 |
+| 2 | `QST_SET_ID` | 질문 묶음 ID | VARCHAR2(20 CHAR) | N | FK | 어느 묶음의 질문인가 → ITV_NEW_QST_MST.QST_SET_ID |
+| 3 | `PRNT_QST_ID` | 위 질문 ID | VARCHAR2(20 CHAR) | Y | FK | 예상 꼬리 질문이면 위 질문 → ITV_NEW_QST_DTL.QST_ID. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 비어 있다(CK_ITV_NEW_QST_DTL_08. 2026-12-15) |
+| 4 | `QST_TYPE_ID` | 질문 유형 ID | VARCHAR2(20 CHAR) | Y | FK | 어느 질문 유형으로 만들었나 → ITV_QST_TYPE.QST_TYPE_ID(agent-db.md). 예상 꼬리 질문이나 질문 유형 없이 만든 질문은 NULL. 질문 유형을 지워도(지움 표시) 그대로 가리킨다 |
+| 5 | `DFLT_QST_ID` | 기본 질문 ID | VARCHAR2(20 CHAR) | Y | FK | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → ITV_NEW_QST_DTL.QST_ID(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
+| 6 | `COPY_FROM_QST_ID` | 옮겨 적은 원래 질문 ID | VARCHAR2(20 CHAR) | Y | FK | 고른 질문만 다시 만들 때 바탕 묶음에서 그대로 옮겨 적은 줄이면 그 줄 → ITV_NEW_QST_DTL.QST_ID. NULL = 이 묶음에서 AI가 만든 줄 |
+| 7 | `FLBK_YN` | 대체 질문 여부 | VARCHAR2(1 CHAR) | N |  | 대체 질문인가(AI가 못 만들어 질문 유형의 대체 질문을 넣음) |
+| 8 | `SEQ` | 순번 | NUMBER(3) | N |  | 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 |
+| 9 | `QST_TYPE_NM` | 질문 유형 이름 | VARCHAR2(100 CHAR) | Y |  | 만든 때의 질문 유형 이름. 질문 유형을 고치거나 지워도 남는다 |
+| 10 | `QST_TYPE_PRIO` | 질문 유형 우선순위 | NUMBER(10,0) | Y |  | 만든 때의 질문 유형 우선순위(화면의 "우선순위 n"). 예상 꼬리 질문이거나 질문 유형 없이 만들었으면 NULL |
+| 11 | `QST_TXT` | 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
+| 12 | `FIRST_QST_SCORE` | 첫 질문 지수 | NUMBER(3) | Y |  | 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 대체 질문이 아닌 준비된 질문만(옮겨 적은 줄 · 페르소나 줄은 원래 줄의 값), 그 밖에는 NULL(2026-12-15. v9 목업의 질문 상세) |
+| 13 | `EXPT_ANS_TYPE` | 예상 답변 유형 | VARCHAR2(400 CHAR) | Y |  | AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 대체 질문이 아닌 준비된 질문만(옮겨 적은 줄 · 페르소나 줄은 원래 줄의 값)(2026-12-15) |
+| 14 | `EVAL_GUIDE` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 대체 질문이 아닌 준비된 질문만(옮겨 적은 줄 · 페르소나 줄은 원래 줄의 값)(2026-12-15) |
+| 15 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM · 페르소나 묶음(과 그 질문)은 늘 SYSTEM |
+| 16 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
+| 17 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
+| 18 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 19 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
 
-- 기본 키: (`question_set_id`)
-- FK `new_grad_question_set_recruitment_id_foreign_key`: (recruitment_id) → `new_grad_recruitment`(recruitment_id)
-- FK `new_grad_question_set_pre_interview_report_id_foreign_key`: (pre_interview_report_id) → `new_grad_pre_interview_report`(pre_interview_report_id)
-- FK `new_grad_question_set_kind_report_id_foreign_key`: (kind_report_id) → `new_grad_interview_kind_report`(kind_report_id)
-- FK `new_grad_question_set_base_question_set_id_foreign_key`: (base_question_set_id) → `new_grad_question_set`(question_set_id)
-- FK `new_grad_question_set_default_question_set_id_foreign_key`: (default_question_set_id) → `new_grad_question_set`(question_set_id)
-- FK `new_grad_question_set_persona_id_foreign_key`: (persona_id) → `persona`(persona_id)
-- FK `new_grad_question_set_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
-- 인덱스 `new_grad_question_set_recruitment_id_agent_id_applicant_number_index`: (recruitment_id, agent_id, applicant_number)
-- 인덱스 `new_grad_question_set_agent_id_index`: (agent_id)
-- 인덱스 `new_grad_question_set_generation_result_next_attempt_at_index`: (generation_result, next_attempt_at)
-- 인덱스 `new_grad_question_set_pre_interview_report_id_index`: (pre_interview_report_id)
-- 인덱스 `new_grad_question_set_kind_report_id_index`: (kind_report_id)
-- 인덱스 `new_grad_question_set_base_question_set_id_index`: (base_question_set_id)
-- 인덱스 `new_grad_question_set_persona_id_index`: (persona_id)
-- 인덱스 `new_grad_question_set_default_question_set_id_index`: (default_question_set_id)
-- 유니크 인덱스 `new_grad_question_set_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN recruitment_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN default_question_set_id IS NOT NULL THEN persona_id ELSE '-' END END)
-- CHECK `new_grad_question_set_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `new_grad_question_set_check_2`: `(REGEXP_LIKE(question_set_id, '^NGQ[0-9]{16}$'))`
-- CHECK `new_grad_question_set_check_5`: `(regeneration_scope IN ('ALL', 'SELECTED'))`
-- CHECK `new_grad_question_set_check_6`: `((regeneration_scope = 'ALL' AND base_question_set_id IS NULL) OR (regeneration_scope = 'SELECTED' AND base_question_set_id IS NOT NULL))`
-- CHECK `new_grad_question_set_check_7`: `(target_question_count BETWEEN 1 AND 10)`
-- CHECK `new_grad_question_set_check_8`: `(generation_result IN ('RUNNING', 'RETRY', 'OK', 'SHORT', 'FALLBACK', 'FAILED'))`
-- CHECK `new_grad_question_set_check_9`: `((generation_result = 'RETRY' AND next_attempt_at IS NOT NULL) OR (generation_result <> 'RETRY' AND next_attempt_at IS NULL))`
-- CHECK `new_grad_question_set_check_10`: `(is_current = 'N' OR generation_result IN ('OK', 'SHORT', 'FALLBACK'))`
-- CHECK `new_grad_question_set_check_11`: `(attempt_count >= 1)`
-- CHECK `new_grad_question_set_check_12`: `(creation_cause IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
-- CHECK `new_grad_question_set_check_14`: `(is_current IN ('Y', 'N'))`
-- CHECK `new_grad_question_set_check_15`: `(needs_regeneration IN ('Y', 'N'))`
-- CHECK `new_grad_question_set_check_16`: `(needs_regeneration = 'N' OR default_question_set_id IS NULL)`
-- CHECK `new_grad_question_set_check_17`: `(default_question_set_id IS NULL OR persona_id IS NOT NULL)`
+- 기본 키 `PK_ITV_NEW_QST_DTL`: (`QST_ID`)
+- FK `FK_ITV_NEW_QST_DTL_01`: (QST_SET_ID) → `ITV_NEW_QST_MST`(QST_SET_ID)
+- FK `FK_ITV_NEW_QST_DTL_02`: (PRNT_QST_ID) → `ITV_NEW_QST_DTL`(QST_ID)
+- FK `FK_ITV_NEW_QST_DTL_03`: (COPY_FROM_QST_ID) → `ITV_NEW_QST_DTL`(QST_ID)
+- FK `FK_ITV_NEW_QST_DTL_04`: (DFLT_QST_ID) → `ITV_NEW_QST_DTL`(QST_ID)
+- FK `FK_ITV_NEW_QST_DTL_05`: (QST_TYPE_ID) → `ITV_QST_TYPE`(QST_TYPE_ID)
+- 인덱스 `IX_ITV_NEW_QST_DTL_01`: (QST_SET_ID, PRNT_QST_ID, SEQ)
+- 인덱스 `IX_ITV_NEW_QST_DTL_02`: (PRNT_QST_ID)
+- 인덱스 `IX_ITV_NEW_QST_DTL_03`: (COPY_FROM_QST_ID)
+- 인덱스 `IX_ITV_NEW_QST_DTL_04`: (DFLT_QST_ID)
+- 인덱스 `IX_ITV_NEW_QST_DTL_05`: (QST_TYPE_ID)
+- CHECK `CK_ITV_NEW_QST_DTL_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_QST_DTL_02`: `(REGEXP_LIKE(QST_ID, '^NGI[0-9]{16}$'))`
+- CHECK `CK_ITV_NEW_QST_DTL_03`: `(FLBK_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_QST_DTL_04`: `(SEQ >= 1)`
+- CHECK `CK_ITV_NEW_QST_DTL_05`: `(PRNT_QST_ID IS NULL OR PRNT_QST_ID <> QST_ID)`
+- CHECK `CK_ITV_NEW_QST_DTL_06`: `(FIRST_QST_SCORE IS NULL OR (FIRST_QST_SCORE BETWEEN 0 AND 100))`
+- CHECK `CK_ITV_NEW_QST_DTL_07`: `(DFLT_QST_ID IS NULL OR DFLT_QST_ID <> QST_ID)`
+- CHECK `CK_ITV_NEW_QST_DTL_08`: `(PRNT_QST_ID IS NULL OR (QST_TYPE_ID IS NULL AND QST_TYPE_NM IS NULL AND QST_TYPE_PRIO IS NULL AND FLBK_YN = 'N' AND FIRST_QST_SCORE IS NULL AND EXPT_ANS_TYPE IS NULL AND EVAL_GUIDE IS NULL))`
+
+<a id="ITV_NEW_QST_MST"></a>
+
+#### `ITV_NEW_QST_MST`
+
+**신입 질문 묶음** · 지원자 × 면접 종류의 질문을 한 번 만든 것이 한 줄(기본 묶음, 또는 페르소나마다 말투를 바꾼 페르소나 묶음). 질문 글은 질문 표에 있다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `QST_SET_ID` | 질문 묶음 ID | VARCHAR2(20 CHAR) | N | PK | NGQ + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGQ2026120400000001. 만들 때 매기고 바꾸지 않는다 |
+| 2 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
+| 3 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N |  | 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음, 2.3의 1번) |
+| 4 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | FK | 어느 에이전트(유형 × 면접 종류)로 만든 질문인가 → ITV_AGENT_MST.AGENT_ID(agent-db.md). 면접 일정과는 ITV_AGENT_MST.INTV_TYPE_CD 로 잇는다(2026-12-04 에이전트 설계: 신입에도 새 면접 종류를 더할 수 있어 면접 종류 코드 대신) |
+| 5 | `PERSONA_ID` | 페르소나 ID | VARCHAR2(20 CHAR) | Y | FK | 만들 때 쓴 페르소나 → ITV_PERSONA_MST.PERSONA_ID(persona-db.md). NULL = 페르소나 없이(2026-12-15 부터 기본 묶음은 늘 NULL). 페르소나 묶음은 반드시 |
+| 6 | `DFLT_QST_SET_ID` | 기본 묶음 ID | VARCHAR2(20 CHAR) | Y | FK | 페르소나 묶음이 말투를 바꾼 기본 묶음 → ITV_NEW_QST_MST.QST_SET_ID(2026-12-15). 페르소나 묶음만 채운다. NULL = 기본 묶음, 값이 있으면 페르소나 묶음 |
+| 7 | `BASE_QST_SET_ID` | 바탕 묶음 ID | VARCHAR2(20 CHAR) | Y | FK | 고른 질문만 다시 만들 때 바탕 묶음 → ITV_NEW_QST_MST.QST_SET_ID. ALL 이면 NULL |
+| 8 | `PRE_RPT_ID` | 사전 리포트 ID | VARCHAR2(20 CHAR) | Y | FK | 만들 때 쓴 사전 리포트 → ITV_NEW_PRE_RPT.PRE_RPT_ID. 리포트가 실패했으면 NULL |
+| 9 | `TYPE_RPT_ID` | 면접 종류별 리포트 ID | VARCHAR2(20 CHAR) | Y | FK | 만들 때 쓴 면접 종류별 리포트 → ITV_NEW_TYPE_RPT.TYPE_RPT_ID. 없었거나 실패했으면 NULL(확인할 점 없이 만든 묶음) |
+| 10 | `CUR_YN` | 현재 여부 | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다 |
+| 11 | `GEN_RSLT` | 생성 결과 | VARCHAR2(20 CHAR) | N |  | 상태 · 결과. RUNNING(만드는 중) · RETRY(다시 시도 기다림) · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 들어감) · FAILED(실패) |
+| 12 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
+| 13 | `REGEN_SCOPE` | 만든 범위 | VARCHAR2(20 CHAR) | N |  | ALL(전체. 처음 · 저녁 자동 생성 · 페르소나 묶음도) · SELECTED(고른 질문만 다시 만듦. 바탕 묶음이 꼭 있다) |
+| 14 | `REGEN_NEED_YN` | 다시 만들기 필요 여부 | VARCHAR2(1 CHAR) | N |  | 다시 만들 것인가 |
+| 15 | `TRGT_QST_CNT` | 목표 질문 수 | NUMBER(2) | N |  | 1~10. 만들기 시작할 때 질문 준비의 최대 질문 수를 옮겨 적는다 |
+| 16 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
+| 17 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때. 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
+| 18 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다 |
+| 19 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패는 마지막 오류. 다 만든 줄에도 개수 부족(SHORT) · 대체 질문(FALLBACK)의 까닭, 기본 질문이 그사이 바뀌어 쓰지 않는 페르소나 묶음의 까닭을 적는다. 그 밖에는 NULL |
+| 20 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 21 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 기본 묶음 questions-v2 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 22 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때. 결과가 나오면 채운다 |
+| 23 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM · 페르소나 묶음(과 그 질문)은 늘 SYSTEM |
+| 24 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
+| 25 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
+| 26 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 27 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+
+- 기본 키 `PK_ITV_NEW_QST_MST`: (`QST_SET_ID`)
+- FK `FK_ITV_NEW_QST_MST_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- FK `FK_ITV_NEW_QST_MST_02`: (PRE_RPT_ID) → `ITV_NEW_PRE_RPT`(PRE_RPT_ID)
+- FK `FK_ITV_NEW_QST_MST_03`: (TYPE_RPT_ID) → `ITV_NEW_TYPE_RPT`(TYPE_RPT_ID)
+- FK `FK_ITV_NEW_QST_MST_04`: (BASE_QST_SET_ID) → `ITV_NEW_QST_MST`(QST_SET_ID)
+- FK `FK_ITV_NEW_QST_MST_05`: (DFLT_QST_SET_ID) → `ITV_NEW_QST_MST`(QST_SET_ID)
+- FK `FK_ITV_NEW_QST_MST_06`: (PERSONA_ID) → `ITV_PERSONA_MST`(PERSONA_ID)
+- FK `FK_ITV_NEW_QST_MST_07`: (AGENT_ID) → `ITV_AGENT_MST`(AGENT_ID)
+- 인덱스 `IX_ITV_NEW_QST_MST_01`: (RECRT_ID, AGENT_ID, APLCNT_NO)
+- 인덱스 `IX_ITV_NEW_QST_MST_02`: (AGENT_ID)
+- 인덱스 `IX_ITV_NEW_QST_MST_03`: (GEN_RSLT, NEXT_ATMPT_DT)
+- 인덱스 `IX_ITV_NEW_QST_MST_04`: (PRE_RPT_ID)
+- 인덱스 `IX_ITV_NEW_QST_MST_05`: (TYPE_RPT_ID)
+- 인덱스 `IX_ITV_NEW_QST_MST_06`: (BASE_QST_SET_ID)
+- 인덱스 `IX_ITV_NEW_QST_MST_07`: (PERSONA_ID)
+- 인덱스 `IX_ITV_NEW_QST_MST_08`: (DFLT_QST_SET_ID)
+- CHECK `CK_ITV_NEW_QST_MST_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_QST_MST_02`: `(REGEXP_LIKE(QST_SET_ID, '^NGQ[0-9]{16}$'))`
+- CHECK `CK_ITV_NEW_QST_MST_03`: `(REGEN_SCOPE IN ('ALL', 'SELECTED'))`
+- CHECK `CK_ITV_NEW_QST_MST_04`: `((REGEN_SCOPE = 'ALL' AND BASE_QST_SET_ID IS NULL) OR (REGEN_SCOPE = 'SELECTED' AND BASE_QST_SET_ID IS NOT NULL))`
+- CHECK `CK_ITV_NEW_QST_MST_05`: `(TRGT_QST_CNT BETWEEN 1 AND 10)`
+- CHECK `CK_ITV_NEW_QST_MST_06`: `(GEN_RSLT IN ('RUNNING', 'RETRY', 'OK', 'SHORT', 'FALLBACK', 'FAILED'))`
+- CHECK `CK_ITV_NEW_QST_MST_07`: `((GEN_RSLT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_RSLT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
+- CHECK `CK_ITV_NEW_QST_MST_08`: `(CUR_YN = 'N' OR GEN_RSLT IN ('OK', 'SHORT', 'FALLBACK'))`
+- CHECK `CK_ITV_NEW_QST_MST_09`: `(ATMPT_CNT >= 1)`
+- CHECK `CK_ITV_NEW_QST_MST_10`: `(CRT_CAUSE IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
+- CHECK `CK_ITV_NEW_QST_MST_11`: `(CUR_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_QST_MST_12`: `(REGEN_NEED_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_QST_MST_13`: `(REGEN_NEED_YN = 'N' OR DFLT_QST_SET_ID IS NULL)`
+- CHECK `CK_ITV_NEW_QST_MST_14`: `(DFLT_QST_SET_ID IS NULL OR PERSONA_ID IS NOT NULL)`
+
+<a id="ITV_NEW_TYPE_RPT"></a>
+
+#### `ITV_NEW_TYPE_RPT`
+
+**신입 면접 종류별 리포트** · 지원자 × 면접 종류의 요약 · 확인할 점을 한 번 만든 것이 한 줄. 사전 리포트 다음에 만든다. 다시 만들면 줄이 는다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `TYPE_RPT_ID` | 면접 종류별 리포트 ID | VARCHAR2(20 CHAR) | N | PK | NGK + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGK2026121400000001 |
+| 2 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | FK | → ITV_NEW_RECRT_MST.RECRT_ID |
+| 3 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N |  | 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음) |
+| 4 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | FK | 면접 종류 → ITV_AGENT_MST.AGENT_ID. 지원자 × 면접 종류마다 따로 만든다 |
+| 5 | `PRE_RPT_ID` | 사전 리포트 ID | VARCHAR2(20 CHAR) | Y | FK | 만들 때 쓴 사전 리포트(공통 부분) → ITV_NEW_PRE_RPT.PRE_RPT_ID. 없었거나 실패했으면 NULL |
+| 6 | `CUR_YN` | 현재 여부 | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다. (시즌, 접수번호, 에이전트)마다 하나 |
+| 7 | `GEN_STAT` | 생성 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
+| 8 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
+| 9 | `REGEN_NEED_YN` | 다시 만들기 필요 여부 | VARCHAR2(1 CHAR) | N |  | 다시 만들 것인가(지원자 정보가 바뀜) |
+| 10 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
+| 11 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 |
+| 12 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다 |
+| 13 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
+| 14 | `SUMM_ITM` | 요약 | CLOB | Y |  | 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15) |
+| 15 | `CHK_PNT` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
+| 16 | `CARR_SUMM` | 학력 · 경력 요약 | CLOB | Y |  | 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15) |
+| 17 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 18 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 서버가 정한 글자(지금 kind-report-v3). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL |
+| 19 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때. 결과가 나오면 채운다 |
+| 20 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM |
+| 21 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
+| 22 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
+| 23 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 24 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+
+- 기본 키 `PK_ITV_NEW_TYPE_RPT`: (`TYPE_RPT_ID`)
+- FK `FK_ITV_NEW_TYPE_RPT_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- FK `FK_ITV_NEW_TYPE_RPT_02`: (AGENT_ID) → `ITV_AGENT_MST`(AGENT_ID)
+- FK `FK_ITV_NEW_TYPE_RPT_03`: (PRE_RPT_ID) → `ITV_NEW_PRE_RPT`(PRE_RPT_ID)
+- 인덱스 `IX_ITV_NEW_TYPE_RPT_01`: (RECRT_ID, APLCNT_NO)
+- 인덱스 `IX_ITV_NEW_TYPE_RPT_02`: (AGENT_ID)
+- 인덱스 `IX_ITV_NEW_TYPE_RPT_03`: (PRE_RPT_ID)
+- 인덱스 `IX_ITV_NEW_TYPE_RPT_04`: (GEN_STAT, NEXT_ATMPT_DT)
+- CHECK `CK_ITV_NEW_TYPE_RPT_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_TYPE_RPT_02`: `(REGEXP_LIKE(TYPE_RPT_ID, '^NGK[0-9]{16}$'))`
+- CHECK `CK_ITV_NEW_TYPE_RPT_03`: `(GEN_STAT IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
+- CHECK `CK_ITV_NEW_TYPE_RPT_04`: `((GEN_STAT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_STAT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
+- CHECK `CK_ITV_NEW_TYPE_RPT_05`: `(CUR_YN = 'N' OR GEN_STAT = 'SUCCEEDED')`
+- CHECK `CK_ITV_NEW_TYPE_RPT_06`: `(ATMPT_CNT >= 1)`
+- CHECK `CK_ITV_NEW_TYPE_RPT_07`: `(CRT_CAUSE IN ('FIRST', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
+- CHECK `CK_ITV_NEW_TYPE_RPT_08`: `(CUR_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_NEW_TYPE_RPT_09`: `(REGEN_NEED_YN IN ('Y', 'N'))`
 
 ### 5.5 경력 지원자 · 가져오기
 
-<a id="experienced_applicant"></a>
+<a id="ITV_EXP_APLCNT_ACT"></a>
 
-#### `experienced_applicant`
+#### `ITV_EXP_APLCNT_ACT`
 
-경력 기본사항
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 기본 키. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID라 다른 지원자로 본다. 2026-12-05 사용자) |
-| 2 | `applicant_type` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL |
-| 3 | `name` | 이름 | VARCHAR2(50 CHAR) | N |  |  |
-| 4 | `sourcing_channel` | 발굴경로(헤드헌터 · 추천 · 직접지원 등) | VARCHAR2(50 CHAR) | Y |  |  |
-| 5 | `apply_department_code` | 지원부서코드 | VARCHAR2(20 CHAR) | Y |  | DB 뷰라 코드도 받는다(2026-12-05 사용자) |
-| 6 | `apply_department_name` | 지원부서명 | VARCHAR2(100 CHAR) | Y |  | 화면에 보이는 값 |
-| 7 | `recruiter_code` | 채용담당자 사번 | VARCHAR2(30 CHAR) | Y |  | 이름은 저장하지 않고 화면에서 사내 사람 정보로 찾는다(없으면 -. 2026-12-05 사용자) |
-| 8 | `data_base_at` | 데이터기준일 | TIMESTAMP | Y |  |  |
-| 9 | `military_service_status` | 병역구분(채용 시스템 뷰의 military_status) | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다 |
-| 10 | `military_period` | 병역기간(채용 시스템 뷰의 military_period. 글자 그대로) | VARCHAR2(50 CHAR) | Y |  | 2026-12-15 블라인드에서 빼 저장만 한다: 화면 · AI 에는 주지 않는다 |
-| 11 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 12 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 13 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 14 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 15 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`applicant_number`)
-- CHECK `exp_applicant_check_1`: `(is_deleted IN ('Y', 'N'))`
-
-<a id="experienced_applicant_activity"></a>
-
-#### `experienced_applicant_activity`
-
-경력 면담지원활동
+**경력 면담지원활동** · 지원자당 여러 줄. 채용 과정의 면담 · 지원 활동 기록
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 2 | `sequence_number` | 순번 | NUMBER(10,0) | N | PK | 뷰가 준 값 그대로 |
-| 3 | `activity_type` | 활동구분(면담 · 지원활동 등) | VARCHAR2(30 CHAR) | Y |  |  |
-| 4 | `activity_name` | 활동명 | VARCHAR2(200 CHAR) | Y |  |  |
-| 5 | `start_at` | 활동기간 시작 | TIMESTAMP | Y |  |  |
-| 6 | `end_at` | 활동기간 종료(받은 날 그대로) | TIMESTAMP | Y |  |  |
-| 7 | `activity_detail` | 활동내용 | CLOB | Y |  |  |
-| 8 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 9 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 10 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 11 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 12 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
+| 2 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 뷰가 준 값. 없거나 그 지원자 안에서 겹치면 서버가 이어서 매긴다 |
+| 3 | `ACT_TYPE` | 활동구분 | VARCHAR2(30 CHAR) | Y |  | 면담 · 지원활동 등 |
+| 4 | `ACT_NM` | 활동명 | VARCHAR2(200 CHAR) | Y |  |  |
+| 5 | `STRT_DT` | 활동기간 시작 | TIMESTAMP | Y |  |  |
+| 6 | `END_DT` | 활동기간 종료 | TIMESTAMP | Y |  | 받은 날 그대로 |
+| 7 | `ACT_DTL` | 활동내용 | CLOB | Y |  |  |
+| 8 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 9 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 10 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 11 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 12 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`applicant_number`, `sequence_number`)
-- CHECK `exp_applicant_activity_check_1`: `(is_deleted IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_EXP_APLCNT_ACT`: (`APLCNT_NO`, `SEQ`)
+- CHECK `CK_ITV_EXP_APLCNT_ACT_01`: `(DEL_YN IN ('Y', 'N'))`
 
-<a id="experienced_applicant_attachment"></a>
+<a id="ITV_EXP_APLCNT_ATCH"></a>
 
-#### `experienced_applicant_attachment`
+#### `ITV_EXP_APLCNT_ATCH`
 
-경력 첨부파일
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `attachment_id` | 첨부파일 ID | VARCHAR2(20 CHAR) | N | PK | EXA + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EXA2026120500000001. 시퀀스 experienced_sequence |
-| 2 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 3 | `sequence_number` | 순번 | NUMBER(10,0) | N |  | 뷰가 준 값 그대로 |
-| 4 | `document_type` | 문서유형(이력서 · 경력기술서 · 포트폴리오 등) | VARCHAR2(30 CHAR) | Y |  |  |
-| 5 | `file_kind` | 원본 형식 WORD · PPT · PDF · IMAGE · OTHER | VARCHAR2(20 CHAR) | N |  | 파일명의 확장자로 정한다 |
-| 6 | `extraction_status` | 추출 상태 | VARCHAR2(20 CHAR) | N |  | 상태 WAITING(받기 전) · DOWNLOAD_FAILED(받기 실패) · RUNNING(추출 중) · OK(정상) · LOW(글자 적음) · FAILED(추출 실패) |
-| 7 | `extraction_method` | 추출 방법 TEXT(텍스트 추출) · OCR | VARCHAR2(10 CHAR) | Y |  | 추출을 시작하기 전에는 NULL |
-| 8 | `source_file_key` | 원본 파일 키 | VARCHAR2(200 CHAR) | N |  | API로 그 파일을 받을 때 쓰는 뷰의 값 (임시: 칸 이름 · 길이는 뷰를 받고 맞춘다) |
-| 9 | `file_name` | 파일명 | VARCHAR2(255 CHAR) | N |  |  |
-| 10 | `file_size` | 파일크기(byte) | NUMBER(19,0) | Y |  | 뷰가 준 값 |
-| 11 | `storage_path` | 파일 저장소 안의 원본 위치 | VARCHAR2(500 CHAR) | Y |  | 받기 전 · 받기 실패면 NULL |
-| 12 | `extracted_text` | 뽑힌 글 | CLOB | Y |  | 사람이 고치지 않는다(2026-11-27 사용자 결정) |
-| 13 | `failure_reason` | 받기 실패 · 추출 실패 · 글자 적음의 까닭 | VARCHAR2(1000 CHAR) | Y |  |  |
-| 14 | `extraction_round` | 추출 회차 | NUMBER(5) | N |  | 처음 1, 다시 받거나 다시 추출할 때마다 1씩 늘린다 |
-| 15 | `extracted_text_round` | 지금 글(extracted_text)을 처음 뽑은 회차 | NUMBER(5) | Y |  | 글이 없으면 NULL. 다시 추출한 글이 앞과 같으면 그대로 둔다(사전 리포트가 쓴 글이 바뀌었는지 견줄 때 쓴다. 2026-12-16) |
-| 16 | `last_attempted_at` | 마지막으로 받기 · 추출을 시작한 때 | TIMESTAMP | Y |  | 받기 전이거나 추출 순서를 기다리면 NULL. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(2절 11번) |
-| 17 | `extracted_at` | 마지막 추출이 끝난 때 | TIMESTAMP | Y |  |  |
-| 18 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 19 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 20 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 21 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 22 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`attachment_id`)
-- 인덱스 `exp_applicant_attachment_applicant_number_index`: (applicant_number, sequence_number)
-- 유니크 인덱스 `exp_applicant_attachment_sequence_unique`: (CASE WHEN is_deleted = 'N' THEN applicant_number END, CASE WHEN is_deleted = 'N' THEN sequence_number END)
-- 인덱스 `exp_applicant_attachment_extraction_status_last_attempted_at_index`: (extraction_status, last_attempted_at)
-- CHECK `exp_applicant_attachment_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_applicant_attachment_check_2`: `(REGEXP_LIKE(attachment_id, '^EXA[0-9]{16}$'))`
-- CHECK `exp_applicant_attachment_check_3`: `(file_kind IN ('WORD', 'PPT', 'PDF', 'IMAGE', 'OTHER'))`
-- CHECK `exp_applicant_attachment_check_4`: `(extraction_status IN ('WAITING', 'DOWNLOAD_FAILED', 'RUNNING', 'OK', 'LOW', 'FAILED'))`
-- CHECK `exp_applicant_attachment_check_5`: `(extraction_method IS NULL OR extraction_method IN ('TEXT', 'OCR'))`
-- CHECK `exp_applicant_attachment_check_6`: `(extraction_round >= 1)`
-- CHECK `exp_applicant_attachment_check_7`: `(extraction_status IN ('WAITING', 'DOWNLOAD_FAILED') OR storage_path IS NOT NULL)`
-
-<a id="experienced_applicant_education"></a>
-
-#### `experienced_applicant_education`
-
-경력 학력
+**경력 첨부파일** · 첨부파일 하나가 한 줄. 파일 정보와 마지막 글 추출 결과
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 2 | `sequence_number` | 순번 | NUMBER(10,0) | N | PK | 뷰가 준 값 그대로 |
-| 3 | `education_level` | 구분(학사 · 석사 · 박사 · 석박사통합 등) | VARCHAR2(30 CHAR) | Y |  | 받은 글자 그대로 |
-| 4 | `is_final_education` | 최종학력 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
-| 5 | `is_integrated_phd` | 석박사통합 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
-| 6 | `school_name` | 학교명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 7 | `school_location` | 소재지 | VARCHAR2(100 CHAR) | Y |  |  |
-| 8 | `major_field` | 전공계열 | VARCHAR2(50 CHAR) | Y |  |  |
-| 9 | `major_name` | 전공 | VARCHAR2(100 CHAR) | Y |  |  |
-| 10 | `admission_at` | 입학일(그 날 00:00) | TIMESTAMP | Y |  |  |
-| 11 | `graduation_at` | 졸업일(받은 날 그대로) | TIMESTAMP | Y |  |  |
-| 12 | `graduation_status` | 졸업여부(졸업 · 수료 · 재학 · 중퇴) | VARCHAR2(20 CHAR) | Y |  | 받은 글자 그대로. 유형 판정은 "졸업"만 인정한다 |
-| 13 | `advisor` | 지도교수 | VARCHAR2(50 CHAR) | Y |  |  |
-| 14 | `lab_name` | 연구실 | VARCHAR2(100 CHAR) | Y |  |  |
-| 15 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 16 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 17 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 18 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 19 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `ATCH_ID` | 첨부파일 ID | VARCHAR2(20 CHAR) | N | PK | EXA + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EXA2026120500000001. 시퀀스 ITV_EXP_SEQ |
+| 2 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
+| 3 | `SEQ` | 순번 | NUMBER(10,0) | N |  | 뷰가 준 값. 0 이하이거나 그 지원자 안에서 겹치는 줄은 받지 않는다 |
+| 4 | `DOC_TYPE` | 문서유형 | VARCHAR2(30 CHAR) | Y |  | 이력서 · 경력기술서 · 포트폴리오 등 |
+| 5 | `FILE_TYPE` | 원본 형식 | VARCHAR2(20 CHAR) | N |  | WORD(doc · docx) · PPT(ppt · pptx) · PDF · IMAGE(jpg · jpeg · png) · OTHER. 파일명의 확장자로 정한다 |
+| 6 | `EXTR_STAT` | 추출 상태 | VARCHAR2(20 CHAR) | N |  | WAITING(받기 전) · DOWNLOAD_FAILED(받기 실패) · RUNNING(추출 중) · OK(정상) · LOW(글자 적음) · FAILED(추출 실패) |
+| 7 | `EXTR_MTHD` | 추출 방법 | VARCHAR2(10 CHAR) | Y |  | TEXT(텍스트 추출) · OCR. 추출을 시작하기 전에는 NULL |
+| 8 | `SRC_FILE_KEY` | 원본 파일 키 | VARCHAR2(200 CHAR) | N |  | 원본을 받을 때 파일 API 에 넘기는 뷰의 file_key(200자까지. 길이는 실제 뷰를 받고 맞춘다). 비어 있으면 지원자ID/순번 |
+| 9 | `FILE_NM` | 파일명 | VARCHAR2(255 CHAR) | N |  |  |
+| 10 | `FILE_SIZE` | 파일크기 | NUMBER(19,0) | Y |  | byte. 뷰가 준 값 |
+| 11 | `STRG_PATH` | 저장 위치 | VARCHAR2(500 CHAR) | Y |  | 파일 저장소 안의 원본 위치. 받기 전 · 받기 실패면 NULL |
+| 12 | `EXTR_TXT` | 뽑힌 글 | CLOB | Y |  | 사람이 고치지 않는다(2026-11-27 사용자 결정) |
+| 13 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 받기 실패 · 추출 실패 · 글자 적음의 까닭. 다시 추출이 앞만 못해 앞의 글을 그대로 둔 때에도 적는다(그때 상태는 OK · LOW. 2026-12-16) |
+| 14 | `EXTR_RND` | 추출 회차 | NUMBER(5) | N |  | 처음 1, 화면에서 다시 추출을 누를 때마다 1씩 늘린다(원본이 없으면 파일부터 다시 받는다) |
+| 15 | `EXTR_TXT_RND` | 글 추출 회차 | NUMBER(5) | Y |  | 지금 글(EXTR_TXT)을 처음 뽑은 회차. 글이 없으면 NULL. 다시 추출한 글이 앞과 같으면 그대로 둔다(사전 리포트가 쓴 글이 바뀌었는지 견줄 때 쓴다. 2026-12-16) |
+| 16 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | Y |  | 마지막으로 받기 · 추출을 시작한 때. 받기 전이거나 순서를 기다리면 NULL(다시 추출을 누르면 NULL 로 되돌린다). 시작한 뒤 오래 멈춘 줄은 실패로 돌리고, 시작하지 못한 줄은 다시 맡긴다 |
+| 17 | `EXTR_DT` | 추출 종료 일시 | TIMESTAMP | Y |  | 마지막 받기 · 추출이 끝난 때(받기 실패 · 멈춤 처리 포함) |
+| 18 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 19 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 20 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 21 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 22 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`applicant_number`, `sequence_number`)
-- CHECK `exp_applicant_education_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_applicant_education_check_2`: `(is_final_education IS NULL OR is_final_education IN ('Y', 'N'))`
-- CHECK `exp_applicant_education_check_3`: `(is_integrated_phd IS NULL OR is_integrated_phd IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_EXP_APLCNT_ATCH`: (`ATCH_ID`)
+- 인덱스 `IX_ITV_EXP_APLCNT_ATCH_03`: (APLCNT_NO, SEQ)
+- 인덱스 `IX_ITV_EXP_APLCNT_ATCH_01`: (APLCNT_NO)
+- 인덱스 `IX_ITV_EXP_APLCNT_ATCH_02`: (EXTR_STAT, LAST_ATMPT_DT)
+- CHECK `CK_ITV_EXP_APLCNT_ATCH_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_APLCNT_ATCH_02`: `(REGEXP_LIKE(ATCH_ID, '^EXA[0-9]{16}$'))`
+- CHECK `CK_ITV_EXP_APLCNT_ATCH_03`: `(FILE_TYPE IN ('WORD', 'PPT', 'PDF', 'IMAGE', 'OTHER'))`
+- CHECK `CK_ITV_EXP_APLCNT_ATCH_04`: `(EXTR_STAT IN ('WAITING', 'DOWNLOAD_FAILED', 'RUNNING', 'OK', 'LOW', 'FAILED'))`
+- CHECK `CK_ITV_EXP_APLCNT_ATCH_05`: `(EXTR_MTHD IS NULL OR EXTR_MTHD IN ('TEXT', 'OCR'))`
+- CHECK `CK_ITV_EXP_APLCNT_ATCH_06`: `(EXTR_RND >= 1)`
+- CHECK `CK_ITV_EXP_APLCNT_ATCH_07`: `(EXTR_STAT IN ('WAITING', 'DOWNLOAD_FAILED') OR STRG_PATH IS NOT NULL)`
 
-<a id="experienced_applicant_import"></a>
+<a id="ITV_EXP_APLCNT_EDU"></a>
 
-#### `experienced_applicant_import`
+#### `ITV_EXP_APLCNT_EDU`
 
-경력 불러오기 기록
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `import_id` | 불러오기 기록 ID | VARCHAR2(20 CHAR) | N | PK | EXI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EXI2026120500000001. 시퀀스 experienced_sequence |
-| 2 | `import_status` | 불러오기 상태 | VARCHAR2(20 CHAR) | N |  | 결과 RUNNING(불러오는 중) · SUCCEEDED(성공) · FAILED(실패) |
-| 3 | `failure_reason` | 실패한 까닭(뷰에 연결하지 못함 등) | VARCHAR2(1000 CHAR) | Y |  |  |
-| 4 | `received_applicant_count` | 받은 지원자 수 | NUMBER(10,0) | Y |  |  |
-| 5 | `new_applicant_count` | 새로 받은 지원자 수 | NUMBER(10,0) | Y |  |  |
-| 6 | `existing_applicant_count` | 우리 쪽에 이미 있어 건너뛴 지원자 수 | NUMBER(10,0) | Y |  |  |
-| 7 | `untyped_applicant_count` | 유형 없는 지원자 수 | NUMBER(10,0) | Y |  | 유형을 정할 수 없는 지원자 수(화면 알림 "유형을 정할 수 없는 지원자 N명") |
-| 8 | `new_attachment_count` | 새로 받은 지원자의 첨부파일 수(트랜잭션 뒤에 받는다) | NUMBER(10,0) | Y |  |  |
-| 9 | `received_schedule_count` | 받은 면접 일정 수 | NUMBER(10,0) | Y |  |  |
-| 10 | `schedule_alert_count` | 면접 일정에서 알린 건수(맞춤 결과가 MATCHED 가 아닌 것) | NUMBER(10,0) | Y |  |  |
-| 11 | `finished_at` | 끝난 때 | TIMESTAMP | Y |  | 불러오는 중이면 NULL |
-| 12 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 13 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 14 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 15 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 16 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`import_id`)
-- 인덱스 `exp_applicant_import_created_at_index`: (created_at)
-- 유니크 인덱스 `exp_applicant_import_running_unique`: (CASE WHEN import_status = 'RUNNING' THEN 'RUNNING' END)
-- CHECK `exp_applicant_import_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_applicant_import_check_2`: `(REGEXP_LIKE(import_id, '^EXI[0-9]{16}$'))`
-- CHECK `exp_applicant_import_check_3`: `(import_status IN ('RUNNING', 'SUCCEEDED', 'FAILED'))`
-- CHECK `exp_applicant_import_check_4`: `((import_status = 'RUNNING' AND finished_at IS NULL) OR (import_status <> 'RUNNING' AND finished_at IS NOT NULL))`
-
-<a id="experienced_applicant_import_result"></a>
-
-#### `experienced_applicant_import_result`
-
-경력 불러오기 결과(지원자별)
+**경력 학력** · 지원자당 여러 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `import_id` | 어느 불러오기인가 | VARCHAR2(20 CHAR) | N | PK, FK | → experienced_applicant_import.import_id |
-| 2 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 3 | `result_code` | 결과 NEW(새로 받음) · EXISTS(우리 쪽에 이미 있어 건너뜀) | VARCHAR2(20 CHAR) | N |  |  |
-| 4 | `applicant_type` | NEW 이면 그때 정한 유형 코드(유형이 없으면 NULL) | VARCHAR2(30 CHAR) | Y |  | EXISTS 이면 NULL |
-| 5 | `applicant_name` | 그때 뷰의 이름 | VARCHAR2(50 CHAR) | Y |  | 건너뛴 지원자도 목록에서 누구인지 보이게 남긴다 |
-| 6 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 7 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 9 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 10 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
+| 2 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 뷰가 준 값. 없거나 그 지원자 안에서 겹치면 서버가 이어서 매긴다 |
+| 3 | `EDU_LVL` | 학력 구분 | VARCHAR2(30 CHAR) | Y |  | 학사 · 석사 · 박사 · 석박사통합 등 받은 글자 그대로(유형을 정할 때 박사 · 석박사통합 · 석사를 본다. 실제 글자는 뷰를 받고 맞춘다) |
+| 4 | `FINAL_EDU_YN` | 최종학력 여부 | VARCHAR2(1 CHAR) | Y |  | Y · N(다른 값은 NULL) |
+| 5 | `INTG_PHD_YN` | 석박사통합 여부 | VARCHAR2(1 CHAR) | Y |  | Y · N(다른 값은 NULL). Y 면 유형을 정할 때 박사로 본다 |
+| 6 | `SCHL_NM` | 학교명 | VARCHAR2(100 CHAR) | Y |  |  |
+| 7 | `SCHL_LOC` | 소재지 | VARCHAR2(100 CHAR) | Y |  | 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 8 | `MAJOR_FIELD` | 전공계열 | VARCHAR2(50 CHAR) | Y |  |  |
+| 9 | `MAJOR_NM` | 전공 | VARCHAR2(100 CHAR) | Y |  |  |
+| 10 | `ADMS_DT` | 입학일 | TIMESTAMP | Y |  | 그 날 00:00 |
+| 11 | `GRDT_DT` | 졸업일 | TIMESTAMP | Y |  | 받은 날 그대로 |
+| 12 | `GRDT_STAT` | 졸업여부 | VARCHAR2(20 CHAR) | Y |  | 졸업 · 수료 · 재학 · 중퇴. 받은 글자 그대로. 유형 판정은 "졸업"만 인정한다 |
+| 13 | `ADVSR` | 지도교수 | VARCHAR2(50 CHAR) | Y |  |  |
+| 14 | `LAB_NM` | 연구실 | VARCHAR2(100 CHAR) | Y |  |  |
+| 15 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 16 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 17 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 18 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 19 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`import_id`, `applicant_number`)
-- FK `exp_applicant_import_result_import_id_foreign_key`: (import_id) → `experienced_applicant_import`(import_id)
-- 인덱스 `exp_applicant_import_result_applicant_number_index`: (applicant_number)
-- CHECK `exp_applicant_import_result_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_applicant_import_result_check_2`: `(result_code IN ('NEW', 'EXISTS'))`
-- CHECK `exp_applicant_import_result_check_3`: `(result_code = 'NEW' OR applicant_type IS NULL)`
+- 기본 키 `PK_ITV_EXP_APLCNT_EDU`: (`APLCNT_NO`, `SEQ`)
+- CHECK `CK_ITV_EXP_APLCNT_EDU_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_APLCNT_EDU_02`: `(FINAL_EDU_YN IS NULL OR FINAL_EDU_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_APLCNT_EDU_03`: `(INTG_PHD_YN IS NULL OR INTG_PHD_YN IN ('Y', 'N'))`
 
-<a id="experienced_applicant_language_certificate"></a>
+<a id="ITV_EXP_APLCNT_IMP"></a>
 
-#### `experienced_applicant_language_certificate`
+#### `ITV_EXP_APLCNT_IMP`
 
-경력 어학자격
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 2 | `sequence_number` | 순번 | NUMBER(10,0) | N | PK | 뷰가 준 값 그대로(항목 목록에는 없고 뷰에 있다) |
-| 3 | `category` | 구분(어학 · 자격증) | VARCHAR2(20 CHAR) | Y |  |  |
-| 4 | `certificate_name` | 종류(TOEIC, OPIc 등) | VARCHAR2(100 CHAR) | Y |  |  |
-| 5 | `language` | 언어 | VARCHAR2(30 CHAR) | Y |  |  |
-| 6 | `grade_score` | 등급점수(등급 · 점수 섞임. 예 900 / IH) | VARCHAR2(30 CHAR) | Y |  |  |
-| 7 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 8 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 9 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 10 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 11 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`applicant_number`, `sequence_number`)
-- CHECK `exp_applicant_language_certificate_check_1`: `(is_deleted IN ('Y', 'N'))`
-
-<a id="experienced_applicant_motivation"></a>
-
-#### `experienced_applicant_motivation`
-
-경력 지원동기
+**경력 불러오기 기록** · 채용 시스템 뷰에서 불러오기를 한 번 한 것이 한 줄(버튼 또는 매일 작업). 받은 수와 성공 · 실패
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 2 | `sequence_number` | 순번 | NUMBER(10,0) | N | PK | 원본에 없어 받은 순서대로 1부터 우리가 붙인다. 이 표를 가리키는 표가 없어 불러올 때마다 바뀌어도 된다 |
-| 3 | `item_name` | 항목(문항 제목. 예 지원 동기) | VARCHAR2(200 CHAR) | Y |  |  |
-| 4 | `content` | 내용(지원자가 쓴 글) | CLOB | Y |  | 블라인드 정보가 섞여 있어도 받은 그대로 둔다(거르는 것은 질문을 만들 때 AI 쪽) |
-| 5 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 6 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 7 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 8 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 9 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `IMP_ID` | 불러오기 기록 ID | VARCHAR2(20 CHAR) | N | PK | EXI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EXI2026120500000001. 시퀀스 ITV_EXP_SEQ |
+| 2 | `IMP_STAT` | 불러오기 상태 | VARCHAR2(20 CHAR) | N |  | 결과 RUNNING(불러오는 중) · SUCCEEDED(성공) · FAILED(실패) |
+| 3 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 뷰에 연결하지 못함 등 |
+| 4 | `RCV_APLCNT_CNT` | 받은 지원자 수 | NUMBER(10,0) | Y |  |  |
+| 5 | `NEW_APLCNT_CNT` | 새로 받은 지원자 수 | NUMBER(10,0) | Y |  |  |
+| 6 | `EXIST_APLCNT_CNT` | 건너뛴 지원자 수 | NUMBER(10,0) | Y |  | 우리 쪽에 이미 있어 건너뛴 지원자 수 |
+| 7 | `NOTYPE_APLCNT_CNT` | 유형 없는 지원자 수 | NUMBER(10,0) | Y |  | 유형을 정할 수 없는 지원자 수(화면 알림 "유형을 정할 수 없는 지원자 N명") |
+| 8 | `NEW_ATCH_CNT` | 새 첨부파일 수 | NUMBER(10,0) | Y |  | 새로 받은 지원자의 첨부파일 목록 수(원본은 트랜잭션 뒤에 받는다) |
+| 9 | `RCV_SCHD_CNT` | 받은 면접 일정 수 | NUMBER(10,0) | Y |  |  |
+| 10 | `SCHD_ALERT_CNT` | 일정 알림 수 | NUMBER(10,0) | Y |  | 그때 지우지 않은 면접 일정 가운데 맞춘 결과가 MATCHED 가 아닌 수 |
+| 11 | `FIN_DT` | 완료 일시 | TIMESTAMP | Y |  | 끝난 때. 불러오는 중이면 NULL |
+| 12 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 13 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 14 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 15 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 16 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`applicant_number`, `sequence_number`)
-- CHECK `exp_applicant_motivation_check_1`: `(is_deleted IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_EXP_APLCNT_IMP`: (`IMP_ID`)
+- 인덱스 `IX_ITV_EXP_APLCNT_IMP_01`: (REG_DT)
+- CHECK `CK_ITV_EXP_APLCNT_IMP_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_APLCNT_IMP_02`: `(REGEXP_LIKE(IMP_ID, '^EXI[0-9]{16}$'))`
+- CHECK `CK_ITV_EXP_APLCNT_IMP_03`: `(IMP_STAT IN ('RUNNING', 'SUCCEEDED', 'FAILED'))`
+- CHECK `CK_ITV_EXP_APLCNT_IMP_04`: `((IMP_STAT = 'RUNNING' AND FIN_DT IS NULL) OR (IMP_STAT <> 'RUNNING' AND FIN_DT IS NOT NULL))`
 
-<a id="experienced_applicant_research_career"></a>
+<a id="ITV_EXP_APLCNT_IMP_RSLT"></a>
 
-#### `experienced_applicant_research_career`
+#### `ITV_EXP_APLCNT_IMP_RSLT`
 
-경력 연구경력
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 2 | `sequence_number` | 순번 | NUMBER(10,0) | N | PK | 뷰가 준 값 그대로 |
-| 3 | `research_organization` | 연구기관 | VARCHAR2(100 CHAR) | Y |  |  |
-| 4 | `start_at` | 시작일 | TIMESTAMP | Y |  |  |
-| 5 | `end_at` | 종료일(받은 날 그대로) | TIMESTAMP | Y |  |  |
-| 6 | `research_title` | 연구제목 | VARCHAR2(300 CHAR) | Y |  |  |
-| 7 | `research_detail` | 연구내용 | CLOB | Y |  |  |
-| 8 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 9 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 10 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 11 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 12 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`applicant_number`, `sequence_number`)
-- CHECK `exp_applicant_research_career_check_1`: `(is_deleted IN ('Y', 'N'))`
-
-<a id="experienced_applicant_work_career"></a>
-
-#### `experienced_applicant_work_career`
-
-경력 근무경력
+**경력 불러오기 결과** · 불러오기 한 번 × 그때 뷰에 있던 지원자 한 명이 한 줄(새로 받음 · 이미 있음)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 2 | `sequence_number` | 순번 | NUMBER(10,0) | N | PK | 뷰가 준 값 그대로 |
-| 3 | `company_name` | 기업명 | VARCHAR2(100 CHAR) | Y |  |  |
-| 4 | `is_employed` | 재직여부 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
-| 5 | `join_at` | 입사일 | TIMESTAMP | Y |  |  |
-| 6 | `leave_at` | 퇴사일 | TIMESTAMP | Y |  | 재직 중이면 NULL |
-| 7 | `is_main_career` | 대표경력 Y · N | VARCHAR2(1 CHAR) | Y |  |  |
-| 8 | `job_title` | 직책 | VARCHAR2(50 CHAR) | Y |  |  |
-| 9 | `job_duty` | 직무 | VARCHAR2(100 CHAR) | Y |  |  |
-| 10 | `work_country` | 근무국가 | VARCHAR2(50 CHAR) | Y |  |  |
-| 11 | `responsibilities` | 담당업무 | CLOB | Y |  |  |
-| 12 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 13 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 14 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 15 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 16 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `IMP_ID` | 불러오기 기록 ID | VARCHAR2(20 CHAR) | N | PK, FK | 어느 불러오기인가 → ITV_EXP_APLCNT_IMP.IMP_ID |
+| 2 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
+| 3 | `RSLT_CD` | 결과 코드 | VARCHAR2(20 CHAR) | N |  | NEW(새로 받음) · EXISTS(우리 쪽에 이미 있어 건너뜀) |
+| 4 | `APLCNT_TYPE` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | NEW 이면 그때 정한 유형(없으면 NULL). EXISTS 이면 NULL |
+| 5 | `APLCNT_NM` | 지원자 이름 | VARCHAR2(50 CHAR) | Y |  | 그때 뷰의 이름(50자까지). 화면의 불러오기 결과에는 NEW 줄만 보인다(2026-12-07) |
+| 6 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 8 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 9 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 10 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`applicant_number`, `sequence_number`)
-- CHECK `exp_applicant_work_career_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_applicant_work_career_check_2`: `(is_employed IS NULL OR is_employed IN ('Y', 'N'))`
-- CHECK `exp_applicant_work_career_check_3`: `(is_main_career IS NULL OR is_main_career IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_EXP_APLCNT_IMP_RSLT`: (`IMP_ID`, `APLCNT_NO`)
+- FK `FK_ITV_EXP_APLCNT_IMP_RSLT_01`: (IMP_ID) → `ITV_EXP_APLCNT_IMP`(IMP_ID)
+- 인덱스 `IX_ITV_EXP_APLCNT_IMP_RSLT_01`: (APLCNT_NO)
+- CHECK `CK_ITV_EXP_APLCNT_IMP_RSLT_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_APLCNT_IMP_RSLT_02`: `(RSLT_CD IN ('NEW', 'EXISTS'))`
+- CHECK `CK_ITV_EXP_APLCNT_IMP_RSLT_03`: `(RSLT_CD = 'NEW' OR APLCNT_TYPE IS NULL)`
+
+<a id="ITV_EXP_APLCNT_LANG_CERT"></a>
+
+#### `ITV_EXP_APLCNT_LANG_CERT`
+
+**경력 어학자격** · 지원자당 여러 줄
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
+| 2 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 뷰가 준 값. 없거나 그 지원자 안에서 겹치면 서버가 이어서 매긴다 |
+| 3 | `CTGR` | 구분 | VARCHAR2(20 CHAR) | Y |  | 어학 · 자격증 |
+| 4 | `CERT_NM` | 종류 | VARCHAR2(100 CHAR) | Y |  | TOEIC, OPIc 등 |
+| 5 | `LANG` | 언어 | VARCHAR2(30 CHAR) | Y |  |  |
+| 6 | `GRD_SCORE` | 등급점수 | VARCHAR2(30 CHAR) | Y |  | 등급 · 점수 섞임. 예 900 / IH |
+| 7 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 8 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 9 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 10 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 11 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_EXP_APLCNT_LANG_CERT`: (`APLCNT_NO`, `SEQ`)
+- CHECK `CK_ITV_EXP_APLCNT_LANG_CERT_01`: `(DEL_YN IN ('Y', 'N'))`
+
+<a id="ITV_EXP_APLCNT_MOTV"></a>
+
+#### `ITV_EXP_APLCNT_MOTV`
+
+**경력 지원동기** · 지원자당 여러 줄(문항 하나가 한 줄). 지금은 저장하고 건수만 센다(나중에 질문을 만들 때 쓸 예정)
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
+| 2 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 원본에 없어 받은 순서대로 1부터 우리가 붙인다. 이 표를 가리키는 표가 없어 불러올 때마다 바뀌어도 된다 |
+| 3 | `ITM_NM` | 항목 | VARCHAR2(200 CHAR) | Y |  | 문항 제목(예 지원 동기) |
+| 4 | `CONT` | 내용 | CLOB | Y |  | 지원자가 쓴 글. 받은 그대로 둔다. 지금은 저장하고 건수만 센다. 나중에 질문을 만들 때 쓸 예정이다(지금은 화면 · AI 로 가지 않는다) |
+| 5 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 6 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 7 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 8 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 9 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_EXP_APLCNT_MOTV`: (`APLCNT_NO`, `SEQ`)
+- CHECK `CK_ITV_EXP_APLCNT_MOTV_01`: `(DEL_YN IN ('Y', 'N'))`
+
+<a id="ITV_EXP_APLCNT_MST"></a>
+
+#### `ITV_EXP_APLCNT_MST`
+
+**경력 지원자** · 지원자 한 명(지원 한 건)이 한 줄. 처음 불러올 때 생기고 그 뒤에는 고치지 않는다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 기본 키. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID라 다른 지원자로 본다. 2026-12-05 사용자) |
+| 2 | `APLCNT_TYPE` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 처음 받을 때 서버가 학력 · 근무경력으로 한 번 정한다. 어느 유형에도 맞지 않으면 NULL |
+| 3 | `NM` | 이름 | VARCHAR2(50 CHAR) | N |  |  |
+| 4 | `SRCNG_CHNL` | 발굴경로 | VARCHAR2(50 CHAR) | Y |  | 헤드헌터 · 추천 · 직접지원 등 |
+| 5 | `APLY_DEPT_CD` | 지원부서코드 | VARCHAR2(30 CHAR) | Y |  | DB 뷰라 코드도 받는다(2026-12-05 사용자) |
+| 6 | `APLY_DEPT_NM` | 지원부서명 | VARCHAR2(100 CHAR) | Y |  | 화면에 보이는 값 |
+| 7 | `RECRTR_EMP_NO` | 채용담당자 사번 | VARCHAR2(30 CHAR) | Y |  | 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 8 | `DATA_BASE_DT` | 데이터기준일 | TIMESTAMP | Y |  | 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 9 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
+| 10 | `MIL_PERIOD` | 병역기간 | VARCHAR2(50 CHAR) | Y |  | 채용 시스템 뷰의 military_period(글자 그대로. 50자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
+| 11 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 12 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 13 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 14 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 15 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_EXP_APLCNT_MST`: (`APLCNT_NO`)
+- CHECK `CK_ITV_EXP_APLCNT_MST_01`: `(DEL_YN IN ('Y', 'N'))`
+
+<a id="ITV_EXP_APLCNT_RSCH_CARR"></a>
+
+#### `ITV_EXP_APLCNT_RSCH_CARR`
+
+**경력 연구경력** · 지원자당 여러 줄. 연구 과제 이력
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
+| 2 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 뷰가 준 값. 없거나 그 지원자 안에서 겹치면 서버가 이어서 매긴다 |
+| 3 | `RSCH_ORG` | 연구기관 | VARCHAR2(100 CHAR) | Y |  |  |
+| 4 | `STRT_DT` | 시작일 | TIMESTAMP | Y |  |  |
+| 5 | `END_DT` | 종료일 | TIMESTAMP | Y |  | 받은 날 그대로 |
+| 6 | `RSCH_TITLE` | 연구제목 | VARCHAR2(300 CHAR) | Y |  |  |
+| 7 | `RSCH_DTL` | 연구내용 | CLOB | Y |  |  |
+| 8 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 9 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 10 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 11 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 12 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_EXP_APLCNT_RSCH_CARR`: (`APLCNT_NO`, `SEQ`)
+- CHECK `CK_ITV_EXP_APLCNT_RSCH_CARR_01`: `(DEL_YN IN ('Y', 'N'))`
+
+<a id="ITV_EXP_APLCNT_WORK_CARR"></a>
+
+#### `ITV_EXP_APLCNT_WORK_CARR`
+
+**경력 근무경력** · 지원자당 여러 줄. 회사 근무 이력
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
+| 2 | `SEQ` | 순번 | NUMBER(10,0) | N | PK | 뷰가 준 값. 없거나 그 지원자 안에서 겹치면 서버가 이어서 매긴다 |
+| 3 | `CMPNY_NM` | 기업명 | VARCHAR2(100 CHAR) | Y |  |  |
+| 4 | `EMPL_YN` | 재직여부 | VARCHAR2(1 CHAR) | Y |  | Y · N |
+| 5 | `ENTR_DT` | 입사일 | TIMESTAMP | Y |  |  |
+| 6 | `RETR_DT` | 퇴사일 | TIMESTAMP | Y |  | 재직 중이면 NULL |
+| 7 | `MAIN_CARR_YN` | 대표경력 | VARCHAR2(1 CHAR) | Y |  | Y · N |
+| 8 | `JOB_TITLE` | 직책 | VARCHAR2(50 CHAR) | Y |  |  |
+| 9 | `JOB_DUTY` | 직무 | VARCHAR2(100 CHAR) | Y |  |  |
+| 10 | `WORK_CNTRY` | 근무국가 | VARCHAR2(50 CHAR) | Y |  |  |
+| 11 | `RESP` | 담당업무 | CLOB | Y |  |  |
+| 12 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 13 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 14 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 15 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 16 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_EXP_APLCNT_WORK_CARR`: (`APLCNT_NO`, `SEQ`)
+- CHECK `CK_ITV_EXP_APLCNT_WORK_CARR_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_APLCNT_WORK_CARR_02`: `(EMPL_YN IS NULL OR EMPL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_APLCNT_WORK_CARR_03`: `(MAIN_CARR_YN IS NULL OR MAIN_CARR_YN IN ('Y', 'N'))`
 
 ### 5.6 경력 리포트 · 질문
 
-<a id="experienced_interview_kind_report"></a>
+<a id="ITV_EXP_PRE_RPT"></a>
 
-#### `experienced_interview_kind_report`
+#### `ITV_EXP_PRE_RPT`
 
-경력 면접 종류별 리포트(지원자 × 면접 종류마다 요약 + 확인할 점을 한 번 만든 것)
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `kind_report_id` | 면접 종류별 리포트 ID | VARCHAR2(20 CHAR) | N | PK | EKR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 EKR2026121500000001. 시퀀스 experienced_sequence |
-| 2 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 경력 지원자 표와 글자로 잇는다(외래 키 없음) |
-| 3 | `agent_id` | 면접 종류 | VARCHAR2(20 CHAR) | N | FK | → agent.agent_id. 지원자 × 면접 종류마다 따로 만든다 |
-| 4 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트(공통 부분) | VARCHAR2(20 CHAR) | Y | FK | → experienced_pre_interview_report.pre_interview_report_id. 없었거나 실패했으면 NULL |
-| 5 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y 가 될 수 있다. (지원자ID, 에이전트)마다 하나 |
-| 6 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
-| 7 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
-| 8 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
-| 9 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
-| 10 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | 다시 시도 기다림(RETRY)일 때만 채운다 |
-| 11 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
-| 12 | `summary_items` | 요약(화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약) | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15. 그전에는 표 experienced_check_point) |
-| 13 | `check_points` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
-| 14 | `career_summary` | 그 면접 종류에서 볼 학력 · 경력 요약 | CLOB | Y |  | JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15) |
-| 15 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 시작하기 전에 실패했으면 NULL |
-| 16 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v2). 시작하기 전에 실패했으면 NULL |
-| 17 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  | 결과가 나오면 채운다 |
-| 18 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 작업이 만들었으면 SYSTEM |
-| 19 | `created_at` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
-| 20 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
-| 21 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 22 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
-
-- 기본 키: (`kind_report_id`)
-- FK `exp_interview_kind_report_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
-- FK `exp_interview_kind_report_pre_interview_report_id_foreign_key`: (pre_interview_report_id) → `experienced_pre_interview_report`(pre_interview_report_id)
-- 인덱스 `exp_interview_kind_report_applicant_number_index`: (applicant_number)
-- 인덱스 `exp_interview_kind_report_agent_id_index`: (agent_id)
-- 인덱스 `exp_interview_kind_report_pre_interview_report_id_index`: (pre_interview_report_id)
-- 인덱스 `exp_interview_kind_report_generation_status_next_attempt_at_index`: (generation_status, next_attempt_at)
-- 유니크 인덱스 `exp_interview_kind_report_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END)
-- CHECK `exp_interview_kind_report_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_interview_kind_report_check_2`: `(REGEXP_LIKE(kind_report_id, '^EKR[0-9]{16}$'))`
-- CHECK `exp_interview_kind_report_check_3`: `(generation_status IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
-- CHECK `exp_interview_kind_report_check_4`: `((generation_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (generation_status <> 'RETRY' AND next_attempt_at IS NULL))`
-- CHECK `exp_interview_kind_report_check_5`: `(is_current = 'N' OR generation_status = 'SUCCEEDED')`
-- CHECK `exp_interview_kind_report_check_6`: `(attempt_count >= 1)`
-- CHECK `exp_interview_kind_report_check_7`: `(creation_cause IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
-- CHECK `exp_interview_kind_report_check_8`: `(is_current IN ('Y', 'N'))`
-
-<a id="experienced_pre_interview_report"></a>
-
-#### `experienced_pre_interview_report`
-
-경력 사전 리포트
+**경력 사전 리포트** · 지원자의 사전 리포트를 한 번 만든 것이 한 줄(공통 부분). 다시 만들면 줄이 늘고 지금 쓰는 줄은 현재 여부 Y
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `pre_interview_report_id` | 사전 리포트 ID | VARCHAR2(20 CHAR) | N | PK | EPR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EPR2026120500000001. 시퀀스 experienced_sequence |
-| 2 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 3 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y |
-| 4 | `generation_status` | 상태 | VARCHAR2(20 CHAR) | N |  | 상태 RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패) |
-| 5 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | 만든 까닭 FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
-| 6 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
-| 7 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
-| 8 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
-| 9 | `content` | 사전 리포트 전체(JSON 하나. 모양은 신입과 같다) | CLOB | Y |  | 다 만들기 전 · 실패는 NULL |
-| 10 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 질문 묶음은 개수 부족의 까닭도 적는다 |
-| 11 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  |  |
-| 12 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, common-report-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL |
-| 13 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  |  |
-| 14 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 15 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 16 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 17 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 18 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `PRE_RPT_ID` | 사전 리포트 ID | VARCHAR2(20 CHAR) | N | PK | EPR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EPR2026120500000001. 시퀀스 ITV_EXP_SEQ |
+| 2 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
+| 3 | `CUR_YN` | 현재 여부 | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 Y |
+| 4 | `GEN_STAT` | 생성 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패) |
+| 5 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
+| 6 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
+| 7 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 |
+| 8 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
+| 9 | `CONT` | 내용 | CLOB | Y |  | 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded. 모양은 신입과 같다). 다 만들기 전 · 실패는 NULL |
+| 10 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류. 다 만들면 NULL |
+| 11 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 12 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자. 지금 common-report-v2). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 13 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때 |
+| 14 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 시작한 사람의 사번(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM |
+| 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 16 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 17 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 18 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`pre_interview_report_id`)
-- 인덱스 `exp_pre_interview_report_applicant_number_index`: (applicant_number)
-- 인덱스 `exp_pre_interview_report_generation_status_next_attempt_at_index`: (generation_status, next_attempt_at)
-- 유니크 인덱스 `exp_pre_interview_report_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END)
-- CHECK `exp_pre_interview_report_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_pre_interview_report_check_2`: `(REGEXP_LIKE(pre_interview_report_id, '^EPR[0-9]{16}$'))`
-- CHECK `exp_pre_interview_report_check_3`: `(generation_status IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
-- CHECK `exp_pre_interview_report_check_4`: `((generation_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (generation_status <> 'RETRY' AND next_attempt_at IS NULL))`
-- CHECK `exp_pre_interview_report_check_5`: `(is_current = 'N' OR generation_status = 'SUCCEEDED')`
-- CHECK `exp_pre_interview_report_check_6`: `(attempt_count >= 1)`
-- CHECK `exp_pre_interview_report_check_7`: `(creation_cause IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
-- CHECK `exp_pre_interview_report_check_8`: `(is_current IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_EXP_PRE_RPT`: (`PRE_RPT_ID`)
+- 인덱스 `IX_ITV_EXP_PRE_RPT_01`: (APLCNT_NO)
+- 인덱스 `IX_ITV_EXP_PRE_RPT_02`: (GEN_STAT, NEXT_ATMPT_DT)
+- CHECK `CK_ITV_EXP_PRE_RPT_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_PRE_RPT_02`: `(REGEXP_LIKE(PRE_RPT_ID, '^EPR[0-9]{16}$'))`
+- CHECK `CK_ITV_EXP_PRE_RPT_03`: `(GEN_STAT IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
+- CHECK `CK_ITV_EXP_PRE_RPT_04`: `((GEN_STAT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_STAT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
+- CHECK `CK_ITV_EXP_PRE_RPT_05`: `(CUR_YN = 'N' OR GEN_STAT = 'SUCCEEDED')`
+- CHECK `CK_ITV_EXP_PRE_RPT_06`: `(ATMPT_CNT >= 1)`
+- CHECK `CK_ITV_EXP_PRE_RPT_07`: `(CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
+- CHECK `CK_ITV_EXP_PRE_RPT_08`: `(CUR_YN IN ('Y', 'N'))`
 
-<a id="experienced_pre_interview_report_attachment"></a>
+<a id="ITV_EXP_PRE_RPT_ATCH"></a>
 
-#### `experienced_pre_interview_report_attachment`
+#### `ITV_EXP_PRE_RPT_ATCH`
 
-경력 사전 리포트 × 첨부파일
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `pre_interview_report_id` | 어느 사전 리포트인가 | VARCHAR2(20 CHAR) | N | PK, FK | → experienced_pre_interview_report.pre_interview_report_id |
-| 2 | `attachment_id` | 어느 첨부파일인가 | VARCHAR2(20 CHAR) | N | PK, FK | → experienced_applicant_attachment.attachment_id. 첨부파일은 지움 표시만 하므로 비지 않는다 |
-| 3 | `usage_status` | 쓴 결과 | VARCHAR2(20 CHAR) | N |  | 어떻게 썼나 USED(썼다) · FAILED(추출 실패라 뺌) · LOW(글자 적음이라 뺌) · DOWNLOAD_FAILED(받지 못해 뺌) |
-| 4 | `file_name` | 그때의 파일명 | VARCHAR2(255 CHAR) | N |  |  |
-| 5 | `used_extraction_round` | 쓴 추출 회차 | NUMBER(5) | Y |  | 쓰지 못했으면 NULL |
-| 6 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 7 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 9 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 10 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`pre_interview_report_id`, `attachment_id`)
-- FK `exp_pre_interview_report_attachment_pre_interview_report_id_foreign_key`: (pre_interview_report_id) → `experienced_pre_interview_report`(pre_interview_report_id)
-- FK `exp_pre_interview_report_attachment_attachment_id_foreign_key`: (attachment_id) → `experienced_applicant_attachment`(attachment_id)
-- 인덱스 `exp_pre_interview_report_attachment_attachment_id_index`: (attachment_id)
-- CHECK `exp_pre_interview_report_attachment_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_pre_interview_report_attachment_check_2`: `(usage_status IN ('USED', 'FAILED', 'LOW', 'DOWNLOAD_FAILED'))`
-- CHECK `exp_pre_interview_report_attachment_check_3`: `((usage_status = 'USED' AND used_extraction_round IS NOT NULL) OR (usage_status <> 'USED' AND used_extraction_round IS NULL))`
-
-<a id="experienced_question"></a>
-
-#### `experienced_question`
-
-경력 면접 질문
+**경력 사전 리포트 첨부파일** · 사전 리포트 한 번 × 그때 쓴 첨부파일 하나가 한 줄. 첨부가 달라졌는지 비교하는 데 쓴다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `question_id` | 질문 ID | VARCHAR2(20 CHAR) | N | PK | EQI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQI2026120500000001. 시퀀스 question_sequence |
-| 2 | `question_set_id` | 어느 묶음의 질문인가 | VARCHAR2(20 CHAR) | N | FK | → experienced_question_set.question_set_id |
-| 3 | `parent_question_id` | 예상 꼬리 질문이면 위 질문 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 비어 있다(check_10. 2026-12-15) |
-| 4 | `question_type_id` | 어느 질문 유형으로 만들었나 | VARCHAR2(20 CHAR) | Y | FK | → question_type.question_type_id. 예상 꼬리 질문 · 질문 유형 없이 만든 질문은 NULL |
-| 5 | `default_question_id` | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
-| 6 | `copied_from_question_id` | 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id |
-| 7 | `is_fallback` | 대체 질문인가 | VARCHAR2(1 CHAR) | N |  |  |
-| 8 | `sequence_number` | 순서 | NUMBER(3) | N |  | 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 |
-| 9 | `question_type_name` | 만든 때의 질문 유형 이름 | VARCHAR2(100 CHAR) | Y |  |  |
-| 10 | `question_type_priority` | 만든 때의 질문 유형 우선순위 | NUMBER(10,0) | Y |  |  |
-| 11 | `question_text` | 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
-| 12 | `first_question_score` | 첫 질문 지수 0 ~ 100 | NUMBER(3) | Y |  | 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다) |
-| 13 | `expected_answer_types` | 예상 답변 유형 | VARCHAR2(400 CHAR) | Y |  | AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
-| 14 | `evaluation_guide` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
-| 15 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 16 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 17 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 18 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 19 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `PRE_RPT_ID` | 사전 리포트 ID | VARCHAR2(20 CHAR) | N | PK, FK | 어느 사전 리포트인가 → ITV_EXP_PRE_RPT.PRE_RPT_ID |
+| 2 | `ATCH_ID` | 첨부파일 ID | VARCHAR2(20 CHAR) | N | PK, FK | 어느 첨부파일인가 → ITV_EXP_APLCNT_ATCH.ATCH_ID. 첨부파일은 지움 표시만 하므로 비지 않는다 |
+| 3 | `USE_STAT` | 쓴 결과 | VARCHAR2(20 CHAR) | N |  | 어떻게 썼나 USED(썼다) · FAILED(추출 실패라 뺌) · LOW(글자 적음이라 뺌) · DOWNLOAD_FAILED(받지 못해 뺌) |
+| 4 | `FILE_NM` | 그때의 파일명 | VARCHAR2(255 CHAR) | N |  |  |
+| 5 | `USED_EXTR_RND` | 쓴 추출 회차 | NUMBER(5) | Y |  | 쓰지 못했으면 NULL |
+| 6 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 그 사전 리포트의 등록아이디와 같다 |
+| 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 8 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 9 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 10 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(지울 때는 줄을 실제로 지운다) |
 
-- 기본 키: (`question_id`)
-- FK `exp_question_question_set_id_foreign_key`: (question_set_id) → `experienced_question_set`(question_set_id)
-- FK `exp_question_parent_question_id_foreign_key`: (parent_question_id) → `experienced_question`(question_id)
-- FK `exp_question_copied_from_question_id_foreign_key`: (copied_from_question_id) → `experienced_question`(question_id)
-- FK `exp_question_question_type_id_foreign_key`: (question_type_id) → `question_type`(question_type_id)
-- FK `exp_question_default_question_id_foreign_key`: (default_question_id) → `experienced_question`(question_id)
-- 인덱스 `exp_question_set_index`: (question_set_id, parent_question_id, sequence_number)
-- 인덱스 `exp_question_parent_question_id_index`: (parent_question_id)
-- 인덱스 `exp_question_copied_from_question_id_index`: (copied_from_question_id)
-- 인덱스 `exp_question_default_question_id_index`: (default_question_id)
-- 인덱스 `exp_question_question_type_id_index`: (question_type_id)
-- 유니크 인덱스 `exp_question_order_unique`: (question_set_id, NVL(parent_question_id, '-'), sequence_number)
-- CHECK `exp_question_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_question_check_2`: `(REGEXP_LIKE(question_id, '^EQI[0-9]{16}$'))`
-- CHECK `exp_question_check_3`: `(is_fallback IN ('Y', 'N'))`
-- CHECK `exp_question_check_4`: `(sequence_number >= 1)`
-- CHECK `exp_question_check_5`: `(parent_question_id IS NULL OR parent_question_id <> question_id)`
-- CHECK `exp_question_check_7`: `(first_question_score IS NULL OR (first_question_score BETWEEN 0 AND 100))`
-- CHECK `exp_question_check_8`: `(default_question_id IS NULL OR default_question_id <> question_id)`
-- CHECK `exp_question_check_10`: `(parent_question_id IS NULL OR (question_type_id IS NULL AND question_type_name IS NULL AND question_type_priority IS NULL AND is_fallback = 'N' AND first_question_score IS NULL AND expected_answer_types IS NULL AND evaluation_guide IS NULL))`
+- 기본 키 `PK_ITV_EXP_PRE_RPT_ATCH`: (`PRE_RPT_ID`, `ATCH_ID`)
+- FK `FK_ITV_EXP_PRE_RPT_ATCH_01`: (PRE_RPT_ID) → `ITV_EXP_PRE_RPT`(PRE_RPT_ID)
+- FK `FK_ITV_EXP_PRE_RPT_ATCH_02`: (ATCH_ID) → `ITV_EXP_APLCNT_ATCH`(ATCH_ID)
+- 인덱스 `IX_ITV_EXP_PRE_RPT_ATCH_01`: (ATCH_ID)
+- CHECK `CK_ITV_EXP_PRE_RPT_ATCH_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_PRE_RPT_ATCH_02`: `(USE_STAT IN ('USED', 'FAILED', 'LOW', 'DOWNLOAD_FAILED'))`
+- CHECK `CK_ITV_EXP_PRE_RPT_ATCH_03`: `((USE_STAT = 'USED' AND USED_EXTR_RND IS NOT NULL) OR (USE_STAT <> 'USED' AND USED_EXTR_RND IS NULL))`
 
-<a id="experienced_question_set"></a>
+<a id="ITV_EXP_QST_DTL"></a>
 
-#### `experienced_question_set`
+#### `ITV_EXP_QST_DTL`
 
-경력 질문 묶음
+**경력 면접 질문** · 묶음 안의 질문 하나 또는 예상 꼬리 질문 하나가 한 줄. 면접 전에 만든 것이다(면접 중 추천은 꼬리 질문 추천 표)
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `question_set_id` | 질문 묶음 ID | VARCHAR2(20 CHAR) | N | PK | EQS + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQS2026120500000001. 시퀀스 question_sequence |
-| 2 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 3 | `agent_id` | 어느 에이전트(유형 × 면접 종류)의 질문인가 | VARCHAR2(20 CHAR) | N | FK | → agent.agent_id. 면접은 (지원자ID, 에이전트)로 맞춘 일정에서 찾는다 |
-| 4 | `persona_id` | 만들 때 쓴 페르소나 | VARCHAR2(20 CHAR) | Y | FK | → persona.persona_id. NULL = 페르소나 없이(2026-12-15 부터 기본 묶음은 늘 NULL). 페르소나 묶음은 반드시 |
-| 5 | `default_question_set_id` | 페르소나 묶음이 말투를 바꾼 기본 묶음 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question_set.question_set_id(2026-12-15). 페르소나 묶음만 채운다. NULL = 기본 묶음, 값이 있으면 페르소나 묶음(만든 쪽 칸 creator_kind 는 2026-12-15 에 없앴다) |
-| 6 | `base_question_set_id` | 고른 질문만 다시 만들 때 바탕 묶음 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question_set.question_set_id. ALL 이면 NULL |
-| 7 | `pre_interview_report_id` | 만들 때 쓴 사전 리포트 | VARCHAR2(20 CHAR) | Y | FK | → experienced_pre_interview_report.pre_interview_report_id. 리포트가 실패했으면 NULL |
-| 8 | `kind_report_id` | 만들 때 쓴 면접 종류별 리포트 | VARCHAR2(20 CHAR) | Y | FK | → experienced_interview_kind_report.kind_report_id. 없었거나 실패했으면 NULL(확인할 점 없이 만든 질문. 2026-12-15) |
-| 9 | `is_current` | 지금 쓰는 줄인가 | VARCHAR2(1 CHAR) | N |  | 다 만든 줄만 Y |
-| 10 | `generation_result` | 상태 · 결과 | VARCHAR2(20 CHAR) | N |  | 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED |
-| 11 | `creation_cause` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | 만든 까닭 FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
-| 12 | `regeneration_scope` | 만든 범위 ALL(전체) · SELECTED(고른 질문만) | VARCHAR2(20 CHAR) | N |  |  |
-| 13 | `target_question_count` | 목표 질문 수(1~10) | NUMBER(2) | N |  | 질문 준비의 최대 질문 수를 옮겨 적는다 |
-| 14 | `attempt_count` | 이 한 번 만들기에 시도한 횟수 | NUMBER(2) | N |  | 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
-| 15 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | N |  |  |
-| 16 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
-| 17 | `failure_reason` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 질문 묶음은 개수 부족의 까닭도 적는다 |
-| 18 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  |  |
-| 19 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자. 기본 묶음 questions-v1, 페르소나 묶음 restyle-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. 그 전에 만든 줄은 NULL |
-| 20 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  |  |
-| 21 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 22 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 23 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 24 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 25 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | N | PK | EQI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQI2026120500000001. 시퀀스 ITV_QST_SEQ |
+| 2 | `QST_SET_ID` | 질문 묶음 ID | VARCHAR2(20 CHAR) | N | FK | 어느 묶음의 질문인가 → ITV_EXP_QST_MST.QST_SET_ID |
+| 3 | `PRNT_QST_ID` | 위 질문 ID | VARCHAR2(20 CHAR) | Y | FK | 예상 꼬리 질문이면 위 질문 → ITV_EXP_QST_DTL.QST_ID. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 비어 있다(CK_ITV_EXP_QST_DTL_08. 2026-12-15) |
+| 4 | `QST_TYPE_ID` | 질문 유형 ID | VARCHAR2(20 CHAR) | Y | FK | 어느 질문 유형으로 만들었나 → ITV_QST_TYPE.QST_TYPE_ID. 예상 꼬리 질문 · 질문 유형 없이 만든 질문은 NULL |
+| 5 | `DFLT_QST_ID` | 기본 질문 ID | VARCHAR2(20 CHAR) | Y | FK | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → ITV_EXP_QST_DTL.QST_ID(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
+| 6 | `COPY_FROM_QST_ID` | 옮겨 적은 원래 질문 ID | VARCHAR2(20 CHAR) | Y | FK | 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 → ITV_EXP_QST_DTL.QST_ID |
+| 7 | `FLBK_YN` | 대체 질문 여부 | VARCHAR2(1 CHAR) | N |  | 대체 질문인가 |
+| 8 | `SEQ` | 순번 | NUMBER(3) | N |  | 준비된 질문은 묶음 안, 예상 꼬리 질문은 위 질문 안에서 1부터 |
+| 9 | `QST_TYPE_NM` | 질문 유형 이름 | VARCHAR2(100 CHAR) | Y |  | 만든 때의 질문 유형 이름 |
+| 10 | `QST_TYPE_PRIO` | 질문 유형 우선순위 | NUMBER(10,0) | Y |  | 만든 때의 질문 유형 우선순위 |
+| 11 | `QST_TXT` | 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
+| 12 | `FIRST_QST_SCORE` | 첫 질문 지수 | NUMBER(3) | Y |  | 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다) |
+| 13 | `EXPT_ANS_TYPE` | 예상 답변 유형 | VARCHAR2(400 CHAR) | Y |  | AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
+| 14 | `EVAL_GUIDE` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
+| 15 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 그 묶음의 등록아이디와 같다(페르소나 묶음의 줄은 SYSTEM) |
+| 16 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 17 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 18 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 19 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`question_set_id`)
-- FK `exp_question_set_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
-- FK `exp_question_set_persona_id_foreign_key`: (persona_id) → `persona`(persona_id)
-- FK `exp_question_set_pre_interview_report_id_foreign_key`: (pre_interview_report_id) → `experienced_pre_interview_report`(pre_interview_report_id)
-- FK `exp_question_set_kind_report_id_foreign_key`: (kind_report_id) → `experienced_interview_kind_report`(kind_report_id)
-- FK `exp_question_set_base_question_set_id_foreign_key`: (base_question_set_id) → `experienced_question_set`(question_set_id)
-- FK `exp_question_set_default_question_set_id_foreign_key`: (default_question_set_id) → `experienced_question_set`(question_set_id)
-- 인덱스 `exp_question_set_applicant_number_agent_id_index`: (applicant_number, agent_id)
-- 인덱스 `exp_question_set_agent_id_index`: (agent_id)
-- 인덱스 `exp_question_set_generation_result_next_attempt_at_index`: (generation_result, next_attempt_at)
-- 인덱스 `exp_question_set_pre_interview_report_id_index`: (pre_interview_report_id)
-- 인덱스 `exp_question_set_kind_report_id_index`: (kind_report_id)
-- 인덱스 `exp_question_set_base_question_set_id_index`: (base_question_set_id)
-- 인덱스 `exp_question_set_persona_id_index`: (persona_id)
-- 인덱스 `exp_question_set_default_question_set_id_index`: (default_question_set_id)
-- 유니크 인덱스 `exp_question_set_current_unique`: (CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN agent_id END, CASE WHEN is_current = 'Y' AND is_deleted = 'N' THEN CASE WHEN default_question_set_id IS NOT NULL THEN persona_id ELSE '-' END END)
-- CHECK `exp_question_set_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_question_set_check_2`: `(REGEXP_LIKE(question_set_id, '^EQS[0-9]{16}$'))`
-- CHECK `exp_question_set_check_5`: `(regeneration_scope IN ('ALL', 'SELECTED'))`
-- CHECK `exp_question_set_check_6`: `((regeneration_scope = 'ALL' AND base_question_set_id IS NULL) OR (regeneration_scope = 'SELECTED' AND base_question_set_id IS NOT NULL))`
-- CHECK `exp_question_set_check_7`: `(target_question_count BETWEEN 1 AND 10)`
-- CHECK `exp_question_set_check_8`: `(generation_result IN ('RUNNING', 'RETRY', 'OK', 'SHORT', 'FALLBACK', 'FAILED'))`
-- CHECK `exp_question_set_check_9`: `((generation_result = 'RETRY' AND next_attempt_at IS NOT NULL) OR (generation_result <> 'RETRY' AND next_attempt_at IS NULL))`
-- CHECK `exp_question_set_check_10`: `(is_current = 'N' OR generation_result IN ('OK', 'SHORT', 'FALLBACK'))`
-- CHECK `exp_question_set_check_11`: `(attempt_count >= 1)`
-- CHECK `exp_question_set_check_12`: `(creation_cause IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
-- CHECK `exp_question_set_check_13`: `(is_current IN ('Y', 'N'))`
-- CHECK `exp_question_set_check_14`: `(default_question_set_id IS NULL OR persona_id IS NOT NULL)`
+- 기본 키 `PK_ITV_EXP_QST_DTL`: (`QST_ID`)
+- FK `FK_ITV_EXP_QST_DTL_01`: (QST_SET_ID) → `ITV_EXP_QST_MST`(QST_SET_ID)
+- FK `FK_ITV_EXP_QST_DTL_02`: (PRNT_QST_ID) → `ITV_EXP_QST_DTL`(QST_ID)
+- FK `FK_ITV_EXP_QST_DTL_03`: (COPY_FROM_QST_ID) → `ITV_EXP_QST_DTL`(QST_ID)
+- FK `FK_ITV_EXP_QST_DTL_04`: (QST_TYPE_ID) → `ITV_QST_TYPE`(QST_TYPE_ID)
+- FK `FK_ITV_EXP_QST_DTL_05`: (DFLT_QST_ID) → `ITV_EXP_QST_DTL`(QST_ID)
+- 인덱스 `IX_ITV_EXP_QST_DTL_01`: (QST_SET_ID, PRNT_QST_ID, SEQ)
+- 인덱스 `IX_ITV_EXP_QST_DTL_02`: (PRNT_QST_ID)
+- 인덱스 `IX_ITV_EXP_QST_DTL_03`: (COPY_FROM_QST_ID)
+- 인덱스 `IX_ITV_EXP_QST_DTL_05`: (DFLT_QST_ID)
+- 인덱스 `IX_ITV_EXP_QST_DTL_04`: (QST_TYPE_ID)
+- CHECK `CK_ITV_EXP_QST_DTL_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_QST_DTL_02`: `(REGEXP_LIKE(QST_ID, '^EQI[0-9]{16}$'))`
+- CHECK `CK_ITV_EXP_QST_DTL_03`: `(FLBK_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_QST_DTL_04`: `(SEQ >= 1)`
+- CHECK `CK_ITV_EXP_QST_DTL_05`: `(PRNT_QST_ID IS NULL OR PRNT_QST_ID <> QST_ID)`
+- CHECK `CK_ITV_EXP_QST_DTL_06`: `(FIRST_QST_SCORE IS NULL OR (FIRST_QST_SCORE BETWEEN 0 AND 100))`
+- CHECK `CK_ITV_EXP_QST_DTL_07`: `(DFLT_QST_ID IS NULL OR DFLT_QST_ID <> QST_ID)`
+- CHECK `CK_ITV_EXP_QST_DTL_08`: `(PRNT_QST_ID IS NULL OR (QST_TYPE_ID IS NULL AND QST_TYPE_NM IS NULL AND QST_TYPE_PRIO IS NULL AND FLBK_YN = 'N' AND FIRST_QST_SCORE IS NULL AND EXPT_ANS_TYPE IS NULL AND EVAL_GUIDE IS NULL))`
+
+<a id="ITV_EXP_QST_MST"></a>
+
+#### `ITV_EXP_QST_MST`
+
+**경력 질문 묶음** · 지원자 × 면접 종류의 질문을 한 번 만든 것이 한 줄(기본 묶음 또는 페르소나 묶음). 질문 글은 질문 표에 있다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `QST_SET_ID` | 질문 묶음 ID | VARCHAR2(20 CHAR) | N | PK | EQS + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQS2026120500000001. 시퀀스 ITV_QST_SEQ |
+| 2 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
+| 3 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | FK | 어느 에이전트(유형 × 면접 종류)의 질문인가 → ITV_AGENT_MST.AGENT_ID. 면접은 (지원자ID, 에이전트)로 맞춘 일정에서 찾는다 |
+| 4 | `PERSONA_ID` | 페르소나 ID | VARCHAR2(20 CHAR) | Y | FK | 만들 때 쓴 페르소나 → ITV_PERSONA_MST.PERSONA_ID. NULL = 페르소나 없이(2026-12-15 부터 기본 묶음은 늘 NULL). 페르소나 묶음은 반드시 |
+| 5 | `DFLT_QST_SET_ID` | 기본 묶음 ID | VARCHAR2(20 CHAR) | Y | FK | 페르소나 묶음이 말투를 바꾼 기본 묶음 → ITV_EXP_QST_MST.QST_SET_ID(2026-12-15). 페르소나 묶음만 채운다. NULL = 기본 묶음, 값이 있으면 페르소나 묶음 |
+| 6 | `BASE_QST_SET_ID` | 바탕 묶음 ID | VARCHAR2(20 CHAR) | Y | FK | 고른 질문만 다시 만들 때 바탕 묶음 → ITV_EXP_QST_MST.QST_SET_ID. ALL 이면 NULL |
+| 7 | `PRE_RPT_ID` | 사전 리포트 ID | VARCHAR2(20 CHAR) | Y | FK | 만들 때 쓴 사전 리포트 → ITV_EXP_PRE_RPT.PRE_RPT_ID. 리포트가 실패했으면 NULL. 다 만들 때 적는다(만드는 중 · 실패한 묶음은 NULL). 페르소나 묶음은 기본 묶음의 값 |
+| 8 | `TYPE_RPT_ID` | 면접 종류별 리포트 ID | VARCHAR2(20 CHAR) | Y | FK | 만들 때 쓴 면접 종류별 리포트 → ITV_EXP_TYPE_RPT.TYPE_RPT_ID. 없었거나 실패했으면 NULL(확인할 점 없이 만든 질문. 2026-12-15). 다 만들 때 적는다(만드는 중 · 실패한 묶음은 NULL). 페르소나 묶음은 기본 묶음의 값 |
+| 9 | `CUR_YN` | 현재 여부 | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄이면 Y. 다 만든 줄만 Y 가 된다. 페르소나 묶음은 다 만들어도 그사이 기본 묶음이 바뀌었으면 N |
+| 10 | `GEN_RSLT` | 생성 결과 | VARCHAR2(20 CHAR) | N |  | 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED |
+| 11 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
+| 12 | `REGEN_SCOPE` | 만든 범위 | VARCHAR2(20 CHAR) | N |  | ALL(전체) · SELECTED(고른 질문만) |
+| 13 | `TRGT_QST_CNT` | 목표 질문 수 | NUMBER(2) | N |  | 1~10. 질문 준비의 최대 질문 수를 옮겨 적는다 |
+| 14 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
+| 15 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 |
+| 16 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
+| 17 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패는 마지막 오류. 다 만든 줄에도 개수 부족(SHORT) · 대체 질문(FALLBACK)의 까닭, 기본 질문이 그사이 바뀌어 쓰지 않는 페르소나 묶음의 까닭을 적는다. 그 밖에는 NULL |
+| 18 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 19 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 기본 묶음 questions-v2 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 20 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때 |
+| 21 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 시작한 사람의 사번(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM. 페르소나 묶음은 늘 SYSTEM |
+| 22 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 23 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 24 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 25 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_EXP_QST_MST`: (`QST_SET_ID`)
+- FK `FK_ITV_EXP_QST_MST_01`: (AGENT_ID) → `ITV_AGENT_MST`(AGENT_ID)
+- FK `FK_ITV_EXP_QST_MST_02`: (PERSONA_ID) → `ITV_PERSONA_MST`(PERSONA_ID)
+- FK `FK_ITV_EXP_QST_MST_03`: (PRE_RPT_ID) → `ITV_EXP_PRE_RPT`(PRE_RPT_ID)
+- FK `FK_ITV_EXP_QST_MST_04`: (TYPE_RPT_ID) → `ITV_EXP_TYPE_RPT`(TYPE_RPT_ID)
+- FK `FK_ITV_EXP_QST_MST_05`: (BASE_QST_SET_ID) → `ITV_EXP_QST_MST`(QST_SET_ID)
+- FK `FK_ITV_EXP_QST_MST_06`: (DFLT_QST_SET_ID) → `ITV_EXP_QST_MST`(QST_SET_ID)
+- 인덱스 `IX_ITV_EXP_QST_MST_01`: (APLCNT_NO, AGENT_ID)
+- 인덱스 `IX_ITV_EXP_QST_MST_02`: (AGENT_ID)
+- 인덱스 `IX_ITV_EXP_QST_MST_03`: (GEN_RSLT, NEXT_ATMPT_DT)
+- 인덱스 `IX_ITV_EXP_QST_MST_04`: (PRE_RPT_ID)
+- 인덱스 `IX_ITV_EXP_QST_MST_05`: (TYPE_RPT_ID)
+- 인덱스 `IX_ITV_EXP_QST_MST_06`: (BASE_QST_SET_ID)
+- 인덱스 `IX_ITV_EXP_QST_MST_07`: (PERSONA_ID)
+- 인덱스 `IX_ITV_EXP_QST_MST_08`: (DFLT_QST_SET_ID)
+- CHECK `CK_ITV_EXP_QST_MST_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_QST_MST_02`: `(REGEXP_LIKE(QST_SET_ID, '^EQS[0-9]{16}$'))`
+- CHECK `CK_ITV_EXP_QST_MST_03`: `(REGEN_SCOPE IN ('ALL', 'SELECTED'))`
+- CHECK `CK_ITV_EXP_QST_MST_04`: `((REGEN_SCOPE = 'ALL' AND BASE_QST_SET_ID IS NULL) OR (REGEN_SCOPE = 'SELECTED' AND BASE_QST_SET_ID IS NOT NULL))`
+- CHECK `CK_ITV_EXP_QST_MST_05`: `(TRGT_QST_CNT BETWEEN 1 AND 10)`
+- CHECK `CK_ITV_EXP_QST_MST_06`: `(GEN_RSLT IN ('RUNNING', 'RETRY', 'OK', 'SHORT', 'FALLBACK', 'FAILED'))`
+- CHECK `CK_ITV_EXP_QST_MST_07`: `((GEN_RSLT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_RSLT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
+- CHECK `CK_ITV_EXP_QST_MST_08`: `(CUR_YN = 'N' OR GEN_RSLT IN ('OK', 'SHORT', 'FALLBACK'))`
+- CHECK `CK_ITV_EXP_QST_MST_09`: `(ATMPT_CNT >= 1)`
+- CHECK `CK_ITV_EXP_QST_MST_10`: `(CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
+- CHECK `CK_ITV_EXP_QST_MST_11`: `(CUR_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_QST_MST_12`: `(DFLT_QST_SET_ID IS NULL OR PERSONA_ID IS NOT NULL)`
+
+<a id="ITV_EXP_TYPE_RPT"></a>
+
+#### `ITV_EXP_TYPE_RPT`
+
+**경력 면접 종류별 리포트** · 지원자 × 면접 종류의 요약 · 확인할 점을 한 번 만든 것이 한 줄. 면접 전에 만든다(면접 뒤의 AI 리포트와 다른 표다)
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `TYPE_RPT_ID` | 면접 종류별 리포트 ID | VARCHAR2(20 CHAR) | N | PK | EKR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 EKR2026121500000001. 시퀀스 ITV_EXP_SEQ |
+| 2 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 경력 지원자 표와 글자로 잇는다(외래 키 없음) |
+| 3 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | FK | 면접 종류 → ITV_AGENT_MST.AGENT_ID. 지원자 × 면접 종류마다 따로 만든다 |
+| 4 | `PRE_RPT_ID` | 사전 리포트 ID | VARCHAR2(20 CHAR) | Y | FK | 만들 때 쓴 사전 리포트(공통 부분) → ITV_EXP_PRE_RPT.PRE_RPT_ID. 없었거나 실패했으면 NULL |
+| 5 | `CUR_YN` | 현재 여부 | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다. (지원자ID, 에이전트)마다 하나 |
+| 6 | `GEN_STAT` | 생성 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
+| 7 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
+| 8 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
+| 9 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 |
+| 10 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다 |
+| 11 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
+| 12 | `SUMM_ITM` | 요약 | CLOB | Y |  | 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15) |
+| 13 | `CHK_PNT` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
+| 14 | `CARR_SUMM` | 학력 · 경력 요약 | CLOB | Y |  | 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15) |
+| 15 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 16 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 서버가 정한 글자(지금 kind-report-v3). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL |
+| 17 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때. 결과가 나오면 채운다 |
+| 18 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 작업이 만들었으면 SYSTEM |
+| 19 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
+| 20 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM |
+| 21 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 22 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+
+- 기본 키 `PK_ITV_EXP_TYPE_RPT`: (`TYPE_RPT_ID`)
+- FK `FK_ITV_EXP_TYPE_RPT_01`: (AGENT_ID) → `ITV_AGENT_MST`(AGENT_ID)
+- FK `FK_ITV_EXP_TYPE_RPT_02`: (PRE_RPT_ID) → `ITV_EXP_PRE_RPT`(PRE_RPT_ID)
+- 인덱스 `IX_ITV_EXP_TYPE_RPT_01`: (APLCNT_NO)
+- 인덱스 `IX_ITV_EXP_TYPE_RPT_02`: (AGENT_ID)
+- 인덱스 `IX_ITV_EXP_TYPE_RPT_03`: (PRE_RPT_ID)
+- 인덱스 `IX_ITV_EXP_TYPE_RPT_04`: (GEN_STAT, NEXT_ATMPT_DT)
+- CHECK `CK_ITV_EXP_TYPE_RPT_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_TYPE_RPT_02`: `(REGEXP_LIKE(TYPE_RPT_ID, '^EKR[0-9]{16}$'))`
+- CHECK `CK_ITV_EXP_TYPE_RPT_03`: `(GEN_STAT IN ('RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED'))`
+- CHECK `CK_ITV_EXP_TYPE_RPT_04`: `((GEN_STAT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_STAT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
+- CHECK `CK_ITV_EXP_TYPE_RPT_05`: `(CUR_YN = 'N' OR GEN_STAT = 'SUCCEEDED')`
+- CHECK `CK_ITV_EXP_TYPE_RPT_06`: `(ATMPT_CNT >= 1)`
+- CHECK `CK_ITV_EXP_TYPE_RPT_07`: `(CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
+- CHECK `CK_ITV_EXP_TYPE_RPT_08`: `(CUR_YN IN ('Y', 'N'))`
 
 ### 5.7 경력 면접 일정 · 면접 방 · 면접 후
 
-<a id="experienced_follow_up_adoption"></a>
+<a id="ITV_EXP_FLW_ADPT"></a>
 
-#### `experienced_follow_up_adoption`
+#### `ITV_EXP_FLW_ADPT`
 
-경력 꼬리 질문 채택
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `recommendation_id` | 어느 추천인가 | VARCHAR2(20 CHAR) | N | PK, FK | → experienced_follow_up_recommendation.recommendation_id |
-| 2 | `employee_number` | 채택한 면접위원의 사번 | VARCHAR2(30 CHAR) | N | PK |  |
-| 3 | `adoption_method` | 채택 방법 CLICK(눌러서) · SPOKEN(말로 물어 저절로) | VARCHAR2(20 CHAR) | N |  |  |
-| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 5 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 7 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 8 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`recommendation_id`, `employee_number`)
-- FK `exp_follow_up_adoption_recommendation_id_foreign_key`: (recommendation_id) → `experienced_follow_up_recommendation`(recommendation_id)
-- 인덱스 `exp_follow_up_adoption_employee_number_index`: (employee_number)
-- CHECK `exp_follow_up_adoption_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_follow_up_adoption_check_2`: `(adoption_method IN ('CLICK', 'SPOKEN'))`
-
-<a id="experienced_follow_up_recommendation"></a>
-
-#### `experienced_follow_up_recommendation`
-
-경력 실시간 꼬리 질문 추천
+**경력 꼬리 질문 채택** · 면접위원 한 명이 추천 하나를 채택한 것이 한 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `recommendation_id` | 추천 ID | VARCHAR2(20 CHAR) | N | PK | EFR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EFR2026120500000001. 시퀀스 experienced_sequence |
-| 2 | `interview_session_id` | 어느 방의 추천인가 | VARCHAR2(20 CHAR) | N | FK | → experienced_interview_session.interview_session_id |
-| 3 | `utterance_id` | 보고 만든 말 | VARCHAR2(20 CHAR) | Y | FK | → experienced_interview_utterance.utterance_id |
-| 4 | `question_id` | 이어 묻는 질문 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id. 모르면 NULL |
-| 5 | `prepared_question_id` | 추천한 예상 꼬리 질문 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id. PREPARED 일 때만 |
-| 6 | `origin_kind` | 출처 | VARCHAR2(20 CHAR) | N |  | 출처 PREPARED(예상 꼬리 질문을 추천) · ANSWER(답변에서 새로 만듦) |
-| 7 | `agent_recommendation_key` | Agent가 실시간 이벤트에 붙인 추천 번호(예 f-3-1-0) | VARCHAR2(50 CHAR) | Y |  | 채택할 때 이 번호로 줄을 찾는다 |
-| 8 | `recommendation_text` | 추천한 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
-| 9 | `rationale` | 추천한 까닭 | VARCHAR2(500 CHAR) | Y |  |  |
-| 10 | `ai_model_name` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 추천을 만든 AI 모델 이름(Agent 가 저장 요청에 보낸 model. 12/14 설계 공통 규칙 B4, 2026-12-15) |
-| 11 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 추천을 만든 지시문 판(서버 글자 follow-up-v1. 2026-12-15) |
-| 12 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 13 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 14 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 15 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 16 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `RCMD_ID` | 추천 ID | VARCHAR2(20 CHAR) | N | PK, FK | 어느 추천인가 → ITV_EXP_FLW_RCMD.RCMD_ID |
+| 2 | `EMP_NO` | 채택한 면접위원의 사번 | VARCHAR2(30 CHAR) | N | PK |  |
+| 3 | `ADPT_MTHD` | 채택 방법 | VARCHAR2(20 CHAR) | N |  | CLICK(눌러서) · SPOKEN(말로 물어 저절로) |
+| 4 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 채택한 면접위원의 사번 |
+| 5 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 6 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 7 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 8 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`recommendation_id`)
-- FK `exp_follow_up_recommendation_interview_session_id_foreign_key`: (interview_session_id) → `experienced_interview_session`(interview_session_id)
-- FK `exp_follow_up_recommendation_utterance_id_foreign_key`: (utterance_id) → `experienced_interview_utterance`(utterance_id)
-- FK `exp_follow_up_recommendation_question_id_foreign_key`: (question_id) → `experienced_question`(question_id)
-- FK `exp_follow_up_recommendation_prepared_question_id_foreign_key`: (prepared_question_id) → `experienced_question`(question_id)
-- 인덱스 `exp_follow_up_recommendation_agent_key_index`: (interview_session_id, agent_recommendation_key)
-- 인덱스 `exp_follow_up_recommendation_utterance_id_index`: (utterance_id)
-- 인덱스 `exp_follow_up_recommendation_question_id_index`: (question_id)
-- 인덱스 `exp_follow_up_recommendation_prepared_question_id_index`: (prepared_question_id)
-- 유니크 인덱스 `exp_follow_up_recommendation_agent_key_unique`: (CASE WHEN agent_recommendation_key IS NOT NULL THEN interview_session_id END, agent_recommendation_key)
-- CHECK `exp_follow_up_recommendation_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_follow_up_recommendation_check_2`: `(REGEXP_LIKE(recommendation_id, '^EFR[0-9]{16}$'))`
-- CHECK `exp_follow_up_recommendation_check_3`: `(origin_kind IN ('PREPARED', 'ANSWER'))`
-- CHECK `exp_follow_up_recommendation_check_4`: `((origin_kind = 'PREPARED' AND prepared_question_id IS NOT NULL) OR (origin_kind = 'ANSWER' AND prepared_question_id IS NULL))`
+- 기본 키 `PK_ITV_EXP_FLW_ADPT`: (`RCMD_ID`, `EMP_NO`)
+- FK `FK_ITV_EXP_FLW_ADPT_01`: (RCMD_ID) → `ITV_EXP_FLW_RCMD`(RCMD_ID)
+- 인덱스 `IX_ITV_EXP_FLW_ADPT_01`: (EMP_NO)
+- CHECK `CK_ITV_EXP_FLW_ADPT_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_FLW_ADPT_02`: `(ADPT_MTHD IN ('CLICK', 'SPOKEN'))`
 
-<a id="experienced_interview_report"></a>
+<a id="ITV_EXP_FLW_RCMD"></a>
 
-#### `experienced_interview_report`
+#### `ITV_EXP_FLW_RCMD`
 
-경력 AI 리포트
+**경력 꼬리 질문 추천** · 면접 중에 AI가 추천한 꼬리 질문 하나가 한 줄
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `interview_id` | 기본 키 | VARCHAR2(20 CHAR) | N | PK, FK | 어느 면접의 리포트인가 → experienced_interview_schedule.interview_id(1 : 0..1) |
-| 2 | `report_status` | 상태 | VARCHAR2(20 CHAR) | N |  | 상태 PENDING(대기) · RUNNING(하는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(됨) · FAILED(실패) · SKIPPED(하지 않음) |
-| 3 | `content` | 내용 | CLOB | Y |  | 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용, 확인할 점마다 확인됐는지). 만들기 전이면 NULL |
-| 4 | `ai_model_name` | 만들 때 쓴 AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  |  |
-| 5 | `prompt_version` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 interview-report-v2. 12/14 설계 공통 규칙 B4, 2026-12-15) |
-| 6 | `attempt_count` | 시도한 횟수 | NUMBER(3) | N |  | 처음 0 |
-| 7 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | Y |  | 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번) |
-| 8 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
-| 9 | `failure_reason` | 마지막 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  |  |
-| 10 | `skip_reason` | 만들지 않은 까닭 | VARCHAR2(30 CHAR) | Y |  | 만들지 않은 까닭 NO_AGENT(맞는 에이전트 없음) · AGENT_OFF(사용 여부 N) · LIVE_OFF(면접 AI 사용 여부 N). SKIPPED 일 때만 |
-| 11 | `generated_at` | 다 만든 때 | TIMESTAMP | Y |  |  |
-| 12 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 13 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 14 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 15 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 16 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `RCMD_ID` | 추천 ID | VARCHAR2(20 CHAR) | N | PK | EFR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EFR2026120500000001. 시퀀스 ITV_EXP_SEQ |
+| 2 | `INTV_SESS_ID` | 면접 방 ID | VARCHAR2(20 CHAR) | N | FK | 어느 방의 추천인가 → ITV_EXP_INTV_SESS.INTV_SESS_ID |
+| 3 | `UTTR_ID` | 받아 적은 말 ID | VARCHAR2(20 CHAR) | Y | FK | 보고 만든 말 → ITV_EXP_INTV_UTTR.UTTR_ID |
+| 4 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | Y | FK | 이어 묻는 질문 → ITV_EXP_QST_DTL.QST_ID. 모르면 NULL |
+| 5 | `PREP_QST_ID` | 추천한 예상 꼬리 질문 | VARCHAR2(20 CHAR) | Y | FK | ITV_EXP_QST_DTL.QST_ID 를 가리킨다. 출처가 PREPARED 일 때만 |
+| 6 | `ORGN_TYPE` | 출처 | VARCHAR2(20 CHAR) | N |  | PREPARED(예상 꼬리 질문을 추천) · ANSWER(답변에서 새로 만듦) |
+| 7 | `AGENT_RCMD_KEY` | Agent 추천 번호 | VARCHAR2(50 CHAR) | Y |  | Agent 가 실시간 이벤트에 붙인 번호(예 f-3-1-0). 같은 추천을 다시 보내도 한 번만 넣는 데 쓴다 |
+| 8 | `RCMD_TXT` | 추천한 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
+| 9 | `RATNL` | 추천한 까닭 | VARCHAR2(500 CHAR) | Y |  |  |
+| 10 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 추천을 만든 AI 모델 이름(Agent 가 저장 요청에 보낸 model. 12/14 설계 공통 규칙 B4, 2026-12-15) |
+| 11 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 추천을 만든 지시문 판(서버 글자 follow-up-v1. 2026-12-15) |
+| 12 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 늘 SYSTEM(Agent 가 보낸 것을 서버가 넣는다) |
+| 13 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 14 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 15 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 16 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`interview_id`)
-- FK `exp_interview_report_interview_id_foreign_key`: (interview_id) → `experienced_interview_schedule`(interview_id)
-- 인덱스 `exp_interview_report_report_status_next_attempt_at_index`: (report_status, next_attempt_at)
-- CHECK `exp_interview_report_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_interview_report_check_2`: `(report_status IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED'))`
-- CHECK `exp_interview_report_check_3`: `(attempt_count >= 0)`
-- CHECK `exp_interview_report_check_4`: `((report_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (report_status <> 'RETRY' AND next_attempt_at IS NULL))`
-- CHECK `exp_interview_report_check_5`: `((report_status = 'SKIPPED' AND skip_reason IN ('NO_AGENT', 'AGENT_OFF', 'LIVE_OFF')) OR (report_status <> 'SKIPPED' AND skip_reason IS NULL))`
+- 기본 키 `PK_ITV_EXP_FLW_RCMD`: (`RCMD_ID`)
+- FK `FK_ITV_EXP_FLW_RCMD_01`: (INTV_SESS_ID) → `ITV_EXP_INTV_SESS`(INTV_SESS_ID)
+- FK `FK_ITV_EXP_FLW_RCMD_02`: (UTTR_ID) → `ITV_EXP_INTV_UTTR`(UTTR_ID)
+- FK `FK_ITV_EXP_FLW_RCMD_03`: (QST_ID) → `ITV_EXP_QST_DTL`(QST_ID)
+- FK `FK_ITV_EXP_FLW_RCMD_04`: (PREP_QST_ID) → `ITV_EXP_QST_DTL`(QST_ID)
+- 인덱스 `IX_ITV_EXP_FLW_RCMD_01`: (INTV_SESS_ID, AGENT_RCMD_KEY)
+- 인덱스 `IX_ITV_EXP_FLW_RCMD_02`: (UTTR_ID)
+- 인덱스 `IX_ITV_EXP_FLW_RCMD_03`: (QST_ID)
+- 인덱스 `IX_ITV_EXP_FLW_RCMD_04`: (PREP_QST_ID)
+- CHECK `CK_ITV_EXP_FLW_RCMD_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_FLW_RCMD_02`: `(REGEXP_LIKE(RCMD_ID, '^EFR[0-9]{16}$'))`
+- CHECK `CK_ITV_EXP_FLW_RCMD_03`: `(ORGN_TYPE IN ('PREPARED', 'ANSWER'))`
+- CHECK `CK_ITV_EXP_FLW_RCMD_04`: `((ORGN_TYPE = 'PREPARED' AND PREP_QST_ID IS NOT NULL) OR (ORGN_TYPE = 'ANSWER' AND PREP_QST_ID IS NULL))`
 
-<a id="experienced_interview_schedule"></a>
+<a id="ITV_EXP_INTV_RPT"></a>
 
-#### `experienced_interview_schedule`
+#### `ITV_EXP_INTV_RPT`
 
-경력 면접 일정
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `interview_id` | 면접 키 | VARCHAR2(20 CHAR) | N | PK | 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). EIV + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EIV2026120500000001. 시퀀스 experienced_sequence |
-| 2 | `agent_id` | 맞춘 에이전트 | VARCHAR2(20 CHAR) | Y | FK | → agent.agent_id. 지원자의 유형 + 면접 종류 코드로 찾는다. 맞추지 못했으면 NULL |
-| 3 | `applicant_number` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 4 | `interview_kind_code` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N |  | 경력 에이전트의 면접 종류 코드(agent.interview_kind_code)와 견준다 |
-| 5 | `match_status` | 맞춘 결과 | VARCHAR2(20 CHAR) | N |  | 맞춘 결과 MATCHED(맞춤) · DUPLICATE(같은 지원자의 같은 면접 종류가 이미 있음) · UNKNOWN_KIND(그 유형에 없는 면접 종류) · NO_TYPE(지원자의 유형을 정하지 못함) · NO_APPLICANT(기본사항에 없는 지원자) |
-| 6 | `schedule_number` | 채용 면접 시스템의 면접ID | VARCHAR2(30 CHAR) | N | UK | 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다 |
-| 7 | `start_at` | 시작 시각(면접일 포함) | TIMESTAMP | N |  |  |
-| 8 | `end_at` | 끝 시각(이 시각은 포함하지 않음) | TIMESTAMP | Y |  |  |
-| 9 | `place_name` | 장소 | VARCHAR2(100 CHAR) | Y |  |  |
-| 10 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 11 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 12 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 13 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 14 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`interview_id`)
-- FK `exp_interview_schedule_agent_id_foreign_key`: (agent_id) → `agent`(agent_id)
-- 유니크 `exp_interview_schedule_source_unique`: (schedule_number)
-- 인덱스 `exp_interview_schedule_applicant_number_index`: (applicant_number)
-- 인덱스 `exp_interview_schedule_start_at_index`: (start_at)
-- 인덱스 `exp_interview_schedule_agent_id_index`: (agent_id)
-- 유니크 인덱스 `exp_interview_schedule_matched_unique`: (CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN applicant_number END, CASE WHEN match_status = 'MATCHED' AND is_deleted = 'N' THEN agent_id END)
-- CHECK `exp_interview_schedule_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_interview_schedule_check_2`: `(REGEXP_LIKE(interview_id, '^EIV[0-9]{16}$'))`
-- CHECK `exp_interview_schedule_check_3`: `(match_status IN ('MATCHED', 'DUPLICATE', 'UNKNOWN_KIND', 'NO_TYPE', 'NO_APPLICANT'))`
-- CHECK `exp_interview_schedule_check_4`: `((match_status = 'MATCHED' AND agent_id IS NOT NULL) OR (match_status <> 'MATCHED' AND agent_id IS NULL))`
-- CHECK `exp_interview_schedule_check_5`: `(end_at IS NULL OR end_at > start_at)`
-
-<a id="experienced_interview_schedule_interviewer"></a>
-
-#### `experienced_interview_schedule_interviewer`
-
-경력 면접 일정 × 면접위원
+**경력 AI 리포트** · 면접 한 번의 면접 뒤 리포트가 한 줄(면접 하나에 하나). 방이 끝나면 생긴다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `interview_id` | 어느 면접인가 | VARCHAR2(20 CHAR) | N | PK, FK | → experienced_interview_schedule.interview_id |
-| 2 | `employee_number` | 면접위원 사번 | VARCHAR2(30 CHAR) | N | PK | 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -) |
-| 3 | `knox_id` | 녹스아이디 | VARCHAR2(50 CHAR) | Y |  |  |
-| 4 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 5 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 6 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 7 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 8 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `INTV_ID` | 면접 키 | VARCHAR2(20 CHAR) | N | PK, FK | 기본 키. 어느 면접의 리포트인가 → ITV_EXP_INTV_SCHD.INTV_ID(1 : 0..1) |
+| 2 | `RPT_STAT` | 리포트 상태 | VARCHAR2(20 CHAR) | N |  | PENDING(대기) · RUNNING(하는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(됨) · FAILED(실패) · SKIPPED(하지 않음) |
+| 3 | `CONT` | 내용 | CLOB | Y |  | 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용, 확인할 점마다 확인됐는지). 만들기 전이면 NULL |
+| 4 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 |
+| 5 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 interview-report-v2. 12/14 설계 공통 규칙 B4, 2026-12-15) |
+| 6 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 처음 0. 시도를 시작할 때마다 1씩 는다. 다시 받아 적은 말이 와 다시 만들면 0. 최대는 서버 설정(지금 3번) |
+| 7 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다 |
+| 8 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
+| 9 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  |  |
+| 10 | `SKIP_RSN` | 만들지 않은 까닭 | VARCHAR2(30 CHAR) | Y |  | NO_AGENT(맞는 에이전트 없음) · AGENT_OFF(사용 여부 N) · LIVE_OFF(면접 AI 사용 여부 N). SKIPPED 일 때만 |
+| 11 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때 |
+| 12 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 늘 SYSTEM(방이 끝나면 서버가 넣는다) |
+| 13 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 14 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 15 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 16 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키: (`interview_id`, `employee_number`)
-- FK `exp_interview_schedule_interviewer_interview_id_foreign_key`: (interview_id) → `experienced_interview_schedule`(interview_id)
-- 인덱스 `exp_interview_schedule_interviewer_employee_number_index`: (employee_number)
-- CHECK `exp_interview_schedule_interviewer_check_1`: `(is_deleted IN ('Y', 'N'))`
+- 기본 키 `PK_ITV_EXP_INTV_RPT`: (`INTV_ID`)
+- FK `FK_ITV_EXP_INTV_RPT_01`: (INTV_ID) → `ITV_EXP_INTV_SCHD`(INTV_ID)
+- 인덱스 `IX_ITV_EXP_INTV_RPT_01`: (RPT_STAT, NEXT_ATMPT_DT)
+- CHECK `CK_ITV_EXP_INTV_RPT_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_INTV_RPT_02`: `(RPT_STAT IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED'))`
+- CHECK `CK_ITV_EXP_INTV_RPT_03`: `(ATMPT_CNT >= 0)`
+- CHECK `CK_ITV_EXP_INTV_RPT_04`: `((RPT_STAT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (RPT_STAT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
+- CHECK `CK_ITV_EXP_INTV_RPT_05`: `((RPT_STAT = 'SKIPPED' AND SKIP_RSN IN ('NO_AGENT', 'AGENT_OFF', 'LIVE_OFF')) OR (RPT_STAT <> 'SKIPPED' AND SKIP_RSN IS NULL))`
 
-<a id="experienced_interview_session"></a>
+<a id="ITV_EXP_INTV_SCHD"></a>
 
-#### `experienced_interview_session`
+#### `ITV_EXP_INTV_SCHD`
 
-경력 면접 방
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `interview_session_id` | 면접 방 ID | VARCHAR2(20 CHAR) | N | PK | ERM + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 ERM2026120500000001. 시퀀스 experienced_sequence |
-| 2 | `interview_id` | 어느 면접의 방인가 | VARCHAR2(20 CHAR) | N | FK | → experienced_interview_schedule.interview_id(1 : 0..1) |
-| 3 | `session_status` | 상태 | VARCHAR2(20 CHAR) | N |  | 상태 CREATED(열었지만 시작 전) · LIVE(진행 중) · ENDED(끝남) |
-| 4 | `main_interviewer_employee_number` | 마이크를 맡은 면접위원(메인 면접위원)의 사번 | VARCHAR2(30 CHAR) | Y |  | 면접 AI를 쓰지 않거나 정하기 전이면 NULL |
-| 5 | `speech_recognition_model_name` | 받아 적기에 쓴 음성 인식 모델 이름 | VARCHAR2(100 CHAR) | Y |  |  |
-| 6 | `started_at` | 시작한 때 | TIMESTAMP | Y |  |  |
-| 7 | `started_by` | 시작을 누른 면접위원의 사번 | VARCHAR2(30 CHAR) | Y |  |  |
-| 8 | `ended_at` | 끝낸 때 | TIMESTAMP | Y |  |  |
-| 9 | `ended_by` | 끝내기를 누른 면접위원의 사번 | VARCHAR2(30 CHAR) | Y |  |  |
-| 10 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 11 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 12 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 13 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 14 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`interview_session_id`)
-- FK `exp_interview_session_interview_id_foreign_key`: (interview_id) → `experienced_interview_schedule`(interview_id)
-- 인덱스 `exp_interview_session_interview_id_index`: (interview_id)
-- 유니크 인덱스 `exp_interview_session_schedule_unique`: (CASE WHEN is_deleted = 'N' THEN interview_id END)
-- CHECK `exp_interview_session_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_interview_session_check_2`: `(REGEXP_LIKE(interview_session_id, '^ERM[0-9]{16}$'))`
-- CHECK `exp_interview_session_check_3`: `(session_status IN ('CREATED', 'LIVE', 'ENDED'))`
-- CHECK `exp_interview_session_check_4`: `(started_at IS NOT NULL OR session_status = 'CREATED')`
-- CHECK `exp_interview_session_check_5`: `(ended_at IS NOT NULL OR session_status <> 'ENDED')`
-
-<a id="experienced_interview_utterance"></a>
-
-#### `experienced_interview_utterance`
-
-경력 받아 적은 말
+**경력 면접 일정** · 면접 한 번이 한 줄. 불러올 때 생기고, 방 · 리포트 · 메일이 이 표의 면접 키로 이어진다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `utterance_id` | 받아 적은 말 ID | VARCHAR2(20 CHAR) | N | PK | EUT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EUT2026120500000001. 시퀀스 experienced_sequence |
-| 2 | `interview_session_id` | 어느 방의 말인가 | VARCHAR2(20 CHAR) | N | FK, UK | → experienced_interview_session.interview_session_id |
-| 3 | `question_id` | 어느 질문에 대한 말인가 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id. 모르면 NULL |
-| 4 | `transcript_source` | 어느 받아 적기의 결과인가 | VARCHAR2(10 CHAR) | N | UK | LIVE(면접 중 실시간) · POST(면접 뒤 전체 음성을 다시 받아 적음) (결정, 2026-12-05 사용자 "권장대로 하자") |
-| 5 | `sequence_number` | 방 · 출처 안의 순번(1부터) | NUMBER(10,0) | N | UK |  |
-| 6 | `speaker` | 말한 사람 | VARCHAR2(20 CHAR) | N |  | 말한 사람 INTERVIEWER(면접위원) · CANDIDATE(지원자) · UNKNOWN(미확인) |
-| 7 | `speaker_method` | 말한 사람 판정 방법 | VARCHAR2(20 CHAR) | Y |  | 말한 사람을 어떻게 알아냈나 MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL |
-| 8 | `raw_text` | 받아 적은 그대로의 글 | VARCHAR2(1000 CHAR) | Y |  | 서버는 빈 말을 넣지 않는다(Oracle 은 빈 글을 NULL 로 보아 NOT NULL 은 걸지 않는다). 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다 |
-| 9 | `refined_text` | 다듬은 글 | VARCHAR2(1000 CHAR) | Y |  | 다듬기 전이면 NULL |
-| 10 | `start_offset_milliseconds` | 방을 시작한 때부터 말이 시작된 때까지(1/1000초) | NUMBER(10) | Y |  |  |
-| 11 | `end_offset_milliseconds` | 방을 시작한 때부터 말이 끝난 때까지(1/1000초) | NUMBER(10) | Y |  |  |
-| 12 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 13 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 14 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 15 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 16 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `INTV_ID` | 면접 키 | VARCHAR2(20 CHAR) | N | PK | 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). EIV + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EIV2026120500000001. 시퀀스 ITV_EXP_SEQ |
+| 2 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | Y | FK | 맞춘 에이전트 → ITV_AGENT_MST.AGENT_ID. 지원자의 유형 + 면접 종류 코드로 찾는다. 맞추지 못했으면 NULL |
+| 3 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
+| 4 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N |  | 경력 에이전트의 면접 종류 코드(ITV_AGENT_MST.INTV_TYPE_CD)와 견준다 |
+| 5 | `MATCH_STAT` | 맞춘 결과 | VARCHAR2(20 CHAR) | N |  | MATCHED(맞춤) · DUPLICATE(같은 지원자의 같은 면접 종류가 이미 있음) · UNKNOWN_KIND(그 유형에 없는 면접 종류) · NO_TYPE(지원자의 유형을 정하지 못함) · NO_APPLICANT(기본사항에 없는 지원자) |
+| 6 | `SCHD_NO` | 채용 시스템 면접ID | VARCHAR2(30 CHAR) | N |  | 채용 면접 시스템의 면접ID. 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다 |
+| 7 | `STRT_DT` | 시작 시각 | TIMESTAMP | N |  | 면접일 포함 |
+| 8 | `END_DT` | 끝 시각 | TIMESTAMP | Y |  | 이 시각은 포함하지 않는다. 뷰에 없거나 시작보다 늦지 않으면 NULL |
+| 9 | `PLACE_NM` | 장소 | VARCHAR2(100 CHAR) | Y |  |  |
+| 10 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 11 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 12 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 13 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 14 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 이번 불러오기에 오지 않아 지운 줄(같은 면접ID가 다시 오면 N 으로 되살린다). 면접일이 지났거나 면접 방을 시작한 일정은 지우지 않는다 |
 
-- 기본 키: (`utterance_id`)
-- FK `exp_interview_utterance_interview_session_id_foreign_key`: (interview_session_id) → `experienced_interview_session`(interview_session_id)
-- FK `exp_interview_utterance_question_id_foreign_key`: (question_id) → `experienced_question`(question_id)
-- 유니크 `exp_interview_utterance_order_unique`: (interview_session_id, transcript_source, sequence_number)
-- 인덱스 `exp_interview_utterance_question_id_index`: (question_id)
-- CHECK `exp_interview_utterance_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_interview_utterance_check_2`: `(REGEXP_LIKE(utterance_id, '^EUT[0-9]{16}$'))`
-- CHECK `exp_interview_utterance_check_3`: `(transcript_source IN ('LIVE', 'POST'))`
-- CHECK `exp_interview_utterance_check_4`: `(speaker IN ('INTERVIEWER', 'CANDIDATE', 'UNKNOWN'))`
-- CHECK `exp_interview_utterance_check_5`: `(speaker_method IS NULL OR speaker_method IN ('MANUAL', 'QUESTION_MATCH', 'RULE', 'LLM', 'CHANNEL'))`
+- 기본 키 `PK_ITV_EXP_INTV_SCHD`: (`INTV_ID`)
+- FK `FK_ITV_EXP_INTV_SCHD_01`: (AGENT_ID) → `ITV_AGENT_MST`(AGENT_ID)
+- 인덱스 `IX_ITV_EXP_INTV_SCHD_01`: (SCHD_NO)
+- 인덱스 `IX_ITV_EXP_INTV_SCHD_02`: (APLCNT_NO, MATCH_STAT, STRT_DT)
+- 인덱스 `IX_ITV_EXP_INTV_SCHD_03`: (STRT_DT)
+- 인덱스 `IX_ITV_EXP_INTV_SCHD_04`: (AGENT_ID)
+- CHECK `CK_ITV_EXP_INTV_SCHD_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_INTV_SCHD_02`: `(REGEXP_LIKE(INTV_ID, '^EIV[0-9]{16}$'))`
+- CHECK `CK_ITV_EXP_INTV_SCHD_03`: `(MATCH_STAT IN ('MATCHED', 'DUPLICATE', 'UNKNOWN_KIND', 'NO_TYPE', 'NO_APPLICANT'))`
+- CHECK `CK_ITV_EXP_INTV_SCHD_04`: `((MATCH_STAT = 'MATCHED' AND AGENT_ID IS NOT NULL) OR (MATCH_STAT <> 'MATCHED' AND AGENT_ID IS NULL))`
+- CHECK `CK_ITV_EXP_INTV_SCHD_05`: `(END_DT IS NULL OR END_DT > STRT_DT)`
 
-<a id="experienced_mail_delivery"></a>
+<a id="ITV_EXP_INTV_SCHD_INTVR"></a>
 
-#### `experienced_mail_delivery`
+#### `ITV_EXP_INTV_SCHD_INTVR`
 
-경력 메일 발송
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `interview_id` | 어느 리포트의 메일인가 | VARCHAR2(20 CHAR) | N | PK, FK | → experienced_interview_report.interview_id |
-| 2 | `employee_number` | 받는 면접위원의 사번 | VARCHAR2(30 CHAR) | N | PK |  |
-| 3 | `delivery_status` | 상태(AI 리포트와 같은 여섯 값) | VARCHAR2(20 CHAR) | N |  |  |
-| 4 | `recipient_email` | 보낸 주소 | VARCHAR2(200 CHAR) | Y |  | 보낼 때 사내 사람 정보에서 읽어 남긴다 |
-| 5 | `attempt_count` | 시도한 횟수 | NUMBER(3) | N |  | 처음 0 |
-| 6 | `last_attempted_at` | 마지막으로 시도를 시작한 때 | TIMESTAMP | Y |  | 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번) |
-| 7 | `next_attempt_at` | 다음에 다시 시도할 때 | TIMESTAMP | Y |  | RETRY 일 때만 |
-| 8 | `failure_reason` | 마지막 실패 까닭(예: 받는 사람의 메일 주소를 찾을 수 없습니다) | VARCHAR2(1000 CHAR) | Y |  |  |
-| 9 | `sent_at` | 보낸 때 | TIMESTAMP | Y |  |  |
-| 10 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 11 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 12 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 13 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 14 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-
-- 기본 키: (`interview_id`, `employee_number`)
-- FK `exp_mail_delivery_interview_id_foreign_key`: (interview_id) → `experienced_interview_report`(interview_id)
-- 인덱스 `exp_mail_delivery_delivery_status_next_attempt_at_index`: (delivery_status, next_attempt_at)
-- 인덱스 `exp_mail_delivery_employee_number_index`: (employee_number)
-- CHECK `exp_mail_delivery_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_mail_delivery_check_2`: `(delivery_status IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED'))`
-- CHECK `exp_mail_delivery_check_3`: `(attempt_count >= 0)`
-- CHECK `exp_mail_delivery_check_4`: `((delivery_status = 'RETRY' AND next_attempt_at IS NOT NULL) OR (delivery_status <> 'RETRY' AND next_attempt_at IS NULL))`
-
-<a id="experienced_question_asked_mark"></a>
-
-#### `experienced_question_asked_mark`
-
-경력 물었음 표시
+**경력 면접 일정 면접위원** · 면접 한 번 × 면접위원 한 명이 한 줄. 일정을 다시 받을 때 지우고 다시 넣는다. 면접위원 권한의 근거다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
-| 1 | `asked_mark_id` | 물었음 표시 ID | VARCHAR2(20 CHAR) | N | PK | EAM + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EAM2026120500000001. 시퀀스 experienced_sequence |
-| 2 | `employee_number` | 표시한 면접위원의 사번 | VARCHAR2(30 CHAR) | N |  |  |
-| 3 | `question_id` | 물은 준비된 질문 · 예상 꼬리 질문 | VARCHAR2(20 CHAR) | Y | FK | → experienced_question.question_id |
-| 4 | `recommendation_id` | 물은 꼬리 질문(답변에서 만든 것) | VARCHAR2(20 CHAR) | Y | FK | → experienced_follow_up_recommendation.recommendation_id |
-| 5 | `asked_at_sequence_number` | 표시한 때의 받아 적은 말 순번 | NUMBER(10,0) | Y |  |  |
-| 6 | `created_by` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번 |
-| 7 | `created_at` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 8 | `updated_by` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 9 | `updated_at` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 10 | `is_deleted` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 1 | `INTV_ID` | 면접 키 | VARCHAR2(20 CHAR) | N | PK, FK | 어느 면접인가 → ITV_EXP_INTV_SCHD.INTV_ID |
+| 2 | `EMP_NO` | 면접위원 사번 | VARCHAR2(30 CHAR) | N | PK | 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -) |
+| 3 | `KNOX_ID` | 녹스아이디 | VARCHAR2(50 CHAR) | Y |  | 뷰가 준 값. 리포트 메일의 받는 사람에 쓴다 |
+| 4 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 5 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 그 일정을 마지막으로 받은 불러오기 때(받을 때마다 다시 넣는다) |
+| 6 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 7 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 8 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(일정을 다시 받을 때 그 일정의 줄을 실제로 지우고 다시 넣는다) |
 
-- 기본 키: (`asked_mark_id`)
-- FK `exp_question_asked_mark_question_id_foreign_key`: (question_id) → `experienced_question`(question_id)
-- FK `exp_question_asked_mark_recommendation_id_foreign_key`: (recommendation_id) → `experienced_follow_up_recommendation`(recommendation_id)
-- 인덱스 `exp_question_asked_mark_question_index`: (employee_number, question_id)
-- 인덱스 `exp_question_asked_mark_recommendation_index`: (employee_number, recommendation_id)
-- 인덱스 `exp_question_asked_mark_question_id_index`: (question_id)
-- 인덱스 `exp_question_asked_mark_recommendation_id_index`: (recommendation_id)
-- 유니크 인덱스 `exp_question_asked_mark_question_unique`: (CASE WHEN question_id IS NOT NULL THEN employee_number END, question_id)
-- 유니크 인덱스 `exp_question_asked_mark_recommendation_unique`: (CASE WHEN recommendation_id IS NOT NULL THEN employee_number END, recommendation_id)
-- CHECK `exp_question_asked_mark_check_1`: `(is_deleted IN ('Y', 'N'))`
-- CHECK `exp_question_asked_mark_check_2`: `(REGEXP_LIKE(asked_mark_id, '^EAM[0-9]{16}$'))`
-- CHECK `exp_question_asked_mark_check_3`: `((question_id IS NOT NULL AND recommendation_id IS NULL) OR (question_id IS NULL AND recommendation_id IS NOT NULL))`
+- 기본 키 `PK_ITV_EXP_INTV_SCHD_INTVR`: (`INTV_ID`, `EMP_NO`)
+- FK `FK_ITV_EXP_INTV_SCHD_INTVR_01`: (INTV_ID) → `ITV_EXP_INTV_SCHD`(INTV_ID)
+- 인덱스 `IX_ITV_EXP_INTV_SCHD_INTVR_01`: (EMP_NO)
+- CHECK `CK_ITV_EXP_INTV_SCHD_INTVR_01`: `(DEL_YN IN ('Y', 'N'))`
+
+<a id="ITV_EXP_INTV_SESS"></a>
+
+#### `ITV_EXP_INTV_SESS`
+
+**경력 면접 방** · 면접 한 번의 방이 한 줄(면접 하나에 방 하나). 면접위원이 방을 열 때 생긴다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `INTV_SESS_ID` | 면접 방 ID | VARCHAR2(20 CHAR) | N | PK | ERM + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 ERM2026120500000001. 시퀀스 ITV_EXP_SEQ |
+| 2 | `INTV_ID` | 면접 키 | VARCHAR2(20 CHAR) | N | FK | 어느 면접의 방인가 → ITV_EXP_INTV_SCHD.INTV_ID(1 : 0..1) |
+| 3 | `SESS_STAT` | 방 상태 | VARCHAR2(20 CHAR) | N |  | CREATED(열었지만 시작 전) · LIVE(진행 중) · ENDED(끝남) |
+| 4 | `MAIN_INTVR_EMP_NO` | 메인 면접위원 사번 | VARCHAR2(30 CHAR) | Y |  | 마이크를 맡은 면접위원(메인 면접위원)의 사번. 면접 AI를 쓰지 않거나 정하기 전이면 NULL |
+| 5 | `STT_MODEL_NM` | 음성 인식 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 면접 뒤 다시 받아 적은(POST) 모델. Agent 가 보내지 않으면 unknown. NULL = 아직 다시 받아 적지 않음(값이 있으면 늦게 온 실시간 받아 적기는 받지 않는다) |
+| 6 | `STRT_DT` | 시작 일시 | TIMESTAMP | Y |  | 시작한 때 |
+| 7 | `STRT_ID` | 시작자 사번 | VARCHAR2(30 CHAR) | Y |  | 시작을 누른 면접위원의 사번 |
+| 8 | `END_DT` | 종료 일시 | TIMESTAMP | Y |  | 끝낸 때 |
+| 9 | `END_ID` | 종료자 사번 | VARCHAR2(30 CHAR) | Y |  | 끝내기를 누른 면접위원의 사번 |
+| 10 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 방을 연 면접위원의 사번 |
+| 11 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 12 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 13 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 14 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_EXP_INTV_SESS`: (`INTV_SESS_ID`)
+- FK `FK_ITV_EXP_INTV_SESS_01`: (INTV_ID) → `ITV_EXP_INTV_SCHD`(INTV_ID)
+- 인덱스 `IX_ITV_EXP_INTV_SESS_01`: (INTV_ID)
+- CHECK `CK_ITV_EXP_INTV_SESS_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_INTV_SESS_02`: `(REGEXP_LIKE(INTV_SESS_ID, '^ERM[0-9]{16}$'))`
+- CHECK `CK_ITV_EXP_INTV_SESS_03`: `(SESS_STAT IN ('CREATED', 'LIVE', 'ENDED'))`
+- CHECK `CK_ITV_EXP_INTV_SESS_04`: `(STRT_DT IS NOT NULL OR SESS_STAT = 'CREATED')`
+- CHECK `CK_ITV_EXP_INTV_SESS_05`: `(END_DT IS NOT NULL OR SESS_STAT <> 'ENDED')`
+
+<a id="ITV_EXP_INTV_UTTR"></a>
+
+#### `ITV_EXP_INTV_UTTR`
+
+**경력 받아 적은 말** · 방에서 받아 적은 말 한 토막이 한 줄. 실시간(LIVE)과 면접 뒤 다시 받아 적은 것(POST)이 따로 있다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `UTTR_ID` | 받아 적은 말 ID | VARCHAR2(20 CHAR) | N | PK | EUT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EUT2026120500000001. 시퀀스 ITV_EXP_SEQ |
+| 2 | `INTV_SESS_ID` | 면접 방 ID | VARCHAR2(20 CHAR) | N | FK | 어느 방의 말인가 → ITV_EXP_INTV_SESS.INTV_SESS_ID |
+| 3 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | Y | FK | 어느 질문에 대한 말인가 → ITV_EXP_QST_DTL.QST_ID. 모르면 NULL |
+| 4 | `TRNSCR_SRC` | 받아 적기 출처 | VARCHAR2(10 CHAR) | N |  | LIVE(면접 중 실시간) · POST(면접 뒤 전체 음성을 다시 받아 적음). POST 는 받을 때마다 앞의 줄을 실제로 지우고 새로 넣는다 |
+| 5 | `SEQ` | 순번 | NUMBER(10,0) | N |  | 방 · 출처 안의 순번(1부터) |
+| 6 | `SPKR` | 말한 사람 | VARCHAR2(20 CHAR) | N |  | INTERVIEWER(면접위원) · CANDIDATE(지원자) · UNKNOWN(미확인) |
+| 7 | `SPKR_MTHD` | 말한 사람 판정 방법 | VARCHAR2(20 CHAR) | Y |  | 말한 사람을 어떻게 알아냈나 MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL |
+| 8 | `RAW_TXT` | 받아 적은 글 | VARCHAR2(1000 CHAR) | Y |  | 받아 적은 그대로(비어 있으면 다듬은 글). 둘 다 빈 말은 넣지 않는다. 1000자를 넘는 부분은 서버가 자른다 |
+| 9 | `RFN_TXT` | 다듬은 글 | VARCHAR2(1000 CHAR) | Y |  | 다듬기 전이면 NULL |
+| 10 | `STRT_OFST_MS` | 말 시작 시점 | NUMBER(10) | Y |  | 방을 시작한 때부터 말이 시작된 때까지(1/1000초) |
+| 11 | `END_OFST_MS` | 말 끝 시점 | NUMBER(10) | Y |  | 방을 시작한 때부터 말이 끝난 때까지(1/1000초) |
+| 12 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 늘 SYSTEM(Agent 가 보낸 것을 서버가 넣는다) |
+| 13 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 14 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 15 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 16 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_EXP_INTV_UTTR`: (`UTTR_ID`)
+- FK `FK_ITV_EXP_INTV_UTTR_01`: (INTV_SESS_ID) → `ITV_EXP_INTV_SESS`(INTV_SESS_ID)
+- FK `FK_ITV_EXP_INTV_UTTR_02`: (QST_ID) → `ITV_EXP_QST_DTL`(QST_ID)
+- 인덱스 `IX_ITV_EXP_INTV_UTTR_01`: (INTV_SESS_ID, TRNSCR_SRC, SEQ)
+- 인덱스 `IX_ITV_EXP_INTV_UTTR_02`: (QST_ID)
+- CHECK `CK_ITV_EXP_INTV_UTTR_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_INTV_UTTR_02`: `(REGEXP_LIKE(UTTR_ID, '^EUT[0-9]{16}$'))`
+- CHECK `CK_ITV_EXP_INTV_UTTR_03`: `(TRNSCR_SRC IN ('LIVE', 'POST'))`
+- CHECK `CK_ITV_EXP_INTV_UTTR_04`: `(SPKR IN ('INTERVIEWER', 'CANDIDATE', 'UNKNOWN'))`
+- CHECK `CK_ITV_EXP_INTV_UTTR_05`: `(SPKR_MTHD IS NULL OR SPKR_MTHD IN ('MANUAL', 'QUESTION_MATCH', 'RULE', 'LLM', 'CHANNEL'))`
+
+<a id="ITV_EXP_MAIL_SEND"></a>
+
+#### `ITV_EXP_MAIL_SEND`
+
+**경력 메일 발송** · 면접 한 번 × 받는 면접위원 한 명이 한 줄. AI 리포트 메일을 보낸 기록
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `INTV_ID` | 면접 키 | VARCHAR2(20 CHAR) | N | PK, FK | 어느 리포트의 메일인가 → ITV_EXP_INTV_RPT.INTV_ID |
+| 2 | `EMP_NO` | 받는 면접위원의 사번 | VARCHAR2(30 CHAR) | N | PK |  |
+| 3 | `SEND_STAT` | 발송 상태 | VARCHAR2(20 CHAR) | N |  | PENDING(대기) · RUNNING(보내는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(보냄) · FAILED(실패). SKIPPED 는 제약에만 있고 넣지 않는다(보내지 않는 면접은 줄이 없다) |
+| 4 | `RCPT_EMAIL` | 보낸 주소 | VARCHAR2(200 CHAR) | Y |  | 보낼 때 사내 사람 정보에서 읽어 남긴다 |
+| 5 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 처음 0. 시도를 시작할 때마다 1씩 는다. 다시 보내기를 걸면 0. 최대는 서버 설정(지금 3번) |
+| 6 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다 |
+| 7 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
+| 8 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 예: 받는 사람의 메일 주소가 없습니다 |
+| 9 | `SEND_DT` | 발송 일시 | TIMESTAMP | Y |  | 보낸 때 |
+| 10 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 늘 SYSTEM(리포트가 만들어지면 서버가 넣는다) |
+| 11 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 12 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 13 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 14 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_EXP_MAIL_SEND`: (`INTV_ID`, `EMP_NO`)
+- FK `FK_ITV_EXP_MAIL_SEND_01`: (INTV_ID) → `ITV_EXP_INTV_RPT`(INTV_ID)
+- 인덱스 `IX_ITV_EXP_MAIL_SEND_01`: (SEND_STAT, NEXT_ATMPT_DT)
+- 인덱스 `IX_ITV_EXP_MAIL_SEND_02`: (EMP_NO)
+- CHECK `CK_ITV_EXP_MAIL_SEND_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_MAIL_SEND_02`: `(SEND_STAT IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED'))`
+- CHECK `CK_ITV_EXP_MAIL_SEND_03`: `(ATMPT_CNT >= 0)`
+- CHECK `CK_ITV_EXP_MAIL_SEND_04`: `((SEND_STAT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (SEND_STAT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
+
+<a id="ITV_EXP_QST_ASK"></a>
+
+#### `ITV_EXP_QST_ASK`
+
+**경력 물었음 표시** · 면접위원이 준비된 질문 또는 채택한 추천에 "물었음"을 표시한 것이 한 줄. 표시를 끄면 줄을 실제로 지운다
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `ASK_MARK_ID` | 물었음 표시 ID | VARCHAR2(20 CHAR) | N | PK | EAM + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EAM2026120500000001. 시퀀스 ITV_EXP_SEQ |
+| 2 | `EMP_NO` | 면접위원 사번 | VARCHAR2(30 CHAR) | N |  | 누구의 표시인가(손으로 누른 사람. 받아 적은 말로 저절로 붙으면 메인 면접위원) |
+| 3 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | Y | FK | 물은 준비된 질문 · 예상 꼬리 질문 → ITV_EXP_QST_DTL.QST_ID |
+| 4 | `RCMD_ID` | 추천 ID | VARCHAR2(20 CHAR) | Y | FK | 물은 꼬리 질문(답변에서 만든 것) → ITV_EXP_FLW_RCMD.RCMD_ID |
+| 5 | `ASK_SEQ` | 표시 때 말 순번 | NUMBER(10,0) | Y |  | 표시한 때의 받아 적은 말 순번 |
+| 6 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번 |
+| 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 8 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 9 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 10 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(지울 때는 줄을 실제로 지운다) |
+
+- 기본 키 `PK_ITV_EXP_QST_ASK`: (`ASK_MARK_ID`)
+- FK `FK_ITV_EXP_QST_ASK_01`: (QST_ID) → `ITV_EXP_QST_DTL`(QST_ID)
+- FK `FK_ITV_EXP_QST_ASK_02`: (RCMD_ID) → `ITV_EXP_FLW_RCMD`(RCMD_ID)
+- 인덱스 `IX_ITV_EXP_QST_ASK_03`: (EMP_NO, QST_ID)
+- 인덱스 `IX_ITV_EXP_QST_ASK_04`: (EMP_NO, RCMD_ID)
+- 인덱스 `IX_ITV_EXP_QST_ASK_01`: (QST_ID)
+- 인덱스 `IX_ITV_EXP_QST_ASK_02`: (RCMD_ID)
+- CHECK `CK_ITV_EXP_QST_ASK_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_EXP_QST_ASK_02`: `(REGEXP_LIKE(ASK_MARK_ID, '^EAM[0-9]{16}$'))`
+- CHECK `CK_ITV_EXP_QST_ASK_03`: `((QST_ID IS NOT NULL AND RCMD_ID IS NULL) OR (QST_ID IS NULL AND RCMD_ID IS NOT NULL))`
 

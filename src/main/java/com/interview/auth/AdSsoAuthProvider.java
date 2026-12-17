@@ -16,7 +16,7 @@ import com.interview.common.ApiException;
  * 2. GET /api/v1/auth/sso/login ({@link SsoLoginController}) 에서 SSO 로그인 화면으로 보낸다.
  * 3. SSO 가 돌려보내는 콜백 엔드포인트를 SsoLoginController 에 추가하고, 여기 authenticate() 에서
  *    응답(assertion / id token)을 검증해 사번을 꺼내 돌려준다.
- * 4. AuthService.issue(사번) 이 사내 사람 정보(user.PersonDirectory)와 권한 줄(permission_assignment)을 보고
+ * 4. AuthService.issue(사번) 이 사내 사람 정보(user.PersonDirectory)와 권한 줄(ITV_PERM_ASGN)을 보고
  *    우리 토큰(access/refresh)을 발급해 프론트로 넘긴다(사람 정보에 없으면 401, 쓸 수 있는 권한 줄이 없으면 403 GRANT_NONE).
  *    이후의 모든 API 인증은 지금과 같다(JWT).
  */

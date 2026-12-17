@@ -25,7 +25,7 @@ class NewGradMyGroupListMixedDataTest extends NewGradMixedDataSupport {
     @Test
     void listsMyGroupsForEveryInterviewerOnMixedData() throws Exception {
         prepareMixedSchedule();
-        List<String> interviewers = jdbc.queryForList("SELECT DISTINCT EMPLOYEE_NUMBER FROM NEW_GRAD_INTERVIEWER_SCHEDULE ORDER BY 1", String.class);
+        List<String> interviewers = jdbc.queryForList("SELECT DISTINCT EMP_NO FROM ITV_NEW_INTVR_SCHD ORDER BY 1", String.class);
         assertThat(interviewers).contains("E1002", "E1003", "T9101");
         interviewers.add("T9102"); // 조가 없는 사람
         interviewers.add("E1001");

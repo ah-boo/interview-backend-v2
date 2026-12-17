@@ -5,17 +5,17 @@
   <!-- 면접 일정 화면이 지원자에서 쓰는 칸만 읽는다(조의 지원자 이름 · 부문 · 직군 · 전공계열, 조가 없는 지원자 목록).
        전에는 신입 지원자 표와 기본사항 표(80여 칸)를 통째로 읽었다(NewGradStore.readRows) -->
   <select id="findApplicants" resultType="com.interview.newgrad.NewGradApplicantRefRow">
-    SELECT a.applicant_number,
-           a.name,
-           a.apply_division,
-           a.job_category,
-           b.major_field
-      FROM ${tablePrefix}new_grad_applicant a
-      LEFT JOIN ${tablePrefix}new_grad_applicant_basic b ON b.recruitment_id = a.recruitment_id
-                                          AND b.applicant_number = a.applicant_number
-                                          AND b.is_deleted = 'N'
-     WHERE a.recruitment_id = #{recruitmentId}
-       AND a.is_deleted = 'N'
-     ORDER BY a.applicant_number
+    SELECT a.APLCNT_NO AS applicant_number,
+           a.NM AS name,
+           a.APLY_DIV AS apply_division,
+           a.JOB_CTGR AS job_category,
+           b.MAJOR_FIELD AS major_field
+      FROM ${tablePrefix}ITV_NEW_APLCNT_MST a
+      LEFT JOIN ${tablePrefix}ITV_NEW_APLCNT_INFO b ON b.RECRT_ID = a.RECRT_ID
+                                          AND b.APLCNT_NO = a.APLCNT_NO
+                                          AND b.DEL_YN = 'N'
+     WHERE a.RECRT_ID = #{recruitmentId}
+       AND a.DEL_YN = 'N'
+     ORDER BY a.APLCNT_NO
   </select>
 </mapper>

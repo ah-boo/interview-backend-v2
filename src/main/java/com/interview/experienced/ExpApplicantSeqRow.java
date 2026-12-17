@@ -26,12 +26,12 @@ public abstract class ExpApplicantSeqRow extends AuditedRow implements Persistab
 
     /** 지원자ID */
     @Id
-    @Column(name = "applicant_number", length = 20)
+    @Column(name = "APLCNT_NO", length = 20)
     private String applicantNumber;
 
     /** 순번(지원자 안에서 겹치지 않는다) */
     @Id
-    @Column(name = "sequence_number", precision = 10)
+    @Column(name = "SEQ", precision = 10)
     private Integer sequenceNumber;
 
     /** 아직 DB 에 없는 줄인가(불러오기가 만든 줄). DB 에서 읽은 줄은 false. */

@@ -2,1103 +2,1092 @@
 -- 이 파일은 자동 생성된다. 직접 고치지 말고 엔티티를 고친 뒤 ./gradlew generateOracleSchema 를 실행한다.
 -- 운영 DB 에 이미 테이블이 있으면 이 파일을 통째로 실행하지 말고, 바뀐 부분만 ALTER 문으로 옮긴다(docs/database.md).
 
-create sequence common_sequence start with 1 increment by  1;
-create sequence experienced_sequence start with 1 increment by  1;
-create sequence new_grad_sequence start with 1 increment by  1;
-create sequence question_sequence start with 1 increment by  1;
+create sequence ITV_CMN_SEQ start with 1 increment by  1;
+create sequence ITV_EXP_SEQ start with 1 increment by  1;
+create sequence ITV_NEW_SEQ start with 1 increment by  1;
+create sequence ITV_QST_SEQ start with 1 increment by  1;
 
-    create table agent (
-        agent_id varchar2(20 char) not null,
-        track varchar2(20 char) not null,
-        applicant_type varchar2(30 char) not null,
-        interview_kind_code varchar2(30 char) not null,
-        interview_kind_name varchar2(100 char) not null,
-        is_enabled varchar2(1 char) not null,
-        is_ai_enabled varchar2(1 char) not null,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (agent_id)
+    create table ITV_AGENT_MST (
+        AGENT_ID varchar2(20 char) not null,
+        TRACK varchar2(20 char) not null,
+        APLCNT_TYPE varchar2(30 char) not null,
+        INTV_TYPE_CD varchar2(30 char) not null,
+        INTV_TYPE_NM varchar2(100 char) not null,
+        USE_YN varchar2(1 char) not null,
+        AI_USE_YN varchar2(1 char) not null,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_AGENT_MST primary key (AGENT_ID)
     );
 
-    create table experienced_applicant (
-        applicant_number varchar2(20 char) not null,
-        applicant_type varchar2(30 char),
-        name varchar2(50 char) not null,
-        sourcing_channel varchar2(50 char),
-        apply_department_code varchar2(20 char),
-        apply_department_name varchar2(100 char),
-        recruiter_code varchar2(30 char),
-        data_base_at timestamp,
-        military_service_status varchar2(20 char),
-        military_period varchar2(50 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (applicant_number)
+    create table ITV_EXP_APLCNT_ACT (
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        ACT_TYPE varchar2(30 char),
+        ACT_NM varchar2(200 char),
+        STRT_DT timestamp,
+        END_DT timestamp,
+        ACT_DTL clob,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_APLCNT_ACT primary key (APLCNT_NO, SEQ)
     );
 
-    create table experienced_applicant_activity (
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        activity_type varchar2(30 char),
-        activity_name varchar2(200 char),
-        start_at timestamp,
-        end_at timestamp,
-        activity_detail clob,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (applicant_number, sequence_number)
+    create table ITV_EXP_APLCNT_ATCH (
+        ATCH_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        DOC_TYPE varchar2(30 char),
+        FILE_TYPE varchar2(20 char) not null,
+        EXTR_STAT varchar2(20 char) not null,
+        EXTR_MTHD varchar2(10 char),
+        SRC_FILE_KEY varchar2(200 char) not null,
+        FILE_NM varchar2(255 char) not null,
+        FILE_SIZE number(19,0),
+        STRG_PATH varchar2(500 char),
+        EXTR_TXT clob,
+        FAIL_RSN varchar2(1000 char),
+        EXTR_RND number(5) not null,
+        EXTR_TXT_RND number(5),
+        LAST_ATMPT_DT timestamp,
+        EXTR_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_APLCNT_ATCH primary key (ATCH_ID)
     );
 
-    create table experienced_applicant_attachment (
-        attachment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        document_type varchar2(30 char),
-        file_kind varchar2(20 char) not null,
-        extraction_status varchar2(20 char) not null,
-        extraction_method varchar2(10 char),
-        source_file_key varchar2(200 char) not null,
-        file_name varchar2(255 char) not null,
-        file_size number(19,0),
-        storage_path varchar2(500 char),
-        extracted_text clob,
-        failure_reason varchar2(1000 char),
-        extraction_round number(5) not null,
-        extracted_text_round number(5),
-        last_attempted_at timestamp,
-        extracted_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (attachment_id)
+    create table ITV_EXP_APLCNT_EDU (
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        EDU_LVL varchar2(30 char),
+        FINAL_EDU_YN varchar2(1 char),
+        INTG_PHD_YN varchar2(1 char),
+        SCHL_NM varchar2(100 char),
+        SCHL_LOC varchar2(100 char),
+        MAJOR_FIELD varchar2(50 char),
+        MAJOR_NM varchar2(100 char),
+        ADMS_DT timestamp,
+        GRDT_DT timestamp,
+        GRDT_STAT varchar2(20 char),
+        ADVSR varchar2(50 char),
+        LAB_NM varchar2(100 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_APLCNT_EDU primary key (APLCNT_NO, SEQ)
     );
 
-    create table experienced_applicant_education (
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        education_level varchar2(30 char),
-        is_final_education varchar2(1 char),
-        is_integrated_phd varchar2(1 char),
-        school_name varchar2(100 char),
-        school_location varchar2(100 char),
-        major_field varchar2(50 char),
-        major_name varchar2(100 char),
-        admission_at timestamp,
-        graduation_at timestamp,
-        graduation_status varchar2(20 char),
-        advisor varchar2(50 char),
-        lab_name varchar2(100 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (applicant_number, sequence_number)
+    create table ITV_EXP_APLCNT_IMP (
+        IMP_ID varchar2(20 char) not null,
+        IMP_STAT varchar2(20 char) not null,
+        FAIL_RSN varchar2(1000 char),
+        RCV_APLCNT_CNT number(10,0),
+        NEW_APLCNT_CNT number(10,0),
+        EXIST_APLCNT_CNT number(10,0),
+        NOTYPE_APLCNT_CNT number(10,0),
+        NEW_ATCH_CNT number(10,0),
+        RCV_SCHD_CNT number(10,0),
+        SCHD_ALERT_CNT number(10,0),
+        FIN_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_APLCNT_IMP primary key (IMP_ID)
     );
 
-    create table experienced_applicant_import (
-        import_id varchar2(20 char) not null,
-        import_status varchar2(20 char) not null,
-        failure_reason varchar2(1000 char),
-        received_applicant_count number(10,0),
-        new_applicant_count number(10,0),
-        existing_applicant_count number(10,0),
-        untyped_applicant_count number(10,0),
-        new_attachment_count number(10,0),
-        received_schedule_count number(10,0),
-        schedule_alert_count number(10,0),
-        finished_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (import_id)
+    create table ITV_EXP_APLCNT_IMP_RSLT (
+        IMP_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        RSLT_CD varchar2(20 char) not null,
+        APLCNT_TYPE varchar2(30 char),
+        APLCNT_NM varchar2(50 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_APLCNT_IMP_RSLT primary key (IMP_ID, APLCNT_NO)
     );
 
-    create table experienced_applicant_import_result (
-        import_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        result_code varchar2(20 char) not null,
-        applicant_type varchar2(30 char),
-        applicant_name varchar2(50 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (import_id, applicant_number)
+    create table ITV_EXP_APLCNT_LANG_CERT (
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        CTGR varchar2(20 char),
+        CERT_NM varchar2(100 char),
+        LANG varchar2(30 char),
+        GRD_SCORE varchar2(30 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_APLCNT_LANG_CERT primary key (APLCNT_NO, SEQ)
     );
 
-    create table experienced_applicant_language_certificate (
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        category varchar2(20 char),
-        certificate_name varchar2(100 char),
-        language varchar2(30 char),
-        grade_score varchar2(30 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (applicant_number, sequence_number)
+    create table ITV_EXP_APLCNT_MOTV (
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        ITM_NM varchar2(200 char),
+        CONT clob,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_APLCNT_MOTV primary key (APLCNT_NO, SEQ)
     );
 
-    create table experienced_applicant_motivation (
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        item_name varchar2(200 char),
-        content clob,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (applicant_number, sequence_number)
+    create table ITV_EXP_APLCNT_MST (
+        APLCNT_NO varchar2(20 char) not null,
+        APLCNT_TYPE varchar2(30 char),
+        NM varchar2(50 char) not null,
+        SRCNG_CHNL varchar2(50 char),
+        APLY_DEPT_CD varchar2(30 char),
+        APLY_DEPT_NM varchar2(100 char),
+        RECRTR_EMP_NO varchar2(30 char),
+        DATA_BASE_DT timestamp,
+        MIL_SVC_STAT varchar2(20 char),
+        MIL_PERIOD varchar2(50 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_APLCNT_MST primary key (APLCNT_NO)
     );
 
-    create table experienced_applicant_research_career (
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        research_organization varchar2(100 char),
-        start_at timestamp,
-        end_at timestamp,
-        research_title varchar2(300 char),
-        research_detail clob,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (applicant_number, sequence_number)
+    create table ITV_EXP_APLCNT_RSCH_CARR (
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        RSCH_ORG varchar2(100 char),
+        STRT_DT timestamp,
+        END_DT timestamp,
+        RSCH_TITLE varchar2(300 char),
+        RSCH_DTL clob,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_APLCNT_RSCH_CARR primary key (APLCNT_NO, SEQ)
     );
 
-    create table experienced_applicant_work_career (
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        company_name varchar2(100 char),
-        is_employed varchar2(1 char),
-        join_at timestamp,
-        leave_at timestamp,
-        is_main_career varchar2(1 char),
-        job_title varchar2(50 char),
-        job_duty varchar2(100 char),
-        work_country varchar2(50 char),
-        responsibilities clob,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (applicant_number, sequence_number)
+    create table ITV_EXP_APLCNT_WORK_CARR (
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        CMPNY_NM varchar2(100 char),
+        EMPL_YN varchar2(1 char),
+        ENTR_DT timestamp,
+        RETR_DT timestamp,
+        MAIN_CARR_YN varchar2(1 char),
+        JOB_TITLE varchar2(50 char),
+        JOB_DUTY varchar2(100 char),
+        WORK_CNTRY varchar2(50 char),
+        RESP clob,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_APLCNT_WORK_CARR primary key (APLCNT_NO, SEQ)
     );
 
-    create table experienced_follow_up_adoption (
-        recommendation_id varchar2(20 char) not null,
-        employee_number varchar2(30 char) not null,
-        adoption_method varchar2(20 char) not null,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recommendation_id, employee_number)
+    create table ITV_EXP_FLW_ADPT (
+        RCMD_ID varchar2(20 char) not null,
+        EMP_NO varchar2(30 char) not null,
+        ADPT_MTHD varchar2(20 char) not null,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_FLW_ADPT primary key (RCMD_ID, EMP_NO)
     );
 
-    create table experienced_follow_up_recommendation (
-        recommendation_id varchar2(20 char) not null,
-        interview_session_id varchar2(20 char) not null,
-        utterance_id varchar2(20 char),
-        question_id varchar2(20 char),
-        prepared_question_id varchar2(20 char),
-        origin_kind varchar2(20 char) not null,
-        agent_recommendation_key varchar2(50 char),
-        recommendation_text varchar2(1000 char) not null,
-        rationale varchar2(500 char),
-        ai_model_name varchar2(100 char),
-        prompt_version varchar2(30 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recommendation_id)
+    create table ITV_EXP_FLW_RCMD (
+        RCMD_ID varchar2(20 char) not null,
+        INTV_SESS_ID varchar2(20 char) not null,
+        UTTR_ID varchar2(20 char),
+        QST_ID varchar2(20 char),
+        PREP_QST_ID varchar2(20 char),
+        ORGN_TYPE varchar2(20 char) not null,
+        AGENT_RCMD_KEY varchar2(50 char),
+        RCMD_TXT varchar2(1000 char) not null,
+        RATNL varchar2(500 char),
+        AI_MODEL_NM varchar2(100 char),
+        PROMPT_VER varchar2(30 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_FLW_RCMD primary key (RCMD_ID)
     );
 
-    create table experienced_interview_kind_report (
-        kind_report_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        agent_id varchar2(20 char) not null,
-        pre_interview_report_id varchar2(20 char),
-        is_current varchar2(1 char) not null,
-        generation_status varchar2(20 char) not null,
-        creation_cause varchar2(30 char) not null,
-        attempt_count number(2) not null,
-        last_attempted_at timestamp not null,
-        next_attempt_at timestamp,
-        failure_reason varchar2(1000 char),
-        summary_items clob,
-        check_points clob,
-        career_summary clob,
-        ai_model_name varchar2(100 char),
-        prompt_version varchar2(30 char),
-        generated_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (kind_report_id)
+    create table ITV_EXP_INTV_RPT (
+        INTV_ID varchar2(20 char) not null,
+        RPT_STAT varchar2(20 char) not null,
+        CONT clob,
+        AI_MODEL_NM varchar2(100 char),
+        PROMPT_VER varchar2(30 char),
+        ATMPT_CNT number(3) not null,
+        LAST_ATMPT_DT timestamp,
+        NEXT_ATMPT_DT timestamp,
+        FAIL_RSN varchar2(1000 char),
+        SKIP_RSN varchar2(30 char),
+        GEN_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_INTV_RPT primary key (INTV_ID)
     );
 
-    create table experienced_interview_report (
-        interview_id varchar2(20 char) not null,
-        report_status varchar2(20 char) not null,
-        content clob,
-        ai_model_name varchar2(100 char),
-        prompt_version varchar2(30 char),
-        attempt_count number(3) not null,
-        last_attempted_at timestamp,
-        next_attempt_at timestamp,
-        failure_reason varchar2(1000 char),
-        skip_reason varchar2(30 char),
-        generated_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (interview_id)
+    create table ITV_EXP_INTV_SCHD (
+        INTV_ID varchar2(20 char) not null,
+        AGENT_ID varchar2(20 char),
+        APLCNT_NO varchar2(20 char) not null,
+        INTV_TYPE_CD varchar2(30 char) not null,
+        MATCH_STAT varchar2(20 char) not null,
+        SCHD_NO varchar2(30 char) not null,
+        STRT_DT timestamp not null,
+        END_DT timestamp,
+        PLACE_NM varchar2(100 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_INTV_SCHD primary key (INTV_ID)
     );
 
-    create table experienced_interview_schedule (
-        interview_id varchar2(20 char) not null,
-        agent_id varchar2(20 char),
-        applicant_number varchar2(20 char) not null,
-        interview_kind_code varchar2(30 char) not null,
-        match_status varchar2(20 char) not null,
-        schedule_number varchar2(30 char) not null,
-        start_at timestamp not null,
-        end_at timestamp,
-        place_name varchar2(100 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (interview_id)
+    create table ITV_EXP_INTV_SCHD_INTVR (
+        INTV_ID varchar2(20 char) not null,
+        EMP_NO varchar2(30 char) not null,
+        KNOX_ID varchar2(50 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_INTV_SCHD_INTVR primary key (INTV_ID, EMP_NO)
     );
 
-    create table experienced_interview_schedule_interviewer (
-        interview_id varchar2(20 char) not null,
-        employee_number varchar2(30 char) not null,
-        knox_id varchar2(50 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (interview_id, employee_number)
+    create table ITV_EXP_INTV_SESS (
+        INTV_SESS_ID varchar2(20 char) not null,
+        INTV_ID varchar2(20 char) not null,
+        SESS_STAT varchar2(20 char) not null,
+        MAIN_INTVR_EMP_NO varchar2(30 char),
+        STT_MODEL_NM varchar2(100 char),
+        STRT_DT timestamp,
+        STRT_ID varchar2(30 char),
+        END_DT timestamp,
+        END_ID varchar2(30 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_INTV_SESS primary key (INTV_SESS_ID)
     );
 
-    create table experienced_interview_session (
-        interview_session_id varchar2(20 char) not null,
-        interview_id varchar2(20 char) not null,
-        session_status varchar2(20 char) not null,
-        main_interviewer_employee_number varchar2(30 char),
-        speech_recognition_model_name varchar2(100 char),
-        started_at timestamp,
-        started_by varchar2(30 char),
-        ended_at timestamp,
-        ended_by varchar2(30 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (interview_session_id)
+    create table ITV_EXP_INTV_UTTR (
+        UTTR_ID varchar2(20 char) not null,
+        INTV_SESS_ID varchar2(20 char) not null,
+        QST_ID varchar2(20 char),
+        TRNSCR_SRC varchar2(10 char) not null,
+        SEQ number(10,0) not null,
+        SPKR varchar2(20 char) not null,
+        SPKR_MTHD varchar2(20 char),
+        RAW_TXT varchar2(1000 char),
+        RFN_TXT varchar2(1000 char),
+        STRT_OFST_MS number(10),
+        END_OFST_MS number(10),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_INTV_UTTR primary key (UTTR_ID)
     );
 
-    create table experienced_interview_utterance (
-        utterance_id varchar2(20 char) not null,
-        interview_session_id varchar2(20 char) not null,
-        question_id varchar2(20 char),
-        transcript_source varchar2(10 char) not null,
-        sequence_number number(10,0) not null,
-        speaker varchar2(20 char) not null,
-        speaker_method varchar2(20 char),
-        raw_text varchar2(1000 char),
-        refined_text varchar2(1000 char),
-        start_offset_milliseconds number(10),
-        end_offset_milliseconds number(10),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (utterance_id)
+    create table ITV_EXP_MAIL_SEND (
+        INTV_ID varchar2(20 char) not null,
+        EMP_NO varchar2(30 char) not null,
+        SEND_STAT varchar2(20 char) not null,
+        RCPT_EMAIL varchar2(200 char),
+        ATMPT_CNT number(3) not null,
+        LAST_ATMPT_DT timestamp,
+        NEXT_ATMPT_DT timestamp,
+        FAIL_RSN varchar2(1000 char),
+        SEND_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_MAIL_SEND primary key (INTV_ID, EMP_NO)
     );
 
-    create table experienced_mail_delivery (
-        interview_id varchar2(20 char) not null,
-        employee_number varchar2(30 char) not null,
-        delivery_status varchar2(20 char) not null,
-        recipient_email varchar2(200 char),
-        attempt_count number(3) not null,
-        last_attempted_at timestamp,
-        next_attempt_at timestamp,
-        failure_reason varchar2(1000 char),
-        sent_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (interview_id, employee_number)
+    create table ITV_EXP_PRE_RPT (
+        PRE_RPT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        CUR_YN varchar2(1 char) not null,
+        GEN_STAT varchar2(20 char) not null,
+        CRT_CAUSE varchar2(30 char) not null,
+        ATMPT_CNT number(3) not null,
+        LAST_ATMPT_DT timestamp not null,
+        NEXT_ATMPT_DT timestamp,
+        CONT clob,
+        FAIL_RSN varchar2(1000 char),
+        AI_MODEL_NM varchar2(100 char),
+        PROMPT_VER varchar2(30 char),
+        GEN_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_PRE_RPT primary key (PRE_RPT_ID)
     );
 
-    create table experienced_pre_interview_report (
-        pre_interview_report_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        is_current varchar2(1 char) not null,
-        generation_status varchar2(20 char) not null,
-        creation_cause varchar2(30 char) not null,
-        attempt_count number(2) not null,
-        last_attempted_at timestamp not null,
-        next_attempt_at timestamp,
-        content clob,
-        failure_reason varchar2(1000 char),
-        ai_model_name varchar2(100 char),
-        prompt_version varchar2(30 char),
-        generated_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (pre_interview_report_id)
+    create table ITV_EXP_PRE_RPT_ATCH (
+        PRE_RPT_ID varchar2(20 char) not null,
+        ATCH_ID varchar2(20 char) not null,
+        USE_STAT varchar2(20 char) not null,
+        FILE_NM varchar2(255 char) not null,
+        USED_EXTR_RND number(5),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_PRE_RPT_ATCH primary key (PRE_RPT_ID, ATCH_ID)
     );
 
-    create table experienced_pre_interview_report_attachment (
-        pre_interview_report_id varchar2(20 char) not null,
-        attachment_id varchar2(20 char) not null,
-        usage_status varchar2(20 char) not null,
-        file_name varchar2(255 char) not null,
-        used_extraction_round number(5),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (pre_interview_report_id, attachment_id)
+    create table ITV_EXP_QST_ASK (
+        ASK_MARK_ID varchar2(20 char) not null,
+        EMP_NO varchar2(30 char) not null,
+        QST_ID varchar2(20 char),
+        RCMD_ID varchar2(20 char),
+        ASK_SEQ number(10,0),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_QST_ASK primary key (ASK_MARK_ID)
     );
 
-    create table experienced_question (
-        question_id varchar2(20 char) not null,
-        question_set_id varchar2(20 char) not null,
-        parent_question_id varchar2(20 char),
-        question_type_id varchar2(20 char),
-        default_question_id varchar2(20 char),
-        copied_from_question_id varchar2(20 char),
-        is_fallback varchar2(1 char) not null,
-        sequence_number number(3) not null,
-        question_type_name varchar2(100 char),
-        question_type_priority number(10,0),
-        question_text varchar2(1000 char) not null,
-        first_question_score number(3),
-        expected_answer_types varchar2(400 char),
-        evaluation_guide varchar2(400 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (question_id)
+    create table ITV_EXP_QST_DTL (
+        QST_ID varchar2(20 char) not null,
+        QST_SET_ID varchar2(20 char) not null,
+        PRNT_QST_ID varchar2(20 char),
+        QST_TYPE_ID varchar2(20 char),
+        DFLT_QST_ID varchar2(20 char),
+        COPY_FROM_QST_ID varchar2(20 char),
+        FLBK_YN varchar2(1 char) not null,
+        SEQ number(3) not null,
+        QST_TYPE_NM varchar2(100 char),
+        QST_TYPE_PRIO number(10,0),
+        QST_TXT varchar2(1000 char) not null,
+        FIRST_QST_SCORE number(3),
+        EXPT_ANS_TYPE varchar2(400 char),
+        EVAL_GUIDE varchar2(400 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_QST_DTL primary key (QST_ID)
     );
 
-    create table experienced_question_asked_mark (
-        asked_mark_id varchar2(20 char) not null,
-        employee_number varchar2(30 char) not null,
-        question_id varchar2(20 char),
-        recommendation_id varchar2(20 char),
-        asked_at_sequence_number number(10,0),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (asked_mark_id)
+    create table ITV_EXP_QST_MST (
+        QST_SET_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        AGENT_ID varchar2(20 char) not null,
+        PERSONA_ID varchar2(20 char),
+        DFLT_QST_SET_ID varchar2(20 char),
+        BASE_QST_SET_ID varchar2(20 char),
+        PRE_RPT_ID varchar2(20 char),
+        TYPE_RPT_ID varchar2(20 char),
+        CUR_YN varchar2(1 char) not null,
+        GEN_RSLT varchar2(20 char) not null,
+        CRT_CAUSE varchar2(30 char) not null,
+        REGEN_SCOPE varchar2(20 char) not null,
+        TRGT_QST_CNT number(2) not null,
+        ATMPT_CNT number(3) not null,
+        LAST_ATMPT_DT timestamp not null,
+        NEXT_ATMPT_DT timestamp,
+        FAIL_RSN varchar2(1000 char),
+        AI_MODEL_NM varchar2(100 char),
+        PROMPT_VER varchar2(30 char),
+        GEN_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_QST_MST primary key (QST_SET_ID)
     );
 
-    create table experienced_question_set (
-        question_set_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        agent_id varchar2(20 char) not null,
-        persona_id varchar2(20 char),
-        default_question_set_id varchar2(20 char),
-        base_question_set_id varchar2(20 char),
-        pre_interview_report_id varchar2(20 char),
-        kind_report_id varchar2(20 char),
-        is_current varchar2(1 char) not null,
-        generation_result varchar2(20 char) not null,
-        creation_cause varchar2(30 char) not null,
-        regeneration_scope varchar2(20 char) not null,
-        target_question_count number(2) not null,
-        attempt_count number(2) not null,
-        last_attempted_at timestamp not null,
-        next_attempt_at timestamp,
-        failure_reason varchar2(1000 char),
-        ai_model_name varchar2(100 char),
-        prompt_version varchar2(30 char),
-        generated_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (question_set_id)
+    create table ITV_EXP_TYPE_RPT (
+        TYPE_RPT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        AGENT_ID varchar2(20 char) not null,
+        PRE_RPT_ID varchar2(20 char),
+        CUR_YN varchar2(1 char) not null,
+        GEN_STAT varchar2(20 char) not null,
+        CRT_CAUSE varchar2(30 char) not null,
+        ATMPT_CNT number(3) not null,
+        LAST_ATMPT_DT timestamp not null,
+        NEXT_ATMPT_DT timestamp,
+        FAIL_RSN varchar2(1000 char),
+        SUMM_ITM clob,
+        CHK_PNT clob,
+        CARR_SUMM clob,
+        AI_MODEL_NM varchar2(100 char),
+        PROMPT_VER varchar2(30 char),
+        GEN_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_TYPE_RPT primary key (TYPE_RPT_ID)
     );
 
-    create table follow_up_setting (
-        agent_id varchar2(20 char) not null,
-        generation_guide clob not null,
-        recommendation_count number(1) not null,
-        banned_question varchar2(1000 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (agent_id)
+    create table ITV_FLW_SET (
+        AGENT_ID varchar2(20 char) not null,
+        GEN_GUIDE clob not null,
+        RCMD_CNT number(1) not null,
+        BAN_QST varchar2(1000 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_FLW_SET primary key (AGENT_ID)
     );
 
-    create table new_grad_applicant (
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        name varchar2(50 char) not null,
-        company_name varchar2(100 char),
-        recruitment_year number(4),
-        recruitment_category varchar2(50 char),
-        recruitment_round varchar2(20 char),
-        apply_division varchar2(50 char),
-        job_group varchar2(50 char),
-        job_category varchar2(50 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, applicant_number)
+    create table ITV_NEW_APLCNT_ACT (
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        CTGR_CD varchar2(20 char),
+        CTGR varchar2(20 char),
+        ACT_TYPE varchar2(30 char),
+        STRT_YYYYMM varchar2(6 char),
+        END_YYYYMM varchar2(6 char),
+        ACT_NM varchar2(200 char),
+        ACT_DTL clob,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_APLCNT_ACT primary key (RECRT_ID, APLCNT_NO, SEQ)
     );
 
-    create table new_grad_applicant_activity (
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        category_code varchar2(20 char),
-        category varchar2(20 char),
-        activity_type varchar2(30 char),
-        start_year_month varchar2(6 char),
-        end_year_month varchar2(6 char),
-        activity_name varchar2(200 char),
-        activity_detail clob,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, applicant_number, sequence_number)
+    create table ITV_NEW_APLCNT_AWD (
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        AWD_TYPE varchar2(20 char),
+        AWD_YYYYMM varchar2(6 char),
+        AWD_NM varchar2(200 char),
+        AWD_ORG varchar2(100 char),
+        AWD_DTL clob,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_APLCNT_AWD primary key (RECRT_ID, APLCNT_NO, SEQ)
     );
 
-    create table new_grad_applicant_award (
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        award_type varchar2(20 char),
-        award_year_month varchar2(6 char),
-        award_name varchar2(200 char),
-        award_organization varchar2(100 char),
-        award_detail clob,
-        season_id varchar2(50 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, applicant_number, sequence_number)
+    create table ITV_NEW_APLCNT_CARR (
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        CMPNY_NM varchar2(100 char),
+        EMPL_YN varchar2(1 char),
+        ENTR_YYYYMM varchar2(6 char),
+        RETR_YYYYMM varchar2(6 char),
+        DEPT varchar2(100 char),
+        POS varchar2(50 char),
+        JOB_DUTY varchar2(100 char),
+        LOC varchar2(100 char),
+        INTERN_YN varchar2(1 char),
+        CARR_DTL clob,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_APLCNT_CARR primary key (RECRT_ID, APLCNT_NO, SEQ)
     );
 
-    create table new_grad_applicant_basic (
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        progress_stage varchar2(50 char),
-        pass_status varchar2(50 char),
-        apply_division_1 varchar2(50 char),
-        job_group_1 varchar2(50 char),
-        major_field varchar2(50 char),
-        desired_job_1 varchar2(50 char),
-        desired_job_2 varchar2(50 char),
-        desired_job_3 varchar2(50 char),
-        desired_region_1 varchar2(50 char),
-        desired_region_2 varchar2(50 char),
-        desired_region_3 varchar2(50 char),
-        hobby_and_skill varchar2(200 char),
-        respected_person varchar2(100 char),
-        respected_reason clob,
-        test_type varchar2(50 char),
-        job_posting_number varchar2(50 char),
-        final_education varchar2(50 char),
-        apply_education varchar2(50 char),
-        admission_year_month varchar2(6 char),
-        graduation_year_month varchar2(6 char),
-        graduation_status varchar2(20 char),
-        school_name varchar2(100 char),
-        major_name varchar2(100 char),
-        college_name varchar2(100 char),
-        grade_point_maximum number(3,2),
-        grade_point_earned number(3,2),
-        grade_point_converted number(5,2),
-        academic_note clob,
-        graduate_detail_major varchar2(100 char),
-        graduate_thesis_title varchar2(300 char),
-        advisor varchar2(50 char),
-        major_credit number(5,1),
-        major_grade_point_average number(5,2),
-        major_grade_point_maximum number(5,2),
-        major_grade_point_converted number(5,2),
-        liberal_credit number(5,1),
-        liberal_grade_point_average number(5,2),
-        liberal_grade_point_maximum number(5,2),
-        liberal_grade_point_converted number(5,2),
-        total_credit number(5,1),
-        total_grade_point_average number(5,2),
-        total_grade_point_maximum number(5,2),
-        total_grade_point_converted number(5,2),
-        main_activities clob,
-        military_service_status varchar2(20 char),
-        military_exemption_type varchar2(20 char),
-        military_exemption_reason varchar2(200 char),
-        military_branch varchar2(20 char),
-        military_discharge_type varchar2(20 char),
-        military_discharge_rank varchar2(20 char),
-        military_enlisted_at timestamp,
-        military_discharged_at timestamp,
-        required_language varchar2(100 char),
-        required_language_test_at timestamp,
-        required_language_grade varchar2(30 char),
-        required_language_test_location varchar2(100 char),
-        required_language_certificate_number varchar2(50 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, applicant_number)
+    create table ITV_NEW_APLCNT_CERT (
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        CTGR varchar2(20 char),
+        CERT_NM varchar2(100 char),
+        CERT_GRD varchar2(30 char),
+        SCORE number(6,1),
+        MAX_SCORE number(6,1),
+        ACQ_DT timestamp,
+        CERT_NO varchar2(50 char),
+        TEST_LOC varchar2(100 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_APLCNT_CERT primary key (RECRT_ID, APLCNT_NO, SEQ)
     );
 
-    create table new_grad_applicant_career (
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        company_name varchar2(100 char),
-        is_employed varchar2(1 char),
-        join_year_month varchar2(6 char),
-        leave_year_month varchar2(6 char),
-        department varchar2(100 char),
-        position varchar2(50 char),
-        job_duty varchar2(100 char),
-        location varchar2(100 char),
-        is_intern varchar2(1 char),
-        career_detail clob,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, applicant_number, sequence_number)
+    create table ITV_NEW_APLCNT_CRS (
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        CRS_TYPE varchar2(20 char),
+        SCHL_GRD number(2),
+        CRS_YYYY number(4),
+        SEM varchar2(10 char),
+        CRS_NM varchar2(100 char),
+        CRDT number(3,1),
+        GRD varchar2(5 char),
+        RMK varchar2(200 char),
+        SCHL_NM varchar2(100 char),
+        MAJOR_FIELD varchar2(50 char),
+        MAJOR_NM varchar2(100 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_APLCNT_CRS primary key (RECRT_ID, APLCNT_NO, SEQ)
     );
 
-    create table new_grad_applicant_certificate (
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        category varchar2(20 char),
-        certificate_name varchar2(100 char),
-        certificate_grade varchar2(30 char),
-        score number(6,1),
-        maximum_score number(6,1),
-        acquired_at timestamp,
-        certificate_number varchar2(50 char),
-        test_location varchar2(100 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, applicant_number, sequence_number)
+    create table ITV_NEW_APLCNT_EDU (
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        SEQ number(10,0) not null,
+        EDU_LVL varchar2(30 char),
+        ADMS_YYYYMM varchar2(6 char),
+        GRDT_YYYYMM varchar2(6 char),
+        GRDT_STAT varchar2(20 char),
+        SCHL_CD varchar2(20 char),
+        SCHL_NM varchar2(100 char),
+        APLY_EDU_YN varchar2(1 char),
+        MAJOR_FIELD varchar2(50 char),
+        MAJOR_NM varchar2(100 char),
+        COLG_NM varchar2(100 char),
+        GPA_MAX number(3,2),
+        GPA_EARN number(3,2),
+        GPA_CONV number(5,2),
+        ACAD_NOTE clob,
+        GRAD_DTL_MAJOR varchar2(100 char),
+        GRAD_THESIS_TITLE varchar2(300 char),
+        ADVSR varchar2(50 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_APLCNT_EDU primary key (RECRT_ID, APLCNT_NO, SEQ)
     );
 
-    create table new_grad_applicant_course (
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        course_type varchar2(20 char),
-        grade_year number(2),
-        course_year number(4),
-        semester varchar2(10 char),
-        course_name varchar2(100 char),
-        credit number(3,1),
-        grade varchar2(5 char),
-        remark varchar2(200 char),
-        school_name varchar2(100 char),
-        major_field varchar2(50 char),
-        major_name varchar2(100 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, applicant_number, sequence_number)
+    create table ITV_NEW_APLCNT_ESSAY (
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        ESSAY_TOPIC_1 varchar2(500 char),
+        ESSAY_1 clob,
+        ESSAY_TOPIC_2 varchar2(500 char),
+        ESSAY_2 clob,
+        ESSAY_TOPIC_3 varchar2(500 char),
+        ESSAY_3 clob,
+        ESSAY_TOPIC_4 varchar2(500 char),
+        ESSAY_4 clob,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_APLCNT_ESSAY primary key (RECRT_ID, APLCNT_NO)
     );
 
-    create table new_grad_applicant_education (
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        sequence_number number(10,0) not null,
-        education_level varchar2(30 char),
-        admission_year_month varchar2(6 char),
-        graduation_year_month varchar2(6 char),
-        graduation_status varchar2(20 char),
-        school_code varchar2(20 char),
-        school_name varchar2(100 char),
-        is_apply_education varchar2(1 char),
-        major_field varchar2(50 char),
-        major_name varchar2(100 char),
-        college_name varchar2(100 char),
-        grade_point_maximum number(3,2),
-        grade_point_earned number(3,2),
-        grade_point_converted number(5,2),
-        academic_note clob,
-        graduate_detail_major varchar2(100 char),
-        graduate_thesis_title varchar2(300 char),
-        advisor varchar2(50 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, applicant_number, sequence_number)
+    create table ITV_NEW_APLCNT_INFO (
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        PROG_STAGE varchar2(50 char),
+        PASS_STAT varchar2(50 char),
+        APLY_DIV_1 varchar2(50 char),
+        JOB_GRP_1 varchar2(50 char),
+        MAJOR_FIELD varchar2(50 char),
+        DSRD_JOB_1 varchar2(50 char),
+        DSRD_JOB_2 varchar2(50 char),
+        DSRD_JOB_3 varchar2(50 char),
+        DSRD_RGN_1 varchar2(50 char),
+        DSRD_RGN_2 varchar2(50 char),
+        DSRD_RGN_3 varchar2(50 char),
+        HOBBY_SKILL varchar2(200 char),
+        RSPCT_PERSON varchar2(100 char),
+        RSPCT_RSN clob,
+        TEST_TYPE varchar2(50 char),
+        JOB_POST_NO varchar2(50 char),
+        FINAL_EDU varchar2(50 char),
+        APLY_EDU varchar2(50 char),
+        ADMS_YYYYMM varchar2(6 char),
+        GRDT_YYYYMM varchar2(6 char),
+        GRDT_STAT varchar2(20 char),
+        SCHL_NM varchar2(100 char),
+        MAJOR_NM varchar2(100 char),
+        COLG_NM varchar2(100 char),
+        GPA_MAX number(3,2),
+        GPA_EARN number(3,2),
+        GPA_CONV number(5,2),
+        ACAD_NOTE clob,
+        GRAD_DTL_MAJOR varchar2(100 char),
+        GRAD_THESIS_TITLE varchar2(300 char),
+        ADVSR varchar2(50 char),
+        MAJOR_CRDT number(5,1),
+        MAJOR_GPA_AVG number(5,2),
+        MAJOR_GPA_MAX number(5,2),
+        MAJOR_GPA_CONV number(5,2),
+        LBRL_CRDT number(5,1),
+        LBRL_GPA_AVG number(5,2),
+        LBRL_GPA_MAX number(5,2),
+        LBRL_GPA_CONV number(5,2),
+        TOT_CRDT number(5,1),
+        TOT_GPA_AVG number(5,2),
+        TOT_GPA_MAX number(5,2),
+        TOT_GPA_CONV number(5,2),
+        MAIN_ACT clob,
+        MIL_SVC_STAT varchar2(20 char),
+        MIL_EXMP_TYPE varchar2(20 char),
+        MIL_EXMP_RSN varchar2(200 char),
+        MIL_BRANCH varchar2(20 char),
+        MIL_DSCHG_TYPE varchar2(20 char),
+        MIL_DSCHG_RANK varchar2(20 char),
+        MIL_ENLST_DT timestamp,
+        MIL_DSCHG_DT timestamp,
+        REQD_LANG varchar2(100 char),
+        REQD_LANG_TEST_DT timestamp,
+        REQD_LANG_GRD varchar2(30 char),
+        REQD_LANG_TEST_LOC varchar2(100 char),
+        REQD_LANG_CERT_NO varchar2(50 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_APLCNT_INFO primary key (RECRT_ID, APLCNT_NO)
     );
 
-    create table new_grad_applicant_essay (
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        rw varchar2(50 char),
-        essay_topic_1 varchar2(500 char),
-        essay_1 clob,
-        essay_topic_2 varchar2(500 char),
-        essay_2 clob,
-        essay_topic_3 varchar2(500 char),
-        essay_3 clob,
-        essay_topic_4 varchar2(500 char),
-        essay_4 clob,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, applicant_number)
+    create table ITV_NEW_APLCNT_MST (
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        NM varchar2(50 char) not null,
+        CMPNY_NM varchar2(100 char),
+        RECRT_YYYY number(4),
+        RECRT_CTGR varchar2(50 char),
+        RECRT_RND varchar2(20 char),
+        APLY_DIV varchar2(50 char),
+        JOB_GRP varchar2(50 char),
+        JOB_CTGR varchar2(50 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_APLCNT_MST primary key (RECRT_ID, APLCNT_NO)
     );
 
-    create table new_grad_applicant_schedule (
-        recruitment_id varchar2(20 char) not null,
-        interview_kind_code varchar2(30 char) not null,
-        applicant_number varchar2(20 char) not null,
-        group_code varchar2(30 char) not null,
-        interview_order number(5) not null,
-        time_slot varchar2(10 char),
-        file_applicant_name varchar2(50 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, interview_kind_code, applicant_number)
+    create table ITV_NEW_APLCNT_SCHD (
+        RECRT_ID varchar2(20 char) not null,
+        INTV_TYPE_CD varchar2(30 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        GRP_CD varchar2(30 char) not null,
+        INTV_SEQ number(5) not null,
+        TIME_SLOT varchar2(10 char),
+        FILE_APLCNT_NM varchar2(50 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_APLCNT_SCHD primary key (RECRT_ID, INTV_TYPE_CD, APLCNT_NO)
     );
 
-    create table new_grad_interview_kind_report (
-        kind_report_id varchar2(20 char) not null,
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        agent_id varchar2(20 char) not null,
-        pre_interview_report_id varchar2(20 char),
-        is_current varchar2(1 char) not null,
-        generation_status varchar2(20 char) not null,
-        creation_cause varchar2(30 char) not null,
-        needs_regeneration varchar2(1 char) not null,
-        attempt_count number(2) not null,
-        last_attempted_at timestamp not null,
-        next_attempt_at timestamp,
-        failure_reason varchar2(1000 char),
-        summary_items clob,
-        check_points clob,
-        career_summary clob,
-        ai_model_name varchar2(100 char),
-        prompt_version varchar2(30 char),
-        generated_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (kind_report_id)
+    create table ITV_NEW_INTVR_GRP (
+        RECRT_ID varchar2(20 char) not null,
+        INTV_TYPE_CD varchar2(30 char) not null,
+        GRP_CD varchar2(30 char) not null,
+        INTV_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_INTVR_GRP primary key (RECRT_ID, INTV_TYPE_CD, GRP_CD)
     );
 
-    create table new_grad_interviewer_group (
-        recruitment_id varchar2(20 char) not null,
-        interview_kind_code varchar2(30 char) not null,
-        group_code varchar2(30 char) not null,
-        interview_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, interview_kind_code, group_code)
+    create table ITV_NEW_INTVR_SCHD (
+        RECRT_ID varchar2(20 char) not null,
+        INTV_TYPE_CD varchar2(30 char) not null,
+        GRP_CD varchar2(30 char) not null,
+        EMP_NO varchar2(30 char) not null,
+        KNOX_ID varchar2(50 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_INTVR_SCHD primary key (RECRT_ID, INTV_TYPE_CD, GRP_CD, EMP_NO)
     );
 
-    create table new_grad_interviewer_schedule (
-        recruitment_id varchar2(20 char) not null,
-        interview_kind_code varchar2(30 char) not null,
-        group_code varchar2(30 char) not null,
-        employee_number varchar2(30 char) not null,
-        knox_id varchar2(50 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id, interview_kind_code, group_code, employee_number)
+    create table ITV_NEW_PRE_RPT (
+        PRE_RPT_ID varchar2(20 char) not null,
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        CUR_YN varchar2(1 char) not null,
+        GEN_STAT varchar2(20 char) not null,
+        CRT_CAUSE varchar2(30 char) not null,
+        REGEN_NEED_YN varchar2(1 char) not null,
+        ATMPT_CNT number(3) not null,
+        LAST_ATMPT_DT timestamp not null,
+        NEXT_ATMPT_DT timestamp,
+        CONT clob,
+        FAIL_RSN varchar2(1000 char),
+        AI_MODEL_NM varchar2(100 char),
+        PROMPT_VER varchar2(30 char),
+        GEN_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_PRE_RPT primary key (PRE_RPT_ID)
     );
 
-    create table new_grad_pre_interview_report (
-        pre_interview_report_id varchar2(20 char) not null,
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        is_current varchar2(1 char) not null,
-        generation_status varchar2(20 char) not null,
-        creation_cause varchar2(30 char) not null,
-        needs_regeneration varchar2(1 char) not null,
-        attempt_count number(2) not null,
-        last_attempted_at timestamp not null,
-        next_attempt_at timestamp,
-        content clob,
-        failure_reason varchar2(1000 char),
-        ai_model_name varchar2(100 char),
-        prompt_version varchar2(30 char),
-        generated_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (pre_interview_report_id)
+    create table ITV_NEW_QST_ASK (
+        QST_ID varchar2(20 char) not null,
+        EMP_NO varchar2(30 char) not null,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_QST_ASK primary key (QST_ID, EMP_NO)
     );
 
-    create table new_grad_question (
-        question_id varchar2(20 char) not null,
-        question_set_id varchar2(20 char) not null,
-        parent_question_id varchar2(20 char),
-        question_type_id varchar2(20 char),
-        default_question_id varchar2(20 char),
-        copied_from_question_id varchar2(20 char),
-        is_fallback varchar2(1 char) not null,
-        sequence_number number(3) not null,
-        question_type_name varchar2(100 char),
-        question_type_priority number(10,0),
-        question_text varchar2(1000 char) not null,
-        first_question_score number(3),
-        expected_answer_types varchar2(400 char),
-        evaluation_guide varchar2(400 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (question_id)
+    create table ITV_NEW_QST_DTL (
+        QST_ID varchar2(20 char) not null,
+        QST_SET_ID varchar2(20 char) not null,
+        PRNT_QST_ID varchar2(20 char),
+        QST_TYPE_ID varchar2(20 char),
+        DFLT_QST_ID varchar2(20 char),
+        COPY_FROM_QST_ID varchar2(20 char),
+        FLBK_YN varchar2(1 char) not null,
+        SEQ number(3) not null,
+        QST_TYPE_NM varchar2(100 char),
+        QST_TYPE_PRIO number(10,0),
+        QST_TXT varchar2(1000 char) not null,
+        FIRST_QST_SCORE number(3),
+        EXPT_ANS_TYPE varchar2(400 char),
+        EVAL_GUIDE varchar2(400 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_QST_DTL primary key (QST_ID)
     );
 
-    create table new_grad_question_asked_mark (
-        question_id varchar2(20 char) not null,
-        employee_number varchar2(30 char) not null,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (question_id, employee_number)
+    create table ITV_NEW_QST_MST (
+        QST_SET_ID varchar2(20 char) not null,
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        AGENT_ID varchar2(20 char) not null,
+        PERSONA_ID varchar2(20 char),
+        DFLT_QST_SET_ID varchar2(20 char),
+        BASE_QST_SET_ID varchar2(20 char),
+        PRE_RPT_ID varchar2(20 char),
+        TYPE_RPT_ID varchar2(20 char),
+        CUR_YN varchar2(1 char) not null,
+        GEN_RSLT varchar2(20 char) not null,
+        CRT_CAUSE varchar2(30 char) not null,
+        REGEN_SCOPE varchar2(20 char) not null,
+        REGEN_NEED_YN varchar2(1 char) not null,
+        TRGT_QST_CNT number(2) not null,
+        ATMPT_CNT number(3) not null,
+        LAST_ATMPT_DT timestamp not null,
+        NEXT_ATMPT_DT timestamp,
+        FAIL_RSN varchar2(1000 char),
+        AI_MODEL_NM varchar2(100 char),
+        PROMPT_VER varchar2(30 char),
+        GEN_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_QST_MST primary key (QST_SET_ID)
     );
 
-    create table new_grad_question_set (
-        question_set_id varchar2(20 char) not null,
-        recruitment_id varchar2(20 char) not null,
-        applicant_number varchar2(20 char) not null,
-        agent_id varchar2(20 char) not null,
-        persona_id varchar2(20 char),
-        default_question_set_id varchar2(20 char),
-        base_question_set_id varchar2(20 char),
-        pre_interview_report_id varchar2(20 char),
-        kind_report_id varchar2(20 char),
-        is_current varchar2(1 char) not null,
-        generation_result varchar2(20 char) not null,
-        creation_cause varchar2(30 char) not null,
-        regeneration_scope varchar2(20 char) not null,
-        needs_regeneration varchar2(1 char) not null,
-        target_question_count number(2) not null,
-        attempt_count number(2) not null,
-        last_attempted_at timestamp not null,
-        next_attempt_at timestamp,
-        failure_reason varchar2(1000 char),
-        ai_model_name varchar2(100 char),
-        prompt_version varchar2(30 char),
-        generated_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (question_set_id)
+    create table ITV_NEW_RECRT_MST (
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_TYPE varchar2(30 char) not null,
+        STAT varchar2(20 char) not null,
+        RECRT_NM varchar2(60 char) not null,
+        INTV_STRT_DT date,
+        INTV_END_DT date,
+        REGEN_SCHD_DT timestamp,
+        REGEN_REQ_DT timestamp,
+        REGEN_REQ_ID varchar2(30 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_RECRT_MST primary key (RECRT_ID)
     );
 
-    create table new_grad_recruitment (
-        recruitment_id varchar2(20 char) not null,
-        applicant_type varchar2(30 char) not null,
-        status varchar2(20 char) not null,
-        recruitment_name varchar2(60 char) not null,
-        interview_start_date date,
-        interview_end_date date,
-        regeneration_scheduled_at timestamp,
-        regeneration_requested_at timestamp,
-        regeneration_requested_by varchar2(30 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (recruitment_id)
+    create table ITV_NEW_TYPE_RPT (
+        TYPE_RPT_ID varchar2(20 char) not null,
+        RECRT_ID varchar2(20 char) not null,
+        APLCNT_NO varchar2(20 char) not null,
+        AGENT_ID varchar2(20 char) not null,
+        PRE_RPT_ID varchar2(20 char),
+        CUR_YN varchar2(1 char) not null,
+        GEN_STAT varchar2(20 char) not null,
+        CRT_CAUSE varchar2(30 char) not null,
+        REGEN_NEED_YN varchar2(1 char) not null,
+        ATMPT_CNT number(3) not null,
+        LAST_ATMPT_DT timestamp not null,
+        NEXT_ATMPT_DT timestamp,
+        FAIL_RSN varchar2(1000 char),
+        SUMM_ITM clob,
+        CHK_PNT clob,
+        CARR_SUMM clob,
+        AI_MODEL_NM varchar2(100 char),
+        PROMPT_VER varchar2(30 char),
+        GEN_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_TYPE_RPT primary key (TYPE_RPT_ID)
     );
 
-    create table permission (
-        permission_code varchar2(30 char) not null,
-        is_enabled varchar2(1 char) not null,
-        permission_name varchar2(100 char) not null,
-        description varchar2(1000 char),
-        sort_order number(10,0) not null,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (permission_code)
+    create table ITV_PERM_ASGN (
+        PERM_ASGN_ID varchar2(20 char) not null,
+        PERM_CD varchar2(30 char) not null,
+        EMP_NO varchar2(30 char),
+        DEPT_CD varchar2(30 char),
+        GRANT_SRC varchar2(30 char) not null,
+        STRT_DT timestamp not null,
+        END_DT timestamp,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_PERM_ASGN primary key (PERM_ASGN_ID)
     );
 
-    create table permission_assignment (
-        permission_assignment_id varchar2(20 char) not null,
-        permission_code varchar2(30 char) not null,
-        employee_number varchar2(30 char),
-        department_code varchar2(30 char),
-        grant_source varchar2(30 char) not null,
-        start_at timestamp not null,
-        end_at timestamp,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (permission_assignment_id)
+    create table ITV_PERM_MST (
+        PERM_CD varchar2(30 char) not null,
+        USE_YN varchar2(1 char) not null,
+        PERM_NM varchar2(100 char) not null,
+        DSCR varchar2(1000 char),
+        SORT_SEQ number(10,0) not null,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_PERM_MST primary key (PERM_CD)
     );
 
-    create table persona (
-        persona_id varchar2(20 char) not null,
-        is_enabled varchar2(1 char) not null,
-        persona_name varchar2(100 char) not null,
-        description varchar2(1000 char) not null,
-        interview_style varchar2(1000 char) not null,
-        question_length varchar2(10 char) not null,
-        follow_up_guide varchar2(1000 char),
-        guard_rule varchar2(1000 char),
-        badge_tone varchar2(30 char) not null,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (persona_id)
+    create table ITV_PERSONA_MST (
+        PERSONA_ID varchar2(20 char) not null,
+        USE_YN varchar2(1 char) not null,
+        PERSONA_NM varchar2(100 char) not null,
+        DSCR varchar2(1000 char) not null,
+        INTV_STYLE varchar2(1000 char) not null,
+        QST_LEN varchar2(10 char) not null,
+        FLW_GUIDE varchar2(1000 char),
+        GUARD_RULE varchar2(1000 char),
+        BADGE_TONE varchar2(30 char) not null,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_PERSONA_MST primary key (PERSONA_ID)
     );
 
-    create table question_generation_setting (
-        agent_id varchar2(20 char) not null,
-        max_question_count number(2) not null,
-        expected_follow_up_count number(1) not null,
-        banned_question varchar2(1000 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (agent_id)
+    create table ITV_QST_GEN_SET (
+        AGENT_ID varchar2(20 char) not null,
+        MAX_QST_CNT number(2) not null,
+        EXPT_FLW_CNT number(1) not null,
+        BAN_QST varchar2(1000 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_QST_GEN_SET primary key (AGENT_ID)
     );
 
-    create table question_type (
-        question_type_id varchar2(20 char) not null,
-        agent_id varchar2(20 char) not null,
-        is_enabled varchar2(1 char) not null,
-        is_fill_only varchar2(1 char) not null,
-        sort_order number(10,0) not null,
-        priority_rank number(10,0) not null,
-        group_name varchar2(50 char),
-        question_type_name varchar2(100 char) not null,
-        description varchar2(500 char) not null,
-        purpose varchar2(200 char),
-        generation_criteria clob not null,
-        target_kind varchar2(10 char) not null,
-        target_rule varchar2(1000 char),
-        unsure_action varchar2(10 char) not null,
-        question_examples varchar2(1000 char),
-        fallback_question varchar2(500 char),
-        banned_question varchar2(1000 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (question_type_id)
+    create table ITV_QST_TYPE (
+        QST_TYPE_ID varchar2(20 char) not null,
+        AGENT_ID varchar2(20 char) not null,
+        USE_YN varchar2(1 char) not null,
+        FILL_ONLY_YN varchar2(1 char) not null,
+        SORT_SEQ number(10,0) not null,
+        PRIO_RANK number(10,0) not null,
+        GRP_NM varchar2(50 char),
+        QST_TYPE_NM varchar2(100 char) not null,
+        DSCR varchar2(500 char) not null,
+        PURP varchar2(200 char),
+        GEN_CRIT clob not null,
+        TRGT_TYPE varchar2(10 char) not null,
+        TRGT_RULE varchar2(1000 char),
+        UNSURE_ACTN varchar2(10 char) not null,
+        QST_EXMPL varchar2(1000 char),
+        FLBK_QST varchar2(500 char),
+        BAN_QST varchar2(1000 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_QST_TYPE primary key (QST_TYPE_ID)
     );
 
-    create table report_item (
-        report_item_id varchar2(20 char) not null,
-        agent_id varchar2(20 char) not null,
-        sort_order number(10,0) not null,
-        item_name varchar2(100 char) not null,
-        description varchar2(500 char),
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (report_item_id)
+    create table ITV_RPT_ITM (
+        RPT_ITM_ID varchar2(20 char) not null,
+        AGENT_ID varchar2(20 char) not null,
+        SORT_SEQ number(10,0) not null,
+        ITM_NM varchar2(100 char) not null,
+        DSCR varchar2(500 char),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_RPT_ITM primary key (RPT_ITM_ID)
     );
 
-    create table report_setting (
-        agent_id varchar2(20 char) not null,
-        include_good varchar2(1 char) not null,
-        include_weak varchar2(1 char) not null,
-        include_unknown varchar2(1 char) not null,
-        include_quote varchar2(1 char) not null,
-        writing_guide clob not null,
-        created_by varchar2(30 char) not null,
-        created_at timestamp not null,
-        updated_by varchar2(30 char) not null,
-        updated_at timestamp not null,
-        is_deleted varchar2(1 char) not null,
-        primary key (agent_id)
+    create table ITV_RPT_SET (
+        AGENT_ID varchar2(20 char) not null,
+        GOOD_INCL_YN varchar2(1 char) not null,
+        WEAK_INCL_YN varchar2(1 char) not null,
+        UNKN_INCL_YN varchar2(1 char) not null,
+        QUOTE_INCL_YN varchar2(1 char) not null,
+        WRT_GUIDE clob not null,
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_RPT_SET primary key (AGENT_ID)
     );
-create index agent_applicant_type_index on agent (applicant_type);
-create index exp_applicant_attachment_applicant_number_index on experienced_applicant_attachment (applicant_number, sequence_number);
-create index exp_applicant_import_created_at_index on experienced_applicant_import (created_at);
-create index exp_applicant_import_result_applicant_number_index on experienced_applicant_import_result (applicant_number);
-create index exp_follow_up_recommendation_agent_key_index on experienced_follow_up_recommendation (interview_session_id, agent_recommendation_key);
-create index exp_follow_up_recommendation_utterance_id_index on experienced_follow_up_recommendation (utterance_id);
-create index exp_follow_up_recommendation_question_id_index on experienced_follow_up_recommendation (question_id);
-create index exp_follow_up_recommendation_prepared_question_id_index on experienced_follow_up_recommendation (prepared_question_id);
-create index exp_interview_kind_report_applicant_number_index on experienced_interview_kind_report (applicant_number);
-create index exp_interview_kind_report_agent_id_index on experienced_interview_kind_report (agent_id);
-create index exp_interview_kind_report_pre_interview_report_id_index on experienced_interview_kind_report (pre_interview_report_id);
-create index exp_interview_kind_report_generation_status_next_attempt_at_index on experienced_interview_kind_report (generation_status, next_attempt_at);
-create index exp_interview_report_report_status_next_attempt_at_index on experienced_interview_report (report_status, next_attempt_at);
-create index exp_interview_schedule_applicant_number_index on experienced_interview_schedule (applicant_number);
-create index exp_interview_schedule_start_at_index on experienced_interview_schedule (start_at);
-create index exp_interview_schedule_agent_id_index on experienced_interview_schedule (agent_id);
-
-    alter table experienced_interview_schedule 
-       add constraint exp_interview_schedule_source_unique unique (schedule_number);
-create index exp_interview_schedule_interviewer_employee_number_index on experienced_interview_schedule_interviewer (employee_number);
-create index exp_interview_session_interview_id_index on experienced_interview_session (interview_id);
-create index exp_interview_utterance_question_id_index on experienced_interview_utterance (question_id);
-
-    alter table experienced_interview_utterance 
-       add constraint exp_interview_utterance_order_unique unique (interview_session_id, transcript_source, sequence_number);
-create index exp_mail_delivery_delivery_status_next_attempt_at_index on experienced_mail_delivery (delivery_status, next_attempt_at);
-create index exp_pre_interview_report_applicant_number_index on experienced_pre_interview_report (applicant_number);
-create index exp_pre_interview_report_generation_status_next_attempt_at_index on experienced_pre_interview_report (generation_status, next_attempt_at);
-create index exp_pre_interview_report_attachment_attachment_id_index on experienced_pre_interview_report_attachment (attachment_id);
-create index exp_question_set_index on experienced_question (question_set_id, parent_question_id, sequence_number);
-create index exp_question_parent_question_id_index on experienced_question (parent_question_id);
-create index exp_question_copied_from_question_id_index on experienced_question (copied_from_question_id);
-create index exp_question_default_question_id_index on experienced_question (default_question_id);
-create index exp_question_question_type_id_index on experienced_question (question_type_id);
-create index exp_question_asked_mark_question_index on experienced_question_asked_mark (employee_number, question_id);
-create index exp_question_asked_mark_recommendation_index on experienced_question_asked_mark (employee_number, recommendation_id);
-create index exp_question_asked_mark_question_id_index on experienced_question_asked_mark (question_id);
-create index exp_question_asked_mark_recommendation_id_index on experienced_question_asked_mark (recommendation_id);
-create index exp_question_set_applicant_number_agent_id_index on experienced_question_set (applicant_number, agent_id);
-create index exp_question_set_agent_id_index on experienced_question_set (agent_id);
-create index exp_question_set_generation_result_next_attempt_at_index on experienced_question_set (generation_result, next_attempt_at);
-create index exp_question_set_pre_interview_report_id_index on experienced_question_set (pre_interview_report_id);
-create index exp_question_set_kind_report_id_index on experienced_question_set (kind_report_id);
-create index exp_question_set_base_question_set_id_index on experienced_question_set (base_question_set_id);
-create index exp_question_set_persona_id_index on experienced_question_set (persona_id);
-create index exp_question_set_default_question_set_id_index on experienced_question_set (default_question_set_id);
-create index new_grad_applicant_created_at_index on new_grad_applicant (recruitment_id, created_at);
-create index new_grad_applicant_activity_created_at_index on new_grad_applicant_activity (recruitment_id, created_at);
-create index new_grad_applicant_award_created_at_index on new_grad_applicant_award (recruitment_id, created_at);
-create index new_grad_applicant_basic_created_at_index on new_grad_applicant_basic (recruitment_id, created_at);
-create index new_grad_applicant_career_created_at_index on new_grad_applicant_career (recruitment_id, created_at);
-create index new_grad_applicant_certificate_created_at_index on new_grad_applicant_certificate (recruitment_id, created_at);
-create index new_grad_applicant_course_created_at_index on new_grad_applicant_course (recruitment_id, created_at);
-create index new_grad_applicant_education_created_at_index on new_grad_applicant_education (recruitment_id, created_at);
-create index new_grad_applicant_essay_created_at_index on new_grad_applicant_essay (recruitment_id, created_at);
-
-    alter table new_grad_applicant_schedule 
-       add constraint new_grad_applicant_schedule_unique_1 unique (recruitment_id, interview_kind_code, group_code, interview_order);
-create index new_grad_interview_kind_report_recruitment_id_applicant_number_index on new_grad_interview_kind_report (recruitment_id, applicant_number);
-create index new_grad_interview_kind_report_agent_id_index on new_grad_interview_kind_report (agent_id);
-create index new_grad_interview_kind_report_pre_interview_report_id_index on new_grad_interview_kind_report (pre_interview_report_id);
-create index new_grad_interview_kind_report_generation_status_next_attempt_at_index on new_grad_interview_kind_report (generation_status, next_attempt_at);
-create index new_grad_interviewer_schedule_employee_number_index on new_grad_interviewer_schedule (employee_number);
-create index new_grad_pre_interview_report_recruitment_id_applicant_number_index on new_grad_pre_interview_report (recruitment_id, applicant_number);
-create index new_grad_pre_interview_report_generation_status_next_attempt_at_index on new_grad_pre_interview_report (generation_status, next_attempt_at);
-create index new_grad_question_set_index on new_grad_question (question_set_id, parent_question_id, sequence_number);
-create index new_grad_question_parent_question_id_index on new_grad_question (parent_question_id);
-create index new_grad_question_copied_from_question_id_index on new_grad_question (copied_from_question_id);
-create index new_grad_question_default_question_id_index on new_grad_question (default_question_id);
-create index new_grad_question_question_type_id_index on new_grad_question (question_type_id);
-create index new_grad_question_asked_mark_employee_number_index on new_grad_question_asked_mark (employee_number);
-create index new_grad_question_set_recruitment_id_agent_id_applicant_number_index on new_grad_question_set (recruitment_id, agent_id, applicant_number);
-create index new_grad_question_set_agent_id_index on new_grad_question_set (agent_id);
-create index new_grad_question_set_generation_result_next_attempt_at_index on new_grad_question_set (generation_result, next_attempt_at);
-create index new_grad_question_set_pre_interview_report_id_index on new_grad_question_set (pre_interview_report_id);
-create index new_grad_question_set_kind_report_id_index on new_grad_question_set (kind_report_id);
-create index new_grad_question_set_base_question_set_id_index on new_grad_question_set (base_question_set_id);
-create index new_grad_question_set_persona_id_index on new_grad_question_set (persona_id);
-create index new_grad_question_set_default_question_set_id_index on new_grad_question_set (default_question_set_id);
-create index new_grad_recruitment_status_interview_end_date_index on new_grad_recruitment (status, interview_end_date);
-create index permission_assignment_employee_number_index on permission_assignment (employee_number);
-create index permission_assignment_department_code_index on permission_assignment (department_code);
-
-    alter table permission_assignment 
-       add constraint permission_assignment_target_unique unique (permission_code, employee_number, department_code, grant_source);
-create index question_type_agent_id_sort_order_index on question_type (agent_id, sort_order);
-create index report_item_agent_id_sort_order_index on report_item (agent_id, sort_order);
+create index IX_ITV_AGENT_MST_01 on ITV_AGENT_MST (APLCNT_TYPE);
+create index IX_ITV_EXP_APLCNT_ATCH_03 on ITV_EXP_APLCNT_ATCH (APLCNT_NO, SEQ);
+create index IX_ITV_EXP_APLCNT_IMP_01 on ITV_EXP_APLCNT_IMP (REG_DT);
+create index IX_ITV_EXP_APLCNT_IMP_RSLT_01 on ITV_EXP_APLCNT_IMP_RSLT (APLCNT_NO);
+create index IX_ITV_EXP_FLW_RCMD_01 on ITV_EXP_FLW_RCMD (INTV_SESS_ID, AGENT_RCMD_KEY);
+create index IX_ITV_EXP_FLW_RCMD_02 on ITV_EXP_FLW_RCMD (UTTR_ID);
+create index IX_ITV_EXP_FLW_RCMD_03 on ITV_EXP_FLW_RCMD (QST_ID);
+create index IX_ITV_EXP_FLW_RCMD_04 on ITV_EXP_FLW_RCMD (PREP_QST_ID);
+create index IX_ITV_EXP_INTV_RPT_01 on ITV_EXP_INTV_RPT (RPT_STAT, NEXT_ATMPT_DT);
+create index IX_ITV_EXP_INTV_SCHD_01 on ITV_EXP_INTV_SCHD (SCHD_NO);
+create index IX_ITV_EXP_INTV_SCHD_02 on ITV_EXP_INTV_SCHD (APLCNT_NO, MATCH_STAT, STRT_DT);
+create index IX_ITV_EXP_INTV_SCHD_03 on ITV_EXP_INTV_SCHD (STRT_DT);
+create index IX_ITV_EXP_INTV_SCHD_04 on ITV_EXP_INTV_SCHD (AGENT_ID);
+create index IX_ITV_EXP_INTV_SCHD_INTVR_01 on ITV_EXP_INTV_SCHD_INTVR (EMP_NO);
+create index IX_ITV_EXP_INTV_SESS_01 on ITV_EXP_INTV_SESS (INTV_ID);
+create index IX_ITV_EXP_INTV_UTTR_01 on ITV_EXP_INTV_UTTR (INTV_SESS_ID, TRNSCR_SRC, SEQ);
+create index IX_ITV_EXP_INTV_UTTR_02 on ITV_EXP_INTV_UTTR (QST_ID);
+create index IX_ITV_EXP_MAIL_SEND_01 on ITV_EXP_MAIL_SEND (SEND_STAT, NEXT_ATMPT_DT);
+create index IX_ITV_EXP_PRE_RPT_01 on ITV_EXP_PRE_RPT (APLCNT_NO);
+create index IX_ITV_EXP_PRE_RPT_02 on ITV_EXP_PRE_RPT (GEN_STAT, NEXT_ATMPT_DT);
+create index IX_ITV_EXP_PRE_RPT_ATCH_01 on ITV_EXP_PRE_RPT_ATCH (ATCH_ID);
+create index IX_ITV_EXP_QST_ASK_03 on ITV_EXP_QST_ASK (EMP_NO, QST_ID);
+create index IX_ITV_EXP_QST_ASK_04 on ITV_EXP_QST_ASK (EMP_NO, RCMD_ID);
+create index IX_ITV_EXP_QST_ASK_01 on ITV_EXP_QST_ASK (QST_ID);
+create index IX_ITV_EXP_QST_ASK_02 on ITV_EXP_QST_ASK (RCMD_ID);
+create index IX_ITV_EXP_QST_DTL_01 on ITV_EXP_QST_DTL (QST_SET_ID, PRNT_QST_ID, SEQ);
+create index IX_ITV_EXP_QST_DTL_02 on ITV_EXP_QST_DTL (PRNT_QST_ID);
+create index IX_ITV_EXP_QST_DTL_03 on ITV_EXP_QST_DTL (COPY_FROM_QST_ID);
+create index IX_ITV_EXP_QST_DTL_05 on ITV_EXP_QST_DTL (DFLT_QST_ID);
+create index IX_ITV_EXP_QST_DTL_04 on ITV_EXP_QST_DTL (QST_TYPE_ID);
+create index IX_ITV_EXP_QST_MST_01 on ITV_EXP_QST_MST (APLCNT_NO, AGENT_ID);
+create index IX_ITV_EXP_QST_MST_02 on ITV_EXP_QST_MST (AGENT_ID);
+create index IX_ITV_EXP_QST_MST_03 on ITV_EXP_QST_MST (GEN_RSLT, NEXT_ATMPT_DT);
+create index IX_ITV_EXP_QST_MST_04 on ITV_EXP_QST_MST (PRE_RPT_ID);
+create index IX_ITV_EXP_QST_MST_05 on ITV_EXP_QST_MST (TYPE_RPT_ID);
+create index IX_ITV_EXP_QST_MST_06 on ITV_EXP_QST_MST (BASE_QST_SET_ID);
+create index IX_ITV_EXP_QST_MST_07 on ITV_EXP_QST_MST (PERSONA_ID);
+create index IX_ITV_EXP_QST_MST_08 on ITV_EXP_QST_MST (DFLT_QST_SET_ID);
+create index IX_ITV_EXP_TYPE_RPT_01 on ITV_EXP_TYPE_RPT (APLCNT_NO);
+create index IX_ITV_EXP_TYPE_RPT_02 on ITV_EXP_TYPE_RPT (AGENT_ID);
+create index IX_ITV_EXP_TYPE_RPT_03 on ITV_EXP_TYPE_RPT (PRE_RPT_ID);
+create index IX_ITV_EXP_TYPE_RPT_04 on ITV_EXP_TYPE_RPT (GEN_STAT, NEXT_ATMPT_DT);
+create index IX_ITV_NEW_APLCNT_ACT_01 on ITV_NEW_APLCNT_ACT (RECRT_ID, REG_DT);
+create index IX_ITV_NEW_APLCNT_AWD_01 on ITV_NEW_APLCNT_AWD (RECRT_ID, REG_DT);
+create index IX_ITV_NEW_APLCNT_CARR_01 on ITV_NEW_APLCNT_CARR (RECRT_ID, REG_DT);
+create index IX_ITV_NEW_APLCNT_CERT_01 on ITV_NEW_APLCNT_CERT (RECRT_ID, REG_DT);
+create index IX_ITV_NEW_APLCNT_CRS_01 on ITV_NEW_APLCNT_CRS (RECRT_ID, REG_DT);
+create index IX_ITV_NEW_APLCNT_EDU_01 on ITV_NEW_APLCNT_EDU (RECRT_ID, REG_DT);
+create index IX_ITV_NEW_APLCNT_ESSAY_01 on ITV_NEW_APLCNT_ESSAY (RECRT_ID, REG_DT);
+create index IX_ITV_NEW_APLCNT_INFO_01 on ITV_NEW_APLCNT_INFO (RECRT_ID, REG_DT);
+create index IX_ITV_NEW_APLCNT_MST_01 on ITV_NEW_APLCNT_MST (RECRT_ID, REG_DT);
+create index IX_ITV_NEW_APLCNT_SCHD_01 on ITV_NEW_APLCNT_SCHD (RECRT_ID, INTV_TYPE_CD, GRP_CD, INTV_SEQ);
+create index IX_ITV_NEW_INTVR_SCHD_01 on ITV_NEW_INTVR_SCHD (EMP_NO);
+create index IX_ITV_NEW_PRE_RPT_01 on ITV_NEW_PRE_RPT (RECRT_ID, APLCNT_NO);
+create index IX_ITV_NEW_PRE_RPT_02 on ITV_NEW_PRE_RPT (GEN_STAT, NEXT_ATMPT_DT);
+create index IX_ITV_NEW_QST_ASK_01 on ITV_NEW_QST_ASK (EMP_NO);
+create index IX_ITV_NEW_QST_DTL_01 on ITV_NEW_QST_DTL (QST_SET_ID, PRNT_QST_ID, SEQ);
+create index IX_ITV_NEW_QST_DTL_02 on ITV_NEW_QST_DTL (PRNT_QST_ID);
+create index IX_ITV_NEW_QST_DTL_03 on ITV_NEW_QST_DTL (COPY_FROM_QST_ID);
+create index IX_ITV_NEW_QST_DTL_04 on ITV_NEW_QST_DTL (DFLT_QST_ID);
+create index IX_ITV_NEW_QST_DTL_05 on ITV_NEW_QST_DTL (QST_TYPE_ID);
+create index IX_ITV_NEW_QST_MST_01 on ITV_NEW_QST_MST (RECRT_ID, AGENT_ID, APLCNT_NO);
+create index IX_ITV_NEW_QST_MST_02 on ITV_NEW_QST_MST (AGENT_ID);
+create index IX_ITV_NEW_QST_MST_03 on ITV_NEW_QST_MST (GEN_RSLT, NEXT_ATMPT_DT);
+create index IX_ITV_NEW_QST_MST_04 on ITV_NEW_QST_MST (PRE_RPT_ID);
+create index IX_ITV_NEW_QST_MST_05 on ITV_NEW_QST_MST (TYPE_RPT_ID);
+create index IX_ITV_NEW_QST_MST_06 on ITV_NEW_QST_MST (BASE_QST_SET_ID);
+create index IX_ITV_NEW_QST_MST_07 on ITV_NEW_QST_MST (PERSONA_ID);
+create index IX_ITV_NEW_QST_MST_08 on ITV_NEW_QST_MST (DFLT_QST_SET_ID);
+create index IX_ITV_NEW_RECRT_MST_01 on ITV_NEW_RECRT_MST (STAT, INTV_END_DT);
+create index IX_ITV_NEW_TYPE_RPT_01 on ITV_NEW_TYPE_RPT (RECRT_ID, APLCNT_NO);
+create index IX_ITV_NEW_TYPE_RPT_02 on ITV_NEW_TYPE_RPT (AGENT_ID);
+create index IX_ITV_NEW_TYPE_RPT_03 on ITV_NEW_TYPE_RPT (PRE_RPT_ID);
+create index IX_ITV_NEW_TYPE_RPT_04 on ITV_NEW_TYPE_RPT (GEN_STAT, NEXT_ATMPT_DT);
+create index IX_ITV_PERM_ASGN_01 on ITV_PERM_ASGN (EMP_NO);
+create index IX_ITV_PERM_ASGN_02 on ITV_PERM_ASGN (DEPT_CD);
+create index IX_ITV_QST_TYPE_01 on ITV_QST_TYPE (AGENT_ID, SORT_SEQ);
+create index IX_ITV_RPT_ITM_01 on ITV_RPT_ITM (AGENT_ID, SORT_SEQ);

@@ -452,7 +452,7 @@ COMMENT ON COLUMN ITV_EXP_INTV_SCHD.REG_ID IS '등록아이디. 불러오기를 
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-COMMENT ON COLUMN ITV_EXP_INTV_SCHD.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 이번 불러오기에 오지 않아 지운 줄(같은 면접ID가 다시 오면 N 으로 되살린다). 면접일이 지났거나 면접 방을 시작한 일정은 지우지 않는다(진행하지 않은 일정이 다른 면접ID 로 다시 등록되면 지운다. 그때는 다시 와도 되살리지 않는다)';
+COMMENT ON COLUMN ITV_EXP_INTV_SCHD.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 이번 불러오기에 오지 않아 지운 줄(같은 면접ID가 다시 오면 N 으로 되살린다). 면접일이 지났거나 면접 방을 시작한 일정은 지우지 않는다(진행하지 않은 일정이 다른 면접ID 로 다시 등록되면 지운다. 새 일정이 함께 오는 동안에는 다시 와도 되살리지 않는다)';
 -- ID: 'EIV' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')
 ALTER TABLE ITV_EXP_INTV_SCHD ADD CONSTRAINT FK_ITV_EXP_INTV_SCHD_01 FOREIGN KEY (AGENT_ID) REFERENCES ITV_AGENT_MST(AGENT_ID);
 CREATE INDEX IX_ITV_EXP_INTV_SCHD_01 ON ITV_EXP_INTV_SCHD (SCHD_NO);

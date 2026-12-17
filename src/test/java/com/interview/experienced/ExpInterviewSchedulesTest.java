@@ -247,6 +247,42 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         }
     }
 
+    /**
+     * 면접위원이 참석한(면접 방에 들어온) 면접은 "면접 시작"을 누르지 않았어도 진행한 면접으로 본다(2026-12-18):
+     * 면접 시각이 지난 뒤 같은 면접 종류의 뒤 일정이 와도 바꾸지 않고, 그 새 일정은 저장하지 않는다. 참석 기록도 남는다.
+     */
+    @Test
+    void anAttendedInterviewCountsAsConductedEvenIfTheRoomWasNeverStarted() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String today = Times.today().toString();
+        String tomorrow = Times.today().plusDays(1).toString();
+        ObjectNode oldRow = row("T3-AT-OLD", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004");
+        ObjectNode newRow = row("T3-AT-NEW", NO_SCHEDULE, "JOB", tomorrow, "10:00", "11:00", "T동 2호", "E1004");
+        try {
+            refresh(with(base, oldRow), new HashSet<String>(), Times.today().atTime(9, 0));
+            final String key = scheduleRepository.findByScheduleNumber("T3-AT-OLD").get().getInterviewId();
+            new TransactionTemplate(transactionManager).execute(new TransactionCallback<Object>() {
+                @Override
+                public Object doInTransaction(org.springframework.transaction.TransactionStatus status) {
+                    ExpInterviewScheduleInterviewer m = member(key, "E1003");
+                    m.setAttended(Boolean.TRUE);
+                    interviewerRepository.saveAndFlush(m);
+                    return null;
+                }
+            });
+            ExpInterviewSchedules.Result r = refresh(with(base, oldRow, newRow), new HashSet<String>(), Times.today().atTime(19, 30));
+            assertThat(scheduleRepository.findByScheduleNumber("T3-AT-OLD").get().isDeleted()).isFalse();
+            assertThat(status("T3-AT-OLD")).isEqualTo("MATCHED");
+            assertThat(scheduleRepository.findByScheduleNumber("T3-AT-NEW").isPresent()).isFalse();
+            assertThat(attended(key, "E1003")).isTrue();
+            assertThat(r.skipped).isEqualTo(1);
+        } finally {
+            removeAddedRows(base);
+        }
+    }
+
     /** 진행하지 않고 지난 일정이 같은 면접ID 로 날짜만 바뀌어 오면 그 날짜로 고친다(2026-12-18). 진행한 면접은 고치지 않는다. */
     @Test
     void anUnconductedPastInterviewFollowsItsNewDateUnderTheSameId() throws Exception {

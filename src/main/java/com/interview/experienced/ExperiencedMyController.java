@@ -29,4 +29,11 @@ public class ExperiencedMyController {
             @AuthenticationPrincipal CurrentUser user) {
         return service.interview(id, personaId, user);
     }
+
+    /** 면접 종류 코드와 지원자 번호로 면접 키를 찾는다(API 명세 12.2. 2026-12-18. 화면 주소 /interviews/exp/{면접 종류 코드}/{지원자 번호}). */
+    @GetMapping("/interview-key")
+    public ObjectNode interviewKey(@org.springframework.web.bind.annotation.RequestParam(required = false) String interviewType,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String applicantId, @AuthenticationPrincipal CurrentUser user) {
+        return service.interviewKey(interviewType, applicantId, user);
+    }
 }

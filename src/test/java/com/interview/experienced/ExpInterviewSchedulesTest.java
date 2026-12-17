@@ -129,7 +129,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
                 second.add(copy);
             }
             assertThat(startedId).isNotNull();
-            second.add(row("T3-PAST", NO_SCHEDULE, "JOB", far, "10:00", "11:00", "T동 7호", "E1004"));
+            // 면접일이 지난 일정: 날짜가 그대로면 다른 칸이 달라져 와도 바꾸지 않는다(날짜가 바뀌어 오는 경우는 아래 anUnconductedPastInterviewFollowsItsNewDateUnderTheSameId)
+            second.add(row("T3-PAST", NO_SCHEDULE, "JOB", yesterday, "10:00", "11:00", "T동 7호", "E1004"));
             // 방을 시작한 면접은 면접 키(EIV…)로 넘긴다
             String startedKey = scheduleRepository.findByScheduleNumber(startedId).get().getInterviewId();
             ExpInterviewSchedules.Result r2 = refresh(second, new HashSet<String>(Arrays.asList(startedKey)));
@@ -161,6 +162,152 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             removeAddedRows(base);
         }
         assertThat(schedules.rows()).hasSize(46);
+    }
+
+    /**
+     * 다시 등록된 면접(2026-12-18 사용자 결정): 같은 지원자 · 같은 면접 종류 코드로 다른 면접ID 의 일정이 왔을 때,
+     * 면접일이 지났지만 진행하지 않은 일정은 새 일정으로 바꾸고(옛 일정은 지움 표시), 진행한 면접이 있으면 새 일정은 저장하지 않는다.
+     */
+    @Test
+    void aReRegisteredInterviewReplacesAnUnconductedPastOneAndIsIgnoredAfterAConductedOne() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String yesterday = Times.today().minusDays(1).toString();
+        String far = Times.today().plusDays(300).toString();
+        String farther = Times.today().plusDays(301).toString();
+        ObjectNode oldRow = row("T3-RE-OLD", NO_SCHEDULE, "JOB", yesterday, "10:00", "11:00", "T동 1호", "E1004");
+        ObjectNode newRow = row("T3-RE-NEW", NO_SCHEDULE, "JOB", far, "10:00", "11:00", "T동 2호", "E1004");
+        try {
+            // 1. 어제의 일정: 면접 방을 시작하지 않고 지났다
+            refresh(with(base, oldRow), new HashSet<String>());
+            assertThat(status("T3-RE-OLD")).isEqualTo("MATCHED");
+            // 2. 채용 쪽이 그 일정을 지우고 새 면접ID 로 다시 등록했다: 옛 일정은 지움 표시하고 새 일정이 맞춘 일정이 된다
+            ExpInterviewSchedules.Result r2 = refresh(with(base, newRow), new HashSet<String>());
+            assertThat(scheduleRepository.findByScheduleNumber("T3-RE-OLD").get().isDeleted()).isTrue();
+            assertThat(status("T3-RE-NEW")).isEqualTo("MATCHED");
+            assertThat(r2.alerts).isZero();
+            assertThat(find("T3-RE-OLD")).isNull();
+            // 3. 옛 일정이 채용 쪽에 남아 함께 와도 되살리지 않는다(받지 않은 줄로 센다)
+            ExpInterviewSchedules.Result r3 = refresh(with(base, oldRow, newRow), new HashSet<String>());
+            assertThat(scheduleRepository.findByScheduleNumber("T3-RE-OLD").get().isDeleted()).isTrue();
+            assertThat(status("T3-RE-NEW")).isEqualTo("MATCHED");
+            assertThat(r3.skipped).isEqualTo(1);
+            assertThat(r3.alerts).isZero();
+            // 4. 새 면접을 진행했다(면접 방을 시작했다): 같은 면접 종류로 또 온 일정은 저장하지 않는다
+            String key = scheduleRepository.findByScheduleNumber("T3-RE-NEW").get().getInterviewId();
+            ExpInterviewSchedules.Result r4 = refresh(with(base, newRow, row("T3-RE-AGAIN", NO_SCHEDULE, "JOB", farther, "10:00", "11:00", "T동 3호", "E1004")),
+                    new HashSet<String>(Arrays.asList(key)));
+            assertThat(scheduleRepository.findByScheduleNumber("T3-RE-AGAIN").isPresent()).isFalse();
+            assertThat(status("T3-RE-NEW")).isEqualTo("MATCHED");
+            assertThat(r4.skipped).isEqualTo(1);
+            assertThat(r4.alerts).isZero();
+            // 다른 면접 종류의 일정은 그대로 받는다
+            refresh(with(base, newRow, row("T3-RE-HR", NO_SCHEDULE, "PERSONALITY", farther, "13:00", "14:00", "T동 3호", "E1004")),
+                    new HashSet<String>(Arrays.asList(key)));
+            assertThat(status("T3-RE-HR")).isEqualTo("MATCHED");
+        } finally {
+            removeAddedRows(base);
+        }
+    }
+
+    /**
+     * 다시 등록된 면접의 "지났다"는 날짜가 아니라 면접 시각으로 본다(2026-12-18): 오늘 불참한 면접이 내일로 다시 잡히면
+     * 오늘 저녁 받기에서 바로 바뀐다(날짜로 보면 내일 저녁 받기까지 새 면접이 겹친 일정으로 남아 열리지 않는다).
+     * 옛 일정의 면접위원 줄도 함께 지운다.
+     */
+    @Test
+    void aReRegisteredInterviewReplacesTodaysOneOnceItsTimeHasPassed() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String today = Times.today().toString();
+        String tomorrow = Times.today().plusDays(1).toString();
+        ObjectNode oldRow = row("T3-TD-OLD", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004");
+        ObjectNode newRow = row("T3-TD-NEW", NO_SCHEDULE, "JOB", tomorrow, "10:00", "11:00", "T동 2호", "E1004");
+        try {
+            // 면접이 끝나기 전에 받았다: 둘 다 지나지 않은 겹침이라 빠른 일정이 맞춘 일정이다
+            LocalDateTime before = Times.today().atTime(10, 30);
+            refresh(with(base, oldRow, newRow), new HashSet<String>(), before);
+            assertThat(status("T3-TD-OLD")).isEqualTo("MATCHED");
+            assertThat(status("T3-TD-NEW")).isEqualTo("DUPLICATE");
+            String oldKey = scheduleRepository.findByScheduleNumber("T3-TD-OLD").get().getInterviewId();
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(oldKey)).hasSize(2);
+            // 면접 시각이 지난 뒤(같은 날 저녁)에 받았다: 진행하지 않았으므로 내일 일정으로 바뀐다
+            LocalDateTime evening = Times.today().atTime(19, 30);
+            ExpInterviewSchedules.Result r = refresh(with(base, oldRow, newRow), new HashSet<String>(), evening);
+            assertThat(scheduleRepository.findByScheduleNumber("T3-TD-OLD").get().isDeleted()).isTrue();
+            assertThat(status("T3-TD-NEW")).isEqualTo("MATCHED");
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(oldKey)).isEmpty();
+            assertThat(r.skipped).isEqualTo(1);
+            // 받은 수는 저장한 줄만 센다(받지 않은 옛 줄은 뺀다)
+            assertThat(r.received).isEqualTo(base.size() + 1);
+        } finally {
+            removeAddedRows(base);
+        }
+    }
+
+    /**
+     * 면접위원이 참석한(면접 방에 들어온) 면접은 "면접 시작"을 누르지 않았어도 진행한 면접으로 본다(2026-12-18):
+     * 면접 시각이 지난 뒤 같은 면접 종류의 뒤 일정이 와도 바꾸지 않고, 그 새 일정은 저장하지 않는다. 참석 기록도 남는다.
+     */
+    @Test
+    void anAttendedInterviewCountsAsConductedEvenIfTheRoomWasNeverStarted() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String today = Times.today().toString();
+        String tomorrow = Times.today().plusDays(1).toString();
+        ObjectNode oldRow = row("T3-AT-OLD", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004");
+        ObjectNode newRow = row("T3-AT-NEW", NO_SCHEDULE, "JOB", tomorrow, "10:00", "11:00", "T동 2호", "E1004");
+        try {
+            refresh(with(base, oldRow), new HashSet<String>(), Times.today().atTime(9, 0));
+            final String key = scheduleRepository.findByScheduleNumber("T3-AT-OLD").get().getInterviewId();
+            new TransactionTemplate(transactionManager).execute(new TransactionCallback<Object>() {
+                @Override
+                public Object doInTransaction(org.springframework.transaction.TransactionStatus status) {
+                    ExpInterviewScheduleInterviewer m = member(key, "E1003");
+                    m.setAttended(Boolean.TRUE);
+                    interviewerRepository.saveAndFlush(m);
+                    return null;
+                }
+            });
+            ExpInterviewSchedules.Result r = refresh(with(base, oldRow, newRow), new HashSet<String>(), Times.today().atTime(19, 30));
+            assertThat(scheduleRepository.findByScheduleNumber("T3-AT-OLD").get().isDeleted()).isFalse();
+            assertThat(status("T3-AT-OLD")).isEqualTo("MATCHED");
+            assertThat(scheduleRepository.findByScheduleNumber("T3-AT-NEW").isPresent()).isFalse();
+            assertThat(attended(key, "E1003")).isTrue();
+            assertThat(r.skipped).isEqualTo(1);
+        } finally {
+            removeAddedRows(base);
+        }
+    }
+
+    /** 진행하지 않고 지난 일정이 같은 면접ID 로 날짜만 바뀌어 오면 그 날짜로 고친다(2026-12-18). 진행한 면접은 고치지 않는다. */
+    @Test
+    void anUnconductedPastInterviewFollowsItsNewDateUnderTheSameId() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String yesterday = Times.today().minusDays(1).toString();
+        String far = Times.today().plusDays(300).toString();
+        String farther = Times.today().plusDays(301).toString();
+        try {
+            refresh(with(base, row("T3-MV", NO_SCHEDULE, "JOB", yesterday, "10:00", "11:00", "T동 1호", "E1004")), new HashSet<String>());
+            String key = scheduleRepository.findByScheduleNumber("T3-MV").get().getInterviewId();
+            // 진행하지 않았다: 새 날짜로 고친다(면접 키는 그대로)
+            refresh(with(base, row("T3-MV", NO_SCHEDULE, "JOB", far, "14:00", "15:00", "T동 2호", "E1004")), new HashSet<String>());
+            ExpInterviewSchedule moved = scheduleRepository.findByScheduleNumber("T3-MV").get();
+            assertThat(moved.getStartAt().toLocalDate().toString()).isEqualTo(far);
+            assertThat(moved.getInterviewId()).isEqualTo(key);
+            assertThat(moved.getMatchStatus()).isEqualTo("MATCHED");
+            // 진행했다: 날짜가 바뀌어 와도 고치지 않는다
+            refresh(with(base, row("T3-MV", NO_SCHEDULE, "JOB", farther, "14:00", "15:00", "T동 2호", "E1004")),
+                    new HashSet<String>(Arrays.asList(key)));
+            assertThat(scheduleRepository.findByScheduleNumber("T3-MV").get().getStartAt().toLocalDate().toString()).isEqualTo(far);
+        } finally {
+            removeAddedRows(base);
+        }
     }
 
     /**
@@ -494,7 +641,11 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
     }
 
     private ExpInterviewSchedules.Result refresh(final List<ObjectNode> rows, final Set<String> started) {
-        final LocalDateTime now = Times.now();
+        return refresh(rows, started, Times.now());
+    }
+
+    /** now: 받는 때(면접 시각이 지났는지를 이 시각으로 본다) */
+    private ExpInterviewSchedules.Result refresh(final List<ObjectNode> rows, final Set<String> started, final LocalDateTime now) {
         return new TransactionTemplate(transactionManager).execute(new TransactionCallback<ExpInterviewSchedules.Result>() {
             @Override
             public ExpInterviewSchedules.Result doInTransaction(org.springframework.transaction.TransactionStatus status) {

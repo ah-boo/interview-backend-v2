@@ -67,7 +67,7 @@
   페르소나 관리(`POST /admin/personas`, `PATCH /admin/personas/{id}`, `DELETE /admin/personas/{id}`).
 - **경력 면접 방**(API 명세 17장): 그 면접(경력 면접 일정 한 줄, 면접 키 `EIV…`)의 면접위원(일정의 면접위원 사번)만. 관리자도 면접위원이 아니면 `403 FORBIDDEN`. `experienced.ExpRoomAccess.require(interviewKey, user)`.
   방 생성 · 조회 · 시작 · 종료 · 입장권, 전사 · 꼬리질문 추천 조회, 채택, 질문 목록, 물었음 표시. 방은 그것이 속한 면접으로 본다(`ExpRoomAccess.interviewOfRoom`).
-- **내 면접**(`/me/new-grad/**`, `/me/experienced/**`): 그 조 · 면접의 면접위원만. 서비스(`NewGradMyService`, `ExperiencedMyService`)가 저마다 "내 것인가"를 본다. 서버 안에서 읽는 것(AI 리포트, 메일)은 이 검사를 거치지 않는다.
+- **내 면접**(`/me/new-grad/**`, `/me/experienced/**`): 그 조 · 면접의 면접위원만. 서비스(`NewGradMyService`, `ExperiencedMyService`)가 저마다 "내 것인가"를 본다. 서버 안에서 읽는 것(AI 리포트, 메일)은 이 검사를 거치지 않는다. 경력의 면접 키 찾기(`GET /me/experienced/interview-key`. 2026-12-18)는 일정이 있는지를 먼저 보고 그 뒤에 "내 것인가"를 본다. 그래서 면접위원이 아닌 로그인 사용자도 답의 차이(404 `EXP_INTERVIEW_NOT_READY` / 404 `MY_INTERVIEW_NOT_FOUND`)로 그 지원자 · 그 면접 종류의 일정이 있는지는 알 수 있다(면접 키와 내용은 받지 못한다. 알고 둔 것이다).
 - **관리자는 한 명 이상**(409 `LAST_ADMIN`): 관리자 권한을 바꾸는 일(역할 바꾸기 · 관리자 추가 · 관리자 부서 빼기)은 먼저 권한 줄 `ADMIN` 을 잠가(`PermissionService.lockAdminChanges`, `SELECT … FOR UPDATE`) 한 줄로 세운다. 그래서 관리자 둘이 서로를 동시에 내려도 한쪽은 `LAST_ADMIN` 이다. 남는 관리자는 사내 사람 정보에 있는 사람만 센다(퇴사자의 관리자 줄은 세지 않는다). 2026-12-06 점검 M2. 테스트 `LastAdminTest`.
 - **그 밖의 조회**: 로그인한 사용자 모두.
   시스템 상태(`GET /system/status`), 페르소나 목록(`GET /personas`).

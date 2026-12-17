@@ -13,6 +13,9 @@ public interface ExpInterviewScheduleRepository extends JpaRepository<ExpIntervi
 
     List<ExpInterviewSchedule> findByDeletedFalseOrderByScheduleNumberAsc();
 
+    /** 그 지원자 · 그 면접 종류 코드의 지우지 않은 일정(면접 키 찾기. 겹쳐 들어온 DUPLICATE 줄도 나온다). */
+    List<ExpInterviewSchedule> findByApplicantNumberAndInterviewKindCodeAndDeletedFalse(String applicantNumber, String interviewKindCode);
+
     /** 그 지원자들의 면접 일정만(지우지 않은 것). 한 번에 넘기는 수는 Chunks.of 로 나눈다(순서는 부르는 쪽이 맞춘다). */
     List<ExpInterviewSchedule> findByApplicantNumberInAndDeletedFalse(java.util.Collection<String> applicantNumbers);
 

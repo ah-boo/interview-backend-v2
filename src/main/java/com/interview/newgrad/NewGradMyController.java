@@ -1,8 +1,10 @@
 package com.interview.newgrad;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,6 +36,14 @@ public class NewGradMyController {
     public ObjectNode group(@PathVariable String seasonId, @PathVariable String type, @PathVariable String code,
             @AuthenticationPrincipal CurrentUser user) {
         return service.group(seasonId, type, code, user);
+    }
+
+    /** 조 면접 화면에 들어왔다: 면접일이면 내 참석을 남긴다(2026-12-17). */
+    @PostMapping("/seasons/{seasonId}/groups/{type}/{code}/enter")
+    public ResponseEntity<Void> enter(@PathVariable String seasonId, @PathVariable String type, @PathVariable String code,
+            @AuthenticationPrincipal CurrentUser user) {
+        service.enter(seasonId, type, code, user);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/seasons/{seasonId}/groups/{type}/{code}/applicants/{applicantNo}")

@@ -188,6 +188,7 @@ column	interview_start_date	INTV_STRT_DT	면접 시작일
 column	interview_style	INTV_STYLE	면접 스타일
 column	is_ai_enabled	AI_USE_YN	AI 사용 여부
 column	is_apply_education	APLY_EDU_YN	지원 학력 여부
+column	is_attended	ATND_YN	참석 여부
 column	is_current	CUR_YN	현재 여부
 column	is_deleted	DEL_YN	삭제 여부
 column	is_employed	EMPL_YN	재직 여부

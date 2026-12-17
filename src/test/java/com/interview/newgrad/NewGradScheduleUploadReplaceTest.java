@@ -39,6 +39,8 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
     private NewGradStore rowStore;
     @Autowired
     private NewGradSeasons rowSeasons;
+    @Autowired
+    private NewGradInterviewerScheduleRepository memberRepository;
     private Map<String, List<ObjectNode>> rowsBefore;
 
     @BeforeEach
@@ -135,7 +137,55 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
         assertThat(group(admin, "SA1").get("updatedAt").asText()).isNotEqualTo(before);
     }
 
+    /**
+     * 참석 여부(2026-12-17): 면접일에 조 면접 화면에 들어온 면접위원만 Y 가 된다. 파일을 다시 올리거나 조를 고쳐 줄을 새로 넣어도 남는 사람의 것은 그대로이고,
+     * 면접 날짜가 바뀌면 비운다.
+     */
+    @Test
+    void enteringTheGroupRoomOnTheDayMarksAttendance() throws Exception {
+        String admin = login("E1001");
+        day = Times.today().toString();
+        seed(admin);
+        String first = login("E1002");
+        String second = login("E1003");
+        String groups = "/api/v1/me/new-grad/seasons/" + rowSeasons.defaultSeason().getId() + "/groups/PERSONALITY/";
+
+        assertThat(attended("SA1", "E1002")).as("들어오기 전").isNull();
+        apiGet(first, groups + "SA1").expect(200);
+        assertThat(attended("SA1", "E1002")).as("조를 읽기만 하면(조 준비) 참석이 아니다").isNull();
+        api(HttpMethod.POST, first, groups + "SA1/enter", null).expect(204);
+        api(HttpMethod.POST, first, groups + "SA1/enter", null).expect(204);
+        assertThat(attended("SA1", "E1002")).isTrue();
+        assertThat(attended("SB1", "E1003")).as("다른 조는 그대로").isNull();
+        assertThat(api(HttpMethod.POST, second, groups + "SA1/enter", null).expect(404).json.get("code").asText()).isEqualTo("GROUP_NOT_FOUND");
+
+        // 조에 면접위원을 더한다: 줄을 새로 넣지만 있던 사람의 참석은 남고, 새 사람은 비어 있다
+        api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SA1",
+                "{\"interviewers\":[{\"employeeNo\":\"E1002\"},{\"employeeNo\":\"E1003\"}],\"applicants\":[\"SY-1001\",\"SY-1002\"]}").expect(200);
+        assertThat(membersOf(admin, "SA1")).containsExactly("E1002", "E1003");
+        assertThat(attended("SA1", "E1002")).isTrue();
+        assertThat(attended("SA1", "E1003")).isNull();
+        // 면접위원 파일을 다시 올려도 남는다
+        upload(admin, "INTERVIEWER", MEMBERS, new String[][] { { "SA1", "1", "E1002", "박준호" }, { "SB1", "1", "E1003", "이하린" } }).expect(200);
+        assertThat(membersOf(admin, "SA1")).containsExactly("E1002");
+        assertThat(attended("SA1", "E1002")).isTrue();
+
+        // 면접 날짜가 바뀌면 비우고, 면접일이 아니면 들어와도 기록하지 않는다
+        String later = Times.today().plusDays(3).toString();
+        upload(admin, "APPLICANT", APPLICANTS, new String[][] { { "SY-1001", "공채하나", "SA1", "1", later } }).expect(200);
+        assertThat(membersOf(admin, "SA1")).containsExactly("E1002");
+        assertThat(attended("SA1", "E1002")).as("날짜가 바뀜").isNull();
+        api(HttpMethod.POST, first, groups + "SA1/enter", null).expect(204);
+        assertThat(attended("SA1", "E1002")).as("면접일이 아님").isNull();
+    }
+
     // ---- 도우미 ----
+
+    /** DB 에 적힌 참석 여부. 비어 있으면 null. */
+    private Boolean attended(String groupCode, String employeeNo) {
+        return memberRepository.findById(new NewGradInterviewerScheduleKey(rowSeasons.defaultSeason().getId(), "PERSONALITY", groupCode, employeeNo)).get()
+                .getAttended();
+    }
 
     /** 기본사항(셋)과 일정 두 파일(조 SA1 · SB1)을 올린다. */
     private void seed(String admin) throws Exception {

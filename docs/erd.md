@@ -241,7 +241,6 @@ erDiagram
         string AWD_NM
         string AWD_ORG
         text AWD_DTL
-        string season_id
         string DEL_YN
         string REG_ID
         datetime REG_DT
@@ -284,7 +283,6 @@ erDiagram
     ITV_NEW_APLCNT_ESSAY {
         string RECRT_ID PK
         string APLCNT_NO PK
-        string rw
         string ESSAY_TOPIC_1
         text ESSAY_1
         string etc "주제 · 에세이 2 ~ 4"
@@ -337,6 +335,7 @@ erDiagram
         string GRP_CD PK
         string EMP_NO PK
         string KNOX_ID
+        string ATND_YN
         string DEL_YN
         string REG_ID
         datetime REG_DT
@@ -488,7 +487,7 @@ erDiagram
         string NM
         string APLY_DEPT_CD
         string APLY_DEPT_NM
-        string recruiter_code
+        string RECRTR_EMP_NO
         string APLCNT_TYPE
     }
     ITV_EXP_APLCNT_EDU {
@@ -556,6 +555,7 @@ erDiagram
         string INTV_ID PK
         string EMP_NO PK
         string KNOX_ID
+        string ATND_YN
     }
     ITV_EXP_PRE_RPT {
         string PRE_RPT_ID PK
@@ -717,16 +717,16 @@ erDiagram
 
 | 표 | 칸 수 | 번호로 가리키는 표 |
 | --- | --- | --- |
-| `ITV_EXP_APLCNT_MST` | 13 | - |
+| `ITV_EXP_APLCNT_MST` | 15 | - |
 | `ITV_EXP_APLCNT_EDU` | 19 | - |
 | `ITV_EXP_APLCNT_WORK_CARR` | 16 | - |
 | `ITV_EXP_APLCNT_RSCH_CARR` | 12 | - |
 | `ITV_EXP_APLCNT_LANG_CERT` | 11 | - |
 | `ITV_EXP_APLCNT_ACT` | 12 | - |
 | `ITV_EXP_APLCNT_MOTV` | 9 | - |
-| `ITV_EXP_APLCNT_ATCH` | 23 | - |
+| `ITV_EXP_APLCNT_ATCH` | 22 | - |
 | `ITV_EXP_INTV_SCHD` | 14 | - |
-| `ITV_EXP_INTV_SCHD_INTVR` | 8 | - |
+| `ITV_EXP_INTV_SCHD_INTVR` | 9 | - |
 | `ITV_EXP_PRE_RPT` | 18 | - |
 | `ITV_EXP_PRE_RPT_ATCH` | 10 | - |
 | `ITV_EXP_TYPE_RPT` | 22 | - |
@@ -737,30 +737,30 @@ erDiagram
 | `ITV_EXP_FLW_RCMD` | 16 | - |
 | `ITV_EXP_FLW_ADPT` | 8 | - |
 | `ITV_EXP_QST_ASK` | 10 | - |
-| `ITV_EXP_INTV_RPT` | 17 | - |
+| `ITV_EXP_INTV_RPT` | 16 | - |
 | `ITV_EXP_MAIL_SEND` | 14 | - |
 | `ITV_EXP_APLCNT_IMP` | 16 | - |
 | `ITV_EXP_APLCNT_IMP_RSLT` | 10 | `ITV_EXP_APLCNT_IMP` |
 | `persona` | 14 | - |
 | `agent` | 12 | - |
 | `ITV_QST_GEN_SET` | 9 | `agent` |
-| `ITV_QST_TYPE` | 23 | `agent` |
+| `ITV_QST_TYPE` | 22 | `agent` |
 | `ITV_FLW_SET` | 9 | `agent` |
 | `ITV_RPT_SET` | 11 | `agent` |
 | `ITV_RPT_ITM` | 10 | `agent` |
-| `ITV_NEW_RECRT_MST` | 15 | - |
+| `ITV_NEW_RECRT_MST` | 14 | - |
 | `ITV_NEW_APLCNT_MST` | 15 | `ITV_NEW_RECRT_MST` |
-| `ITV_NEW_APLCNT_INFO` | 65 | `ITV_NEW_RECRT_MST` |
-| `ITV_NEW_APLCNT_EDU` | 27 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_INFO` | 64 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_EDU` | 25 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_CRS` | 19 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_CERT` | 16 | `ITV_NEW_RECRT_MST` |
-| `ITV_NEW_APLCNT_AWD` | 14 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_AWD` | 13 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_ACT` | 15 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_CARR` | 18 | `ITV_NEW_RECRT_MST` |
-| `ITV_NEW_APLCNT_ESSAY` | 16 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_ESSAY` | 15 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_INTVR_GRP` | 9 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_SCHD` | 12 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
-| `ITV_NEW_INTVR_SCHD` | 10 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
+| `ITV_NEW_INTVR_SCHD` | 11 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
 | `ITV_NEW_PRE_RPT` | 20 | `ITV_NEW_RECRT_MST`, `ITV_NEW_APLCNT_MST` |
 | `ITV_NEW_TYPE_RPT` | 24 | `ITV_NEW_RECRT_MST`, `agent`, `ITV_NEW_PRE_RPT` |
 | `ITV_NEW_QST_MST` | 27 | `ITV_NEW_RECRT_MST`, `agent`, `ITV_NEW_APLCNT_MST`, `persona`, `ITV_NEW_PRE_RPT`, `ITV_NEW_TYPE_RPT`, `ITV_NEW_QST_MST` |

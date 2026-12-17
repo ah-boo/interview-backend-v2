@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.interview.common.Chunks;
 import com.interview.common.Times;
@@ -163,6 +164,13 @@ class NewGradScheduleStore {
         seasonRepository.lockById(recruitmentId);
     }
 
+    /** 그 조의 그 면접위원을 참석으로 남긴다. 조를 고치는 요청과 겹쳐도 지워지지 않게 시즌을 잠근다(이미 참석이면 그대로). */
+    @Transactional
+    public void attend(String recruitmentId, String kind, String groupCode, String employeeNo) {
+        lock(recruitmentId);
+        memberRepository.attend(recruitmentId, kind, groupCode, employeeNo, Boolean.TRUE, Times.now());
+    }
+
     /**
      * 그 시즌 · 그 면접 종류의 일정을 want 대로 맞춘다(부르는 쪽의 트랜잭션 안에서). 달라진 줄만 지우고 새로 넣는다.
      * 줄이 달라진 조와 want.touched 의 조는 수정아이디 · 수정일을 바꾼다. 끝나면 시즌의 마감일을 다시 계산한다.
@@ -234,6 +242,14 @@ class NewGradScheduleStore {
             }
             of.put(m.employeeNo, m);
         }
+        // 면접 날짜가 바뀐 조: 앞 날짜의 참석을 비운다(2026-12-17)
+        Set<String> dayMoved = new HashSet<String>();
+        for (NewGradInterviewerGroup g : before.groups) {
+            if (g.getInterviewKindCode().equals(kind) && g.getInterviewAt() != null
+                    && !g.getInterviewAt().toLocalDate().equals(want.groups.get(g.getGroupCode()))) {
+                dayMoved.add(g.getGroupCode());
+            }
+        }
         Set<String> memberGroupsGone = new HashSet<String>();
         List<NewGradInterviewerSchedule> membersNew = new ArrayList<NewGradInterviewerSchedule>();
         Set<String> memberGroups = new HashSet<String>(oldMembers.keySet());
@@ -245,7 +261,8 @@ class NewGradScheduleStore {
             boolean equal = old.keySet().equals(wanted.keySet());
             if (equal) {
                 for (Member m : wanted.values()) {
-                    equal = equal && same(old.get(m.employeeNo).getKnoxId(), m.knoxId);
+                    equal = equal && same(old.get(m.employeeNo).getKnoxId(), m.knoxId)
+                            && !(dayMoved.contains(code) && Boolean.TRUE.equals(old.get(m.employeeNo).getAttended()));
                 }
             }
             if (equal) {
@@ -271,6 +288,9 @@ class NewGradScheduleStore {
                     row.setUpdatedAt(was.getUpdatedAt());
                 } else {
                     row.stamp(who, now);
+                }
+                if (was != null && !dayMoved.contains(code)) {
+                    row.setAttended(was.getAttended()); // 남는 사람의 참석은 그대로
                 }
                 row.setFresh(true);
                 membersNew.add(row);

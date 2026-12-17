@@ -1,6 +1,7 @@
 package com.interview.experienced;
 
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.Entity;
 import javax.persistence.Id;
 import javax.persistence.IdClass;
@@ -11,6 +12,7 @@ import javax.persistence.Transient;
 import org.springframework.data.domain.Persistable;
 
 import com.interview.agentconfig.AuditedRow;
+import com.interview.common.YnConverter;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -41,6 +43,11 @@ public class ExpInterviewScheduleInterviewer extends AuditedRow implements Persi
     /** 녹스아이디 */
     @Column(name = "KNOX_ID", length = 50)
     private String knoxId;
+
+    /** 참석 여부(2026-12-17). 면접일에 면접 방에 들어오면 서버가 true 로 바꾼다. null = 아직 들어오지 않음(불참이 아니다). false 는 쓰지 않는다(DB 의 CHECK 가 막는다). */
+    @Convert(converter = YnConverter.class)
+    @Column(name = "ATND_YN", length = 1)
+    private Boolean attended;
 
     @Transient
     private boolean fresh;

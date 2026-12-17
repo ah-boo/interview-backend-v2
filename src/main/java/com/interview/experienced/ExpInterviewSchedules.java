@@ -103,6 +103,7 @@ class ExpInterviewSchedules {
         // 1. 일정: 바뀐 줄은 고치고 새 줄은 넣는다(지움 표시했던 면접ID가 다시 오면 되살린다)
         List<ExpInterviewSchedule> added = new ArrayList<ExpInterviewSchedule>();
         Set<String> replaced = new LinkedHashSet<String>();
+        Set<String> dayMoved = new HashSet<String>(); // 면접 날짜가 바뀐 일정: 참석을 비운다
         for (Map.Entry<String, ObjectNode> entry : incoming.entrySet()) {
             String id = entry.getKey();
             if (locked.contains(id)) {
@@ -126,6 +127,9 @@ class ExpInterviewSchedules {
             boolean changed = fresh || e.isDeleted() || !same(e.getApplicantNumber(), s(r, "applicant_id"))
                     || !same(e.getInterviewKindCode(), s(r, "interview_type")) || !same(e.getStartAt(), start) || !same(e.getEndAt(), end)
                     || !same(e.getPlaceName(), place);
+            if (!fresh && !e.getStartAt().toLocalDate().equals(start.toLocalDate())) {
+                dayMoved.add(id);
+            }
             if (changed) {
                 e.setApplicantNumber(s(r, "applicant_id"));
                 e.setInterviewKindCode(s(r, "interview_type"));
@@ -153,15 +157,19 @@ class ExpInterviewSchedules {
         match(all, locked, who, now);
         scheduleRepository.saveAll(added);
 
-        // 4. 면접위원: 그 일정의 줄을 지우고 다시 넣는다. 면접위원 줄은 면접 키(일정을 저장하면서 매겨진다)로 일정을 가리킨다
+        // 4. 면접위원: 그 일정의 줄을 지우고 다시 넣는다(남는 사람의 참석은 옮겨 담는다. 2026-12-17). 면접위원 줄은 면접 키(일정을 저장하면서 매겨진다)로 일정을 가리킨다
         Set<String> replacedKeys = new HashSet<String>();
         for (String number : replaced) {
             replacedKeys.add(all.get(number).getInterviewId());
         }
         List<ExpInterviewScheduleInterviewer> old = new ArrayList<ExpInterviewScheduleInterviewer>();
+        Set<ExpInterviewScheduleInterviewerKey> attended = new HashSet<ExpInterviewScheduleInterviewerKey>();
         for (ExpInterviewScheduleInterviewer m : interviewerRepository.findAll()) {
             if (replacedKeys.contains(m.getInterviewId())) {
                 old.add(m);
+                if (Boolean.TRUE.equals(m.getAttended())) {
+                    attended.add(m.getId());
+                }
             }
         }
         if (!old.isEmpty()) {
@@ -184,6 +192,7 @@ class ExpInterviewSchedules {
                 m.setInterviewId(all.get(entry.getKey()).getInterviewId());
                 m.setEmployeeNumber(no);
                 m.setKnoxId(s(v, "knox_id").isEmpty() ? null : ExpRows.cut(s(v, "knox_id"), 50));
+                m.setAttended(!dayMoved.contains(entry.getKey()) && attended.contains(m.getId()) ? Boolean.TRUE : null);
                 m.setFresh(true);
                 m.stamp(who, now);
                 members.add(m);

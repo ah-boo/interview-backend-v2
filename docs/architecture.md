@@ -54,6 +54,7 @@
 
 ```
 POST /interviews/{EIV}/room       방 생성(이미 있으면 그 방), CREATED. ExpRoomService
+                                  면접일에 끝나지 않은 방이면 부른 면접위원의 참석(ATND_YN = Y)을 남긴다
 POST /rooms/{ERM}/ticket          입장권 JWT(5분) + agentWsUrl. audio=true 를 받은 면접위원이 메인 면접위원
                                   실시간 기능을 쓰지 않는 면접이면 409 LIVE_DISABLED
 POST /rooms/{ERM}/start           CREATED → LIVE(면접일에만, app.room.start-only-on-interview-day)
@@ -95,6 +96,7 @@ POST /rooms/{ERM}/end             LIVE → ENDED. ITV_EXP_INTV_RPT 에 PENDING(�
 - **예약한 "모두 다시 만들기"**(`newgrad/NewGradRegenPlanRunner`, 채용 시즌 줄 `ITV_NEW_RECRT_MST` 의 예약 칸 셋. 시즌마다 하나. 2026-11-29): 신입 화면의 "질문 n명 다시 만들기"는 지금 바로 만들거나 시각을 정해 예약할 수 있다. 어느 쪽이든 한꺼번에 접수하지 않는다(지금 바로는 누른 때부터). 그 시각부터 확인이 필요한 것(만들기 전, 개수 부족, 대체 질문, 실패)을 면접일이 가까운 것부터, 저녁 자동 생성과 같은 동시 수로 차례로 접수한다. 끝나는 시각은 없다(다 접수하면 예약이 지워진다). 한 예약에서 같은 것은 한 번만 접수한다.
 - **신입의 사전 리포트 · 질문 만들기**(`newgrad/NewGradGeneration`, 표 `ITV_NEW_PRE_RPT` · `ITV_NEW_QST_MST` · `ITV_NEW_QST_DTL`. 2026-12-05): 신입은 AI 작업(`IV_AI_JOB`)과 면접 · 브리핑 · 질문 표를 거치지 않는다. 만들기를 시작하면 줄을 "만드는 중"으로 넣고 `aiJobExecutor` 에서 Agent 를 부른다(트랜잭션 밖). 사전 리포트(지원자마다 하나)가 먼저이고, 질문 묶음(지원자 × 면접 종류)은 리포트가 끝나면(성공 · 실패) 돈다. 오류가 나면 같은 줄로 다시 시도한다(`app.new-grad.generation.*`: 5분 뒤, 최대 3번, 만드는 중인 채 30분이 지나면 오류). 다 만든 줄만 "지금 쓰는 줄"이 되고, 실패하면 앞의 줄이 그대로 보인다. 지원자 정보를 다시 올려 내용이 바뀐 지원자의 줄은 "다시 만들 것"이 되어 저녁 자동 생성이 다시 만든다. 저녁 자동 생성 · 예약은 만드는 중인 묶음 수를 `NightBatchSource` 로 받아 동시 수에 넣는다.
 - **면접위원의 신입 조 면접**(`newgrad/NewGradMyService`, `/me/new-grad/…`. 2026-12-05): 진행 중(OPEN)인 시즌의 조만 본다. 목록은 그런 시즌을 모두 훑고, 조 하나는 시즌 · 면접 종류 · 조 코드로 가린다(`/me/new-grad/seasons/{seasonId}/groups/{type}/{code}`). 조 면접에는 그 조의 면접 종류의 질문만 준다. 시즌 없는 앞 판의 경로(`/me/new-grad/groups/{code}`)는 프런트가 옮겨 간 뒤 없앴다.
+- **면접위원의 참석 기록(2026-12-17)**: 면접일에 면접 방에 들어온 면접위원의 일정 줄에 `ATND_YN = Y` 를 남긴다. 경력은 방을 여는 호출(`ExpRoomService.open`)이, 신입은 조 면접 화면이 열릴 때 부르는 `POST /me/new-grad/seasons/{seasonId}/groups/{type}/{code}/enter`(`NewGradMyService.enter`)가 한다. 비어 있으면 "아직 들어오지 않음"이고 불참 값은 없다. 일정을 다시 받거나 조를 고치면 면접위원 줄을 지우고 새로 넣으므로, 남는 사람의 값은 옮겨 담고 면접 날짜가 바뀌면 비운다(`ExpInterviewSchedules.refresh`, `NewGradScheduleStore.save`). DB 에만 남기고 응답 · 화면에는 내지 않는다.
 
 ## 6. 권한
 

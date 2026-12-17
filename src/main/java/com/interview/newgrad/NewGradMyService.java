@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.auth.CurrentUser;
 import com.interview.common.ApiException;
+import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.persona.Persona;
 import com.interview.persona.PersonaService;
@@ -50,6 +51,7 @@ public class NewGradMyService {
     private final NewGradQuestionRepository questionRepository;
     private final NewGradAskedMarks askedMarks;
     private final NewGradMyGroupList myGroupList;
+    private final NewGradScheduleStore scheduleStore;
 
     /** 내가 들어가는 조: 진행 중인 시즌 모두에서(날짜 → 시즌 → 면접 종류 → 조 코드 순. 날짜 없는 조는 맨 뒤). 조회 매퍼로 내 조만 읽는다. */
     public ObjectNode groups(CurrentUser user) {
@@ -61,6 +63,15 @@ public class NewGradMyService {
         NewGradRecruitment season = season(seasonId);
         // 조의 지원자 이름 · 지원부문만 쓰므로 좁은 칸만 읽는다(2026-12-07)
         return groupView(season, myGroup(store.scheduleSnapshot(season), type, code, user), true);
+    }
+
+    /** 조 면접 화면에 들어왔다(2026-12-17. API 명세 12.1). 면접일이면 내 참석을 남기고, 아니면 아무것도 하지 않는다. */
+    public void enter(String seasonId, String type, String code, CurrentUser user) {
+        NewGradRecruitment season = season(seasonId);
+        NewGradGroups.Group g = myGroup(store.scheduleSnapshot(season), type, code, user);
+        if (Times.today().toString().equals(g.date)) {
+            scheduleStore.attend(season.getId(), g.kind, g.code, user.getEmployeeNo());
+        }
     }
 
     /** 그 시즌에서 지원자 한 명의 지원자 정보만 읽는다(면접 일정은 시즌 전체. 2026-12-07). */

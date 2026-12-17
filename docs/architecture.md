@@ -106,7 +106,7 @@ POST /rooms/{ERM}/end             LIVE → ENDED. ITV_EXP_INTV_RPT 에 PENDING(�
 | 그 밖의 `/api/v1/**` | access 토큰(JWT) | `JwtAuthenticationFilter` |
 | API 명세 표의 (ADMIN) | ADMIN 만 | 컨트롤러의 `@PreAuthorize("hasRole('ADMIN')")` |
 | 경력 면접 방 · 질문 · 물었음 · 채택 | 그 면접(일정)의 면접위원만(관리자도 면접위원이 아니면 403) | `ExpRoomAccess` |
-| 내 면접(`/me/new-grad/…`, `/me/experienced/…`) | 그 조 · 면접의 면접위원 | `NewGradMyService`, `ExperiencedMyService` |
+| 내 면접(`/me/new-grad/…`, `/me/experienced/…`) | 그 조 · 면접의 면접위원. 경력 면접 키 찾기(`/me/experienced/interview-key`. 2026-12-18)도 같다: 면접 종류 코드 + 지원자 번호로 짝이 맞은(`MATCHED`) 일정의 면접 키를 주되, 그 면접의 면접위원에게만 준다 | `NewGradMyService`, `ExperiencedMyService` |
 | 그 밖의 조회(시스템 상태, 페르소나) | 로그인한 사용자 모두 | - |
 | `/internal/v1/**` | `X-Internal-Key` | `InternalKeyFilter` |
 

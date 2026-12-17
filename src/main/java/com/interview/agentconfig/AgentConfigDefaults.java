@@ -34,7 +34,7 @@ final class AgentConfigDefaults {
     }
 
     /**
-     * 리포트 항목의 기본값: { 이름, 기준 }. 경력의 직무 면접 / 신입의 직무 면접 / 경력의 그 밖 / 신입의 그 밖.
+     * 리포트 항목의 기본값: { 이름, 기준 }. 경력의 기술면접 / 신입의 직무 면접 / 경력의 그 밖 / 신입의 그 밖.
      * 경력은 글로벌인재포털의 평가 항목이다(목업 2026-12-03 결정. 면접위원이 이 항목마다 평가를 적던 것은 2026-12-16 에 없앴다).
      * 2026-12-09 목업(76ff600)의 경력 견본으로 바꿨다: 이름은 사용자가 알려 준 그대로, 기준 글은 목업이 붙인 그대로.
      * 사내 DB 는 통째로 다시 만들어 이 값으로 새로 넣는다(2026-12-15. 예전 변경 SQL 은 지웠다).
@@ -45,7 +45,7 @@ final class AgentConfigDefaults {
             items.add(new String[] { "보유 역량 및 업무 경험 및 성과", "보유한 역량과 업무 경험, 성과를 구체적인 사례와 결과로 설명하는가" });
             items.add(new String[] { "보유기술/자격증/외국어", "직무에 필요한 기술 · 자격증 · 외국어를 실제로 쓴 수준이 확인되는가" });
             items.add(new String[] { "조직적응", "새 조직의 방식에 맞추고 구성원과 함께 일한 경험이 있는가" });
-            items.add(new String[] { "종합의견", "직무 면접 전체를 종합한 의견" });
+            items.add(new String[] { "종합의견", "기술면접 전체를 종합한 의견" });
         } else if (KIND_JOB.equals(kindCode)) {
             items.add(new String[] { "직무 역량", "직무 지식과 경험을 구체적 사례로 설명하는가" });
             items.add(new String[] { "문제 해결", "문제의 원인을 파악하고 해결한 과정이 논리적인가" });
@@ -54,7 +54,7 @@ final class AgentConfigDefaults {
             items.add(new String[] { "직무 및 경력에 대한 이해", "지원한 직무를 정확히 알고 자신의 경력과 이어서 설명하는가" });
             items.add(new String[] { "성격/문화적 적합성/열정/소통", "성격과 일하는 방식이 조직과 맞고, 일에 대한 열정과 소통하는 방식이 드러나는가" });
             items.add(new String[] { "지식/경험/창의성", "가진 지식과 경험을 새로운 문제에 자기 방식으로 적용한 사례가 있는가" });
-            items.add(new String[] { "종합의견", "인성 면접 전체를 종합한 의견" });
+            items.add(new String[] { "종합의견", "HR면접 전체를 종합한 의견" });
         } else {
             items.add(new String[] { "협업과 소통", "갈등 상황에서 본인의 역할과 행동이 드러나는가" });
             items.add(new String[] { "태도와 책임감", "맡은 일을 끝까지 해내고 결과에 책임지는 모습이 보이는가" });
@@ -63,14 +63,14 @@ final class AgentConfigDefaults {
         return items;
     }
 
-    /** 처음 넣는 에이전트: 유형마다 인성 면접 · 직무 면접(유형 일곱이면 열넷). 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y. */
+    /** 처음 넣는 에이전트: 유형마다 둘(신입 인성 면접 · 직무 면접, 경력 HR면접 · 기술면접. 유형 일곱이면 열넷). 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y. */
     static List<Agent> agents(Agents.Types types) {
         List<Agent> list = new ArrayList<Agent>();
         for (String typeCode : types.codes()) {
             Track track = types.trackOf(typeCode);
             if (track != null) {
-                list.add(agent(track, typeCode, KIND_PERSONALITY, "인성 면접"));
-                list.add(agent(track, typeCode, KIND_JOB, "직무 면접"));
+                list.add(agent(track, typeCode, KIND_PERSONALITY, InterviewType.firstName(track, KIND_PERSONALITY)));
+                list.add(agent(track, typeCode, KIND_JOB, InterviewType.firstName(track, KIND_JOB)));
             }
         }
         return list;

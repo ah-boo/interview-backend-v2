@@ -604,7 +604,7 @@ COMMENT ON COLUMN ITV_EXP_TYPE_RPT.SUMM_ITM IS '요약. 화면의 경험기반 �
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CHK_PNT IS '면접 중 핵심 검증사항. JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CARR_SUMM IS '학력 · 경력 요약. 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
-COMMENT ON COLUMN ITV_EXP_TYPE_RPT.PROMPT_VER IS '지시문 판. 서버가 정한 글자(지금 kind-report-v3). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL';
+COMMENT ON COLUMN ITV_EXP_TYPE_RPT.PROMPT_VER IS '지시문 판. 서버가 정한 글자(지금 kind-report-v4). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.GEN_DT IS '생성 완료 일시. 다 만든 때. 결과가 나오면 채운다';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.REG_ID IS '등록아이디. 만들기를 누른 사람의 사번. 작업이 만들었으면 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.REG_DT IS '등록일. 만들기 시작한 때';
@@ -1002,7 +1002,7 @@ COMMENT ON COLUMN ITV_EXP_INTV_RPT.INTV_ID IS '면접 키. 기본 키. 어느 �
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.RPT_STAT IS '리포트 상태. PENDING(대기) · RUNNING(하는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(됨) · FAILED(실패) · SKIPPED(하지 않음)';
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.CONT IS '내용. 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용, 확인할 점마다 확인됐는지). 만들기 전이면 NULL';
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 AI 모델 이름';
-COMMENT ON COLUMN ITV_EXP_INTV_RPT.PROMPT_VER IS '지시문 판. 만들 때 쓴 지시문 판(서버 글자 interview-report-v2. 12/14 설계 공통 규칙 B4, 2026-12-15)';
+COMMENT ON COLUMN ITV_EXP_INTV_RPT.PROMPT_VER IS '지시문 판. 만들 때 쓴 지시문 판(서버 글자 interview-report-v3. 12/14 설계 공통 규칙 B4, 2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.ATMPT_CNT IS '시도 횟수. 처음 0. 시도를 시작할 때마다 1씩 는다. 다시 받아 적은 말이 와 다시 만들면 0. 최대는 서버 설정(지금 3번)';
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다';
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';

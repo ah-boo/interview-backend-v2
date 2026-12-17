@@ -94,7 +94,7 @@ class AgentConfigApiTest extends ApiTestSupport {
             assertThat(a.get("track").asText()).isEqualTo(experienced ? "EXPERIENCED" : "NEW_GRAD");
             assertThat(a.get("applicantType").asText()).isEqualTo(types[n / 2]);
             assertThat(a.get("interviewType").asText()).isEqualTo(job ? "JOB" : "PERSONALITY");
-            assertThat(a.get("name").asText()).isEqualTo(job ? "직무 면접" : "인성 면접");
+            assertThat(a.get("name").asText()).isEqualTo(experienced ? (job ? "기술면접" : "HR면접") : (job ? "직무 면접" : "인성 면접"));
             assertThat(a.get("order").asInt()).isEqualTo(n % 2 + 1);
             assertThat(a.get("liveEnabled").asBoolean()).isEqualTo(experienced);
             assertThat(a.get("enabled").asBoolean()).isTrue();
@@ -743,7 +743,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         String id = newKind("EXPERIENCED", "CAREER", "리포트검증 면접", "T_RPT", true);
         String url = AGENTS + "/" + id + "/report";
 
-        // 저장한 적이 없으면 구분과 면접 종류에 맞는 기본값(경력의 직무 면접이 아닌 것). 항목마다 ID 가 있다.
+        // 저장한 적이 없으면 구분과 면접 종류에 맞는 기본값(경력의 기술면접이 아닌 것). 항목마다 ID 가 있다.
         JsonNode initial = apiGet(admin, url).expect(200).json;
         assertThat(initial.get("items")).hasSize(4);
         assertThat(initial.get("items").get(1).get("name").asText()).isEqualTo("성격/문화적 적합성/열정/소통");
@@ -764,7 +764,7 @@ class AgentConfigApiTest extends ApiTestSupport {
             assertThat(defaults.get("items").get(i).get("description")).isEqualTo(initial.get("items").get(i).get("description"));
         }
         assertThat(defaults.has("updatedAt")).isFalse();
-        // 처음 넣은 면접 종류: 신입의 직무 면접, 경력의 직무 면접, 신입의 인성 면접
+        // 처음 넣은 면접 종류: 신입의 직무 면접, 경력의 기술면접 · HR면접, 신입의 인성 면접
         JsonNode job = apiGet(admin, AGENTS + "/" + seededId("NEW_GRAD", "OPEN", "JOB") + "/report/default").expect(200).json;
         assertThat(job.get("items").get(0).get("name").asText()).isEqualTo("직무 역량");
         assertThat(job.get("items").get(0).get("description").asText()).isEqualTo("직무 지식과 경험을 구체적 사례로 설명하는가");
@@ -772,6 +772,9 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(expJob.get("items")).hasSize(4);
         assertThat(expJob.get("items").get(0).get("name").asText()).isEqualTo("보유 역량 및 업무 경험 및 성과");
         assertThat(expJob.get("items").get(3).get("name").asText()).isEqualTo("종합의견");
+        assertThat(expJob.get("items").get(3).get("description").asText()).isEqualTo("기술면접 전체를 종합한 의견");
+        JsonNode expHr = apiGet(admin, AGENTS + "/" + seededId("EXPERIENCED", "CAREER", "PERSONALITY") + "/report/default").expect(200).json;
+        assertThat(expHr.get("items").get(3).get("description").asText()).isEqualTo("HR면접 전체를 종합한 의견");
         JsonNode personality = apiGet(admin, AGENTS + "/" + seededId("NEW_GRAD", "OPEN", "PERSONALITY") + "/report").expect(200).json;
         assertThat(personality.get("items").get(2).get("name").asText()).isEqualTo("가치관");
 

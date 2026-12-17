@@ -12,6 +12,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AgentConfigDtos;
+import com.interview.agentconfig.InterviewType;
+import com.interview.agentconfig.Track;
 import com.interview.common.json.Json;
 
 /**
@@ -122,10 +124,7 @@ class ExpSchedule {
 
     /** 면접 종류의 이름: 그 유형의 면접 종류 이름, 없으면 정해 둔 이름 또는 코드. */
     static String kindName(AgentConfigDtos.AgentDto agent, String code) {
-        if (agent != null) {
-            return agent.getName();
-        }
-        return "JOB".equals(code) ? "직무 면접" : "PERSONALITY".equals(code) ? "인성 면접" : code;
+        return agent != null ? agent.getName() : InterviewType.firstName(Track.EXPERIENCED, code);
     }
 
     private static ObjectNode view(ExpStore.Snapshot data, Row row) {

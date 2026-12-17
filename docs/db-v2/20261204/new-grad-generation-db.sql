@@ -124,7 +124,7 @@ COMMENT ON COLUMN ITV_NEW_TYPE_RPT.SUMM_ITM IS '요약. 화면의 경험기반 �
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.CHK_PNT IS '면접 중 핵심 검증사항. JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15)';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.CARR_SUMM IS '학력 · 경력 요약. 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15)';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
-COMMENT ON COLUMN ITV_NEW_TYPE_RPT.PROMPT_VER IS '지시문 판. 서버가 정한 글자(지금 kind-report-v3). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL';
+COMMENT ON COLUMN ITV_NEW_TYPE_RPT.PROMPT_VER IS '지시문 판. 서버가 정한 글자(지금 kind-report-v4). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.GEN_DT IS '생성 완료 일시. 다 만든 때. 결과가 나오면 채운다';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.REG_ID IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.REG_DT IS '등록일. 만들기 시작한 때';

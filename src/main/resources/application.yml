@@ -283,7 +283,7 @@ app:
     extract-stuck-minutes: 30
     fake:
       applicants: 24
-      # 사용자 시드의 면접위원(E1002 · E1003 · E1004)을 견본 직무 면접에 넣는다
+      # 사용자 시드의 면접위원(E1002 · E1003 · E1004)을 견본 기술면접에 넣는다
       demo-interviewers: true
     seed:
       # local 에서 띄울 때 한 번 가져온 상태로 만든다. application-local.yml 에서 켠다

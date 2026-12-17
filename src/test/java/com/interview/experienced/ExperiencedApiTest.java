@@ -104,7 +104,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(find(first.get("items"), "table", "exp_interview").get("name").asText()).isEqualTo("면접 일정");
         assertThat(first.get("lastSync").get("by").asText()).isEqualTo("김서연");
         assertThat(first.get("lastSync").get("applicants").asInt()).isEqualTo(24);
-        // 일정이 없는 한 명을 뺀 23명에게 직무 · 인성 면접 한 건씩
+        // 일정이 없는 한 명을 뺀 23명에게 기술면접 · HR면접 한 건씩
         assertThat(first.get("lastSync").get("interviews").asInt()).isEqualTo(46);
 
         // 다시 불러온다: 새로 들어온 사람은 없고(모두 이미 있어 건너뛴다), 면접일이 지난 지원자의 일정은 그대로 둔다
@@ -548,7 +548,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(row.get("state").asText()).isEqualTo(report.get("state").asText());
         assertThat(row.get("report").get("status").asText()).isEqualTo(status);
         assertThat(apiGet(admin, BASE + "/reports?state=" + report.get("state").asText() + "&q=" + TODAY).expect(200).json.get("total").asInt())
-                .as("이 지원자의 끝난 면접: 이 테스트가 끝낸 직무 면접과, 다른 테스트(ExperiencedMyApiTest)가 먼저 끝냈다면 인성 면접").isBetween(1, 2);
+                .as("이 지원자의 끝난 면접: 이 테스트가 끝낸 기술면접과, 다른 테스트(ExperiencedMyApiTest)가 먼저 끝냈다면 HR면접").isBetween(1, 2);
         assertThat(apiGet(admin, BASE + "/reports?q=없는사람").expect(200).json.get("total").asInt()).isZero();
         assertThat(apiGet(admin, BASE + "/reports/EIV0000000000000000").expect(404).json.get("code").asText()).isEqualTo("EXP_REPORT_NOT_FOUND");
     }

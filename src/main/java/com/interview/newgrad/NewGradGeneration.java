@@ -60,7 +60,7 @@ class NewGradGeneration {
     /** 면접 종류별 리포트(2026-12-14): 질문 유형마다 요약 한 칸 + 확인할 점 하나. */
     private static final List<String> KIND_PARTS = Arrays.asList("KIND_SUMMARY", "CHECK_POINTS");
     /** 면접 종류별 리포트의 지시문 판(prompt_version). 서버가 정한 글자다. */
-    static final String PROMPT_KIND = "kind-report-v3"; // v3(2026-12-16): 지원자 프로필 이름표 · 시스템 계산. v2(2026-12-15): 학력 · 경력 요약(career)
+    static final String PROMPT_KIND = "kind-report-v4"; // v4(2026-12-17): 면접 종류를 코드로 가리킨다. v3(2026-12-16): 지원자 프로필 이름표 · 시스템 계산. v2(2026-12-15): 학력 · 경력 요약(career)
     /** 공통 사전 리포트 · 기본 질문 묶음 · 페르소나 묶음의 지시문 판(prompt_version, 2026-12-15). 서버가 정한 글자다. */
     static final String PROMPT_COMMON = "common-report-v2"; // v2(2026-12-16): 지원자 프로필을 대상 조건과 같은 이름으로
     static final String PROMPT_QUESTIONS = "questions-v2"; // v2(2026-12-16): 지원자 프로필 이름표 · 시스템 계산

@@ -58,7 +58,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
             "황보영", "안재석", "송이나", "전우람", "홍세영", "문지환", "배수아", "남궁현", "류소민" };
     private static final String[][] EXEC_INTERVIEWERS = { { "고영철", "가상사업부" }, { "민경숙", "인사팀" }, { "변상호", "견본사업부" },
             { "설은주", "인사팀" }, { "탁재윤", "예시사업부" }, { "함정민", "예시연구소" } };
-    /** 사용자 시드의 면접위원: [자리, 사번, 이름, 부서, 녹스아이디]. 자리마다 정한 칸(slots)의 직무 면접에 들어간다. */
+    /** 사용자 시드의 면접위원: [자리, 사번, 이름, 부서, 녹스아이디]. 자리마다 정한 칸(slots)의 기술면접에 들어간다. */
     private static final String[][] DEMO = { { "0", "E1002", "박준호", "SW개발1팀", "junho.park" }, { "0", "E1003", "이하린", "HW설계팀", "harin.lee" },
             { "1", "E1004", "최민재", "AI연구소", "minjae.choi" } };
     private static final int[][] DEMO_SLOTS = { { 1, 3, 5 }, { 0, 2, 4 }, { 1, 4, 6 } };
@@ -372,7 +372,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
     private List<ObjectNode> interviewRows(int n) {
         List<ObjectNode> rows = new ArrayList<ObjectNode>();
         boolean demo = props.getFake().isDemoInterviewers();
-        // 시연 면접: 사용자 시드의 면접위원 셋이 함께 들어가는 직무 면접 한 건을 오늘, 지금의 조금 뒤에 둔다(면접은 면접일에만 시작할 수 있다).
+        // 시연 면접: 사용자 시드의 면접위원 셋이 함께 들어가는 기술면접 한 건을 오늘, 지금의 조금 뒤에 둔다(면접은 면접일에만 시작할 수 있다).
         // 지원자는 일정이 없는 지원자 가운데 첫 사람(열다섯 번째)이다. 지원자가 그보다 적으면 두지 않는다
         int demoStart = -1;
         if (demo && n > 14) {

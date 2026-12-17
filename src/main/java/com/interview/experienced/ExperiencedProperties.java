@@ -156,7 +156,7 @@ public class ExperiencedProperties {
     public static class Fake {
         /** 견본 지원자 수. */
         private int applicants = 24;
-        /** 사용자 시드의 면접위원(E1002 · E1003 · E1004)을 견본 직무 면접에 넣는다. local 에서 면접위원으로 로그인해 볼 때 쓴다. */
+        /** 사용자 시드의 면접위원(E1002 · E1003 · E1004)을 견본 기술면접에 넣는다. local 에서 면접위원으로 로그인해 볼 때 쓴다. */
         private boolean demoInterviewers = true;
     }
 

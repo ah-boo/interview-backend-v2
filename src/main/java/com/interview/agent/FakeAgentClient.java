@@ -276,7 +276,7 @@ public class FakeAgentClient implements AgentClient {
         record(request);
         boolean detailed = request.getDetail() == ReportDetail.DETAILED;
         ObjectNode content = Json.object();
-        content.put("headline", request.getJobTitle() + " " + request.getInterviewType() + " 면접 총평 (" + request.getBasis() + ")");
+        content.put("headline", request.getJobTitle() + " 총평 (" + request.getBasis() + ")");
         content.put("overallComment", "전사 " + request.getTranscript().size() + "개 발화 기준입니다. 질문 의도에 맞게 답했고, "
                 + "경험을 구체적인 수치로 설명했습니다. 일부 답변은 본인 기여 범위가 불분명했습니다. (가짜 모델)");
         content.putArray("strengths").add("경험을 구체적으로 설명함").add("질문 의도를 정확히 파악함");

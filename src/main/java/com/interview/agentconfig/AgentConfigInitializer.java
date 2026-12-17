@@ -26,7 +26,7 @@ public class AgentConfigInitializer implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         if (agentConfigService.insertDefaultsIfEmpty()) {
-            log.info("에이전트 열네 개(유형 일곱 가지 × 인성 면접 · 직무 면접)와 그 설정을 넣었습니다.");
+            log.info("에이전트 열네 개(유형 일곱 가지 × 면접 종류 둘)와 그 설정을 넣었습니다.");
         }
     }
 }

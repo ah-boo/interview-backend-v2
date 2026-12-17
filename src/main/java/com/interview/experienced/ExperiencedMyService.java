@@ -42,6 +42,8 @@ public class ExperiencedMyService {
     private final ExperiencedScheduleService scheduleService;
     private final ExperiencedProperties props;
     private final ExpRoomService roomService;
+    private final ExpInterviewScheduleRepository scheduleRepository;
+    private final ExpInterviewScheduleInterviewerRepository interviewerRepository;
     private final ExpMyInterviewList myInterviewList;
     private final PersonaService personaService;
 
@@ -88,6 +90,37 @@ public class ExperiencedMyService {
             }
         }
         throw ApiException.notFound("MY_INTERVIEW_NOT_FOUND", "내가 면접위원인 면접이 아닙니다.");
+    }
+
+    /**
+     * 면접 종류 코드와 지원자 번호로 면접 키를 찾는다(2026-12-18 사용자 결정. API 명세 12.2).
+     * 글로벌인재채용이 두 값으로 바로가기 주소를 만든다. 지원자 한 명에게 같은 종류의 면접은 하나다(둘 이상이면 고르지 않고 409).
+     * 일정이 없으면 404 EXP_INTERVIEW_NOT_READY(아직 가져오지 않았다), 내가 면접위원이 아니면 404 MY_INTERVIEW_NOT_FOUND.
+     */
+    public ObjectNode interviewKey(String interviewType, String applicantId, CurrentUser user) {
+        String type = interviewType == null ? "" : interviewType.trim();
+        String applicant = applicantId == null ? "" : applicantId.trim();
+        if (type.isEmpty() || applicant.isEmpty()) {
+            throw ApiException.validation("면접 종류 코드와 지원자 번호를 모두 주세요.");
+        }
+        List<ExpInterviewSchedule> found = scheduleRepository.findByApplicantNumberAndInterviewKindCodeAndDeletedFalse(applicant, type);
+        if (found.isEmpty()) {
+            throw ApiException.notFound("EXP_INTERVIEW_NOT_READY", "아직 준비되지 않은 면접입니다. 면접 일정을 가져온 뒤에 열 수 있습니다.");
+        }
+        if (found.size() > 1) {
+            throw ApiException.conflict("EXP_INTERVIEW_AMBIGUOUS", "이 지원자의 같은 종류 면접 일정이 둘 이상입니다. 관리자에게 알려 주세요.");
+        }
+        String interviewId = found.get(0).getInterviewId();
+        boolean mine = false;
+        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(interviewId)) {
+            mine = mine || m.getEmployeeNumber().equals(user.getEmployeeNo());
+        }
+        if (!mine) {
+            throw ApiException.notFound("MY_INTERVIEW_NOT_FOUND", "내가 면접위원인 면접이 아닙니다.");
+        }
+        ObjectNode out = Json.object();
+        out.put("interviewId", interviewId);
+        return out;
     }
 
     /** 면접 하나: 일정 줄 + agent, brief, myPersona, defaultPersona, regen(늘 null), personas, personaId, personaStale, durationMinutes, followUp, regenLocked, questions, questionNote, report, myMail, transcript */

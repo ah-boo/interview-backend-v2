@@ -179,9 +179,32 @@ Flyway 같은 마이그레이션 도구는 아직 넣지 않았다([open-questio
 순서:
 
 1. 평문 칸에 값을 넣는 곳에서 `_ENC` · `_HASH` 도 채운다. 평문을 고치거나 비울 때 두 칸도 함께 바꾼다.
-2. 읽는 곳을 `_ENC` 를 풀어 쓰게 바꾼다. 엔티티로 읽는 곳 말고도 **조회 매퍼가 평문 칸을 직접 읽는다**: `src/main/resources/mapper` 에서 `NM AS` · `FILE_APLCNT_NM AS` 를 찾는다(신입 2개 · 경력 3개 파일).
+2. 읽는 곳을 `_ENC` 를 풀어 쓰게 바꾼다. 아래 "읽는 곳" 두 표가 전부다(2026-12-17 기준. 그 뒤 늘었을 수 있으니 평문 칸을 지운 뒤 빌드로 한 번 더 확인한다: 남은 SQL 은 `MapperColumnTest` 가 잡는다).
 3. **경력 면접 일정의 이름 검색을 다시 만든다**(`ExperiencedScheduleQueryMapper.xml` 의 `LOWER(a.NM) LIKE`). 암호문으로는 이름 일부로 찾을 수 없고 해시로는 똑같은 이름만 찾는다. 어떻게 할지는 정하지 않았다.
-4. 화면 · 엑셀 · 메일 · AI 리포트가 제대로 나오는 것을 확인한 뒤 **평문 저장 코드와 평문 칸을 함께 지운다.** 엔티티 · 설계 SQL · 규칙 문서 부록 B 에서 함께 뺀다(skill `add-entity-and-migration`). 신입은 엑셀 열 표(`newgrad-columns.yml`)가 칸 이름으로 값을 넣으므로 함께 고친다.
+4. 화면 · 엑셀 · 메일 · AI 리포트가 제대로 나오는 것을 확인한 뒤 **평문 저장 코드와 평문 칸을 함께 지운다.** 엔티티 · 설계 SQL · 규칙 문서 부록 B 에서 함께 뺀다(skill `add-entity-and-migration`). 신입은 엑셀 열 표(`newgrad-columns.yml`)가 칸 이름으로 값을 넣으므로 함께 고친다(아래 주의).
+
+**읽는 곳 - 조회 SQL** (`src/main/resources/mapper`). 여기서 읽은 이름은 화면 목록 · 일정 · 내려받기로 간다.
+
+| 파일 | 조회 id(칸) |
+|---|---|
+| `ExperiencedApplicantQueryMapper.xml` | `findApplicants`(`NM`) |
+| `ExperiencedMyQueryMapper.xml` | `findMyInterviews`(`NM`) |
+| `ExperiencedScheduleQueryMapper.xml` | `nameMatches`(`NM`) · `scheduleColumns`(`NM`) · `findUnscheduled`(`NM`) |
+| `NewGradMyQueryMapper.xml` | `findSeats`(`FILE_APLCNT_NM` · `NM`) |
+| `NewGradScheduleQueryMapper.xml` | `findApplicants`(`NM`) |
+
+**읽는 곳 - 엔티티(Java)**
+
+| 파일 | 무엇을 | 쓰이는 곳 |
+|---|---|---|
+| `newgrad/NewGradRowMapper` 의 `toRow` | 신입 이름 · 지도교수 | 신입 지원자 정보 전체. 엑셀 열 표의 칸 이름으로 읽고 쓴다 |
+| `newgrad/NewGradStore` · `newgrad/NewGradScheduleStore` | 파일에 적힌 이름 | 신입 일정 화면. `NewGradScheduleStore` 는 **일정을 다시 올릴 때 옛 값과 비교**하는 데도 쓴다 |
+| `experienced/ExpRows` | 경력 이름 · 지도교수 | 경력 지원자 정보 전체 |
+| `experienced/ExpImporter` | 불러온 지원자 이름 | 경력 불러오기 결과 화면 |
+| `experienced/ExpMailWork` | 경력 이름 | 리포트 메일의 제목 · 본문 |
+
+- 옛 값과 비교할 때 암호문끼리 비교하지 않는다. 같은 이름도 암호화할 때마다 암호문이 달라지는 방식이면 늘 다르다고 나온다. 해시나 푼 값으로 비교한다.
+- `newgrad-columns.yml` 의 `column: NM` 을 `NM_ENC` 로만 바꾸면 **평문이 `NM_ENC` 에 들어간다**(오류도 나지 않는다). `NewGradRowMapper` 에서 암호화하고 푸는 처리를 함께 넣는다.
 
 **지원자 이름 `NM` 두 칸(`ITV_NEW_APLCNT_MST` · `ITV_EXP_APLCNT_MST`)은 조심한다.** 값이 꼭 있어야 하는 칸(`NOT NULL`)이라, 4번에서 저장 코드만 지우고 칸을 남기면 지원자 저장이 모두 실패한다. 나머지 여섯 칸은 비어 있어도 된다.
 

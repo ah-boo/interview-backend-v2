@@ -50,11 +50,11 @@ public class ExpImportResult extends AuditedRow implements Persistable<ExpImport
     private String applicantName;
 
     /** 지원자 이름 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 늘 비어 있다. docs/db-naming-rule.md 2.6절) */
-    @Column(name = "APLCNT_NM_ENC", length = 500)
+    @Column(name = "APLCNT_NM_ENC", length = 300)
     private String applicantNameEncrypted;
 
     /** 지원자 이름 해시. 같은 값을 찾을 때 쓴다(지금은 늘 비어 있다) */
-    @Column(name = "APLCNT_NM_HASH", length = 128)
+    @Column(name = "APLCNT_NM_HASH", length = 300)
     private String applicantNameHash;
 
     /** NEW 이면 그때 정한 유형 코드(유형이 없으면 비어 있다). EXISTS 이면 비어 있다 */

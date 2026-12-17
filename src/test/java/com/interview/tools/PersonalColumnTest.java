@@ -26,15 +26,17 @@ class PersonalColumnTest {
 
     private static final String ENC = "_ENC";
     private static final String HASH = "_HASH";
+    /** 두 칸의 형. 모두 300자이고 NULL 을 허용한다(2026-12-17 사용자 결정). */
+    private static final String TYPE = "varchar2(300 char)";
 
     /** `_NM` 으로 끝나지 않는 사람 이름 칸. */
     private static final Set<String> PERSON_NAMES = new HashSet<String>(Arrays.asList("ADVSR"));
 
     /**
-     * `_NM` 으로 끝나지만 사람 이름이 아닌 칸. 새 `_NM` 칸이 사람 이름이 아니면 여기에 더하고, 사람 이름이면 `_ENC` · `_HASH` 를 만든다.
-     * 검사를 통과시키려고 사람 이름 칸을 여기에 넣지 않는다.
+     * 개인정보가 아닌 칸(예외). 모든 검사보다 먼저 본다. 새 칸이 이름 · 설명 때문에 걸렸지만 개인정보가 아니면 여기에 칸 이름 그대로 더한다
+     * (예: 메일 발송 여부 MAIL_SEND_YN, 파일 해시 FILE_HASH). 개인정보 칸을 통과시키려고 여기에 넣지 않는다.
      */
-    private static final Set<String> NOT_PERSON_NAMES = new HashSet<String>(Arrays.asList("ACT_NM", "AI_MODEL_NM", "APLY_DEPT_NM", "AWD_NM",
+    private static final Set<String> NOT_PERSONAL = new HashSet<String>(Arrays.asList("ACT_NM", "AI_MODEL_NM", "APLY_DEPT_NM", "AWD_NM", "BADGE_TONE",
             "CERT_NM", "CMPNY_NM", "COLG_NM", "CRS_NM", "FILE_NM", "GRP_NM", "INTV_TYPE_NM", "ITM_NM", "LAB_NM", "MAJOR_NM", "PERM_NM",
             "PERSONA_NM", "PLACE_NM", "QST_TYPE_NM", "RECRT_NM", "SCHL_NM", "STT_MODEL_NM"));
 
@@ -43,7 +45,7 @@ class PersonalColumnTest {
             "MBL", "HP", "BIRTH", "BRTH", "BIRTHDAY", "BDAY", "RRN", "SSN", "JUMIN", "ACCT", "ACNT", "ACCOUNT", "BANK"));
 
     /** 칸의 논리명(설명의 첫 마침표 앞)으로 알아보는 개인정보. */
-    private static final Pattern PERSONAL_KOREAN = Pattern.compile("메일|전화|휴대폰|핸드폰|연락처|주민|계좌|생년월일|생일|성명|지도교수|보낸 주소");
+    private static final Pattern PERSONAL_KOREAN = Pattern.compile("메일|전화|휴대폰|핸드폰|연락|주민|계좌|생년월일|생일|성명|이름|지도교수|보낸 주소");
 
     private static final Pattern COMMENT = Pattern.compile("(?m)^COMMENT ON COLUMN (\\w+)\\.(\\w+) IS '((?:[^']|'')*)'");
     private static final Pattern TABLE = Pattern.compile("create table (\\w+) \\((.*?)\\n\\s*\\);", Pattern.DOTALL);
@@ -79,18 +81,27 @@ class PersonalColumnTest {
 
     @Test
     void findsPersonalColumnsByKoreanName() {
-        Map<String, Map<String, String>> tables = table("CNTCT");
+        for (String logicalName : Arrays.asList("휴대폰 번호", "받는 사람 이름", "비상 연락 번호")) {
+            Map<String, String> names = new HashMap<String, String>();
+            names.put("ITV_X.CNTCT", logicalName);
+            assertThat(problems(table("CNTCT"), names)).as(logicalName).hasSize(2);
+        }
+    }
+
+    /** 예외에 넣은 칸은 낱말 · 설명으로도 걸리지 않는다. */
+    @Test
+    void exemptionsComeFirst() {
         Map<String, String> names = new HashMap<String, String>();
-        names.put("ITV_X.CNTCT", "휴대폰 번호");
-        assertThat(problems(tables, names)).hasSize(2);
+        names.put("ITV_X.PERSONA_NM", "페르소나 이름");
+        assertThat(problems(table("PERSONA_NM"), names)).isEmpty();
     }
 
     /** 채우기 전에는 비어 있으므로 NOT NULL 이면 저장이 모두 실패한다. */
     @Test
-    void rejectsRequiredOrNonTextPairs() {
+    void rejectsRequiredOrWrongSizePairs() {
         Map<String, Map<String, String>> tables = table("NM", "NM_ENC", "NM_HASH");
-        tables.get("ITV_X").put("NM_ENC", "varchar2(500 char) not null");
-        tables.get("ITV_X").put("NM_HASH", "number(10)");
+        tables.get("ITV_X").put("NM_ENC", TYPE + " not null");
+        tables.get("ITV_X").put("NM_HASH", "varchar2(128 char)");
         assertThat(problems(tables, new HashMap<String, String>())).hasSize(2);
     }
 
@@ -101,7 +112,7 @@ class PersonalColumnTest {
     private static Map<String, Map<String, String>> table(String... columns) {
         Map<String, String> types = new LinkedHashMap<String, String>();
         for (String column : columns) {
-            types.put(column, "varchar2(500 char)");
+            types.put(column, TYPE);
         }
         Map<String, Map<String, String>> tables = new LinkedHashMap<String, Map<String, String>>();
         tables.put("ITV_X", types);
@@ -114,6 +125,9 @@ class PersonalColumnTest {
             Map<String, String> columns = table.getValue();
             for (String column : columns.keySet()) {
                 String name = table.getKey() + "." + column;
+                if (NOT_PERSONAL.contains(column)) {
+                    continue;
+                }
                 if (column.endsWith(ENC) || column.endsWith(HASH)) {
                     boolean cipher = column.endsWith(ENC);
                     String base = column.substring(0, column.length() - (cipher ? ENC : HASH).length());
@@ -123,8 +137,8 @@ class PersonalColumnTest {
                         problems.add(name + " 의 짝 " + other + " 이 없다");
                     }
                     String type = columns.get(column).toLowerCase();
-                    if (!type.startsWith("varchar2") || type.contains("not null")) {
-                        problems.add(name + " 은 NULL 을 허용하는 VARCHAR2 다: " + type);
+                    if (!type.equals(TYPE)) {
+                        problems.add(name + " 은 NULL 을 허용하는 " + TYPE + " 다: " + type);
                     }
                     continue;
                 }
@@ -133,7 +147,7 @@ class PersonalColumnTest {
                 }
                 for (String suffix : Arrays.asList(ENC, HASH)) {
                     if (!columns.containsKey(column + suffix)) {
-                        problems.add(name + " 은 개인정보 칸인데 " + column + suffix + " 이 없다(_NM 칸이 사람 이름이 아니면 이 테스트의 NOT_PERSON_NAMES 에 더한다)");
+                        problems.add(name + " 은 개인정보 칸인데 " + column + suffix + " 이 없다(개인정보가 아니면 이 테스트의 NOT_PERSONAL 에 더한다)");
                     }
                 }
             }
@@ -142,7 +156,7 @@ class PersonalColumnTest {
     }
 
     private static boolean personal(String column, String logicalName) {
-        if (PERSON_NAMES.contains(column) || ((column.equals("NM") || column.endsWith("_NM")) && !NOT_PERSON_NAMES.contains(column))) {
+        if (PERSON_NAMES.contains(column) || ((column.equals("NM") || column.endsWith("_NM")))) {
             return true;
         }
         for (String word : column.split("_")) {

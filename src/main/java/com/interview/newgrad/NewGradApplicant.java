@@ -26,11 +26,11 @@ public class NewGradApplicant extends NewGradApplicantRow {
     private String name;
 
     /** 이름 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 늘 비어 있다. docs/db-naming-rule.md 2.6절) */
-    @Column(name = "NM_ENC", length = 500)
+    @Column(name = "NM_ENC", length = 300)
     private String nameEncrypted;
 
     /** 이름 해시. 같은 값을 찾을 때 쓴다(지금은 늘 비어 있다) */
-    @Column(name = "NM_HASH", length = 128)
+    @Column(name = "NM_HASH", length = 300)
     private String nameHash;
 
     // 유형 칸(APLCNT_TYPE)은 2026-12-14 에 없앴다: 지원자의 유형은 채용 시즌의 유형(ITV_NEW_RECRT_MST.APLCNT_TYPE)이다

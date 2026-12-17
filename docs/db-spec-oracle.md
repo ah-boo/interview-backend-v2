@@ -992,8 +992,8 @@ erDiagram
 | 18 | `GRAD_DTL_MAJOR` | 석사이상세부전공 | VARCHAR2(100 CHAR) | Y |  |  |
 | 19 | `GRAD_THESIS_TITLE` | 석사이상논문명 | VARCHAR2(300 CHAR) | Y |  |  |
 | 20 | `ADVSR` | 지도교수 | VARCHAR2(50 CHAR) | Y |  |  |
-| 21 | `ADVSR_ENC` | 지도교수 암호문 | VARCHAR2(500 CHAR) | Y |  | ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17) |
-| 22 | `ADVSR_HASH` | 지도교수 해시 | VARCHAR2(128 CHAR) | Y |  | ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 21 | `ADVSR_ENC` | 지도교수 암호문 | VARCHAR2(300 CHAR) | Y |  | ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17) |
+| 22 | `ADVSR_HASH` | 지도교수 해시 | VARCHAR2(300 CHAR) | Y |  | ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
 | 23 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
 | 24 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
 | 25 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
@@ -1076,8 +1076,8 @@ erDiagram
 | 31 | `GRAD_DTL_MAJOR` | 석사이상세부전공 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 32 | `GRAD_THESIS_TITLE` | 석사이상논문명 | VARCHAR2(300 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 33 | `ADVSR` | 지도교수 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 34 | `ADVSR_ENC` | 지도교수 암호문 | VARCHAR2(500 CHAR) | Y |  | ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17) |
-| 35 | `ADVSR_HASH` | 지도교수 해시 | VARCHAR2(128 CHAR) | Y |  | ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 34 | `ADVSR_ENC` | 지도교수 암호문 | VARCHAR2(300 CHAR) | Y |  | ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17) |
+| 35 | `ADVSR_HASH` | 지도교수 해시 | VARCHAR2(300 CHAR) | Y |  | ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
 | 36 | `MAJOR_CRDT` | 전공이수학점 | NUMBER(5,1) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 37 | `MAJOR_GPA_AVG` | 전공평균평점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 38 | `MAJOR_GPA_MAX` | 전공만점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
@@ -1126,8 +1126,8 @@ erDiagram
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
 | 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 3 | `NM` | 이름 | VARCHAR2(50 CHAR) | N |  | 파일에 비어 있으면 접수번호를 넣는다 |
-| 4 | `NM_ENC` | 이름 암호문 | VARCHAR2(500 CHAR) | Y |  | NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17) |
-| 5 | `NM_HASH` | 이름 해시 | VARCHAR2(128 CHAR) | Y |  | NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 4 | `NM_ENC` | 이름 암호문 | VARCHAR2(300 CHAR) | Y |  | NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17) |
+| 5 | `NM_HASH` | 이름 해시 | VARCHAR2(300 CHAR) | Y |  | NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
 | 6 | `CMPNY_NM` | 지원회사명 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 7 | `RECRT_YYYY` | 채용년도 | NUMBER(4) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 8 | `RECRT_CTGR` | 채용구분 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
@@ -1161,8 +1161,8 @@ erDiagram
 | 5 | `INTV_SEQ` | 조 안의 순번 | NUMBER(5) | N |  | 1부터. 파일의 "평가조" 열로 읽는다(열의 뜻은 확인 필요). 화면에서 조를 고치면 서버가 1부터 다시 매긴다 |
 | 6 | `TIME_SLOT` | 시간 | VARCHAR2(10 CHAR) | Y |  | 파일의 "시간" 열 글자 "오전" · "오후" 그대로. 다른 글자면 파일을 받지 않는다(400 TIME_SLOT_INVALID). 빈 칸은 NULL. 화면에는 내지 않고 엑셀로 돌려줄 때 쓴다 |
 | 7 | `FILE_APLCNT_NM` | 파일에 적힌 이름 | VARCHAR2(50 CHAR) | Y |  | 신입 지원자 표에 그 접수번호가 없을 때만 화면 · 내려받는 엑셀에 쓴다. 조 고치기로 넣은 지원자는 NULL |
-| 8 | `FILE_APLCNT_NM_ENC` | 파일에 적힌 이름 암호문 | VARCHAR2(500 CHAR) | Y |  | FILE_APLCNT_NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 FILE_APLCNT_NM 을 지운다(2026-12-17) |
-| 9 | `FILE_APLCNT_NM_HASH` | 파일에 적힌 이름 해시 | VARCHAR2(128 CHAR) | Y |  | FILE_APLCNT_NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 8 | `FILE_APLCNT_NM_ENC` | 파일에 적힌 이름 암호문 | VARCHAR2(300 CHAR) | Y |  | FILE_APLCNT_NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 FILE_APLCNT_NM 을 지운다(2026-12-17) |
+| 9 | `FILE_APLCNT_NM_HASH` | 파일에 적힌 이름 해시 | VARCHAR2(300 CHAR) | Y |  | FILE_APLCNT_NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
 | 10 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
 | 11 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
 | 12 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
@@ -1578,8 +1578,8 @@ erDiagram
 | 11 | `GRDT_DT` | 졸업일 | TIMESTAMP | Y |  | 받은 날 그대로 |
 | 12 | `GRDT_STAT` | 졸업여부 | VARCHAR2(20 CHAR) | Y |  | 졸업 · 수료 · 재학 · 중퇴. 받은 글자 그대로. 유형 판정은 "졸업"만 인정한다 |
 | 13 | `ADVSR` | 지도교수 | VARCHAR2(50 CHAR) | Y |  |  |
-| 14 | `ADVSR_ENC` | 지도교수 암호문 | VARCHAR2(500 CHAR) | Y |  | ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17) |
-| 15 | `ADVSR_HASH` | 지도교수 해시 | VARCHAR2(128 CHAR) | Y |  | ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 14 | `ADVSR_ENC` | 지도교수 암호문 | VARCHAR2(300 CHAR) | Y |  | ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17) |
+| 15 | `ADVSR_HASH` | 지도교수 해시 | VARCHAR2(300 CHAR) | Y |  | ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
 | 16 | `LAB_NM` | 연구실 | VARCHAR2(100 CHAR) | Y |  |  |
 | 17 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
 | 18 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
@@ -1637,8 +1637,8 @@ erDiagram
 | 3 | `RSLT_CD` | 결과 코드 | VARCHAR2(20 CHAR) | N |  | NEW(새로 받음) · EXISTS(우리 쪽에 이미 있어 건너뜀) |
 | 4 | `APLCNT_TYPE` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | NEW 이면 그때 정한 유형(없으면 NULL). EXISTS 이면 NULL |
 | 5 | `APLCNT_NM` | 지원자 이름 | VARCHAR2(50 CHAR) | Y |  | 그때 뷰의 이름(50자까지). 화면의 불러오기 결과에는 NEW 줄만 보인다(2026-12-07) |
-| 6 | `APLCNT_NM_ENC` | 지원자 이름 암호문 | VARCHAR2(500 CHAR) | Y |  | APLCNT_NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 APLCNT_NM 을 지운다(2026-12-17) |
-| 7 | `APLCNT_NM_HASH` | 지원자 이름 해시 | VARCHAR2(128 CHAR) | Y |  | APLCNT_NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 6 | `APLCNT_NM_ENC` | 지원자 이름 암호문 | VARCHAR2(300 CHAR) | Y |  | APLCNT_NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 APLCNT_NM 을 지운다(2026-12-17) |
+| 7 | `APLCNT_NM_HASH` | 지원자 이름 해시 | VARCHAR2(300 CHAR) | Y |  | APLCNT_NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
 | 8 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
 | 9 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
 | 10 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
@@ -1707,8 +1707,8 @@ erDiagram
 | 1 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 기본 키. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID라 다른 지원자로 본다. 2026-12-05 사용자) |
 | 2 | `APLCNT_TYPE` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 처음 받을 때 서버가 학력 · 근무경력으로 한 번 정한다. 어느 유형에도 맞지 않으면 NULL |
 | 3 | `NM` | 이름 | VARCHAR2(50 CHAR) | N |  |  |
-| 4 | `NM_ENC` | 이름 암호문 | VARCHAR2(500 CHAR) | Y |  | NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17) |
-| 5 | `NM_HASH` | 이름 해시 | VARCHAR2(128 CHAR) | Y |  | NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 4 | `NM_ENC` | 이름 암호문 | VARCHAR2(300 CHAR) | Y |  | NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17) |
+| 5 | `NM_HASH` | 이름 해시 | VARCHAR2(300 CHAR) | Y |  | NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
 | 6 | `SRCNG_CHNL` | 발굴경로 | VARCHAR2(50 CHAR) | Y |  | 헤드헌터 · 추천 · 직접지원 등 |
 | 7 | `APLY_DEPT_CD` | 지원부서코드 | VARCHAR2(30 CHAR) | Y |  | DB 뷰라 코드도 받는다(2026-12-05 사용자) |
 | 8 | `APLY_DEPT_NM` | 지원부서명 | VARCHAR2(100 CHAR) | Y |  | 화면에 보이는 값 |
@@ -2241,8 +2241,8 @@ erDiagram
 | 2 | `EMP_NO` | 받는 면접위원의 사번 | VARCHAR2(30 CHAR) | N | PK |  |
 | 3 | `SEND_STAT` | 발송 상태 | VARCHAR2(20 CHAR) | N |  | PENDING(대기) · RUNNING(보내는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(보냄) · FAILED(실패). SKIPPED 는 제약에만 있고 넣지 않는다(보내지 않는 면접은 줄이 없다) |
 | 4 | `RCPT_EMAIL` | 보낸 주소 | VARCHAR2(200 CHAR) | Y |  | 보낼 때 사내 사람 정보에서 읽어 남긴다 |
-| 5 | `RCPT_EMAIL_ENC` | 보낸 주소 암호문 | VARCHAR2(1000 CHAR) | Y |  | RCPT_EMAIL 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 RCPT_EMAIL 을 지운다(2026-12-17) |
-| 6 | `RCPT_EMAIL_HASH` | 보낸 주소 해시 | VARCHAR2(128 CHAR) | Y |  | RCPT_EMAIL 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 5 | `RCPT_EMAIL_ENC` | 보낸 주소 암호문 | VARCHAR2(300 CHAR) | Y |  | RCPT_EMAIL 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 RCPT_EMAIL 을 지운다(2026-12-17) |
+| 6 | `RCPT_EMAIL_HASH` | 보낸 주소 해시 | VARCHAR2(300 CHAR) | Y |  | RCPT_EMAIL 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
 | 7 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 처음 0. 시도를 시작할 때마다 1씩 는다. 다시 보내기를 걸면 0. 최대는 서버 설정(지금 3번) |
 | 8 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다 |
 | 9 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |

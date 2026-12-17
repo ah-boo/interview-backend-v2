@@ -8,23 +8,23 @@
 >
 > 스키마를 바꾸면 `./gradlew generateOracleSchema` 로 `schema.sql` 을 다시 만든 뒤 이 그림도 고친다.
 >
-> **2026-12-17: 표 · 칸 이름을 명명 규칙([db-naming-rule.md](db-naming-rule.md))의 이름으로 모두 바꿨다**(`ITV_NEW_APLCNT_MST`, `REG_DT` 등. 옛 이름과의 짝은 `db/naming/names.tsv`). 같은 날 유니크(UK)를 모두 뺐다: 아래에서 "겹치지 않는다"고 적은 것은 서버가 지키는 규칙이고 DB 제약이 아니다. 영역별 그림은 자동으로 만드는 [db-spec-oracle.md](db-spec-oracle.md) 3장에도 있다.
+> **2026-12-17: 표 · 칸 이름을 명명 규칙([db-naming-rule.md](db-naming-rule.md))의 이름으로 모두 바꿨다**(`ITV_NEW_APLCNT_MST`, `REG_DT` 등. 옛 이름과의 짝은 `db/naming/names.tsv`). 같은 날 유니크(UK)를 모두 뺐다: 아래에서 "겹치지 않는다"고 적은 것은 서버가 지키는 규칙이고 DB 제약이 아니다. 영역별 그림은 자동으로 만드는 [db-spec-oracle.md](db-spec-oracle.md) 3장에도 있다. 같은 날 개인정보 칸 여덟 곳에 `_ENC`(암호문) · `_HASH`(해시) 칸을 더했다(지금은 비어 있다. [database.md](database.md) "개인정보 암호화를 붙일 때").
 >
-> 페르소나 표(`ITV_PERSONA_MST`)는 새 DB 설계(`docs/db-v2/`)로 맨 먼저 옮긴 표다(2026-12-04). 2026-12-05에 새 구상(`docs/db-v2/20261204/persona-db.md`)으로 다시 옮겨 ID 가 글자(`PERSONA_ID`)이고 삭제 유무 칸이 있다. 페르소나를 가리키는 `PERSONA_ID` 칸도 모두 글자다. 같은 날 더한 코드 표 `common_code_group` · `common_code` 는 2026-12-15 에 없앴다. 권한 표 `permission` · `ITV_PERM_ASGN` 와 신입 물었음 표 `ITV_NEW_QST_ASK` 도 그림에는 없고 6절 표 목록에만 있다.
+> 페르소나 표(`ITV_PERSONA_MST`)는 새 DB 설계(`docs/db-v2/`)로 맨 먼저 옮긴 표다(2026-12-04). 2026-12-05에 새 구상(`docs/db-v2/20261204/persona-db.md`)으로 다시 옮겨 ID 가 글자(`PERSONA_ID`)이고 삭제 유무 칸이 있다. 페르소나를 가리키는 `PERSONA_ID` 칸도 모두 글자다. 같은 날 더한 코드 표 `common_code_group` · `common_code` 는 2026-12-15 에 없앴다. 권한 표 `ITV_PERM_MST` · `ITV_PERM_ASGN` 와 신입 물었음 표 `ITV_NEW_QST_ASK` 도 그림에는 없고 6절 표 목록에만 있다.
 
 ## 1. 한눈에
 
 2026-12-06 에 옛 공통 표(`IV_RECRUITMENT`, `IV_CANDIDATE`, `IV_INTERVIEW`, `IV_BRIEFING`, `IV_QUESTION`, `IV_ROOM`, `IV_UTTERANCE`, `IV_FOLLOW_UP`, `IV_EVALUATION`, `IV_REPORT`, `IV_AI_JOB`, `IV_MAIL_DELIVERY`, 엑셀 올리기 · 신입 · 경력 앞 판의 표 등)를 걷어냈다. 남은 `IV_` 표는 없다(사용자 표 `IV_USER_ACCOUNT` 도 같은 날 없앴고, 질문 은행은 새 구상의 `question_bank` 로 바꿨다). 그 밖은 새 구상의 표다.
 
-- 에이전트 관리(2절): `agent` 와 설정 다섯 표. 신입 · 경력의 질문 묶음이 에이전트(면접 종류)를 가리킨다.
+- 에이전트 관리(2절): `ITV_AGENT_MST` 와 설정 다섯 표. 신입 · 경력의 질문 묶음이 에이전트(면접 종류)를 가리킨다.
 - 관리자 신입(3절): 채용 시즌 → 지원자 · 면접 일정 · 사전 리포트 · 질문. 신입은 면접 방이 없다.
 - 관리자 경력(4절): 지원자 · 첨부파일 · 불러오기 → 면접 일정(면접 키 `EIV…`) → 사전 리포트 · 질문 → 면접 방(`ITV_EXP_INTV_SESS`) · 받아 적은 말 · 꼬리 질문 추천 · 채택 · 물었음 · AI 리포트 · 메일.
-- 사용자 · 권한: `permission`, `ITV_PERM_ASGN`. 사람은 사내 `USERS`(읽기만)의 사번 글자로 이어진다(5절). 사용자 표 `IV_USER_ACCOUNT` 는 2026-12-06 에 없앴다.
+- 사용자 · 권한: `ITV_PERM_MST`, `ITV_PERM_ASGN`. 사람은 사내 `USERS`(읽기만)의 사번 글자로 이어진다(5절). 사용자 표 `IV_USER_ACCOUNT` 는 2026-12-06 에 없앴다.
 
 ## 2. 에이전트 관리
 
 에이전트(구분 × 지원자 유형 × 면접 종류) → 질문 생성 설정 · 질문 유형 · 꼬리 질문 추천 설정 · 리포트 작성 설정 · 리포트 항목.
-새 구상(`docs/db-v2/20261204/agent-db.md`)을 따르는 표 여섯이다(2026-12-05): 이름이 소문자이고 IV_ 가 없다. ID 는 글자(`AGT` · `QTP` · `RPI` + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리),
+새 구상(`docs/db-v2/20261204/agent-db.md`)을 따르는 표 여섯이다(2026-12-05): 이름은 `ITV_` 로 시작하는 대문자다(2026-12-17). ID 는 글자(`AGT` · `QTP` · `RPI` + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리),
 지우면 줄을 지우지 않고 `DEL_YN` 를 `Y` 로 바꾸며, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`). 설정 세 표는 에이전트마다 줄이 하나씩 반드시 있어 기본 키가 `AGENT_ID` 다.
 지원자 유형은 표가 아니라 enum `ApplicantType`(2026-12-15)의 이름( 공채 · 인턴 · 장학생 · 신입박사 · 기업경력 · 기업경력+박사 · 기업경력+석사)다. 표에 `CHECK` 를 두지 않고 서버가 고정 목록으로 확인한다.
 리포트 항목은 이름이 겹치지 않게(지우지 않은 줄에서 에이전트 + 이름. 서버가 검사한다) 지움 표시 → 임시 이름(그 줄의 ID) → 최종 이름 순서로 저장하고, 저장 처음에 `ITV_RPT_SET` 의 그 줄을 잠근다.
@@ -159,6 +159,8 @@ erDiagram
         string RECRT_ID PK
         string APLCNT_NO PK
         string NM
+        string NM_ENC
+        string NM_HASH
         string CMPNY_NM
         number RECRT_YYYY
         string RECRT_CTGR
@@ -179,7 +181,10 @@ erDiagram
         string FINAL_EDU
         string APLY_EDU
         text MAIN_ACT
-        string etc "나머지 54칸"
+        string ADVSR
+        string ADVSR_ENC
+        string ADVSR_HASH
+        string etc "나머지 52칸"
         string DEL_YN
         string REG_ID
         datetime REG_DT
@@ -193,7 +198,10 @@ erDiagram
         string EDU_LVL
         string SCHL_NM
         string MAJOR_NM
-        string etc "나머지 16칸"
+        string ADVSR
+        string ADVSR_ENC
+        string ADVSR_HASH
+        string etc "나머지 13칸"
         string DEL_YN
         string REG_ID
         datetime REG_DT
@@ -323,6 +331,8 @@ erDiagram
         number INTV_SEQ
         string TIME_SLOT
         string FILE_APLCNT_NM
+        string FILE_APLCNT_NM_ENC
+        string FILE_APLCNT_NM_HASH
         string DEL_YN
         string REG_ID
         datetime REG_DT
@@ -485,6 +495,8 @@ erDiagram
     ITV_EXP_APLCNT_MST {
         string APLCNT_NO PK
         string NM
+        string NM_ENC
+        string NM_HASH
         string APLY_DEPT_CD
         string APLY_DEPT_NM
         string RECRTR_EMP_NO
@@ -496,6 +508,9 @@ erDiagram
         string EDU_LVL
         string GRDT_STAT
         string INTG_PHD_YN
+        string ADVSR
+        string ADVSR_ENC
+        string ADVSR_HASH
     }
     ITV_EXP_APLCNT_WORK_CARR {
         string APLCNT_NO PK
@@ -681,6 +696,9 @@ erDiagram
         string INTV_ID PK
         string EMP_NO PK
         string SEND_STAT
+        string RCPT_EMAIL
+        string RCPT_EMAIL_ENC
+        string RCPT_EMAIL_HASH
         datetime SEND_DT
     }
     ITV_EXP_APLCNT_IMP {
@@ -697,6 +715,9 @@ erDiagram
         string APLCNT_NO PK
         string RSLT_CD
         string APLCNT_TYPE
+        string APLCNT_NM
+        string APLCNT_NM_ENC
+        string APLCNT_NM_HASH
     }
 ```
 
@@ -707,7 +728,7 @@ erDiagram
 | 어디 | 무엇으로 이어지나 |
 | --- | --- |
 | `ITV_NEW_APLCNT_SCHD.APLCNT_NO`, `ITV_NEW_INTVR_SCHD.EMP_NO` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사내 `USERS` 의 사번과 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
-| `new_grad_applicant_*.APLCNT_NO` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 채용 시즌으로만 외래 키를 걸고 지원자 표끼리는 걸지 않는다 |
+| `ITV_NEW_APLCNT_*.APLCNT_NO` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 채용 시즌으로만 외래 키를 걸고 지원자 표끼리는 걸지 않는다 |
 | `ITV_NEW_APLCNT_SCHD.GRP_CD`, `ITV_NEW_INTVR_SCHD.GRP_CD` | 같은 시즌 · 같은 면접 종류의 평가위원조(`ITV_NEW_INTVR_GRP`) |
 | `ITV_EXP_INTV_SCHD_INTVR.EMP_NO`, `ITV_EXP_FLW_ADPT.EMP_NO`, `ITV_EXP_QST_ASK.EMP_NO`, `ITV_EXP_MAIL_SEND.EMP_NO` | 사내 `USERS` 의 사번과 글자로 이어진다 |
 | `ITV_AGENT_MST.APLCNT_TYPE`, `ITV_AGENT_MST.INTV_TYPE_CD` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
@@ -717,8 +738,8 @@ erDiagram
 
 | 표 | 칸 수 | 번호로 가리키는 표 |
 | --- | --- | --- |
-| `ITV_EXP_APLCNT_MST` | 15 | - |
-| `ITV_EXP_APLCNT_EDU` | 19 | - |
+| `ITV_EXP_APLCNT_MST` | 17 | - |
+| `ITV_EXP_APLCNT_EDU` | 21 | - |
 | `ITV_EXP_APLCNT_WORK_CARR` | 16 | - |
 | `ITV_EXP_APLCNT_RSCH_CARR` | 12 | - |
 | `ITV_EXP_APLCNT_LANG_CERT` | 11 | - |
@@ -738,20 +759,20 @@ erDiagram
 | `ITV_EXP_FLW_ADPT` | 8 | - |
 | `ITV_EXP_QST_ASK` | 10 | - |
 | `ITV_EXP_INTV_RPT` | 16 | - |
-| `ITV_EXP_MAIL_SEND` | 14 | - |
+| `ITV_EXP_MAIL_SEND` | 16 | - |
 | `ITV_EXP_APLCNT_IMP` | 16 | - |
-| `ITV_EXP_APLCNT_IMP_RSLT` | 10 | `ITV_EXP_APLCNT_IMP` |
-| `persona` | 14 | - |
-| `agent` | 12 | - |
-| `ITV_QST_GEN_SET` | 9 | `agent` |
-| `ITV_QST_TYPE` | 22 | `agent` |
-| `ITV_FLW_SET` | 9 | `agent` |
-| `ITV_RPT_SET` | 11 | `agent` |
-| `ITV_RPT_ITM` | 10 | `agent` |
+| `ITV_EXP_APLCNT_IMP_RSLT` | 12 | `ITV_EXP_APLCNT_IMP` |
+| `ITV_PERSONA_MST` | 14 | - |
+| `ITV_AGENT_MST` | 12 | - |
+| `ITV_QST_GEN_SET` | 9 | `ITV_AGENT_MST` |
+| `ITV_QST_TYPE` | 22 | `ITV_AGENT_MST` |
+| `ITV_FLW_SET` | 9 | `ITV_AGENT_MST` |
+| `ITV_RPT_SET` | 11 | `ITV_AGENT_MST` |
+| `ITV_RPT_ITM` | 10 | `ITV_AGENT_MST` |
 | `ITV_NEW_RECRT_MST` | 14 | - |
-| `ITV_NEW_APLCNT_MST` | 15 | `ITV_NEW_RECRT_MST` |
-| `ITV_NEW_APLCNT_INFO` | 64 | `ITV_NEW_RECRT_MST` |
-| `ITV_NEW_APLCNT_EDU` | 25 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_MST` | 17 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_INFO` | 66 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_APLCNT_EDU` | 27 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_CRS` | 19 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_CERT` | 16 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_AWD` | 13 | `ITV_NEW_RECRT_MST` |
@@ -759,12 +780,12 @@ erDiagram
 | `ITV_NEW_APLCNT_CARR` | 18 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_ESSAY` | 15 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_INTVR_GRP` | 9 | `ITV_NEW_RECRT_MST` |
-| `ITV_NEW_APLCNT_SCHD` | 12 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
+| `ITV_NEW_APLCNT_SCHD` | 14 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
 | `ITV_NEW_INTVR_SCHD` | 11 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
 | `ITV_NEW_PRE_RPT` | 20 | `ITV_NEW_RECRT_MST`, `ITV_NEW_APLCNT_MST` |
-| `ITV_NEW_TYPE_RPT` | 24 | `ITV_NEW_RECRT_MST`, `agent`, `ITV_NEW_PRE_RPT` |
-| `ITV_NEW_QST_MST` | 27 | `ITV_NEW_RECRT_MST`, `agent`, `ITV_NEW_APLCNT_MST`, `persona`, `ITV_NEW_PRE_RPT`, `ITV_NEW_TYPE_RPT`, `ITV_NEW_QST_MST` |
+| `ITV_NEW_TYPE_RPT` | 24 | `ITV_NEW_RECRT_MST`, `ITV_AGENT_MST`, `ITV_NEW_PRE_RPT` |
+| `ITV_NEW_QST_MST` | 27 | `ITV_NEW_RECRT_MST`, `ITV_AGENT_MST`, `ITV_NEW_APLCNT_MST`, `ITV_PERSONA_MST`, `ITV_NEW_PRE_RPT`, `ITV_NEW_TYPE_RPT`, `ITV_NEW_QST_MST` |
 | `ITV_NEW_QST_DTL` | 19 | `ITV_NEW_QST_MST`, `ITV_NEW_QST_DTL`, `ITV_QST_TYPE` |
-| `permission` | 10 | - |
-| `ITV_PERM_ASGN` | 12 | `permission` |
+| `ITV_PERM_MST` | 10 | - |
+| `ITV_PERM_ASGN` | 12 | `ITV_PERM_MST` |
 | `ITV_NEW_QST_ASK` | 7 | `ITV_NEW_QST_DTL` |

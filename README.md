@@ -121,7 +121,7 @@ src/main/resources/
   recruit-view/         채용 시스템의 뷰를 읽는 조회 XML(경력. docs/experienced-view.md)
 src/test/java/com/interview/
   BlindFieldTest            블라인드 항목 누출 검사
-  agent/HttpAgentClientTest, tools/OracleSchemaTest
+  agent/HttpAgentClientTest, tools/OracleSchemaTest, tools/PersonalColumnTest(개인정보 칸의 _ENC · _HASH)
   support/ApiTestSupport     테스트 공용 도우미(로그인, 호출, 대기)
   tools/OracleSchemaGenerator  Oracle DDL 생성기
 db/oracle/schema.sql    Oracle DDL (자동 생성)

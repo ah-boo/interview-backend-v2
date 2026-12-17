@@ -373,7 +373,7 @@ ALTER TABLE ITV_EXP_QST_ASK ADD CONSTRAINT FK_ITV_EXP_QST_ASK_02 FOREIGN KEY (RC
 ALTER TABLE ITV_EXP_INTV_RPT ADD CONSTRAINT FK_ITV_EXP_INTV_RPT_01 FOREIGN KEY (INTV_ID) REFERENCES ITV_EXP_INTV_SCHD(INTV_ID);
 ALTER TABLE ITV_EXP_MAIL_SEND ADD CONSTRAINT FK_ITV_EXP_MAIL_SEND_01 FOREIGN KEY (INTV_ID) REFERENCES ITV_EXP_INTV_RPT(INTV_ID);
 
--- 표 · 칸 설명 856개
+-- 표 · 칸 설명 872개
 COMMENT ON TABLE ITV_PERM_MST IS '권한. 권한 하나가 한 줄(ADMIN · INTERVIEWER 두 줄). 서버가 뜰 때 넣는다';
 COMMENT ON COLUMN ITV_PERM_MST.PERM_CD IS '권한 코드. 기본 키. 프로그램이 이 값으로 권한을 판단한다(ADMIN · INTERVIEWER)';
 COMMENT ON COLUMN ITV_PERM_MST.USE_YN IS '사용 여부. 서버가 뜰 때 넣기만 하고 지금은 읽는 곳이 없다';
@@ -511,6 +511,8 @@ COMMENT ON TABLE ITV_NEW_APLCNT_MST IS '신입 지원자. 시즌마다 지원자
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.APLCNT_NO IS '접수번호';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.NM IS '이름. 파일에 비어 있으면 접수번호를 넣는다';
+COMMENT ON COLUMN ITV_NEW_APLCNT_MST.NM_ENC IS '이름 암호문. NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_MST.NM_HASH IS '이름 해시. NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.CMPNY_NM IS '지원회사명. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_YYYY IS '채용년도. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_CTGR IS '채용구분. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
@@ -557,6 +559,8 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.ACAD_NOTE IS '학업과정중특기사항.
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.GRAD_DTL_MAJOR IS '석사이상세부전공. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.GRAD_THESIS_TITLE IS '석사이상논문명. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.ADVSR IS '지도교수. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.ADVSR_ENC IS '지도교수 암호문. ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.ADVSR_HASH IS '지도교수 해시. ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.MAJOR_CRDT IS '전공이수학점. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.MAJOR_GPA_AVG IS '전공평균평점. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.MAJOR_GPA_MAX IS '전공만점. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
@@ -609,6 +613,8 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.ACAD_NOTE IS '학업과정중특기사항. 
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.GRAD_DTL_MAJOR IS '석사이상세부전공';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.GRAD_THESIS_TITLE IS '석사이상논문명';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.ADVSR IS '지도교수';
+COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.ADVSR_ENC IS '지도교수 암호문. ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.ADVSR_HASH IS '지도교수 해시. ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';
@@ -734,6 +740,8 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.GRP_CD IS '평가위원조 코드';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_SEQ IS '조 안의 순번. 1부터. 파일의 "평가조" 열로 읽는다(열의 뜻은 확인 필요). 화면에서 조를 고치면 서버가 1부터 다시 매긴다';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.TIME_SLOT IS '시간. 파일의 "시간" 열 글자 "오전" · "오후" 그대로. 다른 글자면 파일을 받지 않는다(400 TIME_SLOT_INVALID). 빈 칸은 NULL. 화면에는 내지 않고 엑셀로 돌려줄 때 쓴다';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.FILE_APLCNT_NM IS '파일에 적힌 이름. 신입 지원자 표에 그 접수번호가 없을 때만 화면 · 내려받는 엑셀에 쓴다. 조 고치기로 넣은 지원자는 NULL';
+COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.FILE_APLCNT_NM_ENC IS '파일에 적힌 이름 암호문. FILE_APLCNT_NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 FILE_APLCNT_NM 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.FILE_APLCNT_NM_HASH IS '파일에 적힌 이름 해시. FILE_APLCNT_NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.REG_ID IS '등록아이디. 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.UPD_ID IS '수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM';
@@ -874,6 +882,8 @@ COMMENT ON TABLE ITV_EXP_APLCNT_MST IS '경력 지원자. 지원자 한 명(지�
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLCNT_NO IS '지원자ID. 기본 키. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID라 다른 지원자로 본다. 2026-12-05 사용자)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLCNT_TYPE IS '유형 코드. 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 처음 받을 때 서버가 학력 · 근무경력으로 한 번 정한다. 어느 유형에도 맞지 않으면 NULL';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.NM IS '이름';
+COMMENT ON COLUMN ITV_EXP_APLCNT_MST.NM_ENC IS '이름 암호문. NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_EXP_APLCNT_MST.NM_HASH IS '이름 해시. NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.SRCNG_CHNL IS '발굴경로. 헤드헌터 · 추천 · 직접지원 등';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLY_DEPT_CD IS '지원부서코드. DB 뷰라 코드도 받는다(2026-12-05 사용자)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLY_DEPT_NM IS '지원부서명. 화면에 보이는 값';
@@ -900,6 +910,8 @@ COMMENT ON COLUMN ITV_EXP_APLCNT_EDU.ADMS_DT IS '입학일. 그 날 00:00';
 COMMENT ON COLUMN ITV_EXP_APLCNT_EDU.GRDT_DT IS '졸업일. 받은 날 그대로';
 COMMENT ON COLUMN ITV_EXP_APLCNT_EDU.GRDT_STAT IS '졸업여부. 졸업 · 수료 · 재학 · 중퇴. 받은 글자 그대로. 유형 판정은 "졸업"만 인정한다';
 COMMENT ON COLUMN ITV_EXP_APLCNT_EDU.ADVSR IS '지도교수';
+COMMENT ON COLUMN ITV_EXP_APLCNT_EDU.ADVSR_ENC IS '지도교수 암호문. ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_EXP_APLCNT_EDU.ADVSR_HASH IS '지도교수 해시. ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_EDU.LAB_NM IS '연구실';
 COMMENT ON COLUMN ITV_EXP_APLCNT_EDU.REG_ID IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_APLCNT_EDU.REG_DT IS '등록일. 넣은 때';
@@ -1000,6 +1012,8 @@ COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.APLCNT_NO IS '지원자ID. 채용 시�
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.RSLT_CD IS '결과 코드. NEW(새로 받음) · EXISTS(우리 쪽에 이미 있어 건너뜀)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.APLCNT_TYPE IS '유형 코드. NEW 이면 그때 정한 유형(없으면 NULL). EXISTS 이면 NULL';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.APLCNT_NM IS '지원자 이름. 그때 뷰의 이름(50자까지). 화면의 불러오기 결과에는 NEW 줄만 보인다(2026-12-07)';
+COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.APLCNT_NM_ENC IS '지원자 이름 암호문. APLCNT_NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 APLCNT_NM 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.APLCNT_NM_HASH IS '지원자 이름 해시. APLCNT_NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.REG_ID IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
@@ -1220,6 +1234,8 @@ COMMENT ON COLUMN ITV_EXP_MAIL_SEND.INTV_ID IS '면접 키. 어느 리포트의 
 COMMENT ON COLUMN ITV_EXP_MAIL_SEND.EMP_NO IS '받는 면접위원의 사번';
 COMMENT ON COLUMN ITV_EXP_MAIL_SEND.SEND_STAT IS '발송 상태. PENDING(대기) · RUNNING(보내는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(보냄) · FAILED(실패). SKIPPED 는 제약에만 있고 넣지 않는다(보내지 않는 면접은 줄이 없다)';
 COMMENT ON COLUMN ITV_EXP_MAIL_SEND.RCPT_EMAIL IS '보낸 주소. 보낼 때 사내 사람 정보에서 읽어 남긴다';
+COMMENT ON COLUMN ITV_EXP_MAIL_SEND.RCPT_EMAIL_ENC IS '보낸 주소 암호문. RCPT_EMAIL 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 RCPT_EMAIL 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_EXP_MAIL_SEND.RCPT_EMAIL_HASH IS '보낸 주소 해시. RCPT_EMAIL 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_EXP_MAIL_SEND.ATMPT_CNT IS '시도 횟수. 처음 0. 시도를 시작할 때마다 1씩 는다. 다시 보내기를 걸면 0. 최대는 서버 설정(지금 3번)';
 COMMENT ON COLUMN ITV_EXP_MAIL_SEND.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다';
 COMMENT ON COLUMN ITV_EXP_MAIL_SEND.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';

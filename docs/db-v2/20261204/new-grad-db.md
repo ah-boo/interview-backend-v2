@@ -217,6 +217,8 @@ erDiagram
 | `RECRT_ID` | VARCHAR2(20 CHAR) | N | 채용 시즌 → `ITV_NEW_RECRT_MST.RECRT_ID`(3.1) | - |
 | `APLCNT_NO` | VARCHAR2(20 CHAR) | N | 접수번호 | 접수번호 |
 | `NM` | VARCHAR2(50 CHAR) | N | 이름 | 이름 |
+| `NM_ENC` | VARCHAR2(500 CHAR) | Y | 이름 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
+| `NM_HASH` | VARCHAR2(128 CHAR) | Y | 이름 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `APLCNT_TYPE` | VARCHAR2(30 CHAR) | N | 유형 코드. 코드 그룹 `APPLICANT_TYPE`(codes.md 2.3)의 신입 코드(추가 내용 1 = `NEW_GRAD`)만 넣는다. DB의 `CHECK` 는 두지 않고 서버가 코드 그룹에서 확인한다(2026-12-05 사용자 "코드로 관리하자"). 처음 값: `OPEN`(공채) · `INTERN`(인턴) · `SCHOLARSHIP`(장학생). 기본사항의 값으로 서버가 정한다(규칙 4) | (판정) |
 | `CMPNY_NM` | VARCHAR2(100 CHAR) | Y | 지원회사명 | 지원회사명 |
 | `RECRT_YYYY` | NUMBER(4) | Y | 채용년도 | 채용년도 |
@@ -274,6 +276,8 @@ erDiagram
 | `GRAD_DTL_MAJOR` | VARCHAR2(100 CHAR) | Y | 석사이상세부전공 | 석사이상세부전공 |
 | `GRAD_THESIS_TITLE` | VARCHAR2(300 CHAR) | Y | 석사이상논문명 | 석사이상논문명 |
 | `ADVSR` | VARCHAR2(50 CHAR) | Y | 지도교수 | 지도교수 |
+| `ADVSR_ENC` | VARCHAR2(500 CHAR) | Y | 지도교수 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
+| `ADVSR_HASH` | VARCHAR2(128 CHAR) | Y | 지도교수 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `MAJOR_CRDT` | NUMBER(5,1) | Y | 전공이수학점 | 전공이수학점 |
 | `MAJOR_GPA_AVG` | NUMBER(5,2) | Y | 전공평균평점 | 전공평균평점 |
 | `MAJOR_GPA_MAX` | NUMBER(5,2) | Y | 전공만점 | 전공만점 |
@@ -348,6 +352,8 @@ erDiagram
 | `GRAD_DTL_MAJOR` | VARCHAR2(100 CHAR) | Y | 석사이상세부전공 | 석사이상세부전공 |
 | `GRAD_THESIS_TITLE` | VARCHAR2(300 CHAR) | Y | 석사이상논문명 | 석사이상논문명 |
 | `ADVSR` | VARCHAR2(50 CHAR) | Y | 지도교수 | 지도교수 |
+| `ADVSR_ENC` | VARCHAR2(500 CHAR) | Y | 지도교수 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
+| `ADVSR_HASH` | VARCHAR2(128 CHAR) | Y | 지도교수 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
 | `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 이 줄을 넣은 때(올린 때) | - |

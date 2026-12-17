@@ -151,6 +151,14 @@ public class NewGradApplicantBasic extends NewGradApplicantRow {
     @Column(name = "ADVSR", length = 50)
     private String advisor;
 
+    /** 지도교수 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 늘 비어 있다. docs/db-naming-rule.md 2.6절) */
+    @Column(name = "ADVSR_ENC", length = 500)
+    private String advisorEncrypted;
+
+    /** 지도교수 해시. 같은 값을 찾을 때 쓴다(지금은 늘 비어 있다) */
+    @Column(name = "ADVSR_HASH", length = 128)
+    private String advisorHash;
+
     /** 전공이수학점 */
     @Column(name = "MAJOR_CRDT", precision = 5, scale = 1)
     private BigDecimal majorCredit;

@@ -61,6 +61,14 @@ public class NewGradApplicantSchedule extends AuditedRow implements Persistable<
     @Column(name = "FILE_APLCNT_NM", length = 50)
     private String fileApplicantName;
 
+    /** 파일에 적힌 이름 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 늘 비어 있다. docs/db-naming-rule.md 2.6절) */
+    @Column(name = "FILE_APLCNT_NM_ENC", length = 500)
+    private String fileApplicantNameEncrypted;
+
+    /** 파일에 적힌 이름 해시. 같은 값을 찾을 때 쓴다(지금은 늘 비어 있다) */
+    @Column(name = "FILE_APLCNT_NM_HASH", length = 128)
+    private String fileApplicantNameHash;
+
     /** 아직 DB 에 없는 줄인가(서버가 만든 줄). DB 에서 읽은 줄은 false. 키를 서버가 정하므로 저장할 때 먼저 읽어 보지 않게 한다. */
     @Transient
     private boolean fresh;

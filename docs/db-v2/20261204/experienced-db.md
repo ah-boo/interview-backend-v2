@@ -228,6 +228,8 @@ erDiagram
 |---|---|---|---|---|---|
 | `APLCNT_NO` | VARCHAR2(20 CHAR) | N |  | 지원자ID. 기본 키. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID라 다른 지원자로 본다. 2026-12-05 사용자) | 지원자ID |
 | `NM` | VARCHAR2(50 CHAR) | N |  | 이름 | 성명 |
+| `NM_ENC` | VARCHAR2(500 CHAR) | Y |  | 이름 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
+| `NM_HASH` | VARCHAR2(128 CHAR) | Y |  | 이름 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `SRCNG_CHNL` | VARCHAR2(50 CHAR) | Y |  | 발굴경로(헤드헌터 · 추천 · 직접지원 등) | 발굴경로 |
 | `APLY_DEPT_CD` | VARCHAR2(20 CHAR) | Y |  | 지원부서코드. DB 뷰라 코드도 받는다(2026-12-05 사용자) | 지원부서 |
 | `APLY_DEPT_NM` | VARCHAR2(100 CHAR) | Y |  | 지원부서명. 화면에 보이는 값 | 지원부서 |
@@ -268,6 +270,8 @@ erDiagram
 | `GRDT_DT` | TIMESTAMP | Y |  | 졸업일(받은 날 그대로) | 졸업일 |
 | `GRDT_STAT` | VARCHAR2(20 CHAR) | Y |  | 졸업여부(졸업 · 수료 · 재학 · 중퇴). 받은 글자 그대로. 유형 판정은 "졸업"만 인정한다 | 졸업여부 |
 | `ADVSR` | VARCHAR2(50 CHAR) | Y |  | 지도교수 | 지도교수 |
+| `ADVSR_ENC` | VARCHAR2(500 CHAR) | Y |  | 지도교수 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
+| `ADVSR_HASH` | VARCHAR2(128 CHAR) | Y |  | 지도교수 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `LAB_NM` | VARCHAR2(100 CHAR) | Y |  | 연구실 | 연구실 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
 | `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
@@ -499,6 +503,8 @@ erDiagram
 | `APLCNT_NO` | VARCHAR2(20 CHAR) | N |  | 지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) | 지원자ID |
 | `RSLT_CD` | VARCHAR2(20 CHAR) | N |  | 결과 `NEW`(새로 받음) · `EXISTS`(우리 쪽에 이미 있어 건너뜀) | - |
 | `APLCNT_NM` | VARCHAR2(50 CHAR) | Y |  | 그때 뷰의 이름. 건너뛴 지원자도 목록에서 누구인지 보이게 남긴다 | 성명 |
+| `APLCNT_NM_ENC` | VARCHAR2(500 CHAR) | Y |  | 지원자 이름 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
+| `APLCNT_NM_HASH` | VARCHAR2(128 CHAR) | Y |  | 지원자 이름 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `APLCNT_TYPE` | VARCHAR2(30 CHAR) | Y |  | `NEW` 이면 그때 정한 유형 코드(유형이 없으면 NULL). `EXISTS` 이면 NULL | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
 | `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
@@ -1056,6 +1062,8 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 | `EMP_NO` | VARCHAR2(30 CHAR) | N |  | 받는 면접위원의 사번 | - |
 | `SEND_STAT` | VARCHAR2(20 CHAR) | N |  | 상태(AI 리포트와 같은 여섯 값) | - |
 | `RCPT_EMAIL` | VARCHAR2(200 CHAR) | Y |  | 보낸 주소. 보낼 때 사용자 표에서 읽어 남긴다 | - |
+| `RCPT_EMAIL_ENC` | VARCHAR2(1000 CHAR) | Y |  | 보낸 주소 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
+| `RCPT_EMAIL_HASH` | VARCHAR2(128 CHAR) | Y |  | 보낸 주소 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `ATMPT_CNT` | NUMBER(3) | N |  | 시도한 횟수. 처음 0 | - |
 | `LAST_ATMPT_DT` | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(`PENDING`)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다(2절 11번) | - |
 | `NEXT_ATMPT_DT` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |

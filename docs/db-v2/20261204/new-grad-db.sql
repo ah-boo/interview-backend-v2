@@ -50,6 +50,8 @@ CREATE TABLE ITV_NEW_APLCNT_MST (
   RECRT_ID   VARCHAR2(20 CHAR) NOT NULL,
   APLCNT_NO  VARCHAR2(20 CHAR) NOT NULL,
   NM         VARCHAR2(50 CHAR) NOT NULL,
+  NM_ENC     VARCHAR2(500 CHAR),
+  NM_HASH    VARCHAR2(128 CHAR),
   CMPNY_NM   VARCHAR2(100 CHAR),
   RECRT_YYYY NUMBER(4),
   RECRT_CTGR VARCHAR2(50 CHAR),
@@ -71,6 +73,8 @@ COMMENT ON TABLE ITV_NEW_APLCNT_MST IS '신입 지원자. 시즌마다 지원자
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.APLCNT_NO IS '접수번호';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.NM IS '이름. 파일에 비어 있으면 접수번호를 넣는다';
+COMMENT ON COLUMN ITV_NEW_APLCNT_MST.NM_ENC IS '이름 암호문. NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_MST.NM_HASH IS '이름 해시. NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.CMPNY_NM IS '지원회사명. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_YYYY IS '채용년도. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_CTGR IS '채용구분. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
@@ -120,6 +124,8 @@ CREATE TABLE ITV_NEW_APLCNT_INFO (
   GRAD_DTL_MAJOR     VARCHAR2(100 CHAR),
   GRAD_THESIS_TITLE  VARCHAR2(300 CHAR),
   ADVSR              VARCHAR2(50 CHAR),
+  ADVSR_ENC          VARCHAR2(500 CHAR),
+  ADVSR_HASH         VARCHAR2(128 CHAR),
   MAJOR_CRDT         NUMBER(5,1),
   MAJOR_GPA_AVG      NUMBER(5,2),
   MAJOR_GPA_MAX      NUMBER(5,2),
@@ -190,6 +196,8 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.ACAD_NOTE IS '학업과정중특기사항.
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.GRAD_DTL_MAJOR IS '석사이상세부전공. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.GRAD_THESIS_TITLE IS '석사이상논문명. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.ADVSR IS '지도교수. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.ADVSR_ENC IS '지도교수 암호문. ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.ADVSR_HASH IS '지도교수 해시. ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.MAJOR_CRDT IS '전공이수학점. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.MAJOR_GPA_AVG IS '전공평균평점. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.MAJOR_GPA_MAX IS '전공만점. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
@@ -245,6 +253,8 @@ CREATE TABLE ITV_NEW_APLCNT_EDU (
   GRAD_DTL_MAJOR    VARCHAR2(100 CHAR),
   GRAD_THESIS_TITLE VARCHAR2(300 CHAR),
   ADVSR             VARCHAR2(50 CHAR),
+  ADVSR_ENC         VARCHAR2(500 CHAR),
+  ADVSR_HASH        VARCHAR2(128 CHAR),
   REG_ID            VARCHAR2(30 CHAR) NOT NULL,
   REG_DT            TIMESTAMP NOT NULL,
   UPD_ID            VARCHAR2(30 CHAR) NOT NULL,
@@ -277,6 +287,8 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.ACAD_NOTE IS '학업과정중특기사항. 
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.GRAD_DTL_MAJOR IS '석사이상세부전공';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.GRAD_THESIS_TITLE IS '석사이상논문명';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.ADVSR IS '지도교수';
+COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.ADVSR_ENC IS '지도교수 암호문. ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.ADVSR_HASH IS '지도교수 해시. ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';

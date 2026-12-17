@@ -126,6 +126,8 @@ erDiagram
 | `INTV_SEQ` | NUMBER(5) | N | 조 안의 순번(1부터). 파일의 "평가조"로 본다 **(확인 필요)** | 평가조 |
 | `TIME_SLOT` | VARCHAR2(10 CHAR) | Y | 시각. 파일의 글자 "오전" · "오후"를 그대로 저장한다(2026-12-04 사용자 결정). 다른 글자면 파일을 거절한다(400 `TIME_SLOT_INVALID` **(임시)**). 빈 칸은 NULL. 화면에는 내지 않고 엑셀로 돌려줄 때 그대로 쓴다 | 시각 |
 | `FILE_APLCNT_NM` | VARCHAR2(50 CHAR) | Y | 파일에 적힌 이름. 신입 지원자 표에 그 접수번호가 없을 때만 화면 · 내려받는 엑셀에 쓴다. 조 고치기로 넣은 지원자는 NULL | 한글성명 |
+| `FILE_APLCNT_NM_ENC` | VARCHAR2(500 CHAR) | Y | 파일에 적힌 이름 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
+| `FILE_APLCNT_NM_HASH` | VARCHAR2(128 CHAR) | Y | 파일에 적힌 이름 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
 | `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 넣은 관리자의 사번. 시스템이 넣으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 넣은 때 | - |

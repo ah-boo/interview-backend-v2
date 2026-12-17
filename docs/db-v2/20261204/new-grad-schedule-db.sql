@@ -38,6 +38,8 @@ CREATE TABLE ITV_NEW_APLCNT_SCHD (
   INTV_SEQ       NUMBER(5) NOT NULL,
   TIME_SLOT      VARCHAR2(10 CHAR),
   FILE_APLCNT_NM VARCHAR2(50 CHAR),
+  FILE_APLCNT_NM_ENC VARCHAR2(500 CHAR),
+  FILE_APLCNT_NM_HASH VARCHAR2(128 CHAR),
   REG_ID         VARCHAR2(30 CHAR) NOT NULL,
   REG_DT         TIMESTAMP NOT NULL,
   UPD_ID         VARCHAR2(30 CHAR) NOT NULL,
@@ -56,6 +58,8 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.GRP_CD IS '평가위원조 코드';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_SEQ IS '조 안의 순번. 1부터. 파일의 "평가조" 열로 읽는다(열의 뜻은 확인 필요). 화면에서 조를 고치면 서버가 1부터 다시 매긴다';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.TIME_SLOT IS '시간. 파일의 "시간" 열 글자 "오전" · "오후" 그대로. 다른 글자면 파일을 받지 않는다(400 TIME_SLOT_INVALID). 빈 칸은 NULL. 화면에는 내지 않고 엑셀로 돌려줄 때 쓴다';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.FILE_APLCNT_NM IS '파일에 적힌 이름. 신입 지원자 표에 그 접수번호가 없을 때만 화면 · 내려받는 엑셀에 쓴다. 조 고치기로 넣은 지원자는 NULL';
+COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.FILE_APLCNT_NM_ENC IS '파일에 적힌 이름 암호문. FILE_APLCNT_NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 FILE_APLCNT_NM 을 지운다(2026-12-17)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.FILE_APLCNT_NM_HASH IS '파일에 적힌 이름 해시. FILE_APLCNT_NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.REG_ID IS '등록아이디. 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.UPD_ID IS '수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM';

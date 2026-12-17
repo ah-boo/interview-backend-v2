@@ -76,6 +76,7 @@ email	EMAIL	이메일
 employed	EMPL	재직
 employee	EMP	사원
 enabled	USE	사용
+encrypted	ENC	암호문
 end	END	종료
 ended	END	종료
 enlisted	ENLST	입대
@@ -106,6 +107,7 @@ grant	GRANT	부여
 group	GRP	그룹
 guard	GUARD	지침
 guide	GUIDE	가이드
+hash	HASH	해시
 hobby	HOBBY	취미
 id	ID	ID
 import	IMP	가져오기

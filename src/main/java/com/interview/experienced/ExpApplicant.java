@@ -38,6 +38,14 @@ public class ExpApplicant extends AuditedRow implements Persistable<String> {
     @Column(name = "NM", nullable = false, length = 50)
     private String name;
 
+    /** 이름 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 늘 비어 있다. docs/db-naming-rule.md 2.6절) */
+    @Column(name = "NM_ENC", length = 500)
+    private String nameEncrypted;
+
+    /** 이름 해시. 같은 값을 찾을 때 쓴다(지금은 늘 비어 있다) */
+    @Column(name = "NM_HASH", length = 128)
+    private String nameHash;
+
     /** 발굴경로 */
     @Column(name = "SRCNG_CHNL", length = 50)
     private String sourcingChannel;

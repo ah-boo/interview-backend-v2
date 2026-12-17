@@ -85,8 +85,8 @@ public class ExpRoomService {
             room.stamp(user.getEmployeeNo(), Times.now());
             room = sessionRepository.save(room);
         }
-        if (!ExpInterviewSession.ENDED.equals(room.getSessionStatus()) && iv.schedule.getStartAt().toLocalDate().equals(Times.today())) {
-            access.attend(iv.key(), user.getEmployeeNo());
+        if (!ExpInterviewSession.ENDED.equals(room.getSessionStatus())) {
+            access.attendToday(iv.key(), user.getEmployeeNo());
         }
         return roomView(room);
     }

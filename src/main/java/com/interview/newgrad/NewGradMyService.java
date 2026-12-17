@@ -69,8 +69,8 @@ public class NewGradMyService {
     public void enter(String seasonId, String type, String code, CurrentUser user) {
         NewGradRecruitment season = season(seasonId);
         NewGradGroups.Group g = myGroup(store.scheduleSnapshot(season), type, code, user);
-        if (Times.today().toString().equals(g.date)) {
-            scheduleStore.attend(season.getId(), g.kind, g.code, user.getEmployeeNo());
+        if (Times.today().toString().equals(g.date)) { // 다른 날은 시즌을 잠그지 않는다. 날짜는 잠근 뒤에 다시 본다
+            scheduleStore.attendToday(season.getId(), g.kind, g.code, user.getEmployeeNo());
         }
     }
 

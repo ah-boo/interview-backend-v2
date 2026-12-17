@@ -1,5 +1,6 @@
 package com.interview.experienced;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -103,9 +104,15 @@ public class ExpRoomAccess {
         return iv;
     }
 
-    /** 그 면접의 그 면접위원을 참석으로 남긴다(부르는 쪽의 트랜잭션 안에서. 이미 참석이면 그대로). */
-    void attend(String interviewKey, String employeeNo) {
-        interviewerRepository.attend(interviewKey, employeeNo, Boolean.TRUE, Times.now());
+    /**
+     * 오늘이 면접일이면 그 면접의 그 면접위원을 참석으로 남긴다(이미 참석이면 그대로). 일정 줄을 잠근 뒤(lock) 같은 트랜잭션에서 부른다:
+     * 기다리는 사이에 불러오기가 면접 날짜를 바꿨을 수 있어 날짜를 DB 에서 다시 읽는다.
+     */
+    void attendToday(String interviewKey, String employeeNo) {
+        LocalDateTime startAt = scheduleRepository.startAtOf(interviewKey).orElse(null);
+        if (startAt != null && startAt.toLocalDate().equals(Times.today())) {
+            interviewerRepository.attend(interviewKey, employeeNo, Boolean.TRUE, Times.now());
+        }
     }
 
     public ExpInterviewSession requireRoom(String roomId) {

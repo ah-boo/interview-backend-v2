@@ -7,6 +7,11 @@ import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -16,6 +21,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.common.Times;
@@ -41,6 +48,14 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
     private NewGradSeasons rowSeasons;
     @Autowired
     private NewGradInterviewerScheduleRepository memberRepository;
+    @Autowired
+    private NewGradInterviewerGroupRepository groupRepository;
+    @Autowired
+    private NewGradScheduleStore scheduleStore;
+    @Autowired
+    private NewGradRecruitmentRepository seasonRepository;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
     private Map<String, List<ObjectNode>> rowsBefore;
 
     @BeforeEach
@@ -175,11 +190,86 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
         upload(admin, "APPLICANT", APPLICANTS, new String[][] { { "SY-1001", "공채하나", "SA1", "1", later } }).expect(200);
         assertThat(membersOf(admin, "SA1")).containsExactly("E1002");
         assertThat(attended("SA1", "E1002")).as("날짜가 바뀜").isNull();
+        assertThat(member("SA1", "E1002").getUpdatedBy()).as("비운 사람은 관리자").isEqualTo("E1001");
         api(HttpMethod.POST, first, groups + "SA1/enter", null).expect(204);
         assertThat(attended("SA1", "E1002")).as("면접일이 아님").isNull();
     }
 
+    /** 관리자가 조의 날짜를 바꾸거나 시즌을 마감하는 사이에 들어온 사람: 기다렸다가 바뀐 것을 보고 기록하지 않는다(PR 검토. 2026-12-17). */
+    @Test
+    void enteringWhileTheDateIsBeingMovedDoesNotMarkAttendance() throws Exception {
+        String admin = login("E1001");
+        day = Times.today().toString();
+        seed(admin);
+        final String first = login("E1002");
+        final String seasonId = rowSeasons.defaultSeason().getId();
+        final String url = "/api/v1/me/new-grad/seasons/" + seasonId + "/groups/PERSONALITY/SA1/enter";
+        final ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            final List<Future<Result>> waiting = new ArrayList<Future<Result>>();
+            new TransactionTemplate(transactionManager).execute(status -> {
+                scheduleStore.lock(seasonId);
+                NewGradInterviewerGroup g = groupRepository.findById(new NewGradInterviewerGroupKey(seasonId, "PERSONALITY", "SA1")).get();
+                g.setInterviewAt(g.getInterviewAt().plusDays(7));
+                groupRepository.saveAndFlush(g);
+                waiting.add(pool.submit(() -> api(HttpMethod.POST, first, url, null)));
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                assertThat(waiting.get(0).isDone()).as("시즌 줄이 잠겨 기다린다").isFalse();
+                return null;
+            });
+            waiting.get(0).get(10, TimeUnit.SECONDS).expect(204);
+            assertThat(attended("SA1", "E1002")).isNull();
+
+            // 시즌을 마감하는 사이에 들어온 사람(조의 날짜는 다시 오늘)
+            new TransactionTemplate(transactionManager).execute(status -> {
+                NewGradInterviewerGroup g = groupRepository.findById(new NewGradInterviewerGroupKey(seasonId, "PERSONALITY", "SA1")).get();
+                g.setInterviewAt(g.getInterviewAt().minusDays(7));
+                return groupRepository.saveAndFlush(g);
+            });
+            final String before = rowSeasons.defaultSeason().getStatus();
+            waiting.clear();
+            setSeasonStatus(seasonId, NewGradRecruitment.CLOSED, () -> {
+                waiting.add(pool.submit(() -> api(HttpMethod.POST, first, url, null)));
+                Thread.sleep(500);
+                assertThat(waiting.get(0).isDone()).as("시즌 줄이 잠겨 기다린다").isFalse();
+                return null;
+            });
+            try {
+                waiting.get(0).get(10, TimeUnit.SECONDS).expect(204);
+                assertThat(attended("SA1", "E1002")).as("마감한 시즌").isNull();
+            } finally {
+                setSeasonStatus(seasonId, before, () -> null);
+            }
+            api(HttpMethod.POST, first, url, null).expect(204);
+            assertThat(attended("SA1", "E1002")).as("다시 열린 시즌의 오늘 조").isTrue();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     // ---- 도우미 ----
+
+    /** 시즌의 상태를 바꾸고, 저장을 끝내기 전에 meanwhile 을 한다. */
+    private void setSeasonStatus(String seasonId, String to, Callable<Object> meanwhile) {
+        new TransactionTemplate(transactionManager).execute(status -> {
+            NewGradRecruitment season = seasonRepository.lockById(seasonId).get();
+            season.setStatus(to);
+            seasonRepository.saveAndFlush(season);
+            try {
+                return meanwhile.call();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    private NewGradInterviewerSchedule member(String groupCode, String employeeNo) {
+        return memberRepository.findById(new NewGradInterviewerScheduleKey(rowSeasons.defaultSeason().getId(), "PERSONALITY", groupCode, employeeNo)).get();
+    }
 
     /** DB 에 적힌 참석 여부. 비어 있으면 null. */
     private Boolean attended(String groupCode, String employeeNo) {

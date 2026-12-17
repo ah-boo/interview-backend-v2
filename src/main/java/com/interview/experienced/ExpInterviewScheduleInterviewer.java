@@ -9,6 +9,7 @@ import javax.persistence.Index;
 import javax.persistence.Table;
 import javax.persistence.Transient;
 
+import org.hibernate.annotations.DynamicUpdate;
 import org.springframework.data.domain.Persistable;
 
 import com.interview.agentconfig.AuditedRow;
@@ -20,9 +21,11 @@ import lombok.Setter;
 
 /**
  * 경력 면접 일정 × 면접위원. 새 DB 구상의 표 `ITV_EXP_INTV_SCHD_INTVR`(`docs/db-v2/20261204/experienced-db.md` 3.12절. 2026-12-05).
- * 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 `-`). 불러올 때 그 일정의 줄을 지우고 다시 넣는다(줄을 실제로 지운다).
+ * 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 `-`). 다시 불러오면 빠진 사람은 줄을 실제로 지우고, 새 사람은 넣고, 남는 사람의 줄은 그대로 둔다.
+ * 고칠 때 바뀐 칸만 보낸다(@DynamicUpdate): 불러오기가 녹스아이디를 고치는 사이에 면접 방에 들어온 사람의 참석을 덮지 않는다.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "ITV_EXP_INTV_SCHD_INTVR", indexes = @Index(name = "IX_ITV_EXP_INTV_SCHD_INTVR_01", columnList = "EMP_NO"))
 @IdClass(ExpInterviewScheduleInterviewerKey.class)
 @Getter

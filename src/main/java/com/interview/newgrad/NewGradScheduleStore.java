@@ -164,11 +164,20 @@ class NewGradScheduleStore {
         seasonRepository.lockById(recruitmentId);
     }
 
-    /** 그 조의 그 면접위원을 참석으로 남긴다. 조를 고치는 요청과 겹쳐도 지워지지 않게 시즌을 잠근다(이미 참석이면 그대로). */
+    /**
+     * 오늘이 면접일이면 그 조의 그 면접위원을 참석으로 남긴다(이미 참석이면 그대로). 조를 고치는 요청과 겹쳐도 지워지지 않게 시즌을 잠그고,
+     * 기다리는 사이에 시즌을 마감했거나 면접 날짜를 바꿨을 수 있어 잠근 뒤에 다시 본다.
+     */
     @Transactional
-    public void attend(String recruitmentId, String kind, String groupCode, String employeeNo) {
-        lock(recruitmentId);
-        memberRepository.attend(recruitmentId, kind, groupCode, employeeNo, Boolean.TRUE, Times.now());
+    public void attendToday(String recruitmentId, String kind, String groupCode, String employeeNo) {
+        NewGradRecruitment season = seasonRepository.lockById(recruitmentId).orElse(null);
+        if (season == null || season.isDeleted() || season.isClosed()) {
+            return;
+        }
+        LocalDateTime interviewAt = groupRepository.interviewAtOf(recruitmentId, kind, groupCode).orElse(null);
+        if (interviewAt != null && interviewAt.toLocalDate().equals(Times.today())) {
+            memberRepository.attend(recruitmentId, kind, groupCode, employeeNo, Boolean.TRUE, Times.now());
+        }
     }
 
     /**
@@ -289,8 +298,12 @@ class NewGradScheduleStore {
                 } else {
                     row.stamp(who, now);
                 }
-                if (was != null && !dayMoved.contains(code)) {
-                    row.setAttended(was.getAttended()); // 남는 사람의 참석은 그대로
+                if (was != null && was.getAttended() != null) {
+                    if (dayMoved.contains(code)) {
+                        row.touch(who, now); // 참석을 비웠다: 수정 칸은 비운 사람
+                    } else {
+                        row.setAttended(was.getAttended()); // 남는 사람의 참석은 그대로
+                    }
                 }
                 row.setFresh(true);
                 membersNew.add(row);

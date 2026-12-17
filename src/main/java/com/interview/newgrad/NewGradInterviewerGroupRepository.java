@@ -1,7 +1,9 @@
 package com.interview.newgrad;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -15,6 +17,11 @@ public interface NewGradInterviewerGroupRepository extends JpaRepository<NewGrad
     List<NewGradInterviewerGroup> findByRecruitmentIdAndDeletedFalse(String recruitmentId);
 
     List<NewGradInterviewerGroup> findByRecruitmentIdInAndDeletedFalse(Collection<String> recruitmentIds);
+
+    /** 지금 DB 에 있는 조의 면접 시각. 조가 없거나 날짜가 없으면 없다. */
+    @Query("select e.interviewAt from NewGradInterviewerGroup e where e.recruitmentId = :recruitmentId and e.interviewKindCode = :kind"
+            + " and e.groupCode = :groupCode and e.deleted = false")
+    Optional<LocalDateTime> interviewAtOf(@Param("recruitmentId") String recruitmentId, @Param("kind") String kind, @Param("groupCode") String groupCode);
 
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)

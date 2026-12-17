@@ -19,7 +19,7 @@
     <!--
       기준일(source_updated_at): 수정일이 있으면 수정일, 없으면 등록일(시각까지. 2026-12-17). 실제 뷰의 그 칸 이름으로 바꾼다.
       뷰가 등록일 · 수정일을 따로 주면 두 곳(바로 아래와 applicants)을 COALESCE(a.수정일, a.등록일) 로 바꾼다.
-      #{since} 는 서버가 넘기는 때다(지금에서 app.experienced.sync-window-days 일 전). 이때이거나 그 뒤가 기준일인 지원자만 읽는다.
+      #{since} 는 서버가 넘기는 때다(처음에는 1년 전, 그 뒤에는 7일 전. ExperiencedSyncService.since). 이때이거나 그 뒤가 기준일인 지원자만 읽는다.
     -->
     <sql id="changedApplicants">
         SELECT ca.applicant_id FROM ${applicantView} ca WHERE ca.source_updated_at &gt;= #{since}

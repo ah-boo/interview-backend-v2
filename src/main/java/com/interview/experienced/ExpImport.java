@@ -68,7 +68,7 @@ public class ExpImport extends AuditedRow {
     @Column(name = "NEW_APLCNT_CNT", precision = 10)
     private Integer newApplicantCount;
 
-    /** 수정된 지원자 수(기준일이 우리 쪽보다 나중이라 정보를 바꿨다. 2026-12-17) */
+    /** 수정된 지원자 수(받은 내용이 달라 지우고 새로 만들었다. 2026-12-17) */
     @Column(name = "UPD_APLCNT_CNT", precision = 10)
     private Integer updatedApplicantCount;
 

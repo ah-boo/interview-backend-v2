@@ -161,7 +161,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
         return out;
     }
 
-    /** 견본 전부: 종류 → 줄(면접 일정 포함). 지원자의 기준일(source_updated_at)은 이레 전 아침이라 다시 가져와도 "변경 없음"이다. */
+    /** 견본 전부: 종류 → 줄(면접 일정 포함). 지원자의 기준일(source_updated_at)은 사흘 전 아침이라 다시 가져올 때(7일 범위)도 읽히고, 내용이 같아 "변경 없음"이다. */
     Map<String, List<ObjectNode>> fetch() {
         Map<String, List<ObjectNode>> out = new LinkedHashMap<String, List<ObjectNode>>();
         for (String[] t : ExpKinds.TABLES) {
@@ -186,7 +186,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
             // 채용담당자 사번(ITV_EXP_APLCNT_MST.RECRTR_EMP_NO): 화면이 사람 정보에서 이름을 찾는다. 사람 정보 견본(people/sample-people.tsv)에 있는 사번을 쓴다(2026-12-16)
             a.put("recruiter_code", RECRUITERS[i % RECRUITERS.length]);
             a.put("data_base_date", Times.today().minusDays(7).toString());
-            a.put("source_updated_at", Times.today().minusDays(7).atTime(9, 0).plusMinutes(i).toString() + ":00");
+            a.put("source_updated_at", Times.today().minusDays(3).atTime(9, 0).plusMinutes(i).toString() + ":00");
             out.get(ExpKinds.APPLICANT).add(a);
 
             // 학력

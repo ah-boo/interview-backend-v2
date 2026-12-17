@@ -130,7 +130,7 @@ class ExpInterviewSchedules {
             if (end != null && !end.isAfter(start)) {
                 end = null;
             }
-            String place = s(r, "room_name").isEmpty() ? null : ExpRows.cut(s(r, "room_name"), 100);
+            String place = ExpRows.fit(r, "room_name", 100);
             ExpInterviewSchedule e = all.get(id);
             boolean fresh = e == null;
             if (fresh) {
@@ -198,7 +198,7 @@ class ExpInterviewSchedules {
                 if (no.isEmpty() || no.length() > 30 || !seen.add(no)) {
                     continue;
                 }
-                String knoxId = s(v, "knox_id").isEmpty() ? null : ExpRows.cut(s(v, "knox_id"), 50);
+                String knoxId = ExpRows.fit(v, "knox_id", 50);
                 ExpInterviewScheduleInterviewer m = of.remove(no); // 남는 사람. 아래에서 지우지 않게 뺀다
                 if (m == null) {
                     m = new ExpInterviewScheduleInterviewer();

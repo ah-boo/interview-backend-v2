@@ -80,8 +80,8 @@ public class ExperiencedSyncService {
     }
 
     /**
-     * 지원자 정보 받기: 채용 시스템에서 기준일(수정일이 있으면 수정일, 없으면 등록일)이 app.experienced.sync-window-days 일 안인 지원자를 모두 읽어
-     * 우리 쪽과 견준다. 없는 지원자는 새로 받고, 기준일이 우리 쪽보다 나중인 지원자는 정보를 바꾼다({@link ExpImporter#runApplicants}).
+     * 지원자 정보 받기: 채용 시스템에서 기준일(수정일이 있으면 수정일, 없으면 등록일)이 읽는 범위({@link #since}) 안인 지원자를 모두 읽어
+     * 우리 쪽과 내용을 비교한다. 없는 지원자는 새로 받고, 내용이 하나라도 다른 지원자는 지우고 새로 만든다({@link ExpImporter#runApplicants}).
      */
     void syncApplicants(String who, String byName, boolean includeLocked) {
         ExpImport record;
@@ -91,7 +91,7 @@ public class ExperiencedSyncService {
         try {
             Map<String, List<ObjectNode>> fetched;
             try {
-                fetched = source.fetchApplicants(Times.now().minusDays(Math.max(1, props.getSyncWindowDays())));
+                fetched = source.fetchApplicants(since());
             } catch (RuntimeException e) {
                 throw new ApiException(HttpStatus.BAD_GATEWAY, "EXP_SOURCE_FAILED", "채용 시스템에서 지원자 정보를 가져오지 못했습니다. 잠시 뒤에 다시 시도해 주세요.");
             }
@@ -101,6 +101,20 @@ public class ExperiencedSyncService {
                     : "불러온 것을 저장하지 못했습니다(" + e.getClass().getSimpleName() + ").");
             throw e;
         }
+    }
+
+    /**
+     * 지원자 정보를 읽는 범위의 시작(2026-12-17 사용자 결정): 처음(성공한 지원자 정보 받기가 없다)에는 1년 전(initial-window-days),
+     * 그 뒤에는 지금에서 7일 전(sync-window-days). 마지막 성공이 그보다 오래됐으면(서버가 오래 멈췄다) 그 성공을 시작한 때부터 읽어 빈틈이 없게 한다.
+     */
+    java.time.LocalDateTime since() {
+        java.time.LocalDateTime now = Times.now();
+        ExpImport last = store.lastImport();
+        if (last == null) {
+            return now.minusDays(Math.max(1, props.getInitialWindowDays()));
+        }
+        java.time.LocalDateTime week = now.minusDays(Math.max(1, props.getSyncWindowDays()));
+        return last.getCreatedAt().isBefore(week) ? last.getCreatedAt() : week;
     }
 
     /**

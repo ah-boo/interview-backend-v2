@@ -27,8 +27,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * 경력 불러오기의 본문과 불러온 상태 보기. 지원자 정보 받기와 면접 일정 받기가 따로 돈다(2026-12-17. 저마다 한 트랜잭션이고 실패하면 그 받기만 되돌린다).
  * 규칙은 `docs/db-v2/20261204/experienced-db.md` 2절:
- * - **없는 지원자는 새로 받고, 수정된 지원자는 정보를 바꾼다.** 채용 시스템에서 기준일(수정일이 있으면 수정일, 없으면 등록일)이
- *   app.experienced.sync-window-days 일 안인 지원자를 모두 읽어 우리 쪽(지움 표시한 줄 포함)과 견준다. 기준일이 우리 쪽보다 나중이면 수정된 것이다.
+ * - **없는 지원자는 새로 받고, 수정된 지원자는 지우고 새로 만든다.** 채용 시스템에서 기준일(수정일이 있으면 수정일, 없으면 등록일)이
+ *   읽는 범위(처음 1년, 그 뒤 7일. ExperiencedSyncService) 안인 지원자를 모두 읽어 우리 쪽(지움 표시한 줄 포함)과 내용을 비교한다. 하나라도 다르면 수정된 것이다.
  *   면접일이 지났거나 면접 방을 시작한 면접이 있는 지원자는 바꾸지 않는다. 이번에 오지 않은 지원자는 그대로 둔다.
  * - 받은 지원자마다 결과를 남긴다: 새로 받음(NEW) · 수정됨(UPDATED) · 건너뜀(EXISTS).
  * - 유형은 받을 때(새로 · 수정) 서버가 학력 · 근무경력으로 정한다({@link ExpTypes}). 맞는 유형이 없어도 정보는 저장하고 수를 남긴다.
@@ -41,6 +41,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class ExpImporter {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ExpImporter.class);
+
     private final ExpStore store;
     private final ExpImportRepository importRepository;
     private final ExpImportResultRepository resultRepository;
@@ -48,6 +50,9 @@ class ExpImporter {
     private final ExpAttachments attachments;
     private final ExpInterviewSchedules schedules;
     private final ExpInterviewSessionRepository sessionRepository;
+    private final ExpPreInterviewReportRepository reportRepository;
+    private final ExpKindReportRepository kindRepository;
+    private final ExpQuestionSetRepository setRepository;
     private final ExperiencedProperties props;
     private final ExpAutoGeneration autoGeneration;
     private final ExperiencedApplicantQueryMapper applicantQueryMapper;
@@ -136,15 +141,17 @@ class ExpImporter {
      * 지원자 정보 받기 한 번(2026-12-17). importId: 시작해 둔 불러오기 기록({@link ExpImports#begin}). fetched: 가져온 줄(종류 → 줄. 면접 일정은 없다).
      * 받은 지원자마다 우리 쪽과 견준다:
      * - 우리 쪽에 없으면 새로 받는다(NEW).
-     * - 있고 받은 기준일(source_updated_at)이 우리 쪽보다 나중이면 정보 · 첨부파일 목록을 새 내용으로 바꾼다(UPDATED). 사전 리포트와 질문은 다시 만든다.
-     * - 그 밖에는 건너뛴다(EXISTS): 기준일이 같거나, 면접일이 지났거나 면접 방을 시작한 면접이 있는 지원자다(보던 질문이 바뀌지 않게 그대로 둔다).
+     * - 있고 받은 내용이 우리 DB 의 것과 하나라도 다르면(칸마다 비교. ExpCompare) 수정된 지원자다(UPDATED): 딸린 것(첨부파일 · 사전 리포트 · 질문)을 모두 지우고
+     *   정보를 새 내용으로 바꾼 뒤, 새 지원자처럼 첨부파일을 받고 사전 리포트와 질문을 새로 만든다.
+     * - 그 밖에는 건너뛴다(EXISTS): 내용이 같거나, 면접일이 지났거나 면접 방을 시작한 면접이 있는 지원자다(보던 질문이 바뀌지 않게 그대로 둔다).
      * who: 불러오기를 누른 관리자의 사번(작업이면 SYSTEM). byName: 앞 판의 표(첨부파일 추출 · 질문 만들기)에 남기는 이름.
      * includeLocked: 면접일이 오늘이거나 지나 잠긴 것도, 아직 만든 적이 없으면 질문 만들기를 접수한다(local 견본만 true).
      */
     @Transactional
     public void runApplicants(String importId, Map<String, List<ObjectNode>> fetched, String who, String byName, boolean includeLocked) {
         LocalDateTime now = Times.now();
-        Map<String, LocalDateTime> known = store.knownSourceUpdatedAt();
+        Set<String> known = store.knownApplicantIds();
+        Map<String, List<ObjectNode>> files = ExpStore.group(clean(fetched.get(ExpKinds.ATTACHMENT), new ArrayList<String>()));
         Set<String> frozen = schedules.frozenApplicants(startedSchedules());
 
         Map<String, Map<String, List<ObjectNode>>> details = new HashMap<String, Map<String, List<ObjectNode>>>();
@@ -165,20 +172,26 @@ class ExpImporter {
             ExpImportResult result = new ExpImportResult();
             result.setImportId(importId);
             result.setApplicantNumber(id);
-            result.setApplicantName(ExpRows.cut(s(row, "name"), 50));
-            boolean fresh = !known.containsKey(id);
-            LocalDateTime basis = ExpRows.dateTime(s(row, "source_updated_at"));
-            boolean changed = !fresh && basis != null && (known.get(id) == null || basis.isAfter(known.get(id))) && !frozen.contains(id);
+            result.setApplicantName(ExpRows.fit(row, "name", 50));
+            boolean fresh = !known.contains(id);
+            if (ExpRows.dateTime(s(row, "source_updated_at")) == null) {
+                // 읽는 범위를 거르는 값이다. 비어 있으면 뷰의 칸 이름 · 형이 맞지 않는 것일 수 있다(조회 XML)
+                log.warn("경력 지원자의 기준일(source_updated_at)을 읽지 못했습니다: {} = '{}'", id, s(row, "source_updated_at"));
+            }
+            Map<String, List<ObjectNode>> own = new HashMap<String, List<ObjectNode>>();
+            for (String kind : ExpKinds.DETAILS) {
+                own.put(kind, details.get(kind).get(id));
+            }
+            // 우리 DB 의 그 지원자 정보 · 첨부파일 목록과 받은 것을 칸마다 비교한다. 하나라도 다르면 수정된 지원자다(기준일이 아니라 내용으로 가른다)
+            boolean changed = !fresh && !frozen.contains(id) && !(store.same(row, own) && attachments.sameFiles(id, files.get(id)));
             if (fresh || changed) {
-                Map<String, List<ObjectNode>> own = new HashMap<String, List<ObjectNode>>();
-                for (String kind : ExpKinds.DETAILS) {
-                    own.put(kind, details.get(kind).get(id));
-                }
                 String type = ExpTypes.decide(own.get(ExpKinds.EDUCATION), own.get(ExpKinds.WORK));
                 if (fresh) {
                     store.add(row, type, own, who, now);
                     added.add(id);
                 } else {
+                    // 수정된 지원자는 딸린 것(첨부파일 · 사전 리포트 · 면접 종류별 리포트 · 질문 묶음)을 모두 지우고 새 지원자처럼 다시 만든다
+                    wipe(id, who, now);
                     store.update(row, type, own, who, now);
                     updated.add(id);
                 }
@@ -197,25 +210,14 @@ class ExpImporter {
         }
         resultRepository.saveAll(results);
 
-        // 첨부파일 목록: 새 지원자의 것은 받기 전(WAITING)으로 넣고, 수정된 지원자의 것은 새 목록에 맞춘다. 원본 받기와 추출은 이 트랜잭션이 끝난 뒤 따로 돈다
-        List<String> blinded = new ArrayList<String>();
+        // 첨부파일 목록: 새로 받거나 수정된 지원자의 것을 받기 전(WAITING)으로 넣는다. 원본 받기와 추출은 이 트랜잭션이 끝난 뒤 따로 돈다
         List<ObjectNode> newFiles = new ArrayList<ObjectNode>();
-        Map<String, List<ObjectNode>> updatedFiles = new LinkedHashMap<String, List<ObjectNode>>();
-        for (String id : updated) {
-            updatedFiles.put(id, new ArrayList<ObjectNode>());
-        }
-        for (ObjectNode f : clean(fetched.get(ExpKinds.ATTACHMENT), blinded)) {
-            String id = s(f, "applicant_id");
-            if (added.contains(id)) {
-                newFiles.add(f);
-            } else if (updated.contains(id)) {
-                updatedFiles.get(id).add(f);
+        for (Map.Entry<String, List<ObjectNode>> e : files.entrySet()) {
+            if (added.contains(e.getKey()) || updated.contains(e.getKey())) {
+                newFiles.addAll(e.getValue());
             }
         }
         int fileCount = attachments.add(newFiles, who, now);
-        for (Map.Entry<String, List<ObjectNode>> e : updatedFiles.entrySet()) {
-            fileCount += attachments.replace(e.getKey(), e.getValue(), who, now);
-        }
 
         ExpImport record = importRepository.findById(importId)
                 .orElseThrow(() -> new IllegalStateException("불러오기 기록이 없습니다: " + importId));
@@ -231,7 +233,7 @@ class ExpImporter {
         importRepository.save(record);
 
         // 사전 리포트(첨부파일이 모두 끝난 지원자)와 면접 종류마다의 기본 질문을 시작한다(면접 일정이 없어도 만든다. 2026-12-17).
-        // 받는 중 · 추출 중인 지원자는 추출이 끝날 때 시작한다. 수정된 지원자는 사전 리포트와 질문을 다시 만든다(ExpAutoGeneration)
+        // 받는 중 · 추출 중인 지원자는 추출이 끝날 때 시작한다. 수정된 지원자는 딸린 것을 지웠으므로 새 지원자처럼 처음부터 만든다
         if (props.isGenerateOnSync()) {
             ExpStore.Snapshot after = store.snapshot();
             ExpQuestions.Ctx ctx = questions.context(after);
@@ -260,6 +262,48 @@ class ExpImporter {
         record.setFinishedAt(Times.now());
         record.touch(who, record.getFinishedAt());
         importRepository.save(record);
+    }
+
+    private static final String WIPED = "지원자 정보가 바뀌어 지웠습니다.";
+
+    /** 그 지원자의 첨부파일 · 사전 리포트 · 면접 종류별 리포트 · 질문 묶음을 모두 지운다(지움 표시). 만드는 중이던 것은 실패로 닫아 뒤늦은 결과가 버려지게 한다. */
+    private void wipe(String applicantId, String who, LocalDateTime now) {
+        attachments.removeAll(applicantId, who, now);
+        List<String> one = java.util.Collections.singletonList(applicantId);
+        List<ExpPreInterviewReport> reports = reportRepository.findByApplicantNumberInAndDeletedFalse(one);
+        for (ExpPreInterviewReport r : reports) {
+            if (r.isInFlight()) {
+                // 만드는 중이던 것은 실패로 닫는다: 뒤늦게 온 결과가 "만드는 중"이 아니어서 버려진다(새로 만든 것을 밀어내지 않는다)
+                r.setGenerationStatus(ExpPreInterviewReport.FAILED);
+                r.setFailureReason(WIPED);
+            }
+            r.setCurrent(Boolean.FALSE);
+            r.setDeleted(true);
+            r.touch(who, now);
+        }
+        reportRepository.saveAll(reports);
+        List<ExpKindReport> kinds = kindRepository.findByApplicantNumberInAndDeletedFalse(one);
+        for (ExpKindReport r : kinds) {
+            if (r.isInFlight()) {
+                r.setGenerationStatus(ExpPreInterviewReport.FAILED);
+                r.setFailureReason(WIPED);
+            }
+            r.setCurrent(Boolean.FALSE);
+            r.setDeleted(true);
+            r.touch(who, now);
+        }
+        kindRepository.saveAll(kinds);
+        List<ExpQuestionSet> sets = setRepository.findByApplicantNumberInAndDeletedFalse(one);
+        for (ExpQuestionSet r : sets) {
+            if (r.isInFlight()) {
+                r.setGenerationResult(ExpQuestionSet.FAILED);
+                r.setFailureReason(WIPED);
+            }
+            r.setCurrent(Boolean.FALSE);
+            r.setDeleted(true);
+            r.touch(who, now);
+        }
+        setRepository.saveAll(sets);
     }
 
     /** 면접 방을 시작한(진행 중이거나 끝난) 면접의 면접 키. 그 일정은 다시 불러와도 바꾸지 않는다. */

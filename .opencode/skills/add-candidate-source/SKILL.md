@@ -11,7 +11,7 @@ description: 지원자 입력 경로를 바꾸거나 늘릴 때 쓴다. 신입 �
 신입: 엑셀 파일 ─ NewGradFileReader.read()        파일 → 줄(키: 값) 목록   ← 읽는 방식(교체 지점)
                    └─ NewGradApplicantService / NewGradScheduleService   검증 + 저장(지원자 표 아홉, 일정 표 셋)
 경력: ExperiencedSource.fetchApplicants(since) · fetchInterviews(from)   채용 시스템 → 줄 목록 ← 가져오는 곳(교체 지점)
-                   └─ ExpImporter                   지원자 정보 받기(새로 받기 · 수정된 지원자 바꾸기, 유형 판정 ExpTypes, 첨부파일) · 면접 일정 받기
+                   └─ ExpImporter                   지원자 정보 받기(새로 받기 · 내용이 달라진 지원자는 지우고 새로 만들기, 유형 판정 ExpTypes, 첨부파일) · 면접 일정 받기
 ```
 
 - `newgrad/NewGradFileReader` — 인터페이스. 구현은 `ExcelNewGradFileReader`(첫 행 = 열 이름). 열 표는 `src/main/resources/newgrad-columns.yml`(`app.new-grad.columns-location`)
@@ -54,7 +54,7 @@ description: 지원자 입력 경로를 바꾸거나 늘릴 때 쓴다. 신입 �
 ## C. 검증 · 저장 규칙을 바꾼다
 
 - 신입: `NewGradApplicantService`(지원자 파일 8종), `NewGradScheduleService`(일정 파일). 다시 올리면 줄을 실제로 지우고 새로 넣는다.
-- 경력: `ExpImporter`(없는 지원자는 새로 받고 수정된 지원자는 정보를 바꾼다 `runApplicants`, 일정은 따로 받아 갱신 `runSchedules` · `ExpInterviewSchedules`. 2026-12-17).
+- 경력: `ExpImporter`(없는 지원자는 새로 받고, 받은 내용이 우리 DB 의 것과 하나라도 다른 지원자(`ExpCompare` 가 칸마다 비교)는 딸린 것을 지우고(`wipe`) 새로 만든다 `runApplicants`. 저장하는 칸을 더하면 엔티티의 `@Column` 필드라 비교에 저절로 들어간다. 받은 글자는 `ExpRows.fit` 으로 넣는다(자르지 않는다. 칸보다 길면 `EXP_VALUE_TOO_LONG`), 일정은 따로 받아 갱신 `runSchedules` · `ExpInterviewSchedules`. 2026-12-17).
 - 규칙을 바꾸면 `docs/open-questions.md` 1장도 고친다.
 
 ## 체크리스트

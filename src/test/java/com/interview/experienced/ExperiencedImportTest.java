@@ -137,12 +137,12 @@ class ExperiencedImportTest extends ApiTestSupport {
     }
 
     /**
-     * 수정된 지원자(2026-12-17): 받은 기준일(수정일이 있으면 수정일, 없으면 등록일)이 우리 쪽보다 나중이면 정보 · 첨부파일 목록을 새 내용으로 바꾸고
-     * 사전 리포트와 질문을 다시 만든다. 기준일이 같으면 건너뛴다. 면접일이 지난 면접이 있는 지원자는 바꾸지 않는다.
+     * 수정된 지원자(2026-12-17): 받은 내용이 우리 DB 의 것과 하나라도 다르면(기준일이 그대로여도. 칸마다 직접 비교한다) 첨부파일 · 사전 리포트 · 질문을 모두 지우고
+     * 새 지원자처럼 다시 만든다. 내용이 같으면 기준일이 바뀌어도 건너뛴다. 면접일이 지난 면접이 있는 지원자는 바꾸지 않는다.
      * 다른 테스트와 DB 를 같이 쓰므로 끝에 견본의 내용으로 되돌린다.
      */
     @Test
-    void changedApplicantsAreUpdatedAndTheirReportAndQuestionsAreMadeAgain() throws Exception {
+    void changedApplicantsAreWipedAndMadeAgainLikeNewOnes() throws Exception {
         final String admin = login("E1001");
         api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
         final String id = "EX-2026-0015"; // 견본에서 면접 일정이 없는 지원자
@@ -151,17 +151,16 @@ class ExperiencedImportTest extends ApiTestSupport {
         ExpApplicant before = applicantRepository.findById(id).get();
         ExpApplicant pastBefore = applicantRepository.findById(past).get();
         int reportsBefore = count("ITV_EXP_PRE_RPT", id);
-        int setsBefore = count("ITV_EXP_QST_MST", id);
         long educationsBefore = educations(id);
+        List<ExpAttachment> filesBefore = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(id);
+        assertThat(live("ITV_EXP_PRE_RPT", id)).isEqualTo(1);
         try {
-            // 1. 정보만 바뀌었다: 발굴경로 · 학력 한 줄 더함. 첨부파일은 그대로다
+            // 1. 정보만 바뀌었다: 발굴경로 · 학력 한 줄 더함. 기준일(수정일)은 그대로다 — 내용으로 가른다
             Map<String, List<ObjectNode>> changed = source.fetchApplicants(null);
             ObjectNode row = find(changed.get(ExpKinds.APPLICANT), id);
             row.put("sourcing_channel", "수정된 경로");
-            row.put("source_updated_at", Times.now().minusMinutes(2).toString());
             ObjectNode pastRow = find(changed.get(ExpKinds.APPLICANT), past);
             pastRow.put("sourcing_channel", "받지 않을 경로");
-            pastRow.put("source_updated_at", Times.now().minusMinutes(2).toString());
             ObjectNode extra = find(changed.get(ExpKinds.EDUCATION), id).deepCopy();
             extra.put("seq", 9);
             extra.put("edu_level", "수료 과정");
@@ -177,7 +176,7 @@ class ExperiencedImportTest extends ApiTestSupport {
             assertThat(first.getNewApplicantCount()).isZero();
             assertThat(first.getUpdatedApplicantCount()).isEqualTo(1);
             assertThat(first.getExistingApplicantCount()).isEqualTo(23);
-            assertThat(first.getNewAttachmentCount()).as("첨부파일은 그대로다").isZero();
+            assertThat(first.getNewAttachmentCount()).as("첨부파일을 모두 새로 받는다").isEqualTo(filesBefore.size());
             assertThat(first.getReceivedScheduleCount()).as("면접 일정은 따로 받는다").isNull();
             ExpImportResult result = resultRepository.findById(new ExpImportResultKey(first.getId(), id)).get();
             assertThat(result.getResultCode()).isEqualTo("UPDATED");
@@ -188,11 +187,17 @@ class ExperiencedImportTest extends ApiTestSupport {
             assertThat(after.getName()).isEqualTo(before.getName());
             assertThat(after.getCreatedAt()).as("처음 받은 때는 그대로").isEqualTo(before.getCreatedAt());
             assertThat(after.getUpdatedAt()).isAfter(before.getUpdatedAt());
-            assertThat(after.getSourceUpdatedAt()).isAfter(before.getSourceUpdatedAt());
+            assertThat(after.getSourceUpdatedAt()).as("기준일은 그대로다").isEqualTo(before.getSourceUpdatedAt());
             assertThat(educations(id)).isEqualTo(educationsBefore + 1);
             assertThat(educationRepository.findById(new ExpApplicantSeqKey(id, Integer.valueOf(9))).get().getEducationLevel()).isEqualTo("수료 과정");
             assertThat(applicantRepository.findById(past).get().getSourcingChannel()).isEqualTo(pastBefore.getSourcingChannel());
             assertThat(applicantRepository.findById(past).get().getUpdatedAt()).isEqualTo(pastBefore.getUpdatedAt());
+            // 앞의 첨부파일은 모두 지우고 새 줄로 넣는다(앞에 뽑은 글이 남지 않는다)
+            List<ExpAttachment> filesAfter = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(id);
+            assertThat(filesAfter).hasSize(filesBefore.size());
+            for (ExpAttachment f : filesBefore) {
+                assertThat(attachmentRepository.findById(f.getId()).get().isDeleted()).isTrue();
+            }
             // 화면의 결과에는 수정된 지원자도 실린다
             JsonNode view = apiGet(admin, BASE + "/applicant-sync").expect(200).json;
             assertThat(view.get("lastSync").get("updated").asInt()).isEqualTo(1);
@@ -201,16 +206,19 @@ class ExperiencedImportTest extends ApiTestSupport {
             assertThat(view.get("results").get(0).get("applicantId").asText()).isEqualTo(id);
             assertThat(view.get("results").get(0).get("result").asText()).isEqualTo("UPDATED");
             assertThat(view.get("lastScheduleSync").get("interviews").asInt()).isEqualTo(46);
-            // 사전 리포트와 질문을 다시 만든다(까닭: 지원자 정보가 바뀜)
-            await("정보가 바뀌어 다시 만든 사전 리포트와 질문", settled(admin, id));
+            // 사전 리포트와 질문을 새 지원자처럼 처음부터 만든다: 앞의 것은 지워지고 새것 하나씩만 남는다
+            await("지우고 새로 만든 사전 리포트와 질문", settled(admin, id));
             assertThat(count("ITV_EXP_PRE_RPT", id)).isEqualTo(reportsBefore + 1);
-            assertThat(latestCause("ITV_EXP_PRE_RPT", "PRE_RPT_ID", id)).isEqualTo("APPLICANT_INFO_CHANGED");
-            assertThat(count("ITV_EXP_QST_MST", id)).isGreaterThan(setsBefore);
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ITV_EXP_QST_MST WHERE APLCNT_NO = ? AND CRT_CAUSE = 'APPLICANT_INFO_CHANGED' AND PERSONA_ID IS NULL",
-                    Integer.class, id)).as("면접 종류마다 기본 질문을 다시 만든다").isEqualTo(2);
+            assertThat(live("ITV_EXP_PRE_RPT", id)).isEqualTo(1);
+            assertThat(latestCause("ITV_EXP_PRE_RPT", "PRE_RPT_ID", id)).isEqualTo("FIRST");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ITV_EXP_QST_MST WHERE APLCNT_NO = ? AND DEL_YN = 'N' AND PERSONA_ID IS NULL",
+                    Integer.class, id)).as("면접 종류마다 기본 질문이 하나씩만 남는다").isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ITV_EXP_QST_MST WHERE APLCNT_NO = ? AND DEL_YN = 'N' AND REG_DT < ?",
+                    Integer.class, id, java.sql.Timestamp.valueOf(after.getUpdatedAt()))).as("앞의 질문 묶음은 모두 지운다").isZero();
 
-            // 2. 같은 내용을 다시 받는다: 기준일이 같아 건너뛰고 다시 만들지 않는다
+            // 2. 같은 내용을 다시 받는다. 기준일만 나중으로 바뀌었다: 내용이 같아 건너뛰고 다시 만들지 않는다
             int reportsNow = count("ITV_EXP_PRE_RPT", id);
+            row.put("source_updated_at", Times.now().toString());
             ExpImport second = imports.begin("E1001", ExpImport.KIND_APPLICANT);
             importer.runApplicants(second.getId(), changed, "E1001", "김서연", false);
             second = importRepository.findById(second.getId()).get();
@@ -218,9 +226,7 @@ class ExperiencedImportTest extends ApiTestSupport {
             assertThat(second.getExistingApplicantCount()).isEqualTo(24);
             assertThat(count("ITV_EXP_PRE_RPT", id)).isEqualTo(reportsNow);
 
-            // 3. 첨부파일이 바뀌었다: 첫 파일은 크기가 달라지고(다시 받는다), 새 파일이 하나 생겼다
-            List<ExpAttachment> filesBefore = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(id);
-            row.put("source_updated_at", Times.now().minusMinutes(1).toString());
+            // 3. 첨부파일 목록이 바뀌었다: 첫 파일은 크기가 달라지고, 새 파일이 하나 생겼다
             ObjectNode firstFile = find(changed.get(ExpKinds.ATTACHMENT), id);
             firstFile.put("file_size", firstFile.get("file_size").asLong() + 1);
             ObjectNode newFile = firstFile.deepCopy();
@@ -232,27 +238,74 @@ class ExperiencedImportTest extends ApiTestSupport {
             importer.runApplicants(third.getId(), changed, "E1001", "김서연", false);
             third = importRepository.findById(third.getId()).get();
             assertThat(third.getUpdatedApplicantCount()).isEqualTo(1);
-            assertThat(third.getNewAttachmentCount()).isEqualTo(2);
-            List<ExpAttachment> filesAfter = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(id);
-            assertThat(filesAfter).hasSize(filesBefore.size() + 1);
-            assertThat(filesAfter.get(0).getId()).as("같은 순번은 그 줄을 고친다").isEqualTo(filesBefore.get(0).getId());
-            assertThat(filesAfter.get(0).getRound()).isEqualTo(filesBefore.get(0).getRound().intValue() + 1);
-            assertThat(filesAfter.get(0).getFileSize()).isEqualTo(filesBefore.get(0).getFileSize().longValue() + 1);
-            assertThat(filesAfter.get(1).getRound()).as("그대로인 파일은 건드리지 않는다").isEqualTo(filesBefore.get(1).getRound());
-            await("첨부파일이 바뀌어 다시 만든 사전 리포트와 질문", settled(admin, id));
+            assertThat(third.getNewAttachmentCount()).isEqualTo(filesBefore.size() + 1);
+            List<ExpAttachment> filesThird = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(id);
+            assertThat(filesThird).hasSize(filesBefore.size() + 1);
+            assertThat(filesThird.get(0).getId()).as("새 줄이다").isNotEqualTo(filesAfter.get(0).getId());
+            assertThat(filesThird.get(0).getRound()).isEqualTo(1);
+            assertThat(filesThird.get(0).getFileSize()).isEqualTo(filesBefore.get(0).getFileSize().longValue() + 1);
+            await("첨부파일이 바뀌어 새로 만든 사전 리포트와 질문", settled(admin, id));
             assertThat(count("ITV_EXP_PRE_RPT", id)).isEqualTo(reportsNow + 1);
+            assertThat(live("ITV_EXP_PRE_RPT", id)).isEqualTo(1);
         } finally {
-            // 견본의 내용으로 되돌린다(기준일을 더 나중으로 주어 다시 바뀐 것으로 받게 한다)
-            Map<String, List<ObjectNode>> original = source.fetchApplicants(null);
-            find(original.get(ExpKinds.APPLICANT), id).put("source_updated_at", Times.now().toString());
+            // 견본의 내용으로 되돌린다(내용이 달라 수정된 것으로 받는다)
             ExpImport back = imports.begin("E1001", ExpImport.KIND_APPLICANT);
-            importer.runApplicants(back.getId(), original, "E1001", "김서연", false);
+            importer.runApplicants(back.getId(), source.fetchApplicants(null), "E1001", "김서연", false);
             await("되돌린 뒤의 사전 리포트와 질문", settled(admin, id));
         }
-        assertThat(applicantRepository.findById(id).get().getSourcingChannel()).isEqualTo(before.getSourcingChannel());
+        ExpApplicant restored = applicantRepository.findById(id).get();
+        assertThat(restored.getSourcingChannel()).isEqualTo(before.getSourcingChannel());
         assertThat(educations(id)).isEqualTo(educationsBefore);
-        assertThat(attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(id)).as("없어진 파일은 지운다")
-                .hasSize(count("ITV_EXP_APLCNT_ATCH", id) - 1);
+        assertThat(attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(id)).hasSize(filesBefore.size());
+        assertThat(applicantRepository.count()).isEqualTo(24);
+    }
+
+    /**
+     * 비교는 내용만 본다: 뷰가 주는 줄의 순서와 기준일 · 데이터기준일만 다르면 수정이 아니다.
+     * 받은 값은 자르지 않는다(2026-12-17 사용자 결정): 우리 칸보다 길면 저장하지 않고 어느 지원자의 어느 칸인지 알리며 멈춘다.
+     */
+    @Test
+    void orderOnlyChangesAreSkippedAndTooLongValuesStopTheImport() throws Exception {
+        final String admin = login("E1001");
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final String id = "EX-2026-0016";
+
+        Map<String, List<ObjectNode>> shuffled = source.fetchApplicants(null);
+        for (String kind : new String[] { ExpKinds.EDUCATION, ExpKinds.WORK, ExpKinds.RESEARCH, ExpKinds.CERT, ExpKinds.ACTIVITY, ExpKinds.ATTACHMENT }) {
+            java.util.Collections.reverse(shuffled.get(kind));
+        }
+        for (ObjectNode a : shuffled.get(ExpKinds.APPLICANT)) {
+            a.put("source_updated_at", Times.now().toString());
+            a.put("data_base_date", "2031-01-01");
+        }
+        ExpImport same = imports.begin("E1001", ExpImport.KIND_APPLICANT);
+        importer.runApplicants(same.getId(), shuffled, "E1001", "김서연", false);
+        same = importRepository.findById(same.getId()).get();
+        assertThat(same.getUpdatedApplicantCount()).as("순서 · 기준일만 다르다").isZero();
+        assertThat(same.getExistingApplicantCount()).isEqualTo(24);
+
+        String schoolBefore = educationRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(
+                java.util.Collections.singletonList(id)).get(0).getSchoolName();
+        int reportsBefore = count("ITV_EXP_PRE_RPT", id);
+        StringBuilder longName = new StringBuilder();
+        while (longName.length() < 101) {
+            longName.append("가");
+        }
+        Map<String, List<ObjectNode>> tooLong = source.fetchApplicants(null);
+        find(tooLong.get(ExpKinds.EDUCATION), id).put("school_name", longName.toString());
+        ExpImport stopped = imports.begin("E1001", ExpImport.KIND_APPLICANT);
+        try {
+            importer.runApplicants(stopped.getId(), tooLong, "E1001", "김서연", false);
+            org.assertj.core.api.Assertions.fail("칸보다 긴 값인데 멈추지 않았다");
+        } catch (com.interview.common.ApiException e) {
+            assertThat(e.getCode()).isEqualTo("EXP_VALUE_TOO_LONG");
+            assertThat(e.getMessage()).contains(id).contains("school_name").contains("101자").contains("100자");
+        } finally {
+            imports.fail(stopped.getId(), "E1001", "테스트: 칸보다 긴 값");
+        }
+        assertThat(educationRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(
+                java.util.Collections.singletonList(id)).get(0).getSchoolName()).as("잘린 값을 저장하지 않는다").isEqualTo(schoolBefore);
+        assertThat(count("ITV_EXP_PRE_RPT", id)).as("지우지도 다시 만들지도 않는다").isEqualTo(reportsBefore);
         assertThat(applicantRepository.count()).isEqualTo(24);
     }
 
@@ -267,6 +320,11 @@ class ExperiencedImportTest extends ApiTestSupport {
 
     private int count(String table, String applicantId) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE APLCNT_NO = ?", Integer.class, applicantId).intValue();
+    }
+
+    /** 지우지 않은 줄 수. */
+    private int live(String table, String applicantId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE APLCNT_NO = ? AND DEL_YN = 'N'", Integer.class, applicantId).intValue();
     }
 
     private long educations(String applicantId) {

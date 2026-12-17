@@ -164,6 +164,53 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
     }
 
     /**
+     * 다시 등록된 면접(2026-12-18 사용자 결정): 같은 지원자 · 같은 면접 종류 코드로 다른 면접ID 의 일정이 왔을 때,
+     * 면접일이 지났지만 진행하지 않은 일정은 새 일정으로 바꾸고(옛 일정은 지움 표시), 진행한 면접이 있으면 새 일정은 저장하지 않는다.
+     */
+    @Test
+    void aReRegisteredInterviewReplacesAnUnconductedPastOneAndIsIgnoredAfterAConductedOne() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String yesterday = Times.today().minusDays(1).toString();
+        String far = Times.today().plusDays(300).toString();
+        String farther = Times.today().plusDays(301).toString();
+        ObjectNode oldRow = row("T3-RE-OLD", NO_SCHEDULE, "JOB", yesterday, "10:00", "11:00", "T동 1호", "E1004");
+        ObjectNode newRow = row("T3-RE-NEW", NO_SCHEDULE, "JOB", far, "10:00", "11:00", "T동 2호", "E1004");
+        try {
+            // 1. 어제의 일정: 면접 방을 시작하지 않고 지났다
+            refresh(with(base, oldRow), new HashSet<String>());
+            assertThat(status("T3-RE-OLD")).isEqualTo("MATCHED");
+            // 2. 채용 쪽이 그 일정을 지우고 새 면접ID 로 다시 등록했다: 옛 일정은 지움 표시하고 새 일정이 맞춘 일정이 된다
+            ExpInterviewSchedules.Result r2 = refresh(with(base, newRow), new HashSet<String>());
+            assertThat(scheduleRepository.findByScheduleNumber("T3-RE-OLD").get().isDeleted()).isTrue();
+            assertThat(status("T3-RE-NEW")).isEqualTo("MATCHED");
+            assertThat(r2.alerts).isZero();
+            assertThat(find("T3-RE-OLD")).isNull();
+            // 3. 옛 일정이 채용 쪽에 남아 함께 와도 되살리지 않는다(받지 않은 줄로 센다)
+            ExpInterviewSchedules.Result r3 = refresh(with(base, oldRow, newRow), new HashSet<String>());
+            assertThat(scheduleRepository.findByScheduleNumber("T3-RE-OLD").get().isDeleted()).isTrue();
+            assertThat(status("T3-RE-NEW")).isEqualTo("MATCHED");
+            assertThat(r3.skipped).isEqualTo(1);
+            assertThat(r3.alerts).isZero();
+            // 4. 새 면접을 진행했다(면접 방을 시작했다): 같은 면접 종류로 또 온 일정은 저장하지 않는다
+            String key = scheduleRepository.findByScheduleNumber("T3-RE-NEW").get().getInterviewId();
+            ExpInterviewSchedules.Result r4 = refresh(with(base, newRow, row("T3-RE-AGAIN", NO_SCHEDULE, "JOB", farther, "10:00", "11:00", "T동 3호", "E1004")),
+                    new HashSet<String>(Arrays.asList(key)));
+            assertThat(scheduleRepository.findByScheduleNumber("T3-RE-AGAIN").isPresent()).isFalse();
+            assertThat(status("T3-RE-NEW")).isEqualTo("MATCHED");
+            assertThat(r4.skipped).isEqualTo(1);
+            assertThat(r4.alerts).isZero();
+            // 다른 면접 종류의 일정은 그대로 받는다
+            refresh(with(base, newRow, row("T3-RE-HR", NO_SCHEDULE, "PERSONALITY", farther, "13:00", "14:00", "T동 3호", "E1004")),
+                    new HashSet<String>(Arrays.asList(key)));
+            assertThat(status("T3-RE-HR")).isEqualTo("MATCHED");
+        } finally {
+            removeAddedRows(base);
+        }
+    }
+
+    /**
      * 숨기기 · 잠금은 맞춰진(MATCHED) 일정만으로 정한다(설계 experienced-db.md 2절 4번. 2026-12-07).
      * 없는 면접 종류의 오래된 일정만 있는 지원자는 숨기지 않고, 맞춰진 오래된 일정이 생기면 숨긴다.
      */

@@ -118,6 +118,57 @@ class ExpInterviewSchedules {
         }
         result.received = incoming.size();
 
+        // 0. 다시 등록된 면접(2026-12-18 사용자 결정): 같은 지원자 · 같은 면접 종류 코드로 다른 면접ID 의 일정이 왔을 때
+        //    - 진행한 면접(면접 방을 시작했다)이 있으면 새로 온 일정은 받지 않는다(저장하지 않는다. 앞에 저장해 둔 것이 있으면 아래 2에서 지운다)
+        //    - 면접일이 지났지만 진행하지 않은 일정은 뒤에 잡힌 일정으로 바꾼다(옛 일정은 아래 2에서 지움 표시한다. 채용 쪽에 남아 다시 와도 받지 않는다)
+        Map<String, String> conducted = new HashMap<String, String>(); // 지원자|면접 종류 → 진행한 면접의 면접ID
+        for (ExpInterviewSchedule e : all.values()) {
+            if (!e.isDeleted() && started.contains(e.getInterviewId())) {
+                conducted.put(e.getApplicantNumber() + "|" + e.getInterviewKindCode(), e.getScheduleNumber());
+            }
+        }
+        for (String id : new ArrayList<String>(incoming.keySet())) {
+            String taken = conducted.get(pairOf(incoming.get(id)));
+            ExpInterviewSchedule mine = all.get(id);
+            boolean isConducted = mine != null && !mine.isDeleted() && started.contains(mine.getInterviewId());
+            if (taken != null && !taken.equals(id) && !isConducted) {
+                incoming.remove(id);
+                locked.remove(id);
+                result.skipped++;
+            }
+        }
+        // 지난 날짜의 진행하지 않은 일정(받은 줄 + 받은 줄에 없는 저장된 줄) 가운데, 같은 지원자 · 같은 면접 종류의 더 뒤 일정이 받은 줄에 있는 것
+        Map<String, Object[]> old = new LinkedHashMap<String, Object[]>(); // 면접ID → { 지원자|면접 종류, 시작 시각 }
+        for (ExpInterviewSchedule e : all.values()) {
+            if (!e.isDeleted() && !incoming.containsKey(e.getScheduleNumber())) {
+                old.put(e.getScheduleNumber(), new Object[] { e.getApplicantNumber() + "|" + e.getInterviewKindCode(), e.getStartAt() });
+            }
+        }
+        for (Map.Entry<String, ObjectNode> entry : incoming.entrySet()) {
+            old.put(entry.getKey(), new Object[] { pairOf(entry.getValue()), startOf(entry.getValue()) });
+        }
+        for (Map.Entry<String, Object[]> entry : old.entrySet()) {
+            String id = entry.getKey();
+            LocalDateTime at = (LocalDateTime) entry.getValue()[1];
+            ExpInterviewSchedule mine = all.get(id);
+            if (!at.toLocalDate().isBefore(today) || (mine != null && !mine.isDeleted() && started.contains(mine.getInterviewId()))) {
+                continue; // 오늘 · 앞날의 일정이거나 진행한 면접: 그대로 둔다
+            }
+            boolean newer = false;
+            for (Map.Entry<String, ObjectNode> other : incoming.entrySet()) {
+                newer = newer || (!other.getKey().equals(id) && pairOf(other.getValue()).equals(entry.getValue()[0]) && startOf(other.getValue()).isAfter(at));
+            }
+            if (newer) {
+                locked.remove(id);
+                entry.setValue(null); // 아래에서 받은 줄에서 뺀다
+            }
+        }
+        for (Map.Entry<String, Object[]> entry : old.entrySet()) {
+            if (entry.getValue() == null && incoming.remove(entry.getKey()) != null) {
+                result.skipped++;
+            }
+        }
+
         // 1. 일정: 바뀐 줄은 고치고 새 줄은 넣는다(지움 표시했던 면접ID가 다시 오면 되살린다)
         List<ExpInterviewSchedule> added = new ArrayList<ExpInterviewSchedule>();
         Set<String> replaced = new LinkedHashSet<String>();
@@ -235,6 +286,14 @@ class ExpInterviewSchedules {
             }
         }
         return result;
+    }
+
+    private static String pairOf(ObjectNode r) {
+        return s(r, "applicant_id") + "|" + s(r, "interview_type");
+    }
+
+    private static LocalDateTime startOf(ObjectNode r) {
+        return ExpViews.at(s(r, "interview_date"), s(r, "start_time"));
     }
 
     /** 바꿀 수 있는 일정(locked 가 아닌 것)의 맞춘 결과를 다시 정한다. 같은 지원자의 같은 면접 종류는 빠른 일정 하나만 맞춘다. */

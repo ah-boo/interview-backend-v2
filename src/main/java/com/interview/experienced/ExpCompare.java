@@ -25,10 +25,9 @@ final class ExpCompare {
 
     /**
      * 기본사항에서 비교하지 않는 칸: 키, 서버가 정하는 유형, 채용 시스템의 기준일 · 데이터기준일(내용이 같아도 바뀐다),
-     * 이름의 암호문 · 해시(비워 두는 칸).
+     * 암호문 · 해시 칸(`_ENC` · `_HASH`)은 여기 적지 않아도 모든 표에서 비교하지 않는다({@link #content}).
      */
-    static final Set<String> APPLICANT_SKIP = new HashSet<String>(Arrays.asList("applicantNumber", "applicantType", "sourceUpdatedAt", "dataBaseAt",
-            "nameEncrypted", "nameHash"));
+    static final Set<String> APPLICANT_SKIP = new HashSet<String>(Arrays.asList("applicantNumber", "applicantType", "sourceUpdatedAt", "dataBaseAt"));
 
     private static final Set<String> NONE = Collections.<String>emptySet();
 
@@ -36,7 +35,13 @@ final class ExpCompare {
     static String content(Object entity, Set<String> skip) {
         StringBuilder sb = new StringBuilder();
         for (Field f : entity.getClass().getDeclaredFields()) {
-            if (Modifier.isStatic(f.getModifiers()) || f.getAnnotation(Column.class) == null || skip.contains(f.getName())) {
+            Column column = f.getAnnotation(Column.class);
+            if (Modifier.isStatic(f.getModifiers()) || column == null || skip.contains(f.getName())) {
+                continue;
+            }
+            // 암호문 · 해시 칸은 비교 대상이 아니다: 비교는 평문 값으로 한다(2026-12-17 사용자 결정. 이름 · 지도교수 등 모든 표)
+            String name = column.name().toUpperCase(java.util.Locale.ROOT);
+            if (name.endsWith("_ENC") || name.endsWith("_HASH")) {
                 continue;
             }
             f.setAccessible(true);

@@ -117,6 +117,7 @@ ExperiencedSyncService ─ ExperiencedSource.fetch()
 | --- | --- |
 | `ViewExperiencedSourceTest` | 메모리 H2 에 지어낸 뷰를 만들어 견본의 줄을 넣고, 뷰 전용 연결로 읽은 줄이 견본과 같은지(블라인드 칸은 빼고). DATE · CLOB · 숫자의 모양, 면접위원 묶기, 설정이 빠졌을 때 |
 | `ExperiencedFileApiClientTest` | 가짜 응답으로: 받기, 404, 서버 오류 · 제한 시간, 크기 제한, 경로 · 헤더 설정 |
+| `ExpLateResultTest` | 결과를 적기 직전의 잠금 조회(`findLocked`)가 앞의 저장이 끝나기를 기다리고 그 뒤의 값을 보는지, 암호문 · 해시 칸이 지원자 비교에서 빠지는지 |
 | `ExperiencedViewWiringTest` | 설정으로 견본 · 뷰 구현이 갈리는지, 뷰 전용 연결이 빈으로 보이지 않는지 |
 
 사내에서 확인할 것(여기서 볼 수 없다): 실제 접속(방화벽 · 조회 권한), 실제 뷰의 이름 · 칸 · 값의 모양, 실제 파일 API, 주 · 예비 전환, Oracle 에서의 실행.

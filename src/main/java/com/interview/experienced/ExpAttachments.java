@@ -466,8 +466,9 @@ class ExpAttachments {
 
     /** 그 회차로 아직 받는 중 · 추출 중인 줄. 그 사이에 다시 추출을 눌렀거나 끝났으면 null(뒤늦은 결과를 덮어쓰지 않는다). */
     private ExpAttachment current(String id, int round) {
-        ExpAttachment a = repository.findById(id).orElse(null);
-        return a != null && a.getRound().intValue() == round && a.isBusy() ? a : null;
+        // 잠그고 읽는다: 불러오기가 이 줄을 지우는 중이면 끝날 때까지 기다린 뒤, 지워졌으면 결과를 버린다(2026-12-17)
+        ExpAttachment a = repository.findLocked(id).orElse(null);
+        return a != null && !a.isDeleted() && a.getRound().intValue() == round && a.isBusy() ? a : null;
     }
 
     private static final class Outcome {

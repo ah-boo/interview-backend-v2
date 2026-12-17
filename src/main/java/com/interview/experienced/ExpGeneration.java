@@ -413,8 +413,9 @@ class ExpGeneration {
             final boolean retryable = blocked[0] == null;
             final AgentDtos.BriefingResponse result = response;
             Boolean finished = tx.execute(status -> {
-                ExpPreInterviewReport report = reportRepository.findById(reportId).orElse(null);
-                if (report == null || !ExpPreInterviewReport.RUNNING.equals(report.getGenerationStatus())) {
+                // 잠그고 읽는다: 불러오기가 이 줄을 지우는 중이면 끝날 때까지 기다린 뒤, 지워졌으면 결과를 버린다(2026-12-17)
+                ExpPreInterviewReport report = reportRepository.findLocked(reportId).orElse(null);
+                if (report == null || report.isDeleted() || !ExpPreInterviewReport.RUNNING.equals(report.getGenerationStatus())) {
                     return Boolean.FALSE;
                 }
                 LocalDateTime now = Times.now();
@@ -571,8 +572,9 @@ class ExpGeneration {
             final boolean retryable = blocked[0] == null;
             final AgentDtos.BriefingResponse result = response;
             Boolean finished = tx.execute(status -> {
-                ExpKindReport kind = kindRepository.findById(kindId).orElse(null);
-                if (kind == null || !ExpPreInterviewReport.RUNNING.equals(kind.getGenerationStatus())) {
+                // 잠그고 읽는다(지우는 중인 불러오기를 기다린다). 지워졌으면 결과를 버린다(2026-12-17)
+                ExpKindReport kind = kindRepository.findLocked(kindId).orElse(null);
+                if (kind == null || kind.isDeleted() || !ExpPreInterviewReport.RUNNING.equals(kind.getGenerationStatus())) {
                     return Boolean.FALSE;
                 }
                 LocalDateTime now = Times.now();
@@ -1066,8 +1068,9 @@ class ExpGeneration {
         final String failed = error;
         final AgentDtos.BriefingResponse result = response;
         tx.execute(status -> {
-            ExpQuestionSet set = setRepository.findById(setId).orElse(null);
-            if (set == null || !ExpQuestionSet.RUNNING.equals(set.getGenerationResult())) {
+            // 잠그고 읽는다(지우는 중인 불러오기를 기다린다). 지워졌으면 결과를 버린다(2026-12-17)
+            ExpQuestionSet set = setRepository.findLocked(setId).orElse(null);
+            if (set == null || set.isDeleted() || !ExpQuestionSet.RUNNING.equals(set.getGenerationResult())) {
                 return Boolean.FALSE;
             }
             LocalDateTime now = Times.now();
@@ -1494,8 +1497,9 @@ class ExpGeneration {
         final String failed = error;
         final com.interview.agent.dto.RestyleDtos.Response result = response;
         tx.execute(status -> {
-            ExpQuestionSet set = setRepository.findById(setId).orElse(null);
-            if (set == null || !ExpQuestionSet.RUNNING.equals(set.getGenerationResult())) {
+            // 잠그고 읽는다(지우는 중인 불러오기를 기다린다). 지워졌으면 결과를 버린다(2026-12-17)
+            ExpQuestionSet set = setRepository.findLocked(setId).orElse(null);
+            if (set == null || set.isDeleted() || !ExpQuestionSet.RUNNING.equals(set.getGenerationResult())) {
                 return null;
             }
             LocalDateTime now = Times.now();

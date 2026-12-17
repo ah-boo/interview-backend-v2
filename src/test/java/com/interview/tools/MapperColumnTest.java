@@ -274,7 +274,7 @@ class MapperColumnTest {
     void catchesAWrongColumnAndABareColumn() throws IOException {
         Map<String, Set<String>> columns = columns();
         List<String> problems = new ArrayList<String>();
-        String xml = "<mapper><select id=\"x\">SELECT a.APLCNT_NO AS applicant_number, a.APPLICANT_NAME AS name, s.SESS_STAT AS status, DEL_YN, COUNT(a.NM)\n"
+        String xml = "<mapper><select id=\"x\">SELECT a.APLCNT_NO AS applicant_number, a.APPLICANT_NAME AS name, s.SESS_STAT AS status, DEL_YN, COUNT(a.SRCNG_CHNL)\n"
                 + " FROM ${tablePrefix}ITV_EXP_APLCNT_MST a JOIN ${tablePrefix}ITV_EXP_INTV_SCHD s ON s.APLCNT_NO = a.APLCNT_NO\n"
                 + " WHERE a.DEL_YN = 'N' AND s.MATCH_STAT = 'MATCHED'</select></mapper>";
         int checked = check("X.xml", xml, columns, problems);
@@ -296,7 +296,7 @@ class MapperColumnTest {
     void catchesALowercaseColumn() throws IOException {
         assertThat(problemsOf("<select id=\"x\">SELECT a.aplcnt_no AS no FROM ${tablePrefix}ITV_EXP_APLCNT_MST a WHERE del_yn = 'N'</select>"))
                 .hasSize(2).anyMatch(p -> p.contains("a.aplcnt_no 은 대문자로")).anyMatch(p -> p.contains("del_yn 을 별칭 없이"));
-        assertThat(problemsOf("<select id=\"x\">SELECT a.NM AS nm FROM ${tablePrefix}ITV_EXP_APLCNT_MST a ORDER BY nm</select>")).isEmpty();
+        assertThat(problemsOf("<select id=\"x\">SELECT a.SRCNG_CHNL AS nm FROM ${tablePrefix}ITV_EXP_APLCNT_MST a ORDER BY nm</select>")).isEmpty();
     }
 
     /** 잘못 적은 별칭은 잡고, FROM 안의 SELECT 와 WITH 의 별칭은 봐준다. */
@@ -315,9 +315,9 @@ class MapperColumnTest {
     void readsAnAliasInItsOwnParentheses() throws IOException {
         String two = "<select id=\"x\">SELECT (SELECT COUNT(x.%s) FROM ${tablePrefix}ITV_EXP_APLCNT_MST x) AS c1,"
                 + " (SELECT COUNT(x.MATCH_STAT) FROM ${tablePrefix}ITV_EXP_INTV_SCHD x) AS c2 FROM DUAL</select>";
-        assertThat(problemsOf(String.format(two, "NM"))).isEmpty();
+        assertThat(problemsOf(String.format(two, "SRCNG_CHNL"))).isEmpty();
         assertThat(problemsOf(String.format(two, "MATCH_STAT"))).hasSize(1).allMatch(p -> p.contains("x.MATCH_STAT"));
-        assertThat(problemsOf("<select id=\"x\">SELECT a.NM AS name FROM ${tablePrefix}ITV_EXP_APLCNT_MST a WHERE s.DEL_YN = 'N' AND EXISTS"
+        assertThat(problemsOf("<select id=\"x\">SELECT a.SRCNG_CHNL AS name FROM ${tablePrefix}ITV_EXP_APLCNT_MST a WHERE s.DEL_YN = 'N' AND EXISTS"
                 + " (SELECT 1 FROM ${tablePrefix}ITV_EXP_INTV_SCHD s WHERE s.APLCNT_NO = a.APLCNT_NO)</select>"))
                 .hasSize(1).allMatch(p -> p.contains("s.DEL_YN"));
     }
@@ -329,18 +329,18 @@ class MapperColumnTest {
         assertThat(problemsOf(fragment + "<select id=\"x\">SELECT a.DEL_YN AS d FROM ${tablePrefix}ITV_EXP_INTV_SCHD a WHERE <include refid=\"f\"/></select>")).isEmpty();
         assertThat(problemsOf(fragment + "<select id=\"y\">SELECT a.DEL_YN AS d FROM ${tablePrefix}ITV_EXP_APLCNT_MST a WHERE <include refid=\"f\"/></select>"))
                 .hasSize(1).allMatch(p -> p.contains("#y") && p.contains("a.MATCH_STAT"));
-        assertThat(problemsOf("<select id=\"x\">SELECT a.NM AS n FROM ${tablePrefix}ITV_EXP_APLCNT_MST a"
-                + " WHERE <![CDATA[ a.NO_SUCH < 5 ]]> AND a.NM = 'it -- X.Y' /* DON'T */ <if test=\"n > 0\">AND a.DEL_YN = 'N'</if></select>"))
+        assertThat(problemsOf("<select id=\"x\">SELECT a.SRCNG_CHNL AS n FROM ${tablePrefix}ITV_EXP_APLCNT_MST a"
+                + " WHERE <![CDATA[ a.NO_SUCH < 5 ]]> AND a.SRCNG_CHNL = 'it -- X.Y' /* DON'T */ <if test=\"n > 0\">AND a.DEL_YN = 'N'</if></select>"))
                 .hasSize(1).allMatch(p -> p.contains("a.NO_SUCH"));
     }
 
     /** 자주 쓸 SQL 낱말은 막지 않는다. 허용 낱말이 칸 이름과 겹치면 그 칸을 별칭 없이 적어도 못 잡으므로 겹치지 않아야 한다. */
     @Test
     void allowsOrdinarySql() throws IOException {
-        assertThat(problemsOf("<select id=\"x\">SELECT a.NM AS name, CAST(a.APLCNT_NO AS NUMBER) AS no, EXTRACT(YEAR FROM a.REG_DT) AS y,"
-                + " SUM(1) OVER (PARTITION BY a.NM ORDER BY a.REG_DT ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS total"
+        assertThat(problemsOf("<select id=\"x\">SELECT a.SRCNG_CHNL AS name, CAST(a.APLCNT_NO AS NUMBER) AS no, EXTRACT(YEAR FROM a.REG_DT) AS y,"
+                + " SUM(1) OVER (PARTITION BY a.SRCNG_CHNL ORDER BY a.REG_DT ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS total"
                 + " FROM ${tablePrefix}ITV_EXP_APLCNT_MST a FULL OUTER JOIN ${tablePrefix}ITV_EXP_INTV_SCHD s ON s.APLCNT_NO = a.APLCNT_NO"
-                + " WHERE a.REG_DT &gt;= DATE '2026-01-01' MINUS SELECT b.NM, 1, 1, 1 FROM ${tablePrefix}ITV_EXP_APLCNT_MST b</select>")).isEmpty();
+                + " WHERE a.REG_DT &gt;= DATE '2026-01-01' MINUS SELECT b.SRCNG_CHNL, 1, 1, 1 FROM ${tablePrefix}ITV_EXP_APLCNT_MST b</select>")).isEmpty();
         for (Set<String> names : columns().values()) {
             assertThat(names).doesNotContainAnyElementsOf(WORDS);
         }

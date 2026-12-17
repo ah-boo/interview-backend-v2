@@ -22,7 +22,7 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 51 |
-| 칸 | 805 |
+| 칸 | 821 |
 | 기본 키 | 51 |
 | 외래 키 | 65 |
 | 유니크 제약(쓰지 않는다. 2026-12-17) | 0 |
@@ -155,7 +155,7 @@ erDiagram
         VARCHAR2 RECRT_ID PK, FK
         VARCHAR2 APLCNT_NO PK
         NUMBER SEQ PK
-        _ etc "그 밖의 칸 22개"
+        _ etc "그 밖의 칸 24개"
     }
     ITV_NEW_APLCNT_ESSAY {
         VARCHAR2 RECRT_ID PK, FK
@@ -165,18 +165,18 @@ erDiagram
     ITV_NEW_APLCNT_INFO {
         VARCHAR2 RECRT_ID PK, FK
         VARCHAR2 APLCNT_NO PK
-        _ etc "그 밖의 칸 62개"
+        _ etc "그 밖의 칸 64개"
     }
     ITV_NEW_APLCNT_MST {
         VARCHAR2 RECRT_ID PK, FK
         VARCHAR2 APLCNT_NO PK
-        _ etc "그 밖의 칸 13개"
+        _ etc "그 밖의 칸 15개"
     }
     ITV_NEW_APLCNT_SCHD {
         VARCHAR2 RECRT_ID PK, FK
         VARCHAR2 INTV_TYPE_CD PK
         VARCHAR2 APLCNT_NO PK
-        _ etc "그 밖의 칸 9개"
+        _ etc "그 밖의 칸 11개"
     }
     ITV_NEW_INTVR_GRP {
         VARCHAR2 RECRT_ID PK, FK
@@ -301,7 +301,7 @@ erDiagram
     ITV_EXP_APLCNT_EDU {
         VARCHAR2 APLCNT_NO PK
         NUMBER SEQ PK
-        _ etc "그 밖의 칸 17개"
+        _ etc "그 밖의 칸 19개"
     }
     ITV_EXP_APLCNT_IMP {
         VARCHAR2 IMP_ID PK
@@ -310,7 +310,7 @@ erDiagram
     ITV_EXP_APLCNT_IMP_RSLT {
         VARCHAR2 IMP_ID PK, FK
         VARCHAR2 APLCNT_NO PK
-        _ etc "그 밖의 칸 8개"
+        _ etc "그 밖의 칸 10개"
     }
     ITV_EXP_APLCNT_LANG_CERT {
         VARCHAR2 APLCNT_NO PK
@@ -324,7 +324,7 @@ erDiagram
     }
     ITV_EXP_APLCNT_MST {
         VARCHAR2 APLCNT_NO PK
-        _ etc "그 밖의 칸 14개"
+        _ etc "그 밖의 칸 16개"
     }
     ITV_EXP_APLCNT_RSCH_CARR {
         VARCHAR2 APLCNT_NO PK
@@ -455,7 +455,7 @@ erDiagram
     ITV_EXP_MAIL_SEND {
         VARCHAR2 INTV_ID PK, FK
         VARCHAR2 EMP_NO PK
-        _ etc "그 밖의 칸 12개"
+        _ etc "그 밖의 칸 14개"
     }
     ITV_EXP_QST_ASK {
         VARCHAR2 ASK_MARK_ID PK
@@ -492,12 +492,12 @@ erDiagram
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_AGENT_MST`](#ITV_AGENT_MST) | 에이전트 | 12 | AGENT_ID | 0 | 8 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_ACT`](#ITV_EXP_APLCNT_ACT) | 경력 면담지원활동 | 12 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_ATCH`](#ITV_EXP_APLCNT_ATCH) | 경력 첨부파일 | 22 | ATCH_ID | 0 | 1 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_EDU`](#ITV_EXP_APLCNT_EDU) | 경력 학력 | 19 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_EDU`](#ITV_EXP_APLCNT_EDU) | 경력 학력 | 21 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP`](#ITV_EXP_APLCNT_IMP) | 경력 불러오기 기록 | 16 | IMP_ID | 0 | 1 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP_RSLT`](#ITV_EXP_APLCNT_IMP_RSLT) | 경력 불러오기 결과 | 10 | IMP_ID, APLCNT_NO | 1 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP_RSLT`](#ITV_EXP_APLCNT_IMP_RSLT) | 경력 불러오기 결과 | 12 | IMP_ID, APLCNT_NO | 1 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_LANG_CERT`](#ITV_EXP_APLCNT_LANG_CERT) | 경력 어학자격 | 11 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MOTV`](#ITV_EXP_APLCNT_MOTV) | 경력 지원동기 | 9 | APLCNT_NO, SEQ | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MST`](#ITV_EXP_APLCNT_MST) | 경력 지원자 | 15 | APLCNT_NO | 0 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MST`](#ITV_EXP_APLCNT_MST) | 경력 지원자 | 17 | APLCNT_NO | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_RSCH_CARR`](#ITV_EXP_APLCNT_RSCH_CARR) | 경력 연구경력 | 12 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_WORK_CARR`](#ITV_EXP_APLCNT_WORK_CARR) | 경력 근무경력 | 16 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_ADPT`](#ITV_EXP_FLW_ADPT) | 경력 꼬리 질문 채택 | 8 | RCMD_ID, EMP_NO | 1 | 0 |
@@ -507,7 +507,7 @@ erDiagram
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD_INTVR`](#ITV_EXP_INTV_SCHD_INTVR) | 경력 면접 일정 면접위원 | 9 | INTV_ID, EMP_NO | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SESS`](#ITV_EXP_INTV_SESS) | 경력 면접 방 | 14 | INTV_SESS_ID | 1 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_UTTR`](#ITV_EXP_INTV_UTTR) | 경력 받아 적은 말 | 16 | UTTR_ID | 2 | 1 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_MAIL_SEND`](#ITV_EXP_MAIL_SEND) | 경력 메일 발송 | 14 | INTV_ID, EMP_NO | 1 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_MAIL_SEND`](#ITV_EXP_MAIL_SEND) | 경력 메일 발송 | 16 | INTV_ID, EMP_NO | 1 | 0 |
 | 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT`](#ITV_EXP_PRE_RPT) | 경력 사전 리포트 | 18 | PRE_RPT_ID | 0 | 3 |
 | 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT_ATCH`](#ITV_EXP_PRE_RPT_ATCH) | 경력 사전 리포트 첨부파일 | 10 | PRE_RPT_ID, ATCH_ID | 2 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_QST_ASK`](#ITV_EXP_QST_ASK) | 경력 물었음 표시 | 10 | ASK_MARK_ID | 2 | 0 |
@@ -520,11 +520,11 @@ erDiagram
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CARR`](#ITV_NEW_APLCNT_CARR) | 신입 경력사항 | 18 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CERT`](#ITV_NEW_APLCNT_CERT) | 신입 어학및자격사항 | 16 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CRS`](#ITV_NEW_APLCNT_CRS) | 신입 입력과목 | 19 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_EDU`](#ITV_NEW_APLCNT_EDU) | 신입 학력사항 | 25 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_EDU`](#ITV_NEW_APLCNT_EDU) | 신입 학력사항 | 27 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_ESSAY`](#ITV_NEW_APLCNT_ESSAY) | 신입 에세이 | 15 | RECRT_ID, APLCNT_NO | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_INFO`](#ITV_NEW_APLCNT_INFO) | 신입 기본사항 | 64 | RECRT_ID, APLCNT_NO | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_MST`](#ITV_NEW_APLCNT_MST) | 신입 지원자 | 15 | RECRT_ID, APLCNT_NO | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_SCHD`](#ITV_NEW_APLCNT_SCHD) | 신입 지원자 일정 | 12 | RECRT_ID, INTV_TYPE_CD, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_INFO`](#ITV_NEW_APLCNT_INFO) | 신입 기본사항 | 66 | RECRT_ID, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_MST`](#ITV_NEW_APLCNT_MST) | 신입 지원자 | 17 | RECRT_ID, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_SCHD`](#ITV_NEW_APLCNT_SCHD) | 신입 지원자 일정 | 14 | RECRT_ID, INTV_TYPE_CD, APLCNT_NO | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_GRP`](#ITV_NEW_INTVR_GRP) | 평가위원조 | 9 | RECRT_ID, INTV_TYPE_CD, GRP_CD | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_SCHD`](#ITV_NEW_INTVR_SCHD) | 신입 면접위원 일정 | 11 | RECRT_ID, INTV_TYPE_CD, GRP_CD, EMP_NO | 1 | 0 |
 | 신입 리포트 · 질문 | [`ITV_NEW_PRE_RPT`](#ITV_NEW_PRE_RPT) | 신입 사전 리포트 | 20 | PRE_RPT_ID | 1 | 2 |
@@ -992,11 +992,13 @@ erDiagram
 | 18 | `GRAD_DTL_MAJOR` | 석사이상세부전공 | VARCHAR2(100 CHAR) | Y |  |  |
 | 19 | `GRAD_THESIS_TITLE` | 석사이상논문명 | VARCHAR2(300 CHAR) | Y |  |  |
 | 20 | `ADVSR` | 지도교수 | VARCHAR2(50 CHAR) | Y |  |  |
-| 21 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
-| 22 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
-| 23 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
-| 24 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
-| 25 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 21 | `ADVSR_ENC` | 지도교수 암호문 | VARCHAR2(300 CHAR) | Y |  | ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17) |
+| 22 | `ADVSR_HASH` | 지도교수 해시 | VARCHAR2(300 CHAR) | Y |  | ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 23 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 24 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 25 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 26 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 27 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
 - 기본 키 `PK_ITV_NEW_APLCNT_EDU`: (`RECRT_ID`, `APLCNT_NO`, `SEQ`)
 - FK `FK_ITV_NEW_APLCNT_EDU_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
@@ -1074,37 +1076,39 @@ erDiagram
 | 31 | `GRAD_DTL_MAJOR` | 석사이상세부전공 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 32 | `GRAD_THESIS_TITLE` | 석사이상논문명 | VARCHAR2(300 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 33 | `ADVSR` | 지도교수 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 34 | `MAJOR_CRDT` | 전공이수학점 | NUMBER(5,1) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 35 | `MAJOR_GPA_AVG` | 전공평균평점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 36 | `MAJOR_GPA_MAX` | 전공만점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 37 | `MAJOR_GPA_CONV` | 전공환산학점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 38 | `LBRL_CRDT` | 교양기타이수학점 | NUMBER(5,1) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 39 | `LBRL_GPA_AVG` | 교양기타평균평점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 40 | `LBRL_GPA_MAX` | 교양기타만점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 41 | `LBRL_GPA_CONV` | 교양기타환산학점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 42 | `TOT_CRDT` | 전체이수학점 | NUMBER(5,1) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 43 | `TOT_GPA_AVG` | 전체평균평점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 44 | `TOT_GPA_MAX` | 전체만점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 45 | `TOT_GPA_CONV` | 전체환산학점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 46 | `MAIN_ACT` | 주요활동사항 | CLOB | Y |  |  |
-| 47 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 군필 · 미필 · 면제 · 비대상. 2026-12-15 블라인드에서 뺐다: 화면 · AI 에 값을 주지 않고, 서버가 최대 공백 기간(개월)을 셀 때만 쓴다 |
-| 48 | `MIL_EXMP_TYPE` | 비대상면제구분 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 49 | `MIL_EXMP_RSN` | 면제세부사유 | VARCHAR2(200 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 50 | `MIL_BRANCH` | 군별 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 51 | `MIL_DSCHG_TYPE` | 전역구분 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 52 | `MIL_DSCHG_RANK` | 전역계급 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 53 | `MIL_ENLST_DT` | 입대일 | TIMESTAMP | Y |  | 2026-12-15 블라인드에서 뺐다: 화면 · AI 에 값을 주지 않고, 서버가 최대 공백 기간(개월)을 셀 때만 쓴다 |
-| 54 | `MIL_DSCHG_DT` | 전역일 | TIMESTAMP | Y |  | 2026-12-15 블라인드에서 뺐다: 화면 · AI 에 값을 주지 않고, 서버가 최대 공백 기간(개월)을 셀 때만 쓴다 |
-| 55 | `REQD_LANG` | 필수어학 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 56 | `REQD_LANG_TEST_DT` | 필수어학 응시일자 | TIMESTAMP | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 57 | `REQD_LANG_GRD` | 필수어학 등급 | VARCHAR2(30 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 58 | `REQD_LANG_TEST_LOC` | 필수어학 응시장소 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 59 | `REQD_LANG_CERT_NO` | 필수어학 자격번호 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 60 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
-| 61 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
-| 62 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
-| 63 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
-| 64 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 34 | `ADVSR_ENC` | 지도교수 암호문 | VARCHAR2(300 CHAR) | Y |  | ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17) |
+| 35 | `ADVSR_HASH` | 지도교수 해시 | VARCHAR2(300 CHAR) | Y |  | ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 36 | `MAJOR_CRDT` | 전공이수학점 | NUMBER(5,1) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 37 | `MAJOR_GPA_AVG` | 전공평균평점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 38 | `MAJOR_GPA_MAX` | 전공만점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 39 | `MAJOR_GPA_CONV` | 전공환산학점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 40 | `LBRL_CRDT` | 교양기타이수학점 | NUMBER(5,1) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 41 | `LBRL_GPA_AVG` | 교양기타평균평점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 42 | `LBRL_GPA_MAX` | 교양기타만점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 43 | `LBRL_GPA_CONV` | 교양기타환산학점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 44 | `TOT_CRDT` | 전체이수학점 | NUMBER(5,1) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 45 | `TOT_GPA_AVG` | 전체평균평점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 46 | `TOT_GPA_MAX` | 전체만점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 47 | `TOT_GPA_CONV` | 전체환산학점 | NUMBER(5,2) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 48 | `MAIN_ACT` | 주요활동사항 | CLOB | Y |  |  |
+| 49 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 군필 · 미필 · 면제 · 비대상. 2026-12-15 블라인드에서 뺐다: 화면 · AI 에 값을 주지 않고, 서버가 최대 공백 기간(개월)을 셀 때만 쓴다 |
+| 50 | `MIL_EXMP_TYPE` | 비대상면제구분 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 51 | `MIL_EXMP_RSN` | 면제세부사유 | VARCHAR2(200 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 52 | `MIL_BRANCH` | 군별 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 53 | `MIL_DSCHG_TYPE` | 전역구분 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 54 | `MIL_DSCHG_RANK` | 전역계급 | VARCHAR2(20 CHAR) | Y |  | 2026-12-15 블라인드에서 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 55 | `MIL_ENLST_DT` | 입대일 | TIMESTAMP | Y |  | 2026-12-15 블라인드에서 뺐다: 화면 · AI 에 값을 주지 않고, 서버가 최대 공백 기간(개월)을 셀 때만 쓴다 |
+| 56 | `MIL_DSCHG_DT` | 전역일 | TIMESTAMP | Y |  | 2026-12-15 블라인드에서 뺐다: 화면 · AI 에 값을 주지 않고, 서버가 최대 공백 기간(개월)을 셀 때만 쓴다 |
+| 57 | `REQD_LANG` | 필수어학 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 58 | `REQD_LANG_TEST_DT` | 필수어학 응시일자 | TIMESTAMP | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 59 | `REQD_LANG_GRD` | 필수어학 등급 | VARCHAR2(30 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 60 | `REQD_LANG_TEST_LOC` | 필수어학 응시장소 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 61 | `REQD_LANG_CERT_NO` | 필수어학 자격번호 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 62 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 63 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 64 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 65 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 66 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
 - 기본 키 `PK_ITV_NEW_APLCNT_INFO`: (`RECRT_ID`, `APLCNT_NO`)
 - FK `FK_ITV_NEW_APLCNT_INFO_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
@@ -1122,18 +1126,20 @@ erDiagram
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
 | 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
 | 3 | `NM` | 이름 | VARCHAR2(50 CHAR) | N |  | 파일에 비어 있으면 접수번호를 넣는다 |
-| 4 | `CMPNY_NM` | 지원회사명 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 5 | `RECRT_YYYY` | 채용년도 | NUMBER(4) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 6 | `RECRT_CTGR` | 채용구분 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 7 | `RECRT_RND` | 채용차수 | VARCHAR2(20 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 8 | `APLY_DIV` | 지원부문 | VARCHAR2(50 CHAR) | Y |  |  |
-| 9 | `JOB_GRP` | 그룹직군 | VARCHAR2(50 CHAR) | Y |  |  |
-| 10 | `JOB_CTGR` | 지원직군 | VARCHAR2(50 CHAR) | Y |  |  |
-| 11 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
-| 12 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
-| 13 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
-| 14 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
-| 15 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 4 | `NM_ENC` | 이름 암호문 | VARCHAR2(300 CHAR) | Y |  | NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17) |
+| 5 | `NM_HASH` | 이름 해시 | VARCHAR2(300 CHAR) | Y |  | NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 6 | `CMPNY_NM` | 지원회사명 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 7 | `RECRT_YYYY` | 채용년도 | NUMBER(4) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 8 | `RECRT_CTGR` | 채용구분 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 9 | `RECRT_RND` | 채용차수 | VARCHAR2(20 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 10 | `APLY_DIV` | 지원부문 | VARCHAR2(50 CHAR) | Y |  |  |
+| 11 | `JOB_GRP` | 그룹직군 | VARCHAR2(50 CHAR) | Y |  |  |
+| 12 | `JOB_CTGR` | 지원직군 | VARCHAR2(50 CHAR) | Y |  |  |
+| 13 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 14 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 15 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 16 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 17 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
 - 기본 키 `PK_ITV_NEW_APLCNT_MST`: (`RECRT_ID`, `APLCNT_NO`)
 - FK `FK_ITV_NEW_APLCNT_MST_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
@@ -1155,11 +1161,13 @@ erDiagram
 | 5 | `INTV_SEQ` | 조 안의 순번 | NUMBER(5) | N |  | 1부터. 파일의 "평가조" 열로 읽는다(열의 뜻은 확인 필요). 화면에서 조를 고치면 서버가 1부터 다시 매긴다 |
 | 6 | `TIME_SLOT` | 시간 | VARCHAR2(10 CHAR) | Y |  | 파일의 "시간" 열 글자 "오전" · "오후" 그대로. 다른 글자면 파일을 받지 않는다(400 TIME_SLOT_INVALID). 빈 칸은 NULL. 화면에는 내지 않고 엑셀로 돌려줄 때 쓴다 |
 | 7 | `FILE_APLCNT_NM` | 파일에 적힌 이름 | VARCHAR2(50 CHAR) | Y |  | 신입 지원자 표에 그 접수번호가 없을 때만 화면 · 내려받는 엑셀에 쓴다. 조 고치기로 넣은 지원자는 NULL |
-| 8 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
-| 9 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 10 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 11 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 12 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 8 | `FILE_APLCNT_NM_ENC` | 파일에 적힌 이름 암호문 | VARCHAR2(300 CHAR) | Y |  | FILE_APLCNT_NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 FILE_APLCNT_NM 을 지운다(2026-12-17) |
+| 9 | `FILE_APLCNT_NM_HASH` | 파일에 적힌 이름 해시 | VARCHAR2(300 CHAR) | Y |  | FILE_APLCNT_NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 10 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 넣은 관리자의 사번. 시스템이 넣으면 SYSTEM |
+| 11 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 12 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
+| 13 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 14 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
 
 - 기본 키 `PK_ITV_NEW_APLCNT_SCHD`: (`RECRT_ID`, `INTV_TYPE_CD`, `APLCNT_NO`)
 - FK `FK_ITV_NEW_APLCNT_SCHD_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
@@ -1570,12 +1578,14 @@ erDiagram
 | 11 | `GRDT_DT` | 졸업일 | TIMESTAMP | Y |  | 받은 날 그대로 |
 | 12 | `GRDT_STAT` | 졸업여부 | VARCHAR2(20 CHAR) | Y |  | 졸업 · 수료 · 재학 · 중퇴. 받은 글자 그대로. 유형 판정은 "졸업"만 인정한다 |
 | 13 | `ADVSR` | 지도교수 | VARCHAR2(50 CHAR) | Y |  |  |
-| 14 | `LAB_NM` | 연구실 | VARCHAR2(100 CHAR) | Y |  |  |
-| 15 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 16 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 17 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 18 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 19 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 14 | `ADVSR_ENC` | 지도교수 암호문 | VARCHAR2(300 CHAR) | Y |  | ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17) |
+| 15 | `ADVSR_HASH` | 지도교수 해시 | VARCHAR2(300 CHAR) | Y |  | ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 16 | `LAB_NM` | 연구실 | VARCHAR2(100 CHAR) | Y |  |  |
+| 17 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 18 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 19 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 20 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 21 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
 - 기본 키 `PK_ITV_EXP_APLCNT_EDU`: (`APLCNT_NO`, `SEQ`)
 - CHECK `CK_ITV_EXP_APLCNT_EDU_01`: `(DEL_YN IN ('Y', 'N'))`
@@ -1627,11 +1637,13 @@ erDiagram
 | 3 | `RSLT_CD` | 결과 코드 | VARCHAR2(20 CHAR) | N |  | NEW(새로 받음) · EXISTS(우리 쪽에 이미 있어 건너뜀) |
 | 4 | `APLCNT_TYPE` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | NEW 이면 그때 정한 유형(없으면 NULL). EXISTS 이면 NULL |
 | 5 | `APLCNT_NM` | 지원자 이름 | VARCHAR2(50 CHAR) | Y |  | 그때 뷰의 이름(50자까지). 화면의 불러오기 결과에는 NEW 줄만 보인다(2026-12-07) |
-| 6 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 8 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 9 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 10 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 6 | `APLCNT_NM_ENC` | 지원자 이름 암호문 | VARCHAR2(300 CHAR) | Y |  | APLCNT_NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 APLCNT_NM 을 지운다(2026-12-17) |
+| 7 | `APLCNT_NM_HASH` | 지원자 이름 해시 | VARCHAR2(300 CHAR) | Y |  | APLCNT_NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 8 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 9 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 10 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 11 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 12 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
 - 기본 키 `PK_ITV_EXP_APLCNT_IMP_RSLT`: (`IMP_ID`, `APLCNT_NO`)
 - FK `FK_ITV_EXP_APLCNT_IMP_RSLT_01`: (IMP_ID) → `ITV_EXP_APLCNT_IMP`(IMP_ID)
@@ -1695,18 +1707,20 @@ erDiagram
 | 1 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 기본 키. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID라 다른 지원자로 본다. 2026-12-05 사용자) |
 | 2 | `APLCNT_TYPE` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 처음 받을 때 서버가 학력 · 근무경력으로 한 번 정한다. 어느 유형에도 맞지 않으면 NULL |
 | 3 | `NM` | 이름 | VARCHAR2(50 CHAR) | N |  |  |
-| 4 | `SRCNG_CHNL` | 발굴경로 | VARCHAR2(50 CHAR) | Y |  | 헤드헌터 · 추천 · 직접지원 등 |
-| 5 | `APLY_DEPT_CD` | 지원부서코드 | VARCHAR2(30 CHAR) | Y |  | DB 뷰라 코드도 받는다(2026-12-05 사용자) |
-| 6 | `APLY_DEPT_NM` | 지원부서명 | VARCHAR2(100 CHAR) | Y |  | 화면에 보이는 값 |
-| 7 | `RECRTR_EMP_NO` | 채용담당자 사번 | VARCHAR2(30 CHAR) | Y |  | 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 8 | `DATA_BASE_DT` | 데이터기준일 | TIMESTAMP | Y |  | 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 9 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
-| 10 | `MIL_PERIOD` | 병역기간 | VARCHAR2(50 CHAR) | Y |  | 채용 시스템 뷰의 military_period(글자 그대로. 50자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
-| 11 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 12 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 13 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 14 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 15 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 4 | `NM_ENC` | 이름 암호문 | VARCHAR2(300 CHAR) | Y |  | NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17) |
+| 5 | `NM_HASH` | 이름 해시 | VARCHAR2(300 CHAR) | Y |  | NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 6 | `SRCNG_CHNL` | 발굴경로 | VARCHAR2(50 CHAR) | Y |  | 헤드헌터 · 추천 · 직접지원 등 |
+| 7 | `APLY_DEPT_CD` | 지원부서코드 | VARCHAR2(30 CHAR) | Y |  | DB 뷰라 코드도 받는다(2026-12-05 사용자) |
+| 8 | `APLY_DEPT_NM` | 지원부서명 | VARCHAR2(100 CHAR) | Y |  | 화면에 보이는 값 |
+| 9 | `RECRTR_EMP_NO` | 채용담당자 사번 | VARCHAR2(30 CHAR) | Y |  | 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 10 | `DATA_BASE_DT` | 데이터기준일 | TIMESTAMP | Y |  | 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 11 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
+| 12 | `MIL_PERIOD` | 병역기간 | VARCHAR2(50 CHAR) | Y |  | 채용 시스템 뷰의 military_period(글자 그대로. 50자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
+| 13 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 14 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 15 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 16 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 17 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
 - 기본 키 `PK_ITV_EXP_APLCNT_MST`: (`APLCNT_NO`)
 - CHECK `CK_ITV_EXP_APLCNT_MST_01`: `(DEL_YN IN ('Y', 'N'))`
@@ -2227,16 +2241,18 @@ erDiagram
 | 2 | `EMP_NO` | 받는 면접위원의 사번 | VARCHAR2(30 CHAR) | N | PK |  |
 | 3 | `SEND_STAT` | 발송 상태 | VARCHAR2(20 CHAR) | N |  | PENDING(대기) · RUNNING(보내는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(보냄) · FAILED(실패). SKIPPED 는 제약에만 있고 넣지 않는다(보내지 않는 면접은 줄이 없다) |
 | 4 | `RCPT_EMAIL` | 보낸 주소 | VARCHAR2(200 CHAR) | Y |  | 보낼 때 사내 사람 정보에서 읽어 남긴다 |
-| 5 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 처음 0. 시도를 시작할 때마다 1씩 는다. 다시 보내기를 걸면 0. 최대는 서버 설정(지금 3번) |
-| 6 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다 |
-| 7 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
-| 8 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 예: 받는 사람의 메일 주소가 없습니다 |
-| 9 | `SEND_DT` | 발송 일시 | TIMESTAMP | Y |  | 보낸 때 |
-| 10 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 늘 SYSTEM(리포트가 만들어지면 서버가 넣는다) |
-| 11 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 12 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 13 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 14 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 5 | `RCPT_EMAIL_ENC` | 보낸 주소 암호문 | VARCHAR2(300 CHAR) | Y |  | RCPT_EMAIL 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 RCPT_EMAIL 을 지운다(2026-12-17) |
+| 6 | `RCPT_EMAIL_HASH` | 보낸 주소 해시 | VARCHAR2(300 CHAR) | Y |  | RCPT_EMAIL 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 7 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 처음 0. 시도를 시작할 때마다 1씩 는다. 다시 보내기를 걸면 0. 최대는 서버 설정(지금 3번) |
+| 8 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다 |
+| 9 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
+| 10 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 예: 받는 사람의 메일 주소가 없습니다 |
+| 11 | `SEND_DT` | 발송 일시 | TIMESTAMP | Y |  | 보낸 때 |
+| 12 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 늘 SYSTEM(리포트가 만들어지면 서버가 넣는다) |
+| 13 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 14 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 15 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 16 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
 - 기본 키 `PK_ITV_EXP_MAIL_SEND`: (`INTV_ID`, `EMP_NO`)
 - FK `FK_ITV_EXP_MAIL_SEND_01`: (INTV_ID) → `ITV_EXP_INTV_RPT`(INTV_ID)

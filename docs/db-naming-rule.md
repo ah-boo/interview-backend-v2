@@ -1,7 +1,7 @@
 # DB 명명 규칙
 
 > 2026-12-16 초안, **2026-12-17 확정 · 적용**(초안의 선택을 그대로 확정했다. 4장).
-> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 51개, 칸 약 550개(이름 299가지).
+> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 51개, 칸 약 550개(이름 309가지).
 > **이름의 정본은 이 문서의 표다.** 3장과 부록 A · B 를 고친 뒤 `python db/naming/build_names.py` 를 돌리면 `db/naming/abbreviations.tsv` · `names.tsv` 가 다시 만들어지고, 빌드(`OracleSchemaTest`)가 엔티티의 이름을 이 파일로 검사한다.
 > "지금" 열은 2026-12-17 까지 쓰던 옛 이름이다(옛 문서 · 옛 DB 를 읽을 때 찾아보는 용도).
 
@@ -51,6 +51,7 @@
 | `_CNT` | 개수 | `attempt_count` | `ATMPT_CNT` |
 | `_SEQ` | 순번 | `sort_order` | `SORT_SEQ` |
 | `_TXT` · `_CONT` | 긴 글 · 내용 | `question_text` | `QST_TXT` |
+| `_ENC` · `_HASH` | 개인정보의 암호문 · 해시(2.6절) | - | `NM_ENC`, `NM_HASH` |
 
 ### 2.4 공통 칸
 
@@ -83,9 +84,26 @@
 |---|---|---|
 | 시퀀스 | `ITV_` + 영역 + `_SEQ` | `ITV_NEW_SEQ`, `ITV_EXP_SEQ`, `ITV_QST_SEQ`, `ITV_CMN_SEQ` |
 
+### 2.6 개인정보 칸 (2026-12-17 결정)
+
+**사람 이름 · 메일 · 전화번호 · 주민번호 · 계좌번호 · 생일**을 저장하는 칸을 만들 때는 같은 표에 칸 둘을 꼭 함께 만든다.
+
+| 칸 | 뜻 | 형 |
+|---|---|---|
+| `원래 칸_ENC` | 암호문. 열쇠가 있으면 원래 값으로 되돌린다(화면에 보여 줄 때 쓴다) | `VARCHAR2(300 CHAR)` |
+| `원래 칸_HASH` | 해시. 되돌릴 수 없다. 같은 값을 찾을 때만 쓴다 | `VARCHAR2(300 CHAR)` |
+
+- 예: `NM` → `NM_ENC` · `NM_HASH`. 원래 칸 바로 아래에 이 순서로 둔다. 둘 다 NULL 을 허용한다.
+- **지금은 칸만 있고 비어 있다.** 저장 · 조회 · 검색은 모두 평문 칸(`NM` 등)으로 개발한다. 새 칸을 채우거나 읽는 코드를 만들지 않는다.
+- 암호화는 사내에서 붙인다. 제대로 도는 것을 확인한 뒤 평문 칸을 지운다(고칠 곳: [database.md](database.md) "개인정보 암호화를 붙일 때"). `_ENC` · `_HASH` 만 남아도 검사를 통과한다.
+- 길이는 원래 칸과 상관없이 모두 300자다(2026-12-17 사용자 결정). 암호문은 원래 값보다 길어진다. 사내 암호화 방식이 정해지면 가장 긴 값의 암호문이 들어가는지 확인한다.
+- 해시는 열쇠를 섞는 방식(HMAC 등)이어야 한다. 이름 · 전화번호는 그냥 해시하면 대입해서 알아낼 수 있다.
+- 대상이 아닌 것: 사번 · 녹스아이디(2026-12-17 사용자 결정), 지원자 번호(받은 목록에 없다), 존경인물 `RSPCT_PERSON`(대개 유명인의 이름이다. 2026-12-17 사용자 확인). 이력서 글 · 면접 대화 · 파일 이름처럼 글 속에 개인정보가 섞일 수 있는 칸은 이 규칙으로 다루지 않는다.
+- `PersonalColumnTest` 가 검사한다: 이름이나 설명이 개인정보인 칸에 두 칸이 없으면 빌드가 실패한다. `_NM` 으로 끝나는 새 칸은 사람 이름인지 아닌지를 정해야 한다. 걸렸지만 개인정보가 아닌 칸(예: 메일 발송 여부)은 그 테스트의 예외 목록 `NOT_PERSONAL` 에 더한다. 이름과 설명에 드러나지 않는 개인정보는 잡지 못한다.
+
 ## 3. 약어 사전
 
-낱말 241개다. **약어는 이번에 지은 것이다. 사내 표준 용어 사전이 있으면 그쪽 약어로 바꾼다.** 한글은 그 낱말이 우리 칸 이름에서 쓰이는 뜻이다.
+낱말 243개다. **약어는 이번에 지은 것이다. 사내 표준 용어 사전이 있으면 그쪽 약어로 바꾼다.** 한글은 그 낱말이 우리 칸 이름에서 쓰이는 뜻이다.
 
 
 | 낱말 | 한글 | 약어 | 낱말 | 한글 | 약어 |
@@ -110,6 +128,7 @@
 | attempt | 시도 | `ATMPT` | only | 전용 | `ONLY` |
 | attempted | 시도 | `ATMPT` | order | 순서 | `SEQ` |
 | attend | 참석 | `ATND` |  |  |  |
+| encrypted | 암호문 | `ENC` | hash | 해시 | `HASH` |
 | average | 평균 | `AVG` | organization | 기관 | `ORG` |
 | award | 수상 | `AWD` | origin | 출처 | `ORGN` |
 | badge | 배지 | `BADGE` | parent | 상위 | `PRNT` |
@@ -265,8 +284,8 @@
 | 장치 | 역할 |
 |---|---|
 | 약어 사전 파일 `db/naming/abbreviations.tsv` | 낱말 → 약어. 이 문서 3장에서 `build_names.py` 가 뽑는다(정본은 이 문서). 새 이름은 여기서만 찾는다 |
-| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 51개, 칸 299가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
-| 자동 검사 | `OracleSchemaTest`: 사전에 없는 낱말, 부록에 없는 이름, 소문자, 길이(표 26 · 칸 30), `ITV_` 없는 표, 모양이 다른 인덱스 · 시퀀스 이름, 유니크가 있으면 빌드가 실패한다. `TablePrefixTest`: 매퍼 XML 의 표 이름이 `schema.sql` 에 있는지 본다 |
+| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 51개, 칸 309가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
+| 자동 검사 | `OracleSchemaTest`: 사전에 없는 낱말, 부록에 없는 이름, 소문자, 길이(표 26 · 칸 30), `ITV_` 없는 표, 모양이 다른 인덱스 · 시퀀스 이름, 유니크가 있으면 빌드가 실패한다. `PersonalColumnTest`: 개인정보 칸에 `_ENC` · `_HASH` 가 없으면 실패한다(2.6절). `TablePrefixTest`: 매퍼 XML 의 표 이름이 `schema.sql` 에 있는지 본다 |
 | 작업 지침 | `AGENTS.md` 2장과 엔티티 추가 절차(skill `add-entity-and-migration`)에 "이름을 지어내지 않는다. 사전을 먼저 본다"를 적었다 |
 | 칸 설명 | 모든 칸의 한글 설명(COMMENT)과 DB 명세서는 그대로 둔다. 약어 옆에 뜻이 늘 있다 |
 | Java 이름 | 엔티티의 필드 이름은 풀어 쓴 영어로 둔다. LLM 이 주로 읽는 코드는 지금과 같다 |
@@ -327,7 +346,7 @@
 | 경력 | `experienced_follow_up_adoption` | `ITV_EXP_FLW_ADPT` | 경력 꼬리 질문 채택 |
 | 경력 | `experienced_mail_delivery` | `ITV_EXP_MAIL_SEND` | 경력 메일 발송 |
 
-## 부록 B. 칸 이름 (299가지)
+## 부록 B. 칸 이름 (309가지)
 
 같은 이름의 칸은 어느 표에서나 같은 새 이름을 쓴다. 한글 이름은 설계의 칸 설명에서 가져왔고, 설명이 길면 약어 사전의 한글 뜻을 이어 적었다. 자세한 뜻은 DB 명세서에 있다.
 
@@ -342,10 +361,14 @@
 | `admission_year_month` | `ADMS_YYYYMM` | 입학 연월 | 2 |
 | `adoption_method` | `ADPT_MTHD` | 채택 방식 | 1 |
 | `advisor` | `ADVSR` | 지도교수 | 3 |
+| `advisor_encrypted` | `ADVSR_ENC` | 지도교수 암호문 | 3 |
+| `advisor_hash` | `ADVSR_HASH` | 지도교수 해시 | 3 |
 | `agent_id` | `AGENT_ID` | 에이전트 ID | 11 |
 | `agent_recommendation_key` | `AGENT_RCMD_KEY` | 에이전트 추천 번호 | 1 |
 | `ai_model_name` | `AI_MODEL_NM` | AI 모델명 | 8 |
 | `applicant_name` | `APLCNT_NM` | 지원자 이름 | 1 |
+| `applicant_name_encrypted` | `APLCNT_NM_ENC` | 지원자 이름 암호문 | 1 |
+| `applicant_name_hash` | `APLCNT_NM_HASH` | 지원자 이름 해시 | 1 |
 | `applicant_number` | `APLCNT_NO` | 지원자 번호(접수번호) | 26 |
 | `applicant_type` | `APLCNT_TYPE` | 지원자 유형 | 4 |
 | `apply_department_code` | `APLY_DEPT_CD` | 지원부서코드 | 1 |
@@ -426,6 +449,8 @@
 | `failure_reason` | `FAIL_RSN` | 실패 사유 | 10 |
 | `fallback_question` | `FLBK_QST` | 대체 질문 | 1 |
 | `file_applicant_name` | `FILE_APLCNT_NM` | 파일에 적힌 이름 | 1 |
+| `file_applicant_name_encrypted` | `FILE_APLCNT_NM_ENC` | 파일에 적힌 이름 암호문 | 1 |
+| `file_applicant_name_hash` | `FILE_APLCNT_NM_HASH` | 파일에 적힌 이름 해시 | 1 |
 | `file_kind` | `FILE_TYPE` | 파일 종류 | 1 |
 | `file_name` | `FILE_NM` | 파일명 | 2 |
 | `file_size` | `FILE_SIZE` | 파일크기 | 1 |
@@ -524,6 +549,8 @@
 | `military_period` | `MIL_PERIOD` | 병역기간 | 1 |
 | `military_service_status` | `MIL_SVC_STAT` | 병역구분 | 2 |
 | `name` | `NM` | 이름 | 2 |
+| `name_encrypted` | `NM_ENC` | 이름 암호문 | 2 |
+| `name_hash` | `NM_HASH` | 이름 해시 | 2 |
 | `needs_regeneration` | `REGEN_NEED_YN` | 재생성 필요 여부 | 3 |
 | `new_applicant_count` | `NEW_APLCNT_CNT` | 신규 지원자 수 | 1 |
 | `new_attachment_count` | `NEW_ATCH_CNT` | 신규 첨부 수 | 1 |
@@ -557,6 +584,8 @@
 | `received_applicant_count` | `RCV_APLCNT_CNT` | 받은 지원자 수 | 1 |
 | `received_schedule_count` | `RCV_SCHD_CNT` | 받은 일정 수 | 1 |
 | `recipient_email` | `RCPT_EMAIL` | 수신자 이메일 | 1 |
+| `recipient_email_encrypted` | `RCPT_EMAIL_ENC` | 수신자 이메일 암호문 | 1 |
+| `recipient_email_hash` | `RCPT_EMAIL_HASH` | 수신자 이메일 해시 | 1 |
 | `recommendation_count` | `RCMD_CNT` | 추천 횟수 | 1 |
 | `recommendation_id` | `RCMD_ID` | 추천 ID | 3 |
 | `recommendation_text` | `RCMD_TXT` | 추천 질문 내용 | 1 |

@@ -48,6 +48,14 @@ public class ExpMailDelivery extends AuditedRow implements Persistable<ExpMailDe
     @Column(name = "RCPT_EMAIL", length = 200)
     private String recipientEmail;
 
+    /** 보낸 주소 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 늘 비어 있다. docs/db-naming-rule.md 2.6절) */
+    @Column(name = "RCPT_EMAIL_ENC", length = 300)
+    private String recipientEmailEncrypted;
+
+    /** 보낸 주소 해시. 같은 값을 찾을 때 쓴다(지금은 늘 비어 있다) */
+    @Column(name = "RCPT_EMAIL_HASH", length = 300)
+    private String recipientEmailHash;
+
     @Column(name = "ATMPT_CNT", nullable = false, columnDefinition = "number(3)")
     private Integer attemptCount = Integer.valueOf(0);
 

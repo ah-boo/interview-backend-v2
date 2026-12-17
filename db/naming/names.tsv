@@ -59,10 +59,14 @@ column	admission_at	ADMS_DT	입학일
 column	admission_year_month	ADMS_YYYYMM	입학 연월
 column	adoption_method	ADPT_MTHD	채택 방식
 column	advisor	ADVSR	지도교수
+column	advisor_encrypted	ADVSR_ENC	지도교수 암호문
+column	advisor_hash	ADVSR_HASH	지도교수 해시
 column	agent_id	AGENT_ID	에이전트 ID
 column	agent_recommendation_key	AGENT_RCMD_KEY	에이전트 추천 번호
 column	ai_model_name	AI_MODEL_NM	AI 모델명
 column	applicant_name	APLCNT_NM	지원자 이름
+column	applicant_name_encrypted	APLCNT_NM_ENC	지원자 이름 암호문
+column	applicant_name_hash	APLCNT_NM_HASH	지원자 이름 해시
 column	applicant_number	APLCNT_NO	지원자 번호(접수번호)
 column	applicant_type	APLCNT_TYPE	지원자 유형
 column	apply_department_code	APLY_DEPT_CD	지원부서코드
@@ -143,6 +147,8 @@ column	extraction_status	EXTR_STAT	추출 상태
 column	failure_reason	FAIL_RSN	실패 사유
 column	fallback_question	FLBK_QST	대체 질문
 column	file_applicant_name	FILE_APLCNT_NM	파일에 적힌 이름
+column	file_applicant_name_encrypted	FILE_APLCNT_NM_ENC	파일에 적힌 이름 암호문
+column	file_applicant_name_hash	FILE_APLCNT_NM_HASH	파일에 적힌 이름 해시
 column	file_kind	FILE_TYPE	파일 종류
 column	file_name	FILE_NM	파일명
 column	file_size	FILE_SIZE	파일크기
@@ -241,6 +247,8 @@ column	military_exemption_type	MIL_EXMP_TYPE	비대상면제구분
 column	military_period	MIL_PERIOD	병역기간
 column	military_service_status	MIL_SVC_STAT	병역구분
 column	name	NM	이름
+column	name_encrypted	NM_ENC	이름 암호문
+column	name_hash	NM_HASH	이름 해시
 column	needs_regeneration	REGEN_NEED_YN	재생성 필요 여부
 column	new_applicant_count	NEW_APLCNT_CNT	신규 지원자 수
 column	new_attachment_count	NEW_ATCH_CNT	신규 첨부 수
@@ -274,6 +282,8 @@ column	raw_text	RAW_TXT	원본 글
 column	received_applicant_count	RCV_APLCNT_CNT	받은 지원자 수
 column	received_schedule_count	RCV_SCHD_CNT	받은 일정 수
 column	recipient_email	RCPT_EMAIL	수신자 이메일
+column	recipient_email_encrypted	RCPT_EMAIL_ENC	수신자 이메일 암호문
+column	recipient_email_hash	RCPT_EMAIL_HASH	수신자 이메일 해시
 column	recommendation_count	RCMD_CNT	추천 횟수
 column	recommendation_id	RCMD_ID	추천 ID
 column	recommendation_text	RCMD_TXT	추천 질문 내용

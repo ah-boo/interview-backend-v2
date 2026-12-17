@@ -1,5 +1,6 @@
 package com.interview.experienced;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,6 +10,7 @@ import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.agentconfig.AgentConfigService;
 import com.interview.auth.CurrentUser;
 import com.interview.common.ApiException;
+import com.interview.common.Times;
 
 /**
  * 경력 면접 방의 면접과 권한(2026-12-06. 새 DB 구상 `experienced-db.md` 2절 10번).
@@ -100,6 +102,17 @@ public class ExpRoomAccess {
             throw ApiException.notFound("MY_INTERVIEW_NOT_FOUND", "내가 면접위원인 면접이 아닙니다.");
         }
         return iv;
+    }
+
+    /**
+     * 오늘이 면접일이면 그 면접의 그 면접위원을 참석으로 남긴다(이미 참석이면 그대로). 일정 줄을 잠근 뒤(lock) 같은 트랜잭션에서 부른다:
+     * 기다리는 사이에 불러오기가 면접 날짜를 바꿨을 수 있어 날짜를 DB 에서 다시 읽는다.
+     */
+    void attendToday(String interviewKey, String employeeNo) {
+        LocalDateTime startAt = scheduleRepository.startAtOf(interviewKey).orElse(null);
+        if (startAt != null && startAt.toLocalDate().equals(Times.today())) {
+            interviewerRepository.attend(interviewKey, employeeNo, Boolean.TRUE, Times.now());
+        }
     }
 
     public ExpInterviewSession requireRoom(String roomId) {

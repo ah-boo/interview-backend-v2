@@ -35,7 +35,7 @@ import lombok.RequiredArgsConstructor;
  * 규칙은 `docs/db-v2/20261204/experienced-db.md` 2절 6번 · 3.11 · 3.12절(2026-12-05):
  * - 불러올 때마다 갱신한다. 면접ID로 견주어 바뀐 줄은 고치고, 새 줄은 넣고, 오지 않은 줄은 지움 표시한다.
  * - 면접일이 지났거나 면접 방을 시작한 일정은 바꾸지 않는다(오지 않아도 지우지 않는다).
- * - 면접위원은 그 일정의 줄을 지우고 다시 넣는다(이름 · 부서는 저장하지 않는다).
+ * - 면접위원은 달라진 사람의 줄만 지우고 · 넣고 · 고친다(이름 · 부서는 저장하지 않는다).
  * - 지원자의 유형 + 면접 종류 코드로 경력 에이전트를 찾아 맞춘 결과를 남긴다. 같은 지원자의 같은 면접 종류는 하나만 맞춘다(빠른 일정이 먼저).
  * 읽는 쪽에는 앞 판과 같은 칸 이름의 줄로 돌려준다({@link #rows}).
  * 트랜잭션은 부르는 쪽의 것을 쓴다({@link ExpImporter}).
@@ -103,6 +103,7 @@ class ExpInterviewSchedules {
         // 1. 일정: 바뀐 줄은 고치고 새 줄은 넣는다(지움 표시했던 면접ID가 다시 오면 되살린다)
         List<ExpInterviewSchedule> added = new ArrayList<ExpInterviewSchedule>();
         Set<String> replaced = new LinkedHashSet<String>();
+        Set<String> dayMoved = new HashSet<String>(); // 면접 날짜가 바뀐 일정: 참석을 비운다
         for (Map.Entry<String, ObjectNode> entry : incoming.entrySet()) {
             String id = entry.getKey();
             if (locked.contains(id)) {
@@ -126,6 +127,9 @@ class ExpInterviewSchedules {
             boolean changed = fresh || e.isDeleted() || !same(e.getApplicantNumber(), s(r, "applicant_id"))
                     || !same(e.getInterviewKindCode(), s(r, "interview_type")) || !same(e.getStartAt(), start) || !same(e.getEndAt(), end)
                     || !same(e.getPlaceName(), place);
+            if (!fresh && !e.getStartAt().toLocalDate().equals(start.toLocalDate())) {
+                dayMoved.add(id);
+            }
             if (changed) {
                 e.setApplicantNumber(s(r, "applicant_id"));
                 e.setInterviewKindCode(s(r, "interview_type"));
@@ -153,43 +157,58 @@ class ExpInterviewSchedules {
         match(all, locked, who, now);
         scheduleRepository.saveAll(added);
 
-        // 4. 면접위원: 그 일정의 줄을 지우고 다시 넣는다. 면접위원 줄은 면접 키(일정을 저장하면서 매겨진다)로 일정을 가리킨다
-        Set<String> replacedKeys = new HashSet<String>();
+        // 4. 면접위원: 빠진 사람은 지우고, 새 사람은 넣고, 남는 사람의 줄은 그대로 둔다(녹스아이디가 바뀌었을 때만 고친다. 2026-12-17).
+        // 모두 지우고 다시 넣으면 그 사이에 면접 방에 들어온 사람의 참석이 지워지고, 방 열기가 불러오기가 끝날 때까지 기다린다.
+        // 면접위원 줄은 면접 키(일정을 저장하면서 매겨진다)로 일정을 가리킨다
+        Map<String, Map<String, ExpInterviewScheduleInterviewer>> stored = new HashMap<String, Map<String, ExpInterviewScheduleInterviewer>>();
         for (String number : replaced) {
-            replacedKeys.add(all.get(number).getInterviewId());
+            stored.put(all.get(number).getInterviewId(), new LinkedHashMap<String, ExpInterviewScheduleInterviewer>());
         }
-        List<ExpInterviewScheduleInterviewer> old = new ArrayList<ExpInterviewScheduleInterviewer>();
         for (ExpInterviewScheduleInterviewer m : interviewerRepository.findAll()) {
-            if (replacedKeys.contains(m.getInterviewId())) {
-                old.add(m);
+            Map<String, ExpInterviewScheduleInterviewer> of = stored.get(m.getInterviewId());
+            if (of != null) {
+                of.put(m.getEmployeeNumber(), m);
             }
         }
-        if (!old.isEmpty()) {
-            interviewerRepository.deleteAll(old);
-            // 같은 키의 줄을 다시 넣기 전에 지운 것을 DB 에 먼저 보낸다
-            interviewerRepository.flush();
-        }
-        List<ExpInterviewScheduleInterviewer> members = new ArrayList<ExpInterviewScheduleInterviewer>();
+        List<ExpInterviewScheduleInterviewer> joined = new ArrayList<ExpInterviewScheduleInterviewer>();
         for (Map.Entry<String, ObjectNode> entry : incoming.entrySet()) {
             if (locked.contains(entry.getKey())) {
                 continue;
             }
+            String interviewId = all.get(entry.getKey()).getInterviewId();
+            Map<String, ExpInterviewScheduleInterviewer> of = stored.get(interviewId);
             Set<String> seen = new HashSet<String>();
             for (JsonNode v : entry.getValue().path("interviewers")) {
                 String no = s(v, "employee_no");
                 if (no.isEmpty() || no.length() > 30 || !seen.add(no)) {
                     continue;
                 }
-                ExpInterviewScheduleInterviewer m = new ExpInterviewScheduleInterviewer();
-                m.setInterviewId(all.get(entry.getKey()).getInterviewId());
-                m.setEmployeeNumber(no);
-                m.setKnoxId(s(v, "knox_id").isEmpty() ? null : ExpRows.cut(s(v, "knox_id"), 50));
-                m.setFresh(true);
-                m.stamp(who, now);
-                members.add(m);
+                String knoxId = s(v, "knox_id").isEmpty() ? null : ExpRows.cut(s(v, "knox_id"), 50);
+                ExpInterviewScheduleInterviewer m = of.remove(no); // 남는 사람. 아래에서 지우지 않게 뺀다
+                if (m == null) {
+                    m = new ExpInterviewScheduleInterviewer();
+                    m.setInterviewId(interviewId);
+                    m.setEmployeeNumber(no);
+                    m.setKnoxId(knoxId);
+                    m.setFresh(true);
+                    m.stamp(who, now);
+                    joined.add(m);
+                } else if (!same(m.getKnoxId(), knoxId)) {
+                    m.setKnoxId(knoxId);
+                    m.touch(who, now);
+                }
             }
         }
-        interviewerRepository.saveAll(members);
+        List<ExpInterviewScheduleInterviewer> left = new ArrayList<ExpInterviewScheduleInterviewer>();
+        for (Map<String, ExpInterviewScheduleInterviewer> of : stored.values()) {
+            left.addAll(of.values());
+        }
+        interviewerRepository.deleteAll(left);
+        interviewerRepository.saveAll(joined);
+        // 면접 날짜가 바뀐 일정의 참석은 비운다. 일정 줄을 먼저 DB 에 보내(잠긴다) 방 열기가 바뀐 날짜를 보게 한 뒤에 비운다
+        for (String number : dayMoved) {
+            interviewerRepository.clearAttendance(all.get(number).getInterviewId(), who, now);
+        }
 
         for (ExpInterviewSchedule e : all.values()) {
             if (!e.isDeleted() && !ExpInterviewSchedule.MATCHED.equals(e.getMatchStatus())) {

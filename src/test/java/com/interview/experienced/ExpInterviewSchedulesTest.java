@@ -1,6 +1,7 @@
 package com.interview.experienced;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -8,9 +9,14 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionCallback;
@@ -41,6 +47,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
     private ExpInterviewScheduleRepository scheduleRepository;
     @Autowired
     private ExpInterviewScheduleInterviewerRepository interviewerRepository;
+    @Autowired
+    private ExpInterviewSessionRepository sessionRepository;
     @Autowired
     private PlatformTransactionManager transactionManager;
 
@@ -236,6 +244,212 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         for (JsonNode item : apiGet(admin, BASE + "/schedule?q=" + NEXT).expect(200).json.get("items")) {
             if (jobKey.equals(item.get("interviewId").asText())) {
                 assertThat(item.get("interviewTypeName").asText()).isEqualTo(job.get("interviewTypeName").asText());
+            }
+        }
+    }
+
+    /**
+     * 참석 여부(2026-12-17): 면접일에 면접 방을 연 면접위원만 Y 가 된다. 일정을 다시 받아도 남는 사람의 것은 그대로이고,
+     * 면접 날짜가 바뀌면 비운다. N 은 DB 가 받지 않는다.
+     */
+    @Test
+    void openingTheRoomOnTheDayMarksAttendance() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String today = Times.today().toString();
+        String later = Times.today().plusDays(300).toString();
+        try {
+            refresh(with(base, row("T3-ATND", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004"),
+                    row("T3-LATER", NO_SCHEDULE, "PERSONALITY", later, "10:00", "11:00", "T동 1호", "E1003")), new HashSet<String>());
+            final String key = scheduleRepository.findByScheduleNumber("T3-ATND").get().getInterviewId();
+            String laterKey = scheduleRepository.findByScheduleNumber("T3-LATER").get().getInterviewId();
+            String first = login("E1003");
+            assertThat(attended(key, "E1003")).as("들어오기 전").isNull();
+            api(HttpMethod.POST, first, "/api/v1/interviews/" + key + "/room", null).expect(200);
+            api(HttpMethod.POST, first, "/api/v1/interviews/" + key + "/room", null).expect(200);
+            assertThat(attended(key, "E1003")).isTrue();
+            assertThat(attended(key, "E1004")).as("들어오지 않은 사람").isNull();
+            api(HttpMethod.POST, first, "/api/v1/interviews/" + laterKey + "/room", null).expect(200);
+            assertThat(attended(laterKey, "E1003")).as("면접일이 아님").isNull();
+
+            // 같은 날 장소와 면접위원이 바뀐 일정을 다시 받는다
+            refresh(with(base, row("T3-ATND", NO_SCHEDULE, "JOB", today, "15:00", "16:00", "T동 2호", "E1003", "E1002"),
+                    row("T3-LATER", NO_SCHEDULE, "PERSONALITY", later, "10:00", "11:00", "T동 1호", "E1003")), new HashSet<String>());
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(key)).extracting("employeeNumber")
+                    .containsExactly("E1002", "E1003");
+            assertThat(attended(key, "E1003")).isTrue();
+            assertThat(attended(key, "E1002")).isNull();
+
+            // 끝난 방에 다시 들어온 사람은 참석이 아니다
+            endRoom(key);
+            api(HttpMethod.POST, login("E1002"), "/api/v1/interviews/" + key + "/room", null).expect(200);
+            assertThat(attended(key, "E1002")).as("끝난 방").isNull();
+
+            // 면접 날짜가 바뀐다
+            refresh(with(base, row("T3-ATND", NO_SCHEDULE, "JOB", later, "15:00", "16:00", "T동 2호", "E1003")), new HashSet<String>());
+            assertThat(attended(key, "E1003")).as("날짜가 바뀜").isNull();
+
+            final ExpInterviewScheduleInterviewer no = interviewerRepository.findById(new ExpInterviewScheduleInterviewerKey(key, "E1003")).get();
+            no.setAttended(Boolean.FALSE);
+            assertThatThrownBy(() -> interviewerRepository.saveAndFlush(no)).isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            removeRooms();
+            removeAddedRows(base);
+        }
+    }
+
+    /**
+     * 불러오기와 방 열기가 겹칠 때(PR 검토에서 나온 것. 2026-12-17). 불러오기의 트랜잭션을 열어 둔 채 방을 연다.
+     * 바뀌지 않은 일정의 방은 기다리지 않고 열리고 참석도 지워지지 않는다. 날짜를 바꾸는 일정이면 끝날 때까지 기다렸다가 바뀐 날짜를 보고 기록하지 않는다.
+     */
+    @Test
+    void importOverlappingARoomOpeningKeepsAttendanceRight() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        final String today = Times.today().toString();
+        final String later = Times.today().plusDays(300).toString();
+        final ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            refresh(with(base, row("T3-KEEP", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004"),
+                    row("T3-MOVE", NO_SCHEDULE, "PERSONALITY", today, "13:00", "14:00", "T동 1호", "E1003")), new HashSet<String>());
+            final String keep = scheduleRepository.findByScheduleNumber("T3-KEEP").get().getInterviewId();
+            final String move = scheduleRepository.findByScheduleNumber("T3-MOVE").get().getInterviewId();
+            final String first = login("E1003");
+            LocalDateTime registered = member(keep, "E1004").getCreatedAt();
+
+            // 그대로인 일정: 불러오기가 끝나기 전에 방이 열린다
+            new TransactionTemplate(transactionManager).execute(status -> {
+                schedules.refresh(with(base, row("T3-KEEP", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004"),
+                        row("T3-MOVE", NO_SCHEDULE, "PERSONALITY", today, "13:00", "14:00", "T동 1호", "E1003")), new HashSet<String>(), WHO, Times.now());
+                interviewerRepository.flush();
+                try {
+                    pool.submit(() -> api(HttpMethod.POST, first, "/api/v1/interviews/" + keep + "/room", null).expect(200)).get(10, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+                return null;
+            });
+            assertThat(attended(keep, "E1003")).as("불러오는 중에 들어온 사람").isTrue();
+            assertThat(member(keep, "E1004").getCreatedAt()).as("그대로인 면접위원의 줄은 다시 넣지 않는다").isEqualTo(registered);
+
+            // 녹스아이디가 바뀐 사람: 같은 사이에 들어와도 참석을 덮지 않는다
+            final ObjectNode knox = row("T3-KEEP", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004");
+            ((ObjectNode) knox.get("interviewers").get(1)).put("knox_id", "knox-new");
+            final String second = login("E1004");
+            new TransactionTemplate(transactionManager).execute(status -> {
+                interviewerRepository.findAll(); // 들어오기 전의 줄을 읽어 둔 불러오기
+                try {
+                    pool.submit(() -> api(HttpMethod.POST, second, "/api/v1/interviews/" + keep + "/room", null).expect(200)).get(10, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+                schedules.refresh(with(base, knox, row("T3-MOVE", NO_SCHEDULE, "PERSONALITY", today, "13:00", "14:00", "T동 1호", "E1003")),
+                        new HashSet<String>(), WHO, Times.now());
+                return null;
+            });
+            assertThat(member(keep, "E1004").getKnoxId()).isEqualTo("knox-new");
+            assertThat(attended(keep, "E1004")).as("녹스아이디를 고치는 사이에 들어온 사람").isTrue();
+
+            // 날짜를 내년으로 옮기는 중에 들어온 사람: 기다렸다가 바뀐 날짜를 본다
+            final List<Future<Result>> waiting = new ArrayList<Future<Result>>();
+            new TransactionTemplate(transactionManager).execute(status -> {
+                schedules.refresh(with(base, knox, row("T3-MOVE", NO_SCHEDULE, "PERSONALITY", later, "13:00", "14:00", "T동 1호", "E1003")),
+                        new HashSet<String>(), WHO, Times.now());
+                interviewerRepository.flush();
+                waiting.add(pool.submit(() -> api(HttpMethod.POST, first, "/api/v1/interviews/" + move + "/room", null)));
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                assertThat(waiting.get(0).isDone()).as("일정 줄이 잠겨 기다린다").isFalse();
+                return null;
+            });
+            waiting.get(0).get(10, TimeUnit.SECONDS).expect(200);
+            assertThat(attended(move, "E1003")).as("바뀐 날짜에는 참석을 남기지 않는다").isNull();
+        } finally {
+            pool.shutdownNow();
+            removeRooms();
+            removeAddedRows(base);
+        }
+    }
+
+    /** 다시 불러올 때 면접위원이 빠지고 들어오면 명단과 권한이 함께 바뀐다(달라진 줄만 고치게 바꾼 뒤에도. 2026-12-17). */
+    @Test
+    void changedInterviewersAreReplacedOneByOne() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String today = Times.today().toString();
+        try {
+            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004")), new HashSet<String>());
+            String key = scheduleRepository.findByScheduleNumber("T3-WHO").get().getInterviewId();
+            String third = login("E1003");
+            api(HttpMethod.POST, third, "/api/v1/interviews/" + key + "/room", null).expect(200);
+
+            // 사번이 겹친 줄은 한 번만, 빠진 사람은 지우고 새 사람은 넣는다
+            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1002", "E1002", "E1004")), new HashSet<String>());
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(key)).extracting("employeeNumber")
+                    .containsExactly("E1002", "E1004");
+            api(HttpMethod.POST, third, "/api/v1/interviews/" + key + "/room", null).expect(403);
+            api(HttpMethod.POST, login("E1002"), "/api/v1/interviews/" + key + "/room", null).expect(200);
+            assertThat(attended(key, "E1002")).isTrue();
+
+            // 빠졌던 사람이 다시 들어오면 새 줄이라 참석이 비어 있다
+            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1002", "E1003")), new HashSet<String>());
+            assertThat(attended(key, "E1002")).isTrue();
+            assertThat(attended(key, "E1003")).isNull();
+
+            // 날짜가 바뀌어 비우면 수정 칸은 불러온 사람
+            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", Times.today().plusDays(300).toString(), "10:00", "11:00", "T동 1호", "E1002")),
+                    new HashSet<String>());
+            assertThat(attended(key, "E1002")).isNull();
+            assertThat(member(key, "E1002").getUpdatedBy()).isEqualTo(WHO);
+
+            // 오지 않은 일정: 면접위원 줄이 모두 없어진다. 다시 오면 명단이 돌아온다
+            refresh(base, new HashSet<String>());
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(key)).isEmpty();
+            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1004")), new HashSet<String>());
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(key)).extracting("employeeNumber")
+                    .containsExactly("E1004");
+        } finally {
+            removeRooms();
+            removeAddedRows(base);
+        }
+    }
+
+    private ExpInterviewScheduleInterviewer member(String interviewKey, String employeeNo) {
+        return interviewerRepository.findById(new ExpInterviewScheduleInterviewerKey(interviewKey, employeeNo)).get();
+    }
+
+    private static List<ObjectNode> with(List<ObjectNode> base, ObjectNode... more) {
+        List<ObjectNode> out = new ArrayList<ObjectNode>(base);
+        out.addAll(Arrays.asList(more));
+        return out;
+    }
+
+    /** DB 에 적힌 참석 여부. 비어 있으면 null. */
+    private Boolean attended(String interviewKey, String employeeNo) {
+        return interviewerRepository.findById(new ExpInterviewScheduleInterviewerKey(interviewKey, employeeNo)).get().getAttended();
+    }
+
+    private void endRoom(String interviewKey) {
+        ExpInterviewSession room = sessionRepository.findFirstByInterviewIdAndDeletedFalse(interviewKey).get();
+        room.setSessionStatus(ExpInterviewSession.ENDED);
+        room.setStartedAt(Times.now());
+        room.setStartedBy("E1003");
+        room.setEndedAt(Times.now());
+        room.setEndedBy("E1003");
+        sessionRepository.save(room);
+    }
+
+    /** 이 테스트가 더한 일정(T3-…)의 방을 지운다. */
+    private void removeRooms() {
+        for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
+            if (e.getScheduleNumber().startsWith("T3-")) {
+                sessionRepository.findFirstByInterviewIdAndDeletedFalse(e.getInterviewId()).ifPresent(room -> sessionRepository.delete(room));
             }
         }
     }

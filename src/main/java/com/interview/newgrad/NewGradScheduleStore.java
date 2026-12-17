@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.interview.common.Chunks;
 import com.interview.common.Times;
@@ -164,6 +165,22 @@ class NewGradScheduleStore {
     }
 
     /**
+     * 오늘이 면접일이면 그 조의 그 면접위원을 참석으로 남긴다(이미 참석이면 그대로). 조를 고치는 요청과 겹쳐도 지워지지 않게 시즌을 잠그고,
+     * 기다리는 사이에 시즌을 마감했거나 면접 날짜를 바꿨을 수 있어 잠근 뒤에 다시 본다.
+     */
+    @Transactional
+    public void attendToday(String recruitmentId, String kind, String groupCode, String employeeNo) {
+        NewGradRecruitment season = seasonRepository.lockById(recruitmentId).orElse(null);
+        if (season == null || season.isDeleted() || season.isClosed()) {
+            return;
+        }
+        LocalDateTime interviewAt = groupRepository.interviewAtOf(recruitmentId, kind, groupCode).orElse(null);
+        if (interviewAt != null && interviewAt.toLocalDate().equals(Times.today())) {
+            memberRepository.attend(recruitmentId, kind, groupCode, employeeNo, Boolean.TRUE, Times.now());
+        }
+    }
+
+    /**
      * 그 시즌 · 그 면접 종류의 일정을 want 대로 맞춘다(부르는 쪽의 트랜잭션 안에서). 달라진 줄만 지우고 새로 넣는다.
      * 줄이 달라진 조와 want.touched 의 조는 수정아이디 · 수정일을 바꾼다. 끝나면 시즌의 마감일을 다시 계산한다.
      * 줄을 지우면서 영속성 컨텍스트가 비워지므로, 앞에서 읽어 둔 엔티티는 다시 읽어 쓴다.
@@ -234,6 +251,14 @@ class NewGradScheduleStore {
             }
             of.put(m.employeeNo, m);
         }
+        // 면접 날짜가 바뀐 조: 앞 날짜의 참석을 비운다(2026-12-17)
+        Set<String> dayMoved = new HashSet<String>();
+        for (NewGradInterviewerGroup g : before.groups) {
+            if (g.getInterviewKindCode().equals(kind) && g.getInterviewAt() != null
+                    && !g.getInterviewAt().toLocalDate().equals(want.groups.get(g.getGroupCode()))) {
+                dayMoved.add(g.getGroupCode());
+            }
+        }
         Set<String> memberGroupsGone = new HashSet<String>();
         List<NewGradInterviewerSchedule> membersNew = new ArrayList<NewGradInterviewerSchedule>();
         Set<String> memberGroups = new HashSet<String>(oldMembers.keySet());
@@ -245,7 +270,8 @@ class NewGradScheduleStore {
             boolean equal = old.keySet().equals(wanted.keySet());
             if (equal) {
                 for (Member m : wanted.values()) {
-                    equal = equal && same(old.get(m.employeeNo).getKnoxId(), m.knoxId);
+                    equal = equal && same(old.get(m.employeeNo).getKnoxId(), m.knoxId)
+                            && !(dayMoved.contains(code) && Boolean.TRUE.equals(old.get(m.employeeNo).getAttended()));
                 }
             }
             if (equal) {
@@ -271,6 +297,13 @@ class NewGradScheduleStore {
                     row.setUpdatedAt(was.getUpdatedAt());
                 } else {
                     row.stamp(who, now);
+                }
+                if (was != null && was.getAttended() != null) {
+                    if (dayMoved.contains(code)) {
+                        row.touch(who, now); // 참석을 비웠다: 수정 칸은 비운 사람
+                    } else {
+                        row.setAttended(was.getAttended()); // 남는 사람의 참석은 그대로
+                    }
                 }
                 row.setFresh(true);
                 membersNew.add(row);

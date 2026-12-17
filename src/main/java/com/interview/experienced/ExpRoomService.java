@@ -72,7 +72,7 @@ public class ExpRoomService {
 
     // ---- 방 ----
 
-    /** 방 열기. 이미 있으면 그 방. */
+    /** 방 열기. 이미 있으면 그 방. 면접일에 끝나지 않은 방에 들어온 면접위원은 참석으로 남긴다(2026-12-17. API 명세 12.1). */
     @Transactional
     public ObjectNode open(String interviewKey, CurrentUser user) {
         ExpRoomAccess.Interview iv = access.require(interviewKey, user);
@@ -84,6 +84,9 @@ public class ExpRoomService {
             room.setSessionStatus(ExpInterviewSession.CREATED);
             room.stamp(user.getEmployeeNo(), Times.now());
             room = sessionRepository.save(room);
+        }
+        if (!ExpInterviewSession.ENDED.equals(room.getSessionStatus())) {
+            access.attendToday(iv.key(), user.getEmployeeNo());
         }
         return roomView(room);
     }

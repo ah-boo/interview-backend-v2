@@ -24,6 +24,10 @@ public interface ExpInterviewScheduleRepository extends JpaRepository<ExpIntervi
     @Query("select s from ExpInterviewSchedule s where s.interviewId = :id")
     java.util.Optional<ExpInterviewSchedule> lockById(@Param("id") String interviewId);
 
+    /** 지금 DB 에 있는 면접 시작 시각(이미 읽어 둔 엔티티를 거치지 않는다). 지운 면접이면 없다. */
+    @Query("select s.startAt from ExpInterviewSchedule s where s.interviewId = :id and s.deleted = false")
+    java.util.Optional<java.time.LocalDateTime> startAtOf(@Param("id") String interviewId);
+
     /** 그 에이전트에 맞춰진 일정 수(에이전트가 쓰인 곳). */
     long countByAgentIdAndDeletedFalse(String agentId);
 

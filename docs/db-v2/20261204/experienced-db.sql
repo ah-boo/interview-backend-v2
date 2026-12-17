@@ -446,23 +446,26 @@ CREATE TABLE ITV_EXP_INTV_SCHD_INTVR (
   INTV_ID VARCHAR2(20 CHAR) NOT NULL,
   EMP_NO  VARCHAR2(30 CHAR) NOT NULL,
   KNOX_ID VARCHAR2(50 CHAR),
+  ATND_YN VARCHAR2(1 CHAR),
   REG_ID  VARCHAR2(30 CHAR) NOT NULL,
   REG_DT  TIMESTAMP NOT NULL,
   UPD_ID  VARCHAR2(30 CHAR) NOT NULL,
   UPD_DT  TIMESTAMP NOT NULL,
   DEL_YN  VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_EXP_INTV_SCHD_INTVR PRIMARY KEY (INTV_ID, EMP_NO),
-  CONSTRAINT CK_ITV_EXP_INTV_SCHD_INTVR_01 CHECK (DEL_YN IN ('Y', 'N'))
+  CONSTRAINT CK_ITV_EXP_INTV_SCHD_INTVR_01 CHECK (DEL_YN IN ('Y', 'N')),
+  CONSTRAINT CK_ITV_EXP_INTV_SCHD_INTVR_02 CHECK (ATND_YN = 'Y')
 );
-COMMENT ON TABLE ITV_EXP_INTV_SCHD_INTVR IS '경력 면접 일정 면접위원. 면접 한 번 × 면접위원 한 명이 한 줄. 일정을 다시 받을 때 지우고 다시 넣는다. 면접위원 권한의 근거다';
+COMMENT ON TABLE ITV_EXP_INTV_SCHD_INTVR IS '경력 면접 일정 면접위원. 면접 한 번 × 면접위원 한 명이 한 줄. 일정을 다시 받으면 빠진 사람은 지우고 새 사람은 넣고 남는 사람의 줄은 그대로 둔다. 면접위원 권한의 근거다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.INTV_ID IS '면접 키. 어느 면접인가 → ITV_EXP_INTV_SCHD.INTV_ID';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.EMP_NO IS '면접위원 사번. 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -)';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.KNOX_ID IS '녹스아이디. 뷰가 준 값. 리포트 메일의 받는 사람에 쓴다';
+COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.ATND_YN IS '참석 여부. Y = 면접위원이 면접일에 면접 방에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.REG_ID IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
-COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.REG_DT IS '등록일. 그 일정을 마지막으로 받은 불러오기 때(받을 때마다 다시 넣는다)';
-COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
+COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.REG_DT IS '등록일. 그 면접위원이 그 일정에 처음 들어온 불러오기 때';
+COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 사번(작업이면 SYSTEM, 참석이 기록되면 그 면접위원). 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
-COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.DEL_YN IS '삭제 유무. 늘 N(일정을 다시 받을 때 그 일정의 줄을 실제로 지우고 다시 넣는다)';
+COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.DEL_YN IS '삭제 유무. 늘 N(일정에서 빠진 면접위원의 줄은 실제로 지운다)';
 ALTER TABLE ITV_EXP_INTV_SCHD_INTVR ADD CONSTRAINT FK_ITV_EXP_INTV_SCHD_INTVR_01 FOREIGN KEY (INTV_ID) REFERENCES ITV_EXP_INTV_SCHD(INTV_ID);
 CREATE INDEX IX_ITV_EXP_INTV_SCHD_INTVR_01 ON ITV_EXP_INTV_SCHD_INTVR (EMP_NO);
 

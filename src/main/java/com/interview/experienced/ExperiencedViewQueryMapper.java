@@ -38,6 +38,6 @@ public interface ExperiencedViewQueryMapper {
     /** 면접 일정(면접 하나에 한 줄). from: 면접일이 이 날이거나 그 뒤인 것만(fromText 는 같은 날의 `YYYY-MM-DD` 글자. 면접일 칸이 글자일 때 XML 에서 쓴다). */
     List<Map<String, Object>> interviews(@Param("from") LocalDate from, @Param("fromText") String fromText);
 
-    /** 면접 일정의 면접위원(면접 하나에 여러 줄. interview_id 로 잇는다). */
-    List<Map<String, Object>> interviewers(@Param("from") LocalDate from, @Param("fromText") String fromText);
+    /** 면접 하나의 면접위원(여러 줄). 받은 면접 일정을 하나씩 돌며 그 면접 키로 부른다(2026-12-17). */
+    List<Map<String, Object>> interviewers(@Param("interviewId") String interviewId);
 }

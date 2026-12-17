@@ -165,7 +165,10 @@
         ORDER BY i.interview_date, i.start_time, i.interview_id
     </select>
 
-    <!-- 면접 일정의 면접위원: 면접 하나에 여러 줄. 면접위원이 면접 일정 뷰에 함께 있다면 이 조회의 FROM 을 그 뷰로 바꾼다 -->
+    <!--
+      면접 하나의 면접위원: 면접 키 하나로 읽는다(2026-12-17 사용자 결정. 서버가 받은 면접 일정을 하나씩 돌며 부른다. ViewExperiencedSource.fetchInterviews).
+      면접위원이 면접 일정 뷰에 함께 있다면 이 조회의 FROM 을 그 뷰로 바꾼다. 면접 키가 숫자 칸이어도 그대로 된다(값을 글자로 넘긴다).
+    -->
     <select id="interviewers" resultType="java.util.LinkedHashMap">
         SELECT v.interview_id AS interview_id,
                v.employee_no  AS employee_no,
@@ -173,7 +176,7 @@
                v.dept_name    AS dept_name,
                v.knox_id      AS knox_id
         FROM ${interviewerView} v
-        WHERE v.interview_id IN (SELECT i.interview_id FROM ${interviewView} i WHERE <include refid="fromToday"/>)
-        ORDER BY v.interview_id, v.employee_no
+        WHERE v.interview_id = #{interviewId}
+        ORDER BY v.employee_no
     </select>
 </mapper>

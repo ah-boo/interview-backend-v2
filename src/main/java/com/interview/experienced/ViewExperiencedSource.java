@@ -51,8 +51,19 @@ public class ViewExperiencedSource implements ExperiencedSource {
 
     @Override
     public List<ObjectNode> fetchInterviews(final LocalDate from) {
-        return db.read(mapper -> withInterviewers(ExperiencedViewDb.rows(mapper.interviews(from, from.toString())),
-                ExperiencedViewDb.rows(mapper.interviewers(from, from.toString()))));
+        // 면접 일정을 먼저 읽고, 받은 일정을 하나씩 돌며 그 면접 키로 면접위원을 읽는다(2026-12-17 사용자 결정). 한 연결 안에서 돈다
+        return db.read(mapper -> {
+            List<ObjectNode> interviews = ExperiencedViewDb.rows(mapper.interviews(from, from.toString()));
+            List<ObjectNode> interviewers = new ArrayList<ObjectNode>();
+            java.util.Set<String> asked = new java.util.HashSet<String>();
+            for (ObjectNode i : interviews) {
+                String interviewId = ExpStore.s(i, "interview_id");
+                if (!interviewId.isEmpty() && asked.add(interviewId)) {
+                    interviewers.addAll(ExperiencedViewDb.rows(mapper.interviewers(interviewId)));
+                }
+            }
+            return withInterviewers(interviews, interviewers);
+        });
     }
 
     /** 면접 일정 줄에 그 면접의 면접위원을 `interviewers` 로 넣는다(면접위원이 없는 면접은 빈 목록). */

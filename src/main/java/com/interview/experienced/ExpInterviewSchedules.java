@@ -103,8 +103,11 @@ class ExpInterviewSchedules {
         if (rows != null) {
             for (ObjectNode r : rows) {
                 String id = s(r, "interview_id");
-                boolean bad = id.isEmpty() || id.length() > 30 || s(r, "applicant_id").isEmpty() || s(r, "applicant_id").length() > 20
-                        || s(r, "interview_type").isEmpty() || s(r, "interview_type").length() > 30
+                // 키 · 면접 종류가 우리 칸보다 길면 조용히 빼지 않고 알리고 멈춘다(2026-12-17). 비어 있는 줄만 받지 않는다
+                ExpRows.fit(r, "interview_id", 30);
+                ExpRows.fit(r, "applicant_id", 20);
+                ExpRows.fit(r, "interview_type", 30);
+                boolean bad = id.isEmpty() || s(r, "applicant_id").isEmpty() || s(r, "interview_type").isEmpty()
                         || ExpViews.at(s(r, "interview_date"), s(r, "start_time")) == null;
                 if (bad || incoming.containsKey(id)) {
                     result.skipped++;
@@ -194,8 +197,9 @@ class ExpInterviewSchedules {
             Map<String, ExpInterviewScheduleInterviewer> of = stored.get(interviewId);
             Set<String> seen = new HashSet<String>();
             for (JsonNode v : entry.getValue().path("interviewers")) {
-                String no = s(v, "employee_no");
-                if (no.isEmpty() || no.length() > 30 || !seen.add(no)) {
+                // 사번도 자르거나 조용히 빼지 않는다: 우리 칸보다 길면 알리고 멈춘다(2026-12-17)
+                String no = ExpRows.fit(v, "employee_no", 30);
+                if (no == null || !seen.add(no)) {
                     continue;
                 }
                 String knoxId = ExpRows.fit(v, "knox_id", 50);

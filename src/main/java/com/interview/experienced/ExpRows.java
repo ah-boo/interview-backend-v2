@@ -26,7 +26,7 @@ final class ExpRows {
 
     static ExpApplicant applicant(ObjectNode r) {
         ExpApplicant a = new ExpApplicant();
-        a.setApplicantNumber(s(r, "applicant_id"));
+        a.setApplicantNumber(fit(r, "applicant_id", 20));
         String name = fit(r, "name", 50);
         a.setName(name == null ? "-" : name);
         a.setSourcingChannel(fit(r, "sourcing_channel", 50));

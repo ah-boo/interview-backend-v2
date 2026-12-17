@@ -16,4 +16,10 @@ public interface ExpImportRepository extends JpaRepository<ExpImport, String> {
 
     /** 가장 최근의 불러오기(상태와 상관없이). */
     Optional<ExpImport> findFirstByDeletedFalseOrderByCreatedAtDescIdDesc();
+
+    /** 그 종류(APPLICANT · SCHEDULE)의, 그 상태로 끝난 가장 최근의 불러오기. */
+    Optional<ExpImport> findFirstByKindAndStatusAndDeletedFalseOrderByCreatedAtDescIdDesc(String kind, String status);
+
+    /** 그 종류의 가장 최근의 불러오기(상태와 상관없이). */
+    Optional<ExpImport> findFirstByKindAndDeletedFalseOrderByCreatedAtDescIdDesc(String kind);
 }

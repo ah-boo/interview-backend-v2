@@ -167,6 +167,8 @@ public class ExpScheduleList {
         ExpScheduleCountRow applicants = queryMapper.countApplicants(hideBefore, Times.today().atStartOfDay());
         out.put("applicantCount", applicants.getApplicantCount().intValue());
         out.set("lastSync", store.syncView(applicants.getKeptCount().intValue()));
+        // 면접 일정 받기는 지원자 정보 받기와 따로 돈다(2026-12-17): 화면의 "마지막으로 가져온 때"는 이것을 쓴다
+        out.set("lastScheduleSync", store.scheduleSyncView());
         // 일정에 들어 있는 면접위원 수(면접위원 권한의 근거가 된다)
         out.put("interviewerCount", (int) queryMapper.countInterviewers(hideBefore));
         return out;

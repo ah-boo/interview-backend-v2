@@ -92,10 +92,12 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
 
     create table ITV_EXP_APLCNT_IMP (
         IMP_ID varchar2(20 char) not null,
+        IMP_TYPE varchar2(20 char) not null,
         IMP_STAT varchar2(20 char) not null,
         FAIL_RSN varchar2(1000 char),
         RCV_APLCNT_CNT number(10,0),
         NEW_APLCNT_CNT number(10,0),
+        UPD_APLCNT_CNT number(10,0),
         EXIST_APLCNT_CNT number(10,0),
         NOTYPE_APLCNT_CNT number(10,0),
         NEW_ATCH_CNT number(10,0),
@@ -165,6 +167,7 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         APLY_DEPT_NM varchar2(100 char),
         RECRTR_EMP_NO varchar2(30 char),
         DATA_BASE_DT timestamp,
+        SRC_UPD_DT timestamp,
         MIL_SVC_STAT varchar2(20 char),
         MIL_PERIOD varchar2(50 char),
         REG_ID varchar2(30 char) not null,

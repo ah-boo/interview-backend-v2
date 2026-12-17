@@ -30,6 +30,8 @@ public class ExpImportResult extends AuditedRow implements Persistable<ExpImport
 
     public static final String NEW = "NEW";
     public static final String EXISTS = "EXISTS";
+    /** 수정됨: 채용 시스템의 기준일이 우리 쪽보다 나중이라 정보를 새로 바꿨다(2026-12-17) */
+    public static final String UPDATED = "UPDATED";
 
     /** 어느 불러오기인가 → ITV_EXP_APLCNT_IMP.IMP_ID */
     @Id

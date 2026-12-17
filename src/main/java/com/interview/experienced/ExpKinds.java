@@ -28,7 +28,7 @@ final class ExpKinds {
             new String[] { CERT, "어학자격" }, new String[] { ACTIVITY, "면담/지원활동" }, new String[] { MOTIVATION, "지원동기" },
             new String[] { ATTACHMENT, "첨부파일" }, new String[] { INTERVIEW, "면접 일정" }));
 
-    /** 새 표에 칸마다 저장하는 지원자 정보(처음 받은 뒤에는 다시 받지 않는다). */
+    /** 새 표에 칸마다 저장하는 지원자 정보(채용 시스템에서 수정되면 다시 불러올 때 바꾼다. 2026-12-17). */
     static final List<String> INFO = Collections
             .unmodifiableList(Arrays.asList(APPLICANT, EDUCATION, WORK, RESEARCH, CERT, ACTIVITY, MOTIVATION));
 

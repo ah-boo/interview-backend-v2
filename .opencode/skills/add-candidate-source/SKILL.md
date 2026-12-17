@@ -10,8 +10,8 @@ description: 지원자 입력 경로를 바꾸거나 늘릴 때 쓴다. 신입 �
 ```
 신입: 엑셀 파일 ─ NewGradFileReader.read()        파일 → 줄(키: 값) 목록   ← 읽는 방식(교체 지점)
                    └─ NewGradApplicantService / NewGradScheduleService   검증 + 저장(지원자 표 아홉, 일정 표 셋)
-경력: ExperiencedSource.fetch()                   채용 시스템 → 종류별 줄 목록 ← 가져오는 곳(교체 지점)
-                   └─ ExpImporter                   새 지원자만 저장, 유형 판정(ExpTypes), 첨부파일, 면접 일정
+경력: ExperiencedSource.fetchApplicants(since) · fetchInterviews(from)   채용 시스템 → 줄 목록 ← 가져오는 곳(교체 지점)
+                   └─ ExpImporter                   지원자 정보 받기(새로 받기 · 수정된 지원자 바꾸기, 유형 판정 ExpTypes, 첨부파일) · 면접 일정 받기
 ```
 
 - `newgrad/NewGradFileReader` — 인터페이스. 구현은 `ExcelNewGradFileReader`(첫 행 = 열 이름). 열 표는 `src/main/resources/newgrad-columns.yml`(`app.new-grad.columns-location`)
@@ -54,7 +54,7 @@ description: 지원자 입력 경로를 바꾸거나 늘릴 때 쓴다. 신입 �
 ## C. 검증 · 저장 규칙을 바꾼다
 
 - 신입: `NewGradApplicantService`(지원자 파일 8종), `NewGradScheduleService`(일정 파일). 다시 올리면 줄을 실제로 지우고 새로 넣는다.
-- 경력: `ExpImporter`(새 지원자만 받는다, 일정은 불러올 때마다 갱신 `ExpInterviewSchedules`).
+- 경력: `ExpImporter`(없는 지원자는 새로 받고 수정된 지원자는 정보를 바꾼다 `runApplicants`, 일정은 따로 받아 갱신 `runSchedules` · `ExpInterviewSchedules`. 2026-12-17).
 - 규칙을 바꾸면 `docs/open-questions.md` 1장도 고친다.
 
 ## 체크리스트

@@ -38,6 +38,8 @@ app:
     # 정해진 때의 가져오기는 테스트가 직접 부른다
     auto-sync: false
     extract-async: false
+    # 견본의 지난 면접 일정도 받는다(기본은 받는 날부터만. 지난 면접이 있어야 잠금 · 끝난 면접 · AI 리포트를 본다)
+    schedule-past-days: 3650
     attachment-dir: build/experienced-attachments
     fake:
       # 다른 테스트가 쓰는 시드 면접위원(E1002 ~ E1004)의 면접과 권한을 건드리지 않는다

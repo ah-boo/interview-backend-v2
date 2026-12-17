@@ -16,4 +16,8 @@ public interface ExpApplicantRepository extends JpaRepository<ExpApplicant, Stri
     /** 우리 쪽에 있는 지원자ID 전부(지움 표시한 줄 포함). 불러올 때 새 지원자인지 견준다. */
     @Query("select a.applicantNumber from ExpApplicant a")
     List<String> findAllNumbers();
+
+    /** 우리 쪽에 있는 지원자 전부의 [지원자ID, 채용 시스템의 기준일](지움 표시한 줄 포함). 불러올 때 새 지원자인지 · 수정됐는지 견준다. */
+    @Query("select a.applicantNumber, a.sourceUpdatedAt from ExpApplicant a")
+    List<Object[]> findAllSourceUpdatedAt();
 }

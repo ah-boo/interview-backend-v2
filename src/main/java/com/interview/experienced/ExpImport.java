@@ -36,6 +36,8 @@ public class ExpImport extends AuditedRow {
     public static final String RUNNING = "RUNNING";
     public static final String SUCCEEDED = "SUCCEEDED";
     public static final String FAILED = "FAILED";
+    public static final String KIND_APPLICANT = "APPLICANT";
+    public static final String KIND_SCHEDULE = "SCHEDULE";
 
     @Id
     @GeneratedValue(generator = "expImportId")
@@ -45,6 +47,10 @@ public class ExpImport extends AuditedRow {
             @Parameter(name = DatedIdGenerator.PREFIX, value = "EXI") })
     @Column(name = "IMP_ID", length = 20)
     private String id;
+
+    /** 무엇을 불러왔나: APPLICANT(지원자 정보) · SCHEDULE(면접 일정). 둘을 따로 받는다(2026-12-17) */
+    @Column(name = "IMP_TYPE", nullable = false, length = 20)
+    private String kind = KIND_APPLICANT;
 
     /** 결과 RUNNING(불러오는 중) · SUCCEEDED(성공) · FAILED(실패) */
     @Column(name = "IMP_STAT", nullable = false, length = 20)
@@ -62,7 +68,11 @@ public class ExpImport extends AuditedRow {
     @Column(name = "NEW_APLCNT_CNT", precision = 10)
     private Integer newApplicantCount;
 
-    /** 우리 쪽에 이미 있어 건너뛴 지원자 수 */
+    /** 수정된 지원자 수(기준일이 우리 쪽보다 나중이라 정보를 바꿨다. 2026-12-17) */
+    @Column(name = "UPD_APLCNT_CNT", precision = 10)
+    private Integer updatedApplicantCount;
+
+    /** 받았지만 바뀐 것이 없어(또는 면접일이 지났거나 면접을 시작해) 건너뛴 지원자 수 */
     @Column(name = "EXIST_APLCNT_CNT", precision = 10)
     private Integer existingApplicantCount;
 

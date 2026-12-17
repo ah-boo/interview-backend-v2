@@ -241,6 +241,65 @@ class ExpAttachments {
     }
 
     /**
+     * 수정된 지원자의 첨부파일 목록을 새로 받은 목록에 맞춘다(2026-12-17). 순번으로 견준다:
+     * - 없던 순번은 새로 넣는다(받기 전).
+     * - 원본 파일 키 · 파일 이름 · 크기가 달라진 순번은 그 줄을 고치고 회차 + 1, 받기 전으로 두어 원본부터 다시 받는다(앞의 글은 새 글이 나올 때까지 둔다).
+     * - 오지 않은 순번은 지운다(지움 표시).
+     * 같은 줄은 그대로 둔다. 넣거나 · 고치거나 · 지운 줄 수를 돌려준다.
+     */
+    int replace(String applicantId, List<ObjectNode> rows, String who, LocalDateTime now) {
+        Map<Integer, ExpAttachment> old = new HashMap<Integer, ExpAttachment>();
+        for (ExpAttachment a : repository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(applicantId)) {
+            old.put(a.getSequenceNumber(), a);
+        }
+        int changed = 0;
+        List<ObjectNode> added = new ArrayList<ObjectNode>();
+        java.util.Set<Integer> seen = new java.util.HashSet<Integer>();
+        for (ObjectNode row : rows) {
+            int seq = n(row, "seq");
+            if (seq <= 0 || !applicantId.equals(s(row, "applicant_id")) || !seen.add(Integer.valueOf(seq))) {
+                continue;
+            }
+            ExpAttachment a = old.get(Integer.valueOf(seq));
+            if (a == null) {
+                added.add(row);
+                continue;
+            }
+            String fileName = ExpRows.cut(s(row, "file_name"), 255);
+            String name = fileName == null ? "-" : fileName;
+            String fileKey = ExpRows.cut(s(row, "file_key"), 200);
+            String key = fileKey == null ? applicantId + "/" + seq : fileKey;
+            Long size = row.hasNonNull("file_size") ? Long.valueOf(row.path("file_size").asLong(0)) : null;
+            if (key.equals(a.getSourceFileKey()) && name.equals(a.getFileName()) && (size == null ? a.getFileSize() == null : size.equals(a.getFileSize()))) {
+                continue;
+            }
+            a.setSourceFileKey(key);
+            a.setDocumentType(ExpRows.cut(s(row, "doc_type"), 30));
+            a.setFileName(name);
+            a.setFileSize(size);
+            a.setFileKind(kindOf(fileName));
+            a.setStoragePath(null);
+            a.setRound(Integer.valueOf(a.getRound().intValue() + 1));
+            a.setStatus(ExpAttachment.WAITING);
+            a.setLastAttemptedAt(null);
+            a.setFailureReason(null);
+            a.touch(who, now);
+            ExpAttachment saved = repository.save(a);
+            submit(saved.getId(), saved.getRound().intValue());
+            changed++;
+        }
+        for (ExpAttachment a : old.values()) {
+            if (!seen.contains(a.getSequenceNumber())) {
+                a.setDeleted(true);
+                a.touch(who, now);
+                repository.save(a);
+                changed++;
+            }
+        }
+        return changed + add(added, who, now);
+    }
+
+    /**
      * 화면의 "다시 추출"을 접수한다: 회차 + 1, 누른 사람(사번)을 수정아이디에 남긴다.
      * 받은 원본이 있으면 추출 중(RUNNING)으로, 없으면(받기 실패) 받기 전(WAITING)으로 두고 파일부터 다시 받는다.
      */

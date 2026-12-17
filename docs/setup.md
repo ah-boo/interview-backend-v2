@@ -105,7 +105,7 @@ java -jar build/libs/interview-backend-0.1.0.jar
 | `app.briefing.night.poll-millis` · `failure-pause-minutes` | `15000` · `10` | 앞의 것이 끝났는지 보는 간격, 실패한 뒤 쉬는 시간 |
 | `app.new-grad.regen-plan.enabled` · `poll-millis` | `true` · `15000` | 신입의 "모두 다시 만들기"와 "사전 리포트 · 질문 n명 만들기"를 차례로 접수하는 일. 주기는 2026-12-16 에 5초에서 15초로 바꿨다(사용자 결정) |
 | `app.experienced.auto-sync` · `auto-sync-cron` | `true` · `0 30 19 * * *` | 경력 지원자 정보를 매일 저녁 7시 30분(업무 시간대)에 스스로 가져온다(2026-12-17). 관리자가 "지원자 정보 가져오기"를 누른 것과 같고 누른 사람은 시스템으로 남는다. 이미 가져오는 중이면 건너뛴다. 그 시각에 서버가 꺼져 있었으면 뜬 직후에 채워서 한 번 돈다(가장 최근의 19:30 뒤로 시작한 불러오기가 없거나 실패뿐일 때. 단추로 가져온 것도 채운 것으로 친다). `false` 면 단추로만 가져온다 |
-| `app.experienced.generate-on-sync` | `true` | 경력의 사전 리포트 · 기본 질문을 스스로 만든다(첨부파일이 모두 끝나면 사전 리포트, 일정이 맞춰진 면접 종류의 질문, 다시 추출이 끝나면 둘 다 다시). `false` 면 화면의 "다시 만들기"로만 만든다 |
+| `app.experienced.generate-on-sync` | `true` | 경력의 사전 리포트 · 기본 질문을 스스로 만든다(첨부파일이 모두 끝나면 사전 리포트, 면접 종류마다의 질문(면접 일정이 없어도. 2026-12-17), 다시 추출이 끝나거나 지원자 정보가 수정되면 둘 다 다시). `false` 면 화면의 "다시 만들기"로만 만든다 |
 | `app.experienced.generation.max-attempts` · `retry-seconds` · `stale-minutes` · `selected-stale-minutes` · `poll-millis` | `3` · `300` · `30` · `12` · `30000` | 경력 사전 리포트 · 질문 만들기의 다시 시도(시도 횟수, 다시 시도까지 기다리는 시간, 멈춘 줄로 보는 시간, 고른 질문만 다시 만들기를 실패로 두는 시간, 확인 주기). 신입의 `app.new-grad.generation.*` 과 같은 뜻이다 |
 | `app.experienced.report.max-attempts` · `retry-seconds` · `stale-minutes` · `poll-millis` | `3` · `300` · `30` · `30000` | 경력 면접 뒤 AI 리포트의 다시 시도(`experienced.ExpReportWork`). 뜻은 위와 같다 |
 | `app.mail.mode` · `max-attempts` · `retry-delay-seconds` · `poll-millis` | `off` · `3` · `300` · `30000` | 경력 AI 리포트 메일([mail.md](mail.md)) |

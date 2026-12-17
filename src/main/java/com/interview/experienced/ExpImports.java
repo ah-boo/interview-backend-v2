@@ -29,7 +29,7 @@ class ExpImports {
     private final ExpImportRepository importRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public ExpImport begin(String who) {
+    public ExpImport begin(String who, String kind) {
         LocalDateTime now = Times.now();
         for (ExpImport running : importRepository.findByStatus(ExpImport.RUNNING)) {
             if (running.getCreatedAt().isAfter(now.minusMinutes(STALE_MINUTES))) {
@@ -42,6 +42,7 @@ class ExpImports {
             importRepository.save(running);
         }
         ExpImport i = new ExpImport();
+        i.setKind(kind);
         i.setStatus(ExpImport.RUNNING);
         i.stamp(who, now);
         return importRepository.saveAndFlush(i);

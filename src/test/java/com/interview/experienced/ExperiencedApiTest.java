@@ -353,20 +353,18 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(detail.get("briefInfo").get("status").asText()).isEqualTo("SUCCEEDED");
         assertThat(detail.get("briefInfo").get("generatedAt").isNull()).isFalse();
         assertThat(detail.get("briefInfo").get("stale").asBoolean()).isFalse();
-        // 일정이 없는 지원자: 사전 리포트는 만들고, 질문은 만들지 않는다(맞춰진 면접 일정이 없다)
-        await("일정이 없는 지원자의 사전 리포트", new Callable<Boolean>() {
+        // 일정이 없는 지원자: 사전 리포트도 질문도 만든다(2026-12-17. 앞에는 맞춰진 면접 일정이 없으면 질문을 만들지 않았다)
+        await("일정이 없는 지원자의 직무 질문", new Callable<Boolean>() {
             @Override
             public Boolean call() throws Exception {
-                return "SUCCEEDED".equals(apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json.get("briefInfo").get("status").asText());
+                JsonNode d = apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json;
+                return "SUCCEEDED".equals(d.get("briefInfo").get("status").asText()) && "OK".equals(set(d, "JOB").get("status").asText());
             }
         });
-        JsonNode skipped = set(apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json, "JOB");
-        assertThat(skipped.get("status").asText()).isEqualTo("SKIPPED");
-        assertThat(skipped.get("interviewDate").isNull()).isTrue();
-        assertThat(skipped.get("check").asBoolean()).isFalse();
-        assertThat(skipped.get("questions").size()).isZero();
-        assertThat(api(HttpMethod.POST, admin, BASE + "/applicants/" + NO_SCHEDULE + "/questions/regenerate", "{\"interviewType\":\"JOB\"}")
-                .expect(409).json.get("code").asText()).isEqualTo("QUESTION_NO_SCHEDULE");
+        JsonNode unscheduled = set(apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(200).json, "JOB");
+        assertThat(unscheduled.get("interviewDate").isNull()).isTrue();
+        assertThat(unscheduled.get("locked").asBoolean()).isFalse();
+        assertThat(unscheduled.get("questions").size()).isGreaterThan(0);
 
         // 오늘 면접인 지원자: 가져올 때 만든다. 질문이 생긴 뒤에도 당일에는 잠기지 않는다(2026-12-16. 면접일 다음 날부터 잠근다. 면접을 시작하면 잠근다)
         await("오늘 면접인 지원자의 직무 질문", new Callable<Boolean>() {

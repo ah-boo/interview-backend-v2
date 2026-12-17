@@ -36,14 +36,16 @@ class ExpAutoGeneration {
     private final ExpQuestions questions;
     private final ExpGeneration generation;
     private final ExperiencedProperties props;
+    private final ExpApplicantRepository applicantRepository;
     private final TransactionTemplate tx;
 
     ExpAutoGeneration(ExpStore store, ExpQuestions questions, ExpGeneration generation, ExperiencedProperties props,
-            PlatformTransactionManager transactionManager) {
+            ExpApplicantRepository applicantRepository, PlatformTransactionManager transactionManager) {
         this.store = store;
         this.questions = questions;
         this.generation = generation;
         this.props = props;
+        this.applicantRepository = applicantRepository;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -114,11 +116,17 @@ class ExpAutoGeneration {
             return 0;
         }
         String now = ExpGeneration.signature(ctx.filesOf(id));
-        boolean renew = !now.equals(ExpGeneration.signatureOf(ctx.reportFilesOf(latest.getId())));
+        boolean filesChanged = !now.equals(ExpGeneration.signatureOf(ctx.reportFilesOf(latest.getId())));
+        // 가장 최근 사전 리포트를 시작한 뒤에 지원자 정보가 바뀌었다(다시 불러와 수정됐다. 2026-12-17). 새로 받은 지원자는 고친 때가 넣은 때와 같다
+        ExpApplicant applicant = applicantRepository.findById(id).orElse(null);
+        boolean infoChanged = applicant != null && applicant.getUpdatedAt() != null && applicant.getUpdatedAt().isAfter(applicant.getCreatedAt())
+                && latest.getCreatedAt().isBefore(applicant.getUpdatedAt());
+        boolean renew = filesChanged || infoChanged;
+        String cause = filesChanged ? ExpQuestionSet.CAUSE_ATTACHMENT_CHANGED : ExpQuestionSet.CAUSE_INFO_CHANGED;
         int started = 0;
         if (renew) {
-            // 가장 최근 사전 리포트가 쓴 첨부파일과 지금이 다르다(다시 추출했다)
-            generation.startReport(id, who, ExpQuestionSet.CAUSE_ATTACHMENT_CHANGED);
+            // 가장 최근 사전 리포트가 쓴 첨부파일과 지금이 다르거나(다시 추출했다) 지원자 정보가 바뀌었다
+            generation.startReport(id, who, cause);
             started++;
         } else if (!latest.isCurrent()) {
             // 새 첨부파일로 만들기가 실패해 앞의 사전 리포트를 쓰고 있다. 질문을 다시 만들어도 앞의 것으로 만들게 된다
@@ -131,7 +139,7 @@ class ExpAutoGeneration {
             // 실패한 묶음에는 쓴 사전 리포트가 적히지 않는다. 그것은 바뀐 것으로 세지 않아 되풀이해 만들지 않는다
             String from = questions.questionsReportId(set.latest);
             if (renew || from != null && !now.equals(ExpGeneration.signatureOf(ctx.reportFilesOf(from)))) {
-                questions.submit(set, who, ExpQuestionSet.CAUSE_ATTACHMENT_CHANGED);
+                questions.submit(set, who, renew ? cause : ExpQuestionSet.CAUSE_ATTACHMENT_CHANGED);
                 started++;
             }
         }

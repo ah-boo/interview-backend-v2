@@ -25,16 +25,17 @@ import com.interview.common.json.Json;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 경력 불러오기의 본문(한 트랜잭션. 실패하면 모두 되돌린다)과 불러온 상태 보기.
- * 규칙은 `docs/db-v2/20261204/experienced-db.md` 2절(2026-12-05):
- * - **새 지원자만 받는다.** 받은 지원자ID를 우리 경력 기본사항(지움 표시한 줄 포함)과 견주어, 없는 지원자만 일곱 표와 첨부파일 목록에 넣는다.
- *   이미 있는 지원자는 정보 · 첨부파일을 다시 받지 않는다. 이번에 오지 않은 지원자도 그대로 둔다.
- * - 받은 지원자마다 결과를 남긴다: 새로 받음(NEW) · 이미 있어 건너뜀(EXISTS).
- * - 유형은 처음 받을 때 서버가 학력 · 근무경력으로 정한다({@link ExpTypes}). 맞는 유형이 없어도 정보는 저장하고 수를 남긴다.
+ * 경력 불러오기의 본문과 불러온 상태 보기. 지원자 정보 받기와 면접 일정 받기가 따로 돈다(2026-12-17. 저마다 한 트랜잭션이고 실패하면 그 받기만 되돌린다).
+ * 규칙은 `docs/db-v2/20261204/experienced-db.md` 2절:
+ * - **없는 지원자는 새로 받고, 수정된 지원자는 정보를 바꾼다.** 채용 시스템에서 기준일(수정일이 있으면 수정일, 없으면 등록일)이
+ *   app.experienced.sync-window-days 일 안인 지원자를 모두 읽어 우리 쪽(지움 표시한 줄 포함)과 견준다. 기준일이 우리 쪽보다 나중이면 수정된 것이다.
+ *   면접일이 지났거나 면접 방을 시작한 면접이 있는 지원자는 바꾸지 않는다. 이번에 오지 않은 지원자는 그대로 둔다.
+ * - 받은 지원자마다 결과를 남긴다: 새로 받음(NEW) · 수정됨(UPDATED) · 건너뜀(EXISTS).
+ * - 유형은 받을 때(새로 · 수정) 서버가 학력 · 근무경력으로 정한다({@link ExpTypes}). 맞는 유형이 없어도 정보는 저장하고 수를 남긴다.
  * - 면접 일정은 불러올 때마다 갱신한다({@link ExpInterviewSchedules}). 면접일이 지났거나 면접 방을 시작한 일정은 바꾸지 않는다.
  * - 블라인드 칸(app.experienced.blind-columns)은 저장하지 않는다(새 표에는 그 칸이 없다).
- * - 새 지원자의 첨부파일은 목록만 넣고(받기 전), 원본 받기와 글자 추출은 트랜잭션이 끝난 뒤 따로 돈다({@link ExpAttachments}).
- * - 설정이 켜져 있으면(generate-on-sync) 아직 만든 적이 없는 질문과 사전 리포트 만들기를 접수한다.
+ * - 첨부파일은 목록만 넣고(받기 전), 원본 받기와 글자 추출은 트랜잭션이 끝난 뒤 따로 돈다({@link ExpAttachments}).
+ * - 설정이 켜져 있으면(generate-on-sync) 사전 리포트와 면접 종류마다의 질문 만들기를 접수한다(면접 일정이 없어도).
  */
 @Component
 @RequiredArgsConstructor
@@ -91,7 +92,8 @@ class ExpImporter {
         ArrayNode results = out.putArray("results");
         ExpImport last = store.lastImport();
         if (last != null) {
-            for (String code : new String[] { ExpImportResult.NEW }) {
+            // 새로 받은 지원자 먼저, 그다음 수정된 지원자(2026-12-17)
+            for (String code : new String[] { ExpImportResult.NEW, ExpImportResult.UPDATED }) {
                 for (ExpImportResult r : resultRepository.findByImportIdAndResultCodeAndDeletedFalseOrderByApplicantNumberAsc(last.getId(), code)) {
                     ObjectNode o = results.addObject();
                     o.put("applicantId", r.getApplicantNumber());
@@ -101,37 +103,57 @@ class ExpImporter {
                 }
             }
         }
-        ExpImport latest = importRepository.findFirstByDeletedFalseOrderByCreatedAtDescIdDesc().orElse(null);
-        if (latest != null && ExpImport.FAILED.equals(latest.getStatus())) {
+        // 면접 일정은 따로 받는다(2026-12-17)
+        out.set("lastScheduleSync", store.scheduleSyncView());
+        // 지원자 정보 · 면접 일정 받기 가운데 가장 최근 것이 실패한 쪽(둘 다면 더 최근 것)
+        ExpImport failed = null;
+        boolean running = false;
+        for (String kind : new String[] { ExpImport.KIND_APPLICANT, ExpImport.KIND_SCHEDULE }) {
+            ExpImport latest = importRepository.findFirstByKindAndDeletedFalseOrderByCreatedAtDescIdDesc(kind).orElse(null);
+            if (latest == null) {
+                continue;
+            }
+            running = running || ExpImport.RUNNING.equals(latest.getStatus());
+            if (ExpImport.FAILED.equals(latest.getStatus()) && (failed == null || latest.getCreatedAt().isAfter(failed.getCreatedAt()))) {
+                failed = latest;
+            }
+        }
+        if (failed != null) {
             ObjectNode f = out.putObject("lastFailure");
-            f.put("importId", latest.getId());
-            f.put("at", ExpViews.iso(latest.getFinishedAt()));
-            f.put("by", store.nameOf(latest.getCreatedBy()));
-            f.put("reason", latest.getFailureReason() == null ? "" : latest.getFailureReason());
+            f.put("importId", failed.getId());
+            f.put("kind", failed.getKind());
+            f.put("at", ExpViews.iso(failed.getFinishedAt()));
+            f.put("by", store.nameOf(failed.getCreatedBy()));
+            f.put("reason", failed.getFailureReason() == null ? "" : failed.getFailureReason());
         } else {
             out.set("lastFailure", NullNode.getInstance());
         }
-        out.put("running", latest != null && ExpImport.RUNNING.equals(latest.getStatus()));
+        out.put("running", running);
         return out;
     }
 
     /**
-     * 불러오기 한 번. importId: 시작해 둔 불러오기 기록({@link ExpImports#begin}). fetched: 가져온 줄(종류 → 줄).
+     * 지원자 정보 받기 한 번(2026-12-17). importId: 시작해 둔 불러오기 기록({@link ExpImports#begin}). fetched: 가져온 줄(종류 → 줄. 면접 일정은 없다).
+     * 받은 지원자마다 우리 쪽과 견준다:
+     * - 우리 쪽에 없으면 새로 받는다(NEW).
+     * - 있고 받은 기준일(source_updated_at)이 우리 쪽보다 나중이면 정보 · 첨부파일 목록을 새 내용으로 바꾼다(UPDATED). 사전 리포트와 질문은 다시 만든다.
+     * - 그 밖에는 건너뛴다(EXISTS): 기준일이 같거나, 면접일이 지났거나 면접 방을 시작한 면접이 있는 지원자다(보던 질문이 바뀌지 않게 그대로 둔다).
      * who: 불러오기를 누른 관리자의 사번(작업이면 SYSTEM). byName: 앞 판의 표(첨부파일 추출 · 질문 만들기)에 남기는 이름.
      * includeLocked: 면접일이 오늘이거나 지나 잠긴 것도, 아직 만든 적이 없으면 질문 만들기를 접수한다(local 견본만 true).
      */
     @Transactional
-    public void run(String importId, Map<String, List<ObjectNode>> fetched, String who, String byName, boolean includeLocked) {
+    public void runApplicants(String importId, Map<String, List<ObjectNode>> fetched, String who, String byName, boolean includeLocked) {
         LocalDateTime now = Times.now();
-        Set<String> known = store.knownApplicants();
+        Map<String, LocalDateTime> known = store.knownSourceUpdatedAt();
+        Set<String> frozen = schedules.frozenApplicants(startedSchedules());
 
-        // 1. 지원자 정보: 새 지원자만 넣고, 받은 지원자마다 결과를 남긴다
         Map<String, Map<String, List<ObjectNode>>> details = new HashMap<String, Map<String, List<ObjectNode>>>();
         for (String kind : ExpKinds.DETAILS) {
             details.put(kind, ExpStore.group(fetched.get(kind)));
         }
         Set<String> seen = new HashSet<String>();
         Set<String> added = new LinkedHashSet<String>();
+        Set<String> updated = new LinkedHashSet<String>();
         List<ExpImportResult> results = new ArrayList<ExpImportResult>();
         int existing = 0;
         int untyped = 0;
@@ -144,22 +166,30 @@ class ExpImporter {
             result.setImportId(importId);
             result.setApplicantNumber(id);
             result.setApplicantName(ExpRows.cut(s(row, "name"), 50));
-            if (known.contains(id)) {
-                result.setResultCode(ExpImportResult.EXISTS);
-                existing++;
-            } else {
+            boolean fresh = !known.containsKey(id);
+            LocalDateTime basis = ExpRows.dateTime(s(row, "source_updated_at"));
+            boolean changed = !fresh && basis != null && (known.get(id) == null || basis.isAfter(known.get(id))) && !frozen.contains(id);
+            if (fresh || changed) {
                 Map<String, List<ObjectNode>> own = new HashMap<String, List<ObjectNode>>();
                 for (String kind : ExpKinds.DETAILS) {
                     own.put(kind, details.get(kind).get(id));
                 }
                 String type = ExpTypes.decide(own.get(ExpKinds.EDUCATION), own.get(ExpKinds.WORK));
-                store.add(row, type, own, who, now);
-                result.setResultCode(ExpImportResult.NEW);
+                if (fresh) {
+                    store.add(row, type, own, who, now);
+                    added.add(id);
+                } else {
+                    store.update(row, type, own, who, now);
+                    updated.add(id);
+                }
+                result.setResultCode(fresh ? ExpImportResult.NEW : ExpImportResult.UPDATED);
                 result.setApplicantType(type);
-                added.add(id);
                 if (type == null) {
                     untyped++;
                 }
+            } else {
+                result.setResultCode(ExpImportResult.EXISTS);
+                existing++;
             }
             result.setFresh(true);
             result.stamp(who, now);
@@ -167,30 +197,62 @@ class ExpImporter {
         }
         resultRepository.saveAll(results);
 
-        // 2. 첨부파일 목록: 새 지원자의 것만 받기 전(WAITING)으로 넣는다. 원본 받기와 추출은 이 트랜잭션이 끝난 뒤 따로 돈다
+        // 첨부파일 목록: 새 지원자의 것은 받기 전(WAITING)으로 넣고, 수정된 지원자의 것은 새 목록에 맞춘다. 원본 받기와 추출은 이 트랜잭션이 끝난 뒤 따로 돈다
         List<String> blinded = new ArrayList<String>();
         List<ObjectNode> newFiles = new ArrayList<ObjectNode>();
+        Map<String, List<ObjectNode>> updatedFiles = new LinkedHashMap<String, List<ObjectNode>>();
+        for (String id : updated) {
+            updatedFiles.put(id, new ArrayList<ObjectNode>());
+        }
         for (ObjectNode f : clean(fetched.get(ExpKinds.ATTACHMENT), blinded)) {
-            if (added.contains(s(f, "applicant_id"))) {
+            String id = s(f, "applicant_id");
+            if (added.contains(id)) {
                 newFiles.add(f);
+            } else if (updated.contains(id)) {
+                updatedFiles.get(id).add(f);
             }
         }
-        int newFileCount = attachments.add(newFiles, who, now);
-
-        // 3. 면접 일정: 불러올 때마다 갱신한다(면접일이 지났거나 면접 방을 시작한 일정은 그대로). 지원자의 유형으로 에이전트를 맞춘다
-        List<ObjectNode> received = clean(fetched.get(ExpKinds.INTERVIEW), blinded);
-        ExpInterviewSchedules.Result scheduled = schedules.refresh(received, startedSchedules(), who, now);
-
-        ExpStore.Snapshot after = store.snapshot();
-        ExpQuestions.Ctx ctx = questions.context(after);
+        int fileCount = attachments.add(newFiles, who, now);
+        for (Map.Entry<String, List<ObjectNode>> e : updatedFiles.entrySet()) {
+            fileCount += attachments.replace(e.getKey(), e.getValue(), who, now);
+        }
 
         ExpImport record = importRepository.findById(importId)
                 .orElseThrow(() -> new IllegalStateException("불러오기 기록이 없습니다: " + importId));
         record.setReceivedApplicantCount(Integer.valueOf(seen.size()));
         record.setNewApplicantCount(Integer.valueOf(added.size()));
+        record.setUpdatedApplicantCount(Integer.valueOf(updated.size()));
         record.setExistingApplicantCount(Integer.valueOf(existing));
         record.setUntypedApplicantCount(Integer.valueOf(untyped));
-        record.setNewAttachmentCount(Integer.valueOf(newFileCount));
+        record.setNewAttachmentCount(Integer.valueOf(fileCount));
+        record.setStatus(ExpImport.SUCCEEDED);
+        record.setFinishedAt(Times.now());
+        record.touch(who, record.getFinishedAt());
+        importRepository.save(record);
+
+        // 사전 리포트(첨부파일이 모두 끝난 지원자)와 면접 종류마다의 기본 질문을 시작한다(면접 일정이 없어도 만든다. 2026-12-17).
+        // 받는 중 · 추출 중인 지원자는 추출이 끝날 때 시작한다. 수정된 지원자는 사전 리포트와 질문을 다시 만든다(ExpAutoGeneration)
+        if (props.isGenerateOnSync()) {
+            ExpStore.Snapshot after = store.snapshot();
+            ExpQuestions.Ctx ctx = questions.context(after);
+            for (ObjectNode row : after.rows(ExpKinds.APPLICANT)) {
+                autoGeneration.ensure(ctx, row, who, includeLocked, true);
+            }
+        }
+    }
+
+    /**
+     * 면접 일정 받기 한 번(2026-12-17. 지원자 정보 받기와 따로 돈다). rows: 가져온 면접 일정 줄(면접일이 오늘이거나 그 뒤인 것 전부).
+     * 불러올 때마다 갱신한다(면접일이 지났거나 면접 방을 시작한 일정은 그대로). 지원자의 유형으로 에이전트를 맞추어 지원자와 잇는다.
+     * 아직 우리 쪽에 없는 지원자의 일정도 저장해 두고(NO_APPLICANT), 지원자가 들어온 뒤의 면접 일정 받기 때 잇는다.
+     */
+    @Transactional
+    public void runSchedules(String importId, List<ObjectNode> rows, String who) {
+        LocalDateTime now = Times.now();
+        List<ObjectNode> received = clean(rows, new ArrayList<String>());
+        ExpInterviewSchedules.Result scheduled = schedules.refresh(received, startedSchedules(), who, now);
+        ExpImport record = importRepository.findById(importId)
+                .orElseThrow(() -> new IllegalStateException("불러오기 기록이 없습니다: " + importId));
         record.setReceivedScheduleCount(Integer.valueOf(scheduled.received));
         // 일정 알림: 맞춘 결과가 MATCHED 가 아닌 면접 일정
         record.setScheduleAlertCount(Integer.valueOf(scheduled.alerts));
@@ -198,13 +260,6 @@ class ExpImporter {
         record.setFinishedAt(Times.now());
         record.touch(who, record.getFinishedAt());
         importRepository.save(record);
-
-        // 사전 리포트(첨부파일이 모두 끝난 지원자)와 기본 질문(일정이 맞춰진 면접 종류)을 시작한다. 받는 중 · 추출 중인 지원자는 추출이 끝날 때 시작한다
-        if (props.isGenerateOnSync()) {
-            for (ObjectNode row : after.rows(ExpKinds.APPLICANT)) {
-                autoGeneration.ensure(ctx, row, who, includeLocked, true);
-            }
-        }
     }
 
     /** 면접 방을 시작한(진행 중이거나 끝난) 면접의 면접 키. 그 일정은 다시 불러와도 바꾸지 않는다. */

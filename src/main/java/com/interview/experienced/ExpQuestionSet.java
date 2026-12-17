@@ -57,6 +57,8 @@ public class ExpQuestionSet extends AuditedRow {
     /** 만든 까닭(사전 리포트도 같은 값을 쓴다). */
     public static final String CAUSE_FIRST = "FIRST";
     public static final String CAUSE_ATTACHMENT_CHANGED = "ATTACHMENT_CHANGED";
+    /** 다시 불러온 지원자 정보가 바뀌었다(자동. 2026-12-17) */
+    public static final String CAUSE_INFO_CHANGED = "APPLICANT_INFO_CHANGED";
     public static final String CAUSE_MANUAL = "MANUAL";
 
     @Id

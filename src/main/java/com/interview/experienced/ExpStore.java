@@ -91,9 +91,14 @@ class ExpStore {
         return importRepository.existsByStatus(ExpImport.SUCCEEDED) || applicantRepository.count() > 0;
     }
 
-    /** 성공한 가장 최근의 불러오기. 없으면 null. */
+    /** 성공한 가장 최근의 지원자 정보 불러오기. 없으면 null. */
     ExpImport lastImport() {
-        return importRepository.findFirstByStatusAndDeletedFalseOrderByCreatedAtDescIdDesc(ExpImport.SUCCEEDED).orElse(null);
+        return lastImport(ExpImport.KIND_APPLICANT);
+    }
+
+    /** 그 종류(지원자 정보 · 면접 일정)의, 성공한 가장 최근의 불러오기. 없으면 null. */
+    ExpImport lastImport(String kind) {
+        return importRepository.findFirstByKindAndStatusAndDeletedFalseOrderByCreatedAtDescIdDesc(kind, ExpImport.SUCCEEDED).orElse(null);
     }
 
     /**
@@ -124,14 +129,33 @@ class ExpStore {
         o.put("by", nameOf(last.getCreatedBy()));
         o.put("applicants", count(last.getReceivedApplicantCount()));
         o.put("added", count(last.getNewApplicantCount()));
+        // 수정된 지원자 수(2026-12-17. 기준일이 우리 쪽보다 나중이라 정보를 바꿨다)
+        o.put("updated", count(last.getUpdatedApplicantCount()));
         o.put("existing", count(last.getExistingApplicantCount()));
         // existing 의 새 이름(목업과 같다. 2026-12-06). 프런트가 옮기면 existing 을 지운다
         o.put("skipped", count(last.getExistingApplicantCount()));
         o.put("untyped", count(last.getUntypedApplicantCount()));
         o.put("attachments", count(last.getNewAttachmentCount()));
+        // 면접 일정은 따로 받는다(2026-12-17): 성공한 가장 최근의 면접 일정 받기의 수
+        ExpImport schedule = lastImport(ExpImport.KIND_SCHEDULE);
+        o.put("interviews", schedule == null ? 0 : count(schedule.getReceivedScheduleCount()));
+        o.put("scheduleAlerts", schedule == null ? 0 : count(schedule.getScheduleAlertCount()));
+        o.put("kept", kept);
+        return o;
+    }
+
+    /** 성공한 가장 최근의 면접 일정 받기: { importId, at, by, interviews, scheduleAlerts }. 없으면 JSON null(2026-12-17). */
+    JsonNode scheduleSyncView() {
+        ExpImport last = lastImport(ExpImport.KIND_SCHEDULE);
+        if (last == null) {
+            return NullNode.getInstance();
+        }
+        ObjectNode o = Json.object();
+        o.put("importId", last.getId());
+        o.put("at", ExpViews.iso(last.getFinishedAt()));
+        o.put("by", nameOf(last.getCreatedBy()));
         o.put("interviews", count(last.getReceivedScheduleCount()));
         o.put("scheduleAlerts", count(last.getScheduleAlertCount()));
-        o.put("kept", kept);
         return o;
     }
 
@@ -165,6 +189,15 @@ class ExpStore {
         return new HashSet<String>(applicantRepository.findAllNumbers());
     }
 
+    /** 우리 쪽에 있는 지원자 전부: 지원자ID → 채용 시스템의 기준일(받은 적이 없으면 null). 지움 표시한 줄 포함. */
+    Map<String, LocalDateTime> knownSourceUpdatedAt() {
+        Map<String, LocalDateTime> out = new HashMap<String, LocalDateTime>();
+        for (Object[] r : applicantRepository.findAllSourceUpdatedAt()) {
+            out.put((String) r[0], (LocalDateTime) r[1]);
+        }
+        return out;
+    }
+
     /**
      * 새 지원자 한 명의 일곱 표 줄을 넣는다. details: 종류({@link ExpKinds#DETAILS}) → 그 지원자의 줄(받은 순서대로).
      * 순번은 줄의 seq 를 쓰고, 없거나 그 지원자 안에서 겹치면 서버가 매긴다. 지원동기는 받은 순서대로 1부터 매긴다.
@@ -176,7 +209,39 @@ class ExpStore {
         a.setFresh(true);
         a.stamp(who, now);
         applicantRepository.save(a);
+        saveDetails(id, details, who, now);
+    }
 
+    /**
+     * 수정된 지원자 한 명의 정보를 새로 받은 내용으로 바꾼다(2026-12-17): 기본사항은 그 줄을 고치고(처음 받은 때 = 등록일은 그대로),
+     * 여섯 표(학력 ~ 지원동기)는 그 지원자의 줄을 실제로 지우고 새로 넣는다. 유형도 새 학력 · 근무경력으로 다시 정한 값을 넣는다.
+     */
+    void update(ObjectNode applicant, String type, Map<String, List<ObjectNode>> details, String who, LocalDateTime now) {
+        ExpApplicant a = ExpRows.applicant(applicant);
+        String id = a.getApplicantNumber();
+        ExpApplicant old = applicantRepository.findById(id).orElseThrow(() -> new IllegalStateException("지원자가 없습니다: " + id));
+        old.setName(a.getName());
+        old.setSourcingChannel(a.getSourcingChannel());
+        old.setApplyDepartmentCode(a.getApplyDepartmentCode());
+        old.setApplyDepartmentName(a.getApplyDepartmentName());
+        old.setRecruiterEmployeeNumber(a.getRecruiterEmployeeNumber());
+        old.setDataBaseAt(a.getDataBaseAt());
+        old.setSourceUpdatedAt(a.getSourceUpdatedAt());
+        old.setMilitaryServiceStatus(a.getMilitaryServiceStatus());
+        old.setMilitaryPeriod(a.getMilitaryPeriod());
+        old.setApplicantType(type);
+        old.touch(who, now);
+        applicantRepository.saveAndFlush(old);
+        educationRepository.deleteByApplicant(id);
+        workRepository.deleteByApplicant(id);
+        researchRepository.deleteByApplicant(id);
+        certificateRepository.deleteByApplicant(id);
+        activityRepository.deleteByApplicant(id);
+        motivationRepository.deleteByApplicant(id);
+        saveDetails(id, details, who, now);
+    }
+
+    private void saveDetails(String id, Map<String, List<ObjectNode>> details, String who, LocalDateTime now) {
         List<ExpApplicantEducation> educations = new ArrayList<ExpApplicantEducation>();
         for (ObjectNode r : of(details, ExpKinds.EDUCATION)) {
             educations.add(ExpRows.education(r));

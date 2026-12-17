@@ -16,6 +16,15 @@
 -->
 <mapper namespace="com.interview.experienced.ExperiencedViewQueryMapper">
 
+    <!--
+      기준일(source_updated_at): 수정일이 있으면 수정일, 없으면 등록일(시각까지. 2026-12-17). 실제 뷰의 그 칸 이름으로 바꾼다.
+      뷰가 등록일 · 수정일을 따로 주면 두 곳(바로 아래와 applicants)을 COALESCE(a.수정일, a.등록일) 로 바꾼다.
+      #{since} 는 서버가 넘기는 때다(지금에서 app.experienced.sync-window-days 일 전). 이때이거나 그 뒤가 기준일인 지원자만 읽는다.
+    -->
+    <sql id="changedApplicants">
+        SELECT ca.applicant_id FROM ${applicantView} ca WHERE ca.source_updated_at &gt;= #{since}
+    </sql>
+
     <!-- 경력 기본사항: 지원자 하나에 한 줄 -->
     <select id="applicants" resultType="java.util.LinkedHashMap">
         SELECT a.applicant_id     AS applicant_id,
@@ -26,8 +35,10 @@
                a.recruiter_code   AS recruiter_code,
                a.data_base_date   AS data_base_date,
                a.military_status  AS military_status,
-               a.military_period  AS military_period
+               a.military_period  AS military_period,
+               a.source_updated_at AS source_updated_at
         FROM ${applicantView} a
+        WHERE a.source_updated_at &gt;= #{since}
         ORDER BY a.applicant_id
     </select>
 
@@ -48,6 +59,7 @@
                e.advisor            AS advisor,
                e.lab_name           AS lab_name
         FROM ${educationView} e
+        WHERE e.applicant_id IN (<include refid="changedApplicants"/>)
         ORDER BY e.applicant_id, e.seq
     </select>
 
@@ -65,6 +77,7 @@
                w.work_country     AS work_country,
                w.responsibilities AS responsibilities
         FROM ${workCareerView} w
+        WHERE w.applicant_id IN (<include refid="changedApplicants"/>)
         ORDER BY w.applicant_id, w.seq
     </select>
 
@@ -78,6 +91,7 @@
                r.research_title  AS research_title,
                r.research_detail AS research_detail
         FROM ${researchCareerView} r
+        WHERE r.applicant_id IN (<include refid="changedApplicants"/>)
         ORDER BY r.applicant_id, r.seq
     </select>
 
@@ -90,6 +104,7 @@
                c.language     AS language,
                c.grade_score  AS grade_score
         FROM ${languageCertView} c
+        WHERE c.applicant_id IN (<include refid="changedApplicants"/>)
         ORDER BY c.applicant_id, c.seq
     </select>
 
@@ -103,6 +118,7 @@
                x.end_date        AS end_date,
                x.activity_detail AS activity_detail
         FROM ${activityView} x
+        WHERE x.applicant_id IN (<include refid="changedApplicants"/>)
         ORDER BY x.applicant_id, x.seq
     </select>
 
@@ -112,6 +128,7 @@
                m.item_name    AS item_name,
                m.content      AS content
         FROM ${motivationView} m
+        WHERE m.applicant_id IN (<include refid="changedApplicants"/>)
         ORDER BY m.applicant_id
     </select>
 
@@ -124,8 +141,15 @@
                f.file_key     AS file_key,
                f.file_size    AS file_size
         FROM ${attachmentView} f
+        WHERE f.applicant_id IN (<include refid="changedApplicants"/>)
         ORDER BY f.applicant_id, f.seq
     </select>
+
+    <!--
+      면접 일정은 받는 날(#{from})이거나 그 뒤의 것만 읽는다(2026-12-17. 지난 일정은 읽지 않는다).
+      면접일 칸이 DATE 형이 아니라 `YYYY-MM-DD` 글자면 #{from} 을 #{fromText} 로 바꾼다.
+    -->
+    <sql id="fromToday">i.interview_date &gt;= #{from}</sql>
 
     <!-- 면접 일정: 면접 하나에 한 줄. interview_type 은 면접 종류 코드(JOB · PERSONALITY), start_time · end_time 은 'HH:mm' -->
     <select id="interviews" resultType="java.util.LinkedHashMap">
@@ -137,6 +161,7 @@
                i.end_time       AS end_time,
                i.room_name      AS room_name
         FROM ${interviewView} i
+        WHERE <include refid="fromToday"/>
         ORDER BY i.interview_date, i.start_time, i.interview_id
     </select>
 
@@ -148,6 +173,7 @@
                v.dept_name    AS dept_name,
                v.knox_id      AS knox_id
         FROM ${interviewerView} v
+        WHERE v.interview_id IN (SELECT i.interview_id FROM ${interviewView} i WHERE <include refid="fromToday"/>)
         ORDER BY v.interview_id, v.employee_no
     </select>
 </mapper>

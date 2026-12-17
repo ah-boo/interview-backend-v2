@@ -118,7 +118,7 @@ class ViewExperiencedSourceTest {
         if ("seq".equals(column) || "file_size".equals(column)) {
             return "NUMBER(19)";
         }
-        if ("T_EXP_WORK_CAREER".equals(table) && column.endsWith("_date")) {
+        if (("T_EXP_WORK_CAREER".equals(table) && column.endsWith("_date")) || "source_updated_at".equals(column)) {
             return "TIMESTAMP";
         }
         if ("content".equals(column) || "responsibilities".equals(column)) {
@@ -161,7 +161,7 @@ class ViewExperiencedSourceTest {
                     } else if (type.startsWith("NUMBER")) {
                         ps.setLong(i + 1, v.asLong());
                     } else if ("TIMESTAMP".equals(type)) {
-                        ps.setTimestamp(i + 1, java.sql.Timestamp.valueOf(v.asText() + " 00:00:00"));
+                        ps.setTimestamp(i + 1, java.sql.Timestamp.valueOf(v.asText().length() > 10 ? v.asText().replace('T', ' ') : v.asText() + " 00:00:00"));
                     } else {
                         ps.setString(i + 1, v.asText());
                     }
@@ -213,9 +213,59 @@ class ViewExperiencedSourceTest {
         return new ViewExperiencedSource(db, new ExperiencedFileApiClient(props().getAttachmentApi(), template));
     }
 
+    /** 지원자 정보(기준일이 아주 옛날부터)와 면접 일정(아주 옛날부터)을 한데 모은다: 견본 전부와 견줄 때 쓴다. */
+    private static Map<String, List<ObjectNode>> fetchAll() {
+        ViewExperiencedSource source = source(new RestTemplate());
+        Map<String, List<ObjectNode>> out = new java.util.LinkedHashMap<String, List<ObjectNode>>(
+                source.fetchApplicants(java.time.LocalDateTime.of(2000, 1, 1, 0, 0)));
+        out.put(ExpKinds.INTERVIEW, source.fetchInterviews(java.time.LocalDate.of(2000, 1, 1)));
+        return out;
+    }
+
+    /** 기준일(수정일이 있으면 수정일, 없으면 등록일)이 since 이거나 그 뒤인 지원자와 그 지원자의 줄만 읽는다(2026-12-17). */
+    @Test
+    void onlyApplicantsChangedSinceAreRead() {
+        List<ObjectNode> all = sample.get(ExpKinds.APPLICANT);
+        // 견본의 기준일은 지원자마다 1분씩 늦다: 열째 지원자의 기준일부터 읽으면 열째부터 끝까지 온다
+        java.time.LocalDateTime since = ExpRows.dateTime(all.get(9).get("source_updated_at").asText());
+        Map<String, List<ObjectNode>> fetched = source(new RestTemplate()).fetchApplicants(since);
+        assertThat(fetched.containsKey(ExpKinds.INTERVIEW)).isFalse();
+        assertThat(fetched.get(ExpKinds.APPLICANT)).hasSize(all.size() - 9);
+        java.util.Set<String> ids = new java.util.HashSet<String>();
+        for (ObjectNode a : fetched.get(ExpKinds.APPLICANT)) {
+            ids.add(a.get("applicant_id").asText());
+            assertThat(ExpRows.dateTime(a.get("source_updated_at").asText())).isAfterOrEqualTo(since);
+        }
+        assertThat(ids).contains("EX-2026-0010").doesNotContain("EX-2026-0009");
+        for (String kind : new String[] { ExpKinds.EDUCATION, ExpKinds.WORK, ExpKinds.CERT, ExpKinds.MOTIVATION, ExpKinds.ATTACHMENT }) {
+            assertThat(fetched.get(kind)).as(kind).isNotEmpty();
+            for (ObjectNode r : fetched.get(kind)) {
+                assertThat(ids).as(kind).contains(r.get("applicant_id").asText());
+            }
+        }
+        assertThat(source(new RestTemplate()).fetchApplicants(java.time.LocalDateTime.now().plusDays(1)).get(ExpKinds.APPLICANT)).isEmpty();
+    }
+
+    /** 면접 일정은 받는 날이거나 그 뒤의 것만 읽고, 면접위원도 그 면접의 것만 붙는다(2026-12-17). */
+    @Test
+    void onlyInterviewsFromTheGivenDayAreRead() {
+        java.time.LocalDate today = com.interview.common.Times.today();
+        int expected = 0;
+        for (ObjectNode i : sample.get(ExpKinds.INTERVIEW)) {
+            expected += i.get("interview_date").asText().compareTo(today.toString()) >= 0 ? 1 : 0;
+        }
+        List<ObjectNode> fetched = source(new RestTemplate()).fetchInterviews(today);
+        assertThat(expected).isGreaterThan(0).isLessThan(sample.get(ExpKinds.INTERVIEW).size());
+        assertThat(fetched).hasSize(expected);
+        for (ObjectNode i : fetched) {
+            assertThat(i.get("interview_date").asText().compareTo(today.toString())).isGreaterThanOrEqualTo(0);
+            assertThat(i.get("interviewers").isArray()).isTrue();
+        }
+    }
+
     @Test
     void theViewsGiveTheSameRowsAsTheSample() {
-        Map<String, List<ObjectNode>> fetched = source(new RestTemplate()).fetch();
+        Map<String, List<ObjectNode>> fetched = fetchAll();
         // 아홉 종류가 모두 오고, 종류마다 견본과 같은 줄이다(견본에서 블라인드 칸만 뺀 것)
         assertThat(fetched.keySet()).containsExactlyInAnyOrderElementsOf(sample.keySet());
         for (String[] kind : ExpKinds.TABLES) {
@@ -229,7 +279,7 @@ class ViewExperiencedSourceTest {
     void blindColumnsAreNotRead() {
         // 뷰에는 블라인드 칸이 있다(견본이 일부러 넣어 준다). 읽어 온 줄에는 그 칸이 없다
         assertThat(sample.get(ExpKinds.APPLICANT).get(0).has("gender")).isTrue();
-        for (List<ObjectNode> rows : source(new RestTemplate()).fetch().values()) {
+        for (List<ObjectNode> rows : fetchAll().values()) {
             for (ObjectNode r : rows) {
                 for (String blind : BLIND) {
                     assertThat(r.has(blind)).as(blind).isFalse();
@@ -240,7 +290,7 @@ class ViewExperiencedSourceTest {
 
     @Test
     void valuesComeInTheShapeTheImporterReads() {
-        Map<String, List<ObjectNode>> fetched = source(new RestTemplate()).fetch();
+        Map<String, List<ObjectNode>> fetched = fetchAll();
         // 칸 이름은 소문자, 숫자는 숫자
         ObjectNode file = fetched.get(ExpKinds.ATTACHMENT).get(0);
         assertThat(file.get("seq").isNumber()).isTrue();

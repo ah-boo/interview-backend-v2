@@ -252,7 +252,7 @@ public class ExperiencedApplicantService {
 
     /**
      * 그 지원자의 질문을 다시 만든다(지금 쓰는 사전 리포트가 없으면 사전 리포트도). interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두.
-     * 잠겼거나(409 QUESTION_LOCKED), 맞춰진 면접 일정이 없거나(409 QUESTION_NO_SCHEDULE), 만들 수 없는 면접 종류거나(409 QUESTION_NO_AGENT),
+     * 잠겼거나(409 QUESTION_LOCKED), 만들 수 없는 면접 종류거나(409 QUESTION_NO_AGENT),
      * 이미 만드는 중 · 다시 시도를 기다리는 중이면(409 QUESTION_RUNNING) 받지 않는다.
      */
     @Transactional
@@ -296,9 +296,6 @@ public class ExperiencedApplicantService {
         }
         if (target.locked) {
             throw ApiException.conflict("QUESTION_LOCKED", "면접일이 지났거나 면접을 시작해 질문을 다시 만들 수 없습니다.");
-        }
-        if (target.type != null && !target.kindOff && !target.matched) {
-            throw ApiException.conflict("QUESTION_NO_SCHEDULE", "이 면접 종류에 맞춰진 면접 일정이 없어 질문을 만들 수 없습니다.");
         }
         if (!target.generatable()) {
             throw ApiException.conflict("QUESTION_NO_AGENT", "이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.");

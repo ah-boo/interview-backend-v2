@@ -24,7 +24,7 @@
 
 | 설정의 이름(`names.*`) | 지어낸 뷰 이름 | 한 줄 | 칸 |
 | --- | --- | --- | --- |
-| `applicant` | `V_EXP_APPLICANT` | 지원자 하나 | `applicant_id`, `name`, `sourcing_channel`, `apply_dept_code`, `apply_dept_name`, `recruiter_code`, `data_base_date` |
+| `applicant` | `V_EXP_APPLICANT` | 지원자 하나 | `applicant_id`, `name`, `sourcing_channel`, `apply_dept_code`, `apply_dept_name`, `recruiter_code`, `data_base_date`, `source_updated_at`(기준일) |
 | `education` | `V_EXP_EDUCATION` | 학력 하나 | `applicant_id`, `seq`, `edu_level`, `is_final_education`, `is_integrated_phd`, `school_name`, `school_location`, `major_field`, `major_name`, `admission_date`, `graduation_date`, `graduation_status`, `advisor`, `lab_name` |
 | `work-career` | `V_EXP_WORK_CAREER` | 근무경력 하나 | `applicant_id`, `seq`, `company_name`, `is_employed`, `join_date`, `leave_date`, `is_main_career`, `job_title`, `job_duty`, `work_country`, `responsibilities` |
 | `research-career` | `V_EXP_RESEARCH_CAREER` | 연구경력 하나 | `applicant_id`, `seq`, `research_org`, `start_date`, `end_date`, `research_title`, `research_detail` |
@@ -34,6 +34,12 @@
 | `attachment` | `V_EXP_ATTACHMENT` | 첨부파일 하나(목록) | `applicant_id`, `seq`, `doc_type`, `file_name`, `file_key`, `file_size` |
 | `interview` | `V_EXP_INTERVIEW` | 면접 하나 | `interview_id`, `applicant_id`, `interview_type`, `interview_date`, `start_time`, `end_time`, `room_name` |
 | `interviewer` | `V_EXP_INTERVIEWER` | 면접의 면접위원 하나 | `interview_id`, `employee_no`, `name`, `dept_name`, `knox_id` |
+
+**읽는 범위(2026-12-17)**
+
+- **지원자 정보**는 기준일(`source_updated_at`)이 최근 한 달(`app.experienced.sync-window-days`. 기본 31) 안인 지원자와 그 지원자의 줄만 읽는다. 기준일은 **수정일이 있으면 수정일, 없으면 등록일**이고 시각까지 있어야 한다. 조회 XML 의 두 곳(`changedApplicants` 조각과 `applicants`)에서 실제 칸 이름으로 바꾼다. 뷰가 등록일 · 수정일을 따로 주면 `COALESCE(a.수정일, a.등록일)` 로 적는다.
+- 서버는 읽은 지원자를 우리 쪽과 견준다: 없으면 새로 받고, 기준일이 우리 쪽에 저장한 값(`ITV_EXP_APLCNT_MST.SRC_UPD_DT`)보다 나중이면 정보를 바꾼다. **학력 · 경력 · 첨부파일만 바뀌어도 지원자의 기준일이 바뀌어야 한다**(바뀌지 않는 뷰라면 조회 XML 에서 그 뷰들의 수정일 가운데 가장 늦은 값을 기준일로 준다. 확인 필요).
+- **면접 일정**은 면접일(`interview_date`)이 받는 날이거나 그 뒤인 것만 읽는다(조회 XML 의 `fromToday` 조각. 면접일 칸이 글자면 `#{from}` 을 `#{fromText}` 로 바꾼다). 처음 들여올 때 지난 일정까지 받으려면 `app.experienced.schedule-past-days` 를 늘린다.
 
 값의 모양:
 
@@ -100,7 +106,7 @@ ExperiencedSyncService ─ ExperiencedSource.fetch()
 
 - 뷰 전용 연결과 MyBatis 는 `ExperiencedViewDb` 안에만 둔다. 스프링 빈(`DataSource` · `SqlSessionFactory`)으로 내놓으면 스프링이 우리 DB 의 연결 · JPA · 조회 매퍼를 스스로 만들지 않게 되기 때문이다. 그래서 우리 DB 쪽 설정은 그대로다.
 - 뷰는 읽기만 한다. 우리 DB 의 트랜잭션과 따로 돈다: 뷰를 모두 읽은 뒤에 불러오기의 저장(한 트랜잭션)이 시작된다.
-- 무엇을 어떻게 저장하는지(새 지원자만 받기, 유형 판정, 일정 갱신, 블라인드)는 견본일 때와 같다(`ExpImporter`. `docs/db-v2/20261204/experienced-db.md` 2절).
+- 무엇을 어떻게 저장하는지(새로 받기 · 수정된 지원자 바꾸기, 유형 판정, 일정 갱신, 블라인드)는 견본일 때와 같다(`ExpImporter`. `docs/db-v2/20261204/experienced-db.md` 2절).
 - `source=fake` 일 때는 위의 세 클래스가 뜨지 않는다(local · 테스트는 접속 정보 없이 돈다).
 
 ## 6. 테스트

@@ -22,11 +22,11 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 51 |
-| 칸 | 821 |
+| 칸 | 824 |
 | 기본 키 | 51 |
 | 외래 키 | 65 |
 | 유니크 제약(쓰지 않는다. 2026-12-17) | 0 |
-| CHECK 제약 | 207 |
+| CHECK 제약 | 208 |
 | 인덱스(기본 키의 인덱스 제외) | 82 |
 | 시퀀스 | 4 |
 
@@ -305,7 +305,7 @@ erDiagram
     }
     ITV_EXP_APLCNT_IMP {
         VARCHAR2 IMP_ID PK
-        _ etc "그 밖의 칸 15개"
+        _ etc "그 밖의 칸 17개"
     }
     ITV_EXP_APLCNT_IMP_RSLT {
         VARCHAR2 IMP_ID PK, FK
@@ -324,7 +324,7 @@ erDiagram
     }
     ITV_EXP_APLCNT_MST {
         VARCHAR2 APLCNT_NO PK
-        _ etc "그 밖의 칸 16개"
+        _ etc "그 밖의 칸 17개"
     }
     ITV_EXP_APLCNT_RSCH_CARR {
         VARCHAR2 APLCNT_NO PK
@@ -493,11 +493,11 @@ erDiagram
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_ACT`](#ITV_EXP_APLCNT_ACT) | 경력 면담지원활동 | 12 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_ATCH`](#ITV_EXP_APLCNT_ATCH) | 경력 첨부파일 | 22 | ATCH_ID | 0 | 1 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_EDU`](#ITV_EXP_APLCNT_EDU) | 경력 학력 | 21 | APLCNT_NO, SEQ | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP`](#ITV_EXP_APLCNT_IMP) | 경력 불러오기 기록 | 16 | IMP_ID | 0 | 1 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP`](#ITV_EXP_APLCNT_IMP) | 경력 불러오기 기록 | 18 | IMP_ID | 0 | 1 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP_RSLT`](#ITV_EXP_APLCNT_IMP_RSLT) | 경력 불러오기 결과 | 12 | IMP_ID, APLCNT_NO | 1 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_LANG_CERT`](#ITV_EXP_APLCNT_LANG_CERT) | 경력 어학자격 | 11 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MOTV`](#ITV_EXP_APLCNT_MOTV) | 경력 지원동기 | 9 | APLCNT_NO, SEQ | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MST`](#ITV_EXP_APLCNT_MST) | 경력 지원자 | 17 | APLCNT_NO | 0 | 0 |
+| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MST`](#ITV_EXP_APLCNT_MST) | 경력 지원자 | 18 | APLCNT_NO | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_RSCH_CARR`](#ITV_EXP_APLCNT_RSCH_CARR) | 경력 연구경력 | 12 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_WORK_CARR`](#ITV_EXP_APLCNT_WORK_CARR) | 경력 근무경력 | 16 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_ADPT`](#ITV_EXP_FLW_ADPT) | 경력 꼬리 질문 채택 | 8 | RCMD_ID, EMP_NO | 1 | 0 |
@@ -1596,26 +1596,28 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_IMP`
 
-**경력 불러오기 기록** · 채용 시스템 뷰에서 불러오기를 한 번 한 것이 한 줄(버튼 또는 매일 작업). 받은 수와 성공 · 실패
+**경력 불러오기 기록** · 채용 시스템 뷰에서 지원자 정보 또는 면접 일정을 한 번 받은 것이 한 줄(버튼 또는 매일 작업. 한 번 누르면 두 줄). 받은 수와 성공 · 실패
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `IMP_ID` | 불러오기 기록 ID | VARCHAR2(20 CHAR) | N | PK | EXI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EXI2026120500000001. 시퀀스 ITV_EXP_SEQ |
-| 2 | `IMP_STAT` | 불러오기 상태 | VARCHAR2(20 CHAR) | N |  | 결과 RUNNING(불러오는 중) · SUCCEEDED(성공) · FAILED(실패) |
-| 3 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 뷰에 연결하지 못함 등 |
-| 4 | `RCV_APLCNT_CNT` | 받은 지원자 수 | NUMBER(10,0) | Y |  |  |
-| 5 | `NEW_APLCNT_CNT` | 새로 받은 지원자 수 | NUMBER(10,0) | Y |  |  |
-| 6 | `EXIST_APLCNT_CNT` | 건너뛴 지원자 수 | NUMBER(10,0) | Y |  | 우리 쪽에 이미 있어 건너뛴 지원자 수 |
-| 7 | `NOTYPE_APLCNT_CNT` | 유형 없는 지원자 수 | NUMBER(10,0) | Y |  | 유형을 정할 수 없는 지원자 수(화면 알림 "유형을 정할 수 없는 지원자 N명") |
-| 8 | `NEW_ATCH_CNT` | 새 첨부파일 수 | NUMBER(10,0) | Y |  | 새로 받은 지원자의 첨부파일 목록 수(원본은 트랜잭션 뒤에 받는다) |
-| 9 | `RCV_SCHD_CNT` | 받은 면접 일정 수 | NUMBER(10,0) | Y |  |  |
-| 10 | `SCHD_ALERT_CNT` | 일정 알림 수 | NUMBER(10,0) | Y |  | 그때 지우지 않은 면접 일정 가운데 맞춘 결과가 MATCHED 가 아닌 수 |
-| 11 | `FIN_DT` | 완료 일시 | TIMESTAMP | Y |  | 끝난 때. 불러오는 중이면 NULL |
-| 12 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 13 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 14 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 15 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 16 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 2 | `IMP_TYPE` | 불러오기 종류 | VARCHAR2(20 CHAR) | N |  | APPLICANT(지원자 정보 받기) · SCHEDULE(면접 일정 받기). 둘은 따로 돌고 따로 성공 · 실패한다(2026-12-17) |
+| 3 | `IMP_STAT` | 불러오기 상태 | VARCHAR2(20 CHAR) | N |  | 결과 RUNNING(불러오는 중) · SUCCEEDED(성공) · FAILED(실패) |
+| 4 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 뷰에 연결하지 못함 등 |
+| 5 | `RCV_APLCNT_CNT` | 받은 지원자 수 | NUMBER(10,0) | Y |  | 채용 시스템에서 읽은 지원자 수(기준일이 읽는 범위 안인 지원자). 면접 일정 받기면 NULL |
+| 6 | `NEW_APLCNT_CNT` | 새로 받은 지원자 수 | NUMBER(10,0) | Y |  |  |
+| 7 | `UPD_APLCNT_CNT` | 수정된 지원자 수 | NUMBER(10,0) | Y |  | 채용 시스템의 기준일이 우리 쪽보다 나중이라 정보를 바꾼 지원자 수(2026-12-17) |
+| 8 | `EXIST_APLCNT_CNT` | 건너뛴 지원자 수 | NUMBER(10,0) | Y |  | 우리 쪽에 이미 있고 바뀐 것이 없어(또는 면접일이 지났거나 면접을 시작해) 건너뛴 지원자 수 |
+| 9 | `NOTYPE_APLCNT_CNT` | 유형 없는 지원자 수 | NUMBER(10,0) | Y |  | 유형을 정할 수 없는 지원자 수(화면 알림 "유형을 정할 수 없는 지원자 N명") |
+| 10 | `NEW_ATCH_CNT` | 새 첨부파일 수 | NUMBER(10,0) | Y |  | 새로 받은 지원자의 첨부파일 목록 수와 수정된 지원자의 넣은 · 바뀐 · 지운 첨부파일 수(원본은 트랜잭션 뒤에 받는다) |
+| 11 | `RCV_SCHD_CNT` | 받은 면접 일정 수 | NUMBER(10,0) | Y |  | 면접일이 받는 날이거나 그 뒤인 일정. 지원자 정보 받기면 NULL |
+| 12 | `SCHD_ALERT_CNT` | 일정 알림 수 | NUMBER(10,0) | Y |  | 그때 지우지 않은 면접 일정 가운데 맞춘 결과가 MATCHED 가 아닌 수 |
+| 13 | `FIN_DT` | 완료 일시 | TIMESTAMP | Y |  | 끝난 때. 불러오는 중이면 NULL |
+| 14 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 16 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 17 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 18 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
 - 기본 키 `PK_ITV_EXP_APLCNT_IMP`: (`IMP_ID`)
 - 인덱스 `IX_ITV_EXP_APLCNT_IMP_01`: (REG_DT)
@@ -1623,6 +1625,7 @@ erDiagram
 - CHECK `CK_ITV_EXP_APLCNT_IMP_02`: `(REGEXP_LIKE(IMP_ID, '^EXI[0-9]{16}$'))`
 - CHECK `CK_ITV_EXP_APLCNT_IMP_03`: `(IMP_STAT IN ('RUNNING', 'SUCCEEDED', 'FAILED'))`
 - CHECK `CK_ITV_EXP_APLCNT_IMP_04`: `((IMP_STAT = 'RUNNING' AND FIN_DT IS NULL) OR (IMP_STAT <> 'RUNNING' AND FIN_DT IS NOT NULL))`
+- CHECK `CK_ITV_EXP_APLCNT_IMP_05`: `(IMP_TYPE IN ('APPLICANT', 'SCHEDULE'))`
 
 <a id="ITV_EXP_APLCNT_IMP_RSLT"></a>
 
@@ -1634,8 +1637,8 @@ erDiagram
 |---|---|---|---|---|---|---|
 | 1 | `IMP_ID` | 불러오기 기록 ID | VARCHAR2(20 CHAR) | N | PK, FK | 어느 불러오기인가 → ITV_EXP_APLCNT_IMP.IMP_ID |
 | 2 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N | PK | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
-| 3 | `RSLT_CD` | 결과 코드 | VARCHAR2(20 CHAR) | N |  | NEW(새로 받음) · EXISTS(우리 쪽에 이미 있어 건너뜀) |
-| 4 | `APLCNT_TYPE` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | NEW 이면 그때 정한 유형(없으면 NULL). EXISTS 이면 NULL |
+| 3 | `RSLT_CD` | 결과 코드 | VARCHAR2(20 CHAR) | N |  | NEW(새로 받음) · UPDATED(기준일이 우리 쪽보다 나중이라 정보를 바꿈. 2026-12-17) · EXISTS(바뀐 것이 없거나 면접일이 지나 · 면접을 시작해 건너뜀) |
+| 4 | `APLCNT_TYPE` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | NEW · UPDATED 이면 그때 정한 유형(없으면 NULL). EXISTS 이면 NULL |
 | 5 | `APLCNT_NM` | 지원자 이름 | VARCHAR2(50 CHAR) | Y |  | 그때 뷰의 이름(50자까지). 화면의 불러오기 결과에는 NEW 줄만 보인다(2026-12-07) |
 | 6 | `APLCNT_NM_ENC` | 지원자 이름 암호문 | VARCHAR2(300 CHAR) | Y |  | APLCNT_NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 APLCNT_NM 을 지운다(2026-12-17) |
 | 7 | `APLCNT_NM_HASH` | 지원자 이름 해시 | VARCHAR2(300 CHAR) | Y |  | APLCNT_NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
@@ -1649,8 +1652,8 @@ erDiagram
 - FK `FK_ITV_EXP_APLCNT_IMP_RSLT_01`: (IMP_ID) → `ITV_EXP_APLCNT_IMP`(IMP_ID)
 - 인덱스 `IX_ITV_EXP_APLCNT_IMP_RSLT_01`: (APLCNT_NO)
 - CHECK `CK_ITV_EXP_APLCNT_IMP_RSLT_01`: `(DEL_YN IN ('Y', 'N'))`
-- CHECK `CK_ITV_EXP_APLCNT_IMP_RSLT_02`: `(RSLT_CD IN ('NEW', 'EXISTS'))`
-- CHECK `CK_ITV_EXP_APLCNT_IMP_RSLT_03`: `(RSLT_CD = 'NEW' OR APLCNT_TYPE IS NULL)`
+- CHECK `CK_ITV_EXP_APLCNT_IMP_RSLT_02`: `(RSLT_CD IN ('NEW', 'UPDATED', 'EXISTS'))`
+- CHECK `CK_ITV_EXP_APLCNT_IMP_RSLT_03`: `(RSLT_CD IN ('NEW', 'UPDATED') OR APLCNT_TYPE IS NULL)`
 
 <a id="ITV_EXP_APLCNT_LANG_CERT"></a>
 
@@ -1700,7 +1703,7 @@ erDiagram
 
 #### `ITV_EXP_APLCNT_MST`
 
-**경력 지원자** · 지원자 한 명(지원 한 건)이 한 줄. 처음 불러올 때 생기고 그 뒤에는 고치지 않는다
+**경력 지원자** · 지원자 한 명(지원 한 건)이 한 줄. 처음 불러올 때 생기고, 채용 시스템에서 수정되면 다시 불러올 때 고친다. 그 밖에는 고치지 않는다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
@@ -1714,13 +1717,14 @@ erDiagram
 | 8 | `APLY_DEPT_NM` | 지원부서명 | VARCHAR2(100 CHAR) | Y |  | 화면에 보이는 값 |
 | 9 | `RECRTR_EMP_NO` | 채용담당자 사번 | VARCHAR2(30 CHAR) | Y |  | 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 10 | `DATA_BASE_DT` | 데이터기준일 | TIMESTAMP | Y |  | 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 11 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
-| 12 | `MIL_PERIOD` | 병역기간 | VARCHAR2(50 CHAR) | Y |  | 채용 시스템 뷰의 military_period(글자 그대로. 50자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
-| 13 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 14 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 15 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 16 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 17 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 11 | `SRC_UPD_DT` | 원본 기준일 | TIMESTAMP | Y |  | 채용 시스템 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일. 시각까지). 다시 불러올 때 뷰의 값이 이 값보다 나중이면 수정된 지원자로 보고 정보를 바꾼다(2026-12-17) |
+| 12 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
+| 13 | `MIL_PERIOD` | 병역기간 | VARCHAR2(50 CHAR) | Y |  | 채용 시스템 뷰의 military_period(글자 그대로. 50자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
+| 14 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 16 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 17 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 18 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
 - 기본 키 `PK_ITV_EXP_APLCNT_MST`: (`APLCNT_NO`)
 - CHECK `CK_ITV_EXP_APLCNT_MST_01`: `(DEL_YN IN ('Y', 'N'))`
@@ -1793,7 +1797,7 @@ erDiagram
 | 2 | `APLCNT_NO` | 지원자ID | VARCHAR2(20 CHAR) | N |  | 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) |
 | 3 | `CUR_YN` | 현재 여부 | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 Y |
 | 4 | `GEN_STAT` | 생성 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패) |
-| 5 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
+| 5 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · APPLICANT_INFO_CHANGED(다시 불러온 지원자 정보가 바뀜, 자동. 2026-12-17) · MANUAL(사람이 다시 만들기를 누름) |
 | 6 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
 | 7 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 |
 | 8 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
@@ -1817,7 +1821,7 @@ erDiagram
 - CHECK `CK_ITV_EXP_PRE_RPT_04`: `((GEN_STAT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_STAT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
 - CHECK `CK_ITV_EXP_PRE_RPT_05`: `(CUR_YN = 'N' OR GEN_STAT = 'SUCCEEDED')`
 - CHECK `CK_ITV_EXP_PRE_RPT_06`: `(ATMPT_CNT >= 1)`
-- CHECK `CK_ITV_EXP_PRE_RPT_07`: `(CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
+- CHECK `CK_ITV_EXP_PRE_RPT_07`: `(CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
 - CHECK `CK_ITV_EXP_PRE_RPT_08`: `(CUR_YN IN ('Y', 'N'))`
 
 <a id="ITV_EXP_PRE_RPT_ATCH"></a>
@@ -1913,7 +1917,7 @@ erDiagram
 | 8 | `TYPE_RPT_ID` | 면접 종류별 리포트 ID | VARCHAR2(20 CHAR) | Y | FK | 만들 때 쓴 면접 종류별 리포트 → ITV_EXP_TYPE_RPT.TYPE_RPT_ID. 없었거나 실패했으면 NULL(확인할 점 없이 만든 질문. 2026-12-15). 다 만들 때 적는다(만드는 중 · 실패한 묶음은 NULL). 페르소나 묶음은 기본 묶음의 값 |
 | 9 | `CUR_YN` | 현재 여부 | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄이면 Y. 다 만든 줄만 Y 가 된다. 페르소나 묶음은 다 만들어도 그사이 기본 묶음이 바뀌었으면 N |
 | 10 | `GEN_RSLT` | 생성 결과 | VARCHAR2(20 CHAR) | N |  | 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED |
-| 11 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
+| 11 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · APPLICANT_INFO_CHANGED(다시 불러온 지원자 정보가 바뀜, 자동. 2026-12-17) · MANUAL(사람이 다시 만들기를 누름) |
 | 12 | `REGEN_SCOPE` | 만든 범위 | VARCHAR2(20 CHAR) | N |  | ALL(전체) · SELECTED(고른 질문만) |
 | 13 | `TRGT_QST_CNT` | 목표 질문 수 | NUMBER(2) | N |  | 1~10. 질문 준비의 최대 질문 수를 옮겨 적는다 |
 | 14 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
@@ -1953,7 +1957,7 @@ erDiagram
 - CHECK `CK_ITV_EXP_QST_MST_07`: `((GEN_RSLT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_RSLT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
 - CHECK `CK_ITV_EXP_QST_MST_08`: `(CUR_YN = 'N' OR GEN_RSLT IN ('OK', 'SHORT', 'FALLBACK'))`
 - CHECK `CK_ITV_EXP_QST_MST_09`: `(ATMPT_CNT >= 1)`
-- CHECK `CK_ITV_EXP_QST_MST_10`: `(CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
+- CHECK `CK_ITV_EXP_QST_MST_10`: `(CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
 - CHECK `CK_ITV_EXP_QST_MST_11`: `(CUR_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_EXP_QST_MST_12`: `(DFLT_QST_SET_ID IS NULL OR PERSONA_ID IS NOT NULL)`
 
@@ -1971,7 +1975,7 @@ erDiagram
 | 4 | `PRE_RPT_ID` | 사전 리포트 ID | VARCHAR2(20 CHAR) | Y | FK | 만들 때 쓴 사전 리포트(공통 부분) → ITV_EXP_PRE_RPT.PRE_RPT_ID. 없었거나 실패했으면 NULL |
 | 5 | `CUR_YN` | 현재 여부 | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다. (지원자ID, 에이전트)마다 하나 |
 | 6 | `GEN_STAT` | 생성 상태 | VARCHAR2(20 CHAR) | N |  | RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED |
-| 7 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) |
+| 7 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · APPLICANT_INFO_CHANGED(다시 불러온 지원자 정보가 바뀜, 자동. 2026-12-17) · MANUAL(사람이 다시 만들기를 누름) |
 | 8 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다 |
 | 9 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 |
 | 10 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다 |
@@ -2001,7 +2005,7 @@ erDiagram
 - CHECK `CK_ITV_EXP_TYPE_RPT_04`: `((GEN_STAT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_STAT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
 - CHECK `CK_ITV_EXP_TYPE_RPT_05`: `(CUR_YN = 'N' OR GEN_STAT = 'SUCCEEDED')`
 - CHECK `CK_ITV_EXP_TYPE_RPT_06`: `(ATMPT_CNT >= 1)`
-- CHECK `CK_ITV_EXP_TYPE_RPT_07`: `(CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
+- CHECK `CK_ITV_EXP_TYPE_RPT_07`: `(CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
 - CHECK `CK_ITV_EXP_TYPE_RPT_08`: `(CUR_YN IN ('Y', 'N'))`
 
 ### 5.7 경력 면접 일정 · 면접 방 · 면접 후

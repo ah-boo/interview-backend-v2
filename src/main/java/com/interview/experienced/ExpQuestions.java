@@ -481,13 +481,10 @@ class ExpQuestions {
             }
             Sets of = sets.get(applicantId + "\n" + a.getId());
             if (of == null || of.latest == null) {
-                if (!set.matched) {
-                    set.status = "SKIPPED";
-                    set.reason = "이 면접 종류에 맞춰진 면접 일정이 없어 질문을 만들지 않습니다. 일정이 맞춰지면 만듭니다.";
-                } else {
-                    set.status = "NONE";
-                    set.reason = "아직 이 지원자의 질문을 만들지 않았습니다.";
-                }
+                // 2026-12-17: 면접 일정이 없어도 질문을 만든다(지원자 정보를 받으면 면접 종류마다 미리 만든다). 앞에는 일정이 없으면 SKIPPED 였다
+                // 쓰지 않는 면접 종류는 만들지 않는다(SKIPPED)
+                set.status = set.kindOff ? "SKIPPED" : "NONE";
+                set.reason = set.kindOff ? "면접 종류를 사용하지 않아 질문을 만들지 않습니다." : "아직 이 지원자의 질문을 만들지 않았습니다.";
                 return set;
             }
             ExpQuestionSet latest = of.latest;
@@ -559,7 +556,7 @@ class ExpQuestions {
         ExpQuestionSet current;
         /** 가장 최근 묶음(상태). 없으면 null. */
         ExpQuestionSet latest;
-        /** 이 면접 종류에 맞춘 면접 일정이 있는가(있어야 질문을 만든다). */
+        /** 이 면접 종류에 맞춘 면접 일정이 있는가(화면에 일정을 보일 때 쓴다. 2026-12-17 부터 질문은 일정이 없어도 만든다). */
         boolean matched;
         String status;
         String reason = "";
@@ -597,16 +594,15 @@ class ExpQuestions {
 
         /**
          * 확인이 필요한가: 정상이 아니고(개수 부족 · 대체 질문 · 실패 · 만들기 전) 잠기지 않았고 쓰는 면접 종류다.
-         * 맞춘 일정이 없어진 면접 종류의 지난 결과는 확인할 것으로 세지 않는다(다시 만들 수 없다).
          */
         boolean needsCheck() {
-            return !locked && !kindOff && (type == null || matched) && ("SHORT".equals(status) || "FALLBACK".equals(status)
+            return !locked && !kindOff && ("SHORT".equals(status) || "FALLBACK".equals(status)
                     || "FAILED".equals(status) || "NONE".equals(status));
         }
 
-        /** 다시 만들 수 있는 면접 종류인가(코드가 기존 면접 유형과 맞고, 쓰는 면접 종류이고, 맞춘 면접 일정이 있다). */
+        /** 다시 만들 수 있는 면접 종류인가(코드가 기존 면접 유형과 맞고, 쓰는 면접 종류다). 면접 일정은 없어도 된다(2026-12-17). */
         boolean generatable() {
-            return type != null && !kindOff && matched;
+            return type != null && !kindOff;
         }
 
         private void putState(ObjectNode o) {

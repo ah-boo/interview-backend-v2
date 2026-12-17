@@ -1,7 +1,7 @@
 # DB 명명 규칙
 
 > 2026-12-16 초안, **2026-12-17 확정 · 적용**(초안의 선택을 그대로 확정했다. 4장).
-> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 51개, 칸 약 550개(이름 309가지).
+> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 51개, 칸 약 550개(이름 312가지).
 > **이름의 정본은 이 문서의 표다.** 3장과 부록 A · B 를 고친 뒤 `python db/naming/build_names.py` 를 돌리면 `db/naming/abbreviations.tsv` · `names.tsv` 가 다시 만들어지고, 빌드(`OracleSchemaTest`)가 엔티티의 이름을 이 파일로 검사한다.
 > "지금" 열은 2026-12-17 까지 쓰던 옛 이름이다(옛 문서 · 옛 DB 를 읽을 때 찾아보는 용도).
 
@@ -284,7 +284,7 @@
 | 장치 | 역할 |
 |---|---|
 | 약어 사전 파일 `db/naming/abbreviations.tsv` | 낱말 → 약어. 이 문서 3장에서 `build_names.py` 가 뽑는다(정본은 이 문서). 새 이름은 여기서만 찾는다 |
-| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 51개, 칸 309가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
+| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 51개, 칸 312가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
 | 자동 검사 | `OracleSchemaTest`: 사전에 없는 낱말, 부록에 없는 이름, 소문자, 길이(표 26 · 칸 30), `ITV_` 없는 표, 모양이 다른 인덱스 · 시퀀스 이름, 유니크가 있으면 빌드가 실패한다. `PersonalColumnTest`: 개인정보 칸에 `_ENC` · `_HASH` 가 없으면 실패한다(2.6절). `TablePrefixTest`: 매퍼 XML 의 표 이름이 `schema.sql` 에 있는지 본다 |
 | 작업 지침 | `AGENTS.md` 2장과 엔티티 추가 절차(skill `add-entity-and-migration`)에 "이름을 지어내지 않는다. 사전을 먼저 본다"를 적었다 |
 | 칸 설명 | 모든 칸의 한글 설명(COMMENT)과 DB 명세서는 그대로 둔다. 약어 옆에 뜻이 늘 있다 |
@@ -346,7 +346,7 @@
 | 경력 | `experienced_follow_up_adoption` | `ITV_EXP_FLW_ADPT` | 경력 꼬리 질문 채택 |
 | 경력 | `experienced_mail_delivery` | `ITV_EXP_MAIL_SEND` | 경력 메일 발송 |
 
-## 부록 B. 칸 이름 (309가지)
+## 부록 B. 칸 이름 (312가지)
 
 같은 이름의 칸은 어느 표에서나 같은 새 이름을 쓴다. 한글 이름은 설계의 칸 설명에서 가져왔고, 설명이 길면 약어 사전의 한글 뜻을 이어 적었다. 자세한 뜻은 DB 명세서에 있다.
 
@@ -481,6 +481,7 @@
 | `hobby_and_skill` | `HOBBY_SKILL` | 취미 · 특기 | 1 |
 | `import_id` | `IMP_ID` | 가져오기 ID | 2 |
 | `import_status` | `IMP_STAT` | 가져오기 상태 | 1 |
+| `import_type` | `IMP_TYPE` | 가져오기 종류 | 1 |
 | `include_good` | `GOOD_INCL_YN` | 우수 포함 | 1 |
 | `include_quote` | `QUOTE_INCL_YN` | 인용 포함 | 1 |
 | `include_unknown` | `UNKN_INCL_YN` | 미확인 포함 | 1 |
@@ -628,6 +629,7 @@
 | `skip_reason` | `SKIP_RSN` | 건너뜀 사유 | 1 |
 | `sort_order` | `SORT_SEQ` | 정렬 순번 | 3 |
 | `source_file_key` | `SRC_FILE_KEY` | 원본 파일 키 | 1 |
+| `source_updated_at` | `SRC_UPD_DT` | 원본 기준일 | 1 |
 | `sourcing_channel` | `SRCNG_CHNL` | 발굴경로 | 1 |
 | `speaker` | `SPKR` | 화자 | 1 |
 | `speaker_method` | `SPKR_MTHD` | 화자 방식 | 1 |
@@ -654,6 +656,7 @@
 | `transcript_source` | `TRNSCR_SRC` | 전사 출처 | 1 |
 | `unsure_action` | `UNSURE_ACTN` | 불확실 처리 | 1 |
 | `untyped_applicant_count` | `NOTYPE_APLCNT_CNT` | 유형없음 지원자 수 | 1 |
+| `updated_applicant_count` | `UPD_APLCNT_CNT` | 수정된 지원자 수 | 1 |
 | `updated_at` | `UPD_DT` | 수정일 | 51 |
 | `updated_by` | `UPD_ID` | 수정자 사번 | 51 |
 | `usage_status` | `USE_STAT` | 사용 상태 | 1 |

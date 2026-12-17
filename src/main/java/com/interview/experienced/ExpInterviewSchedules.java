@@ -67,6 +67,21 @@ class ExpInterviewSchedules {
     }
 
     /**
+     * 정보를 바꾸지 않는 지원자: 면접일이 지났거나 면접 방을 시작한(started: 면접 키) 면접 일정이 하나라도 있다(2026-12-17).
+     * 수정된 지원자 정보가 와도 받지 않는다(보던 사전 리포트 · 질문이 바뀌지 않게. 질문 잠금과 같은 기준).
+     */
+    Set<String> frozenApplicants(Set<String> started) {
+        LocalDate today = Times.today();
+        Set<String> out = new HashSet<String>();
+        for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
+            if (!e.isDeleted() && (e.getStartAt().toLocalDate().isBefore(today) || started.contains(e.getInterviewId()))) {
+                out.add(e.getApplicantNumber());
+            }
+        }
+        return out;
+    }
+
+    /**
      * 받은 면접 일정 줄로 갱신한다. rows: 받은 줄(칸 이름은 가져오는 곳의 것: interview_id, applicant_id, interview_type, interview_date,
      * start_time, end_time, room_name, interviewers[]{employee_no, knox_id}). started: 면접 방을 시작한(진행 중이거나 끝난) 면접의 면접 키(EIV…).
      * 지원자 정보를 넣은 뒤에 부른다(지원자의 유형으로 맞춘다).

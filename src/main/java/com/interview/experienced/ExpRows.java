@@ -34,6 +34,7 @@ final class ExpRows {
         a.setApplyDepartmentName(cut(s(r, "apply_dept_name"), 100));
         a.setRecruiterEmployeeNumber(cut(s(r, "recruiter_code"), 30));
         a.setDataBaseAt(day(s(r, "data_base_date")));
+        a.setSourceUpdatedAt(dateTime(s(r, "source_updated_at")));
         // 병역은 저장만 한다(2026-12-15). 아래 row(ExpApplicant) 에는 넣지 않아 화면 · AI 로 가지 않는다
         a.setMilitaryServiceStatus(cut(s(r, "military_status"), 20));
         a.setMilitaryPeriod(cut(s(r, "military_period"), 50));
@@ -205,6 +206,19 @@ final class ExpRows {
         }
         try {
             return LocalDate.parse(v.substring(0, 10)).atStartOfDay();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    /** 시각까지 있는 날짜(`YYYY-MM-DDTHH:mm:ss` · `YYYY-MM-DD HH:mm:ss[.SSS]`). 날짜만 있으면 그 날 0시. 읽지 못하면 null. */
+    static LocalDateTime dateTime(String v) {
+        if (v == null || v.trim().length() < 10) {
+            return null;
+        }
+        String t = v.trim().replace(' ', 'T');
+        try {
+            return t.length() == 10 ? LocalDate.parse(t).atStartOfDay() : LocalDateTime.parse(t);
         } catch (DateTimeParseException e) {
             return null;
         }

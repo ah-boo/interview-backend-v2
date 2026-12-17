@@ -24,10 +24,10 @@
 | 6 | 면접 일정 | 채용 면접 시스템의 뷰로, 같은 불러오기에서 받는다. `../20261201/` 의 두 표를 그대로 쓴다. 내부에서 보고 다시 고칠 수 있다 **(결정, 표는 임시)** |
 | 7 | 유형 | 코드(`APPLICANT_TYPE` 경력 넷)로 관리하고, 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번) **(결정)** |
 | 8 | 다시 지원 | 같은 사람이 다시 지원해도 지원자ID가 새로 생긴다. 다른 지원자로 본다 **(결정)** |
-| 9 | 이미 있는 지원자 | 불러올 때 우리 쪽 경력 기본사항과 견주어 **새 지원자만 받고**, 이미 있는 지원자는 건너뛴다. 새로 받았는지 건너뛰었는지 지원자별로 기록한다. 뷰에 고친 날짜 같은 값이 없을 수 있어서다 **(결정)** |
+| 9 | 이미 있는 지원자 | **2026-12-17 바뀜**: 뷰에 기준일(수정일이 있으면 수정일, 없으면 등록일)이 있어, 최근 한 달 치를 읽어 우리 쪽과 견준다. 없는 지원자는 새로 받고, 기준일이 우리 쪽보다 나중인 지원자는 정보를 바꾼다. 그 밖에는 건너뛴다. 지원자별로 결과(새로 받음 · 수정됨 · 건너뜀)를 기록한다 **(결정)**. 앞(2026-12-05)에는 새 지원자만 받았다 |
 | 10 | 화면에서 숨기기 | 최종 면접이 끝나고 30일이 지나면 화면에서 보이지 않게 한다 **(결정)** |
 | 11 | 사전 리포트 · 질문 표 | 신입과 같은 모양의 **경력 전용 표**로 따로 둔다 **(결정)** |
-| 12 | 질문을 만드는 면접 종류 | 사전 리포트는 새 지원자의 첨부파일 처리가 끝나면 만들고, 질문 묶음은 **면접 일정이 맞춰진 면접 종류만** 만든다 **(결정)** |
+| 12 | 질문을 만드는 면접 종류 | 사전 리포트는 지원자의 첨부파일 처리가 끝나면 만들고, 질문 묶음은 지원자의 유형에 있는 쓰는 면접 종류마다 만든다. **2026-12-17 바뀜: 면접 일정이 없어도 만든다**(앞에는 면접 일정이 맞춰진 면접 종류만 만들었다). 수정된 지원자는 둘 다 다시 만든다 **(결정)** |
 | 13 | 다시 추출한 뒤 | 사전 리포트 · 기본 질문 묶음을 **자동으로 다시 만들어 덮어쓴다** **(결정)** |
 | 14 | 면접 한 건 | 면접 일정 한 줄. 한 사람이 HR면접 · 기술면접을 보면 면접이 둘이다 **(결정)** |
 | 14a | 면접 키 | 면접 키는 **우리가 만든다**(`INTV_ID`, `EIV` + 날짜 + 순번). 채용 면접 시스템의 면접ID(`SCHD_NO`)는 기록용으로 저장한다. 화면 · Agent도 이 키를 쓴다 **(결정)** |
@@ -147,7 +147,14 @@ erDiagram
    - 한 번에 하나만 돈다. 불러오는 중이면 409 `IMPORT_RUNNING`(3.9. 서버가 막는다. DB 제약은 없다. 2026-12-17).
    - 새 지원자의 정보 · 첨부파일 목록, 그리고 면접 일정을 한 트랜잭션에서 넣고 바꾸고, 불러오기 기록에 수를 남긴다. 실패하면 모두 되돌린다.
    - 뷰의 칸과 우리 칸의 짝은 실제 뷰 정의를 받은 뒤 맞춘다. 지금은 경력 파일 8개의 항목을 기준으로 둔다(3절 표의 "원본 항목" 열) **(임시)**.
-2. **새 지원자만 받는다(결정, 2026-12-05 사용자 "우리 쪽에 정보가 있는 사람들은 받아오면 안 되니까", "새 지원자만 받음")**:
+2. **없는 지원자는 새로 받고, 수정된 지원자는 정보를 바꾼다(2026-12-17 사용자 결정. 앞에는 새 지원자만 받았다)**:
+   - 지원자 정보 받기와 면접 일정 받기는 따로 돈다(같은 때에 차례로. 기록과 성공 · 실패가 따로 남는다. 불러오기 기록의 `IMP_TYPE`).
+   - 뷰에서 기준일(수정일이 있으면 수정일, 없으면 등록일. 시각까지)이 최근 한 달(`app.experienced.sync-window-days`) 안인 지원자와 그 지원자의 줄을 모두 읽어 우리 쪽과 견준다. 기준일은 기본사항의 `SRC_UPD_DT` 에 저장한다.
+   - 우리 쪽에 없으면 새로 받는다(`NEW`). 있고 받은 기준일이 저장한 값보다 나중이면 수정된 지원자다(`UPDATED`): 기본사항은 그 줄을 고치고(등록일은 그대로), 여섯 표는 그 지원자의 줄을 실제로 지우고 새로 넣는다. 유형을 다시 정한다. 첨부파일은 순번으로 견주어 새 파일은 넣고, 파일 키 · 이름 · 크기가 달라진 파일은 원본부터 다시 받고, 없어진 파일은 지움 표시한다.
+   - 그 밖에는 건너뛴다(`EXISTS`): 기준일이 같다. 또는 면접일이 지났거나 면접 방을 시작한 면접 일정이 하나라도 있는 지원자다(보던 사전 리포트 · 질문이 바뀌지 않게 받지 않는다).
+   - 수정된 지원자의 사전 리포트와 질문은 다시 만든다(만든 까닭 `APPLICANT_INFO_CHANGED`. 첨부파일이 바뀌었으면 `ATTACHMENT_CHANGED`).
+   - 면접 일정은 면접일이 받는 날이거나 그 뒤인 것만 읽어 견준다(6번).
+   - 아래는 앞(2026-12-05)의 규칙이다. "사용자: 우리 쪽에 정보가 있는 사람들은 받아오면 안 되니까", "새 지원자만 받음":
    - 뷰의 지원자ID를 우리 경력 기본사항(지움 표시한 줄 포함)과 견준다. 우리 쪽에 없는 지원자만 일곱 표(기본사항 · 학력 · 근무경력 · 연구경력 · 어학자격 · 면담지원활동 · 지원동기)와 첨부파일 목록에 넣는다.
    - 우리 쪽에 이미 있는 지원자는 정보 · 첨부파일을 다시 받지 않는다. 그래서 채용 시스템에서 나중에 고친 내용(학력 정정, 첨부파일 추가 등)은 들어오지 않는다. 뷰에 고친 날짜 같은 값이 없을 수 있어 이렇게 정했다. DB를 더 본 뒤 바꿀 수 있다(사용자 "우선은").
    - **기록**: 뷰에 있던 지원자마다 불러오기 결과(3.10)에 한 줄 남긴다. 새로 받았으면 `NEW`, 이미 있어 건너뛰었으면 `EXISTS`. 화면은 "새로 받음 N명 · 이미 있어 건너뜀 N명"과 그 목록을 보인다.
@@ -176,7 +183,7 @@ erDiagram
    - 30일은 서버 설정 값으로 둔다 **(임시)**. 관리자가 화면에서 바꾸게 할지는 정하지 않았다.
    - 면접 일정이 하나도 맞춰지지 않은 지원자는 이 규칙에 걸리지 않아 계속 보인다.
 5. **첨부파일(결정, 2026-12-05)**:
-   - 목록은 뷰로 받고(새 지원자만), 원본 파일은 원본 파일 키(`SRC_FILE_KEY`)로 API를 불러 하나씩 받는다.
+   - 목록은 뷰로 받고(새 지원자와 수정된 지원자의 것), 원본 파일은 원본 파일 키(`SRC_FILE_KEY`)로 API를 불러 하나씩 받는다.
    - **상태**: 줄은 `WAITING`(받기 전)으로 넣고, 불러오기 트랜잭션이 끝난 뒤 따로 받는다. 받으면 `RUNNING` → 추출 결과(`OK` · `LOW` · `FAILED`), 받지 못하면 `DOWNLOAD_FAILED`.
    - **다시 추출**(목업 `…/attachments/re-extract`): 받기 실패한 파일이면 파일부터 다시 받는다. 회차 + 1, 다시 누른 사람은 수정아이디에 남는다. 추출이 실패하거나 정상이던 것이 글자 적음으로 나오면 앞의 글과 상태를 그대로 두고 까닭만 적는다(2026-12-16). 글이 달라졌으면 사전 리포트 · 기본 질문 묶음을 자동으로 다시 만든다(9번의 3, 2026-12-05 사용자 결정. `../20261201/db-rules.md` 9절 4번의 "다시 만들지 않는다"는 바뀌었다).
    - **면접일이 지난 지원자의 잠금(결정, 2026-11-27 목업 결정을 2026-12-05 설계에 넣음, 사용자 "권장대로")**: 그 지원자의 맞춘 면접 일정 가운데 가장 늦은 면접일의 다음 날 0시부터 첨부파일 다시 추출을 막는다(409 `APPLICANT_CLOSED` "면접일이 지난 지원자는 고칠 수 없습니다." **(임시: 글)**). 면접 일정이 없는 지원자는 잠기지 않는다. 저장하지 않고 읽을 때 계산한다. 질문 다시 만들기는 따로 면접 당일부터 막는다(9번).
@@ -195,7 +202,7 @@ erDiagram
    2. **질문 묶음을 만드는 때**: 면접 일정이 맞춰진(`MATCHED`) 면접 종류만, 사전 리포트가 끝난 뒤 만든다. 일정이 나중에 맞춰지면 그때 만든다. 유형이 없는 지원자는 사전 리포트 · 질문을 만들지 않는다.
    3. **다시 추출한 뒤(결정, 사용자 "다시 추출했으면 그냥 덮어 쓰는 게 맞을 것 같아")**: 다시 추출이 끝나 **쓰는 파일이나 글이 달라졌으면**(`EXTR_TXT_RND`) 그 지원자의 사전 리포트와 기본 질문 묶음을 자동으로 다시 만든다(까닭 `ATTACHMENT_CHANGED`). 글이 같으면 그대로 둔다. 질문이 잠긴 면접 종류가 하나라도 있으면 사전 리포트와 질문을 모두 그대로 둔다. 만드는 중에 추출이 끝났으면 만들기가 끝난 뒤 다시 견준다(2026-12-16 사용자 결정). 새로 만든 것이 지금 쓰는 줄이 되고 앞의 것은 지난 줄로 남는다. 맞는 에이전트가 없거나 사용 여부가 `N` 인 면접 종류는 다시 만들지 않는다(목업과 같다, 2026-12-06 대조). 그래서 "다시 만들 것" 칸(신입의 `REGEN_NEED_YN`)을 두지 않는다.
    4. **면접위원 묶음**은 다시 만들지 않는다. 그 면접의 지금 쓰는 기본 묶음이 면접위원 묶음보다 늦게 만들어졌으면 "기본 질문이 새로 만들어졌다"를 보인다(저장하지 않고 계산).
-   5. 만든 까닭은 `FIRST` · `ATTACHMENT_CHANGED` · `MANUAL` 셋이다(신입의 지원자 정보가 바뀜은 없다. 경력 지원자 정보는 다시 받지 않는다).
+   5. 만든 까닭은 `FIRST` · `ATTACHMENT_CHANGED` · `APPLICANT_INFO_CHANGED`(2026-12-17 더함: 다시 불러온 지원자 정보가 바뀜) · `MANUAL` 넷이다.
    6a. **처음 질문으로 · 물었음 표시 · 질문마다 페르소나**: 신입과 같다(`new-grad-generation-db.md` 2.2의 6 · 7 · 8번. 8번은 2026-12-09, 요청에 `interviewType` 이 없는 것만 다르다). 경력의 물었음 표시는 꼬리 질문 추천도 가리키는데, 추천의 표시는 묶음이 바뀌어도 옮기거나 지우지 않는다(추천은 면접 방에 붙는다).
    6b. **사전 리포트와 질문을 따로 다시 만들기(결정, 2026-12-09)**: 신입과 같다(`new-grad-generation-db.md` 2.2의 9번 · 2.5 "사전 리포트를 다시 만들기 전에 만든 질문"). 경로는 `POST /experienced/applicants/{지원자ID}/pre-interview-report/regenerate`. 다시 추출한 뒤의 자동 생성(3번)은 전처럼 사전 리포트와 질문을 함께 만든다.
    6. 질문 묶음과 면접은 따로 잇지 않는다. 지원자 한 명의 한 면접 종류에는 맞춘 일정이 하나뿐이라 (지원자ID, 에이전트)로 찾는다.
@@ -222,7 +229,7 @@ erDiagram
 
 ### 3.1 `ITV_EXP_APLCNT_MST` — 경력 기본사항
 
-지원자당 1줄. 뷰의 기본사항과 우리가 정한 값(유형). 처음 받은 뒤에는 다시 받지 않는다(2절 2번). 원본: 기본사항(11).
+지원자당 1줄. 뷰의 기본사항과 우리가 정한 값(유형). 채용 시스템에서 수정되면 다시 불러올 때 고친다(2절 2번. 2026-12-17). 원본: 기본사항(11).
 
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
@@ -235,6 +242,7 @@ erDiagram
 | `APLY_DEPT_NM` | VARCHAR2(100 CHAR) | Y |  | 지원부서명. 화면에 보이는 값 | 지원부서 |
 | `RECRTR_EMP_NO` | VARCHAR2(30 CHAR) | Y |  | 채용담당자 사번. 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 `-`. 2026-12-05 사용자) | 채용담당자 |
 | `DATA_BASE_DT` | TIMESTAMP | Y |  | 데이터기준일 | 데이터기준일 |
+| `SRC_UPD_DT` | TIMESTAMP | Y |  | 원본 기준일. 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일). 다시 불러올 때 뷰의 값이 더 나중이면 수정된 지원자다(2026-12-17) | 수정일 · 등록일 |
 | `APLCNT_TYPE` | VARCHAR2(30 CHAR) | Y |  | 유형 코드. 코드 그룹 `APPLICANT_TYPE` 의 경력 넷(`PHD` · `CAREER` · `CAREER_PHD` · `CAREER_MASTER`). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
 | `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
@@ -464,11 +472,13 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `IMP_ID` | VARCHAR2(20 CHAR) | N |  | 불러오기 기록 ID. `EXI` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `EXI2026120500000001`. 시퀀스 `ITV_EXP_SEQ` | - |
+| `IMP_TYPE` | VARCHAR2(20 CHAR) | N |  | 불러오기 종류 `APPLICANT`(지원자 정보 받기) · `SCHEDULE`(면접 일정 받기). 2026-12-17 | - |
 | `IMP_STAT` | VARCHAR2(20 CHAR) | N |  | 결과 `RUNNING`(불러오는 중) · `SUCCEEDED`(성공) · `FAILED`(실패) | - |
 | `FAIL_RSN` | VARCHAR2(1000 CHAR) | Y |  | 실패한 까닭(뷰에 연결하지 못함 등) | - |
 | `RCV_APLCNT_CNT` | NUMBER(10) | Y |  | 받은 지원자 수 | - |
 | `NEW_APLCNT_CNT` | NUMBER(10) | Y |  | 새로 받은 지원자 수 | - |
-| `EXIST_APLCNT_CNT` | NUMBER(10) | Y |  | 우리 쪽에 이미 있어 건너뛴 지원자 수 | - |
+| `UPD_APLCNT_CNT` | NUMBER(10) | Y |  | 수정된 지원자 수(2026-12-17) | - |
+| `EXIST_APLCNT_CNT` | NUMBER(10) | Y |  | 바뀐 것이 없어(또는 면접일이 지나 · 면접을 시작해) 건너뛴 지원자 수 | - |
 | `NOTYPE_APLCNT_CNT` | NUMBER(10) | Y |  | 유형을 정할 수 없는 지원자 수(화면 알림 "유형을 정할 수 없는 지원자 N명") | - |
 | `NEW_ATCH_CNT` | NUMBER(10) | Y |  | 새로 받은 지원자의 첨부파일 수(트랜잭션 뒤에 받는다) | - |
 | `RCV_SCHD_CNT` | NUMBER(10) | Y |  | 받은 면접 일정 수 | - |
@@ -486,6 +496,7 @@ erDiagram
   - `CHECK (REGEXP_LIKE(IMP_ID, '^EXI[0-9]{16}$'))`
   - `CHECK (IMP_STAT IN ('RUNNING', 'SUCCEEDED', 'FAILED'))`
   - `CHECK ((IMP_STAT = 'RUNNING' AND FIN_DT IS NULL) OR (IMP_STAT <> 'RUNNING' AND FIN_DT IS NOT NULL))`
+  - `CHECK (IMP_TYPE IN ('APPLICANT', 'SCHEDULE'))`
 - ID 매기기: `'EXI' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: 없음(기본사항과는 지원자ID 글자로 잇는다).
 - `RUNNING` 인 줄은 하나뿐이다. 작업과 버튼이 겹치면 나중 것이 막힌다(409 `IMPORT_RUNNING`). 서버가 지킨다. DB 제약은 없다(2026-12-17).
@@ -501,7 +512,7 @@ erDiagram
 |---|---|---|---|---|---|
 | `IMP_ID` | VARCHAR2(20 CHAR) | N |  | 어느 불러오기인가 → `ITV_EXP_APLCNT_IMP.IMP_ID` | - |
 | `APLCNT_NO` | VARCHAR2(20 CHAR) | N |  | 지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) | 지원자ID |
-| `RSLT_CD` | VARCHAR2(20 CHAR) | N |  | 결과 `NEW`(새로 받음) · `EXISTS`(우리 쪽에 이미 있어 건너뜀) | - |
+| `RSLT_CD` | VARCHAR2(20 CHAR) | N |  | 결과 `NEW`(새로 받음) · `UPDATED`(수정되어 정보를 바꿈. 2026-12-17) · `EXISTS`(건너뜀) | - |
 | `APLCNT_NM` | VARCHAR2(50 CHAR) | Y |  | 그때 뷰의 이름. 건너뛴 지원자도 목록에서 누구인지 보이게 남긴다 | 성명 |
 | `APLCNT_NM_ENC` | VARCHAR2(300 CHAR) | Y |  | 지원자 이름 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
 | `APLCNT_NM_HASH` | VARCHAR2(300 CHAR) | Y |  | 지원자 이름 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
@@ -515,8 +526,8 @@ erDiagram
 - 제약:
   - 기본 키 (`IMP_ID`, `APLCNT_NO`)
   - `CHECK (DEL_YN IN ('Y', 'N'))`
-  - `CHECK (RSLT_CD IN ('NEW', 'EXISTS'))`
-  - `CHECK (RSLT_CD = 'NEW' OR APLCNT_TYPE IS NULL)`
+  - `CHECK (RSLT_CD IN ('NEW', 'UPDATED', 'EXISTS'))`
+  - `CHECK (RSLT_CD IN ('NEW', 'UPDATED') OR APLCNT_TYPE IS NULL)`
 - 외래 키: `IMP_ID` → `ITV_EXP_APLCNT_IMP.IMP_ID`.
 - 찾기용 인덱스 `APLCNT_NO`: 지원자 한 명이 언제 받혔고 언제 건너뛰어졌는지.
 - 유형을 정할 수 없는 새 지원자는 `RSLT_CD` = `NEW`, `APLCNT_TYPE` = NULL 이다(불러오기 기록의 `NOTYPE_APLCNT_CNT` 와 같다).
@@ -598,7 +609,7 @@ erDiagram
 | `FAIL_RSN` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭. 질문 묶음은 개수 부족의 까닭도 적는다 | - |
 | `AI_MODEL_NM` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 | - |
 | `PROMPT_VER` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, `common-report-v1`. 2026-12-15 더함). 그 전에 만든 줄은 NULL | - |
-| `CRT_CAUSE` | VARCHAR2(30 CHAR) | N |  | 만든 까닭 `FIRST`(처음) · `ATTACHMENT_CHANGED`(다시 추출해 첨부파일이 바뀜, 자동) · `MANUAL`(사람이 다시 만들기를 누름) | - |
+| `CRT_CAUSE` | VARCHAR2(30 CHAR) | N |  | 만든 까닭 `FIRST`(처음) · `ATTACHMENT_CHANGED`(다시 추출해 첨부파일이 바뀜, 자동) · `APPLICANT_INFO_CHANGED`(다시 불러온 지원자 정보가 바뀜, 자동. 2026-12-17) · `MANUAL`(사람이 다시 만들기를 누름) | - |
 | `CUR_YN` | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 `Y` | - |
 | `GEN_DT` | TIMESTAMP | Y |  | 다 만든 때 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
@@ -615,7 +626,7 @@ erDiagram
   - `CHECK ((GEN_STAT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_STAT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
   - `CHECK (CUR_YN = 'N' OR GEN_STAT = 'SUCCEEDED')`
   - `CHECK (ATMPT_CNT >= 1)`
-  - `CHECK (CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
+  - `CHECK (CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
   - `CHECK (CUR_YN IN ('Y', 'N'))`
 - ID 매기기: `'EPR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: 없음(기본사항과는 지원자ID 글자로 잇는다).
@@ -668,7 +679,7 @@ erDiagram
 | `FAIL_RSN` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭 | - |
 | `AI_MODEL_NM` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 | - |
 | `PROMPT_VER` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, 지금 `kind-report-v4`) | - |
-| `CRT_CAUSE` | VARCHAR2(30 CHAR) | N |  | 만든 까닭 `FIRST` · `ATTACHMENT_CHANGED` · `MANUAL`(질문 묶음과 같은 값. 처음 만들면 늘 `FIRST`) | - |
+| `CRT_CAUSE` | VARCHAR2(30 CHAR) | N |  | 만든 까닭 `FIRST` · `ATTACHMENT_CHANGED` · `APPLICANT_INFO_CHANGED` · `MANUAL`(질문 묶음과 같은 값. 처음 만들면 늘 `FIRST`) | - |
 | `CUR_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 지금 쓰는 줄인가. 다 만든 줄만 `Y`. (지원자ID, 에이전트)마다 하나 | - |
 | `GEN_DT` | TIMESTAMP | Y |  | 다 만든 때 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
@@ -736,7 +747,7 @@ erDiagram
 | `FAIL_RSN` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭. 질문 묶음은 개수 부족의 까닭도 적는다 | - |
 | `AI_MODEL_NM` | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 | - |
 | `PROMPT_VER` | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자, `questions-v1`. 2026-12-15 더함). 그 전에 만든 줄은 NULL | - |
-| `CRT_CAUSE` | VARCHAR2(30 CHAR) | N |  | 만든 까닭 `FIRST`(처음) · `ATTACHMENT_CHANGED`(다시 추출해 첨부파일이 바뀜, 자동) · `MANUAL`(사람이 다시 만들기를 누름) | - |
+| `CRT_CAUSE` | VARCHAR2(30 CHAR) | N |  | 만든 까닭 `FIRST`(처음) · `ATTACHMENT_CHANGED`(다시 추출해 첨부파일이 바뀜, 자동) · `APPLICANT_INFO_CHANGED`(다시 불러온 지원자 정보가 바뀜, 자동. 2026-12-17) · `MANUAL`(사람이 다시 만들기를 누름) | - |
 | `CUR_YN` | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 `Y` | - |
 | `GEN_DT` | TIMESTAMP | Y |  | 다 만든 때 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
@@ -756,7 +767,7 @@ erDiagram
   - `CHECK ((GEN_RSLT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_RSLT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
   - `CHECK (CUR_YN = 'N' OR GEN_RSLT IN ('OK', 'SHORT', 'FALLBACK'))`
   - `CHECK (ATMPT_CNT >= 1)`
-  - `CHECK (CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL'))`
+  - `CHECK (CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'APPLICANT_INFO_CHANGED', 'MANUAL'))`
   - `CHECK (CUR_YN IN ('Y', 'N'))`
 - ID 매기기: `'EQS' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_QST_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: `AGENT_ID` → `ITV_AGENT_MST.AGENT_ID`, `PRE_RPT_ID` → `ITV_EXP_PRE_RPT.PRE_RPT_ID`, `TYPE_RPT_ID` → `ITV_EXP_TYPE_RPT.TYPE_RPT_ID`(찾기용 인덱스도 둔다), `BASE_QST_SET_ID` → `ITV_EXP_QST_MST.QST_SET_ID`.

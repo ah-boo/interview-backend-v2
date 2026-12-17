@@ -1,5 +1,7 @@
 package com.interview.experienced;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,22 +33,26 @@ public class ViewExperiencedSource implements ExperiencedSource {
     private final ExperiencedFileApiClient files;
 
     @Override
-    public Map<String, List<ObjectNode>> fetch() {
-        // 연결 하나로 이어서 읽는다
+    public Map<String, List<ObjectNode>> fetchApplicants(final LocalDateTime since) {
+        // 연결 하나로 이어서 읽는다. 기준일이 since 이거나 그 뒤인 지원자와 그 지원자의 줄만 읽는다
         return db.read(mapper -> {
             Map<String, List<ObjectNode>> out = new LinkedHashMap<String, List<ObjectNode>>();
-            out.put(ExpKinds.APPLICANT, ExperiencedViewDb.rows(mapper.applicants()));
-            out.put(ExpKinds.EDUCATION, ExperiencedViewDb.rows(mapper.educations()));
-            out.put(ExpKinds.WORK, ExperiencedViewDb.rows(mapper.workCareers()));
-            out.put(ExpKinds.RESEARCH, ExperiencedViewDb.rows(mapper.researchCareers()));
-            out.put(ExpKinds.CERT, ExperiencedViewDb.rows(mapper.languageCerts()));
-            out.put(ExpKinds.ACTIVITY, ExperiencedViewDb.rows(mapper.activities()));
-            out.put(ExpKinds.MOTIVATION, ExperiencedViewDb.rows(mapper.motivations()));
-            out.put(ExpKinds.ATTACHMENT, ExperiencedViewDb.rows(mapper.attachments()));
-            out.put(ExpKinds.INTERVIEW,
-                    withInterviewers(ExperiencedViewDb.rows(mapper.interviews()), ExperiencedViewDb.rows(mapper.interviewers())));
+            out.put(ExpKinds.APPLICANT, ExperiencedViewDb.rows(mapper.applicants(since)));
+            out.put(ExpKinds.EDUCATION, ExperiencedViewDb.rows(mapper.educations(since)));
+            out.put(ExpKinds.WORK, ExperiencedViewDb.rows(mapper.workCareers(since)));
+            out.put(ExpKinds.RESEARCH, ExperiencedViewDb.rows(mapper.researchCareers(since)));
+            out.put(ExpKinds.CERT, ExperiencedViewDb.rows(mapper.languageCerts(since)));
+            out.put(ExpKinds.ACTIVITY, ExperiencedViewDb.rows(mapper.activities(since)));
+            out.put(ExpKinds.MOTIVATION, ExperiencedViewDb.rows(mapper.motivations(since)));
+            out.put(ExpKinds.ATTACHMENT, ExperiencedViewDb.rows(mapper.attachments(since)));
             return out;
         });
+    }
+
+    @Override
+    public List<ObjectNode> fetchInterviews(final LocalDate from) {
+        return db.read(mapper -> withInterviewers(ExperiencedViewDb.rows(mapper.interviews(from, from.toString())),
+                ExperiencedViewDb.rows(mapper.interviewers(from, from.toString()))));
     }
 
     /** 면접 일정 줄에 그 면접의 면접위원을 `interviewers` 로 넣는다(면접위원이 없는 면접은 빈 목록). */

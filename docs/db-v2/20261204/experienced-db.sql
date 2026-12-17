@@ -22,10 +22,12 @@
 -- 경력 불러오기 기록
 CREATE TABLE ITV_EXP_APLCNT_IMP (
   IMP_ID            VARCHAR2(20 CHAR) NOT NULL,
+  IMP_TYPE          VARCHAR2(20 CHAR) NOT NULL,
   IMP_STAT          VARCHAR2(20 CHAR) NOT NULL,
   FAIL_RSN          VARCHAR2(1000 CHAR),
   RCV_APLCNT_CNT    NUMBER(10),
   NEW_APLCNT_CNT    NUMBER(10),
+  UPD_APLCNT_CNT    NUMBER(10),
   EXIST_APLCNT_CNT  NUMBER(10),
   NOTYPE_APLCNT_CNT NUMBER(10),
   NEW_ATCH_CNT      NUMBER(10),
@@ -41,18 +43,21 @@ CREATE TABLE ITV_EXP_APLCNT_IMP (
   CONSTRAINT CK_ITV_EXP_APLCNT_IMP_01 CHECK (DEL_YN IN ('Y', 'N')),
   CONSTRAINT CK_ITV_EXP_APLCNT_IMP_02 CHECK (REGEXP_LIKE(IMP_ID, '^EXI[0-9]{16}$')),
   CONSTRAINT CK_ITV_EXP_APLCNT_IMP_03 CHECK (IMP_STAT IN ('RUNNING', 'SUCCEEDED', 'FAILED')),
-  CONSTRAINT CK_ITV_EXP_APLCNT_IMP_04 CHECK ((IMP_STAT = 'RUNNING' AND FIN_DT IS NULL) OR (IMP_STAT <> 'RUNNING' AND FIN_DT IS NOT NULL))
+  CONSTRAINT CK_ITV_EXP_APLCNT_IMP_04 CHECK ((IMP_STAT = 'RUNNING' AND FIN_DT IS NULL) OR (IMP_STAT <> 'RUNNING' AND FIN_DT IS NOT NULL)),
+  CONSTRAINT CK_ITV_EXP_APLCNT_IMP_05 CHECK (IMP_TYPE IN ('APPLICANT', 'SCHEDULE'))
 );
-COMMENT ON TABLE ITV_EXP_APLCNT_IMP IS '경력 불러오기 기록. 채용 시스템 뷰에서 불러오기를 한 번 한 것이 한 줄(버튼 또는 매일 작업). 받은 수와 성공 · 실패';
+COMMENT ON TABLE ITV_EXP_APLCNT_IMP IS '경력 불러오기 기록. 채용 시스템 뷰에서 지원자 정보 또는 면접 일정을 한 번 받은 것이 한 줄(버튼 또는 매일 작업. 한 번 누르면 두 줄). 받은 수와 성공 · 실패';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.IMP_ID IS '불러오기 기록 ID. EXI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EXI2026120500000001. 시퀀스 ITV_EXP_SEQ';
+COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.IMP_TYPE IS '불러오기 종류. APPLICANT(지원자 정보 받기) · SCHEDULE(면접 일정 받기). 둘은 따로 돌고 따로 성공 · 실패한다(2026-12-17)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.IMP_STAT IS '불러오기 상태. 결과 RUNNING(불러오는 중) · SUCCEEDED(성공) · FAILED(실패)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.FAIL_RSN IS '실패 까닭. 뷰에 연결하지 못함 등';
-COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.RCV_APLCNT_CNT IS '받은 지원자 수';
+COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.RCV_APLCNT_CNT IS '받은 지원자 수. 채용 시스템에서 읽은 지원자 수(기준일이 읽는 범위 안인 지원자). 면접 일정 받기면 NULL';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.NEW_APLCNT_CNT IS '새로 받은 지원자 수';
-COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.EXIST_APLCNT_CNT IS '건너뛴 지원자 수. 우리 쪽에 이미 있어 건너뛴 지원자 수';
+COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.UPD_APLCNT_CNT IS '수정된 지원자 수. 받은 내용이 우리가 받아 둔 것과 달라 지우고 새로 만든 지원자 수(2026-12-17)';
+COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.EXIST_APLCNT_CNT IS '건너뛴 지원자 수. 우리 쪽에 이미 있고 바뀐 것이 없어(또는 면접일이 지났거나 면접을 시작해) 건너뛴 지원자 수';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.NOTYPE_APLCNT_CNT IS '유형 없는 지원자 수. 유형을 정할 수 없는 지원자 수(화면 알림 "유형을 정할 수 없는 지원자 N명")';
-COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.NEW_ATCH_CNT IS '새 첨부파일 수. 새로 받은 지원자의 첨부파일 목록 수(원본은 트랜잭션 뒤에 받는다)';
-COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.RCV_SCHD_CNT IS '받은 면접 일정 수';
+COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.NEW_ATCH_CNT IS '새 첨부파일 수. 새로 받은 지원자의 첨부파일 목록 수와 수정된 지원자의 넣은 · 바뀐 · 지운 첨부파일 수(원본은 트랜잭션 뒤에 받는다)';
+COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.RCV_SCHD_CNT IS '받은 면접 일정 수. 면접일이 받는 날이거나 그 뒤인 일정. 지원자 정보 받기면 NULL';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.SCHD_ALERT_CNT IS '일정 알림 수. 그때 지우지 않은 면접 일정 가운데 맞춘 결과가 MATCHED 가 아닌 수';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.FIN_DT IS '완료 일시. 끝난 때. 불러오는 중이면 NULL';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP.REG_ID IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
@@ -75,6 +80,7 @@ CREATE TABLE ITV_EXP_APLCNT_MST (
   APLY_DEPT_NM  VARCHAR2(100 CHAR),
   RECRTR_EMP_NO VARCHAR2(30 CHAR),
   DATA_BASE_DT  TIMESTAMP,
+  SRC_UPD_DT    TIMESTAMP,
   MIL_SVC_STAT  VARCHAR2(20 CHAR),
   MIL_PERIOD    VARCHAR2(50 CHAR),
   REG_ID        VARCHAR2(30 CHAR) NOT NULL,
@@ -85,9 +91,9 @@ CREATE TABLE ITV_EXP_APLCNT_MST (
   CONSTRAINT PK_ITV_EXP_APLCNT_MST PRIMARY KEY (APLCNT_NO),
   CONSTRAINT CK_ITV_EXP_APLCNT_MST_01 CHECK (DEL_YN IN ('Y', 'N'))
 );
-COMMENT ON TABLE ITV_EXP_APLCNT_MST IS '경력 지원자. 지원자 한 명(지원 한 건)이 한 줄. 처음 불러올 때 생기고 그 뒤에는 고치지 않는다';
+COMMENT ON TABLE ITV_EXP_APLCNT_MST IS '경력 지원자. 지원자 한 명(지원 한 건)이 한 줄. 처음 불러올 때 생기고, 채용 시스템에서 수정되면 다시 불러올 때 고친다. 그 밖에는 고치지 않는다';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLCNT_NO IS '지원자ID. 기본 키. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID라 다른 지원자로 본다. 2026-12-05 사용자)';
-COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLCNT_TYPE IS '유형 코드. 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 처음 받을 때 서버가 학력 · 근무경력으로 한 번 정한다. 어느 유형에도 맞지 않으면 NULL';
+COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLCNT_TYPE IS '유형 코드. 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 받을 때(새로 받을 때와 수정된 내용을 받을 때) 서버가 학력 · 근무경력으로 정한다. 어느 유형에도 맞지 않으면 NULL';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.NM IS '이름';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.NM_ENC IS '이름 암호문. NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.NM_HASH IS '이름 해시. NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
@@ -96,6 +102,7 @@ COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLY_DEPT_CD IS '지원부서코드. DB 뷰
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLY_DEPT_NM IS '지원부서명. 화면에 보이는 값';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.RECRTR_EMP_NO IS '채용담당자 사번. 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.DATA_BASE_DT IS '데이터기준일. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
+COMMENT ON COLUMN ITV_EXP_APLCNT_MST.SRC_UPD_DT IS '원본 기준일. 채용 시스템 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일. 시각까지). 불러올 때 읽는 범위를 거르는 값이고 참고용이다. 수정됐는지는 받은 내용을 우리 DB 의 것과 칸마다 비교해 가른다(2026-12-17)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.MIL_SVC_STAT IS '병역사항. 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.MIL_PERIOD IS '병역기간. 채용 시스템 뷰의 military_period(글자 그대로. 50자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.REG_ID IS '등록아이디. 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM';
@@ -389,14 +396,14 @@ CREATE TABLE ITV_EXP_APLCNT_IMP_RSLT (
   DEL_YN      VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_EXP_APLCNT_IMP_RSLT PRIMARY KEY (IMP_ID, APLCNT_NO),
   CONSTRAINT CK_ITV_EXP_APLCNT_IMP_RSLT_01 CHECK (DEL_YN IN ('Y', 'N')),
-  CONSTRAINT CK_ITV_EXP_APLCNT_IMP_RSLT_02 CHECK (RSLT_CD IN ('NEW', 'EXISTS')),
-  CONSTRAINT CK_ITV_EXP_APLCNT_IMP_RSLT_03 CHECK (RSLT_CD = 'NEW' OR APLCNT_TYPE IS NULL)
+  CONSTRAINT CK_ITV_EXP_APLCNT_IMP_RSLT_02 CHECK (RSLT_CD IN ('NEW', 'UPDATED', 'EXISTS')),
+  CONSTRAINT CK_ITV_EXP_APLCNT_IMP_RSLT_03 CHECK (RSLT_CD IN ('NEW', 'UPDATED') OR APLCNT_TYPE IS NULL)
 );
 COMMENT ON TABLE ITV_EXP_APLCNT_IMP_RSLT IS '경력 불러오기 결과. 불러오기 한 번 × 그때 뷰에 있던 지원자 한 명이 한 줄(새로 받음 · 이미 있음)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.IMP_ID IS '불러오기 기록 ID. 어느 불러오기인가 → ITV_EXP_APLCNT_IMP.IMP_ID';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.APLCNT_NO IS '지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자)';
-COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.RSLT_CD IS '결과 코드. NEW(새로 받음) · EXISTS(우리 쪽에 이미 있어 건너뜀)';
-COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.APLCNT_TYPE IS '유형 코드. NEW 이면 그때 정한 유형(없으면 NULL). EXISTS 이면 NULL';
+COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.RSLT_CD IS '결과 코드. NEW(새로 받음) · UPDATED(받은 내용이 달라 지우고 새로 만듦. 2026-12-17) · EXISTS(내용이 같거나 면접일이 지나 · 면접을 시작해 건너뜀)';
+COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.APLCNT_TYPE IS '유형 코드. NEW · UPDATED 이면 그때 정한 유형(없으면 NULL). EXISTS 이면 NULL';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.APLCNT_NM IS '지원자 이름. 그때 뷰의 이름(50자까지). 화면의 불러오기 결과에는 NEW 줄만 보인다(2026-12-07)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.APLCNT_NM_ENC IS '지원자 이름 암호문. APLCNT_NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 APLCNT_NM 을 지운다(2026-12-17)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_IMP_RSLT.APLCNT_NM_HASH IS '지원자 이름 해시. APLCNT_NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';

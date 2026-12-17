@@ -79,6 +79,17 @@ task generateOracleSchema(type: JavaExec) {
     jvmArgs '-Dfile.encoding=UTF-8'
 }
 
+// 로컬에서 경력의 뷰 연결(EXPERIENCED_SOURCE=view)을 눌러 보려고, 채용 시스템을 흉내 낸 두 번째 DB(파일 H2)를 지어낸 견본으로 만든다.
+// 우리 DB(data/interview)와 다른 DB 다. 띄우는 법은 docs/experienced-view.md 6장.
+task makeLocalRecruitDb(type: JavaExec) {
+    group = 'database'
+    description = '로컬용 채용 시스템 DB(data/recruit-view/recruit. 지어낸 견본의 표와 뷰)를 새로 만든다.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.interview.experienced.RecruitViewSample'
+    args "${projectDir}/data/recruit-view/recruit"
+    jvmArgs '-Dfile.encoding=UTF-8'
+}
+
 // db/oracle 의 스크립트에 표 접두사를 붙여 build/db/oracle-prefixed 에 만든다(개발 DB 용. 기본 DEV_. 바꾸려면 -PtablePrefix=QA_).
 task generatePrefixedSchema(type: JavaExec) {
     group = 'database'

@@ -1,5 +1,7 @@
 package com.interview.experienced;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -18,8 +20,18 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  */
 public interface ExperiencedSource {
 
-    /** 종류(ExpKinds 의 키) → 줄. 없는 종류는 빈 목록으로 본다. */
-    Map<String, List<ObjectNode>> fetch();
+    /**
+     * 지원자 정보: 종류(ExpKinds 의 키. 지원자 기본 ~ 지원동기와 첨부파일 목록) → 줄. 없는 종류는 빈 목록으로 본다. 면접 일정은 싣지 않는다.
+     * since: 기준일(수정일이 있으면 수정일, 없으면 등록일. 지원자 줄의 `source_updated_at`)이 이때이거나 그 뒤인 지원자만 준다(2026-12-17).
+     * 그 지원자의 학력 · 경력 · 첨부파일 목록 등은 모두 준다. 새 지원자인지 · 수정됐는지는 받는 쪽({@link ExpImporter})이 우리 쪽과 견주어 가른다.
+     */
+    Map<String, List<ObjectNode>> fetchApplicants(LocalDateTime since);
+
+    /**
+     * 면접 일정(면접 하나에 한 줄. 면접위원은 `interviewers`). 지원자 정보와 따로 받는다(2026-12-17).
+     * from: 면접일이 이 날이거나 그 뒤인 일정만 준다(받는 날. 지난 일정은 읽지 않는다).
+     */
+    List<ObjectNode> fetchInterviews(LocalDate from);
 
     /**
      * 첨부파일 하나의 원본. fileKey: 첨부파일 목록의 원본 파일 키(file_key). 없으면 null. 글자를 뽑는 것은 {@link AttachmentExtractor} 가 한다.

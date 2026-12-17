@@ -67,6 +67,21 @@ class ExpInterviewSchedules {
     }
 
     /**
+     * 정보를 바꾸지 않는 지원자: 면접일이 지났거나 면접 방을 시작한(started: 면접 키) 면접 일정이 하나라도 있다(2026-12-17).
+     * 수정된 지원자 정보가 와도 받지 않는다(보던 사전 리포트 · 질문이 바뀌지 않게. 질문 잠금과 같은 기준).
+     */
+    Set<String> frozenApplicants(Set<String> started) {
+        LocalDate today = Times.today();
+        Set<String> out = new HashSet<String>();
+        for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
+            if (!e.isDeleted() && (e.getStartAt().toLocalDate().isBefore(today) || started.contains(e.getInterviewId()))) {
+                out.add(e.getApplicantNumber());
+            }
+        }
+        return out;
+    }
+
+    /**
      * 받은 면접 일정 줄로 갱신한다. rows: 받은 줄(칸 이름은 가져오는 곳의 것: interview_id, applicant_id, interview_type, interview_date,
      * start_time, end_time, room_name, interviewers[]{employee_no, knox_id}). started: 면접 방을 시작한(진행 중이거나 끝난) 면접의 면접 키(EIV…).
      * 지원자 정보를 넣은 뒤에 부른다(지원자의 유형으로 맞춘다).
@@ -88,8 +103,11 @@ class ExpInterviewSchedules {
         if (rows != null) {
             for (ObjectNode r : rows) {
                 String id = s(r, "interview_id");
-                boolean bad = id.isEmpty() || id.length() > 30 || s(r, "applicant_id").isEmpty() || s(r, "applicant_id").length() > 20
-                        || s(r, "interview_type").isEmpty() || s(r, "interview_type").length() > 30
+                // 키 · 면접 종류가 우리 칸보다 길면 조용히 빼지 않고 알리고 멈춘다(2026-12-17). 비어 있는 줄만 받지 않는다
+                ExpRows.fit(r, "interview_id", 30);
+                ExpRows.fit(r, "applicant_id", 20);
+                ExpRows.fit(r, "interview_type", 30);
+                boolean bad = id.isEmpty() || s(r, "applicant_id").isEmpty() || s(r, "interview_type").isEmpty()
                         || ExpViews.at(s(r, "interview_date"), s(r, "start_time")) == null;
                 if (bad || incoming.containsKey(id)) {
                     result.skipped++;
@@ -115,7 +133,7 @@ class ExpInterviewSchedules {
             if (end != null && !end.isAfter(start)) {
                 end = null;
             }
-            String place = s(r, "room_name").isEmpty() ? null : ExpRows.cut(s(r, "room_name"), 100);
+            String place = ExpRows.fit(r, "room_name", 100);
             ExpInterviewSchedule e = all.get(id);
             boolean fresh = e == null;
             if (fresh) {
@@ -179,11 +197,12 @@ class ExpInterviewSchedules {
             Map<String, ExpInterviewScheduleInterviewer> of = stored.get(interviewId);
             Set<String> seen = new HashSet<String>();
             for (JsonNode v : entry.getValue().path("interviewers")) {
-                String no = s(v, "employee_no");
-                if (no.isEmpty() || no.length() > 30 || !seen.add(no)) {
+                // 사번도 자르거나 조용히 빼지 않는다: 우리 칸보다 길면 알리고 멈춘다(2026-12-17)
+                String no = ExpRows.fit(v, "employee_no", 30);
+                if (no == null || !seen.add(no)) {
                     continue;
                 }
-                String knoxId = s(v, "knox_id").isEmpty() ? null : ExpRows.cut(s(v, "knox_id"), 50);
+                String knoxId = ExpRows.fit(v, "knox_id", 50);
                 ExpInterviewScheduleInterviewer m = of.remove(no); // 남는 사람. 아래에서 지우지 않게 뺀다
                 if (m == null) {
                     m = new ExpInterviewScheduleInterviewer();

@@ -26,74 +26,75 @@ final class ExpRows {
 
     static ExpApplicant applicant(ObjectNode r) {
         ExpApplicant a = new ExpApplicant();
-        a.setApplicantNumber(s(r, "applicant_id"));
-        String name = cut(s(r, "name"), 50);
+        a.setApplicantNumber(fit(r, "applicant_id", 20));
+        String name = fit(r, "name", 50);
         a.setName(name == null ? "-" : name);
-        a.setSourcingChannel(cut(s(r, "sourcing_channel"), 50));
-        a.setApplyDepartmentCode(cut(s(r, "apply_dept_code"), 30));
-        a.setApplyDepartmentName(cut(s(r, "apply_dept_name"), 100));
-        a.setRecruiterEmployeeNumber(cut(s(r, "recruiter_code"), 30));
+        a.setSourcingChannel(fit(r, "sourcing_channel", 50));
+        a.setApplyDepartmentCode(fit(r, "apply_dept_code", 30));
+        a.setApplyDepartmentName(fit(r, "apply_dept_name", 100));
+        a.setRecruiterEmployeeNumber(fit(r, "recruiter_code", 30));
         a.setDataBaseAt(day(s(r, "data_base_date")));
+        a.setSourceUpdatedAt(dateTime(s(r, "source_updated_at")));
         // 병역은 저장만 한다(2026-12-15). 아래 row(ExpApplicant) 에는 넣지 않아 화면 · AI 로 가지 않는다
-        a.setMilitaryServiceStatus(cut(s(r, "military_status"), 20));
-        a.setMilitaryPeriod(cut(s(r, "military_period"), 50));
+        a.setMilitaryServiceStatus(fit(r, "military_status", 20));
+        a.setMilitaryPeriod(fit(r, "military_period", 50));
         return a;
     }
 
     static ExpApplicantEducation education(ObjectNode r) {
         ExpApplicantEducation e = new ExpApplicantEducation();
-        e.setEducationLevel(cut(s(r, "edu_level"), 30));
+        e.setEducationLevel(fit(r, "edu_level", 30));
         e.setFinalEducation(yn(s(r, "is_final_education")));
         e.setIntegratedPhd(yn(s(r, "is_integrated_phd")));
-        e.setSchoolName(cut(s(r, "school_name"), 100));
-        e.setSchoolLocation(cut(s(r, "school_location"), 100));
-        e.setMajorField(cut(s(r, "major_field"), 50));
-        e.setMajorName(cut(s(r, "major_name"), 100));
+        e.setSchoolName(fit(r, "school_name", 100));
+        e.setSchoolLocation(fit(r, "school_location", 100));
+        e.setMajorField(fit(r, "major_field", 50));
+        e.setMajorName(fit(r, "major_name", 100));
         e.setAdmissionAt(day(s(r, "admission_date")));
         e.setGraduationAt(day(s(r, "graduation_date")));
-        e.setGraduationStatus(cut(s(r, "graduation_status"), 20));
-        e.setAdvisor(cut(s(r, "advisor"), 50));
-        e.setLabName(cut(s(r, "lab_name"), 100));
+        e.setGraduationStatus(fit(r, "graduation_status", 20));
+        e.setAdvisor(fit(r, "advisor", 50));
+        e.setLabName(fit(r, "lab_name", 100));
         return e;
     }
 
     static ExpApplicantWorkCareer work(ObjectNode r) {
         ExpApplicantWorkCareer w = new ExpApplicantWorkCareer();
-        w.setCompanyName(cut(s(r, "company_name"), 100));
+        w.setCompanyName(fit(r, "company_name", 100));
         w.setEmployed(yn(s(r, "is_employed")));
         w.setJoinAt(day(s(r, "join_date")));
         w.setLeaveAt(day(s(r, "leave_date")));
         w.setMainCareer(yn(s(r, "is_main_career")));
-        w.setJobTitle(cut(s(r, "job_title"), 50));
-        w.setJobDuty(cut(s(r, "job_duty"), 100));
-        w.setWorkCountry(cut(s(r, "work_country"), 50));
+        w.setJobTitle(fit(r, "job_title", 50));
+        w.setJobDuty(fit(r, "job_duty", 100));
+        w.setWorkCountry(fit(r, "work_country", 50));
         w.setResponsibilities(text(s(r, "responsibilities")));
         return w;
     }
 
     static ExpApplicantResearchCareer research(ObjectNode r) {
         ExpApplicantResearchCareer x = new ExpApplicantResearchCareer();
-        x.setResearchOrganization(cut(s(r, "research_org"), 100));
+        x.setResearchOrganization(fit(r, "research_org", 100));
         x.setStartAt(day(s(r, "start_date")));
         x.setEndAt(day(s(r, "end_date")));
-        x.setResearchTitle(cut(s(r, "research_title"), 300));
+        x.setResearchTitle(fit(r, "research_title", 300));
         x.setResearchDetail(text(s(r, "research_detail")));
         return x;
     }
 
     static ExpApplicantCertificate certificate(ObjectNode r) {
         ExpApplicantCertificate c = new ExpApplicantCertificate();
-        c.setCategory(cut(s(r, "category"), 20));
-        c.setCertificateName(cut(s(r, "cert_name"), 100));
-        c.setLanguage(cut(s(r, "language"), 30));
-        c.setGradeScore(cut(s(r, "grade_score"), 30));
+        c.setCategory(fit(r, "category", 20));
+        c.setCertificateName(fit(r, "cert_name", 100));
+        c.setLanguage(fit(r, "language", 30));
+        c.setGradeScore(fit(r, "grade_score", 30));
         return c;
     }
 
     static ExpApplicantActivity activity(ObjectNode r) {
         ExpApplicantActivity x = new ExpApplicantActivity();
-        x.setActivityType(cut(s(r, "activity_type"), 30));
-        x.setActivityName(cut(s(r, "activity_name"), 200));
+        x.setActivityType(fit(r, "activity_type", 30));
+        x.setActivityName(fit(r, "activity_name", 200));
         x.setStartAt(day(s(r, "start_date")));
         x.setEndAt(day(s(r, "end_date")));
         x.setActivityDetail(text(s(r, "activity_detail")));
@@ -102,7 +103,7 @@ final class ExpRows {
 
     static ExpApplicantMotivation motivation(ObjectNode r) {
         ExpApplicantMotivation m = new ExpApplicantMotivation();
-        m.setItemName(cut(s(r, "item_name"), 200));
+        m.setItemName(fit(r, "item_name", 200));
         m.setContent(text(s(r, "content")));
         return m;
     }
@@ -210,16 +211,40 @@ final class ExpRows {
         }
     }
 
+    /** 시각까지 있는 날짜(`YYYY-MM-DDTHH:mm:ss` · `YYYY-MM-DD HH:mm:ss[.SSS]`). 날짜만 있으면 그 날 0시. 읽지 못하면 null. */
+    static LocalDateTime dateTime(String v) {
+        if (v == null || v.trim().length() < 10) {
+            return null;
+        }
+        String t = v.trim().replace(' ', 'T');
+        try {
+            return t.length() == 10 ? LocalDate.parse(t).atStartOfDay() : LocalDateTime.parse(t);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
     static String ymd(LocalDateTime at) {
         return at == null ? null : at.toLocalDate().toString();
     }
 
     /** 빈 글은 null(Oracle 에서 빈 글은 NULL 이다), 길면 칸 길이까지만. */
-    static String cut(String v, int max) {
-        if (v == null || v.isEmpty()) {
+    /**
+     * 채용 시스템에서 받은 글자 값. 빈 값은 null. **자르지 않는다**(2026-12-17 사용자 결정: 뷰와 우리 칸의 크기는 사내에서 맞춘다).
+     * 우리 칸(max 자)보다 길면 어느 줄의 어느 칸인지 알리고 멈춘다(불러오기가 실패로 남는다. 조용히 잘린 값이 저장되지 않게).
+     */
+    static String fit(com.fasterxml.jackson.databind.JsonNode r, String column, int max) {
+        String v = s(r, column);
+        if (v.isEmpty()) {
             return null;
         }
-        return v.length() <= max ? v : v.substring(0, max);
+        if (v.length() > max) {
+            String row = !s(r, "applicant_id").isEmpty() ? "지원자 " + s(r, "applicant_id")
+                    : !s(r, "interview_id").isEmpty() ? "면접 " + s(r, "interview_id") : "받은 줄";
+            throw new com.interview.common.ApiException(org.springframework.http.HttpStatus.CONFLICT, "EXP_VALUE_TOO_LONG",
+                    "채용 시스템의 값이 우리 칸보다 깁니다: " + row + "의 " + column + "(" + v.length() + "자, 우리 칸 " + max + "자). 자르지 않고 멈췄습니다. 칸 크기를 맞춘 뒤 다시 가져와 주세요.");
+        }
+        return v;
     }
 
     private static String text(String v) {

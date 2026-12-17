@@ -3,8 +3,12 @@ package com.interview.experienced;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+
+import javax.persistence.LockModeType;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -32,4 +36,12 @@ public interface ExpAttachmentRepository extends JpaRepository<ExpAttachment, St
             + " or (a.status = 'WAITING' and a.lastAttemptedAt < :staleBefore))")
     int claim(@Param("id") String id, @Param("round") Integer round, @Param("now") LocalDateTime now,
             @Param("staleBefore") LocalDateTime staleBefore);
+
+    /**
+     * 뒤늦게 온 결과를 적기 직전에 줄을 잠그고 읽는다(SELECT … FOR UPDATE. 2026-12-17).
+     * 불러오기가 이 줄을 지우는 중이면 그 저장이 끝날 때까지 기다렸다가 지워진 뒤의 줄을 읽는다(지운 줄을 결과가 되살리지 않게).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from ExpAttachment r where r.id = :id")
+    Optional<ExpAttachment> findLocked(@Param("id") String id);
 }

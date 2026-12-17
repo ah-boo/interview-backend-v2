@@ -738,7 +738,7 @@ erDiagram
 
 | 표 | 칸 수 | 번호로 가리키는 표 |
 | --- | --- | --- |
-| `ITV_EXP_APLCNT_MST` | 17 | - |
+| `ITV_EXP_APLCNT_MST` | 18 | - |
 | `ITV_EXP_APLCNT_EDU` | 21 | - |
 | `ITV_EXP_APLCNT_WORK_CARR` | 16 | - |
 | `ITV_EXP_APLCNT_RSCH_CARR` | 12 | - |
@@ -760,7 +760,7 @@ erDiagram
 | `ITV_EXP_QST_ASK` | 10 | - |
 | `ITV_EXP_INTV_RPT` | 16 | - |
 | `ITV_EXP_MAIL_SEND` | 16 | - |
-| `ITV_EXP_APLCNT_IMP` | 16 | - |
+| `ITV_EXP_APLCNT_IMP` | 18 | - |
 | `ITV_EXP_APLCNT_IMP_RSLT` | 12 | `ITV_EXP_APLCNT_IMP` |
 | `ITV_PERSONA_MST` | 14 | - |
 | `ITV_AGENT_MST` | 12 | - |

@@ -1,7 +1,11 @@
 package com.interview.experienced;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+
+import org.apache.ibatis.annotations.Param;
 
 /**
  * 채용 시스템의 뷰를 읽는 조회 매퍼(app.experienced.source=view). SQL 은 `resources/recruit-view/ExperiencedViewQueryMapper.xml` 에 있다.
@@ -12,26 +16,28 @@ import java.util.Map;
  */
 public interface ExperiencedViewQueryMapper {
 
-    List<Map<String, Object>> applicants();
+    /** since: 기준일(수정일이 있으면 수정일, 없으면 등록일)이 이때이거나 그 뒤인 지원자만. 아래 일곱 조회도 그 지원자의 줄만 준다(2026-12-17). */
 
-    List<Map<String, Object>> educations();
+    List<Map<String, Object>> applicants(@Param("since") LocalDateTime since);
 
-    List<Map<String, Object>> workCareers();
+    List<Map<String, Object>> educations(@Param("since") LocalDateTime since);
 
-    List<Map<String, Object>> researchCareers();
+    List<Map<String, Object>> workCareers(@Param("since") LocalDateTime since);
 
-    List<Map<String, Object>> languageCerts();
+    List<Map<String, Object>> researchCareers(@Param("since") LocalDateTime since);
 
-    List<Map<String, Object>> activities();
+    List<Map<String, Object>> languageCerts(@Param("since") LocalDateTime since);
 
-    List<Map<String, Object>> motivations();
+    List<Map<String, Object>> activities(@Param("since") LocalDateTime since);
+
+    List<Map<String, Object>> motivations(@Param("since") LocalDateTime since);
 
     /** 첨부파일의 목록(원본은 {@link ExperiencedFileApiClient} 가 파일 키로 하나씩 받는다). */
-    List<Map<String, Object>> attachments();
+    List<Map<String, Object>> attachments(@Param("since") LocalDateTime since);
 
-    /** 면접 일정(면접 하나에 한 줄). */
-    List<Map<String, Object>> interviews();
+    /** 면접 일정(면접 하나에 한 줄). from: 면접일이 이 날이거나 그 뒤인 것만(fromText 는 같은 날의 `YYYY-MM-DD` 글자. 면접일 칸이 글자일 때 XML 에서 쓴다). */
+    List<Map<String, Object>> interviews(@Param("from") LocalDate from, @Param("fromText") String fromText);
 
-    /** 면접 일정의 면접위원(면접 하나에 여러 줄. interview_id 로 잇는다). */
-    List<Map<String, Object>> interviewers();
+    /** 면접 하나의 면접위원(여러 줄). 받은 면접 일정을 하나씩 돌며 그 면접 키로 부른다(2026-12-17). */
+    List<Map<String, Object>> interviewers(@Param("interviewId") String interviewId);
 }

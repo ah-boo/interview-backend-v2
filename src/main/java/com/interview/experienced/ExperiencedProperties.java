@@ -33,7 +33,7 @@ public class ExperiencedProperties {
     private List<String> blindColumns = new ArrayList<String>(Arrays.asList("gender", "nationality"));
 
     /**
-     * 사전 리포트와 기본 질문을 스스로 만든다: 첨부파일이 모두 끝나면 사전 리포트를, 면접 일정이 맞춰진 면접 종류의 질문을(면접일이 오늘이거나 지난 것은 빼고),
+     * 사전 리포트와 기본 질문을 스스로 만든다: 첨부파일이 모두 끝나면 사전 리포트를, 면접 종류마다의 질문을(면접 일정이 없어도 만든다. 2026-12-17. 면접일이 지난 것은 빼고),
      * 다시 추출이 끝나면 둘 다 다시. false 면 화면의 "다시 만들기"로만 만든다.
      */
     private boolean generateOnSync = true;
@@ -43,6 +43,21 @@ public class ExperiencedProperties {
 
     /** 스스로 가져오는 때(cron. 업무 시간대). 서버가 뜬 직후 놓친 차례가 있는지 볼 때도 쓴다. */
     private String autoSyncCron = "0 30 19 * * *";
+
+    /**
+     * 지원자 정보를 불러올 때 채용 시스템에서 읽는 범위(일): 기준일(수정일이 있으면 수정일, 없으면 등록일)이 이 날 수 안인 지원자를 모두 읽어
+     * 우리 쪽과 내용을 비교한다(2026-12-17 사용자 결정: 7일). 마지막 성공이 이보다 오래됐으면 그 성공 때부터 읽는다(ExperiencedSyncService).
+     */
+    private int syncWindowDays = 7;
+
+    /** 처음 불러올 때(성공한 지원자 정보 받기가 없다) 읽는 범위(일. 2026-12-17 사용자 결정: 1년). */
+    private int initialWindowDays = 365;
+
+    /**
+     * 면접 일정을 읽는 범위의 시작: 받는 날에서 이 날 수만큼 앞의 면접일부터 읽는다. 기본 0 = 받는 날(오늘)부터(2026-12-17 사용자 결정).
+     * 처음 들여올 때 지난 일정까지 받으려면 늘린다. local 견본(ExperiencedSeed)은 이 값과 상관없이 지난 일정까지 모두 받는다.
+     */
+    private int schedulePastDays = 0;
 
     /** 뽑힌 글자(빈칸 빼고)가 이보다 적으면 "글자 적음"으로 본다. */
     private int lowChars = 50;

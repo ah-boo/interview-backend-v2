@@ -19,9 +19,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 경력 지원자 정보를 정해진 때에 스스로 가져온다(2026-12-17 사용자 결정: 매일 저녁 7시 30분. 업무 시간대 기준. app.experienced.auto-sync-cron).
- * 그 시각에 관리자가 "지원자 정보 가져오기"를 누른 것과 같다({@link ExperiencedSyncService#sync}): 새 지원자만 받고, 면접 일정을 갱신하고,
- * 첨부파일 받기 · 추출과 사전 리포트 · 질문 만들기가 이어진다. 누른 사람은 시스템으로 남는다.
- * (채용 시스템은 면접일 하루 전에 지원자 정보와 그 면접의 일정을 내려 준다. 직무 · 인성 일정은 따로 내려온다.)
+ * 그 시각에 관리자가 "지원자 정보 가져오기"를 누른 것과 같다({@link ExperiencedSyncService#sync}): 지원자 정보 받기(없는 지원자는 새로, 수정된 지원자는
+ * 바꿔 받고 첨부파일 받기 · 추출과 사전 리포트 · 질문 만들기가 이어진다)와 면접 일정 받기가 차례로 돈다(따로 성공 · 실패한다). 누른 사람은 시스템으로 남는다.
  * - 이미 가져오는 중이면(관리자가 눌렀거나 다른 서버가 먼저 시작했다) 건너뛴다. 서버가 두 대면 둘 다 이 시각에 돌아, 먼저 시작한 쪽만 가져온다
  *   (같은 순간에 시작하면 둘 다 돌 수 있다. {@link ExpImports} 의 검사는 서버 한 대 기준이다).
  * - 실패하면 불러오기 기록에 실패로 남고(화면에 보인다) 다음 날 다시 돈다. 그날은 화면의 단추로 다시 가져온다.
@@ -69,8 +68,14 @@ class ExpAutoSync {
         if (due == null) {
             return false;
         }
-        ExpImport latest = importRepository.findFirstByDeletedFalseOrderByCreatedAtDescIdDesc().orElse(null);
-        return latest == null || latest.getCreatedAt().isBefore(due) || ExpImport.FAILED.equals(latest.getStatus());
+        // 지원자 정보 · 면접 일정 받기 가운데 하나라도 놓쳤으면(없거나, 그때보다 앞이거나, 실패했다) 채운다(둘 다 다시 돈다)
+        for (String kind : new String[] { ExpImport.KIND_APPLICANT, ExpImport.KIND_SCHEDULE }) {
+            ExpImport latest = importRepository.findFirstByKindAndDeletedFalseOrderByCreatedAtDescIdDesc(kind).orElse(null);
+            if (latest == null || latest.getCreatedAt().isBefore(due) || ExpImport.FAILED.equals(latest.getStatus())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** now 보다 늦지 않은 가장 최근의 정해진 때(업무 시간대). 여드레 안에 없으면(끈 cron 등) null. */

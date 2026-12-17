@@ -179,6 +179,7 @@ column	guard_rule	GUARD_RULE	지침
 column	hobby_and_skill	HOBBY_SKILL	취미 · 특기
 column	import_id	IMP_ID	가져오기 ID
 column	import_status	IMP_STAT	가져오기 상태
+column	import_type	IMP_TYPE	가져오기 종류
 column	include_good	GOOD_INCL_YN	우수 포함
 column	include_quote	QUOTE_INCL_YN	인용 포함
 column	include_unknown	UNKN_INCL_YN	미확인 포함
@@ -326,6 +327,7 @@ column	session_status	SESS_STAT	진행 상태
 column	skip_reason	SKIP_RSN	건너뜀 사유
 column	sort_order	SORT_SEQ	정렬 순번
 column	source_file_key	SRC_FILE_KEY	원본 파일 키
+column	source_updated_at	SRC_UPD_DT	원본 기준일
 column	sourcing_channel	SRCNG_CHNL	발굴경로
 column	speaker	SPKR	화자
 column	speaker_method	SPKR_MTHD	화자 방식
@@ -352,6 +354,7 @@ column	track	TRACK	트랙
 column	transcript_source	TRNSCR_SRC	전사 출처
 column	unsure_action	UNSURE_ACTN	불확실 처리
 column	untyped_applicant_count	NOTYPE_APLCNT_CNT	유형없음 지원자 수
+column	updated_applicant_count	UPD_APLCNT_CNT	수정된 지원자 수
 column	updated_at	UPD_DT	수정일
 column	updated_by	UPD_ID	수정자 사번
 column	usage_status	USE_STAT	사용 상태

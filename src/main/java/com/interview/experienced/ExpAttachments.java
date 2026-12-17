@@ -210,6 +210,44 @@ class ExpAttachments {
      * who: 불러오기를 누른 관리자의 사번(작업이면 SYSTEM). 넣은 줄 수를 돌려준다.
      */
     int add(List<ObjectNode> rows, String who, LocalDateTime now) {
+        List<ExpAttachment> list = build(rows, who, now);
+        for (ExpAttachment saved : repository.saveAll(list)) {
+            submit(saved.getId(), saved.getRound().intValue());
+        }
+        return list.size();
+    }
+
+    /**
+     * 다시 받은 첨부파일 목록이 우리 DB 의 그 지원자 것과 같은지(2026-12-17): 줄 수가 같고, 순번 순으로 순번 · 파일 키 · 문서 종류 · 파일명 · 크기가 모두 같다.
+     * 저장할 때와 같은 변환을 거쳐 비교한다. 파일의 내용은 받기 전이라 보지 못한다(키 · 이름 · 크기가 같으면 같은 파일로 본다).
+     */
+    boolean sameFiles(String applicantId, List<ObjectNode> rows) {
+        List<ExpAttachment> ours = repository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(applicantId);
+        List<ExpAttachment> theirs = build(rows == null ? new ArrayList<ObjectNode>() : rows, AuditedRow.SYSTEM, Times.now());
+        java.util.Collections.sort(theirs, new java.util.Comparator<ExpAttachment>() {
+            @Override
+            public int compare(ExpAttachment x, ExpAttachment y) {
+                return x.getSequenceNumber().compareTo(y.getSequenceNumber());
+            }
+        });
+        if (ours.size() != theirs.size()) {
+            return false;
+        }
+        for (int i = 0; i < ours.size(); i++) {
+            ExpAttachment a = ours.get(i);
+            ExpAttachment b = theirs.get(i);
+            if (!a.getSequenceNumber().equals(b.getSequenceNumber()) || !ExpCompare.text(a.getSourceFileKey()).equals(ExpCompare.text(b.getSourceFileKey()))
+                    || !ExpCompare.text(a.getDocumentType()).equals(ExpCompare.text(b.getDocumentType()))
+                    || !ExpCompare.text(a.getFileName()).equals(ExpCompare.text(b.getFileName()))
+                    || !ExpCompare.text(a.getFileSize()).equals(ExpCompare.text(b.getFileSize()))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 받은 첨부파일 목록의 줄을 저장할 모양으로 만든다(받기 전 WAITING). 순번이 없거나 겹친 줄은 뺀다. */
+    private List<ExpAttachment> build(List<ObjectNode> rows, String who, LocalDateTime now) {
         Map<String, ExpAttachment> seen = new HashMap<String, ExpAttachment>();
         List<ExpAttachment> list = new ArrayList<ExpAttachment>();
         for (ObjectNode row : rows) {
@@ -218,13 +256,13 @@ class ExpAttachments {
             if (applicantId.isEmpty() || seq <= 0 || seen.containsKey(key(applicantId, seq))) {
                 continue;
             }
-            String fileName = ExpRows.cut(s(row, "file_name"), 255);
-            String fileKey = ExpRows.cut(s(row, "file_key"), 200);
+            String fileName = ExpRows.fit(row, "file_name", 255);
+            String fileKey = ExpRows.fit(row, "file_key", 200);
             ExpAttachment a = new ExpAttachment();
             a.setApplicantNumber(applicantId);
             a.setSequenceNumber(Integer.valueOf(seq));
             a.setSourceFileKey(fileKey == null ? applicantId + "/" + seq : fileKey);
-            a.setDocumentType(ExpRows.cut(s(row, "doc_type"), 30));
+            a.setDocumentType(ExpRows.fit(row, "doc_type", 30));
             a.setFileName(fileName == null ? "-" : fileName);
             a.setFileSize(row.hasNonNull("file_size") ? Long.valueOf(row.path("file_size").asLong(0)) : null);
             a.setFileKind(kindOf(fileName));
@@ -234,10 +272,28 @@ class ExpAttachments {
             seen.put(key(applicantId, seq), a);
             list.add(a);
         }
-        for (ExpAttachment saved : repository.saveAll(list)) {
-            submit(saved.getId(), saved.getRound().intValue());
+        return list;
+    }
+
+    /**
+     * 수정된 지원자의 첨부파일을 모두 지운다(지움 표시. 2026-12-17). 그 뒤에 새로 받은 목록을 {@link #add} 로 처음처럼 넣는다:
+     * 앞에 뽑은 글이 남지 않아, 바뀐 파일을 받지 못해도 옛 글이 새 파일의 글처럼 쓰이지 않는다. 받는 중 · 추출 중이던 것의 뒤늦은 결과는 지운 줄이라 버려진다.
+     * 지운 줄 수를 돌려준다.
+     */
+    int removeAll(String applicantId, String who, LocalDateTime now) {
+        List<ExpAttachment> old = repository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(applicantId);
+        for (ExpAttachment a : old) {
+            if (a.isBusy()) {
+                // 받는 중 · 추출 중이던 것은 실패로 닫고 회차를 올린다: 뒤늦게 끝난 작업이 회차가 달라 결과를 적지 못한다
+                a.setStatus(ExpAttachment.FAILED);
+                a.setFailureReason(reason("INTERRUPTED"));
+                a.setRound(Integer.valueOf(a.getRound().intValue() + 1));
+            }
+            a.setDeleted(true);
+            a.touch(who, now);
         }
-        return list.size();
+        repository.saveAll(old);
+        return old.size();
     }
 
     /**
@@ -410,8 +466,9 @@ class ExpAttachments {
 
     /** 그 회차로 아직 받는 중 · 추출 중인 줄. 그 사이에 다시 추출을 눌렀거나 끝났으면 null(뒤늦은 결과를 덮어쓰지 않는다). */
     private ExpAttachment current(String id, int round) {
-        ExpAttachment a = repository.findById(id).orElse(null);
-        return a != null && a.getRound().intValue() == round && a.isBusy() ? a : null;
+        // 잠그고 읽는다: 불러오기가 이 줄을 지우는 중이면 끝날 때까지 기다린 뒤, 지워졌으면 결과를 버린다(2026-12-17)
+        ExpAttachment a = repository.findLocked(id).orElse(null);
+        return a != null && !a.isDeleted() && a.getRound().intValue() == round && a.isBusy() ? a : null;
     }
 
     private static final class Outcome {

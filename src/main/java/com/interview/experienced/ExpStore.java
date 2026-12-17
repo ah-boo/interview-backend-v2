@@ -91,9 +91,14 @@ class ExpStore {
         return importRepository.existsByStatus(ExpImport.SUCCEEDED) || applicantRepository.count() > 0;
     }
 
-    /** 성공한 가장 최근의 불러오기. 없으면 null. */
+    /** 성공한 가장 최근의 지원자 정보 불러오기. 없으면 null. */
     ExpImport lastImport() {
-        return importRepository.findFirstByStatusAndDeletedFalseOrderByCreatedAtDescIdDesc(ExpImport.SUCCEEDED).orElse(null);
+        return lastImport(ExpImport.KIND_APPLICANT);
+    }
+
+    /** 그 종류(지원자 정보 · 면접 일정)의, 성공한 가장 최근의 불러오기. 없으면 null. */
+    ExpImport lastImport(String kind) {
+        return importRepository.findFirstByKindAndStatusAndDeletedFalseOrderByCreatedAtDescIdDesc(kind, ExpImport.SUCCEEDED).orElse(null);
     }
 
     /**
@@ -124,14 +129,33 @@ class ExpStore {
         o.put("by", nameOf(last.getCreatedBy()));
         o.put("applicants", count(last.getReceivedApplicantCount()));
         o.put("added", count(last.getNewApplicantCount()));
+        // 수정된 지원자 수(2026-12-17. 받은 내용이 달라 지우고 새로 만들었다)
+        o.put("updated", count(last.getUpdatedApplicantCount()));
         o.put("existing", count(last.getExistingApplicantCount()));
         // existing 의 새 이름(목업과 같다. 2026-12-06). 프런트가 옮기면 existing 을 지운다
         o.put("skipped", count(last.getExistingApplicantCount()));
         o.put("untyped", count(last.getUntypedApplicantCount()));
         o.put("attachments", count(last.getNewAttachmentCount()));
+        // 면접 일정은 따로 받는다(2026-12-17): 성공한 가장 최근의 면접 일정 받기의 수
+        ExpImport schedule = lastImport(ExpImport.KIND_SCHEDULE);
+        o.put("interviews", schedule == null ? 0 : count(schedule.getReceivedScheduleCount()));
+        o.put("scheduleAlerts", schedule == null ? 0 : count(schedule.getScheduleAlertCount()));
+        o.put("kept", kept);
+        return o;
+    }
+
+    /** 성공한 가장 최근의 면접 일정 받기: { importId, at, by, interviews, scheduleAlerts }. 없으면 JSON null(2026-12-17). */
+    JsonNode scheduleSyncView() {
+        ExpImport last = lastImport(ExpImport.KIND_SCHEDULE);
+        if (last == null) {
+            return NullNode.getInstance();
+        }
+        ObjectNode o = Json.object();
+        o.put("importId", last.getId());
+        o.put("at", ExpViews.iso(last.getFinishedAt()));
+        o.put("by", nameOf(last.getCreatedBy()));
         o.put("interviews", count(last.getReceivedScheduleCount()));
         o.put("scheduleAlerts", count(last.getScheduleAlertCount()));
-        o.put("kept", kept);
         return o;
     }
 
@@ -165,6 +189,36 @@ class ExpStore {
         return new HashSet<String>(applicantRepository.findAllNumbers());
     }
 
+    /** 우리 쪽에 있는 지원자 전부의 지원자ID(지움 표시한 줄 포함). 불러올 때 새 지원자인지 가른다. */
+    Set<String> knownApplicantIds() {
+        return new HashSet<String>(applicantRepository.findAllIds());
+    }
+
+    /**
+     * 다시 받은 지원자의 정보 일곱 가지가 우리 DB 의 것과 모두 같은지(2026-12-17). 받은 줄을 저장할 때와 같은 변환으로 엔티티로 만들어
+     * 칸마다 비교한다({@link ExpCompare}). 하나라도 다르거나 줄 수가 다르면 false. 지움 표시한 지원자는 건드리지 않게 true.
+     * 첨부파일 목록은 {@link ExpAttachments#sameFiles} 가 따로 비교한다.
+     */
+    boolean same(ObjectNode applicant, Map<String, List<ObjectNode>> details) {
+        ExpApplicant a = ExpRows.applicant(applicant);
+        String id = a.getApplicantNumber();
+        ExpApplicant old = applicantRepository.findById(id).orElse(null);
+        if (old == null || old.isDeleted()) {
+            return true;
+        }
+        if (!ExpCompare.content(old, ExpCompare.APPLICANT_SKIP).equals(ExpCompare.content(a, ExpCompare.APPLICANT_SKIP))) {
+            return false;
+        }
+        Details d = build(id, details, AuditedRow.SYSTEM, Times.now());
+        List<String> one = java.util.Collections.singletonList(id);
+        return ExpCompare.sameRows(educationRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(one), d.educations)
+                && ExpCompare.sameRows(workRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(one), d.works)
+                && ExpCompare.sameRows(researchRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(one), d.researches)
+                && ExpCompare.sameRows(certificateRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(one), d.certificates)
+                && ExpCompare.sameRows(activityRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(one), d.activities)
+                && ExpCompare.sameRows(motivationRepository.findByApplicantNumberInAndDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc(one), d.motivations);
+    }
+
     /**
      * 새 지원자 한 명의 일곱 표 줄을 넣는다. details: 종류({@link ExpKinds#DETAILS}) → 그 지원자의 줄(받은 순서대로).
      * 순번은 줄의 seq 를 쓰고, 없거나 그 지원자 안에서 겹치면 서버가 매긴다. 지원동기는 받은 순서대로 1부터 매긴다.
@@ -176,37 +230,85 @@ class ExpStore {
         a.setFresh(true);
         a.stamp(who, now);
         applicantRepository.save(a);
+        saveDetails(id, details, who, now);
+    }
 
-        List<ExpApplicantEducation> educations = new ArrayList<ExpApplicantEducation>();
+    /**
+     * 수정된 지원자 한 명의 정보를 새로 받은 내용으로 바꾼다(2026-12-17): 기본사항은 그 줄을 고치고(처음 받은 때 = 등록일은 그대로),
+     * 여섯 표(학력 ~ 지원동기)는 그 지원자의 줄을 실제로 지우고 새로 넣는다. 유형도 새 학력 · 근무경력으로 다시 정한 값을 넣는다.
+     */
+    void update(ObjectNode applicant, String type, Map<String, List<ObjectNode>> details, String who, LocalDateTime now) {
+        ExpApplicant a = ExpRows.applicant(applicant);
+        String id = a.getApplicantNumber();
+        ExpApplicant old = applicantRepository.findById(id).orElseThrow(() -> new IllegalStateException("지원자가 없습니다: " + id));
+        old.setName(a.getName());
+        old.setSourcingChannel(a.getSourcingChannel());
+        old.setApplyDepartmentCode(a.getApplyDepartmentCode());
+        old.setApplyDepartmentName(a.getApplyDepartmentName());
+        old.setRecruiterEmployeeNumber(a.getRecruiterEmployeeNumber());
+        old.setDataBaseAt(a.getDataBaseAt());
+        old.setSourceUpdatedAt(a.getSourceUpdatedAt());
+        old.setMilitaryServiceStatus(a.getMilitaryServiceStatus());
+        old.setMilitaryPeriod(a.getMilitaryPeriod());
+        old.setApplicantType(type);
+        old.touch(who, now);
+        applicantRepository.saveAndFlush(old);
+        educationRepository.deleteByApplicant(id);
+        workRepository.deleteByApplicant(id);
+        researchRepository.deleteByApplicant(id);
+        certificateRepository.deleteByApplicant(id);
+        activityRepository.deleteByApplicant(id);
+        motivationRepository.deleteByApplicant(id);
+        saveDetails(id, details, who, now);
+    }
+
+    private void saveDetails(String id, Map<String, List<ObjectNode>> details, String who, LocalDateTime now) {
+        Details d = build(id, details, who, now);
+        educationRepository.saveAll(d.educations);
+        workRepository.saveAll(d.works);
+        researchRepository.saveAll(d.researches);
+        certificateRepository.saveAll(d.certificates);
+        activityRepository.saveAll(d.activities);
+        motivationRepository.saveAll(d.motivations);
+    }
+
+    /** 받은 여섯 가지 정보를 저장할 모양(엔티티)으로 만든 것. 저장할 때와 비교할 때 같은 것을 쓴다. */
+    private static final class Details {
+        final List<ExpApplicantEducation> educations = new ArrayList<ExpApplicantEducation>();
+        final List<ExpApplicantWorkCareer> works = new ArrayList<ExpApplicantWorkCareer>();
+        final List<ExpApplicantResearchCareer> researches = new ArrayList<ExpApplicantResearchCareer>();
+        final List<ExpApplicantCertificate> certificates = new ArrayList<ExpApplicantCertificate>();
+        final List<ExpApplicantActivity> activities = new ArrayList<ExpApplicantActivity>();
+        final List<ExpApplicantMotivation> motivations = new ArrayList<ExpApplicantMotivation>();
+    }
+
+    private static Details build(String id, Map<String, List<ObjectNode>> details, String who, LocalDateTime now) {
+        Details d = new Details();
         for (ObjectNode r : of(details, ExpKinds.EDUCATION)) {
-            educations.add(ExpRows.education(r));
+            d.educations.add(ExpRows.education(r));
         }
-        educationRepository.saveAll(number(educations, of(details, ExpKinds.EDUCATION), false, id, who, now));
-        List<ExpApplicantWorkCareer> works = new ArrayList<ExpApplicantWorkCareer>();
+        number(d.educations, of(details, ExpKinds.EDUCATION), false, id, who, now);
         for (ObjectNode r : of(details, ExpKinds.WORK)) {
-            works.add(ExpRows.work(r));
+            d.works.add(ExpRows.work(r));
         }
-        workRepository.saveAll(number(works, of(details, ExpKinds.WORK), false, id, who, now));
-        List<ExpApplicantResearchCareer> researches = new ArrayList<ExpApplicantResearchCareer>();
+        number(d.works, of(details, ExpKinds.WORK), false, id, who, now);
         for (ObjectNode r : of(details, ExpKinds.RESEARCH)) {
-            researches.add(ExpRows.research(r));
+            d.researches.add(ExpRows.research(r));
         }
-        researchRepository.saveAll(number(researches, of(details, ExpKinds.RESEARCH), false, id, who, now));
-        List<ExpApplicantCertificate> certificates = new ArrayList<ExpApplicantCertificate>();
+        number(d.researches, of(details, ExpKinds.RESEARCH), false, id, who, now);
         for (ObjectNode r : of(details, ExpKinds.CERT)) {
-            certificates.add(ExpRows.certificate(r));
+            d.certificates.add(ExpRows.certificate(r));
         }
-        certificateRepository.saveAll(number(certificates, of(details, ExpKinds.CERT), false, id, who, now));
-        List<ExpApplicantActivity> activities = new ArrayList<ExpApplicantActivity>();
+        number(d.certificates, of(details, ExpKinds.CERT), false, id, who, now);
         for (ObjectNode r : of(details, ExpKinds.ACTIVITY)) {
-            activities.add(ExpRows.activity(r));
+            d.activities.add(ExpRows.activity(r));
         }
-        activityRepository.saveAll(number(activities, of(details, ExpKinds.ACTIVITY), false, id, who, now));
-        List<ExpApplicantMotivation> motivations = new ArrayList<ExpApplicantMotivation>();
+        number(d.activities, of(details, ExpKinds.ACTIVITY), false, id, who, now);
         for (ObjectNode r : of(details, ExpKinds.MOTIVATION)) {
-            motivations.add(ExpRows.motivation(r));
+            d.motivations.add(ExpRows.motivation(r));
         }
-        motivationRepository.saveAll(number(motivations, of(details, ExpKinds.MOTIVATION), true, id, who, now));
+        number(d.motivations, of(details, ExpKinds.MOTIVATION), true, id, who, now);
+        return d;
     }
 
     private static List<ObjectNode> of(Map<String, List<ObjectNode>> details, String kind) {

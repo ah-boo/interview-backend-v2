@@ -18,7 +18,7 @@ import lombok.Setter;
 
 /**
  * 경력 기본사항. 새 DB 구상의 표 `ITV_EXP_APLCNT_MST`(`docs/db-v2/20261204/experienced-db.md` 3.1절. 2026-12-05).
- * 지원자당 한 줄이고 키는 채용 시스템의 지원자ID다. 처음 받은 뒤에는 다시 받지 않는다(새 지원자만 받는다. 2절 2번).
+ * 지원자당 한 줄이고 키는 채용 시스템의 지원자ID다. 다시 불러올 때 받은 내용이 우리 DB 의 것과 하나라도 다르면(ExpCompare) 딸린 것을 지우고 정보를 새 내용으로 바꾼다(2절 2번. 2026-12-17).
  * 성별 · 국적(블라인드)과 경력유형(유형은 서버가 정한다)은 칸이 없다. 병역은 2026-12-15 블라인드에서 빼 저장만 한다(화면 · AI 에는 주지 않는다).
  * 받은 불러오기 칸(IMP_ID)은 2026-12-15 에 없앴다(12/14 설계 7번 2절 2번. 어느 불러오기에서 받았는지는 불러오기 결과의 NEW 줄에 있다).
  */
@@ -61,6 +61,10 @@ public class ExpApplicant extends AuditedRow implements Persistable<String> {
     /** 채용담당자 사번. 이름은 저장하지 않는다(사내 사람 정보에서 찾는다) */
     @Column(name = "RECRTR_EMP_NO", length = 30)
     private String recruiterEmployeeNumber;
+
+    /** 채용 시스템의 기준일(수정일이 있으면 수정일, 없으면 등록일). 채용 시스템이 읽는 범위를 거르는 값이고, 수정됐는지는 내용을 직접 비교해 가른다(ExpCompare. 2026-12-17) */
+    @Column(name = "SRC_UPD_DT")
+    private LocalDateTime sourceUpdatedAt;
 
     /** 병역구분(2026-12-15 블라인드에서 뺐다. 저장만 하고 화면 · AI 에는 주지 않는다: {@link ExpRows#row(ExpApplicant)} 에 넣지 않는다) */
     @Column(name = "MIL_SVC_STAT", length = 20)

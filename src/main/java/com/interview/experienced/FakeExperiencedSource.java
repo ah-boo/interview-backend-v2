@@ -6,6 +6,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.Map;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -123,7 +125,44 @@ public class FakeExperiencedSource implements ExperiencedSource {
     }
 
     @Override
-    public Map<String, List<ObjectNode>> fetch() {
+    public Map<String, List<ObjectNode>> fetchApplicants(LocalDateTime since) {
+        Map<String, List<ObjectNode>> all = fetch();
+        Set<String> wanted = new HashSet<String>();
+        for (ObjectNode a : all.get(ExpKinds.APPLICANT)) {
+            LocalDateTime basis = ExpRows.dateTime(a.path("source_updated_at").asText(""));
+            if (since == null || basis == null || !basis.isBefore(since)) {
+                wanted.add(a.path("applicant_id").asText());
+            }
+        }
+        Map<String, List<ObjectNode>> out = new LinkedHashMap<String, List<ObjectNode>>();
+        for (Map.Entry<String, List<ObjectNode>> e : all.entrySet()) {
+            if (ExpKinds.INTERVIEW.equals(e.getKey())) {
+                continue;
+            }
+            List<ObjectNode> rows = new ArrayList<ObjectNode>();
+            for (ObjectNode r : e.getValue()) {
+                if (wanted.contains(r.path("applicant_id").asText())) {
+                    rows.add(r);
+                }
+            }
+            out.put(e.getKey(), rows);
+        }
+        return out;
+    }
+
+    @Override
+    public List<ObjectNode> fetchInterviews(LocalDate from) {
+        List<ObjectNode> out = new ArrayList<ObjectNode>();
+        for (ObjectNode r : fetch().get(ExpKinds.INTERVIEW)) {
+            if (from == null || r.path("interview_date").asText("").compareTo(from.toString()) >= 0) {
+                out.add(r);
+            }
+        }
+        return out;
+    }
+
+    /** 견본 전부: 종류 → 줄(면접 일정 포함). 지원자의 기준일(source_updated_at)은 사흘 전 아침이라 다시 가져올 때(7일 범위)도 읽히고, 내용이 같아 "변경 없음"이다. */
+    Map<String, List<ObjectNode>> fetch() {
         Map<String, List<ObjectNode>> out = new LinkedHashMap<String, List<ObjectNode>>();
         for (String[] t : ExpKinds.TABLES) {
             out.put(t[0], new ArrayList<ObjectNode>());
@@ -147,6 +186,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
             // 채용담당자 사번(ITV_EXP_APLCNT_MST.RECRTR_EMP_NO): 화면이 사람 정보에서 이름을 찾는다. 사람 정보 견본(people/sample-people.tsv)에 있는 사번을 쓴다(2026-12-16)
             a.put("recruiter_code", RECRUITERS[i % RECRUITERS.length]);
             a.put("data_base_date", Times.today().minusDays(7).toString());
+            a.put("source_updated_at", Times.today().minusDays(3).atTime(9, 0).plusMinutes(i).toString() + ":00");
             out.get(ExpKinds.APPLICANT).add(a);
 
             // 학력

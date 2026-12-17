@@ -548,7 +548,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(row.get("state").asText()).isEqualTo(report.get("state").asText());
         assertThat(row.get("report").get("status").asText()).isEqualTo(status);
         assertThat(apiGet(admin, BASE + "/reports?state=" + report.get("state").asText() + "&q=" + TODAY).expect(200).json.get("total").asInt())
-                .as("이 지원자의 끝난 면접: 이 테스트가 끝낸 직무 면접과, 다른 테스트(ExperiencedMyApiTest)가 먼저 끝냈다면 인성 면접").isBetween(1, 2);
+                .as("이 지원자의 끝난 면접: 이 테스트가 끝낸 기술면접과, 다른 테스트(ExperiencedMyApiTest)가 먼저 끝냈다면 인성 면접").isBetween(1, 2);
         assertThat(apiGet(admin, BASE + "/reports?q=없는사람").expect(200).json.get("total").asInt()).isZero();
         assertThat(apiGet(admin, BASE + "/reports/EIV0000000000000000").expect(404).json.get("code").asText()).isEqualTo("EXP_REPORT_NOT_FOUND");
     }

@@ -71,7 +71,7 @@ class FollowUpTestHttpCallTest {
     @Test
     void postsTheSixFieldsAndReadsItems() throws Exception {
         FollowUpTestDtos.Response result = client
-                .followUpTest(new FollowUpTestDtos.Request("샘플 답변", "지침", 2, "", Track.EXPERIENCED, "직무 면접"));
+                .followUpTest(new FollowUpTestDtos.Request("샘플 답변", "지침", 2, "", Track.EXPERIENCED, "기술면접"));
 
         assertThat(result.getItems()).containsExactly("첫째 꼬리 질문", "둘째 꼬리 질문");
         assertThat(receivedKey).isEqualTo("dev-internal-key");
@@ -84,7 +84,7 @@ class FollowUpTestHttpCallTest {
         assertThat(sent.get("count").asInt()).isEqualTo(2);
         assertThat(sent.get("ban").asText()).isEmpty();
         assertThat(sent.get("track").asText()).isEqualTo("EXPERIENCED");
-        assertThat(sent.get("interviewTypeName").asText()).isEqualTo("직무 면접");
+        assertThat(sent.get("interviewTypeName").asText()).isEqualTo("기술면접");
     }
 
     @Test

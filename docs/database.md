@@ -16,7 +16,7 @@
 | --- | --- | --- | --- |
 | `ITV_PERSONA_MST` | `persona.Persona` | 면접 페르소나. **새 구상을 따르는 첫 표**(`docs/db-v2/20261204/persona-db.md`. 2026-12-05). 기본 키는 글자 ID `PERSONA_ID`(`PSN` + 만든 날짜 8자리 + 공용 시퀀스 `ITV_CMN_SEQ` 번호 8자리). 지우면 줄을 지우지 않고 `DEL_YN` 를 `Y` 로 바꾼다. 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 견본은 `SYSTEM`). 만든 순서는 등록일, 같으면 ID 순서. `BADGE_TONE` 은 배지 색 코드(고정 목록 enum `BadgeColor`, 30자). 사용 중(`USE_YN` = `Y`)인 것은 다섯까지다(칸 · 제약 없이 서버가 센다. 2026-12-15). 동시 수정은 `UPD_DT` 으로 본다(409 `PERSONA_CHANGED`) | 지우지 않은 줄에서 이름(서버가 저장 전에 검사한다 `PersonaService`) |
 | `ITV_PERM_MST` · `ITV_PERM_ASGN` | `user.Permission` · `user.PermissionAssignment` | 권한(ADMIN · INTERVIEWER)과 권한 연결(`PMA`. 사람 또는 부서 × 권한 × 받은 곳). 새 구상 `system-db.md` 2절 · 3.1 · 3.2(2026-12-05). 2026-12-06 부터 역할 · 면접위원 권한의 원본이다(`user.PermissionService`): 권한 두 줄과 처음 관리자(설정 `app.permission.initial-admins`)는 서버가 뜰 때 넣고(`user.PermissionInitializer`), 개인 관리자 줄은 받은 곳 `MANUAL` · 끝 없음, 면접위원 줄은 받은 곳(신입 · 경력 일정)마다 하나 · 끝 = 만료일 다음 날 0시, 끝난 줄은 `app.permission.expire-poll-millis` 마다 지운다(서버 로그에 남긴다). 사람은 사번으로 가리킨다. 사용자 표는 없다(2026-12-06 `IV_USER_ACCOUNT` 를 없앰). 같은 (권한, 사람 또는 부서, 받은 곳)은 한 줄뿐이다: 동시에 로그인해 면접위원 줄이 겹쳐 생기던 것을 막는다(2026-12-06 점검 M1). 2026-12-17 부터 유니크 없이 서버가 지킨다: 면접위원 줄 맞추기는 한 번에 하나씩 돈다(`GrantService.syncInTurn` 의 잠금. 한 서버 안에서만 통한다). 관리자가 주는 줄은 저장 전에 있는지 본다 | (`PERM_CD`, `EMP_NO`, `DEPT_CD`, `GRANT_SRC`)이 겹치지 않는다(서버) |
-| `ITV_AGENT_MST` | `agentconfig.Agent` | 에이전트(구분 × 지원자 유형 × 면접 종류 하나). **새 구상의 표**(`docs/db-v2/20261204/agent-db.md`. 2026-12-05). 기본 키는 글자 ID `AGENT_ID`(`AGT` + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리). 면접 종류 코드 `INTV_TYPE_CD`(신입은 서버가 `KIND_` + ID 의 날짜 · 번호 16자리로 붙인다). 유형 `APLCNT_TYPE` 은 `CHECK` 없이 서버 enum `ApplicantType` 으로만 관리한다(서버가 그 값인지, 구분이 그 유형의 구분과 같은지 확인. 2026-12-15 코드 그룹을 없앴다), 면접 AI 사용 `AI_USE_YN`(신입은 면접 방이 없어 늘 N. 서버가 막는다. 2026-12-15), 사용 `USE_YN`(Y · N. 사용한 적 `has_been_enabled` 는 2026-12-15 에 없앴다: 질문을 보여 주는 면접 종류는 "사용 중이거나 만든 질문이 있는 것"으로 서버가 센다). 지우면 `DEL_YN` 를 `Y` 로(설정 다섯 표도 함께). 처음 열넷(유형마다 인성 · 직무)은 서버가 뜰 때 넣는다(`SYSTEM`) | 지우지 않은 줄에서 `APLCNT_TYPE` + 이름, `APLCNT_TYPE` + 코드(코드가 검사한다) |
+| `ITV_AGENT_MST` | `agentconfig.Agent` | 에이전트(구분 × 지원자 유형 × 면접 종류 하나). **새 구상의 표**(`docs/db-v2/20261204/agent-db.md`. 2026-12-05). 기본 키는 글자 ID `AGENT_ID`(`AGT` + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리). 면접 종류 코드 `INTV_TYPE_CD`(신입은 서버가 `KIND_` + ID 의 날짜 · 번호 16자리로 붙인다). 유형 `APLCNT_TYPE` 은 `CHECK` 없이 서버 enum `ApplicantType` 으로만 관리한다(서버가 그 값인지, 구분이 그 유형의 구분과 같은지 확인. 2026-12-15 코드 그룹을 없앴다), 면접 AI 사용 `AI_USE_YN`(신입은 면접 방이 없어 늘 N. 서버가 막는다. 2026-12-15), 사용 `USE_YN`(Y · N. 사용한 적 `has_been_enabled` 는 2026-12-15 에 없앴다: 질문을 보여 주는 면접 종류는 "사용 중이거나 만든 질문이 있는 것"으로 서버가 센다). 지우면 `DEL_YN` 를 `Y` 로(설정 다섯 표도 함께). 처음 열넷(유형마다 둘. 신입 인성 면접 · 직무 면접, 경력 HR면접 · 기술면접)은 서버가 뜰 때 넣는다(`SYSTEM`) | 지우지 않은 줄에서 `APLCNT_TYPE` + 이름, `APLCNT_TYPE` + 코드(코드가 검사한다) |
 | `ITV_QST_GEN_SET` | `agentconfig.QuestionGenerationSetting` | 질문 생성 설정과 공통 금지 질문. 에이전트마다 한 줄(기본 키 `AGENT_ID`). 저장한 사람 · 때는 수정아이디 · 수정일이다(`SYSTEM` 이면 저장한 적 없음) | |
 | `ITV_QST_TYPE` | `agentconfig.QuestionType` | 질문 유형. 글자 ID `QST_TYPE_ID`(`QTP…`). 대상 조건은 글 한 덩이: `TRGT_TYPE`(RULE · ALL), `TRGT_RULE`, `UNSURE_ACTN`(SKIP · ASK). 마지막으로 테스트한 글 `tested_target_rule` 은 실제 지원자로 테스트와 함께 2026-12-15 에 없앴다 | 지우지 않은 줄에서 `AGENT_ID` + 이름(코드가 검사한다) |
 | `ITV_FLW_SET` | `agentconfig.FollowUpSetting` | 꼬리 질문 추천 설정. 에이전트마다 한 줄(기본 키 `AGENT_ID`). 페르소나 반영 `use_persona_tone` 은 2026-12-15 에 없앴다(면접 중 추천은 질문 묶음의 페르소나를 늘 따른다). 기본값으로 채운 줄은 수정아이디가 `SYSTEM`(= 저장한 적 없음) | |
@@ -50,7 +50,7 @@
 | `ITV_EXP_FLW_RCMD` | `experienced.ExpFollowUpRecommendation` | AI 가 추천한 꼬리 질문(`EFR`). Agent 콜백이 바로 넣는다. 출처 `ORGN_TYPE`(ANSWER · PREPARED. PREPARED 는 메인 면접위원 목록의 예상 꼬리 질문 `PREP_QST_ID` 를 가리킨다), Agent 의 추천 번호 `AGENT_RCMD_KEY`(방 안에서 같은 번호를 다시 받으면 새로 넣지 않는다. 서버가 지킨다), 모델 이름 `AI_MODEL_NM`(Agent 가 보낸 `model`) · 지시문 판 `PROMPT_VER`(`follow-up-v1`. 2026-12-15) | `INTV_SESS_ID, AGENT_RCMD_KEY` · `UTTR_ID` · `QST_ID` · `PREP_QST_ID` |
 | `ITV_EXP_FLW_ADPT` | `experienced.ExpFollowUpAdoption` | 면접위원이 추천을 채택한 것. 기본 키 (`RCMD_ID`, `EMP_NO`). 채택은 면접위원마다 따로다. `ADPT_MTHD` CLICK · SPOKEN(`POST /follow-ups/{EFR}/use`). 같은 채택이 겹쳐 들어와도 한 줄이다(그 면접 일정 줄을 잠근다) | - |
 | `ITV_EXP_QST_ASK` | `experienced.ExpQuestionAskedMark` | 면접위원마다의 물었음 표시(`EAM`). 질문(`EQI`) 또는 채택한 추천(`EFR`)마다 한 줄. `PATCH /questions/{id}` 와, Agent 가 맞춘 질문(메인 면접위원의 것)이 넣는다. 표시를 끄면 줄을 지운다(`ExpRoomQuestions`, `ExpRoomService`). 면접위원마다 한 질문에 한 줄인 것은 서버가 지킨다(그 면접 일정 줄을 잠근다) | `EMP_NO, QST_ID` · `EMP_NO, RCMD_ID` · `QST_ID` · `RCMD_ID` |
-| `ITV_EXP_INTV_RPT` | `experienced.ExpInterviewReport` | 경력 면접 한 건의 AI 리포트. 기본 키 `INTV_ID`. 상태 `RPT_STAT`(PENDING · RUNNING · RETRY · SUCCEEDED · FAILED · SKIPPED), 내용 `CONT`(CLOB), 모델, 지시문 판 `PROMPT_VER`(`interview-report-v2`. 2026-12-15), 시도 횟수 · 마지막 시도 · 다음 시도, 실패 까닭, 만들지 않은 까닭 `SKIP_RSN`(NO_AGENT · AGENT_OFF · LIVE_OFF). 방이 끝나면 넣고 `ExpReportWork` 가 조건을 단 고치기로 가져가 만든다. 관리자 > 경력 > 면접 평가와 면접위원 화면이 읽는다 | `RPT_STAT, NEXT_ATMPT_DT` |
+| `ITV_EXP_INTV_RPT` | `experienced.ExpInterviewReport` | 경력 면접 한 건의 AI 리포트. 기본 키 `INTV_ID`. 상태 `RPT_STAT`(PENDING · RUNNING · RETRY · SUCCEEDED · FAILED · SKIPPED), 내용 `CONT`(CLOB), 모델, 지시문 판 `PROMPT_VER`(`interview-report-v3`. 2026-12-17), 시도 횟수 · 마지막 시도 · 다음 시도, 실패 까닭, 만들지 않은 까닭 `SKIP_RSN`(NO_AGENT · AGENT_OFF · LIVE_OFF). 방이 끝나면 넣고 `ExpReportWork` 가 조건을 단 고치기로 가져가 만든다. 관리자 > 경력 > 면접 평가와 면접위원 화면이 읽는다 | `RPT_STAT, NEXT_ATMPT_DT` |
 | `ITV_EXP_MAIL_SEND` | `experienced.ExpMailDelivery` | AI 리포트를 면접위원에게 보내는 메일. 기본 키 (`INTV_ID`, `EMP_NO`). 상태 · 시도 횟수 · 마지막 시도 · 다음 시도 · 실패 까닭 · 보낸 때 · 받는 사람 주소 `RCPT_EMAIL`(보낼 때 사내 사람 정보에서 읽어 남긴다. 2026-12-06). 제목 · 본문은 두지 않는다. `ExpMailWork` 가 넣고 보낸다([mail.md](mail.md)) | `SEND_STAT, NEXT_ATMPT_DT` |
 | `ITV_EXP_APLCNT_IMP` | `experienced.ExpImport` | 경력 불러오기 기록(한 번에 한 줄). 기본 키는 글자 ID `IMP_ID`(`EXI` + 날짜 + 경력용 시퀀스). 상태 `IMP_STAT`(RUNNING · SUCCEEDED · FAILED), 실패한 까닭, 수 일곱(받은 · 새로 받은 · 건너뛴 · 유형 없는 지원자, 새 첨부파일, 받은 면접 일정, 일정 알림. 끝날 때 채우고 실패하면 NULL), 끝난 때. 등록아이디가 사번이면 버튼, SYSTEM 이면 작업. 불러오는 중인 줄은 하나뿐이다(서버 검사 `ExpImports`) | 기본 키 |
 | `ITV_EXP_APLCNT_IMP_RSLT` | `experienced.ExpImportResult` | 불러오기 × 받은 지원자 한 명의 결과. 기본 키 (`IMP_ID`, `APLCNT_NO`). `RSLT_CD`(NEW 새로 받음 · EXISTS 이미 있어 건너뜀), 그때의 이름, NEW 이면 그때 정한 유형 | 기본 키 |
@@ -136,6 +136,25 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 **다시 만들기**(데이터가 모두 사라진다): `db/oracle/reset-app-tables.sql`(앱 표 51개와 없앤 옛 표, 시퀀스 넷을 지움. 사내 사용자 · 부서 표는 건드리지 않음. 개발 DB 는 파일 안의 `prefix` 를 `DEV_` 로) → `schema.sql` → `design-constraints.sql` → 앱을 띄운다(코드 · 에이전트 · 페르소나 · 처음 관리자는 앱이 넣는다). 표를 더하거나 없애면 이 파일의 목록도 고친다(빠지면 `OracleSchemaTest.resetScriptCoversEverySchemaObject` 가 실패한다. 없앤 표는 목록에 남긴다).
 
 실제 운영을 시작해 운영 데이터를 지켜야 하게 되면, 그때 ALTER 문을 쓰는 방식을 다시 정한다: 엔티티를 고치고 `./gradlew generateOracleSchema` → `git diff db/oracle/schema.sql` 로 차이를 보고 ALTER 문으로 옮긴다. 필수 칸은 NULL 허용으로 더하고 → 값을 채우고 → NOT NULL 로 바꾼다. 칸 이름 바꾸기 · 지우기는 두 번에 나눈다. 배포는 ALTER → 앱.
+
+**경력 면접 이름만 바꾸기(2026-12-17)**: 경력의 처음 이름이 HR면접(`PERSONALITY`) · 기술면접(`JOB`)으로 바뀌었다. 이름은 에이전트 표에 저장돼 있어, 이미 값이 든 DB 는 앱을 새로 띄워도 옛 이름 그대로다. 통째로 다시 만들면 새 이름으로 들어가므로 아래 SQL 은 필요 없다. 데이터를 남긴 채 이름만 바꿀 때 돌린다(개발 DB 는 표 이름 앞에 `DEV_` 를 붙인다). 처음 값 그대로인 줄만 바꾸고, 관리자가 고친 이름 · 기준과 신입은 건드리지 않는다. 같은 유형에 새 이름이 이미 있으면 그 줄은 건너뛴다. 이미 만든 리포트의 글은 바뀌지 않는다.
+
+```sql
+UPDATE ITV_RPT_ITM i
+   SET DSCR = CASE DSCR WHEN '직무 면접 전체를 종합한 의견' THEN '기술면접 전체를 종합한 의견' ELSE 'HR면접 전체를 종합한 의견' END
+ WHERE DSCR IN ('직무 면접 전체를 종합한 의견', '인성 면접 전체를 종합한 의견')
+   AND AGENT_ID IN (SELECT AGENT_ID FROM ITV_AGENT_MST WHERE TRACK = 'EXPERIENCED');
+
+UPDATE ITV_AGENT_MST a
+   SET INTV_TYPE_NM = CASE INTV_TYPE_CD WHEN 'JOB' THEN '기술면접' ELSE 'HR면접' END
+ WHERE TRACK = 'EXPERIENCED'
+   AND ((INTV_TYPE_CD = 'JOB' AND INTV_TYPE_NM = '직무 면접') OR (INTV_TYPE_CD = 'PERSONALITY' AND INTV_TYPE_NM = '인성 면접'))
+   AND NOT EXISTS (SELECT 1 FROM ITV_AGENT_MST b
+                    WHERE b.TRACK = a.TRACK AND b.APLCNT_TYPE = a.APLCNT_TYPE AND b.DEL_YN = 'N'
+                      AND b.INTV_TYPE_NM = CASE a.INTV_TYPE_CD WHEN 'JOB' THEN '기술면접' ELSE 'HR면접' END);
+
+COMMIT;
+```
 
 Flyway 같은 마이그레이션 도구는 아직 넣지 않았다([open-questions.md](open-questions.md)).
 

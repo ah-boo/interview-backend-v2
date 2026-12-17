@@ -125,7 +125,7 @@ class ExpSchedule {
         if (agent != null) {
             return agent.getName();
         }
-        return "JOB".equals(code) ? "직무 면접" : "PERSONALITY".equals(code) ? "인성 면접" : code;
+        return "JOB".equals(code) ? "기술면접" : "PERSONALITY".equals(code) ? "HR면접" : code;
     }
 
     private static ObjectNode view(ExpStore.Snapshot data, Row row) {

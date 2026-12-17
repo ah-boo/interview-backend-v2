@@ -46,7 +46,7 @@ public class ExpReportWork {
     private static final Logger log = LoggerFactory.getLogger(ExpReportWork.class);
     private static final String SYSTEM = AuditedRow.SYSTEM;
     /** AI 리포트의 지시문 판. Agent 의 리포트 지시문을 바꾸면 올린다(2026-12-15. v2: 확인할 점이 확인됐는지도 쓴다, 2026-12-16) */
-    static final String PROMPT_REPORT = "interview-report-v2";
+    static final String PROMPT_REPORT = "interview-report-v3";
 
     private final ExpInterviewReportRepository reportRepository;
     private final ExpInterviewSessionRepository sessionRepository;

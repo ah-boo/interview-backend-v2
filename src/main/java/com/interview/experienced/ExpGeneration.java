@@ -1136,7 +1136,7 @@ class ExpGeneration {
         }
         AgentDtos.BriefingRequest request = baseRequest(data, row);
         request.setInterviewType(type);
-        // 지원자의 코드 넷이 모두 맞는 JD(2026-12-18). 없으면 싣지 않는다. 확인할 점에서 만들 때는 Agent 가 JD 를 보지 않는다(JD 질문 · 모자란 질문 채우기에만 쓰인다)
+        // 지원자의 코드 넷이 모두 맞는 JD(2026-12-18). 없으면 싣지 않는다. 확인할 점에서 만드는 질문도 JD 를 본다(Agent briefing.check_questions v3)
         request.setJdText(jobDescriptions.textFor(set.getApplicantNumber()));
         int total = set.getTargetQuestionCount().intValue();
         int jd = total * briefingProps.getJdQuestionCount()

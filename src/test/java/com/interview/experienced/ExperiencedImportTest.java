@@ -164,6 +164,11 @@ class ExperiencedImportTest extends ApiTestSupport {
             Map<String, List<ObjectNode>> changed = source.fetchApplicants(null);
             ObjectNode row = find(changed.get(ExpKinds.APPLICANT), id);
             row.put("sourcing_channel", "수정된 경로");
+            // JD 를 찾을 코드 넷도 고친 값으로 저장해야 다음 불러오기에서 다시 "수정됨"이 되지 않는다(2026-12-18)
+            row.put("dept_code", "D999");
+            row.put("large_job_code", "LJ9");
+            row.put("middle_job_code", "MJ99");
+            row.put("small_job_code", "SJ999");
             ObjectNode pastRow = find(changed.get(ExpKinds.APPLICANT), past);
             pastRow.put("sourcing_channel", "받지 않을 경로");
             ObjectNode extra = find(changed.get(ExpKinds.EDUCATION), id).deepCopy();
@@ -189,6 +194,8 @@ class ExperiencedImportTest extends ApiTestSupport {
             assertThat(resultRepository.findById(new ExpImportResultKey(first.getId(), past)).get().getResultCode()).as("면접일이 지난 지원자는 건너뛴다").isEqualTo("EXISTS");
             ExpApplicant after = applicantRepository.findById(id).get();
             assertThat(after.getSourcingChannel()).isEqualTo("수정된 경로");
+            assertThat(new String[] { after.getDepartmentCode(), after.getLargeJobCode(), after.getMiddleJobCode(), after.getSmallJobCode() })
+                    .containsExactly("D999", "LJ9", "MJ99", "SJ999");
             assertThat(after.getName()).isEqualTo(before.getName());
             assertThat(after.getCreatedAt()).as("처음 받은 때는 그대로").isEqualTo(before.getCreatedAt());
             assertThat(after.getUpdatedAt()).isAfter(before.getUpdatedAt());
@@ -260,6 +267,7 @@ class ExperiencedImportTest extends ApiTestSupport {
         }
         ExpApplicant restored = applicantRepository.findById(id).get();
         assertThat(restored.getSourcingChannel()).isEqualTo(before.getSourcingChannel());
+        assertThat(restored.getSmallJobCode()).isEqualTo(before.getSmallJobCode());
         assertThat(educations(id)).isEqualTo(educationsBefore);
         assertThat(attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(id)).hasSize(filesBefore.size());
         assertThat(applicantRepository.count()).isEqualTo(24);

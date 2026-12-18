@@ -28,31 +28,49 @@
 
 ## 1. 사내 표(읽기만)
 
-2026-12-05 사용자가 준 구성. 우리 쪽에서 만들거나 고치지 않는다.
+2026-12-05 에 표 이름과 칸 몇 개를 받았고, 2026-12-18 에 사용자가 두 표의 칸 정의를 모두 주었다 **(결정)**. 우리 쪽에서 고치지 않는다.
+정의(칸 · 길이 · 설명)의 정본은 `db/oracle/inhouse/hr-tables.sql` 이다. 길이는 바이트다.
 
 | 표 | 칸 | 뜻 |
 |---|---|---|
-| `DEPARTMENT` | `DEPT_CODE` | 부서코드 |
-| | `DEPT_NAME` | 부서명 |
-| `USERS` | `EMP_NO` | 사번(유저코드) |
+| `USERS` | `EMP_NO` | 사번. 유저 PK(NOT NULL) |
+| | `USER_ID` | EPID |
+| | `CAREER_LEVEL` · `CAREER_LEVEL_NAME` | CL 정보 · 경력단계명 |
+| | `DEPT_CODE` · `DEPT_NAME` | 공식부서코드 · 공식부서 이름 |
+| | `EMAIL` | 메일 주소(12/05 에 `MAIL` 로 적었던 것) |
+| | `JOB_CODE` · `JOB_NAME` | 소직무코드 · 소직무 이름 |
 | | `KNOX_ID` | 녹스아이디 |
-| | `DEPT_CODE` | 부서코드 |
-| | `DEPT_NAME` | 부서명 |
 | | `NAME` | 이름 |
-| | `MAIL` | 메일 주소(사용자 말 "mail이였을꺼야". 칸 이름 확인 필요 **(임시)**) |
+| | `RESPONSIBILITY` | 직책 |
+| | `STATUS` | 상태: `0` 재직, `3` 휴직, `DA` 퇴직 |
+| | `SUB_DEPT_CODE` · `SUB_DEPT_NAME` | 소파트코드 · 소파트 이름 |
+| `DEPARTMENT` | `DEPT_CODE` | 부서코드(NOT NULL) |
+| | `COMPANY_CODE` · `COMPANY_NAME` | 회사코드 · 회사명 |
+| | `DEPT_BLD_NO` | 부서정렬순서 |
+| | `DEPT_FULL_PATH` | 부서 전체 경로 |
+| | `DEPT_NAME` | 부서명 |
+| | `DIV_CD` | 사업부코드 |
+| | `KNOX_DEPT_CODE` | 녹스부서코드 |
+| | `LR_DEPT_EXST_YN` | 하위 부서 존재여부 |
+| | `MANAGER_EMP_NO` · `MANAGER_KNOX_ID` · `MANAGER_NAME` | 부서장 사번 · 녹스 아이디 · 이름 |
+| | `UPPER_DEPT_ID` · `UPPER_DEPT_NAME` | 상위 조직 아이디 · 상위 조직명 |
 
-- **우리 표가 가리키는 칸**: 사번 칸(`REG_ID` · `EMP_NO` · `RECRTR_EMP_NO` 등)은 `USERS.EMP_NO`, 부서 칸(`DEPT_CD`)은 `DEPARTMENT.DEPT_CODE`. 사내 표로는 외래 키를 걸지 않는다.
-- **이름 · 부서 보이기**: 읽을 때 `USERS` 에서 찾는다. 없으면(퇴사 등) 이름 자리에 `-`(`new-grad-db.md` 2절 8번). `SYSTEM` 은 "저장한 적 없음" 등 그 자리의 뜻으로 보인다.
-- **메일 주소**: 메일을 보낼 때 `USERS.MAIL` 을 읽어 메일 발송 줄(`ITV_EXP_MAIL_SEND.RCPT_EMAIL`)에 남긴다.
-- **로그인**: 사내 인증으로 들어온 사번이 `USERS` 에 있고 쓸 수 있는 권한 줄(2절 1번)이 있어야 들어온다. `USERS` 에 없으면 들어오지 못한다.
-- 재직 여부 칸은 없다. 퇴사하면 `USERS` 에서 빠지는 것으로 본다 **(임시: 확인 필요)**.
-- 사내 표를 어떻게 읽는지(같은 DB의 뷰 · 시노님 · DB 링크)는 개발 환경에서 정한다.
+- **어디에 있나**(2026-12-18 사용자): 우리 표와 같은 스키마(DB 계정)에 있다. 운영은 사내 실제 표 `USERS` · `DEPARTMENT` 를 그대로 읽는다. 표 이름에는 우리 표처럼 환경 접두사가 붙으므로 개발 DB 는 `DEV_USERS` · `DEV_DEPARTMENT` 를 읽고, 이 둘은 사용자가 `db/oracle/inhouse/hr-tables.sql` 의 접두사 판으로 만든다 **(결정)**.
+- **우리 스크립트와 따로**: `schema.sql` · `design-constraints.sql` · `reset-app-tables.sql` 은 이 두 표를 만들거나 지우지 않는다. 엔티티(`user.HrUser` · `HrDepartment`)에는 `@InhouseTable` 을 붙여 스키마 만들기 · 이름 규칙 검사에서 뺀다. 표 · 칸 이름은 사내 그대로라 명명 규칙(`ITV_` …)을 따르지 않는다.
+- **우리 표가 가리키는 칸**(2026-12-18 사용자: 사내 시스템이 계정을 녹스아이디로 넘긴다): 직원 칸(`REG_ID` · `UPD_ID` · `EMP_NO` · `STRT_ID` 등. 이름은 그대로)에는 **녹스아이디**를 넣고 `USERS.KNOX_ID` 로 찾는다(대소문자를 가리지 않고, 저장은 USERS 의 값). 칸 길이는 75자(`USERS.KNOX_ID` 75바이트). `USERS.EMP_NO` 는 쓰지 않는다. 채용담당자 `RECRTR_EMP_NO` 는 채용 시스템이 준 값 그대로다(녹스아이디인지 사내 확인). 재직자 가운데 같은 녹스아이디가 둘이면 찾지 못한 것으로 본다. 부서 칸(`DEPT_CD`)은 `DEPARTMENT.DEPT_CODE`. 사내 표로는 외래 키를 걸지 않는다.
+- **재직만 사람**(2026-12-18 사용자 "재직만 보자"): `STATUS = '0'` 인 줄만 사람으로 본다. 휴직 · 퇴직은 표에 있어도 없는 사람과 같다(로그인하지 못하고 이름 자리에 `-`). 부서의 사람 수도 재직자만 센다.
+- **이름 · 부서 보이기**: 읽을 때 `USERS` 에서 찾는다(부서명도 `USERS.DEPT_NAME`). 없으면(휴직 · 퇴직 등) 이름 자리에 `-`(`new-grad-db.md` 2절 8번). `SYSTEM` 은 "저장한 적 없음" 등 그 자리의 뜻으로 보인다.
+- **부서 찾기**: `DEPARTMENT` 의 부서명 · 부서코드에 찾는 말이 든 부서를 부서정렬순서(`DEPT_BLD_NO`) · 부서코드 순으로 보인다.
+- **메일 주소**: 메일을 보낼 때 `USERS.EMAIL` 을 읽어 메일 발송 줄(`ITV_EXP_MAIL_SEND.RCPT_EMAIL`)에 남긴다.
+- **로그인**: 사내 인증으로 들어온 녹스아이디가 `USERS` 에 재직으로 있고 쓸 수 있는 권한 줄(2절 1번)이 있어야 들어온다.
+- **개인정보 칸**: `NAME` · `EMAIL` · `MANAGER_NAME` 은 사내 표라 우리 규칙의 `_ENC` · `_HASH` 칸을 두지 않는다.
+- **로컬 · 테스트**: H2 에 같은 이름의 표를 Hibernate 가 만들고 지어낸 견본(`resources/people/*.tsv`)을 넣는다(`user.HrSampleSeed`).
 
 ## 2. 권한 규칙
 
 `../20261201/db-design.md` 3.2의 규칙 1 ~ 12를 그대로 따른다. 줄여 적는다.
 
-1. **권한 확인**: `STRT_DT` ≤ 지금 < `END_DT`(NULL이면 끝 없음)인 줄만 센다. 그 사람의 사번 줄 + 그 사람의 부서(`USERS.DEPT_CODE`) 줄을 합친다.
+1. **권한 확인**: `STRT_DT` ≤ 지금 < `END_DT`(NULL이면 끝 없음)인 줄만 센다. 그 사람의 녹스아이디 줄 + 그 사람의 부서(`USERS.DEPT_CODE`) 줄을 합친다.
 2. **관리자 권한**은 관리자가 화면에서 개인 또는 부서에 준다(`MANUAL`). **면접위원 권한은 일정으로만 생긴다**(신입 면접위원 일정 · 경력 면접 일정). 관리자가 면접위원 권한을 손으로 주지 않는다(서버가 막는다).
 3. **면접위원 권한 만료**: 일정을 받을 때마다 받은 곳별로 줄을 만들거나 `END_DT` 을 다시 계산한다. 만료일 = 그 사람의 마지막 면접일 + 3일 **(설정 값)** 의 다음 날 0시. 신입 줄과 경력 줄이 따로라 늦은 쪽까지 쓴다. 일정에서 빠진 사람의 줄은 그대로 둔다. 일정으로 넣은 줄의 등록 · 수정아이디는 `SYSTEM`.
 4. **만료 · 거두기는 줄을 지운다**: 매일 0시 작업이 `END_DT` ≤ 지금인 줄을 지운다. 관리자가 거두면 그 자리에서 지운다. 지난 권한의 기록은 서버 운영 로그에 남긴다.
@@ -77,9 +95,9 @@
 | `SORT_SEQ` | NUMBER(10) | N |  | 화면에 보이는 순서 |
 | `USE_YN` | VARCHAR2(1 CHAR) | N | `'Y'` | 사용 여부 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 · 일정으로 넣은 줄은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -98,15 +116,15 @@
 |---|---|---|---|---|
 | `PERM_ASGN_ID` | VARCHAR2(20 CHAR) | N |  | 권한 연결 ID. `PMA` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `PMA2026120500000001`. 공용 시퀀스 `ITV_CMN_SEQ` |
 | `PERM_CD` | VARCHAR2(30 CHAR) | N |  | 준 권한 → `ITV_PERM_MST.PERM_CD` |
-| `EMP_NO` | VARCHAR2(30 CHAR) | Y |  | 받은 사람의 사번 → 사내 `USERS.EMP_NO`(외래 키 없음). 개인에게 줄 때만 |
+| `EMP_NO` | VARCHAR2(75 CHAR) | Y |  | 받은 사람의 녹스아이디 → 사내 `USERS.KNOX_ID`(외래 키 없음). 개인에게 줄 때만 |
 | `DEPT_CD` | VARCHAR2(30 CHAR) | Y |  | 받은 부서의 코드 → 사내 `DEPARTMENT.DEPT_CODE`(외래 키 없음). 부서에 줄 때만 |
 | `GRANT_SRC` | VARCHAR2(30 CHAR) | N |  | 받은 곳 `MANUAL`(관리자가 줌) · `NEW_GRAD_SCHEDULE`(신입 일정) · `EXPERIENCED_SCHEDULE`(경력 일정). 코드 그룹 `GRANT_SOURCE` |
 | `STRT_DT` | TIMESTAMP | N |  | 쓰기 시작하는 때 |
 | `END_DT` | TIMESTAMP | Y |  | 이때부터 못 쓴다(이 시각은 포함하지 않음). 만료일이 12/18이면 12/19 00:00:00. NULL = 기한 없음 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 · 일정으로 넣은 줄은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -135,9 +153,9 @@
 | `CTGR` | VARCHAR2(50 CHAR) | Y |  | 분류(예 CS기초). 관리자가 자유롭게 적는다 |
 | `QST_TXT` | VARCHAR2(1000 CHAR) | N |  | 질문 글 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 · 일정으로 넣은 줄은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -162,9 +180,9 @@
 | `DSCR` | VARCHAR2(1000 CHAR) | Y |  | 어디에 쓰는지. 추가 내용 칸을 쓰는 그룹은 칸마다 무엇을 적는지도 적는다(예 "추가 내용 1 = 구분") |
 | `SORT_SEQ` | NUMBER(10) | N |  | 목록 순서. 화면에서 더한 그룹은 맨 아래 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 · 일정으로 넣은 줄은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -195,9 +213,9 @@
 | `SORT_SEQ` | NUMBER(10) | N |  | 그룹 안의 순서. 1부터 |
 | `USE_YN` | VARCHAR2(1 CHAR) | N | `'Y'` | 사용 여부. `N` 이면 새로 고를 수 없다. 이미 저장된 값의 이름은 그대로 보인다 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 · 일정으로 넣은 줄은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 · 일정으로 넣은 줄은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -219,7 +237,7 @@
 설치할 때 등록아이디 · 수정아이디 `SYSTEM` 으로 넣는다.
 
 - 권한: `ADMIN`(관리자, 순서 1, "에이전트 · 지원자 · 면접 일정 · 시스템 관리를 모두 쓴다"), `INTERVIEWER`(면접위원, 순서 2, "맡은 면접의 사전 리포트 · 질문 · 면접 방 · 리포트를 본다").
-- 처음 관리자: 권한 연결 한 줄(`ADMIN`, `MANUAL`, 기한 없음). 사번은 설치할 때 정한다(스크립트의 `&first_admin_employee_number`).
+- 처음 관리자: 권한 연결 한 줄(`ADMIN`, `MANUAL`, 기한 없음). 녹스아이디는 설치할 때 정한다(스크립트의 `&first_admin_employee_number`).
 - 질문 은행: 없다(관리자가 넣는다).
 - 코드 그룹 30개 · 코드 116개: `codes.md` 1절의 그룹 목록과 2절의 그룹별 표를 이 스크립트가 읽어 넣는다. 그룹의 설명에는 쓰는 칸과 추가 내용 칸의 뜻을, 코드의 설명에는 표의 "뜻" 칸을 넣는다. 코드가 없는 그룹 `NEW_GRAD_APPLICANT_TYPE_RULE` 은 2026-12-14 에 지웠다(그룹 29개).
 - 코드의 배지 색(`BADGE_TONE`): `codes.md` 2절 표의 "배지 색" 칸을 넣는다(38개 코드. 목업 화면이 쓰던 색 그대로). 칸이 없거나 빈 코드는 NULL(점 없음) (결정, 2026-12-06 사용자 "권장쪽으로 수정하자").

@@ -38,7 +38,7 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
     private static final String BASE = "/api/v1/new-grad";
     private static final String[] BASIC = { "접수번호", "이름", "유형" };
     private static final String[] APPLICANTS = { "접수번호", "이름", "평가위원조", "평가조", "면접일자" };
-    private static final String[] MEMBERS = { "평가위원조", "평가위원번호", "사번", "이름" };
+    private static final String[] MEMBERS = { "평가위원조", "평가위원번호", "녹스아이디", "이름" };
 
     private String day;
 
@@ -67,6 +67,27 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
     @AfterEach
     void putStoredFilesBack() {
         NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
+    }
+
+    /** 면접위원은 녹스아이디로 가리킨다(2026-12-18). 50자보다 긴 녹스아이디도 자르지 않고 받고(전에는 50자로 잘랐다), 사번 열은 읽지 않는다. */
+    @Test
+    void longKnoxIdsAreKeptWholeAndTheEmployeeNoColumnIsNotRead() throws Exception {
+        String admin = login("E1001");
+        StringBuilder id = new StringBuilder("K");
+        while (id.length() < 60) {
+            id.append('x');
+        }
+        uploadTo(admin, BASE + "/schedule-files", "면접위원.xlsx", sheet(new String[] { "평가위원조", "녹스아이디", "사번", "이름" },
+                new String[][] { { "KX1", id.toString(), "12345678", "긴아이디" } }), "kind", "INTERVIEWER").expect(200);
+        boolean found = false;
+        for (NewGradInterviewerSchedule m : memberRepository.findAll()) {
+            if ("KX1".equals(m.getGroupCode()) && id.toString().equals(m.getEmployeeNumber())) {
+                found = true;
+                assertThat(m.getKnoxId()).isEqualTo(id.toString());
+            }
+            assertThat(m.getEmployeeNumber()).isNotEqualTo("12345678");
+        }
+        assertThat(found).isTrue();
     }
 
     @Test

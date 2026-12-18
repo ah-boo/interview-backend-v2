@@ -27,9 +27,9 @@ CREATE TABLE ITV_NEW_PRE_RPT (
   AI_MODEL_NM   VARCHAR2(100 CHAR),
   PROMPT_VER    VARCHAR2(30 CHAR),
   GEN_DT        TIMESTAMP,
-  REG_ID        VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID        VARCHAR2(75 CHAR) NOT NULL,
   REG_DT        TIMESTAMP NOT NULL,
-  UPD_ID        VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID        VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT        TIMESTAMP NOT NULL,
   DEL_YN        VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_PRE_RPT PRIMARY KEY (PRE_RPT_ID),
@@ -59,9 +59,9 @@ COMMENT ON COLUMN ITV_NEW_PRE_RPT.FAIL_RSN IS '실패 까닭. 다시 시도 기�
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.PROMPT_VER IS '지시문 판. 만들 때 쓴 지시문 판(서버가 정한 글자. 지금 common-report-v2). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.GEN_DT IS '생성 완료 일시. 다 만든 때. 결과가 나오면 채운다';
-COMMENT ON COLUMN ITV_NEW_PRE_RPT.REG_ID IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_PRE_RPT.REG_ID IS '등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.REG_DT IS '등록일. 만들기 시작한 때';
-COMMENT ON COLUMN ITV_NEW_PRE_RPT.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_PRE_RPT.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 -- ID: 'NGP' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_NEW_SEQ.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
@@ -90,9 +90,9 @@ CREATE TABLE ITV_NEW_TYPE_RPT (
   AI_MODEL_NM   VARCHAR2(100 CHAR),
   PROMPT_VER    VARCHAR2(30 CHAR),
   GEN_DT        TIMESTAMP,
-  REG_ID        VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID        VARCHAR2(75 CHAR) NOT NULL,
   REG_DT        TIMESTAMP NOT NULL,
-  UPD_ID        VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID        VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT        TIMESTAMP NOT NULL,
   DEL_YN        VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_TYPE_RPT PRIMARY KEY (TYPE_RPT_ID),
@@ -126,9 +126,9 @@ COMMENT ON COLUMN ITV_NEW_TYPE_RPT.CARR_SUMM IS '학력 · 경력 요약. 그 �
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.PROMPT_VER IS '지시문 판. 서버가 정한 글자(지금 kind-report-v4). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.GEN_DT IS '생성 완료 일시. 다 만든 때. 결과가 나오면 채운다';
-COMMENT ON COLUMN ITV_NEW_TYPE_RPT.REG_ID IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_TYPE_RPT.REG_ID IS '등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.REG_DT IS '등록일. 만들기 시작한 때';
-COMMENT ON COLUMN ITV_NEW_TYPE_RPT.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_TYPE_RPT.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 -- ID: 'NGK' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_NEW_SEQ.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
@@ -164,9 +164,9 @@ CREATE TABLE ITV_NEW_QST_MST (
   AI_MODEL_NM     VARCHAR2(100 CHAR),
   PROMPT_VER      VARCHAR2(30 CHAR),
   GEN_DT          TIMESTAMP,
-  REG_ID          VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID          VARCHAR2(75 CHAR) NOT NULL,
   REG_DT          TIMESTAMP NOT NULL,
-  UPD_ID          VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID          VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT          TIMESTAMP NOT NULL,
   DEL_YN          VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_QST_MST PRIMARY KEY (QST_SET_ID),
@@ -208,9 +208,9 @@ COMMENT ON COLUMN ITV_NEW_QST_MST.FAIL_RSN IS '실패 까닭. 다시 시도 기�
 COMMENT ON COLUMN ITV_NEW_QST_MST.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
 COMMENT ON COLUMN ITV_NEW_QST_MST.PROMPT_VER IS '지시문 판. 기본 묶음 questions-v2 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
 COMMENT ON COLUMN ITV_NEW_QST_MST.GEN_DT IS '생성 완료 일시. 다 만든 때. 결과가 나오면 채운다';
-COMMENT ON COLUMN ITV_NEW_QST_MST.REG_ID IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM · 페르소나 묶음(과 그 질문)은 늘 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_QST_MST.REG_ID IS '등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 SYSTEM · 페르소나 묶음(과 그 질문)은 늘 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_QST_MST.REG_DT IS '등록일. 만들기 시작한 때';
-COMMENT ON COLUMN ITV_NEW_QST_MST.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_QST_MST.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_QST_MST.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 COMMENT ON COLUMN ITV_NEW_QST_MST.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 -- ID: 'NGQ' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_QST_SEQ.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
@@ -246,9 +246,9 @@ CREATE TABLE ITV_NEW_QST_DTL (
   FIRST_QST_SCORE  NUMBER(3),
   EXPT_ANS_TYPE    VARCHAR2(400 CHAR),
   EVAL_GUIDE       VARCHAR2(400 CHAR),
-  REG_ID           VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID           VARCHAR2(75 CHAR) NOT NULL,
   REG_DT           TIMESTAMP NOT NULL,
-  UPD_ID           VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID           VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT           TIMESTAMP NOT NULL,
   DEL_YN           VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_QST_DTL PRIMARY KEY (QST_ID),
@@ -276,9 +276,9 @@ COMMENT ON COLUMN ITV_NEW_QST_DTL.QST_TXT IS '질문 글';
 COMMENT ON COLUMN ITV_NEW_QST_DTL.FIRST_QST_SCORE IS '첫 질문 지수. 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 대체 질문이 아닌 준비된 질문만(옮겨 적은 줄 · 페르소나 줄은 원래 줄의 값), 그 밖에는 NULL(2026-12-15. v9 목업의 질문 상세)';
 COMMENT ON COLUMN ITV_NEW_QST_DTL.EXPT_ANS_TYPE IS '예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 대체 질문이 아닌 준비된 질문만(옮겨 적은 줄 · 페르소나 줄은 원래 줄의 값)(2026-12-15)';
 COMMENT ON COLUMN ITV_NEW_QST_DTL.EVAL_GUIDE IS '평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 대체 질문이 아닌 준비된 질문만(옮겨 적은 줄 · 페르소나 줄은 원래 줄의 값)(2026-12-15)';
-COMMENT ON COLUMN ITV_NEW_QST_DTL.REG_ID IS '등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 SYSTEM · 페르소나 묶음(과 그 질문)은 늘 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_QST_DTL.REG_ID IS '등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 SYSTEM · 페르소나 묶음(과 그 질문)은 늘 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_QST_DTL.REG_DT IS '등록일. 만들기 시작한 때';
-COMMENT ON COLUMN ITV_NEW_QST_DTL.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_QST_DTL.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_QST_DTL.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 COMMENT ON COLUMN ITV_NEW_QST_DTL.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 -- ID: 'NGI' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_QST_SEQ.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
@@ -296,10 +296,10 @@ CREATE INDEX IX_ITV_NEW_QST_DTL_05 ON ITV_NEW_QST_DTL (QST_TYPE_ID);
 -- 물었음 표시
 CREATE TABLE ITV_NEW_QST_ASK (
   QST_ID VARCHAR2(20 CHAR) NOT NULL,
-  EMP_NO VARCHAR2(30 CHAR) NOT NULL,
-  REG_ID VARCHAR2(30 CHAR) NOT NULL,
+  EMP_NO VARCHAR2(75 CHAR) NOT NULL,
+  REG_ID VARCHAR2(75 CHAR) NOT NULL,
   REG_DT TIMESTAMP NOT NULL,
-  UPD_ID VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT TIMESTAMP NOT NULL,
   DEL_YN VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_QST_ASK PRIMARY KEY (QST_ID, EMP_NO),
@@ -307,8 +307,8 @@ CREATE TABLE ITV_NEW_QST_ASK (
 );
 COMMENT ON TABLE ITV_NEW_QST_ASK IS '신입 물었음 표시. 면접위원이 질문에 "물었음"을 표시한 것이 한 줄. 표시를 끄면 줄을 실제로 지운다';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.QST_ID IS '질문 ID. 물은 질문(준비된 질문 · 예상 꼬리 질문) → ITV_NEW_QST_DTL.QST_ID';
-COMMENT ON COLUMN ITV_NEW_QST_ASK.EMP_NO IS '면접위원 사번. 누구의 표시인가. 그 면접의 면접위원만. 사내 유저 표 USERS.EMP_NO 의 값(외래 키 없음)';
-COMMENT ON COLUMN ITV_NEW_QST_ASK.REG_ID IS '등록아이디. 표시한 면접위원의 사번';
+COMMENT ON COLUMN ITV_NEW_QST_ASK.EMP_NO IS '면접위원 녹스아이디. 누구의 표시인가. 그 면접의 면접위원만. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음)';
+COMMENT ON COLUMN ITV_NEW_QST_ASK.REG_ID IS '등록아이디. 표시한 면접위원의 녹스아이디';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.REG_DT IS '등록일. 표시한 때';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.UPD_ID IS '수정아이디. 등록아이디와 같다(표시는 고치지 않고, 끄면 줄을 지운다)';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.UPD_DT IS '수정일. 등록일과 같다(표시는 고치지 않고, 끄면 줄을 지운다)';

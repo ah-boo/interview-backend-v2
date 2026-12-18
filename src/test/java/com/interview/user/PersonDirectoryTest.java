@@ -18,7 +18,10 @@ class PersonDirectoryTest {
         assertThat(lee.getName()).isEqualTo("이하린");
         assertThat(lee.getDepartmentCode()).isEqualTo("D3001");
         assertThat(lee.getDepartmentName()).isEqualTo("HW설계팀");
-        assertThat(lee.getKnoxId()).isEqualTo("harin.lee");
+        assertThat(lee.getKnoxId()).isEqualTo("E1003");
+        // 사람 ID 는 녹스아이디다(2026-12-18). 대소문자를 가리지 않고 찾고, 돌려주는 ID 는 견본의 값 그대로
+        assertThat(lee.getEmployeeNo()).isEqualTo("E1003");
+        assertThat(people.find("e1003").get().getEmployeeNo()).isEqualTo("E1003");
         assertThat(lee.getEmail()).isEqualTo("e1003@example.com");
         // 가짜 채용 시스템(FakeExperiencedSource)의 면접위원도 있다
         assertThat(people.nameOf("K2001")).isEqualTo("강민수");

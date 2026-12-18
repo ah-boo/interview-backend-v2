@@ -85,14 +85,14 @@ public class Persona {
     private Boolean deleted = Boolean.FALSE;
 
     /** 등록아이디(사번). 서버가 넣은 처음 값은 SYSTEM. */
-    @Column(name = "REG_ID", nullable = false, length = 30)
+    @Column(name = "REG_ID", nullable = false, length = 75)
     private String createdBy;
 
     @Column(name = "REG_DT", nullable = false)
     private LocalDateTime createdAt;
 
     /** 수정아이디(사번). 마지막으로 고친(끄기 · 지우기 포함) 사람. 처음 넣을 때는 등록아이디와 같다. */
-    @Column(name = "UPD_ID", nullable = false, length = 30)
+    @Column(name = "UPD_ID", nullable = false, length = 75)
     private String updatedBy;
 
     @Column(name = "UPD_DT", nullable = false)

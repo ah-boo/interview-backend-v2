@@ -1,0 +1,79 @@
+-- 사내 인사 표 USERS · DEPARTMENT 를 흉내 낸 표(2026-12-18 사용자가 준 정의. 표 · 칸 이름과 길이는 사내 그대로다).
+--
+-- 운영 DB 에는 돌리지 않는다: 운영에는 사내 실제 표 USERS · DEPARTMENT 가 이미 있다. 우리는 읽기만 한다(user.DbPersonDirectory).
+-- 개발 DB: ./gradlew generatePrefixedSchema 가 만든 build/db/oracle-prefixed/inhouse/hr-tables.sql(DEV_USERS · DEV_DEPARTMENT)을 돌린다.
+--          데이터는 사내에서 넣는다. 서버는 재직(STATUS = '0')인 사람만 사람으로 본다.
+-- 로컬 · 테스트(H2)는 이 파일을 쓰지 않는다: Hibernate 가 엔티티(user.HrUser · HrDepartment)로 표를 만들고 user.HrSampleSeed 가 견본을 넣는다.
+-- 이 파일은 schema.sql · design-constraints.sql · reset-app-tables.sql 과 따로다(그 셋은 우리가 만드는 표만 다룬다).
+-- 엔티티와 칸 이름 · 길이가 같은지는 InhouseTableTest 가 본다. 길이는 바이트다(사내 정의).
+-- 확인하지 못했다: 외부 PC 에 Oracle 이 없어 실제 Oracle 에서 돌려 보지 못했다.
+
+CREATE TABLE USERS (
+    EMP_NO              VARCHAR2(60 BYTE)  NOT NULL,
+    USER_ID             VARCHAR2(60 BYTE),
+    CAREER_LEVEL        VARCHAR2(60 BYTE),
+    CAREER_LEVEL_NAME   VARCHAR2(300 BYTE),
+    DEPT_CODE           VARCHAR2(120 BYTE),
+    DEPT_NAME           VARCHAR2(900 BYTE),
+    EMAIL               VARCHAR2(450 BYTE),
+    JOB_CODE            VARCHAR2(60 BYTE),
+    JOB_NAME            VARCHAR2(300 BYTE),
+    KNOX_ID             VARCHAR2(75 BYTE),
+    NAME                VARCHAR2(300 BYTE),
+    RESPONSIBILITY      VARCHAR2(300 BYTE),
+    STATUS              VARCHAR2(60 BYTE),
+    SUB_DEPT_CODE       VARCHAR2(120 BYTE),
+    SUB_DEPT_NAME       VARCHAR2(300 BYTE),
+    CONSTRAINT PK_USERS PRIMARY KEY (EMP_NO)
+);
+
+COMMENT ON TABLE USERS IS '사내 인사 정보. 직원 한 명이 한 줄. 사내 인사 시스템의 표이고 우리는 읽기만 한다';
+COMMENT ON COLUMN USERS.EMP_NO IS '사번. 유저 PK';
+COMMENT ON COLUMN USERS.USER_ID IS 'EPID';
+COMMENT ON COLUMN USERS.CAREER_LEVEL IS 'CL 정보';
+COMMENT ON COLUMN USERS.CAREER_LEVEL_NAME IS '경력단계명';
+COMMENT ON COLUMN USERS.DEPT_CODE IS '공식부서코드. DEPARTMENT.DEPT_CODE';
+COMMENT ON COLUMN USERS.DEPT_NAME IS '공식부서 이름';
+COMMENT ON COLUMN USERS.EMAIL IS '메일 주소';
+COMMENT ON COLUMN USERS.JOB_CODE IS '소직무코드';
+COMMENT ON COLUMN USERS.JOB_NAME IS '소직무 이름';
+COMMENT ON COLUMN USERS.KNOX_ID IS '녹스아이디';
+COMMENT ON COLUMN USERS.NAME IS '이름';
+COMMENT ON COLUMN USERS.RESPONSIBILITY IS '직책';
+COMMENT ON COLUMN USERS.STATUS IS '상태. 0 재직, 3 휴직, DA 퇴직. 서버는 0 인 사람만 사람으로 본다';
+COMMENT ON COLUMN USERS.SUB_DEPT_CODE IS '소파트코드';
+COMMENT ON COLUMN USERS.SUB_DEPT_NAME IS '소파트 이름';
+
+CREATE TABLE DEPARTMENT (
+    DEPT_CODE           VARCHAR2(120 BYTE) NOT NULL,
+    COMPANY_CODE        VARCHAR2(12 BYTE),
+    COMPANY_NAME        VARCHAR2(900 BYTE),
+    DEPT_BLD_NO         VARCHAR2(60 BYTE),
+    DEPT_FULL_PATH      VARCHAR2(600 BYTE),
+    DEPT_NAME           VARCHAR2(900 BYTE),
+    DIV_CD              VARCHAR2(60 BYTE),
+    KNOX_DEPT_CODE      VARCHAR2(300 BYTE),
+    LR_DEPT_EXST_YN     VARCHAR2(3 BYTE),
+    MANAGER_EMP_NO      VARCHAR2(60 BYTE),
+    MANAGER_KNOX_ID     VARCHAR2(75 BYTE),
+    MANAGER_NAME        VARCHAR2(300 BYTE),
+    UPPER_DEPT_ID       VARCHAR2(120 BYTE),
+    UPPER_DEPT_NAME     VARCHAR2(900 BYTE),
+    CONSTRAINT PK_DEPARTMENT PRIMARY KEY (DEPT_CODE)
+);
+
+COMMENT ON TABLE DEPARTMENT IS '사내 부서. 부서 하나가 한 줄. 사내 인사 시스템의 표이고 우리는 읽기만 한다';
+COMMENT ON COLUMN DEPARTMENT.DEPT_CODE IS '부서코드';
+COMMENT ON COLUMN DEPARTMENT.COMPANY_CODE IS '회사코드';
+COMMENT ON COLUMN DEPARTMENT.COMPANY_NAME IS '회사명';
+COMMENT ON COLUMN DEPARTMENT.DEPT_BLD_NO IS '부서정렬순서. 부서 찾기 결과를 이 순서로 보인다';
+COMMENT ON COLUMN DEPARTMENT.DEPT_FULL_PATH IS '부서 전체 경로';
+COMMENT ON COLUMN DEPARTMENT.DEPT_NAME IS '부서명';
+COMMENT ON COLUMN DEPARTMENT.DIV_CD IS '사업부코드';
+COMMENT ON COLUMN DEPARTMENT.KNOX_DEPT_CODE IS '녹스부서코드';
+COMMENT ON COLUMN DEPARTMENT.LR_DEPT_EXST_YN IS '하위 부서 존재여부';
+COMMENT ON COLUMN DEPARTMENT.MANAGER_EMP_NO IS '부서장 사번';
+COMMENT ON COLUMN DEPARTMENT.MANAGER_KNOX_ID IS '부서장 녹스 아이디';
+COMMENT ON COLUMN DEPARTMENT.MANAGER_NAME IS '부서장 이름';
+COMMENT ON COLUMN DEPARTMENT.UPPER_DEPT_ID IS '상위 조직 아이디';
+COMMENT ON COLUMN DEPARTMENT.UPPER_DEPT_NAME IS '상위 조직명';

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -24,6 +25,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.agentconfig.AgentConfigService;
 import com.interview.agentconfig.Track;
+import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.user.PersonDirectory;
@@ -281,12 +283,17 @@ class ExpInterviewSchedules {
             Map<String, ExpInterviewScheduleInterviewer> of = stored.get(interviewId);
             Set<String> seen = new HashSet<String>();
             for (JsonNode v : entry.getValue().path("interviewers")) {
-                // 사번도 자르거나 조용히 빼지 않는다: 우리 칸보다 길면 알리고 멈춘다(2026-12-17)
-                String no = ExpRows.fit(v, "employee_no", 30);
-                if (no == null || !seen.add(no)) {
+                // 면접위원은 녹스아이디로 가리킨다(2026-12-18 사용자: 사내 시스템이 계정을 녹스아이디로 넘긴다). 사번 칸(EMP_NO)에도 녹스아이디를 넣고
+                // 사내 USERS.KNOX_ID 로 찾는다. 뷰의 employee_no 는 읽지 않는다. 자르거나 조용히 빼지 않는다: 길면 · 비었으면 알리고 멈춘다
+                String no = ExpRows.fit(v, "knox_id", 75);
+                if (no == null) {
+                    throw new ApiException(HttpStatus.CONFLICT, "EXP_VALUE_MISSING", "채용 시스템의 면접 " + interviewId
+                            + " 에 Knox ID 가 빈 면접위원이 있습니다. 빼지 않고 멈췄습니다. 채용 시스템에서 Knox ID 를 채운 뒤 다시 가져와 주세요.");
+                }
+                if (!seen.add(no)) {
                     continue;
                 }
-                String knoxId = ExpRows.fit(v, "knox_id", 50);
+                String knoxId = no;
                 ExpInterviewScheduleInterviewer m = of.remove(no); // 남는 사람. 아래에서 지우지 않게 뺀다
                 if (m == null) {
                     m = new ExpInterviewScheduleInterviewer();

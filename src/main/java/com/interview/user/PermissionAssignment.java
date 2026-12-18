@@ -56,7 +56,7 @@ public class PermissionAssignment extends AuditedRow {
     private String permissionCode;
 
     /** 받은 사람의 사번(사내 USERS.EMP_NO). 개인에게 준 줄만 */
-    @Column(name = "EMP_NO", length = 30)
+    @Column(name = "EMP_NO", length = 75)
     private String employeeNumber;
 
     /** 받은 부서의 코드(사내 DEPARTMENT.DEPT_CODE). 부서에 준 줄만 */

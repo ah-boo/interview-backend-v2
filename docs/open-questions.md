@@ -19,7 +19,7 @@
 | # | 가정 | 바꿀 위치 |
 | --- | --- | --- |
 | 16 | AD SSO 방식(SAML / OIDC / Kerberos)을 모른다. 처음 로그인한 사번을 자동 등록할지, 역할·담당 직무를 어디서 받을지도 미정 | `AdSsoAuthProvider`, `SsoLoginController` ([auth.md](auth.md)) |
-| 17 | 사용자 표는 없다(2026-12-06). dev/prod 의 처음 관리자는 `INITIAL_ADMINS` 로 넣고, 그 뒤는 관리자 화면(`/admin/users`)과 면접 일정이 권한 줄을 만든다. 사람 정보는 견본뿐이라 사내 USERS 를 읽는 `PersonDirectory` 구현이 붙어야 한다 | `user.PersonDirectory` 의 새 구현 + `app.hr.mode` |
+| 17 | 사용자 표는 없다(2026-12-06). dev/prod 의 처음 관리자는 `INITIAL_ADMINS` 로 넣고, 그 뒤는 관리자 화면(`/admin/users`)과 면접 일정이 권한 줄을 만든다. 사람 정보는 사내 `USERS` · `DEPARTMENT` 표를 읽는다(2026-12-18 `user.DbPersonDirectory`. 표 정의는 사용자가 주었다). 실제 사내 표에서 읽어 보지는 못했다. 사람은 녹스아이디(`USERS.KNOX_ID`)로 찾는다(2026-12-18). 채용 시스템 뷰의 채용담당자 `recruiter_code` 가 녹스아이디인지 사번인지 사내에서 확인할 것(사번이면 이름이 `-` 로 보인다) | `db/oracle/inhouse/hr-tables.sql`, `app.hr.mode` |
 | 18 | Oracle 은 12c 이상(`fetch first` 문법). 실제 Oracle 에서 실행해 보지 못했다 | `application-dev.yml` 의 `database-platform` ([database.md](database.md)) |
 | 19 | Redis 는 Sentinel 구성, refresh 토큰 저장에만 쓴다. 실제 Redis 에서 실행해 보지 못했다 | `RedisTokenStore`, `application-dev.yml` |
 | 20 | 스키마 변경은 `schema.sql` 의 차이를 손으로 ALTER 문으로 옮긴다. Flyway 등은 쓰지 않는다 | [database.md](database.md) 3장 |

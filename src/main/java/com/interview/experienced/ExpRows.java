@@ -32,7 +32,7 @@ final class ExpRows {
         a.setSourcingChannel(fit(r, "sourcing_channel", 50));
         a.setApplyDepartmentCode(fit(r, "apply_dept_code", 30));
         a.setApplyDepartmentName(fit(r, "apply_dept_name", 100));
-        a.setRecruiterEmployeeNumber(fit(r, "recruiter_code", 30));
+        a.setRecruiterEmployeeNumber(fit(r, "recruiter_code", 75));
         a.setDataBaseAt(day(s(r, "data_base_date")));
         a.setSourceUpdatedAt(dateTime(s(r, "source_updated_at")));
         // 병역은 저장만 한다(2026-12-15). 아래 row(ExpApplicant) 에는 넣지 않아 화면 · AI 로 가지 않는다

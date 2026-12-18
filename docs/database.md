@@ -78,7 +78,20 @@
 - 처음 코드(`CodeDefaults`)에 새 코드가 생기면, 이미 있는 그룹에도 서버가 뜰 때 그 코드만 끝 순서로 더한다(2026-12-07). 있는 코드는 건드리지 않고, 지움 표시한 그룹 · 코드는 되살리지 않는다.
 - 마감한 신입 채용 시즌을 지우는 30일은 면접 종료일(`INTV_END_DT`. 직접 마감해도 그대로. 일정 없이 마감했으면 마감한 날)부터 센다(2026-12-15. 그전에는 마감한 때부터 세어 목록에서만 뺐다).
 - 질문 은행 표(`question_bank`)는 2026-12-15 에 없앴다(화면 · API 명세 9.5 · 경력 면접 방 context 의 `questionBank` 도 함께). 사내 옛 DB 의 표는 `reset-app-tables.sql` 이 지운다(목록에 남겨 둠). local 시드(`LocalSeedRunner`)는 질문 유형 견본만 넣는다.
-- 2026-12-06 전에 만든 local 의 파일 H2(`data/`)에는 걷어낸 `IV_` 표가 남아 있다. 쓰지 않지만 Oracle 과 맞추려면 `data/` 를 지우고 새로 띄운다. dev/prod 의 처음 관리자는 `INITIAL_ADMINS`(`app.permission.initial-admins`)로 넣고, 그 뒤는 관리자 화면(`/admin/users`)과 면접 일정이 권한 줄을 만든다. 사람 정보는 사내 USERS 를 읽는 `PersonDirectory` 구현이 있어야 한다([open-questions.md](open-questions.md)).
+- 2026-12-06 전에 만든 local 의 파일 H2(`data/`)에는 걷어낸 `IV_` 표가 남아 있다. 쓰지 않지만 Oracle 과 맞추려면 `data/` 를 지우고 새로 띄운다. dev/prod 의 처음 관리자는 `INITIAL_ADMINS`(`app.permission.initial-admins`)로 넣고, 그 뒤는 관리자 화면(`/admin/users`)과 면접 일정이 권한 줄을 만든다. 사람 정보는 같은 DB 계정의 사내 `USERS` · `DEPARTMENT` 를 읽는다(아래 "사내 표").
+
+### 사내 표 (USERS · DEPARTMENT. 2026-12-18)
+
+두 표의 정의 · 읽는 법 · 가리키는 우리 칸 · 사내 확인할 것을 모은 문서는 [inhouse-hr-tables.md](inhouse-hr-tables.md) 다.
+
+- 사내 인사 시스템의 사람 · 부서 표다. 우리는 **읽기만** 한다(`user.DbPersonDirectory`, `app.hr.mode=db`). 정의(칸 · 길이 · 설명)는 사용자가 주었고 정본은 `db/oracle/inhouse/hr-tables.sql`, 규칙은 새 구상 `db-v2/20261204/system-db.md` 1절이다.
+- 표 · 칸 이름은 사내 그대로다(명명 규칙 `ITV_` … 를 따르지 않는다). 환경 접두사는 우리 표처럼 붙는다: 운영 `USERS` · `DEPARTMENT`, 개발 DB · 로컬 `DEV_USERS` · `DEV_DEPARTMENT`.
+- **우리 스크립트에는 없다**: `schema.sql` · `design-constraints.sql` · `reset-app-tables.sql` 은 이 두 표를 만들거나 지우지 않는다. 엔티티(`user.HrUser` · `HrDepartment`)에 `@InhouseTable` 을 붙여 스키마 만들기와 그 검사에서 뺀다. 칸 이름 · 길이가 스크립트와 같은지는 `InhouseTableTest` 가 본다.
+- **개발 DB**: `./gradlew generatePrefixedSchema` 가 `build/db/oracle-prefixed` 의 `inhouse` 폴더에 만든 판(`DEV_USERS` · `DEV_DEPARTMENT`)으로 사람이 만들고 데이터를 넣는다. 표가 없으면 서버가 뜰 때 `validate` 에서 멈춘다.
+- **운영 DB**: 이미 있는 표를 그대로 읽는다. 이 스크립트를 돌리지 않는다.
+- **로컬 · 테스트(H2)**: Hibernate 가 엔티티로 표를 만들고, 표가 비었으면 `user.HrSampleSeed` 가 지어낸 견본(`resources/people/sample-people.tsv` · `sample-departments.tsv`)을 넣는다. 재직이 아닌 견본(휴직 `T9103` · 퇴직 `T9104`)도 있다.
+- 재직(`STATUS = '0'`)인 사람만 사람으로 본다. 휴직 · 퇴직은 로그인하지 못하고 이름 자리에 `-` 가 보인다.
+- **사람은 녹스아이디로 찾는다**(2026-12-18 사용자: 사내 시스템이 계정을 녹스아이디로 넘긴다). 우리 표의 직원 칸(`EMP_NO` · `REG_ID` · `UPD_ID` · `STRT_ID` · `END_ID` · `MAIN_INTVR_EMP_NO` · `REGEN_REQ_ID`. 이름은 그대로)에는 녹스아이디가 들어가고 `USERS.KNOX_ID` 와 맞춘다. 칸 길이는 75자다. 경력 뷰 · 신입 면접위원 파일도 녹스아이디를 받는다(빈 줄이 있으면 멈춘다). 로컬 견본은 `E1001` 같은 값이 `KNOX_ID` 이고 `EMP_NO` 는 지어낸 숫자다.
 
 ## 2. local: H2 (Oracle 호환 모드)
 

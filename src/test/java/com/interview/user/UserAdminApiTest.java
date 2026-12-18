@@ -149,7 +149,7 @@ class UserAdminApiTest extends ApiTestSupport {
 
         JsonNode missing = apiGet(admin, USERS + "/lookup?employeeNo=E9999").expect(404).json;
         assertThat(missing.get("code").asText()).isEqualTo("HR_NOT_FOUND");
-        assertThat(missing.get("message").asText()).isEqualTo("인사 정보에서 찾을 수 없는 사번입니다.");
+        assertThat(missing.get("message").asText()).isEqualTo("인사 정보에서 찾을 수 없는 Knox ID 입니다(재직 중인 사람만 찾습니다).");
         assertThat(apiGet(admin, USERS + "/lookup").expect(404).json.get("code").asText()).isEqualTo("HR_NOT_FOUND");
     }
 

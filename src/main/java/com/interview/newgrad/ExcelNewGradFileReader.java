@@ -30,7 +30,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 엑셀(첫 시트, 첫 행 = 열 이름)을 읽는다. 열 표({@link NewGradColumns})에 있는 열만 읽고, 블라인드 열은 값을 읽지 않는다.
- * 꼭 있어야 하는 열(접수번호, 평가위원조, 사번)이 없으면 받지 않고, 그 값이 빈 줄은 건너뛴다.
+ * 꼭 있어야 하는 열(접수번호, 평가위원조, 녹스아이디)이 없으면 받지 않고, 그 값이 빈 줄은 건너뛴다.
+ * 다만 면접위원 파일에서 평가위원조는 있는데 녹스아이디가 빈 줄은 건너뛰지 않고 400 KNOX_ID_MISSING 으로 알린다(2026-12-18).
  * 지원자 일정의 면접일자가 날짜로 읽히지 않거나, 기본사항 · 지원자 일정 · 에세이에 같은 접수번호가 두 번 나오거나, 접수번호가 20자보다 길면 파일을 받지 않는다.
  */
 @Component
@@ -107,6 +108,9 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
                     || NewGradKinds.ESSAY.equals(kind);
             List<String> longNumbers = new ArrayList<String>();
             List<String> badDates = new ArrayList<String>();
+            // 2026-12-18: 면접위원은 녹스아이디로 가리킨다. 평가위원조는 있는데 녹스아이디가 빈 줄은 건너뛰지 않고 알린다(빠진 면접위원이 생기지 않게)
+            boolean knoxNeeded = NewGradKinds.SCHEDULE_INTERVIEWER.equals(kind);
+            List<String> noKnox = new ArrayList<String>();
             Map<String, List<Integer>> linesByNo = new LinkedHashMap<String, List<Integer>>();
 
             List<ObjectNode> rows = new ArrayList<ObjectNode>();
@@ -126,8 +130,12 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
                         complete = false;
                     }
                 }
+                if (knoxNeeded && !out.path("group_code").asText("").isEmpty() && out.path("knox_id").asText("").isEmpty()) {
+                    noKnox.add((r + 1) + "행");
+                    continue;
+                }
                 if (!complete) {
-                    continue; // 접수번호 · 평가위원조 · 사번이 빈 줄(빈 줄 포함)은 건너뛴다
+                    continue; // 접수번호 · 평가위원조 · 녹스아이디가 빈 줄(빈 줄 포함)은 건너뛴다
                 }
                 if (strictDates) {
                     for (Map.Entry<Integer, NewGradColumns.Column> e : byIndex.entrySet()) {
@@ -159,6 +167,10 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
                 if (rows.size() > props.getMaxRows()) {
                     throw ApiException.badRequest("FILE_TOO_LARGE", "한 파일에 " + props.getMaxRows() + "줄까지만 올릴 수 있습니다.");
                 }
+            }
+            if (!noKnox.isEmpty()) {
+                throw ApiException.badRequest("KNOX_ID_MISSING", fileLabel(kind) + " 파일에 녹스아이디가 빈 줄이 있습니다: " + listed(noKnox)
+                        + ". 면접위원은 녹스아이디로 찾습니다. 녹스아이디를 채운 뒤 다시 올려 주세요.");
             }
             if (rows.isEmpty()) {
                 throw ApiException.badRequest("FILE_EMPTY", "읽을 줄이 없습니다. 첫 행은 열 이름이고 둘째 행부터 내용이어야 합니다.");

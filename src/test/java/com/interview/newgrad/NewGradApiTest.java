@@ -161,7 +161,7 @@ class NewGradApiTest extends ApiTestSupport {
 
         // 면접위원 파일의 생년월일도 읽지 않고, 내려받으면 그 칸은 빈칸이다
         uploadSchedule(admin, "INTERVIEWER", "위원.xlsx", sheet(
-                new String[] { "번호", "평가위원조", "평가위원번호", "사번", "이름", "생년월일", "회사명", "부서명", "직급명" },
+                new String[] { "번호", "평가위원조", "평가위원번호", "녹스아이디", "이름", "생년월일", "회사명", "부서명", "직급명" },
                 new String[][] { { "1", "LA1", "1", "E1002", "박준호", BIRTH, "가상회사", "SW개발1팀", "직급표식" } })).expect(200);
         String export = apiGet(admin, BASE + "/schedule/export").expect(200).text;
         assertNoBlind(export);
@@ -429,7 +429,7 @@ class NewGradApiTest extends ApiTestSupport {
                         { "SG-0009", "조없음", "OPEN", "가상사업부", "회로설계", "전기전자" } })).expect(200);
         // 일정에만 있고 사용자로는 없는 사번(E1012. 사내 사람 정보에는 있다)은 면접위원으로 더해진다
         uploadSchedule(admin, "INTERVIEWER", "일정_면접위원.xlsx", sheet(
-                new String[] { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "사번", "이름", "회사명", "부서명", "녹스아이디" },
+                new String[] { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "녹스아이디", "이름", "회사명", "부서명", "사번" },
                 new String[][] { { "1", "SC2", "1", "SC2-1", "위원장", "E1002", "박준호", "가상회사", "SW개발1팀", "junho" },
                         { "2", "SC2", "2", "SC2-2", "", "E1012", "서예린", "가상회사", "AI연구소", "" },
                         { "3", "SA1", "1", "SA1-1", "", "E1003", "이하린", "가상회사", "HW설계팀", "" },
@@ -453,7 +453,7 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(sc2.get("interviewType").asText()).as("면접 종류를 주지 않으면 인성").isEqualTo("PERSONALITY");
         assertThat(sc2.get("updatedAt").asText()).isNotEmpty();
         assertThat(sc2.get("interviewers").size()).isEqualTo(2);
-        assertThat(sc2.get("interviewers").get(0).get("knoxId").asText()).isEqualTo("junho");
+        assertThat(sc2.get("interviewers").get(0).get("knoxId").asText()).as("면접위원은 녹스아이디 열의 값(사번 열은 읽지 않는다. 2026-12-18)").isEqualTo("E1002");
         assertThat(items.get(3).get("applicants").get(0).get("known").asBoolean()).as("지원자 목록에 없는 접수번호").isFalse();
         JsonNode summary = schedule.get("summary");
         assertThat(summary.get("groups").asInt()).isEqualTo(4);

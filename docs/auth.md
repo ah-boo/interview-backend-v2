@@ -14,7 +14,7 @@
 
 | 토큰 | 모양 | 수명 | 저장 |
 | --- | --- | --- | --- |
-| access | JWT. 클레임 `sub`(사번. 2026-12-06 사용자 id 에서 바꿈), `name`, `role`, `iat`, `exp` | 1800초 (`app.security.access-ttl-seconds`) | 서버에 저장하지 않는다 |
+| access | JWT. 클레임 `sub`(직원 ID = 녹스아이디. 2026-12-06 사용자 id 에서 사번으로, 2026-12-18 녹스아이디로), `name`, `role`, `iat`, `exp` | 1800초 (`app.security.access-ttl-seconds`) | 서버에 저장하지 않는다 |
 | refresh | 무작위 문자열(JWT 아님) | 14일 (`app.security.refresh-ttl-seconds`) | `TokenStore` (local 메모리, dev/prod Redis) |
 
 - `POST /auth/refresh { refreshToken }` → 새 access + **새 refresh**. 쓴 refresh 토큰은 바로 폐기한다(rotation).
@@ -34,7 +34,7 @@
 
 `POST /api/v1/auth/dev-login { "employeeNo": "E1001" }` → 토큰 응답.
 
-- 적은 사번(앞뒤 빈칸을 빼고 대문자로)을 암호 없이 믿는다. 들어올 수 있는지는 `AuthService.issue(사번)` 이 본다: 사내 사람 정보(`user.PersonDirectory`)에 없으면 401, 쓸 수 있는 권한 줄(개인 관리자 · 부서 관리자 · 면접위원. `ITV_PERM_ASGN`)이 없으면 403 `GRANT_NONE`. 응답의 `user` 는 사람 정보와 권한 줄로 만든다(사용자 표 `IV_USER_ACCOUNT` 는 읽지 않는다. 2026-12-06).
+- 적은 Knox ID(앞뒤 빈칸만 뺀다. 2026-12-18 부터 대문자로 바꾸지 않는다)를 암호 없이 믿는다. 사람 정보가 대소문자를 가리지 않고 찾아 USERS 의 값으로 토큰을 만든다. 들어올 수 있는지는 `AuthService.issue(사번)` 이 본다: 사내 사람 정보(`user.PersonDirectory`)에 없으면 401, 쓸 수 있는 권한 줄(개인 관리자 · 부서 관리자 · 면접위원. `ITV_PERM_ASGN`)이 없으면 403 `GRANT_NONE`. 응답의 `user` 는 사람 정보와 권한 줄로 만든다(사용자 표 `IV_USER_ACCOUNT` 는 읽지 않는다. 2026-12-06).
 - `DevLoginController`, `DevLoginAuthProvider` 에 `@Profile("local")` 이 붙어 있어 **다른 프로파일에서는 빈이 만들어지지 않고 경로가 404** 다.
 - 시드 사번은 [setup.md](setup.md) 의 표를 본다.
 
@@ -50,11 +50,11 @@
 
 붙이는 순서:
 
-1. 사내 SSO 방식을 확인한다(SAML 2.0 / OIDC / Kerberos(SPNEGO) 중 무엇인지, 콜백 주소 등록 절차, 사번이 담기는 속성 이름).
+1. 사내 SSO 방식을 확인한다(SAML 2.0 / OIDC / Kerberos(SPNEGO) 중 무엇인지, 콜백 주소 등록 절차, 녹스아이디가 담기는 속성 이름).
 2. 방식에 맞는 의존성을 `build.gradle` 에 추가한다(Java 8 · Spring Boot 2.7 호환 버전). 사내 미러에 있는지 먼저 확인한다.
 3. `SsoLoginController.login()` 에서 SSO 로그인 화면으로 redirect 한다.
 4. 콜백 엔드포인트를 `SsoLoginController` 에 추가한다(예: `GET /api/v1/auth/sso/callback`). `/api/v1/auth/**` 는 이미 인증 없이 열려 있다. **API 명세에 없는 경로이므로 API 변경 절차를 밟는다.**
-5. `AdSsoAuthProvider.authenticate()` 에서 SSO 응답을 검증하고 사번을 꺼내 돌려준다.
+5. `AdSsoAuthProvider.authenticate()` 에서 SSO 응답을 검증하고 녹스아이디를 꺼내 돌려준다(2026-12-18: 사내 시스템은 계정을 녹스아이디로 넘긴다).
 6. `AuthService.issue(사번)` 이 사람 정보 · 권한 줄을 보고(위 개발용 로그인과 같다) 우리 토큰(access/refresh)을 만들어 프론트로 넘긴다. 넘기는 방법(redirect 의 fragment, 일회용 코드 교환 등)은 프론트와 정한다.
 7. 그 뒤의 모든 API 인증은 지금과 같다(JWT). `SecurityConfig`, 필터, 컨트롤러는 고칠 필요가 없다.
 
@@ -82,6 +82,6 @@
   1. `JWT_SECRET` 을 새 값으로 바꾼다. 옛 access 토큰은 서명이 맞지 않아 401 이 되고 다시 로그인한다.
   2. Redis 의 refresh 토큰(키 `iv:refresh:*`)을 지운다. 옛 값은 숫자 id 라 남겨 두어도 401 이지만 쓸모없는 값을 남기지 않는다.
   - 처음 설치하는 서버(옛 판이 돈 적이 없는 서버)는 할 일이 없다. 앞으로 토큰 안의 모양을 또 바꿀 때도 같은 절차를 따른다.
-- **사내 사람 정보가 견본이면**(`app.hr.mode=fake`, 설정이 없어도 견본): prod 는 뜨지 않고(`user.PersonDirectoryGuard`), dev 는 시작할 때 경고만 남긴다. 사람 정보는 로그인 · 관리자 판단의 바탕이라 견본으로는 실제 직원을 찾지 못한다. 사내 USERS 를 읽는 구현을 붙이고 설정을 바꾼다(2026-12-06 점검 M5).
+- **사내 사람 정보**(2026-12-18): 기본(`app.hr.mode=db`, 설정이 없어도 db)은 같은 DB 계정의 `USERS` · `DEPARTMENT` 표를 읽는다(`user.DbPersonDirectory`. 개발 DB 는 접두사가 붙은 `DEV_USERS` · `DEV_DEPARTMENT`). 재직(`STATUS = '0'`)인 사람만 로그인할 수 있고, 사람은 녹스아이디(`USERS.KNOX_ID`)로 찾는다. 견본(`app.hr.mode=fake`)이면 prod 는 뜨지 않고(`user.PersonDirectoryGuard`), dev 는 시작할 때 경고만 남긴다(2026-12-06 점검 M5).
 - **경력의 지원자 정보 · 첨부파일 글자 추출이 견본이면**(`app.experienced.source=fake`, `app.experienced.extractor=fake`. 설정이 없어도 견본): prod 는 뜨지 않고(`experienced.ExperiencedSourceGuard`), dev 는 시작할 때 경고만 남긴다. 사람 정보와 같은 기준이다(2026-12-06).
 - CORS 허용 출처는 `CORS_ALLOWED_ORIGINS`(쉼표로 여러 개). `/api/**` 에만 적용된다.

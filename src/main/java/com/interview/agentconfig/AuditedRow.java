@@ -29,14 +29,14 @@ public abstract class AuditedRow {
     private Boolean deleted = Boolean.FALSE;
 
     /** 등록아이디(사번). */
-    @Column(name = "REG_ID", nullable = false, length = 30)
+    @Column(name = "REG_ID", nullable = false, length = 75)
     private String createdBy;
 
     @Column(name = "REG_DT", nullable = false)
     private LocalDateTime createdAt;
 
     /** 수정아이디(사번). 마지막으로 고친(지우기 포함) 사람. */
-    @Column(name = "UPD_ID", nullable = false, length = 30)
+    @Column(name = "UPD_ID", nullable = false, length = 75)
     private String updatedBy;
 
     @Column(name = "UPD_DT", nullable = false)

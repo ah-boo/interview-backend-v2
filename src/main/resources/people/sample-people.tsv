@@ -1,44 +1,49 @@
-EMP_NO	KNOX_ID	DEPT_CODE	NAME	MAIL
-# 지어낸 견본(실제 사람이 아니다). 사내 USERS 의 칸을 흉내 낸다. 메일은 예시용 도메인 example.com
-E1001	seoyeon.kim	D1001	김서연	e1001@example.com
-E1002	junho.park	D2003	박준호	e1002@example.com
-E1003	harin.lee	D3001	이하린	e1003@example.com
-E1004	minjae.choi	D4001	최민재	e1004@example.com
-E1005	yujin.jung	D6001	정유진	e1005@example.com
-E1006	jihoo.han	D2004	한지후	e1006@example.com
-E1009	sunghoon.bae	D5001	배성훈	e1009@example.com
-E1010	jiwoo.han	D1001	한지우	e1010@example.com
-E1011	minseok.oh	D2002	오민석	e1011@example.com
-E1012	yerin.seo	D4001	서예린	e1012@example.com
-E1013	taeho.moon	D3001	문태호	e1013@example.com
-E2001	taeyoon.oh	D5001	오태윤	e2001@example.com
-E2002	seoha.moon	D3002	문서하	e2002@example.com
-E2003	doyoon.bae	D5002	배도윤	e2003@example.com
-E2004	haram.shin	D5003	신하람	e2004@example.com
-K1001	iv1001	D7002	고영철	k1001@example.com
-K1002	iv1002	D7001	민경숙	k1002@example.com
-K1003	iv1003	D7003	변상호	k1003@example.com
-K1004	iv1004	D7001	설은주	k1004@example.com
-K1005	iv1005	D7004	탁재윤	k1005@example.com
-K1006	iv1006	D7005	함정민	k1006@example.com
-K2001	iv2001	D110	강민수	k2001@example.com
-K2002	iv2002	D210	윤서현	k2002@example.com
-K2003	iv2003	D310	장우석	k2003@example.com
-K2004	iv2004	D410	임하늘	k2004@example.com
-K2005	iv2005	D510	한도겸	k2005@example.com
-K2006	iv2006	D610	오세린	k2006@example.com
-K2007	iv2007	D110	서준기	k2007@example.com
-K2008	iv2008	D210	신다은	k2008@example.com
-K2009	iv2009	D310	권태오	k2009@example.com
-K2010	iv2010	D410	황보영	k2010@example.com
-K2011	iv2011	D510	안재석	k2011@example.com
-K2012	iv2012	D610	송이나	k2012@example.com
-K2013	iv2013	D110	전우람	k2013@example.com
-K2014	iv2014	D210	홍세영	k2014@example.com
-K2015	iv2015	D310	문지환	k2015@example.com
-K2016	iv2016	D410	배수아	k2016@example.com
-K2017	iv2017	D510	남궁현	k2017@example.com
-K2018	iv2018	D610	류소민	k2018@example.com
+EMP_NO	USER_ID	CAREER_LEVEL	CAREER_LEVEL_NAME	DEPT_CODE	DEPT_NAME	EMAIL	JOB_CODE	JOB_NAME	KNOX_ID	NAME	RESPONSIBILITY	STATUS	SUB_DEPT_CODE	SUB_DEPT_NAME
+# 지어낸 견본(실제 사람이 아니다). 사내 USERS 의 칸을 그대로 흉내 낸다. 메일은 예시용 도메인 example.com. 빈 칸은 NULL
+# STATUS: 0 재직, 3 휴직, DA 퇴직. 재직만 사람으로 본다(app.hr.mode=db 의 DbPersonDirectory, 견본 FakePersonDirectory 모두)
+# 사람 ID 는 KNOX_ID 다(2026-12-18. 우리 표의 사번 칸에는 녹스아이디가 들어간다). EMP_NO 는 지어낸 사번이고 서버는 쓰지 않는다
+20260001	EP20260001	CL2	선임	D1001	People팀	e1001@example.com	J100	인사	E1001	김서연	팀장	0		
+20260002	EP20260002	CL3	책임	D2003	SW개발1팀	e1002@example.com	J200	SW개발	E1002	박준호		0	S20031	SW개발1팀 1파트
+20260003	EP20260003	CL4	수석	D3001	HW설계팀	e1003@example.com	J300	회로설계	E1003	이하린		0	S30011	HW설계팀 1파트
+20260004	EP20260004	CL2	선임	D4001	AI연구소	e1004@example.com	J400	AI연구	E1004	최민재		0		
+20260005	EP20260005	CL3	책임	D6001	경영지원팀	e1005@example.com	J600	경영지원	E1005	정유진		0		
+20260006	EP20260006	CL4	수석	D2004	플랫폼개발팀	e1006@example.com	J200	SW개발	E1006	한지후		0		
+20260007	EP20260007	CL2	선임	D5001	공정개발팀	e1009@example.com	J500	공정기술	E1009	배성훈		0		
+20260008	EP20260008	CL3	책임	D1001	People팀	e1010@example.com	J100	인사	E1010	한지우		0		
+20260009	EP20260009	CL4	수석	D2002	SW개발2그룹	e1011@example.com	J200	SW개발	E1011	오민석		0		
+20260010	EP20260010	CL2	선임	D4001	AI연구소	e1012@example.com	J400	AI연구	E1012	서예린		0		
+20260011	EP20260011	CL3	책임	D3001	HW설계팀	e1013@example.com	J300	회로설계	E1013	문태호	팀장	0	S30011	HW설계팀 1파트
+20260012	EP20260012	CL4	수석	D5001	공정개발팀	e2001@example.com	J500	공정기술	E2001	오태윤		0		
+20260013	EP20260013	CL2	선임	D3002	회로설계팀	e2002@example.com	J300	회로설계	E2002	문서하		0		
+20260014	EP20260014	CL3	책임	D5002	품질보증팀	e2003@example.com	J500	공정기술	E2003	배도윤		0		
+20260015	EP20260015	CL4	수석	D5003	설비기술팀	e2004@example.com	J500	공정기술	E2004	신하람		0		
+20260016	EP20260016	CL2	선임	D7002	가상사업부	k1001@example.com	J700	사업운영	K1001	고영철		0		
+20260017	EP20260017	CL3	책임	D7001	인사팀	k1002@example.com	J700	사업운영	K1002	민경숙	팀장	0		
+20260018	EP20260018	CL4	수석	D7003	견본사업부	k1003@example.com	J700	사업운영	K1003	변상호		0		
+20260019	EP20260019	CL2	선임	D7001	인사팀	k1004@example.com	J700	사업운영	K1004	설은주		0		
+20260020	EP20260020	CL3	책임	D7004	예시사업부	k1005@example.com	J700	사업운영	K1005	탁재윤		0		
+20260021	EP20260021	CL4	수석	D7005	예시연구소	k1006@example.com	J700	사업운영	K1006	함정민		0		
+20260022	EP20260022	CL2	선임	D110	가상사업부 저장소자개발실	k2001@example.com	J100	인사	K2001	강민수		0		
+20260023	EP20260023	CL3	책임	D210	견본사업부 회로개발실	k2002@example.com	J200	SW개발	K2002	윤서현		0		
+20260024	EP20260024	CL4	수석	D310	예시사업부 공정개발팀	k2003@example.com	J300	회로설계	K2003	장우석		0		
+20260025	EP20260025	CL2	선임	D410	예시연구소 공정개발실	k2004@example.com	J400	AI연구	K2004	임하늘		0		
+20260026	EP20260026	CL3	책임	D510	가상AI센터	k2005@example.com	J500	공정기술	K2005	한도겸		0		
+20260027	EP20260027	CL4	수석	D610	견본총괄 패키지개발팀	k2006@example.com	J600	경영지원	K2006	오세린		0		
+20260028	EP20260028	CL2	선임	D110	가상사업부 저장소자개발실	k2007@example.com	J100	인사	K2007	서준기		0		
+20260029	EP20260029	CL3	책임	D210	견본사업부 회로개발실	k2008@example.com	J200	SW개발	K2008	신다은		0		
+20260030	EP20260030	CL4	수석	D310	예시사업부 공정개발팀	k2009@example.com	J300	회로설계	K2009	권태오		0		
+20260031	EP20260031	CL2	선임	D410	예시연구소 공정개발실	k2010@example.com	J400	AI연구	K2010	황보영		0		
+20260032	EP20260032	CL3	책임	D510	가상AI센터	k2011@example.com	J500	공정기술	K2011	안재석		0		
+20260033	EP20260033	CL4	수석	D610	견본총괄 패키지개발팀	k2012@example.com	J600	경영지원	K2012	송이나		0		
+20260034	EP20260034	CL2	선임	D110	가상사업부 저장소자개발실	k2013@example.com	J100	인사	K2013	전우람		0		
+20260035	EP20260035	CL3	책임	D210	견본사업부 회로개발실	k2014@example.com	J200	SW개발	K2014	홍세영		0		
+20260036	EP20260036	CL4	수석	D310	예시사업부 공정개발팀	k2015@example.com	J300	회로설계	K2015	문지환		0		
+20260037	EP20260037	CL2	선임	D410	예시연구소 공정개발실	k2016@example.com	J400	AI연구	K2016	배수아		0		
+20260038	EP20260038	CL3	책임	D510	가상AI센터	k2017@example.com	J500	공정기술	K2017	남궁현		0		
+20260039	EP20260039	CL4	수석	D610	견본총괄 패키지개발팀	k2018@example.com	J600	경영지원	K2018	류소민		0		
 # 테스트 전용 사람(어느 일정에도 넣지 않는다. 로그인 · 권한 테스트가 쓴다)
-T9101	test9101	D9001	시험위원일	t9101@example.com
-T9102	test9102	D9001	시험위원이	t9102@example.com
+20260040	EP20260040	CL2	선임	D9001	가상시험팀	t9101@example.com	J900	시험	T9101	시험위원일		0		
+20260041	EP20260041	CL3	책임	D9001	가상시험팀	t9102@example.com	J900	시험	T9102	시험위원이		0		
+# 재직이 아닌 사람(사람으로 보이지 않는지 테스트가 본다. 어느 일정에도 넣지 않는다)
+20260042	EP20260042	CL4	수석	D3001	HW설계팀	t9103@example.com	J300	회로설계	T9103	휴직위원		3	S30011	HW설계팀 1파트
+20260043	EP20260043	CL2	선임	D3001	HW설계팀	t9104@example.com	J300	회로설계	T9104	퇴직위원		DA	S30011	HW설계팀 1파트

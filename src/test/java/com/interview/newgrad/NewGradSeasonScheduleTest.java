@@ -32,7 +32,7 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
     private static final String SEASONS = "/api/v1/new-grad/seasons";
     private static final String[] BASIC = { "접수번호", "이름", "유형" };
     private static final String[] APPLICANTS = { "접수번호", "이름", "평가위원조", "평가조", "면접일자", "시간" };
-    private static final String[] MEMBERS = { "평가위원조", "평가위원번호", "사번", "이름" };
+    private static final String[] MEMBERS = { "평가위원조", "평가위원번호", "녹스아이디", "이름" };
 
     @Autowired
     private NewGradStore rowStore;

@@ -44,7 +44,7 @@ public class ExpQuestionAskedMark extends AuditedRow {
     @Column(name = "ASK_MARK_ID", length = 20)
     private String id;
 
-    @Column(name = "EMP_NO", nullable = false, length = 30)
+    @Column(name = "EMP_NO", nullable = false, length = 75)
     private String employeeNumber;
 
     /** 물은 준비된 질문 · 예상 꼬리 질문 → ITV_EXP_QST_DTL.QST_ID */

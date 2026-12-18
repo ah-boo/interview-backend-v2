@@ -33,7 +33,7 @@ public class AuthService {
     public TokenResponse issue(String employeeNo) {
         PersonDirectory.Person person = employeeNo == null ? null : people.find(employeeNo).orElse(null);
         if (person == null) {
-            throw ApiException.unauthorized("UNAUTHORIZED", "등록되지 않은 사번입니다.");
+            throw ApiException.unauthorized("UNAUTHORIZED", "등록되지 않은 Knox ID 입니다.");
         }
         String no = person.getEmployeeNo();
         grantService.sync();

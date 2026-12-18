@@ -59,7 +59,7 @@ public class ExpApplicant extends AuditedRow implements Persistable<String> {
     private String applyDepartmentName;
 
     /** 채용담당자 사번. 이름은 저장하지 않는다(사내 사람 정보에서 찾는다) */
-    @Column(name = "RECRTR_EMP_NO", length = 30)
+    @Column(name = "RECRTR_EMP_NO", length = 75)
     private String recruiterEmployeeNumber;
 
     /** 채용 시스템의 기준일(수정일이 있으면 수정일, 없으면 등록일). 채용 시스템이 읽는 범위를 거르는 값이고, 수정됐는지는 내용을 직접 비교해 가른다(ExpCompare. 2026-12-17) */

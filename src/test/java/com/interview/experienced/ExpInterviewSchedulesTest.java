@@ -25,6 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.support.ApiTestSupport;
@@ -481,9 +482,9 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(attended(keep, "E1003")).as("불러오는 중에 들어온 사람").isTrue();
             assertThat(member(keep, "E1004").getCreatedAt()).as("그대로인 면접위원의 줄은 다시 넣지 않는다").isEqualTo(registered);
 
-            // 녹스아이디가 바뀐 사람: 같은 사이에 들어와도 참석을 덮지 않는다
+            // 뷰의 사번(employee_no)만 바뀐 사람: 우리는 녹스아이디로 가리키므로(2026-12-18) 같은 사람이고, 같은 사이에 들어와도 참석을 덮지 않는다
             final ObjectNode knox = row("T3-KEEP", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004");
-            ((ObjectNode) knox.get("interviewers").get(1)).put("knox_id", "knox-new");
+            ((ObjectNode) knox.get("interviewers").get(1)).put("employee_no", "S-NEW");
             final String second = login("E1004");
             new TransactionTemplate(transactionManager).execute(status -> {
                 interviewerRepository.findAll(); // 들어오기 전의 줄을 읽어 둔 불러오기
@@ -496,8 +497,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
                         new HashSet<String>(), WHO, Times.now());
                 return null;
             });
-            assertThat(member(keep, "E1004").getKnoxId()).isEqualTo("knox-new");
-            assertThat(attended(keep, "E1004")).as("녹스아이디를 고치는 사이에 들어온 사람").isTrue();
+            assertThat(member(keep, "E1004").getKnoxId()).isEqualTo("E1004");
+            assertThat(attended(keep, "E1004")).as("사번 칸만 바뀌는 사이에 들어온 사람").isTrue();
 
             // 날짜를 내년으로 옮기는 중에 들어온 사람: 기다렸다가 바뀐 날짜를 본다
             final List<Future<Result>> waiting = new ArrayList<Future<Result>>();
@@ -564,6 +565,31 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         } finally {
             removeRooms();
             removeAddedRows(base);
+        }
+    }
+
+    /** 면접위원은 녹스아이디로 가리킨다(2026-12-18): 녹스아이디가 빈 면접위원 · 칸(75자)보다 긴 녹스아이디는 빼거나 자르지 않고 멈춘다. */
+    @Test
+    void interviewersWithoutAKnoxIdOrWithATooLongOneStopTheImport() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String day = Times.today().plusDays(200).toString();
+        final ObjectNode blank = row("T3-NOKNOX", NO_SCHEDULE, "JOB", day, "10:00", "11:00", "T동 1호", "E1003", "E1004");
+        ((ObjectNode) blank.get("interviewers").get(1)).put("knox_id", "");
+        assertThatThrownBy(() -> refresh(with(base, blank), new HashSet<String>())).isInstanceOf(ApiException.class)
+                .hasMessageContaining("Knox ID 가 빈 면접위원").extracting(e -> ((ApiException) e).getCode()).isEqualTo("EXP_VALUE_MISSING");
+        StringBuilder longId = new StringBuilder();
+        while (longId.length() < 76) {
+            longId.append('k');
+        }
+        final ObjectNode tooLong = row("T3-LONGKNOX", NO_SCHEDULE, "JOB", day, "10:00", "11:00", "T동 1호", "E1003");
+        ((ObjectNode) tooLong.get("interviewers").get(0)).put("knox_id", longId.toString());
+        assertThatThrownBy(() -> refresh(with(base, tooLong), new HashSet<String>())).isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).getCode()).isEqualTo("EXP_VALUE_TOO_LONG");
+        // 멈춘 불러오기는 아무것도 바꾸지 않는다
+        for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
+            assertThat(e.getScheduleNumber()).isNotIn("T3-NOKNOX", "T3-LONGKNOX");
         }
     }
 
@@ -669,7 +695,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
 
     private static JsonNode member(ObjectNode row, String employeeNo) {
         for (JsonNode v : row.get("interviewers")) {
-            if (employeeNo.equals(v.get("employee_no").asText())) {
+            if (employeeNo.equals(v.get("knox_id").asText())) {
                 return v;
             }
         }
@@ -680,8 +706,9 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         ArrayNode array = Json.array();
         for (String no : employeeNos) {
             ObjectNode o = array.addObject();
-            o.put("employee_no", no);
-            o.put("knox_id", "knox-" + no.toLowerCase());
+            // 사람 ID 는 녹스아이디다(2026-12-18). 뷰의 사번 칸은 읽지 않으므로 다른 값을 둔다
+            o.put("employee_no", "S" + no);
+            o.put("knox_id", no);
         }
         return array;
     }

@@ -28,6 +28,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
   - `VARCHAR` 길이는 1000 이하(한글 3바이트 × 1000 < Oracle 한도 4000바이트). 더 길면 `@Lob`.
   - 빈 문자열은 Oracle 에서 NULL 이다. 자유 입력 문자열 컬럼에 `nullable = false` 를 걸지 않는다. `'' = ''` 같은 비교에 기대지 않는다.
   - `IN (...)` 에 1000개 넘게 넣지 않는다 → `Chunks.of(ids)` 로 나눈다.
+  - **사내에 이미 있는 표는 예외다**(2026-12-18): 사내 사람 · 부서 표 `USERS` · `DEPARTMENT` 를 흉내 낸 엔티티(`user.HrUser` · `HrDepartment`)는 표 · 칸 이름이 사내 그대로이고(명명 규칙 · `_ENC` · `_HASH` 를 따르지 않는다) `@InhouseTable` · `@Immutable` 을 붙인다. `schema.sql` · 설계 제약 · `reset-app-tables.sql` 과 그 검사에서 빠지고, 개발 DB 용 스크립트는 `db/oracle/inhouse/hr-tables.sql`, 검사는 `InhouseTableTest` 다. 환경 접두사는 다른 표처럼 붙는다. 읽기만 한다(`docs/database.md` "사내 표").
   - **모든 표가 새 DB 설계(`docs/db-v2/`)를 따른다**(2026-12-06 에 마지막 `IV_` 표를 걷어냈다). 예 · 아니오는 `YnConverter`. 새 표도 같은 규칙으로 만든다(`OracleSchemaTest` 가 모든 표를 이 규칙으로 검사한다).
   - **새 구상(`docs/db-v2/20261204/`)이 있는 표는 그 구상을 따른다**(2026-12-05. 예전 설계 `docs/db-v2/db-design.md` 등은 2026-12-15 에 지웠다). 지금은 `persona`, 에이전트 관리의 여섯 표(`docs/db-v2/20261204/agent-db.md`), 신입의 채용 시즌과 지원자 표 아홉(`docs/db-v2/20261204/new-grad-db.md`), 신입 면접 일정의 표 셋(`docs/db-v2/20261204/new-grad-schedule-db.md`), 신입 질문 만들기의 표 다섯(`docs/db-v2/20261204/new-grad-generation-db.md`), 경력의 지원자 표 일곱과 불러오기 표 둘· 첨부파일 표 · 면접 일정 표 둘 · 질문 만들기의 표 다섯 · 면접 중 · 뒤의 표 일곱(`docs/db-v2/20261204/experienced-db.sql` 의 24개 모두. 면접 방 · 받아 적기 · 리포트 작업 · 메일 발송도 `experienced` 패키지가 이 표로 스스로 돌린다. 아래 `experienced` 줄)이다. 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스 넷), 지우기는 줄을 지우지 않고 `DEL_YN` 를 `Y` 로, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`).
 - **엔티티 사이에 `@ManyToOne` 등 연관을 걸지 않는다.** 다른 엔티티는 `Long xxxId`(글자 ID 인 표는 `String xxxId`)로만 가리킨다(기능 패키지 간 결합과 지연 로딩 문제를 피한다).
@@ -137,7 +138,7 @@ mybatis:
 | `agent.AgentClient` | `HttpAgentClient`, `FakeAgentClient` | `app.agent.mode=http\|fake` |
 | `auth.TokenStore` | `InMemoryTokenStore`, `RedisTokenStore` | `app.token-store.type=memory\|redis` |
 | `auth.AuthProvider` | `DevLoginAuthProvider`(local), `AdSsoAuthProvider`(ad, 자리) | 프로파일 |
-| `user.PersonDirectory` | `FakePersonDirectory`(지어낸 견본 사람 · 부서. 리소스 `people/sample-people.tsv` · `people/sample-departments.tsv`). 사내 `USERS` · `DEPARTMENT` 를 읽는 곳 하나(새 DB 구상 `system-db.md` 1절. 2026-12-06): 이름 · 부서 보이기(없으면 `-`), 관리자 추가의 사번 찾기, 부서 찾기 · 부서의 사람 수, 경력 리포트 메일의 받는 사람 주소. 사내 표를 읽는 구현은 읽는 방법 · 메일 칸 이름이 정해지면 붙인다. prod 에서 `fake` 면 뜨지 않고 dev 는 시작할 때 경고한다(`user.PersonDirectoryGuard`. 2026-12-06) | `app.hr.mode=fake` |
+| `user.PersonDirectory` | `DbPersonDirectory`(같은 DB 계정의 사내 `USERS` · `DEPARTMENT` 표를 읽는다. 2026-12-18. 재직 `STATUS = '0'` 만 사람. **사람 ID 는 녹스아이디**(`USERS.KNOX_ID`. 2026-12-18): 우리 직원 칸(`EMP_NO` · `REG_ID` 등. 75자)에는 녹스아이디가 들어간다. 표는 `user.HrUser` · `HrDepartment`, 로컬 · 테스트는 H2 에 표를 만들고 견본을 넣는다 `user.HrSampleSeed`), `FakePersonDirectory`(같은 견본 `people/sample-people.tsv` · `people/sample-departments.tsv` 를 DB 없이 읽는다. 단위 테스트용). 이름 · 부서 보이기(없으면 `-`), 관리자 추가의 사번 찾기, 부서 찾기 · 부서의 사람 수, 경력 리포트 메일의 받는 사람 주소(`USERS.EMAIL`). prod 에서 `fake` 면 뜨지 않고 dev 는 시작할 때 경고한다(`user.PersonDirectoryGuard`) | `app.hr.mode=db\|fake`(기본 db) |
 | `user.GrantSource` | `newgrad.NewGradGrantSource`(신입 평가위원조의 면접위원과 면접일), `experienced.ExperiencedGrantSource`(경력 면접 일정의 면접위원과 면접일). 구현이 여럿이면 모두 읽어 합친다 | `app.new-grad.grant-source=true\|false`, `app.experienced.grant-source=true\|false` |
 | `newgrad.NewGradFileReader` | `ExcelNewGradFileReader`(엑셀의 첫 행 = 열 이름. 열 표는 `newgrad-columns.yml`) | 구현은 하나만 뜬다. 열 이름만 바뀌면 `app.new-grad.columns-location` 의 파일을 고친다 |
 | `experienced.ExperiencedSource` | `FakeExperiencedSource`(지어낸 견본), `ViewExperiencedSource`(채용 시스템의 뷰를 읽고 첨부파일의 원본은 파일 API 로 받는다. 뷰 전용 연결 `ExperiencedViewDb`, 파일 받기 `ExperiencedFileApiClient`. 뷰 · 칸 · API 의 모양은 지어낸 것이고 사내에서 맞춘다 → `docs/experienced-view.md`. 2026-12-09) | `app.experienced.source=fake\|view`(`EXPERIENCED_SOURCE`) |
@@ -222,6 +223,7 @@ mybatis:
 | `docs/architecture.md` | 패키지, 흐름, 교체 지점 |
 | `docs/setup.md` | 설치·실행, 내부망 설정 |
 | `docs/database.md` | 테이블, Oracle 전환, Redis Sentinel |
+| `docs/inhouse-hr-tables.md` | 사내 사람 · 부서 표(USERS · DEPARTMENT): 정의, 읽는 법(녹스아이디 · 재직만), 가리키는 우리 칸, 사내 확인할 것 |
 | `docs/auth.md` | JWT, dev-login, AD SSO 를 붙일 자리 |
 | `docs/mail.md` | 메일 발송(언제 보내는가, 설정, 사내 메일을 붙이는 법) |
 | `docs/experienced-view.md` | 경력: 채용 시스템의 뷰에서 불러오기(사내에서 바꿀 곳, 뷰와 칸, 주 · 예비 주소, 파일 API) |

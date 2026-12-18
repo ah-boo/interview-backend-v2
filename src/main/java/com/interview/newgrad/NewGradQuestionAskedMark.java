@@ -37,7 +37,7 @@ public class NewGradQuestionAskedMark extends AuditedRow implements Persistable<
 
     /** 표시한 면접위원의 사번 */
     @Id
-    @Column(name = "EMP_NO", length = 30)
+    @Column(name = "EMP_NO", length = 75)
     private String employeeNumber;
 
     /** 아직 DB 에 없는 줄인가. DB 에서 읽은 줄은 false. */

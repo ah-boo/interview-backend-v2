@@ -36,7 +36,7 @@ public class ExpFollowUpAdoption extends AuditedRow implements Persistable<ExpFo
     private String recommendationId;
 
     @Id
-    @Column(name = "EMP_NO", length = 30)
+    @Column(name = "EMP_NO", length = 75)
     private String employeeNumber;
 
     /** CLICK(눌러서) · SPOKEN(말로 물어 저절로) */

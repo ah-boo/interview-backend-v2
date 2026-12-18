@@ -15,8 +15,8 @@ import lombok.Getter;
  * <li>이름 보이기: 찾지 못하면(퇴사 등) 이름 자리에 "-" 를 보인다(부르는 쪽이 정한다).</li>
  * <li>메일: 보낼 때마다 {@link Person#getEmail()} 을 읽는다.</li>
  * </ul>
- * 구현은 app.hr.mode 로 고른다. 지금은 견본({@link FakePersonDirectory}) 하나다.
- * 사내 표를 읽는 방법(같은 DB 의 뷰 · 시노님 · DB 링크)과 메일 칸 이름이 정해지면 새 클래스 + 새 설정값으로 붙인다.
+ * 구현은 app.hr.mode 로 고른다: db = 같은 DB 계정의 USERS · DEPARTMENT 표({@link DbPersonDirectory}. 2026-12-18. 재직만 사람),
+ * fake = 같은 견본을 DB 없이 읽는다({@link FakePersonDirectory}. 단위 테스트용).
  */
 public interface PersonDirectory {
 
@@ -66,7 +66,7 @@ public interface PersonDirectory {
         private final String departmentName;
         /** 이름(NAME). */
         private final String name;
-        /** 메일 주소(MAIL. 칸 이름은 사내 확인 전). 없으면 null. */
+        /** 메일 주소(EMAIL). 없으면 null. */
         private final String email;
 
         public Person(String employeeNo, String knoxId, String departmentCode, String departmentName, String name, String email) {

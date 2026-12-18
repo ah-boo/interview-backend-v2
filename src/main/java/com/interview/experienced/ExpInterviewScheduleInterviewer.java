@@ -40,11 +40,11 @@ public class ExpInterviewScheduleInterviewer extends AuditedRow implements Persi
 
     /** 면접위원 사번 */
     @Id
-    @Column(name = "EMP_NO", length = 30)
+    @Column(name = "EMP_NO", length = 75)
     private String employeeNumber;
 
     /** 녹스아이디 */
-    @Column(name = "KNOX_ID", length = 50)
+    @Column(name = "KNOX_ID", length = 75)
     private String knoxId;
 
     /** 참석 여부(2026-12-17). 면접일에 면접 방에 들어오면 서버가 true 로 바꾼다. null = 아직 들어오지 않음(불참이 아니다). false 는 쓰지 않는다(DB 의 CHECK 가 막는다). */

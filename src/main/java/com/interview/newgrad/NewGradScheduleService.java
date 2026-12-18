@@ -314,8 +314,9 @@ public class NewGradScheduleService {
             if (s(r, "group_code").length() > 30) {
                 throw tooLong(lineOf(lines, i), "평가위원조", 30);
             }
-            if (s(r, "employee_no").length() > 30) {
-                throw tooLong(lineOf(lines, i), "사번", 30);
+            // 면접위원은 녹스아이디로 가리킨다(2026-12-18 사용자). "녹스아이디" 열은 필수이고(newgrad-columns.yml) 자르지 않는다. "사번" 열은 읽지 않는다
+            if (s(r, "knox_id").length() > 75) {
+                throw tooLong(lineOf(lines, i), "녹스아이디", 75);
             }
         }
         Set<String> locked = lockedCodes(state);
@@ -334,10 +335,9 @@ public class NewGradScheduleService {
             }
             String knox = s(r, "knox_id");
             freshCodes.add(code);
-            // 같은 조에 같은 사번이 두 번이면 첫 줄만
-            if (!coming.containsKey(code + "\n" + s(r, "employee_no"))) {
-                coming.put(code + "\n" + s(r, "employee_no"),
-                        new NewGradScheduleStore.Member(code, s(r, "employee_no"), knox.length() > 50 ? knox.substring(0, 50) : knox));
+            // 같은 조에 같은 녹스아이디가 두 번이면 첫 줄만. 사람 ID(EMP_NO) · 녹스아이디 칸에 모두 녹스아이디를 넣는다
+            if (!coming.containsKey(code + "\n" + knox)) {
+                coming.put(code + "\n" + knox, new NewGradScheduleStore.Member(code, knox, knox));
             }
         }
         Set<String> lost = new HashSet<String>();
@@ -397,12 +397,12 @@ public class NewGradScheduleService {
         Set<String> seen = new HashSet<String>();
         for (ObjectNode r : memberRows) {
             String code = s(r, "group_code");
-            String no = s(r, "employee_no");
-            if (code.isEmpty() || no.isEmpty() || code.length() > 30 || no.length() > 30 || !seen.add(code + "\n" + no)) {
+            // 사람 ID 는 녹스아이디다(2026-12-18. 올리는 파일과 같다)
+            String no = s(r, "knox_id");
+            if (code.isEmpty() || no.isEmpty() || code.length() > 30 || no.length() > 75 || !seen.add(code + "\n" + no)) {
                 continue;
             }
-            String knox = s(r, "knox_id");
-            state.members.add(new NewGradScheduleStore.Member(code, no, knox.length() > 50 ? knox.substring(0, 50) : knox));
+            state.members.add(new NewGradScheduleStore.Member(code, no, no));
             if (!state.groups.containsKey(code)) {
                 state.groups.put(code, null);
             }

@@ -316,12 +316,12 @@ class ExpImporter {
         return out;
     }
 
-    /** 받은 면접 일정 줄의 면접위원: 사번 → 받은 줄(이름 · 부서. 저장하지 않고, 사용자로 없는 면접위원을 더할 때만 쓴다). */
+    /** 받은 면접 일정 줄의 면접위원: 녹스아이디(사람 ID. 2026-12-18) → 받은 줄(이름 · 부서. 저장하지 않고, 사용자로 없는 면접위원을 더할 때만 쓴다). */
     private static Map<String, JsonNode> members(List<ObjectNode> received) {
         Map<String, JsonNode> map = new HashMap<String, JsonNode>();
         for (ObjectNode r : received) {
             for (JsonNode v : r.path("interviewers")) {
-                String no = s(v, "employee_no");
+                String no = s(v, "knox_id");
                 if (!no.isEmpty() && !map.containsKey(no)) {
                     map.put(no, v);
                 }

@@ -15,10 +15,10 @@ CREATE TABLE ITV_NEW_RECRT_MST (
   INTV_END_DT   DATE,
   REGEN_SCHD_DT TIMESTAMP,
   REGEN_REQ_DT  TIMESTAMP,
-  REGEN_REQ_ID  VARCHAR2(30 CHAR),
-  REG_ID        VARCHAR2(30 CHAR) NOT NULL,
+  REGEN_REQ_ID  VARCHAR2(75 CHAR),
+  REG_ID        VARCHAR2(75 CHAR) NOT NULL,
   REG_DT        TIMESTAMP NOT NULL,
-  UPD_ID        VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID        VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT        TIMESTAMP NOT NULL,
   DEL_YN        VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_RECRT_MST PRIMARY KEY (RECRT_ID),
@@ -36,10 +36,10 @@ COMMENT ON COLUMN ITV_NEW_RECRT_MST.INTV_STRT_DT IS '면접 시작일. 이 시�
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.INTV_END_DT IS '면접 종료일. 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣는다(관리자가 직접 마감해도 바꾸지 않는다). 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다(일정 없이 마감했으면 마감한 날 + 30일). 일정이 없으면 NULL';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.REGEN_SCHD_DT IS '다시 만들기 예약 시작일시. "확인 필요 모두 다시 만들기"를 시작할 때. 시작 시각을 주지 않으면 누른 때, 주면 그 시각(지났으면 내일). 예약이 없으면 NULL. 다 접수했거나 취소 · 마감 · 지우면 세 칸을 함께 비운다';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.REGEN_REQ_DT IS '다시 만들기 예약 요청일시. 그 예약을 한 때. 이 뒤에 만든 질문 묶음은 다시 접수하지 않는다';
-COMMENT ON COLUMN ITV_NEW_RECRT_MST.REGEN_REQ_ID IS '다시 만들기 예약 요청자 사번. 그 예약을 한 관리자. 예약이 접수하는 질문 묶음의 만든 사람이 된다';
-COMMENT ON COLUMN ITV_NEW_RECRT_MST.REG_ID IS '등록아이디. 만든 관리자의 사번. 서버가 만든 기본 시즌은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_RECRT_MST.REGEN_REQ_ID IS '다시 만들기 예약 요청자 녹스아이디. 그 예약을 한 관리자. 예약이 접수하는 질문 묶음의 만든 사람이 된다';
+COMMENT ON COLUMN ITV_NEW_RECRT_MST.REG_ID IS '등록아이디. 만든 관리자의 녹스아이디. 서버가 만든 기본 시즌은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.REG_DT IS '등록일. 만든 때';
-COMMENT ON COLUMN ITV_NEW_RECRT_MST.UPD_ID IS '수정아이디. 마지막으로 고친 관리자의 사번(마감 · 지우기 · 지원자 파일 올리기 · 면접 일정 올리기 · 조 고치기 · 모두 다시 만들기 예약). 만들 때는 등록아이디와 같다. 자동 상태 바꾸기 · 자동 삭제 · 견본 넣기는 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_RECRT_MST.UPD_ID IS '수정아이디. 마지막으로 고친 관리자의 녹스아이디(마감 · 지우기 · 지원자 파일 올리기 · 면접 일정 올리기 · 조 고치기 · 모두 다시 만들기 예약). 만들 때는 등록아이디와 같다. 자동 상태 바꾸기 · 자동 삭제 · 견본 넣기는 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.UPD_DT IS '수정일. 마지막으로 고친 때. 만들 때는 등록일과 같다';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.DEL_YN IS '삭제 유무. N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 관리자가 지우거나, 마감한 시즌의 면접 종료일 + 30일(일정 없이 마감했으면 마감한 날 + 30일)이 지나면 서버가 Y 로 바꾼다(수정아이디 SYSTEM). 지울 때 다시 만들기 예약 세 칸도 비운다. 지운 사람 · 때는 수정아이디 · 수정일에 남는다. 그 아래 지원자 · 일정 · 질문 줄은 바꾸지 않는다';
 CREATE INDEX IX_ITV_NEW_RECRT_MST_01 ON ITV_NEW_RECRT_MST (STAT, INTV_END_DT);
@@ -59,9 +59,9 @@ CREATE TABLE ITV_NEW_APLCNT_MST (
   APLY_DIV   VARCHAR2(50 CHAR),
   JOB_GRP    VARCHAR2(50 CHAR),
   JOB_CTGR   VARCHAR2(50 CHAR),
-  REG_ID     VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID     VARCHAR2(75 CHAR) NOT NULL,
   REG_DT     TIMESTAMP NOT NULL,
-  UPD_ID     VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID     VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT     TIMESTAMP NOT NULL,
   DEL_YN     VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_APLCNT_MST PRIMARY KEY (RECRT_ID, APLCNT_NO),
@@ -82,7 +82,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_RND IS '채용차수. 엑셀 파일�
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.APLY_DIV IS '지원부문';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.JOB_GRP IS '그룹직군';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.JOB_CTGR IS '지원직군';
-COMMENT ON COLUMN ITV_NEW_APLCNT_MST.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_APLCNT_MST.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.UPD_DT IS '수정일. 지금은 늘 등록일과 같다';
@@ -152,9 +152,9 @@ CREATE TABLE ITV_NEW_APLCNT_INFO (
   REQD_LANG_GRD      VARCHAR2(30 CHAR),
   REQD_LANG_TEST_LOC VARCHAR2(100 CHAR),
   REQD_LANG_CERT_NO  VARCHAR2(50 CHAR),
-  REG_ID             VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID             VARCHAR2(75 CHAR) NOT NULL,
   REG_DT             TIMESTAMP NOT NULL,
-  UPD_ID             VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID             VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT             TIMESTAMP NOT NULL,
   DEL_YN             VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_APLCNT_INFO PRIMARY KEY (RECRT_ID, APLCNT_NO),
@@ -224,7 +224,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.REQD_LANG_TEST_DT IS '필수어학 응시�
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.REQD_LANG_GRD IS '필수어학 등급. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.REQD_LANG_TEST_LOC IS '필수어학 응시장소. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.REQD_LANG_CERT_NO IS '필수어학 자격번호. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
-COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.UPD_DT IS '수정일. 지금은 늘 등록일과 같다';
@@ -255,9 +255,9 @@ CREATE TABLE ITV_NEW_APLCNT_EDU (
   ADVSR             VARCHAR2(50 CHAR),
   ADVSR_ENC         VARCHAR2(300 CHAR),
   ADVSR_HASH        VARCHAR2(300 CHAR),
-  REG_ID            VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID            VARCHAR2(75 CHAR) NOT NULL,
   REG_DT            TIMESTAMP NOT NULL,
-  UPD_ID            VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID            VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT            TIMESTAMP NOT NULL,
   DEL_YN            VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_APLCNT_EDU PRIMARY KEY (RECRT_ID, APLCNT_NO, SEQ),
@@ -289,7 +289,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.GRAD_THESIS_TITLE IS '석사이상논문명
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.ADVSR IS '지도교수';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.ADVSR_ENC IS '지도교수 암호문. ADVSR 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 ADVSR 을 지운다(2026-12-17)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.ADVSR_HASH IS '지도교수 해시. ADVSR 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
-COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_EDU.UPD_DT IS '수정일. 지금은 늘 등록일과 같다';
@@ -312,9 +312,9 @@ CREATE TABLE ITV_NEW_APLCNT_CRS (
   SCHL_NM     VARCHAR2(100 CHAR),
   MAJOR_FIELD VARCHAR2(50 CHAR),
   MAJOR_NM    VARCHAR2(100 CHAR),
-  REG_ID      VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID      VARCHAR2(75 CHAR) NOT NULL,
   REG_DT      TIMESTAMP NOT NULL,
-  UPD_ID      VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID      VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT      TIMESTAMP NOT NULL,
   DEL_YN      VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_APLCNT_CRS PRIMARY KEY (RECRT_ID, APLCNT_NO, SEQ),
@@ -337,7 +337,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_CRS.RMK IS '비고';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CRS.SCHL_NM IS '학교';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CRS.MAJOR_FIELD IS '전공계열';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CRS.MAJOR_NM IS '전공';
-COMMENT ON COLUMN ITV_NEW_APLCNT_CRS.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_APLCNT_CRS.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CRS.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CRS.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CRS.UPD_DT IS '수정일. 지금은 늘 등록일과 같다';
@@ -357,9 +357,9 @@ CREATE TABLE ITV_NEW_APLCNT_CERT (
   ACQ_DT    TIMESTAMP,
   CERT_NO   VARCHAR2(50 CHAR),
   TEST_LOC  VARCHAR2(100 CHAR),
-  REG_ID    VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID    VARCHAR2(75 CHAR) NOT NULL,
   REG_DT    TIMESTAMP NOT NULL,
-  UPD_ID    VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID    VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT    TIMESTAMP NOT NULL,
   DEL_YN    VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_APLCNT_CERT PRIMARY KEY (RECRT_ID, APLCNT_NO, SEQ),
@@ -379,7 +379,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_CERT.MAX_SCORE IS '자격만점';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CERT.ACQ_DT IS '취득일자';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CERT.CERT_NO IS '취득번호. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CERT.TEST_LOC IS '응시장소. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
-COMMENT ON COLUMN ITV_NEW_APLCNT_CERT.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_APLCNT_CERT.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CERT.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CERT.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CERT.UPD_DT IS '수정일. 지금은 늘 등록일과 같다';
@@ -396,9 +396,9 @@ CREATE TABLE ITV_NEW_APLCNT_AWD (
   AWD_NM     VARCHAR2(200 CHAR),
   AWD_ORG    VARCHAR2(100 CHAR),
   AWD_DTL    CLOB,
-  REG_ID     VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID     VARCHAR2(75 CHAR) NOT NULL,
   REG_DT     TIMESTAMP NOT NULL,
-  UPD_ID     VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID     VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT     TIMESTAMP NOT NULL,
   DEL_YN     VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_APLCNT_AWD PRIMARY KEY (RECRT_ID, APLCNT_NO, SEQ),
@@ -415,7 +415,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_AWD.AWD_YYYYMM IS '수상년월. ''YYYYMM''';
 COMMENT ON COLUMN ITV_NEW_APLCNT_AWD.AWD_NM IS '수상명';
 COMMENT ON COLUMN ITV_NEW_APLCNT_AWD.AWD_ORG IS '수상단체';
 COMMENT ON COLUMN ITV_NEW_APLCNT_AWD.AWD_DTL IS '수상상세설명';
-COMMENT ON COLUMN ITV_NEW_APLCNT_AWD.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_APLCNT_AWD.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_AWD.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_AWD.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_AWD.UPD_DT IS '수정일. 지금은 늘 등록일과 같다';
@@ -434,9 +434,9 @@ CREATE TABLE ITV_NEW_APLCNT_ACT (
   END_YYYYMM  VARCHAR2(6 CHAR),
   ACT_NM      VARCHAR2(200 CHAR),
   ACT_DTL     CLOB,
-  REG_ID      VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID      VARCHAR2(75 CHAR) NOT NULL,
   REG_DT      TIMESTAMP NOT NULL,
-  UPD_ID      VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID      VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT      TIMESTAMP NOT NULL,
   DEL_YN      VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_APLCNT_ACT PRIMARY KEY (RECRT_ID, APLCNT_NO, SEQ),
@@ -455,7 +455,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_ACT.STRT_YYYYMM IS '시작년월. ''YYYYMM''';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ACT.END_YYYYMM IS '종료년월. ''YYYYMM''';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ACT.ACT_NM IS '활동명';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ACT.ACT_DTL IS '활동상세설명';
-COMMENT ON COLUMN ITV_NEW_APLCNT_ACT.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_APLCNT_ACT.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ACT.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ACT.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ACT.UPD_DT IS '수정일. 지금은 늘 등록일과 같다';
@@ -477,9 +477,9 @@ CREATE TABLE ITV_NEW_APLCNT_CARR (
   LOC         VARCHAR2(100 CHAR),
   INTERN_YN   VARCHAR2(1 CHAR),
   CARR_DTL    CLOB,
-  REG_ID      VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID      VARCHAR2(75 CHAR) NOT NULL,
   REG_DT      TIMESTAMP NOT NULL,
-  UPD_ID      VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID      VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT      TIMESTAMP NOT NULL,
   DEL_YN      VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_APLCNT_CARR PRIMARY KEY (RECRT_ID, APLCNT_NO, SEQ),
@@ -503,7 +503,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_CARR.JOB_DUTY IS '직무';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CARR.LOC IS '소재지. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CARR.INTERN_YN IS '인턴여부. Y · N';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CARR.CARR_DTL IS '경력상세설명';
-COMMENT ON COLUMN ITV_NEW_APLCNT_CARR.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_APLCNT_CARR.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CARR.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CARR.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_CARR.UPD_DT IS '수정일. 지금은 늘 등록일과 같다';
@@ -522,9 +522,9 @@ CREATE TABLE ITV_NEW_APLCNT_ESSAY (
   ESSAY_3       CLOB,
   ESSAY_TOPIC_4 VARCHAR2(500 CHAR),
   ESSAY_4       CLOB,
-  REG_ID        VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID        VARCHAR2(75 CHAR) NOT NULL,
   REG_DT        TIMESTAMP NOT NULL,
-  UPD_ID        VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID        VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT        TIMESTAMP NOT NULL,
   DEL_YN        VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_APLCNT_ESSAY PRIMARY KEY (RECRT_ID, APLCNT_NO),
@@ -543,7 +543,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.ESSAY_TOPIC_3 IS '에세이주제3';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.ESSAY_3 IS '에세이3';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.ESSAY_TOPIC_4 IS '에세이주제4';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.ESSAY_4 IS '에세이4';
-COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 사번. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.UPD_DT IS '수정일. 지금은 늘 등록일과 같다';

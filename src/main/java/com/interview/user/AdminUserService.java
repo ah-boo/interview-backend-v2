@@ -108,7 +108,7 @@ public class AdminUserService {
     @Transactional
     public UserView changeRole(String employeeNo, JsonNode body, CurrentUser current) {
         permissions.lockAdminChanges();
-        String no = normalize(employeeNo);
+        String no = canonical(normalize(employeeNo));
         if (!grantService.listed(no)) {
             throw ApiException.notFound("USER_NOT_FOUND", "사용자를 찾을 수 없습니다.");
         }
@@ -232,19 +232,29 @@ public class AdminUserService {
 
     /** 추가할 수 있는 사람: 목록에 이미 있으면 409(관리자 · 면접위원으로 나눠 말한다), 사내 사람 정보에 없으면 404. */
     private PersonDirectory.Person findNew(String employeeNo) {
-        if (permissions.isPersonalAdmin(employeeNo)) {
+        // 적은 값의 대소문자가 달라도 사내 사람 정보의 값(저장하는 값)으로 견준다(2026-12-18 녹스아이디)
+        PersonDirectory.Person person = people.find(employeeNo).orElse(null);
+        String id = person == null ? employeeNo : person.getEmployeeNo();
+        if (permissions.isPersonalAdmin(id)) {
             throw ApiException.conflict("USER_EXISTS", "이미 관리자입니다.");
         }
-        if (grantService.listed(employeeNo)) {
+        if (grantService.listed(id)) {
             throw ApiException.conflict("USER_EXISTS", "이미 목록에 있는 면접위원입니다. 목록에서 눌러 관리자로 바꿔 주세요.");
         }
-        return people.find(employeeNo)
-                .orElseThrow(() -> ApiException.notFound("HR_NOT_FOUND", "인사 정보에서 찾을 수 없는 사번입니다."));
+        if (person == null) {
+            throw ApiException.notFound("HR_NOT_FOUND", "인사 정보에서 찾을 수 없는 Knox ID 입니다(재직 중인 사람만 찾습니다).");
+        }
+        return person;
     }
 
-    /** 사번은 앞뒤 공백을 떼고 대문자로 본다. */
+    /** 주소로 받은 직원 ID: 사내 사람 정보에 있으면 그 값(대소문자까지 저장된 값), 없으면 받은 그대로. */
+    private String canonical(String employeeNo) {
+        return people.find(employeeNo).map(PersonDirectory.Person::getEmployeeNo).orElse(employeeNo);
+    }
+
+    /** 직원 ID(녹스아이디)는 앞뒤 공백만 뗀다. 대소문자는 바꾸지 않는다(2026-12-18. 찾을 때 대소문자를 가리지 않고, 저장은 USERS 의 값으로 한다). */
     private static String normalize(String employeeNo) {
-        return employeeNo == null ? "" : employeeNo.trim().toUpperCase(Locale.ROOT);
+        return employeeNo == null ? "" : employeeNo.trim();
     }
 
     private static String text(JsonNode body, String field) {

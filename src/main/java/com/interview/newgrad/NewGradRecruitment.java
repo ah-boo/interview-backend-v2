@@ -85,7 +85,7 @@ public class NewGradRecruitment extends AuditedRow {
     @Column(name = "REGEN_REQ_DT")
     private LocalDateTime regenerationRequestedAt;
 
-    @Column(name = "REGEN_REQ_ID", length = 30)
+    @Column(name = "REGEN_REQ_ID", length = 75)
     private String regenerationRequestedBy;
 
     public boolean isClosed() {

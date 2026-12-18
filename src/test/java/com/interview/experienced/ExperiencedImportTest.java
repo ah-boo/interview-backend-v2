@@ -66,6 +66,11 @@ class ExperiencedImportTest extends ApiTestSupport {
             byId.put(a.getApplicantNumber(), a);
             assertThat(a.getName()).isNotEmpty();
             assertThat(a.getApplyDepartmentName()).isNotEmpty();
+            // JD 를 찾을 코드 넷(2026-12-18)
+            assertThat(a.getDepartmentCode()).isNotEmpty();
+            assertThat(a.getLargeJobCode()).isNotEmpty();
+            assertThat(a.getMiddleJobCode()).isNotEmpty();
+            assertThat(a.getSmallJobCode()).isNotEmpty();
             assertThat(a.getDataBaseAt()).isNotNull();
             assertThat(a.getCreatedBy()).isEqualTo(a.getUpdatedBy());
             // 유형은 서버가 학력 · 근무경력으로 정한다(견본은 넷 가운데 하나가 나오게 지어냈다)
@@ -159,6 +164,11 @@ class ExperiencedImportTest extends ApiTestSupport {
             Map<String, List<ObjectNode>> changed = source.fetchApplicants(null);
             ObjectNode row = find(changed.get(ExpKinds.APPLICANT), id);
             row.put("sourcing_channel", "수정된 경로");
+            // JD 를 찾을 코드 넷도 고친 값으로 저장해야 다음 불러오기에서 다시 "수정됨"이 되지 않는다(2026-12-18)
+            row.put("dept_code", "D999");
+            row.put("large_job_code", "LJ9");
+            row.put("middle_job_code", "MJ99");
+            row.put("small_job_code", "SJ999");
             ObjectNode pastRow = find(changed.get(ExpKinds.APPLICANT), past);
             pastRow.put("sourcing_channel", "받지 않을 경로");
             ObjectNode extra = find(changed.get(ExpKinds.EDUCATION), id).deepCopy();
@@ -184,6 +194,8 @@ class ExperiencedImportTest extends ApiTestSupport {
             assertThat(resultRepository.findById(new ExpImportResultKey(first.getId(), past)).get().getResultCode()).as("면접일이 지난 지원자는 건너뛴다").isEqualTo("EXISTS");
             ExpApplicant after = applicantRepository.findById(id).get();
             assertThat(after.getSourcingChannel()).isEqualTo("수정된 경로");
+            assertThat(new String[] { after.getDepartmentCode(), after.getLargeJobCode(), after.getMiddleJobCode(), after.getSmallJobCode() })
+                    .containsExactly("D999", "LJ9", "MJ99", "SJ999");
             assertThat(after.getName()).isEqualTo(before.getName());
             assertThat(after.getCreatedAt()).as("처음 받은 때는 그대로").isEqualTo(before.getCreatedAt());
             assertThat(after.getUpdatedAt()).isAfter(before.getUpdatedAt());
@@ -255,6 +267,7 @@ class ExperiencedImportTest extends ApiTestSupport {
         }
         ExpApplicant restored = applicantRepository.findById(id).get();
         assertThat(restored.getSourcingChannel()).isEqualTo(before.getSourcingChannel());
+        assertThat(restored.getSmallJobCode()).isEqualTo(before.getSmallJobCode());
         assertThat(educations(id)).isEqualTo(educationsBefore);
         assertThat(attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(id)).hasSize(filesBefore.size());
         assertThat(applicantRepository.count()).isEqualTo(24);
@@ -307,6 +320,25 @@ class ExperiencedImportTest extends ApiTestSupport {
                 java.util.Collections.singletonList(id)).get(0).getSchoolName()).as("잘린 값을 저장하지 않는다").isEqualTo(schoolBefore);
         assertThat(count("ITV_EXP_PRE_RPT", id)).as("지우지도 다시 만들지도 않는다").isEqualTo(reportsBefore);
         assertThat(applicantRepository.count()).isEqualTo(24);
+
+        // JD 를 찾을 코드도 자르지 않는다(사업부 코드 120자. 2026-12-18)
+        StringBuilder longCode = new StringBuilder();
+        while (longCode.length() < 121) {
+            longCode.append('D');
+        }
+        Map<String, List<ObjectNode>> longDept = source.fetchApplicants(null);
+        find(longDept.get(ExpKinds.APPLICANT), id).put("dept_code", longCode.toString());
+        ExpImport stoppedAgain = imports.begin("E1001", ExpImport.KIND_APPLICANT);
+        try {
+            importer.runApplicants(stoppedAgain.getId(), longDept, "E1001", "김서연", false);
+            org.assertj.core.api.Assertions.fail("사업부 코드가 칸보다 긴데 멈추지 않았다");
+        } catch (com.interview.common.ApiException e) {
+            assertThat(e.getCode()).isEqualTo("EXP_VALUE_TOO_LONG");
+            assertThat(e.getMessage()).contains("dept_code").contains("121자").contains("120자");
+        } finally {
+            imports.fail(stoppedAgain.getId(), "E1001", "테스트: 칸보다 긴 사업부 코드");
+        }
+        assertThat(applicantRepository.findById(id).get().getDepartmentCode()).as("긴 값을 저장하지 않는다").isNotEqualTo(longCode.toString());
     }
 
     private static ObjectNode find(List<ObjectNode> rows, String applicantId) {

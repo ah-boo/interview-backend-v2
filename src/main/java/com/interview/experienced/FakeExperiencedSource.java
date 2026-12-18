@@ -183,6 +183,11 @@ public class FakeExperiencedSource implements ExperiencedSource {
             a.put("sourcing_channel", CHANNELS[i % CHANNELS.length]);
             a.put("apply_dept_code", dept(i)[0]);
             a.put("apply_dept_name", dept(i)[1]);
+            // JD 를 찾을 코드 넷(2026-12-18. 지어낸 값): 사업부는 사람 정보 견본(people/sample-departments.tsv)에 있는 부서 코드
+            a.put("dept_code", dept(i)[0]);
+            a.put("large_job_code", "LJ" + (1 + i % 3));
+            a.put("middle_job_code", "MJ" + (1 + i % 3) + (1 + i % 2));
+            a.put("small_job_code", "SJ" + (1 + i % 3) + (1 + i % 2) + (1 + i % 4));
             // 채용담당자 사번(ITV_EXP_APLCNT_MST.RECRTR_EMP_NO): 화면이 사람 정보에서 이름을 찾는다. 사람 정보 견본(people/sample-people.tsv)에 있는 사번을 쓴다(2026-12-16)
             a.put("recruiter_code", RECRUITERS[i % RECRUITERS.length]);
             a.put("data_base_date", Times.today().minusDays(7).toString());

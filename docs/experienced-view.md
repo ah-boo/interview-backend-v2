@@ -24,7 +24,7 @@
 
 | 설정의 이름(`names.*`) | 지어낸 뷰 이름 | 한 줄 | 칸 |
 | --- | --- | --- | --- |
-| `applicant` | `V_EXP_APPLICANT` | 지원자 하나 | `applicant_id`, `name`, `sourcing_channel`, `apply_dept_code`, `apply_dept_name`, `recruiter_code`, `data_base_date`, `source_updated_at`(기준일) |
+| `applicant` | `V_EXP_APPLICANT` | 지원자 하나 | `applicant_id`, `name`, `sourcing_channel`, `apply_dept_code`, `apply_dept_name`, `dept_code`, `large_job_code`, `middle_job_code`, `small_job_code`(사업부 · 대 · 중 · 소직무 코드. 경력 JD 를 찾는다. 2026-12-18), `recruiter_code`, `data_base_date`, `source_updated_at`(기준일) |
 | `education` | `V_EXP_EDUCATION` | 학력 하나 | `applicant_id`, `seq`, `edu_level`, `is_final_education`, `is_integrated_phd`, `school_name`, `school_location`, `major_field`, `major_name`, `admission_date`, `graduation_date`, `graduation_status`, `advisor`, `lab_name` |
 | `work-career` | `V_EXP_WORK_CAREER` | 근무경력 하나 | `applicant_id`, `seq`, `company_name`, `is_employed`, `join_date`, `leave_date`, `is_main_career`, `job_title`, `job_duty`, `work_country`, `responsibilities` |
 | `research-career` | `V_EXP_RESEARCH_CAREER` | 연구경력 하나 | `applicant_id`, `seq`, `research_org`, `start_date`, `end_date`, `research_title`, `research_detail` |

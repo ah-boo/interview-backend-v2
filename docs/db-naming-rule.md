@@ -1,7 +1,7 @@
 # DB 명명 규칙
 
 > 2026-12-16 초안, **2026-12-17 확정 · 적용**(초안의 선택을 그대로 확정했다. 4장).
-> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 51개, 칸 약 550개(이름 312가지).
+> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 52개, 칸 약 560개(이름 324가지).
 > **이름의 정본은 이 문서의 표다.** 3장과 부록 A · B 를 고친 뒤 `python db/naming/build_names.py` 를 돌리면 `db/naming/abbreviations.tsv` · `names.tsv` 가 다시 만들어지고, 빌드(`OracleSchemaTest`)가 엔티티의 이름을 이 파일로 검사한다.
 > "지금" 열은 2026-12-17 까지 쓰던 옛 이름이다(옛 문서 · 옛 DB 를 읽을 때 찾아보는 용도).
 
@@ -103,119 +103,122 @@
 
 ## 3. 약어 사전
 
-낱말 243개다. **약어는 이번에 지은 것이다. 사내 표준 용어 사전이 있으면 그쪽 약어로 바꾼다.** 한글은 그 낱말이 우리 칸 이름에서 쓰이는 뜻이다.
+낱말 250개다. **약어는 이번에 지은 것이다. 사내 표준 용어 사전이 있으면 그쪽 약어로 바꾼다.** 한글은 그 낱말이 우리 칸 이름에서 쓰이는 뜻이다.
 
 
 | 낱말 | 한글 | 약어 | 낱말 | 한글 | 약어 |
 |---|---|---|---|---|---|
-| academic | 학업 | `ACAD` | mark | 표시 | `MARK` |
-| acquired | 취득 | `ACQ` | match | 매칭 | `MATCH` |
-| action | 처리 | `ACTN` | max | 최대 | `MAX` |
-| activities | 활동 | `ACT` | maximum | 최대 | `MAX` |
-| activity | 활동 | `ACT` | method | 방식 | `MTHD` |
-| admission | 입학 | `ADMS` | military | 병역 | `MIL` |
-| adoption | 채택 | `ADPT` | milliseconds | 밀리초 | `MS` |
-| advisor | 지도교수 | `ADVSR` | model | 모델 | `MODEL` |
-| agent | 에이전트 | `AGENT` | month | 월 | `MM` |
-| ai | AI | `AI` | motivation | 지원동기 | `MOTV` |
-| alert | 알림 | `ALERT` | name | 명 | `NM` |
-| answer | 답변 | `ANS` | needs | 필요 | `NEED` |
-| applicant | 지원자 | `APLCNT` | new | 신규 | `NEW` |
-| apply | 지원 | `APLY` | next | 다음 | `NEXT` |
-| asked | 물음 | `ASK` | note | 비고 | `NOTE` |
-| assignment | 부여 | `ASGN` | number | 번호 | `NO` |
-| attachment | 첨부 | `ATCH` | offset | 위치 | `OFST` |
-| attempt | 시도 | `ATMPT` | only | 전용 | `ONLY` |
-| attempted | 시도 | `ATMPT` | order | 순서 | `SEQ` |
-| attend | 참석 | `ATND` |  |  |  |
-| encrypted | 암호문 | `ENC` | hash | 해시 | `HASH` |
-| average | 평균 | `AVG` | organization | 기관 | `ORG` |
-| award | 수상 | `AWD` | origin | 출처 | `ORGN` |
-| badge | 배지 | `BADGE` | parent | 상위 | `PRNT` |
-| banned | 금지 | `BAN` | pass | 합격 | `PASS` |
-| base | 기준 | `BASE` | path | 경로 | `PATH` |
-| branch | 군별 | `BRANCH` | period | 기간 | `PERIOD` |
-| career | 경력 | `CARR` | permission | 권한 | `PERM` |
-| category | 분류 | `CTGR` | person | 인물 | `PERSON` |
-| cause | 원인 | `CAUSE` | persona | 페르소나 | `PERSONA` |
-| certificate | 자격 | `CERT` | phd | 박사 | `PHD` |
-| channel | 경로 | `CHNL` | place | 장소 | `PLACE` |
-| check | 확인 | `CHK` | point | 점 | `PNT` |
-| code | 코드 | `CD` | points | 사항 | `PNT` |
-| college | 단과대학 | `COLG` | position | 직위 | `POS` |
-| company | 회사 | `CMPNY` | posting | 공고 | `POST` |
-| content | 내용 | `CONT` | pre | 사전 | `PRE` |
-| converted | 환산 | `CONV` | prepared | 준비 | `PREP` |
-| copied | 복사 | `COPY` | priority | 우선순위 | `PRIO` |
-| count | 수 | `CNT` | progress | 진행 | `PROG` |
-| country | 국가 | `CNTRY` | prompt | 프롬프트 | `PROMPT` |
-| course | 과목 | `CRS` | purpose | 목적 | `PURP` |
-| created | 등록 | `REG` | question | 질문 | `QST` |
-| creation | 생성 | `CRT` | quote | 인용 | `QUOTE` |
-| credit | 학점 | `CRDT` | rank | 계급 | `RANK` |
-| criteria | 기준 | `CRIT` | rationale | 근거 | `RATNL` |
-| current | 현재 | `CUR` | raw | 원본 | `RAW` |
-| data | 데이터 | `DATA` | reason | 사유 | `RSN` |
-| date | 일자 | `DT` | received | 수신 | `RCV` |
-| day | 일 | `DD` | recipient | 수신자 | `RCPT` |
-| default | 기본 | `DFLT` | recognition | 인식 | `RECOG` |
-| deleted | 삭제 | `DEL` | recommendation | 추천 | `RCMD` |
-| delivery | 발송 | `SEND` | recruiter | 채용담당자 | `RECRTR` |
-| department | 부서 | `DEPT` | recruitment | 채용 | `RECRT` |
-| description | 설명 | `DSCR` | refined | 정제 | `RFN` |
-| desired | 희망 | `DSRD` | regeneration | 재생성 | `REGEN` |
-| detail | 상세 | `DTL` | region | 지역 | `RGN` |
-| discharge | 전역 | `DSCHG` | remark | 비고 | `RMK` |
-| discharged | 전역 | `DSCHG` | report | 리포트 | `RPT` |
-| division | 부문 | `DIV` | requested | 요청 | `REQ` |
-| document | 문서 | `DOC` | required | 필수 | `REQD` |
-| duty | 직무 | `DUTY` | research | 연구 | `RSCH` |
-| earned | 취득 | `EARN` | respect | 존경 | `RSPCT` |
-| education | 학력 | `EDU` | respected | 존경 | `RSPCT` |
-| email | 이메일 | `EMAIL` | responsibilities | 담당업무 | `RESP` |
-| employed | 재직 | `EMPL` | result | 결과 | `RSLT` |
-| employee | 사원 | `EMP` | round | 차수 | `RND` |
-| enabled | 사용 | `USE` | rule | 규칙 | `RULE` |
-| end | 종료 | `END` | mail | 메일 | `MAIL` |
-| ended | 종료 | `END` | schedule | 일정 | `SCHD` |
-| enlisted | 입대 | `ENLST` | scheduled | 예약 | `SCHD` |
-| essay | 에세이 | `ESSAY` | school | 학교 | `SCHL` |
-| evaluation | 평가 | `EVAL` | scope | 범위 | `SCOPE` |
-| examples | 예시 | `EXMPL` | score | 점수 | `SCORE` |
-| exemption | 면제 | `EXMP` | season | 시즌 | `SEASON` |
-| existing | 기존 | `EXIST` | semester | 학기 | `SEM` |
-| expected | 예상 | `EXPT` | sent | 발송 | `SEND` |
-| extracted | 추출 | `EXTR` | sequence | 순번 | `SEQ` |
-| extraction | 추출 | `EXTR` | service | 복무 | `SVC` |
-| failure | 실패 | `FAIL` | session | 진행 | `SESS` |
-| fallback | 대체 | `FLBK` | set | 묶음 | `SET` |
-| field | 분야 | `FIELD` | size | 크기 | `SIZE` |
-| file | 파일 | `FILE` | skill | 특기 | `SKILL` |
-| fill | 채움 | `FILL` | skip | 건너뜀 | `SKIP` |
-| final | 최종 | `FINAL` | slot | 구간 | `SLOT` |
-| finished | 완료 | `FIN` | sort | 정렬 | `SORT` |
-| first | 첫 | `FIRST` | source | 출처 | `SRC` |
-| from | 출처 | `FROM` | sourcing | 소싱 | `SRCNG` |
-| generated | 생성 | `GEN` | speaker | 화자 | `SPKR` |
-| generation | 생성 | `GEN` | speech | 음성 | `SPEECH` |
-| good | 우수 | `GOOD` | stage | 단계 | `STAGE` |
-| grade | 등급 | `GRD` | start | 시작 | `STRT` |
-| graduate | 대학원 | `GRAD` | started | 시작 | `STRT` |
-| graduation | 졸업 | `GRDT` | status | 상태 | `STAT` |
-| grant | 부여 | `GRANT` | storage | 저장 | `STRG` |
-| group | 그룹 | `GRP` | style | 스타일 | `STYLE` |
-| guard | 지침 | `GUARD` | summary | 요약 | `SUMM` |
-| guide | 가이드 | `GUIDE` | target | 대상 | `TRGT` |
-| hobby | 취미 | `HOBBY` | test | 시험 | `TEST` |
-| id | ID | `ID` | text | 글 | `TXT` |
-| import | 가져오기 | `IMP` | thesis | 논문 | `THESIS` |
-| include | 포함 | `INCL` | time | 시간 | `TIME` |
-| integrated | 통합 | `INTG` | title | 제목 | `TITLE` |
-| intern | 인턴 | `INTERN` | tone | 색조 | `TONE` |
-| interview | 면접 | `INTV` | topic | 주제 | `TOPIC` |
-| interviewer | 면접위원 | `INTVR` | total | 전체 | `TOT` |
-| item | 항목 | `ITM` | track | 트랙 | `TRACK` |
-| items | 항목 | `ITM` | transcript | 전사 | `TRNSCR` |
+| academic | 학업 | `ACAD` | mail | 메일 | `MAIL` |
+| acquired | 취득 | `ACQ` | main | 주 | `MAIN` |
+| action | 처리 | `ACTN` | major | 전공 | `MAJOR` |
+| activities | 활동 | `ACT` | mark | 표시 | `MARK` |
+| activity | 활동 | `ACT` | match | 매칭 | `MATCH` |
+| admission | 입학 | `ADMS` | max | 최대 | `MAX` |
+| adoption | 채택 | `ADPT` | maximum | 최대 | `MAX` |
+| advisor | 지도교수 | `ADVSR` | method | 방식 | `MTHD` |
+| agent | 에이전트 | `AGENT` | middle | 중 | `MID` |
+| ai | AI | `AI` | military | 병역 | `MIL` |
+| alert | 알림 | `ALERT` | milliseconds | 밀리초 | `MS` |
+| answer | 답변 | `ANS` | model | 모델 | `MODEL` |
+| applicant | 지원자 | `APLCNT` | month | 월 | `MM` |
+| apply | 지원 | `APLY` | motivation | 지원동기 | `MOTV` |
+| asked | 물음 | `ASK` | name | 명 | `NM` |
+| assignment | 부여 | `ASGN` | needs | 필요 | `NEED` |
+| attachment | 첨부 | `ATCH` | new | 신규 | `NEW` |
+| attempt | 시도 | `ATMPT` | next | 다음 | `NEXT` |
+| attempted | 시도 | `ATMPT` | note | 비고 | `NOTE` |
+| attend | 참석 | `ATND` | number | 번호 | `NO` |
+| average | 평균 | `AVG` | offset | 위치 | `OFST` |
+| award | 수상 | `AWD` | only | 전용 | `ONLY` |
+| badge | 배지 | `BADGE` | order | 순서 | `SEQ` |
+| banned | 금지 | `BAN` | organization | 기관 | `ORG` |
+| base | 기준 | `BASE` | origin | 출처 | `ORGN` |
+| branch | 군별 | `BRANCH` | parent | 상위 | `PRNT` |
+| career | 경력 | `CARR` | pass | 합격 | `PASS` |
+| category | 분류 | `CTGR` | path | 경로 | `PATH` |
+| cause | 원인 | `CAUSE` | period | 기간 | `PERIOD` |
+| certificate | 자격 | `CERT` | permission | 권한 | `PERM` |
+| channel | 경로 | `CHNL` | person | 인물 | `PERSON` |
+| check | 확인 | `CHK` | persona | 페르소나 | `PERSONA` |
+| code | 코드 | `CD` | phd | 박사 | `PHD` |
+| college | 단과대학 | `COLG` | place | 장소 | `PLACE` |
+| company | 회사 | `CMPNY` | point | 점 | `PNT` |
+| competency | 역량 | `CMPTNC` | points | 사항 | `PNT` |
+| content | 내용 | `CONT` | position | 직위 | `POS` |
+| converted | 환산 | `CONV` | posting | 공고 | `POST` |
+| copied | 복사 | `COPY` | pre | 사전 | `PRE` |
+| count | 수 | `CNT` | preferred | 우대 | `PREF` |
+| country | 국가 | `CNTRY` | prepared | 준비 | `PREP` |
+| course | 과목 | `CRS` | priority | 우선순위 | `PRIO` |
+| created | 등록 | `REG` | progress | 진행 | `PROG` |
+| creation | 생성 | `CRT` | prompt | 프롬프트 | `PROMPT` |
+| credit | 학점 | `CRDT` | purpose | 목적 | `PURP` |
+| criteria | 기준 | `CRIT` | question | 질문 | `QST` |
+| current | 현재 | `CUR` | quote | 인용 | `QUOTE` |
+| data | 데이터 | `DATA` | rank | 계급 | `RANK` |
+| date | 일자 | `DT` | rationale | 근거 | `RATNL` |
+| day | 일 | `DD` | raw | 원본 | `RAW` |
+| default | 기본 | `DFLT` | reason | 사유 | `RSN` |
+| deleted | 삭제 | `DEL` | received | 수신 | `RCV` |
+| delivery | 발송 | `SEND` | recipient | 수신자 | `RCPT` |
+| department | 부서 | `DEPT` | recognition | 인식 | `RECOG` |
+| description | 설명 | `DSCR` | recommendation | 추천 | `RCMD` |
+| desired | 희망 | `DSRD` | recruiter | 채용담당자 | `RECRTR` |
+| detail | 상세 | `DTL` | recruitment | 채용 | `RECRT` |
+| discharge | 전역 | `DSCHG` | refined | 정제 | `RFN` |
+| discharged | 전역 | `DSCHG` | regeneration | 재생성 | `REGEN` |
+| division | 부문 | `DIV` | region | 지역 | `RGN` |
+| document | 문서 | `DOC` | remark | 비고 | `RMK` |
+| duty | 직무 | `DUTY` | report | 리포트 | `RPT` |
+| earned | 취득 | `EARN` | requested | 요청 | `REQ` |
+| education | 학력 | `EDU` | required | 필수 | `REQD` |
+| email | 이메일 | `EMAIL` | research | 연구 | `RSCH` |
+| employed | 재직 | `EMPL` | respect | 존경 | `RSPCT` |
+| employee | 사원 | `EMP` | respected | 존경 | `RSPCT` |
+| enabled | 사용 | `USE` | responsibilities | 담당업무 | `RESP` |
+| encrypted | 암호문 | `ENC` | result | 결과 | `RSLT` |
+| end | 종료 | `END` | round | 차수 | `RND` |
+| ended | 종료 | `END` | rule | 규칙 | `RULE` |
+| enlisted | 입대 | `ENLST` | schedule | 일정 | `SCHD` |
+| essay | 에세이 | `ESSAY` | scheduled | 예약 | `SCHD` |
+| evaluation | 평가 | `EVAL` | school | 학교 | `SCHL` |
+| examples | 예시 | `EXMPL` | scope | 범위 | `SCOPE` |
+| exemption | 면제 | `EXMP` | score | 점수 | `SCORE` |
+| existing | 기존 | `EXIST` | season | 시즌 | `SEASON` |
+| expected | 예상 | `EXPT` | semester | 학기 | `SEM` |
+| extracted | 추출 | `EXTR` | sent | 발송 | `SEND` |
+| extraction | 추출 | `EXTR` | sequence | 순번 | `SEQ` |
+| failure | 실패 | `FAIL` | service | 복무 | `SVC` |
+| fallback | 대체 | `FLBK` | session | 진행 | `SESS` |
+| field | 분야 | `FIELD` | set | 묶음 | `SET` |
+| file | 파일 | `FILE` | size | 크기 | `SIZE` |
+| fill | 채움 | `FILL` | skill | 특기 | `SKILL` |
+| final | 최종 | `FINAL` | skip | 건너뜀 | `SKIP` |
+| finished | 완료 | `FIN` | slot | 구간 | `SLOT` |
+| first | 첫 | `FIRST` | small | 소 | `SML` |
+| from | 출처 | `FROM` | sort | 정렬 | `SORT` |
+| generated | 생성 | `GEN` | source | 출처 | `SRC` |
+| generation | 생성 | `GEN` | sourcing | 소싱 | `SRCNG` |
+| good | 우수 | `GOOD` | speaker | 화자 | `SPKR` |
+| grade | 등급 | `GRD` | speech | 음성 | `SPEECH` |
+| graduate | 대학원 | `GRAD` | stage | 단계 | `STAGE` |
+| graduation | 졸업 | `GRDT` | start | 시작 | `STRT` |
+| grant | 부여 | `GRANT` | started | 시작 | `STRT` |
+| group | 그룹 | `GRP` | status | 상태 | `STAT` |
+| guard | 지침 | `GUARD` | storage | 저장 | `STRG` |
+| guide | 가이드 | `GUIDE` | style | 스타일 | `STYLE` |
+| hash | 해시 | `HASH` | summary | 요약 | `SUMM` |
+| hobby | 취미 | `HOBBY` | target | 대상 | `TRGT` |
+| id | ID | `ID` | test | 시험 | `TEST` |
+| import | 가져오기 | `IMP` | text | 글 | `TXT` |
+| include | 포함 | `INCL` | thesis | 논문 | `THESIS` |
+| integrated | 통합 | `INTG` | time | 시간 | `TIME` |
+| intern | 인턴 | `INTERN` | title | 제목 | `TITLE` |
+| interview | 면접 | `INTV` | tone | 색조 | `TONE` |
+| interviewer | 면접위원 | `INTVR` | topic | 주제 | `TOPIC` |
+| item | 항목 | `ITM` | total | 전체 | `TOT` |
+| items | 항목 | `ITM` | track | 트랙 | `TRACK` |
+| jd | JD | `JD` | transcript | 전사 | `TRNSCR` |
 | job | 직무 | `JOB` | type | 구분 | `TYPE` |
 | join | 입사 | `ENTR` | types | 구분 | `TYPE` |
 | key | 키 | `KEY` | unknown | 미확인 | `UNKN` |
@@ -223,14 +226,13 @@
 | knox | 녹스 | `KNOX` | untyped | 유형없음 | `NOTYPE` |
 | lab | 연구실 | `LAB` | updated | 수정 | `UPD` |
 | language | 어학 | `LANG` | usage | 사용 | `USE` |
-| last | 마지막 | `LAST` | used | 사용한 | `USED` |
-| leave | 퇴사 | `RETR` | utterance | 발화 | `UTTR` |
-| length | 길이 | `LEN` | version | 버전 | `VER` |
-| level | 수준 | `LVL` | weak | 미흡 | `WEAK` |
-| liberal | 교양 | `LBRL` | work | 근무 | `WORK` |
-| location | 소재지 | `LOC` | writing | 작성 | `WRT` |
-| main | 주 | `MAIN` | year | 연도 | `YYYY` |
-| major | 전공 | `MAJOR` |  |  |  |
+| large | 대 | `LRG` | used | 사용한 | `USED` |
+| last | 마지막 | `LAST` | utterance | 발화 | `UTTR` |
+| leave | 퇴사 | `RETR` | version | 버전 | `VER` |
+| length | 길이 | `LEN` | weak | 미흡 | `WEAK` |
+| level | 수준 | `LVL` | work | 근무 | `WORK` |
+| liberal | 교양 | `LBRL` | writing | 작성 | `WRT` |
+| location | 소재지 | `LOC` | year | 연도 | `YYYY` |
 
 낱말 묶음과 따로 정한 것:
 
@@ -284,13 +286,13 @@
 | 장치 | 역할 |
 |---|---|
 | 약어 사전 파일 `db/naming/abbreviations.tsv` | 낱말 → 약어. 이 문서 3장에서 `build_names.py` 가 뽑는다(정본은 이 문서). 새 이름은 여기서만 찾는다 |
-| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 51개, 칸 312가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
+| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 52개, 칸 324가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
 | 자동 검사 | `OracleSchemaTest`: 사전에 없는 낱말, 부록에 없는 이름, 소문자, 길이(표 26 · 칸 30), `ITV_` 없는 표, 모양이 다른 인덱스 · 시퀀스 이름, 유니크가 있으면 빌드가 실패한다. `PersonalColumnTest`: 개인정보 칸에 `_ENC` · `_HASH` 가 없으면 실패한다(2.6절). `TablePrefixTest`: 매퍼 XML 의 표 이름이 `schema.sql` 에 있는지 본다 |
 | 작업 지침 | `AGENTS.md` 2장과 엔티티 추가 절차(skill `add-entity-and-migration`)에 "이름을 지어내지 않는다. 사전을 먼저 본다"를 적었다 |
 | 칸 설명 | 모든 칸의 한글 설명(COMMENT)과 DB 명세서는 그대로 둔다. 약어 옆에 뜻이 늘 있다 |
 | Java 이름 | 엔티티의 필드 이름은 풀어 쓴 영어로 둔다. LLM 이 주로 읽는 코드는 지금과 같다 |
 
-## 부록 A. 표 이름 (51개)
+## 부록 A. 표 이름 (52개)
 
 | 영역 | 지금 | 바꾼 이름 | 내용 |
 |---|---|---|---|
@@ -345,8 +347,9 @@
 | 경력 | `experienced_follow_up_recommendation` | `ITV_EXP_FLW_RCMD` | 경력 꼬리 질문 추천 |
 | 경력 | `experienced_follow_up_adoption` | `ITV_EXP_FLW_ADPT` | 경력 꼬리 질문 채택 |
 | 경력 | `experienced_mail_delivery` | `ITV_EXP_MAIL_SEND` | 경력 메일 발송 |
+| 경력 | `experienced_job_description` | `ITV_EXP_JD_MST` | 경력 JD |
 
-## 부록 B. 칸 이름 (312가지)
+## 부록 B. 칸 이름 (324가지)
 
 같은 이름의 칸은 어느 표에서나 같은 새 이름을 쓴다. 한글 이름은 설계의 칸 설명에서 가져왔고, 설명이 길면 약어 사전의 한글 뜻을 이어 적었다. 자세한 뜻은 DB 명세서에 있다.
 
@@ -412,7 +415,7 @@
 | `default_question_set_id` | `DFLT_QST_SET_ID` | 기본 질문 묶음 ID | 2 |
 | `delivery_status` | `SEND_STAT` | 발송 상태 | 1 |
 | `department` | `DEPT` | 부서명 | 1 |
-| `department_code` | `DEPT_CD` | 부서 코드 | 1 |
+| `department_code` | `DEPT_CD` | 부서 코드 | 3 |
 | `description` | `DSCR` | 설명 | 4 |
 | `desired_job_1` | `DSRD_JOB_1` | 희망직군1 | 1 |
 | `desired_job_2` | `DSRD_JOB_2` | 희망직군2 | 1 |
@@ -664,3 +667,15 @@
 | `utterance_id` | `UTTR_ID` | 발화 ID | 2 |
 | `work_country` | `WORK_CNTRY` | 근무국가 | 1 |
 | `writing_guide` | `WRT_GUIDE` | 리포트 작성 지침 | 1 |
+| `jd_id` | `JD_ID` | JD ID | 1 |
+| `job_number` | `JOB_NO` | JD 고유코드 | 1 |
+| `department_name` | `DEPT_NM` | 부서명 | 1 |
+| `large_job_code` | `LRG_JOB_CD` | 대직무 코드 | 2 |
+| `large_job_name` | `LRG_JOB_NM` | 대직무명 | 1 |
+| `middle_job_code` | `MID_JOB_CD` | 중직무 코드 | 2 |
+| `middle_job_name` | `MID_JOB_NM` | 중직무명 | 1 |
+| `small_job_code` | `SML_JOB_CD` | 소직무 코드 | 2 |
+| `small_job_name` | `SML_JOB_NM` | 소직무명 | 1 |
+| `responsibilities_text` | `RESP_TXT` | 담당업무 | 1 |
+| `needed_competency_text` | `NEED_CMPTNC_TXT` | 필요역량 | 1 |
+| `preferred_competency_text` | `PREF_CMPTNC_TXT` | 우대역량 | 1 |

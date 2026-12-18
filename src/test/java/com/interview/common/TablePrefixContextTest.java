@@ -83,7 +83,7 @@ class TablePrefixContextTest {
     void everyTableAndSequenceHasThePrefix() {
         List<String> tables = jdbc.queryForList(
                 "SELECT table_name FROM information_schema.tables WHERE table_schema = 'PUBLIC'", String.class);
-        assertThat(tables).hasSize(51).allSatisfy(name -> assertThat(name).startsWith("DEV_"));
+        assertThat(tables).hasSize(52).allSatisfy(name -> assertThat(name).startsWith("DEV_"));
         List<String> sequences = jdbc.queryForList(
                 "SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema = 'PUBLIC'", String.class);
         assertThat(sequences).containsExactlyInAnyOrder("DEV_ITV_NEW_SEQ", "DEV_ITV_EXP_SEQ",
@@ -98,7 +98,7 @@ class TablePrefixContextTest {
             entityManager.createQuery("SELECT COUNT(e) FROM " + entity.getName() + " e", Long.class).getSingleResult();
             entities++;
         }
-        assertThat(entities).isEqualTo(51);
+        assertThat(entities).isEqualTo(52);
         assertThat(jdbc.queryForObject("SELECT DEV_ITV_CMN_SEQ.NEXTVAL FROM DUAL", Long.class)).isPositive();
     }
 

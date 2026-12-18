@@ -172,7 +172,7 @@ class OracleSchemaTest {
             }
         }
         assertThat(missing).as("db/oracle/reset-app-tables.sql 의 목록에 더하세요").isEmpty();
-        assertThat(reset).as("표 51개와 시퀀스 넷을 실제로 견줬다").contains("'ITV_PERSONA_MST'").contains("'ITV_CMN_SEQ'");
+        assertThat(reset).as("표 52개와 시퀀스 넷을 실제로 비교했다").contains("'ITV_PERSONA_MST'").contains("'ITV_CMN_SEQ'");
     }
 
     /** 명명 규칙(docs/db-naming-rule.md): 대문자 · 숫자 · 밑줄, 길이, 규칙 문서에 올린 이름, 약어 사전에 있는 낱말. */
@@ -205,7 +205,7 @@ class OracleSchemaTest {
                 names.get(cells[0]).add(cells[2]);
             }
         }
-        assertThat(names.get("table")).hasSize(51);
+        assertThat(names.get("table")).hasSize(52);
         assertThat(names.get("column")).hasSizeGreaterThan(250);
         return names;
     }

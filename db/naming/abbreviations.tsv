@@ -44,6 +44,7 @@ check	CHK	확인
 code	CD	코드
 college	COLG	단과대학
 company	CMPNY	회사
+competency	CMPTNC	역량
 content	CONT	내용
 converted	CONV	환산
 copied	COPY	복사
@@ -118,6 +119,7 @@ interview	INTV	면접
 interviewer	INTVR	면접위원
 item	ITM	항목
 items	ITM	항목
+jd	JD	JD
 job	JOB	직무
 join	ENTR	입사
 key	KEY	키
@@ -125,6 +127,7 @@ kind	TYPE	종류
 knox	KNOX	녹스
 lab	LAB	연구실
 language	LANG	어학
+large	LRG	대
 last	LAST	마지막
 leave	RETR	퇴사
 length	LEN	길이
@@ -139,6 +142,7 @@ match	MATCH	매칭
 max	MAX	최대
 maximum	MAX	최대
 method	MTHD	방식
+middle	MID	중
 military	MIL	병역
 milliseconds	MS	밀리초
 model	MODEL	모델
@@ -169,6 +173,7 @@ points	PNT	사항
 position	POS	직위
 posting	POST	공고
 pre	PRE	사전
+preferred	PREF	우대
 prepared	PREP	준비
 priority	PRIO	우선순위
 progress	PROG	진행
@@ -216,6 +221,7 @@ size	SIZE	크기
 skill	SKILL	특기
 skip	SKIP	건너뜀
 slot	SLOT	구간
+small	SML	소
 sort	SORT	정렬
 source	SRC	출처
 sourcing	SRCNG	소싱

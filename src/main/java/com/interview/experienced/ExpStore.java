@@ -245,6 +245,11 @@ class ExpStore {
         old.setSourcingChannel(a.getSourcingChannel());
         old.setApplyDepartmentCode(a.getApplyDepartmentCode());
         old.setApplyDepartmentName(a.getApplyDepartmentName());
+        // JD 를 찾을 코드 넷(2026-12-18). 비교(ExpCompare)에 들어가므로 빠지면 다음 불러오기마다 다시 "수정됨"이 된다
+        old.setDepartmentCode(a.getDepartmentCode());
+        old.setLargeJobCode(a.getLargeJobCode());
+        old.setMiddleJobCode(a.getMiddleJobCode());
+        old.setSmallJobCode(a.getSmallJobCode());
         old.setRecruiterEmployeeNumber(a.getRecruiterEmployeeNumber());
         old.setDataBaseAt(a.getDataBaseAt());
         old.setSourceUpdatedAt(a.getSourceUpdatedAt());

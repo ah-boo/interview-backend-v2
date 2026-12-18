@@ -290,14 +290,15 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
 
     create table ITV_EXP_INTV_SCHD_INTVR (
         INTV_ID varchar2(20 char) not null,
-        KNOX_ID varchar2(75 char) not null,
+        EMP_NO varchar2(30 char) not null,
+        KNOX_ID varchar2(50 char),
         ATND_YN varchar2(1 char),
         REG_ID varchar2(30 char) not null,
         REG_DT timestamp not null,
         UPD_ID varchar2(30 char) not null,
         UPD_DT timestamp not null,
         DEL_YN varchar2(1 char) not null,
-        constraint PK_ITV_EXP_INTV_SCHD_INTVR primary key (INTV_ID, KNOX_ID)
+        constraint PK_ITV_EXP_INTV_SCHD_INTVR primary key (INTV_ID, EMP_NO)
     );
 
     create table ITV_EXP_INTV_SESS (
@@ -1072,7 +1073,7 @@ create index IX_ITV_EXP_INTV_SCHD_01 on ITV_EXP_INTV_SCHD (SCHD_NO);
 create index IX_ITV_EXP_INTV_SCHD_02 on ITV_EXP_INTV_SCHD (APLCNT_NO, MATCH_STAT, STRT_DT);
 create index IX_ITV_EXP_INTV_SCHD_03 on ITV_EXP_INTV_SCHD (STRT_DT);
 create index IX_ITV_EXP_INTV_SCHD_04 on ITV_EXP_INTV_SCHD (AGENT_ID);
-create index IX_ITV_EXP_INTV_SCHD_INTVR_01 on ITV_EXP_INTV_SCHD_INTVR (KNOX_ID);
+create index IX_ITV_EXP_INTV_SCHD_INTVR_01 on ITV_EXP_INTV_SCHD_INTVR (EMP_NO);
 create index IX_ITV_EXP_INTV_SESS_01 on ITV_EXP_INTV_SESS (INTV_ID);
 create index IX_ITV_EXP_INTV_UTTR_01 on ITV_EXP_INTV_UTTR (INTV_SESS_ID, TRNSCR_SRC, SEQ);
 create index IX_ITV_EXP_INTV_UTTR_02 on ITV_EXP_INTV_UTTR (QST_ID);

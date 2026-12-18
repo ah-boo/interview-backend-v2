@@ -22,7 +22,7 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 52 |
-| 칸 | 845 |
+| 칸 | 846 |
 | 기본 키 | 52 |
 | 외래 키 | 65 |
 | 유니크 제약(쓰지 않는다. 2026-12-17) | 0 |
@@ -442,8 +442,8 @@ erDiagram
     }
     ITV_EXP_INTV_SCHD_INTVR {
         VARCHAR2 INTV_ID PK, FK
-        VARCHAR2 KNOX_ID PK
-        _ etc "그 밖의 칸 6개"
+        VARCHAR2 EMP_NO PK
+        _ etc "그 밖의 칸 7개"
     }
     ITV_EXP_INTV_SESS {
         VARCHAR2 INTV_SESS_ID PK
@@ -508,7 +508,7 @@ erDiagram
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_RCMD`](#ITV_EXP_FLW_RCMD) | 경력 꼬리 질문 추천 | 16 | RCMD_ID | 4 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_RPT`](#ITV_EXP_INTV_RPT) | 경력 AI 리포트 | 16 | INTV_ID | 1 | 1 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD`](#ITV_EXP_INTV_SCHD) | 경력 면접 일정 | 14 | INTV_ID | 1 | 3 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD_INTVR`](#ITV_EXP_INTV_SCHD_INTVR) | 경력 면접 일정 면접위원 | 8 | INTV_ID, KNOX_ID | 1 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD_INTVR`](#ITV_EXP_INTV_SCHD_INTVR) | 경력 면접 일정 면접위원 | 9 | INTV_ID, EMP_NO | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SESS`](#ITV_EXP_INTV_SESS) | 경력 면접 방 | 14 | INTV_SESS_ID | 1 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_UTTR`](#ITV_EXP_INTV_UTTR) | 경력 받아 적은 말 | 16 | UTTR_ID | 2 | 1 |
 | 경력 지원자 · 가져오기 · JD | [`ITV_EXP_JD_MST`](#ITV_EXP_JD_MST) | 경력 JD | 18 | JD_ID | 0 | 0 |
@@ -1965,7 +1965,7 @@ erDiagram
 | 16 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
 | 17 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패는 마지막 오류. 다 만든 줄에도 개수 부족(SHORT) · 대체 질문(FALLBACK)의 까닭, 기본 질문이 그사이 바뀌어 쓰지 않는 페르소나 묶음의 까닭을 적는다. 그 밖에는 NULL |
 | 18 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
-| 19 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 기본 묶음 questions-v2 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 19 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 기본 묶음 questions-v3 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
 | 20 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때 |
 | 21 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 시작한 사람의 사번(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM. 페르소나 묶음은 늘 SYSTEM |
 | 22 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
@@ -2024,7 +2024,7 @@ erDiagram
 | 13 | `CHK_PNT` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
 | 14 | `CARR_SUMM` | 학력 · 경력 요약 | CLOB | Y |  | 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15) |
 | 15 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
-| 16 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 서버가 정한 글자(지금 kind-report-v4). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL |
+| 16 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 서버가 정한 글자(지금 kind-report-v5). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL |
 | 17 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때. 결과가 나오면 채운다 |
 | 18 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 만들기를 누른 사람의 사번. 작업이 만들었으면 SYSTEM |
 | 19 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |
@@ -2190,17 +2190,18 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `INTV_ID` | 면접 키 | VARCHAR2(20 CHAR) | N | PK, FK | 어느 면접인가 → ITV_EXP_INTV_SCHD.INTV_ID |
-| 2 | `KNOX_ID` | 녹스아이디 | VARCHAR2(75 CHAR) | N | PK | 면접위원을 가리키는 값(2026-12-18 사용자: 사번 칸 EMP_NO 를 지웠다). 채용 시스템 뷰의 knox_id 이고 비었으면 불러오기가 멈춘다. 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -). 권한 · 면접 방 · 리포트 메일의 받는 사람도 이 값으로 맞춘다 |
-| 3 | `ATND_YN` | 참석 여부 | VARCHAR2(1 CHAR) | Y |  | Y = 면접위원이 면접일에 면접 방에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다 |
-| 4 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
-| 5 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 그 면접위원이 그 일정에 처음 들어온 불러오기 때 |
-| 6 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM, 참석이 기록되면 그 면접위원). 처음 넣을 때는 등록아이디와 같다 |
-| 7 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 8 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(일정에서 빠진 면접위원의 줄은 실제로 지운다) |
+| 2 | `EMP_NO` | 면접위원 사번 | VARCHAR2(30 CHAR) | N | PK | 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -) |
+| 3 | `KNOX_ID` | 녹스아이디 | VARCHAR2(50 CHAR) | Y |  | 뷰가 준 값. 리포트 메일의 받는 사람에 쓴다 |
+| 4 | `ATND_YN` | 참석 여부 | VARCHAR2(1 CHAR) | Y |  | Y = 면접위원이 면접일에 면접 방에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다 |
+| 5 | `REG_ID` | 등록아이디 | VARCHAR2(30 CHAR) | N |  | 불러오기를 누른 관리자의 사번. 작업이 불러왔으면 SYSTEM |
+| 6 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 그 면접위원이 그 일정에 처음 들어온 불러오기 때 |
+| 7 | `UPD_ID` | 수정아이디 | VARCHAR2(30 CHAR) | N |  | 마지막으로 고친 사람의 사번(작업이면 SYSTEM, 참석이 기록되면 그 면접위원). 처음 넣을 때는 등록아이디와 같다 |
+| 8 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 9 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(일정에서 빠진 면접위원의 줄은 실제로 지운다) |
 
-- 기본 키 `PK_ITV_EXP_INTV_SCHD_INTVR`: (`INTV_ID`, `KNOX_ID`)
+- 기본 키 `PK_ITV_EXP_INTV_SCHD_INTVR`: (`INTV_ID`, `EMP_NO`)
 - FK `FK_ITV_EXP_INTV_SCHD_INTVR_01`: (INTV_ID) → `ITV_EXP_INTV_SCHD`(INTV_ID)
-- 인덱스 `IX_ITV_EXP_INTV_SCHD_INTVR_01`: (KNOX_ID)
+- 인덱스 `IX_ITV_EXP_INTV_SCHD_INTVR_01`: (EMP_NO)
 - CHECK `CK_ITV_EXP_INTV_SCHD_INTVR_01`: `(DEL_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_EXP_INTV_SCHD_INTVR_02`: `(ATND_YN = 'Y')`
 

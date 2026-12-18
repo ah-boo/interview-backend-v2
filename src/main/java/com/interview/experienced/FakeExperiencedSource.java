@@ -425,7 +425,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
             demoStart = Math.min(22 * 60 + 50, ((now.getHour() * 60 + now.getMinute() + 30 + 9) / 10) * 10);
             ArrayNode members = Json.array();
             for (String[] d : DEMO) {
-                members.add(interviewer(d[1], d[2], d[3]));
+                members.add(interviewer(d[1], d[2], d[3], d[4]));
             }
             rows.add(interview(14, "JOB", Times.today(), hm(demoStart), hm(demoStart + 60), "A동 304호", members));
         }
@@ -453,10 +453,10 @@ public class FakeExperiencedSource implements ExperiencedSource {
                     }
                 }
                 if (seat != null) {
-                    job.add(interviewer(seat[1], seat[2], seat[3]));
+                    job.add(interviewer(seat[1], seat[2], seat[3], seat[4]));
                 } else {
                     int m = (deptIdx * 3 + k) % JOB_INTERVIEWERS.length;
-                    job.add(interviewer("K" + (2001 + m), JOB_INTERVIEWERS[m], dept(i)[1]));
+                    job.add(interviewer("K" + (2001 + m), JOB_INTERVIEWERS[m], dept(i)[1], "iv" + (2001 + m)));
                 }
             }
             rows.add(interview(i, "JOB", date, SLOTS[si], plusHour(SLOTS[si]), "A동 30" + ((di % 3) + 1) + "호", job));
@@ -464,7 +464,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
             ArrayNode exec = Json.array();
             for (int k = 0; k < 3; k++) {
                 int m = (di + k * 2) % EXEC_INTERVIEWERS.length;
-                exec.add(interviewer("K" + (1001 + m), EXEC_INTERVIEWERS[m][0], EXEC_INTERVIEWERS[m][1]));
+                exec.add(interviewer("K" + (1001 + m), EXEC_INTERVIEWERS[m][0], EXEC_INTERVIEWERS[m][1], "iv" + (1001 + m)));
             }
             rows.add(interview(i, "PERSONALITY", date, slot2, plusHour(slot2), "B동 50" + ((di % 2) + 1) + "호", exec));
         }
@@ -484,16 +484,12 @@ public class FakeExperiencedSource implements ExperiencedSource {
         return r;
     }
 
-    /**
-     * 면접위원 하나. 우리 서버는 knox_id 로 면접위원을 가리키므로(2026-12-18 면접위원 표의 EMP_NO 를 지웠다) 견본의 사람 ID 를 knox_id 에 넣는다.
-     * 뷰의 사번 칸 employee_no 는 읽지 않는다: 읽지 않는 것을 보이려고 다른 값(지어낸 숫자)을 둔다.
-     */
-    private static ObjectNode interviewer(String id, String name, String dept) {
+    private static ObjectNode interviewer(String employeeNo, String name, String dept, String knoxId) {
         ObjectNode o = Json.object();
-        o.put("employee_no", "9" + id.substring(1));
+        o.put("employee_no", employeeNo);
         o.put("name", name);
         o.put("dept_name", dept);
-        o.put("knox_id", id);
+        o.put("knox_id", knoxId);
         return o;
     }
 

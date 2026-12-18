@@ -81,12 +81,12 @@ public class ExpMailWork {
         }
         LocalDateTime now = Times.now();
         int added = 0;
-        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByInterviewIdAndDeletedFalseOrderByKnoxIdAsc(interviewKey)) {
-            ExpMailDelivery d = mailRepository.findById(new ExpMailDeliveryKey(interviewKey, m.getKnoxId())).orElse(null);
+        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(interviewKey)) {
+            ExpMailDelivery d = mailRepository.findById(new ExpMailDeliveryKey(interviewKey, m.getEmployeeNumber())).orElse(null);
             if (d == null) {
                 d = new ExpMailDelivery();
                 d.setInterviewId(interviewKey);
-                d.setEmployeeNumber(m.getKnoxId());
+                d.setEmployeeNumber(m.getEmployeeNumber());
                 d.stamp(SYSTEM, now);
                 d.setFresh(true);
             } else {
@@ -197,8 +197,8 @@ public class ExpMailWork {
     /** 보낼 메일: 받는 사람(사번 · 녹스 아이디 · 메일 주소 · 이름)과 리포트로 만든 제목 · 본문. 녹스 아이디는 지금 일정의 면접위원 줄에서 읽는다. */
     private MailMessage message(String key, String employeeNo, String email) {
         String knoxId = null;
-        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByInterviewIdAndDeletedFalseOrderByKnoxIdAsc(key)) {
-            if (employeeNo.equals(m.getKnoxId())) {
+        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(key)) {
+            if (employeeNo.equals(m.getEmployeeNumber())) {
                 knoxId = m.getKnoxId();
             }
         }

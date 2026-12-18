@@ -425,7 +425,7 @@
 | `desired_region_3` | `DSRD_RGN_3` | 희망지역3 | 1 |
 | `document_type` | `DOC_TYPE` | 문서유형 | 1 |
 | `education_level` | `EDU_LVL` | 학력 구분 | 2 |
-| `employee_number` | `EMP_NO` | 사번 | 6 |
+| `employee_number` | `EMP_NO` | 사번 | 7 |
 | `end_at` | `END_DT` | 종료일 | 4 |
 | `end_offset_milliseconds` | `END_OFST_MS` | 종료 위치(밀리초) | 1 |
 | `end_year_month` | `END_YYYYMM` | 종료 연월 | 1 |

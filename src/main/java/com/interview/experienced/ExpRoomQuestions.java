@@ -263,7 +263,7 @@ public class ExpRoomQuestions {
         List<ExpFollowUpRecommendation> recs = recommendations(room);
         Set<String> seen = new HashSet<String>();
         for (ExpInterviewScheduleInterviewer m : iv.interviewers) {
-            String emp = m.getKnoxId();
+            String emp = m.getEmployeeNumber();
             if (emp == null || !seen.add(emp)) {
                 continue;
             }

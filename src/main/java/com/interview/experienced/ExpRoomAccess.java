@@ -48,7 +48,7 @@ public class ExpRoomAccess {
                 return false;
             }
             for (ExpInterviewScheduleInterviewer m : interviewers) {
-                if (employeeNo.equals(m.getKnoxId())) { // 면접위원은 녹스아이디로 가리킨다(2026-12-18)
+                if (employeeNo.equals(m.getEmployeeNumber())) {
                     return true;
                 }
             }
@@ -72,7 +72,7 @@ public class ExpRoomAccess {
         }
         Interview out = new Interview();
         out.schedule = s;
-        out.interviewers = interviewerRepository.findByInterviewIdAndDeletedFalseOrderByKnoxIdAsc(s.getInterviewId());
+        out.interviewers = interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(s.getInterviewId());
         if (s.getAgentId() != null) {
             try {
                 out.agent = agentConfigService.get(s.getAgentId());

@@ -435,7 +435,7 @@ class UserAdminApiTest extends ApiTestSupport {
     private void expMember(String interviewId, String employeeNo) {
         ExpInterviewScheduleInterviewer m = new ExpInterviewScheduleInterviewer();
         m.setInterviewId(interviewId);
-        m.setKnoxId(employeeNo);
+        m.setEmployeeNumber(employeeNo);
         m.stamp(AuditedRow.SYSTEM, Times.now());
         m.setFresh(true);
         expMemberRepository.save(m);

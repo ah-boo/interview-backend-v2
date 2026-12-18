@@ -33,7 +33,10 @@ public final class AgentDtos {
         /** 직무 이름. 모르면 보내지 않는다(Agent 는 빈 글로 본다). null 로 보내면 Agent 가 요청 전체를 400 으로 거절했다(2026-12-06). */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String jobTitle;
-        /** 직무 기술서. 신입 · 경력의 질문 만들기는 싣지 않는다. 없으면 보내지 않는다. */
+        /**
+         * 직무 기술서. 신입은 싣지 않는다. 경력은 사전 리포트 · 면접 종류별 리포트(확인할 점) · 질문 만들기에 지원자의 코드 넷
+         * (사업부 · 대 · 중 · 소직무)이 모두 맞는 JD 를 싣는다(2026-12-18. experienced.ExpJobDescriptions). 없으면 보내지 않는다.
+         */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String jdText;
         private CandidatePart candidate;

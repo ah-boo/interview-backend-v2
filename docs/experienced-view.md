@@ -24,7 +24,7 @@
 
 | 설정의 이름(`names.*`) | 지어낸 뷰 이름 | 한 줄 | 칸 |
 | --- | --- | --- | --- |
-| `applicant` | `V_EXP_APPLICANT` | 지원자 하나 | `applicant_id`, `name`, `sourcing_channel`, `apply_dept_code`, `apply_dept_name`, `recruiter_code`, `data_base_date`, `source_updated_at`(기준일) |
+| `applicant` | `V_EXP_APPLICANT` | 지원자 하나 | `applicant_id`, `name`, `sourcing_channel`, `apply_dept_code`, `apply_dept_name`, `dept_code`, `large_job_code`, `middle_job_code`, `small_job_code`(사업부 · 대 · 중 · 소직무 코드. 경력 JD 를 찾는다. 2026-12-18), `recruiter_code`, `data_base_date`, `source_updated_at`(기준일) |
 | `education` | `V_EXP_EDUCATION` | 학력 하나 | `applicant_id`, `seq`, `edu_level`, `is_final_education`, `is_integrated_phd`, `school_name`, `school_location`, `major_field`, `major_name`, `admission_date`, `graduation_date`, `graduation_status`, `advisor`, `lab_name` |
 | `work-career` | `V_EXP_WORK_CAREER` | 근무경력 하나 | `applicant_id`, `seq`, `company_name`, `is_employed`, `join_date`, `leave_date`, `is_main_career`, `job_title`, `job_duty`, `work_country`, `responsibilities` |
 | `research-career` | `V_EXP_RESEARCH_CAREER` | 연구경력 하나 | `applicant_id`, `seq`, `research_org`, `start_date`, `end_date`, `research_title`, `research_detail` |
@@ -42,6 +42,7 @@
 - **받은 값은 자르지 않는다(2026-12-17).** 뷰의 값이 우리 칸보다 길면 저장하지 않고 불러오기가 실패한다(`EXP_VALUE_TOO_LONG`. 화면의 실패 까닭과 불러오기 기록 `FAIL_RSN` 에 어느 지원자의 어느 칸이 몇 자인지 남는다). **사내에서 뷰의 칸 크기와 우리 표의 칸 크기를 먼저 맞춘다**: 우리 쪽 크기는 `docs/db-spec-oracle.md` 의 경력 표(기본사항 ~ 첨부파일, 면접 일정의 장소 · 면접위원 Knox ID)에 있고, 코드에서는 `ExpRows` 의 `fit(줄, 칸, 글자 수)` 에 같은 숫자가 있다. 칸을 키우면 엔티티 `@Column(length)` · 설계 SQL · `fit` 의 숫자를 함께 고친다.
 - **면접 일정**은 면접일(`interview_date`)이 받는 날이거나 그 뒤인 것만 읽는다(조회 XML 의 `fromToday` 조각. 면접일 칸이 글자면 `#{from}` 을 `#{fromText}` 로 바꾼다). 처음 들여올 때 지난 일정까지 받으려면 `app.experienced.schedule-past-days` 를 늘린다.
 - **면접위원**은 받은 면접 일정을 하나씩 돌며 그 면접 키(`interview_id`)로 읽는다(2026-12-17 사용자 결정. 조회 XML 의 `interviewers` 는 `면접 키 = ?` 하나다). 일정이 N건이면 면접위원 조회가 N번 나가므로, 면접위원 뷰가 면접 키로 빨리 찾아지는지 사내에서 본다(느리면 `ViewExperiencedSource.fetchInterviews` 에서 묶어 읽게 고친다). 받은 면접위원은 우리 쪽의 그 일정 면접위원과 사번으로 비교해 새 사람은 넣고, 빠진 사람은 지우고, 남는 사람은 Knox ID 가 바뀌었으면 고친다(이름 · 부서는 저장하지 않는다). 면접 키 · 지원자ID · 면접 종류 · 사번이 우리 칸보다 길면 조용히 빼지 않고 `EXP_VALUE_TOO_LONG` 으로 멈춘다.
+- **면접위원은 `knox_id` 로 가리킨다(2026-12-18 사용자).** 우리 표 `ITV_EXP_INTV_SCHD_INTVR` 에는 사번 칸이 없고 `KNOX_ID` 하나가 면접위원이다. 뷰의 `employee_no` 는 읽지 않는다. `knox_id` 가 빈 면접위원이 있으면 빼지 않고 불러오기가 멈춘다(409 `EXP_VALUE_MISSING`), 75자보다 길면 `EXP_VALUE_TOO_LONG`. 권한 · 면접 방 · 내 면접 · 리포트 메일은 로그인한 사람의 ID 와 이 값을 맞춘다(사람 ID 를 녹스아이디로 바꾼 브랜치 `DB-수정` 과 합쳐야 실제 사내 값과 맞는다)
 
 값의 모양:
 

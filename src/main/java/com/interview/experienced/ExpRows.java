@@ -32,6 +32,11 @@ final class ExpRows {
         a.setSourcingChannel(fit(r, "sourcing_channel", 50));
         a.setApplyDepartmentCode(fit(r, "apply_dept_code", 30));
         a.setApplyDepartmentName(fit(r, "apply_dept_name", 100));
+        // JD 를 찾을 코드 넷(2026-12-18). 아래 row(ExpApplicant) 에는 넣지 않는다(화면 · AI 로 가지 않는다)
+        a.setDepartmentCode(fit(r, "dept_code", 120));
+        a.setLargeJobCode(fit(r, "large_job_code", 30));
+        a.setMiddleJobCode(fit(r, "middle_job_code", 30));
+        a.setSmallJobCode(fit(r, "small_job_code", 30));
         a.setRecruiterEmployeeNumber(fit(r, "recruiter_code", 30));
         a.setDataBaseAt(day(s(r, "data_base_date")));
         a.setSourceUpdatedAt(dateTime(s(r, "source_updated_at")));

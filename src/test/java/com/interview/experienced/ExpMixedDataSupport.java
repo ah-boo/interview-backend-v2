@@ -90,7 +90,7 @@ abstract class ExpMixedDataSupport extends ApiTestSupport {
         // 더 섞는다(사본에만): 지원자 줄만 지운 것, 면접위원 줄을 지운 것, 유형이 없는 지원자, 끝 시각이 없는 일정, 리포트 작업의 여러 상태
         jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET DEL_YN = 'Y' WHERE APLCNT_NO LIKE '%~7'");
         jdbc.update("UPDATE ITV_EXP_INTV_SCHD_INTVR SET DEL_YN = 'Y' WHERE INTV_ID LIKE '___90000004%'"
-                + " AND EMP_NO = (SELECT MIN(EMP_NO) FROM ITV_EXP_INTV_SCHD_INTVR)");
+                + " AND KNOX_ID = (SELECT MIN(KNOX_ID) FROM ITV_EXP_INTV_SCHD_INTVR)");
         jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET APLCNT_TYPE = NULL WHERE APLCNT_NO LIKE '%~8'");
         jdbc.update("UPDATE ITV_EXP_INTV_SCHD SET END_DT = NULL WHERE APLCNT_NO LIKE '%~9'");
         jdbc.update("UPDATE ITV_EXP_INTV_RPT SET RPT_STAT = 'FAILED', FAIL_RSN = '  모델이 응답하지 않았습니다  ', NEXT_ATMPT_DT = NULL,"

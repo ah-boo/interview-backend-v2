@@ -165,6 +165,10 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         SRCNG_CHNL varchar2(50 char),
         APLY_DEPT_CD varchar2(30 char),
         APLY_DEPT_NM varchar2(100 char),
+        DEPT_CD varchar2(120 char),
+        LRG_JOB_CD varchar2(30 char),
+        MID_JOB_CD varchar2(30 char),
+        SML_JOB_CD varchar2(30 char),
         RECRTR_EMP_NO varchar2(30 char),
         DATA_BASE_DT timestamp,
         SRC_UPD_DT timestamp,
@@ -286,15 +290,14 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
 
     create table ITV_EXP_INTV_SCHD_INTVR (
         INTV_ID varchar2(20 char) not null,
-        EMP_NO varchar2(30 char) not null,
-        KNOX_ID varchar2(50 char),
+        KNOX_ID varchar2(75 char) not null,
         ATND_YN varchar2(1 char),
         REG_ID varchar2(30 char) not null,
         REG_DT timestamp not null,
         UPD_ID varchar2(30 char) not null,
         UPD_DT timestamp not null,
         DEL_YN varchar2(1 char) not null,
-        constraint PK_ITV_EXP_INTV_SCHD_INTVR primary key (INTV_ID, EMP_NO)
+        constraint PK_ITV_EXP_INTV_SCHD_INTVR primary key (INTV_ID, KNOX_ID)
     );
 
     create table ITV_EXP_INTV_SESS (
@@ -333,6 +336,28 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         UPD_DT timestamp not null,
         DEL_YN varchar2(1 char) not null,
         constraint PK_ITV_EXP_INTV_UTTR primary key (UTTR_ID)
+    );
+
+    create table ITV_EXP_JD_MST (
+        JD_ID varchar2(20 char) not null,
+        JOB_NO varchar2(30 char) not null,
+        DEPT_CD varchar2(120 char),
+        DEPT_NM varchar2(300 char),
+        LRG_JOB_CD varchar2(30 char),
+        LRG_JOB_NM varchar2(100 char),
+        MID_JOB_CD varchar2(30 char),
+        MID_JOB_NM varchar2(100 char),
+        SML_JOB_CD varchar2(30 char),
+        SML_JOB_NM varchar2(100 char),
+        RESP_TXT varchar2(4000 byte),
+        NEED_CMPTNC_TXT varchar2(4000 byte),
+        PREF_CMPTNC_TXT varchar2(4000 byte),
+        REG_ID varchar2(30 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(30 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_EXP_JD_MST primary key (JD_ID)
     );
 
     create table ITV_EXP_MAIL_SEND (
@@ -1047,10 +1072,11 @@ create index IX_ITV_EXP_INTV_SCHD_01 on ITV_EXP_INTV_SCHD (SCHD_NO);
 create index IX_ITV_EXP_INTV_SCHD_02 on ITV_EXP_INTV_SCHD (APLCNT_NO, MATCH_STAT, STRT_DT);
 create index IX_ITV_EXP_INTV_SCHD_03 on ITV_EXP_INTV_SCHD (STRT_DT);
 create index IX_ITV_EXP_INTV_SCHD_04 on ITV_EXP_INTV_SCHD (AGENT_ID);
-create index IX_ITV_EXP_INTV_SCHD_INTVR_01 on ITV_EXP_INTV_SCHD_INTVR (EMP_NO);
+create index IX_ITV_EXP_INTV_SCHD_INTVR_01 on ITV_EXP_INTV_SCHD_INTVR (KNOX_ID);
 create index IX_ITV_EXP_INTV_SESS_01 on ITV_EXP_INTV_SESS (INTV_ID);
 create index IX_ITV_EXP_INTV_UTTR_01 on ITV_EXP_INTV_UTTR (INTV_SESS_ID, TRNSCR_SRC, SEQ);
 create index IX_ITV_EXP_INTV_UTTR_02 on ITV_EXP_INTV_UTTR (QST_ID);
+create index IX_ITV_EXP_JD_MST_01 on ITV_EXP_JD_MST (JOB_NO);
 create index IX_ITV_EXP_MAIL_SEND_01 on ITV_EXP_MAIL_SEND (SEND_STAT, NEXT_ATMPT_DT);
 create index IX_ITV_EXP_PRE_RPT_01 on ITV_EXP_PRE_RPT (APLCNT_NO);
 create index IX_ITV_EXP_PRE_RPT_02 on ITV_EXP_PRE_RPT (GEN_STAT, NEXT_ATMPT_DT);

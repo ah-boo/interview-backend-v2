@@ -50,6 +50,7 @@ table	experienced_question_asked_mark	ITV_EXP_QST_ASK	경력 물었음 표시
 table	experienced_follow_up_recommendation	ITV_EXP_FLW_RCMD	경력 꼬리 질문 추천
 table	experienced_follow_up_adoption	ITV_EXP_FLW_ADPT	경력 꼬리 질문 채택
 table	experienced_mail_delivery	ITV_EXP_MAIL_SEND	경력 메일 발송
+table	experienced_job_description	ITV_EXP_JD_MST	경력 JD
 column	academic_note	ACAD_NOTE	학업과정중특기사항
 column	acquired_at	ACQ_DT	취득일자
 column	activity_detail	ACT_DTL	활동내용
@@ -362,3 +363,15 @@ column	used_extraction_round	USED_EXTR_RND	사용한 추출 회차
 column	utterance_id	UTTR_ID	발화 ID
 column	work_country	WORK_CNTRY	근무국가
 column	writing_guide	WRT_GUIDE	리포트 작성 지침
+column	jd_id	JD_ID	JD ID
+column	job_number	JOB_NO	JD 고유코드
+column	department_name	DEPT_NM	부서명
+column	large_job_code	LRG_JOB_CD	대직무 코드
+column	large_job_name	LRG_JOB_NM	대직무명
+column	middle_job_code	MID_JOB_CD	중직무 코드
+column	middle_job_name	MID_JOB_NM	중직무명
+column	small_job_code	SML_JOB_CD	소직무 코드
+column	small_job_name	SML_JOB_NM	소직무명
+column	responsibilities_text	RESP_TXT	담당업무
+column	needed_competency_text	NEED_CMPTNC_TXT	필요역량
+column	preferred_competency_text	PREF_CMPTNC_TXT	우대역량

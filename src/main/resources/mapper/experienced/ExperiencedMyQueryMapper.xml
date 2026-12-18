@@ -34,7 +34,7 @@
       FROM ${tablePrefix}ITV_EXP_INTV_SCHD s
       JOIN ${tablePrefix}ITV_EXP_INTV_SCHD_INTVR m ON m.INTV_ID = s.INTV_ID
                                                        AND m.DEL_YN = 'N'
-                                                       AND m.EMP_NO = #{employeeNo}
+                                                       AND m.KNOX_ID = #{employeeNo}
       LEFT JOIN ${tablePrefix}ITV_EXP_APLCNT_MST a ON a.APLCNT_NO = s.APLCNT_NO
                                        AND a.DEL_YN = 'N'
       LEFT JOIN ${tablePrefix}ITV_EXP_INTV_SESS r ON r.INTV_ID = s.INTV_ID

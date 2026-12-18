@@ -22,11 +22,12 @@ import lombok.Setter;
 /**
  * 경력 면접 일정 × 면접위원. 새 DB 구상의 표 `ITV_EXP_INTV_SCHD_INTVR`(`docs/db-v2/20261204/experienced-db.md` 3.12절. 2026-12-05).
  * 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 `-`). 다시 불러오면 빠진 사람은 줄을 실제로 지우고, 새 사람은 넣고, 남는 사람의 줄은 그대로 둔다.
- * 고칠 때 바뀐 칸만 보낸다(@DynamicUpdate): 불러오기가 녹스아이디를 고치는 사이에 면접 방에 들어온 사람의 참석을 덮지 않는다.
+ * 면접위원은 녹스아이디(KNOX_ID) 하나로 가리킨다(2026-12-18 사용자: 사번 칸 EMP_NO 를 지웠다). 기본 키는 (면접 키, 녹스아이디).
+ * 고칠 때 바뀐 칸만 보낸다(@DynamicUpdate): 불러오기가 줄을 고치는 사이에 면접 방에 들어온 사람의 참석을 덮지 않는다.
  */
 @Entity
 @DynamicUpdate
-@Table(name = "ITV_EXP_INTV_SCHD_INTVR", indexes = @Index(name = "IX_ITV_EXP_INTV_SCHD_INTVR_01", columnList = "EMP_NO"))
+@Table(name = "ITV_EXP_INTV_SCHD_INTVR", indexes = @Index(name = "IX_ITV_EXP_INTV_SCHD_INTVR_01", columnList = "KNOX_ID"))
 @IdClass(ExpInterviewScheduleInterviewerKey.class)
 @Getter
 @Setter
@@ -38,13 +39,9 @@ public class ExpInterviewScheduleInterviewer extends AuditedRow implements Persi
     @Column(name = "INTV_ID", length = 20)
     private String interviewId;
 
-    /** 면접위원 사번 */
+    /** 면접위원 녹스아이디. 채용 시스템 뷰의 knox_id. 사람 정보 · 로그인한 사람과 이 값으로 맞춘다 */
     @Id
-    @Column(name = "EMP_NO", length = 30)
-    private String employeeNumber;
-
-    /** 녹스아이디 */
-    @Column(name = "KNOX_ID", length = 50)
+    @Column(name = "KNOX_ID", length = 75)
     private String knoxId;
 
     /** 참석 여부(2026-12-17). 면접일에 면접 방에 들어오면 서버가 true 로 바꾼다. null = 아직 들어오지 않음(불참이 아니다). false 는 쓰지 않는다(DB 의 CHECK 가 막는다). */
@@ -57,7 +54,7 @@ public class ExpInterviewScheduleInterviewer extends AuditedRow implements Persi
 
     @Override
     public ExpInterviewScheduleInterviewerKey getId() {
-        return new ExpInterviewScheduleInterviewerKey(interviewId, employeeNumber);
+        return new ExpInterviewScheduleInterviewerKey(interviewId, knoxId);
     }
 
     @Override

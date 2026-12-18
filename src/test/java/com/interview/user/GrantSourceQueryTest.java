@@ -140,8 +140,8 @@ class GrantSourceQueryTest extends ApiTestSupport {
             }
         }
         Map<String, LocalDate> last = new HashMap<String, LocalDate>();
-        for (ExpInterviewScheduleInterviewer m : expMemberRepository.findByDeletedFalseOrderByInterviewIdAscEmployeeNumberAsc()) {
-            keepLater(last, m.getEmployeeNumber(), dateOf.get(m.getInterviewId()));
+        for (ExpInterviewScheduleInterviewer m : expMemberRepository.findByDeletedFalseOrderByInterviewIdAscKnoxIdAsc()) {
+            keepLater(last, m.getKnoxId(), dateOf.get(m.getInterviewId()));
         }
         return last;
     }
@@ -193,7 +193,7 @@ class GrantSourceQueryTest extends ApiTestSupport {
     private void expMember(String interviewId, String employeeNo, boolean deleted) {
         ExpInterviewScheduleInterviewer m = new ExpInterviewScheduleInterviewer();
         m.setInterviewId(interviewId);
-        m.setEmployeeNumber(employeeNo);
+        m.setKnoxId(employeeNo);
         m.stamp(AuditedRow.SYSTEM, Times.now());
         if (deleted) {
             m.remove(AuditedRow.SYSTEM, Times.now());

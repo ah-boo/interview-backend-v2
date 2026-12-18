@@ -321,7 +321,7 @@ class ExpImporter {
         Map<String, JsonNode> map = new HashMap<String, JsonNode>();
         for (ObjectNode r : received) {
             for (JsonNode v : r.path("interviewers")) {
-                String no = s(v, "employee_no");
+                String no = s(v, "knox_id"); // 면접위원은 녹스아이디로 가리킨다(2026-12-18)
                 if (!no.isEmpty() && !map.containsKey(no)) {
                     map.put(no, v);
                 }

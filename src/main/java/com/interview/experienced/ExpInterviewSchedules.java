@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -24,6 +25,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AgentConfigDtos;
 import com.interview.agentconfig.AgentConfigService;
 import com.interview.agentconfig.Track;
+import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.user.PersonDirectory;
@@ -259,7 +261,7 @@ class ExpInterviewSchedules {
         match(all, locked, who, now);
         scheduleRepository.saveAll(added);
 
-        // 4. 면접위원: 빠진 사람은 지우고, 새 사람은 넣고, 남는 사람의 줄은 그대로 둔다(녹스아이디가 바뀌었을 때만 고친다. 2026-12-17).
+        // 4. 면접위원: 빠진 사람은 지우고, 새 사람은 넣고, 남는 사람의 줄은 그대로 둔다(2026-12-17). 사람은 녹스아이디로 가린다(2026-12-18).
         // 모두 지우고 다시 넣으면 그 사이에 면접 방에 들어온 사람의 참석이 지워지고, 방 열기가 불러오기가 끝날 때까지 기다린다.
         // 면접위원 줄은 면접 키(일정을 저장하면서 매겨진다)로 일정을 가리킨다
         Map<String, Map<String, ExpInterviewScheduleInterviewer>> stored = new HashMap<String, Map<String, ExpInterviewScheduleInterviewer>>();
@@ -269,7 +271,7 @@ class ExpInterviewSchedules {
         for (ExpInterviewScheduleInterviewer m : interviewerRepository.findAll()) {
             Map<String, ExpInterviewScheduleInterviewer> of = stored.get(m.getInterviewId());
             if (of != null) {
-                of.put(m.getEmployeeNumber(), m);
+                of.put(m.getKnoxId(), m);
             }
         }
         List<ExpInterviewScheduleInterviewer> joined = new ArrayList<ExpInterviewScheduleInterviewer>();
@@ -281,24 +283,24 @@ class ExpInterviewSchedules {
             Map<String, ExpInterviewScheduleInterviewer> of = stored.get(interviewId);
             Set<String> seen = new HashSet<String>();
             for (JsonNode v : entry.getValue().path("interviewers")) {
-                // 사번도 자르거나 조용히 빼지 않는다: 우리 칸보다 길면 알리고 멈춘다(2026-12-17)
-                String no = ExpRows.fit(v, "employee_no", 30);
-                if (no == null || !seen.add(no)) {
+                // 면접위원은 녹스아이디로 가리킨다(2026-12-18 사용자: EMP_NO 칸을 지웠다. 뷰의 employee_no 는 읽지 않는다).
+                // 자르거나 조용히 빼지 않는다: 길면 EXP_VALUE_TOO_LONG, 비었으면 멈춘다
+                String knoxId = ExpRows.fit(v, "knox_id", 75);
+                if (knoxId == null) {
+                    throw new ApiException(HttpStatus.CONFLICT, "EXP_VALUE_MISSING", "채용 시스템의 면접 " + entry.getKey()
+                            + " 에 Knox ID 가 빈 면접위원이 있습니다. 빼지 않고 멈췄습니다. 채용 시스템에서 Knox ID 를 채운 뒤 다시 가져와 주세요.");
+                }
+                if (!seen.add(knoxId)) {
                     continue;
                 }
-                String knoxId = ExpRows.fit(v, "knox_id", 50);
-                ExpInterviewScheduleInterviewer m = of.remove(no); // 남는 사람. 아래에서 지우지 않게 뺀다
+                ExpInterviewScheduleInterviewer m = of.remove(knoxId); // 남는 사람. 아래에서 지우지 않게 뺀다
                 if (m == null) {
                     m = new ExpInterviewScheduleInterviewer();
                     m.setInterviewId(interviewId);
-                    m.setEmployeeNumber(no);
                     m.setKnoxId(knoxId);
                     m.setFresh(true);
                     m.stamp(who, now);
                     joined.add(m);
-                } else if (!same(m.getKnoxId(), knoxId)) {
-                    m.setKnoxId(knoxId);
-                    m.touch(who, now);
                 }
             }
         }
@@ -413,7 +415,7 @@ class ExpInterviewSchedules {
     List<ObjectNode> rows() {
         List<ExpInterviewSchedule> schedules = scheduleRepository.findByDeletedFalseOrderByScheduleNumberAsc();
         return rows(schedules, schedules.isEmpty() ? new ArrayList<ExpInterviewScheduleInterviewer>()
-                : interviewerRepository.findByDeletedFalseOrderByInterviewIdAscEmployeeNumberAsc());
+                : interviewerRepository.findByDeletedFalseOrderByInterviewIdAscKnoxIdAsc());
     }
 
     /** 그 면접(면접 키 EIV…)의 지원자 ID. 없거나 지운 면접이면 null. */
@@ -449,13 +451,13 @@ class ExpInterviewSchedules {
             @Override
             public int compare(ExpInterviewScheduleInterviewer x, ExpInterviewScheduleInterviewer y) {
                 int c = x.getInterviewId().compareTo(y.getInterviewId());
-                return c != 0 ? c : x.getEmployeeNumber().compareTo(y.getEmployeeNumber());
+                return c != 0 ? c : x.getKnoxId().compareTo(y.getKnoxId());
             }
         });
         return rows(schedules, members);
     }
 
-    /** schedules: 일정 번호 순. interviewers: 면접 키 · 사번 순. */
+    /** schedules: 일정 번호 순. interviewers: 면접 키 · 녹스아이디 순. */
     private List<ObjectNode> rows(List<ExpInterviewSchedule> schedules, List<ExpInterviewScheduleInterviewer> interviewers) {
         Map<String, List<ExpInterviewScheduleInterviewer>> members = new HashMap<String, List<ExpInterviewScheduleInterviewer>>();
         Set<String> numbers = new HashSet<String>();
@@ -467,7 +469,7 @@ class ExpInterviewSchedules {
                     members.put(m.getInterviewId(), list);
                 }
                 list.add(m);
-                numbers.add(m.getEmployeeNumber());
+                numbers.add(m.getKnoxId());
             }
         }
         Map<String, PersonDirectory.Person> users = people.findAll(numbers);
@@ -488,12 +490,12 @@ class ExpInterviewSchedules {
             List<ExpInterviewScheduleInterviewer> list = members.get(e.getInterviewId());
             if (list != null) {
                 for (ExpInterviewScheduleInterviewer m : list) {
-                    PersonDirectory.Person u = users.get(m.getEmployeeNumber());
+                    PersonDirectory.Person u = users.get(m.getKnoxId());
                     ObjectNode o = array.addObject();
-                    o.put("employee_no", m.getEmployeeNumber());
+                    o.put("employee_no", m.getKnoxId()); // 사람 ID = 녹스아이디(2026-12-18)
                     o.put("name", u == null || u.getName() == null || u.getName().isEmpty() ? "-" : u.getName());
                     o.put("dept_name", u == null || u.getDepartmentName() == null ? "" : u.getDepartmentName());
-                    o.put("knox_id", m.getKnoxId() == null ? "" : m.getKnoxId());
+                    o.put("knox_id", m.getKnoxId());
                 }
             }
             out.add(r);

@@ -37,8 +37,8 @@ class PersonalColumnTest {
      * (예: 메일 발송 여부 MAIL_SEND_YN, 파일 해시 FILE_HASH). 개인정보 칸을 통과시키려고 여기에 넣지 않는다.
      */
     private static final Set<String> NOT_PERSONAL = new HashSet<String>(Arrays.asList("ACT_NM", "AI_MODEL_NM", "APLY_DEPT_NM", "AWD_NM", "BADGE_TONE",
-            "CERT_NM", "CMPNY_NM", "COLG_NM", "CRS_NM", "FILE_NM", "GRP_NM", "INTV_TYPE_NM", "ITM_NM", "LAB_NM", "MAJOR_NM", "PERM_NM",
-            "PERSONA_NM", "PLACE_NM", "QST_TYPE_NM", "RECRT_NM", "SCHL_NM", "STT_MODEL_NM"));
+            "CERT_NM", "CMPNY_NM", "COLG_NM", "CRS_NM", "DEPT_NM", "FILE_NM", "GRP_NM", "INTV_TYPE_NM", "ITM_NM", "LAB_NM", "LRG_JOB_NM", "MAJOR_NM", "MID_JOB_NM", "PERM_NM",
+            "PERSONA_NM", "PLACE_NM", "QST_TYPE_NM", "RECRT_NM", "SCHL_NM", "SML_JOB_NM", "STT_MODEL_NM"));
 
     /** 칸 이름의 낱말로 알아보는 개인정보. 약어를 새로 정하기 전이라 흔한 꼴을 모두 적는다. */
     private static final Set<String> PERSONAL_WORDS = new HashSet<String>(Arrays.asList("EMAIL", "MAIL", "TEL", "TELNO", "PHONE", "PHN", "MOBILE",
@@ -54,7 +54,7 @@ class PersonalColumnTest {
     @Test
     void personalColumnsHaveCipherAndHash() throws Exception {
         Map<String, Map<String, String>> tables = schema(read("db/oracle/schema.sql"));
-        assertThat(tables).hasSize(51);
+        assertThat(tables).hasSize(52);
         assertThat(problems(tables, logicalNames())).as("docs/db-naming-rule.md 2.6절: 개인정보 칸은 _ENC · _HASH 와 함께 만든다").isEmpty();
         int pairs = 0;
         for (Map<String, String> columns : tables.values()) {

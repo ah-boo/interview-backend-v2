@@ -68,8 +68,8 @@ class ExpGeneration {
     private static final List<String> KIND_PARTS = Arrays.asList("KIND_SUMMARY", "CHECK_POINTS");
     /** 지시문 판(prompt_version, 2026-12-15). 서버가 정한 글자다(Agent 가 돌려주지 않는다). 신입과 같은 글자. */
     static final String PROMPT_COMMON = "common-report-v2"; // v2(2026-12-16): 지원자 프로필을 대상 조건과 같은 이름으로
-    static final String PROMPT_KIND = "kind-report-v4"; // v4(2026-12-17): 면접 종류를 코드로 가리킨다. v3(2026-12-16): 지원자 프로필 이름표 · 시스템 계산. v2(2026-12-15): 학력 · 경력 요약(career)
-    static final String PROMPT_QUESTIONS = "questions-v2"; // v2(2026-12-16): 지원자 프로필 이름표 · 시스템 계산
+    static final String PROMPT_KIND = "kind-report-v5"; // v5(2026-12-18): 확인할 점이 직무 기술서(JD)를 본다. v4(2026-12-17): 면접 종류를 코드로 가리킨다. v3(2026-12-16): 지원자 프로필 이름표 · 시스템 계산. v2(2026-12-15): 학력 · 경력 요약(career)
+    static final String PROMPT_QUESTIONS = "questions-v3"; // v3(2026-12-18): 확인할 점에서 만드는 질문도 직무 기술서(JD)를 본다. v2(2026-12-16): 지원자 프로필 이름표 · 시스템 계산
     /** 페르소나 묶음(말투만 바꾸기, 2026-12-15). */
     static final String PROMPT_RESTYLE = "restyle-v1";
 
@@ -89,6 +89,7 @@ class ExpGeneration {
     private final BriefingProperties briefingProps;
     private final ExpGenerationRunner runner;
     private final ExpAutoGeneration autoGeneration;
+    private final ExpJobDescriptions jobDescriptions;
     private final TransactionTemplate tx;
     /** 이 서버에서 지금 Agent 를 부르고 있는 줄(같은 줄을 두 번 돌리지 않게). */
     private final Set<String> working = ConcurrentHashMap.newKeySet();
@@ -103,7 +104,8 @@ class ExpGeneration {
             ExpInterviewScheduleRepository scheduleRepository, ExpStore store, AgentConfigService agentConfigService,
             QuestionPrepService questionPrepService, PersonaService personaService, AgentClient agentClient, ExperiencedProperties props,
             BriefingProperties briefingProps,
-            @Lazy ExpGenerationRunner runner, @Lazy ExpAutoGeneration autoGeneration, PlatformTransactionManager transactionManager) {
+            @Lazy ExpGenerationRunner runner, @Lazy ExpAutoGeneration autoGeneration, PlatformTransactionManager transactionManager,
+            ExpJobDescriptions jobDescriptions) {
         this.reportRepository = reportRepository;
         this.reportFileRepository = reportFileRepository;
         this.setRepository = setRepository;
@@ -120,6 +122,7 @@ class ExpGeneration {
         this.briefingProps = briefingProps;
         this.runner = runner;
         this.autoGeneration = autoGeneration;
+        this.jobDescriptions = jobDescriptions;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -392,6 +395,8 @@ class ExpGeneration {
                 r.setInterviewType(InterviewType.PERSONALITY);
                 r.setQuestionCount(new AgentDtos.QuestionCount(0, 0));
                 r.setParts(SUMMARY_ONLY);
+                // 지원자의 코드 넷이 모두 맞는 JD(2026-12-18). 없으면 싣지 않는다
+                r.setJdText(jobDescriptions.textFor(report.getApplicantNumber()));
                 return r;
             });
             if (request == null) {
@@ -644,6 +649,8 @@ class ExpGeneration {
         request.setQuestionCount(new AgentDtos.QuestionCount(0, 0));
         request.setQuestionSetting(questionPrepService.findFor(Track.EXPERIENCED, agent.getApplicantType(), agent.getInterviewType()));
         request.setParts(KIND_PARTS);
+        // 확인할 점이 지원 직무의 JD 를 보게 싣는다(2026-12-18). Agent 는 면접 종류별 요약에는 넣지 않는다
+        request.setJdText(jobDescriptions.textFor(kind.getApplicantNumber()));
         kind.setPreInterviewReportId(null);
         for (ExpPreInterviewReport r : reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(kind.getApplicantNumber()))) {
             if (r.isCurrent() && r.getContent() != null && r.getContent().isObject()) {
@@ -1129,6 +1136,8 @@ class ExpGeneration {
         }
         AgentDtos.BriefingRequest request = baseRequest(data, row);
         request.setInterviewType(type);
+        // 지원자의 코드 넷이 모두 맞는 JD(2026-12-18). 없으면 싣지 않는다. 확인할 점에서 만드는 질문도 JD 를 본다(Agent briefing.check_questions v3)
+        request.setJdText(jobDescriptions.textFor(set.getApplicantNumber()));
         int total = set.getTargetQuestionCount().intValue();
         int jd = total * briefingProps.getJdQuestionCount()
                 / Math.max(1, briefingProps.getJdQuestionCount() + briefingProps.getResumeQuestionCount());

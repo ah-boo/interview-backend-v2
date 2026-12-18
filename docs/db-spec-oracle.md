@@ -21,13 +21,13 @@
 
 | 항목 | 수 |
 |---|---|
-| 표 | 51 |
-| 칸 | 824 |
-| 기본 키 | 51 |
+| 표 | 52 |
+| 칸 | 846 |
+| 기본 키 | 52 |
 | 외래 키 | 65 |
 | 유니크 제약(쓰지 않는다. 2026-12-17) | 0 |
-| CHECK 제약 | 208 |
-| 인덱스(기본 키의 인덱스 제외) | 82 |
+| CHECK 제약 | 209 |
+| 인덱스(기본 키의 인덱스 제외) | 83 |
 | 시퀀스 | 4 |
 
 ## 2. 공통 규칙
@@ -44,7 +44,7 @@
 | 시퀀스 | 설정 | 쓰는 ID 접두사 |
 |---|---|---|
 | `ITV_CMN_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여) |
-| `ITV_EXP_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | EXI(불러오기) · EXA(첨부) · EPR(사전 리포트) · EKR(면접 종류별 리포트) · EIV(면접 일정) · ERM(면접 방) · EUT(발화) · EFR(꼬리 질문 추천) · EAM(물었음) |
+| `ITV_EXP_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | EXI(불러오기) · EXA(첨부) · EPR(사전 리포트) · EKR(면접 종류별 리포트) · EIV(면접 일정) · ERM(면접 방) · EUT(발화) · EFR(꼬리 질문 추천) · EAM(물었음) · EJD(JD) |
 | `ITV_NEW_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트) |
 | `ITV_QST_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGQ · NGI(신입 묶음 · 질문), EQS · EQI(경력 묶음 · 질문) |
 
@@ -283,9 +283,9 @@ erDiagram
     ITV_NEW_PRE_RPT |o--o{ ITV_NEW_TYPE_RPT : "PRE_RPT_ID"
 ```
 
-### 3.5 경력 지원자 · 가져오기
+### 3.5 경력 지원자 · 가져오기 · JD
 
-표 10개: `ITV_EXP_APLCNT_ACT`, `ITV_EXP_APLCNT_ATCH`, `ITV_EXP_APLCNT_EDU`, `ITV_EXP_APLCNT_IMP`, `ITV_EXP_APLCNT_IMP_RSLT`, `ITV_EXP_APLCNT_LANG_CERT`, `ITV_EXP_APLCNT_MOTV`, `ITV_EXP_APLCNT_MST`, `ITV_EXP_APLCNT_RSCH_CARR`, `ITV_EXP_APLCNT_WORK_CARR`
+표 11개: `ITV_EXP_APLCNT_ACT`, `ITV_EXP_APLCNT_ATCH`, `ITV_EXP_APLCNT_EDU`, `ITV_EXP_APLCNT_IMP`, `ITV_EXP_APLCNT_IMP_RSLT`, `ITV_EXP_APLCNT_LANG_CERT`, `ITV_EXP_APLCNT_MOTV`, `ITV_EXP_APLCNT_MST`, `ITV_EXP_APLCNT_RSCH_CARR`, `ITV_EXP_APLCNT_WORK_CARR`, `ITV_EXP_JD_MST`
 
 ```mermaid
 erDiagram
@@ -324,7 +324,7 @@ erDiagram
     }
     ITV_EXP_APLCNT_MST {
         VARCHAR2 APLCNT_NO PK
-        _ etc "그 밖의 칸 17개"
+        _ etc "그 밖의 칸 21개"
     }
     ITV_EXP_APLCNT_RSCH_CARR {
         VARCHAR2 APLCNT_NO PK
@@ -335,6 +335,10 @@ erDiagram
         VARCHAR2 APLCNT_NO PK
         NUMBER SEQ PK
         _ etc "그 밖의 칸 14개"
+    }
+    ITV_EXP_JD_MST {
+        VARCHAR2 JD_ID PK
+        _ etc "그 밖의 칸 17개"
     }
     ITV_EXP_APLCNT_IMP ||--o{ ITV_EXP_APLCNT_IMP_RSLT : "IMP_ID"
 ```
@@ -490,16 +494,16 @@ erDiagram
 | 영역 | 표 | 논리명 | 칸 | 기본 키 | FK | 참조됨 |
 |---|---|---|---|---|---|---|
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_AGENT_MST`](#ITV_AGENT_MST) | 에이전트 | 12 | AGENT_ID | 0 | 8 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_ACT`](#ITV_EXP_APLCNT_ACT) | 경력 면담지원활동 | 12 | APLCNT_NO, SEQ | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_ATCH`](#ITV_EXP_APLCNT_ATCH) | 경력 첨부파일 | 22 | ATCH_ID | 0 | 1 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_EDU`](#ITV_EXP_APLCNT_EDU) | 경력 학력 | 21 | APLCNT_NO, SEQ | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP`](#ITV_EXP_APLCNT_IMP) | 경력 불러오기 기록 | 18 | IMP_ID | 0 | 1 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_IMP_RSLT`](#ITV_EXP_APLCNT_IMP_RSLT) | 경력 불러오기 결과 | 12 | IMP_ID, APLCNT_NO | 1 | 0 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_LANG_CERT`](#ITV_EXP_APLCNT_LANG_CERT) | 경력 어학자격 | 11 | APLCNT_NO, SEQ | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MOTV`](#ITV_EXP_APLCNT_MOTV) | 경력 지원동기 | 9 | APLCNT_NO, SEQ | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_MST`](#ITV_EXP_APLCNT_MST) | 경력 지원자 | 18 | APLCNT_NO | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_RSCH_CARR`](#ITV_EXP_APLCNT_RSCH_CARR) | 경력 연구경력 | 12 | APLCNT_NO, SEQ | 0 | 0 |
-| 경력 지원자 · 가져오기 | [`ITV_EXP_APLCNT_WORK_CARR`](#ITV_EXP_APLCNT_WORK_CARR) | 경력 근무경력 | 16 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_ACT`](#ITV_EXP_APLCNT_ACT) | 경력 면담지원활동 | 12 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_ATCH`](#ITV_EXP_APLCNT_ATCH) | 경력 첨부파일 | 22 | ATCH_ID | 0 | 1 |
+| 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_EDU`](#ITV_EXP_APLCNT_EDU) | 경력 학력 | 21 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_IMP`](#ITV_EXP_APLCNT_IMP) | 경력 불러오기 기록 | 18 | IMP_ID | 0 | 1 |
+| 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_IMP_RSLT`](#ITV_EXP_APLCNT_IMP_RSLT) | 경력 불러오기 결과 | 12 | IMP_ID, APLCNT_NO | 1 | 0 |
+| 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_LANG_CERT`](#ITV_EXP_APLCNT_LANG_CERT) | 경력 어학자격 | 11 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_MOTV`](#ITV_EXP_APLCNT_MOTV) | 경력 지원동기 | 9 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_MST`](#ITV_EXP_APLCNT_MST) | 경력 지원자 | 22 | APLCNT_NO | 0 | 0 |
+| 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_RSCH_CARR`](#ITV_EXP_APLCNT_RSCH_CARR) | 경력 연구경력 | 12 | APLCNT_NO, SEQ | 0 | 0 |
+| 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_WORK_CARR`](#ITV_EXP_APLCNT_WORK_CARR) | 경력 근무경력 | 16 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_ADPT`](#ITV_EXP_FLW_ADPT) | 경력 꼬리 질문 채택 | 8 | RCMD_ID, EMP_NO | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_RCMD`](#ITV_EXP_FLW_RCMD) | 경력 꼬리 질문 추천 | 16 | RCMD_ID | 4 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_RPT`](#ITV_EXP_INTV_RPT) | 경력 AI 리포트 | 16 | INTV_ID | 1 | 1 |
@@ -507,6 +511,7 @@ erDiagram
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD_INTVR`](#ITV_EXP_INTV_SCHD_INTVR) | 경력 면접 일정 면접위원 | 9 | INTV_ID, EMP_NO | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SESS`](#ITV_EXP_INTV_SESS) | 경력 면접 방 | 14 | INTV_SESS_ID | 1 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_UTTR`](#ITV_EXP_INTV_UTTR) | 경력 받아 적은 말 | 16 | UTTR_ID | 2 | 1 |
+| 경력 지원자 · 가져오기 · JD | [`ITV_EXP_JD_MST`](#ITV_EXP_JD_MST) | 경력 JD | 18 | JD_ID | 0 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_MAIL_SEND`](#ITV_EXP_MAIL_SEND) | 경력 메일 발송 | 16 | INTV_ID, EMP_NO | 1 | 0 |
 | 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT`](#ITV_EXP_PRE_RPT) | 경력 사전 리포트 | 18 | PRE_RPT_ID | 0 | 3 |
 | 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT_ATCH`](#ITV_EXP_PRE_RPT_ATCH) | 경력 사전 리포트 첨부파일 | 10 | PRE_RPT_ID, ATCH_ID | 2 | 0 |
@@ -1488,7 +1493,7 @@ erDiagram
 - CHECK `CK_ITV_NEW_TYPE_RPT_08`: `(CUR_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_NEW_TYPE_RPT_09`: `(REGEN_NEED_YN IN ('Y', 'N'))`
 
-### 5.5 경력 지원자 · 가져오기
+### 5.5 경력 지원자 · 가져오기 · JD
 
 <a id="ITV_EXP_APLCNT_ACT"></a>
 
@@ -1715,16 +1720,20 @@ erDiagram
 | 6 | `SRCNG_CHNL` | 발굴경로 | VARCHAR2(50 CHAR) | Y |  | 헤드헌터 · 추천 · 직접지원 등 |
 | 7 | `APLY_DEPT_CD` | 지원부서코드 | VARCHAR2(30 CHAR) | Y |  | DB 뷰라 코드도 받는다(2026-12-05 사용자) |
 | 8 | `APLY_DEPT_NM` | 지원부서명 | VARCHAR2(100 CHAR) | Y |  | 화면에 보이는 값 |
-| 9 | `RECRTR_EMP_NO` | 채용담당자 사번 | VARCHAR2(75 CHAR) | Y |  | 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다). 녹스아이디인지 사번인지 사내에서 확인한다(2026-12-18) |
-| 10 | `DATA_BASE_DT` | 데이터기준일 | TIMESTAMP | Y |  | 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 11 | `SRC_UPD_DT` | 원본 기준일 | TIMESTAMP | Y |  | 채용 시스템 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일. 시각까지). 불러올 때 읽는 범위를 거르는 값이고 참고용이다. 수정됐는지는 받은 내용을 우리 DB 의 것과 칸마다 비교해 가른다(2026-12-17) |
-| 12 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
-| 13 | `MIL_PERIOD` | 병역기간 | VARCHAR2(50 CHAR) | Y |  | 채용 시스템 뷰의 military_period(글자 그대로. 50자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
-| 14 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 불러오기를 누른 관리자의 녹스아이디. 작업이 불러왔으면 SYSTEM |
-| 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 16 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 17 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 18 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 9 | `DEPT_CD` | 부서 코드 | VARCHAR2(120 CHAR) | Y |  | 지원한 사업부 → 사내 DEPARTMENT.DEPT_CODE(외래 키 없음). 채용 시스템 뷰의 dept_code. 경력 JD(ITV_EXP_JD_MST)의 같은 칸과 맞춰 JD 를 찾는다(2026-12-18) |
+| 10 | `LRG_JOB_CD` | 대직무 코드 | VARCHAR2(30 CHAR) | Y |  | 커리어스의 대직무. 채용 시스템 뷰의 large_job_code. JD 를 찾을 때 쓴다(2026-12-18) |
+| 11 | `MID_JOB_CD` | 중직무 코드 | VARCHAR2(30 CHAR) | Y |  | 공채 등록용 중직무. 채용 시스템 뷰의 middle_job_code. JD 를 찾을 때 쓴다(2026-12-18) |
+| 12 | `SML_JOB_CD` | 소직무 코드 | VARCHAR2(30 CHAR) | Y |  | 공채 등록용 소직무. 채용 시스템 뷰의 small_job_code. JD 를 찾을 때 쓴다(2026-12-18) |
+| 13 | `RECRTR_EMP_NO` | 채용담당자 사번 | VARCHAR2(75 CHAR) | Y |  | 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다). 녹스아이디인지 사번인지 사내에서 확인한다(2026-12-18) |
+| 14 | `DATA_BASE_DT` | 데이터기준일 | TIMESTAMP | Y |  | 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 15 | `SRC_UPD_DT` | 원본 기준일 | TIMESTAMP | Y |  | 채용 시스템 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일. 시각까지). 불러올 때 읽는 범위를 거르는 값이고 참고용이다. 수정됐는지는 받은 내용을 우리 DB 의 것과 칸마다 비교해 가른다(2026-12-17) |
+| 16 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
+| 17 | `MIL_PERIOD` | 병역기간 | VARCHAR2(50 CHAR) | Y |  | 채용 시스템 뷰의 military_period(글자 그대로. 50자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
+| 18 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 불러오기를 누른 관리자의 녹스아이디. 작업이 불러왔으면 SYSTEM |
+| 19 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 20 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 21 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 22 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
 - 기본 키 `PK_ITV_EXP_APLCNT_MST`: (`APLCNT_NO`)
 - CHECK `CK_ITV_EXP_APLCNT_MST_01`: `(DEL_YN IN ('Y', 'N'))`
@@ -1782,6 +1791,37 @@ erDiagram
 - CHECK `CK_ITV_EXP_APLCNT_WORK_CARR_01`: `(DEL_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_EXP_APLCNT_WORK_CARR_02`: `(EMPL_YN IS NULL OR EMPL_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_EXP_APLCNT_WORK_CARR_03`: `(MAIN_CARR_YN IS NULL OR MAIN_CARR_YN IN ('Y', 'N'))`
+
+<a id="ITV_EXP_JD_MST"></a>
+
+#### `ITV_EXP_JD_MST`
+
+**경력 JD** · 직무기술서 하나가 한 줄. 사업부 · 대직무 · 중직무 · 소직무와 담당업무 · 필요역량 · 우대역량을 담는다. 넣는 길(화면 · 파일 · 채용 시스템)은 아직 정하지 않았다(2026-12-18)
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `JD_ID` | JD ID | VARCHAR2(20 CHAR) | N | PK | 우리가 붙인 ID(EJD + 날짜 8 + 번호 8) |
+| 2 | `JOB_NO` | JD 고유코드 | VARCHAR2(30 CHAR) | N |  | 업무에서 쓰는 JD 의 코드. 유니크 제약이 없어 같은 코드가 겹치지 않게 서버가 넣기 전에 확인한다(지운 줄은 세지 않는다) |
+| 3 | `DEPT_CD` | 부서 코드 | VARCHAR2(120 CHAR) | Y |  | JD 의 사업부 → 사내 DEPARTMENT.DEPT_CODE(외래 키 없음) |
+| 4 | `DEPT_NM` | 부서명 | VARCHAR2(300 CHAR) | Y |  | JD 의 사업부 이름. 넣을 때의 값(사내 DEPARTMENT.DEPT_NAME 과 같은 길이) |
+| 5 | `LRG_JOB_CD` | 대직무 코드 | VARCHAR2(30 CHAR) | Y |  | 커리어스의 대직무 |
+| 6 | `LRG_JOB_NM` | 대직무명 | VARCHAR2(100 CHAR) | Y |  | 커리어스의 대직무 이름 |
+| 7 | `MID_JOB_CD` | 중직무 코드 | VARCHAR2(30 CHAR) | Y |  | 공채 등록용 중직무 |
+| 8 | `MID_JOB_NM` | 중직무명 | VARCHAR2(100 CHAR) | Y |  | 공채 등록용 중직무 이름 |
+| 9 | `SML_JOB_CD` | 소직무 코드 | VARCHAR2(30 CHAR) | Y |  | 공채 등록용 소직무 |
+| 10 | `SML_JOB_NM` | 소직무명 | VARCHAR2(100 CHAR) | Y |  | 공채 등록용 소직무 이름 |
+| 11 | `RESP_TXT` | 담당업무 | VARCHAR2(4000 BYTE) | Y |  | 4000바이트(한글 약 1333자)까지. 더 길면 자르지 않고 넣지 않는다 |
+| 12 | `NEED_CMPTNC_TXT` | 필요역량 | VARCHAR2(4000 BYTE) | Y |  | 4000바이트(한글 약 1333자)까지. 더 길면 자르지 않고 넣지 않는다 |
+| 13 | `PREF_CMPTNC_TXT` | 우대역량 | VARCHAR2(4000 BYTE) | Y |  | 4000바이트(한글 약 1333자)까지. 더 길면 자르지 않고 넣지 않는다 |
+| 14 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 사람의 사번. 서버가 넣었으면 SYSTEM |
+| 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 16 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| 17 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 18 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_EXP_JD_MST`: (`JD_ID`)
+- 인덱스 `IX_ITV_EXP_JD_MST_01`: (JOB_NO)
+- CHECK `CK_ITV_EXP_JD_MST_01`: `(DEL_YN IN ('Y', 'N'))`
 
 ### 5.6 경력 리포트 · 질문
 
@@ -1925,7 +1965,7 @@ erDiagram
 | 16 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
 | 17 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패는 마지막 오류. 다 만든 줄에도 개수 부족(SHORT) · 대체 질문(FALLBACK)의 까닭, 기본 질문이 그사이 바뀌어 쓰지 않는 페르소나 묶음의 까닭을 적는다. 그 밖에는 NULL |
 | 18 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
-| 19 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 기본 묶음 questions-v2 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 19 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 기본 묶음 questions-v3 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
 | 20 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때 |
 | 21 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 만들기를 시작한 사람의 녹스아이디(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM. 페르소나 묶음은 늘 SYSTEM |
 | 22 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
@@ -1984,7 +2024,7 @@ erDiagram
 | 13 | `CHK_PNT` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
 | 14 | `CARR_SUMM` | 학력 · 경력 요약 | CLOB | Y |  | 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15) |
 | 15 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
-| 16 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 서버가 정한 글자(지금 kind-report-v4). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL |
+| 16 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 서버가 정한 글자(지금 kind-report-v5). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL |
 | 17 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때. 결과가 나오면 채운다 |
 | 18 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 만들기를 누른 사람의 녹스아이디. 작업이 만들었으면 SYSTEM |
 | 19 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |

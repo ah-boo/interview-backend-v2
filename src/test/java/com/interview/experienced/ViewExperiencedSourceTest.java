@@ -193,6 +193,11 @@ class ViewExperiencedSourceTest {
     @Test
     void valuesComeInTheShapeTheImporterReads() {
         Map<String, List<ObjectNode>> fetched = fetchAll();
+        // 지원자 뷰에서 JD 를 찾을 코드 넷을 읽는다(2026-12-18)
+        ObjectNode applicant = fetched.get(ExpKinds.APPLICANT).get(0);
+        for (String code : new String[] { "dept_code", "large_job_code", "middle_job_code", "small_job_code" }) {
+            assertThat(applicant.path(code).asText()).as(code).isNotEmpty();
+        }
         // 칸 이름은 소문자, 숫자는 숫자
         ObjectNode file = fetched.get(ExpKinds.ATTACHMENT).get(0);
         assertThat(file.get("seq").isNumber()).isTrue();

@@ -58,6 +58,22 @@ public class ExpApplicant extends AuditedRow implements Persistable<String> {
     @Column(name = "APLY_DEPT_NM", length = 100)
     private String applyDepartmentName;
 
+    /** 지원한 사업부 코드 → 사내 DEPARTMENT.DEPT_CODE. 경력 JD(ExpJobDescription)를 찾는 코드 넷 가운데 하나(2026-12-18) */
+    @Column(name = "DEPT_CD", length = 120)
+    private String departmentCode;
+
+    /** 대직무(커리어스) 코드. JD 를 찾을 때 쓴다 */
+    @Column(name = "LRG_JOB_CD", length = 30)
+    private String largeJobCode;
+
+    /** 중직무(공채 등록용) 코드. JD 를 찾을 때 쓴다 */
+    @Column(name = "MID_JOB_CD", length = 30)
+    private String middleJobCode;
+
+    /** 소직무(공채 등록용) 코드. JD 를 찾을 때 쓴다 */
+    @Column(name = "SML_JOB_CD", length = 30)
+    private String smallJobCode;
+
     /** 채용담당자 사번. 이름은 저장하지 않는다(사내 사람 정보에서 찾는다) */
     @Column(name = "RECRTR_EMP_NO", length = 75)
     private String recruiterEmployeeNumber;

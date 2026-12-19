@@ -21,4 +21,8 @@ public interface HrUserRepository extends JpaRepository<HrUser, String> {
     List<HrUser> findByUpperKnoxIdIn(@Param("upperIds") Collection<String> upperIds, @Param("statuses") Collection<String> statuses);
 
     long countByDepartmentCodeAndStatusIn(String departmentCode, Collection<String> statuses);
+
+    /** 그 부서 사람들의 녹스아이디(빈 것은 뺀다). 부서에 로그인할 수 있는 사람이 있는지 볼 때 쓴다. */
+    @Query("select u.knoxId from HrUser u where u.departmentCode = :code and u.status in :statuses and u.knoxId is not null")
+    List<String> findKnoxIdsByDepartment(@Param("code") String code, @Param("statuses") Collection<String> statuses);
 }

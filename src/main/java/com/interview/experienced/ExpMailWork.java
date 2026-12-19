@@ -138,7 +138,7 @@ public class ExpMailWork {
             String error = null;
             String email = null;
             try {
-                email = people.find(no).map(PersonDirectory.Person::getEmail).map(String::trim).filter(x -> !x.isEmpty()).orElse(null);
+                email = people.findStored(no).map(PersonDirectory.Person::getEmail).map(String::trim).filter(x -> !x.isEmpty()).orElse(null);
                 if (email == null) {
                     throw new MailSendException("받는 사람의 메일 주소가 없습니다(사내 사람 정보).");
                 }

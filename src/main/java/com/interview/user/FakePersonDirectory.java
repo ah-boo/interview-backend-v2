@@ -65,6 +65,12 @@ public class FakePersonDirectory implements PersonDirectory {
         return Optional.empty();
     }
 
+    /** 저장된 ID 는 정확히 같은 값으로만 찾는다(DbPersonDirectory 와 같다). */
+    @Override
+    public Optional<Person> findStored(String employeeNo) {
+        return Optional.ofNullable(employeeNo == null ? null : people.get(employeeNo.trim()));
+    }
+
     @Override
     public List<Department> searchDepartments(String q, int limit) {
         List<Department> out = new ArrayList<Department>();

@@ -1,6 +1,7 @@
 package com.interview.user;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,17 @@ public interface PersonDirectory {
     /** 사람 ID(녹스아이디)로 한 사람. 앞뒤 공백을 뗀 값으로 찾는다. 없으면 빈 값. 인자 이름 employeeNo 는 API 필드 이름을 따른 것이고 값은 녹스아이디다. */
     Optional<Person> find(String employeeNo);
 
+    /**
+     * 우리 표나 토큰에 저장된 사람 ID 로 한 사람(2026-12-19 코드 검토). 저장된 값은 USERS 의 값 그대로이므로 정확히 같은 값으로 찾는다
+     * (대소문자를 가리지 않는 {@link #find} 는 밖에서 값을 받는 곳 — 로그인 · 관리자 추가 · 설정 — 에서만 쓴다). 여럿이면 {@link #findAll} 로 한 번에 읽는다.
+     */
+    default Optional<Person> findStored(String employeeNo) {
+        if (employeeNo == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(findAll(Collections.singletonList(employeeNo)).get(employeeNo));
+    }
+
     /** 부서 이름 · 코드에 q 가 든 부서(대소문자 무시). q 가 비면 없다. 많아도 limit 개까지. */
     List<Department> searchDepartments(String q, int limit);
 
@@ -31,6 +43,14 @@ public interface PersonDirectory {
 
     /** 그 부서에 든 사람 수(부서 코드가 같은 재직 · 휴직자. 하위 부서는 세지 않는다). */
     int memberCount(String departmentCode);
+
+    /**
+     * 그 부서에 로그인할 수 있는 사람이 한 명이라도 있는가("관리자는 한 명 이상" 검사용. 2026-12-19 코드 검토).
+     * 사람 수({@link #memberCount})와 달리 녹스아이디가 없거나 다른 사람과 겹쳐 찾을 수 없는 사람은 세지 않는다.
+     */
+    default boolean hasLoginMember(String departmentCode) {
+        return memberCount(departmentCode) > 0;
+    }
 
     /** 여러 사람 ID(녹스아이디)를 한 번에 찾는다. 찾은 사람만 들어 있다. */
     default Map<String, Person> findAll(Collection<String> employeeNos) {
@@ -55,9 +75,9 @@ public interface PersonDirectory {
         return findAll(ids);
     }
 
-    /** 그 사람 ID(녹스아이디)의 이름. 없거나 이름이 비었으면 null. */
+    /** 저장된 사람 ID(녹스아이디)의 이름. 없거나 이름이 비었으면 null. */
     default String nameOf(String employeeNo) {
-        Person p = employeeNo == null ? null : find(employeeNo).orElse(null);
+        Person p = findStored(employeeNo).orElse(null);
         return p == null || p.getName() == null || p.getName().isEmpty() ? null : p.getName();
     }
 

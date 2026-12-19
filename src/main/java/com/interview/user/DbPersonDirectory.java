@@ -160,6 +160,14 @@ public class DbPersonDirectory implements PersonDirectory {
         return c == null ? 0 : (int) users.countByDepartmentCodeAndStatusIn(c, HrUser.ACTIVE);
     }
 
+    /** 그 부서 사람 가운데 녹스아이디로 찾을 수 있는(= 로그인할 수 있는) 사람이 있는가. 빈 녹스아이디 · 겹친 녹스아이디는 찾지 못한다. */
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasLoginMember(String departmentCode) {
+        String c = trim(departmentCode);
+        return c != null && !resolveAll(users.findKnoxIdsByDepartment(c, HrUser.ACTIVE)).isEmpty();
+    }
+
     /** 사람 ID(Person.employeeNo)는 녹스아이디다(2026-12-18 사용자: 사내 시스템이 계정을 녹스아이디로 넘긴다). USERS.EMP_NO 는 쓰지 않는다. */
     private static Person person(HrUser u) {
         String email = u.getEmail() == null || u.getEmail().trim().isEmpty() ? null : u.getEmail().trim();

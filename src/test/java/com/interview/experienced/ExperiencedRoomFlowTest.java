@@ -302,8 +302,9 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         final ExpMailWork work = new ExpMailWork(mailRepository, reportRepository, interviewerRepository, scheduleRepository, applicantRepository,
                 new com.interview.user.FakePersonDirectory() {
                     @Override
-                    public java.util.Optional<Person> find(String no) {
-                        String name = super.find(no).map(Person::getName).orElse("");
+                    public java.util.Optional<Person> findStored(String no) {
+                        // 메일 보내기는 저장된 ID 로 사람을 읽는다(findStored. 2026-12-19)
+                        String name = super.findStored(no).map(Person::getName).orElse("");
                         return java.util.Optional.of(new Person(no, "", "", "", name, noAddress.equals(no) ? null : no.toLowerCase() + "@mail.example.com"));
                     }
                 },

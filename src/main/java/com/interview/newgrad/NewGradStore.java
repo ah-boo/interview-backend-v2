@@ -493,7 +493,12 @@ class NewGradStore {
                     return c != 0 ? c : a.getUserId().compareTo(b.getUserId());
                 }
             });
-            Map<String, PersonDirectory.Person> users = new HashMap<String, PersonDirectory.Person>();
+            // 사람은 한 명씩 찾지 않고 한 번에 읽는다(저장된 ID 는 USERS 의 값 그대로다. 2026-12-19 코드 검토)
+            Set<String> ids = new HashSet<String>();
+            for (NewGradInterviewerSchedule m : members) {
+                ids.add(m.getUserId());
+            }
+            Map<String, PersonDirectory.Person> users = people.findAll(ids);
             List<ObjectNode> list = new ArrayList<ObjectNode>();
             String group = null;
             int memberNo = 0;
@@ -501,9 +506,6 @@ class NewGradStore {
                 String key = m.getInterviewKindCode() + ":" + m.getGroupCode();
                 memberNo = key.equals(group) ? memberNo + 1 : 1;
                 group = key;
-                if (!users.containsKey(m.getUserId())) {
-                    users.put(m.getUserId(), people.find(m.getUserId()).orElse(null));
-                }
                 PersonDirectory.Person u = users.get(m.getUserId());
                 ObjectNode r = Json.object();
                 r.put("interview_kind", m.getInterviewKindCode());

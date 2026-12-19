@@ -4,9 +4,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,11 +60,14 @@ public class NewGradMyGroupList {
             list(seats, key(s)).add(r);
         }
         Map<String, List<ObjectNode>> members = new HashMap<String, List<ObjectNode>>();
-        Map<String, PersonDirectory.Person> persons = new HashMap<String, PersonDirectory.Person>();
-        for (NewGradMyGroupRow m : queryMapper.findMembers(me)) {
-            if (!persons.containsKey(m.getUserId())) {
-                persons.put(m.getUserId(), people.find(m.getUserId()).orElse(null));
-            }
+        // 사람은 한 명씩 찾지 않고 한 번에 읽는다(저장된 ID 는 USERS 의 값 그대로다. 2026-12-19 코드 검토)
+        List<NewGradMyGroupRow> memberRows = queryMapper.findMembers(me);
+        Set<String> ids = new HashSet<String>();
+        for (NewGradMyGroupRow m : memberRows) {
+            ids.add(m.getUserId());
+        }
+        Map<String, PersonDirectory.Person> persons = people.findAll(ids);
+        for (NewGradMyGroupRow m : memberRows) {
             PersonDirectory.Person u = persons.get(m.getUserId());
             ObjectNode r = Json.object();
             r.put("employee_no", m.getUserId());

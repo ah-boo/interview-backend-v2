@@ -45,13 +45,18 @@ public class DepartmentAdmins {
 
     /** 그 사람의 부서 코드(사내 USERS.DEPT_CODE. 모르면 null). */
     public String codeOf(String employeeNo) {
-        return employeeNo == null ? null : people.find(employeeNo).map(PersonDirectory.Person::getDepartmentCode).orElse(null);
+        return people.findStored(employeeNo).map(PersonDirectory.Person::getDepartmentCode).orElse(null);
     }
 
     /** 그 사람(녹스아이디)의 부서가 관리자 부서인가. 부서 코드가 정확히 같을 때만이다(상위 부서에 준 권한은 하위 부서에 미치지 않는다). */
     public boolean isAdmin(String employeeNo) {
         String code = codeOf(employeeNo);
         return code != null && codes().contains(code);
+    }
+
+    /** 미리 읽은 사람으로 본다(사람을 다시 찾지 않는다). person 이 없으면 false. */
+    public boolean isAdmin(PersonDirectory.Person person) {
+        return person != null && person.getDepartmentCode() != null && codes().contains(person.getDepartmentCode());
     }
 
     /** 그 부서의 쓸 수 있는 관리자 줄(없으면 null). */

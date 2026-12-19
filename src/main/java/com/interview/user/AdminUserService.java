@@ -59,10 +59,7 @@ public class AdminUserService {
     private List<UserView> people(CurrentUser current) {
         Set<String> listed = new TreeSet<String>(permissions.personalAdmins());
         listed.addAll(permissions.holdersOf(Permission.INTERVIEWER));
-        List<UserView> items = new ArrayList<UserView>();
-        for (String no : listed) {
-            items.add(grantService.view(no, current.getEmployeeNo()));
-        }
+        List<UserView> items = grantService.views(listed, current.getEmployeeNo());
         final Collator korean = Collator.getInstance(Locale.KOREAN);
         Collections.sort(items, new Comparator<UserView>() {
             @Override
@@ -123,7 +120,7 @@ public class AdminUserService {
         boolean personal = permissions.isPersonalAdmin(no);
         boolean byDept = departmentAdmins.isAdmin(no);
         if (!personal && byDept) {
-            String dept = people.find(no).map(PersonDirectory.Person::getDepartmentName).orElse("-");
+            String dept = people.findStored(no).map(PersonDirectory.Person::getDepartmentName).orElse("-");
             if (role == UserRole.ADMIN) {
                 throw ApiException.conflict("ALREADY_ADMIN", "부서(" + dept + ")로 이미 관리자 권한이 있습니다.");
             }
@@ -190,18 +187,21 @@ public class AdminUserService {
 
     /**
      * 그 뒤에도 관리자가 남는가(부서로 받은 사람도 센다). skipEmployeeNo: 그 사람의 개인 관리자 줄을 뺀다면, skipCode: 그 부서 줄을 뺀다면.
-     * 개인 관리자 줄이 다른 사람에게 있거나, 남는 관리자 부서에 사내 사람 정보상 사람이 있으면 남는다.
+     * 개인 관리자 줄이 다른 사람에게 있거나, 남는 관리자 부서에 로그인할 수 있는 사람(녹스아이디로 찾을 수 있는 사람)이 있으면 남는다.
      * 개인 관리자도 사내 사람 정보에 있는 사람만 센다: 퇴사해 빠진 사람은 로그인하지 못한다(2026-12-06 점검 M2).
      * 부르는 쪽은 먼저 permissions.lockAdminChanges() 로 관리자 바꾸기를 한 줄로 세운다.
      */
     private boolean anotherAdmin(String skipEmployeeNo, String skipCode) {
-        for (String no : permissions.personalAdmins()) {
-            if (!no.equals(skipEmployeeNo) && people.find(no).isPresent()) {
-                return true;
-            }
+        Set<String> others = new TreeSet<String>(permissions.personalAdmins());
+        if (skipEmployeeNo != null) {
+            others.remove(skipEmployeeNo);
+        }
+        if (!people.findAll(others).isEmpty()) {
+            return true;
         }
         for (String code : departmentAdmins.codes()) {
-            if (!code.equals(skipCode) && people.memberCount(code) > 0) {
+            // 사람 수가 아니라 로그인할 수 있는 사람이 있는지를 본다(녹스아이디가 없는 사람만 있는 부서는 세지 않는다. 2026-12-19 코드 검토)
+            if (!code.equals(skipCode) && people.hasLoginMember(code)) {
                 return true;
             }
         }

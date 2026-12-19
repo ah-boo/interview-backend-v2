@@ -32,16 +32,21 @@ public class AuthService {
      */
     public TokenResponse issue(String employeeNo) {
         PersonDirectory.Person person = employeeNo == null ? null : people.find(employeeNo).orElse(null);
+        return issue(person);
+    }
+
+    /** 사람을 찾은 뒤의 발급. 사람 정보는 한 번만 읽는다(2026-12-19 코드 검토). */
+    private TokenResponse issue(PersonDirectory.Person person) {
         if (person == null) {
             throw ApiException.unauthorized("UNAUTHORIZED", "등록되지 않은 계정입니다.");
         }
         String no = person.getEmployeeNo();
         grantService.sync();
-        grantService.requireUsable(no);
+        grantService.requireUsable(person);
         String refreshToken = UUID.randomUUID().toString() + UUID.randomUUID().toString().replace("-", "");
         tokenStore.save(refreshToken, no, props.getRefreshTtlSeconds());
-        return new TokenResponse(jwtTokenService.createAccessToken(no, person.getName(), grantService.roleOf(no)), refreshToken,
-                props.getAccessTtlSeconds(), grantService.view(no));
+        return new TokenResponse(jwtTokenService.createAccessToken(no, person.getName(), grantService.roleOf(person)), refreshToken,
+                props.getAccessTtlSeconds(), grantService.view(person));
     }
 
     /** refresh 토큰은 한 번 쓰면 버리고 새로 준다(rotation). */

@@ -2,7 +2,9 @@ package com.interview.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -68,6 +70,58 @@ class DbPersonDirectoryTest extends ApiTestSupport {
         assertThat(resolved.get("e1001").getEmployeeNo()).isEqualTo("E1001");
         assertThat(resolved.get("t9103").getEmployeeNo()).isEqualTo("T9103");
         assertThat(people.resolveAll(Arrays.<String>asList())).isEmpty();
+    }
+
+    /**
+     * 저장된 ID 는 정확히 같은 값으로 찾고(2026-12-19 코드 검토), 녹스아이디가 겹치거나 빈 사람은 없는 사람과 같다.
+     * 그런 사람만 있는 부서는 사람 수는 세지만 "로그인할 수 있는 사람"은 없다.
+     */
+    @Test
+    void storedIdsMatchExactlyAndPeopleWithoutUsableKnoxIdAreNobody() {
+        List<HrUser> added = new ArrayList<HrUser>();
+        try {
+            added.add(users.save(user("9900001", "SAME01", "TMPDEPT1")));
+            added.add(users.save(user("9900002", "SAME01", "TMPDEPT1")));
+            added.add(users.save(user("9900003", null, "TMPDEPT1")));
+            added.add(users.save(user("9900004", " ", "TMPDEPT1")));
+            added.add(users.save(user("9900005", "Mixed01", "TMPDEPT2")));
+
+            // 같은 녹스아이디가 둘: 어느 길로도 찾지 못한다
+            assertThat(people.find("SAME01")).isEmpty();
+            assertThat(people.find("same01")).isEmpty();
+            assertThat(people.findStored("SAME01")).isEmpty();
+            assertThat(people.findAll(Arrays.asList("SAME01", "E1001")).keySet()).containsExactly("E1001");
+            assertThat(people.resolveAll(Arrays.asList("same01", "E1001")).keySet()).containsExactly("E1001");
+            assertThat(people.nameOf("SAME01")).isNull();
+
+            // 저장된 ID 는 정확히 같은 값으로만, 밖에서 받은 값은 대소문자를 가리지 않고
+            assertThat(people.findStored("Mixed01").get().getEmployeeNo()).isEqualTo("Mixed01");
+            assertThat(people.findStored("mixed01")).isEmpty();
+            assertThat(people.findStored(null)).isEmpty();
+            assertThat(people.find("mixed01").get().getEmployeeNo()).isEqualTo("Mixed01");
+            assertThat(people.nameOf("Mixed01")).isEqualTo("임시 9900005");
+
+            // 사람 수는 넷이지만 로그인할 수 있는 사람은 없다
+            assertThat(people.memberCount("TMPDEPT1")).isEqualTo(4);
+            assertThat(people.hasLoginMember("TMPDEPT1")).isFalse();
+            assertThat(people.hasLoginMember("TMPDEPT2")).isTrue();
+            assertThat(people.hasLoginMember("D3001")).isTrue();
+            assertThat(people.hasLoginMember("NOPE")).isFalse();
+            assertThat(people.hasLoginMember(null)).isFalse();
+        } finally {
+            users.deleteAll(added);
+        }
+    }
+
+    private static HrUser user(String empNo, String knoxId, String departmentCode) {
+        HrUser u = new HrUser();
+        u.setEmployeeNo(empNo);
+        u.setKnoxId(knoxId);
+        u.setDepartmentCode(departmentCode);
+        u.setDepartmentName("임시 부서");
+        u.setName("임시 " + empNo);
+        u.setStatus("0");
+        return u;
     }
 
     @Test

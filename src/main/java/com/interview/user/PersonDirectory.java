@@ -15,12 +15,12 @@ import lombok.Getter;
  * <li>이름 보이기: 찾지 못하면(퇴사 등) 이름 자리에 "-" 를 보인다(부르는 쪽이 정한다).</li>
  * <li>메일: 보낼 때마다 {@link Person#getEmail()} 을 읽는다.</li>
  * </ul>
- * 구현은 app.hr.mode 로 고른다: db = 같은 DB 계정의 USERS · DEPARTMENT 표({@link DbPersonDirectory}. 2026-12-18. 재직만 사람),
+ * 구현은 app.hr.mode 로 고른다: db = 같은 DB 계정의 USERS · DEPARTMENT 표({@link DbPersonDirectory}. 2026-12-18. 재직 · 휴직만 사람),
  * fake = 같은 견본을 DB 없이 읽는다({@link FakePersonDirectory}. 단위 테스트용).
  */
 public interface PersonDirectory {
 
-    /** 사번으로 한 사람. 사번은 앞뒤 공백을 뗀 값으로 찾는다. 없으면 빈 값. */
+    /** 사람 ID(녹스아이디)로 한 사람. 앞뒤 공백을 뗀 값으로 찾는다. 없으면 빈 값. 인자 이름 employeeNo 는 API 필드 이름을 따른 것이고 값은 녹스아이디다. */
     Optional<Person> find(String employeeNo);
 
     /** 부서 이름 · 코드에 q 가 든 부서(대소문자 무시). q 가 비면 없다. 많아도 limit 개까지. */
@@ -29,10 +29,10 @@ public interface PersonDirectory {
     /** 부서 코드로 한 부서. 없으면 빈 값. */
     Optional<Department> findDepartment(String code);
 
-    /** 그 부서에 든 사람 수. */
+    /** 그 부서에 든 사람 수(부서 코드가 같은 재직 · 휴직자. 하위 부서는 세지 않는다). */
     int memberCount(String departmentCode);
 
-    /** 여러 사번을 한 번에 찾는다. 찾은 사람만 들어 있다. */
+    /** 여러 사람 ID(녹스아이디)를 한 번에 찾는다. 찾은 사람만 들어 있다. */
     default Map<String, Person> findAll(Collection<String> employeeNos) {
         Map<String, Person> out = new LinkedHashMap<String, Person>();
         for (String no : employeeNos) {
@@ -55,7 +55,7 @@ public interface PersonDirectory {
         return findAll(ids);
     }
 
-    /** 그 사번의 이름. 없거나 이름이 비었으면 null. */
+    /** 그 사람 ID(녹스아이디)의 이름. 없거나 이름이 비었으면 null. */
     default String nameOf(String employeeNo) {
         Person p = employeeNo == null ? null : find(employeeNo).orElse(null);
         return p == null || p.getName() == null || p.getName().isEmpty() ? null : p.getName();
@@ -65,7 +65,7 @@ public interface PersonDirectory {
     @Getter
     class Person {
 
-        /** 사번(EMP_NO). */
+        /** 사람 ID. 녹스아이디(USERS.KNOX_ID)다(2026-12-18). USERS.EMP_NO 가 아니다. 이름은 API 필드 employeeNo 를 따랐다. */
         private final String employeeNo;
         /** 녹스아이디(KNOX_ID). */
         private final String knoxId;

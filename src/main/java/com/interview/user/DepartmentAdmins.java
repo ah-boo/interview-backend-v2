@@ -48,7 +48,7 @@ public class DepartmentAdmins {
         return employeeNo == null ? null : people.find(employeeNo).map(PersonDirectory.Person::getDepartmentCode).orElse(null);
     }
 
-    /** 그 사번의 부서가 관리자 부서인가. */
+    /** 그 사람(녹스아이디)의 부서가 관리자 부서인가. 부서 코드가 정확히 같을 때만이다(상위 부서에 준 권한은 하위 부서에 미치지 않는다). */
     public boolean isAdmin(String employeeNo) {
         String code = codeOf(employeeNo);
         return code != null && codes().contains(code);

@@ -35,7 +35,7 @@
 | `KNOX_ID` | VARCHAR2(75) | Y | 녹스아이디 | **사람을 찾는 열쇠** |
 | `NAME` | VARCHAR2(300) | Y | 이름 | 화면의 이름 |
 | `RESPONSIBILITY` | VARCHAR2(300) | Y | 직책 | 쓰지 않는다 |
-| `STATUS` | VARCHAR2(60) | Y | 상태: `0` 재직, `3` 휴직, `DA` 퇴직 | `0` 만 사람으로 본다 |
+| `STATUS` | VARCHAR2(60) | Y | 상태: `0` 재직, `3` 휴직, `DA` 퇴직 | `0` · `3` 만 사람으로 본다(2026-12-19 휴직자는 재직처럼) |
 | `SUB_DEPT_CODE` | VARCHAR2(120) | Y | 소파트코드 | 쓰지 않는다 |
 | `SUB_DEPT_NAME` | VARCHAR2(300) | Y | 소파트 이름 | 쓰지 않는다 |
 
@@ -70,18 +70,19 @@
 | 같은 녹스아이디가 둘 | 재직 · 휴직자 가운데 같은 `KNOX_ID` 가 둘 이상이면 누구인지 모르므로 **찾지 못한 것으로 보고** 서버 로그에 경고를 남긴다 |
 | 부서 찾기(관리자 > 사용자 > 부서에 권한 주기) | `DEPT_NAME` 또는 `DEPT_CODE` 에 찾는 말이 든 부서(대소문자 무시). `DEPT_BLD_NO`, `DEPT_CODE` 순 |
 | 부서의 사람 수 | `USERS.DEPT_CODE` = 그 부서이고 `STATUS` 가 `'0'` · `'3'` 인 줄 수 |
-| 권한 확인 | 그 사람의 녹스아이디로 받은 권한 줄 + 그 사람의 `USERS.DEPT_CODE` 로 받은 권한 줄을 합친다 |
+| 권한 확인 | 그 사람의 녹스아이디로 받은 권한 줄 + 그 사람의 `USERS.DEPT_CODE` 로 받은 권한 줄을 합친다. 부서는 코드가 **정확히 같을 때만** 맞는다(`user.DepartmentAdmins`). 상위 부서(`UPPER_DEPT_ID`)에 준 권한은 하위 부서 사람에게 미치지 않고, 세부 파트(`SUB_DEPT_CODE`)는 보지 않는다 |
+| 사람의 부서 이름 | `USERS.DEPT_NAME` 을 그대로 쓴다(`DEPARTMENT` 와 묶어 읽지 않는다). `DEPARTMENT` 는 부서 찾기 · 부서에 권한 주기 · 그 줄의 부서 이름에만 쓴다 |
 | 메일 주소 | `USERS.EMAIL`. 퇴직자는 사람을 찾지 못해 주소가 없다 |
 
 ## 4. 우리 표에서 두 표를 가리키는 칸
 
-**값은 녹스아이디**이고 칸 이름은 사용자 ID(`USR_ID`)다(2026-12-19 에 `EMP_NO` → `USR_ID`, `…_EMP_NO` → `…_ID` 로 바꾸고 면접위원 표의 `KNOX_ID` 칸은 지웠다). 길이는 모두 75자(`USERS.KNOX_ID` 75바이트에 맞춤).
+**값은 녹스아이디**이고 칸 이름은 사용자 ID(`USR_ID`)다(2026-12-19 에 `EMP_NO` → `USR_ID`, `…_EMP_NO` → `…_ID` 로 바꾸고 면접위원 표의 `KNOX_ID` 칸은 지웠다). 녹스아이디 칸의 길이는 모두 75자(`USERS.KNOX_ID` 75바이트에 맞춤).
 
 | 우리 표 | 칸 | 들어가는 값 |
 |---|---|---|
 | 우리 표 52개 모두 | `REG_ID` · `UPD_ID` | 넣은 · 고친 사람의 녹스아이디. 서버가 넣은 줄은 `SYSTEM` |
 | `ITV_PERM_ASGN` | `USR_ID` | 개인에게 준 권한의 녹스아이디. 관리자 추가 · 처음 관리자 설정 모두 USERS 에서 찾은 값(처음 관리자는 못 찾으면 넣지 않고 로그에 남긴다) |
-| `ITV_PERM_ASGN` | `DEPT_CD` | 부서에 준 권한의 **부서코드** → `DEPARTMENT.DEPT_CODE` |
+| `ITV_PERM_ASGN` | `DEPT_CD` | 부서에 준 권한의 **부서코드** → `DEPARTMENT.DEPT_CODE`. `DEPARTMENT` 에 있는 코드만 받는다. 길이 120자(`DEPARTMENT.DEPT_CODE` 120바이트에 맞춤. 2026-12-19 30자에서 늘림) |
 | `ITV_NEW_INTVR_SCHD` | `USR_ID` | 신입 면접위원. 엑셀의 녹스아이디 열을 USERS 에서 찾은 값(못 찾으면 파일을 받지 않는다) |
 | `ITV_NEW_QST_ASK` | `USR_ID` | 물었음 표시를 한 면접위원(로그인한 사람) |
 | `ITV_NEW_RECRT_MST` | `REGEN_REQ_ID` | 다시 만들기를 요청한 사람 |
@@ -120,6 +121,8 @@
 | `KNOX_ID` 가 빈 재직 · 휴직자가 있는가 | 그 사람은 찾을 수 없다 |
 | `KNOX_ID` 값의 대소문자 | 찾을 때는 대소문자를 가리지 않고, 우리 표에는 USERS 의 값 그대로 저장한다(채용 시스템 · 엑셀이 다른 대소문자로 줘도 USERS 의 값으로 바꿔 넣는다. 2026-12-19). `UPPER(KNOX_ID)` 로 찾으므로 사람 수가 많으면 느린지 본다 |
 | 휴직자의 `STATUS` 값이 `'3'` 하나인가 | 다른 값이 더 있으면 그 사람은 찾지 못한다 |
+| 부서에 준 관리자 권한이 하위 부서까지 가야 하는가 | 지금은 코드가 정확히 같은 부서의 사람만 관리자가 된다(2026-12-19 확인). 상위 부서에 주고 하위 부서 사람도 관리자가 되게 하려면 `UPPER_DEPT_ID` 를 따라 올라가는 조회를 더해야 한다 |
+| `USERS.DEPT_CODE` 가 `DEPARTMENT.DEPT_CODE` 에 모두 있는가, `USERS.DEPT_NAME` 이 `DEPARTMENT.DEPT_NAME` 과 같은가 | 사람의 부서 이름은 USERS 것을, 권한 줄의 부서 이름은 DEPARTMENT 것을 보인다. 다르면 같은 부서가 화면마다 다른 이름으로 보인다 |
 | 실제 Oracle 에서 읽어 보기 | 외부 PC 에 Oracle 이 없어 H2 로만 확인했다 |
 
 관련 문서: `docs/database.md`("사내 표"), `docs/db-v2/20261204/system-db.md` 1절, `docs/auth.md`, `docs/mail.md`, `docs/experienced-view.md`.

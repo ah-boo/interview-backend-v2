@@ -561,7 +561,7 @@ erDiagram
 | 1 | `PERM_ASGN_ID` | 권한 연결 ID | VARCHAR2(20 CHAR) | N | PK | PMA + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 PMA2026120500000001. 공용 시퀀스 ITV_CMN_SEQ |
 | 2 | `PERM_CD` | 권한 코드 | VARCHAR2(30 CHAR) | N | FK | 준 권한 → ITV_PERM_MST.PERM_CD |
 | 3 | `USR_ID` | 녹스아이디 | VARCHAR2(75 CHAR) | Y |  | 받은 사람의 녹스아이디 → 사내 USERS.KNOX_ID(외래 키 없음). 개인에게 줄 때만 |
-| 4 | `DEPT_CD` | 부서 코드 | VARCHAR2(30 CHAR) | Y |  | 받은 부서의 코드 → 사내 DEPARTMENT.DEPT_CODE(외래 키 없음). 부서에 줄 때만 |
+| 4 | `DEPT_CD` | 부서 코드 | VARCHAR2(120 CHAR) | Y |  | 받은 부서의 코드 → 사내 DEPARTMENT.DEPT_CODE(외래 키 없음). 부서에 줄 때만 |
 | 5 | `GRANT_SRC` | 받은 곳 | VARCHAR2(30 CHAR) | N |  | MANUAL(관리자가 줌) · NEW_GRAD_SCHEDULE(신입 일정) · EXPERIENCED_SCHEDULE(경력 일정) |
 | 6 | `STRT_DT` | 시작 일시 | TIMESTAMP | N |  | 쓰기 시작하는 때 |
 | 7 | `END_DT` | 종료 일시 | TIMESTAMP | Y |  | 이때부터 못 쓴다(이 시각은 포함하지 않음). 만료일이 12/18이면 12/19 00:00:00. NULL = 기한 없음 |

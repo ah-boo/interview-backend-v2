@@ -2,6 +2,8 @@
 
 > **지난 설계 기록(2026-12-15)**: 이 문서는 그때 정한 것과 이유의 기록이다. 그 뒤에 바뀐 것이 모두 반영돼 있지는 않다. 지금 DB 의 모양은 `docs/db-spec-oracle.md`(명세) · `docs/database.md`(결정) · `db/oracle/schema.sql` 을 본다.
 >
+> **2026-12-19 사람 ID**: 사람은 사번이 아니라 녹스아이디(사내 `USERS.KNOX_ID`)로 가리킨다(2026-12-18 결정. 칸 이름은 2026-12-19 에 `USR_ID` · `…_ID`, 길이 75자). 아래 글에 남은 "사번"은 그때의 표현이고 지금은 녹스아이디로 읽는다. 표별 칸의 형식과 직원 칸 설명은 2026-12-19 에 설계 SQL 에 맞췄다(없어진 칸 · 새 칸은 그대로다. 지금 모양은 `docs/db-spec-oracle.md`). 규칙은 `docs/inhouse-hr-tables.md`.
+>
 > 작성: 2026-12-04 · 브랜치 `db-review-20261204` · 기준: `../20261201/db-design.md` 3.26 ~ 3.30, 2026-12-04 사용자 지시 "지원자 질문 화면을 보면 상태값을 저장하는게 필요할 것 같은데 … 리포트나 질문이 정상적으로 만들어 졌는지 상태값, 실패했다면 몇번 정도 재시도 했는지 값등"
 >
 > 표별 칸(3절)과 생성 스크립트(`new-grad-generation-db.sql`)는 `tools/db/build-newgrad-generation-20261204.js` 가 한 곳에서 만든다. 칸을 바꿀 때는 그 스크립트를 고치고 `node tools/db/build-newgrad-generation-20261204.js` 를 돌린다.
@@ -77,7 +79,7 @@ erDiagram
     }
     ITV_NEW_QST_ASK {
         VARCHAR2 QST_ID PK, FK
-        VARCHAR2 USR_ID PK "면접위원 사번"
+        VARCHAR2 USR_ID PK "면접위원 녹스아이디"
     }
 ```
 
@@ -204,7 +206,7 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 | `RECRT_ID` | VARCHAR2(20 CHAR) | N |  | 채용 시즌 → `ITV_NEW_RECRT_MST.RECRT_ID`(`new-grad-db.md` 3.1) |
 | `APLCNT_NO` | VARCHAR2(20 CHAR) | N |  | 접수번호. 신입 지원자 표와 (시즌, 접수번호) 글자로 잇는다(외래 키 없음, 2.3의 1번) |
 | `GEN_STAT` | VARCHAR2(20 CHAR) | N |  | 상태. `RUNNING`(만드는 중) · `RETRY`(다시 시도 기다림) · `SUCCEEDED`(만들어짐) · `FAILED`(실패) |
-| `ATMPT_CNT` | NUMBER(2) | N | `1` | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번) |
+| `ATMPT_CNT` | NUMBER(3) | N | `1` | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번) |
 | `LAST_ATMPT_DT` | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때. 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
 | `NEXT_ATMPT_DT` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(`RETRY`)일 때만 채운다 |
 | `CONT` | CLOB | Y |  | 사전 리포트 전체(JSON 하나). 모양은 `../20261201/` 3.27과 같다. 다 만들기 전 · 실패는 NULL |
@@ -216,9 +218,9 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 | `REGEN_NEED_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 다시 만들 것인가(2.3의 2번) |
 | `GEN_DT` | TIMESTAMP | Y |  | 다 만든 때. 결과가 나오면 채운다 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 만들기 시작한 때 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 `SYSTEM` |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 `SYSTEM` |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -253,7 +255,7 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 | `DFLT_QST_SET_ID` | VARCHAR2(20 CHAR) | Y |  | 페르소나 묶음이 말투를 바꾼 기본 묶음 → `ITV_NEW_QST_MST.QST_SET_ID`(2026-12-15). 페르소나 묶음만 채운다 |
 | `TRGT_QST_CNT` | NUMBER(2) | N |  | 목표 질문 수(1~10). 만들기 시작할 때 질문 준비의 최대 질문 수를 옮겨 적는다 |
 | `GEN_RSLT` | VARCHAR2(20 CHAR) | N |  | 상태 · 결과. `RUNNING`(만드는 중) · `RETRY`(다시 시도 기다림) · `OK`(정상) · `SHORT`(개수 부족) · `FALLBACK`(대체 질문이 들어감) · `FAILED`(실패). 코드 그룹 `QUESTION_RESULT`(codes.md 2.7) |
-| `ATMPT_CNT` | NUMBER(2) | N | `1` | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번) |
+| `ATMPT_CNT` | NUMBER(3) | N | `1` | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번) |
 | `LAST_ATMPT_DT` | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때. 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
 | `NEXT_ATMPT_DT` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(`RETRY`)일 때만 채운다 |
 | `FAIL_RSN` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류. 질문 묶음은 개수 부족의 까닭도 적는다 |
@@ -264,9 +266,9 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 | `REGEN_NEED_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 다시 만들 것인가(2.3의 2번) |
 | `GEN_DT` | TIMESTAMP | Y |  | 다 만든 때. 결과가 나오면 채운다 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 만들기 시작한 때 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 `SYSTEM` |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 `SYSTEM` |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -324,9 +326,9 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 | `EXPT_ANS_TYPE` | VARCHAR2(400 CHAR) | Y |  | 예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만 (2026-12-15. 사용자 "줄바꿈 글 칸") |
 | `EVAL_GUIDE` | VARCHAR2(400 CHAR) | Y |  | 평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만 (2026-12-15) |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 만들기 시작한 때 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 `SYSTEM` |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 `SYSTEM` |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -356,11 +358,11 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 | 칸 | 형식 | NULL | 기본값 | 뜻 |
 |---|---|---|---|---|
 | `QST_ID` | VARCHAR2(20 CHAR) | N |  | 물은 질문(준비된 질문 · 예상 꼬리 질문) → `ITV_NEW_QST_DTL.QST_ID` |
-| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번(사내 유저 표 `USERS.KNOX_ID`, 외래 키 없음). 그 면접의 면접위원만 |
+| `USR_ID` | VARCHAR2(75 CHAR) | N |  | 표시한 면접위원의 녹스아이디(사내 유저 표 `USERS.KNOX_ID`, 외래 키 없음). 그 면접의 면접위원만 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 만들기 시작한 때 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 `SYSTEM` |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 다시 시도 · 상태 바꾸기 등 시스템이 고치면 `SYSTEM` |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:

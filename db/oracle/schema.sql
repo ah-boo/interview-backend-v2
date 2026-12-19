@@ -947,7 +947,7 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         PERM_ASGN_ID varchar2(20 char) not null,
         PERM_CD varchar2(30 char) not null,
         USR_ID varchar2(75 char),
-        DEPT_CD varchar2(30 char),
+        DEPT_CD varchar2(120 char),
         GRANT_SRC varchar2(30 char) not null,
         STRT_DT timestamp not null,
         END_DT timestamp,

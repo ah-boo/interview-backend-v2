@@ -1,6 +1,6 @@
 EMP_NO	USER_ID	CAREER_LEVEL	CAREER_LEVEL_NAME	DEPT_CODE	DEPT_NAME	EMAIL	JOB_CODE	JOB_NAME	KNOX_ID	NAME	RESPONSIBILITY	STATUS	SUB_DEPT_CODE	SUB_DEPT_NAME
 # 지어낸 견본(실제 사람이 아니다). 사내 USERS 의 칸을 그대로 흉내 낸다. 메일은 예시용 도메인 example.com. 빈 칸은 NULL
-# STATUS: 0 재직, 3 휴직, DA 퇴직. 재직만 사람으로 본다(app.hr.mode=db 의 DbPersonDirectory, 견본 FakePersonDirectory 모두)
+# STATUS: 0 재직, 3 휴직, DA 퇴직. 재직 · 휴직만 사람으로 본다(2026-12-19. app.hr.mode=db 의 DbPersonDirectory, 견본 FakePersonDirectory 모두)
 # 사람 ID 는 KNOX_ID 다(2026-12-18. 우리 표의 사번 칸에는 녹스아이디가 들어간다). EMP_NO 는 지어낸 사번이고 서버는 쓰지 않는다
 20260001	EP20260001	CL2	선임	D1001	People팀	e1001@example.com	J100	인사	E1001	김서연	팀장	0		
 20260002	EP20260002	CL3	책임	D2003	SW개발1팀	e1002@example.com	J200	SW개발	E1002	박준호		0	S20031	SW개발1팀 1파트

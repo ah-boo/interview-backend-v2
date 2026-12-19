@@ -28,7 +28,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class HrUser {
 
-    /** 재직. 이 값인 줄만 사람으로 본다. */
+    /** 재직. 이 값과 휴직({@link #ON_LEAVE})인 줄만 사람으로 본다({@link #ACTIVE}). */
     public static final String EMPLOYED = "0";
     /** 휴직. 재직처럼 사람으로 본다(2026-12-19 사용자 결정). */
     public static final String ON_LEAVE = "3";

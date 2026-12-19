@@ -59,8 +59,8 @@ public class PermissionAssignment extends AuditedRow {
     @Column(name = "USR_ID", length = 75)
     private String userId;
 
-    /** 받은 부서의 코드(사내 DEPARTMENT.DEPT_CODE). 부서에 준 줄만 */
-    @Column(name = "DEPT_CD", length = 30)
+    /** 받은 부서의 코드(사내 DEPARTMENT.DEPT_CODE. 사내 정의가 120바이트라 120자. 2026-12-19 30자에서 늘림). 부서에 준 줄만 */
+    @Column(name = "DEPT_CD", length = 120)
     private String departmentCode;
 
     /** 받은 곳 MANUAL · NEW_GRAD_SCHEDULE · EXPERIENCED_SCHEDULE */

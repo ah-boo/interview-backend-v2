@@ -2,6 +2,8 @@
 
 > **지난 설계 기록(2026-12-15)**: 이 문서는 그때 정한 것과 이유의 기록이다. 그 뒤에 바뀐 것이 모두 반영돼 있지는 않다. 지금 DB 의 모양은 `docs/db-spec-oracle.md`(명세) · `docs/database.md`(결정) · `db/oracle/schema.sql` 을 본다.
 >
+> **2026-12-19 사람 ID**: 사람은 사번이 아니라 녹스아이디(사내 `USERS.KNOX_ID`)로 가리킨다(2026-12-18 결정. 칸 이름은 2026-12-19 에 `USR_ID` · `…_ID`, 길이 75자). 아래 글에 남은 "사번"은 그때의 표현이고 지금은 녹스아이디로 읽는다. 표별 칸의 형식과 직원 칸 설명은 2026-12-19 에 설계 SQL 에 맞췄다(없어진 칸 · 새 칸은 그대로다. 지금 모양은 `docs/db-spec-oracle.md`). 규칙은 `docs/inhouse-hr-tables.md`.
+>
 > 작성: 2026-12-05 · 브랜치 `db-review-20261204` · 2026-12-05 사용자 "우리 채용담당자의 경력 지원자 관리의 디비를 한번 다시 검토해볼까?"
 >
 > 기준: 2026-12-05 사용자와 하나씩 정한 것(0절), 경력 파일 항목(`upload-items.md` "경력", 파일 8개 · 항목 64개), 목업 경력 화면(`frontend/src/features/experienced` — 지원자 · 면접 일정 · 리포트 탭, 모의 서버 `/experienced/…`). 참고: `../20261201/db-design.md` 3.36 ~ 3.47.
@@ -242,16 +244,16 @@ erDiagram
 | `NM_ENC` | VARCHAR2(300 CHAR) | Y |  | 이름 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
 | `NM_HASH` | VARCHAR2(300 CHAR) | Y |  | 이름 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `SRCNG_CHNL` | VARCHAR2(50 CHAR) | Y |  | 발굴경로(헤드헌터 · 추천 · 직접지원 등) | 발굴경로 |
-| `APLY_DEPT_CD` | VARCHAR2(20 CHAR) | Y |  | 지원부서코드. DB 뷰라 코드도 받는다(2026-12-05 사용자) | 지원부서 |
+| `APLY_DEPT_CD` | VARCHAR2(30 CHAR) | Y |  | 지원부서코드. DB 뷰라 코드도 받는다(2026-12-05 사용자) | 지원부서 |
 | `APLY_DEPT_NM` | VARCHAR2(100 CHAR) | Y |  | 지원부서명. 화면에 보이는 값 | 지원부서 |
 | `RECRTR_ID` | VARCHAR2(75 CHAR) | Y |  | 채용담당자 ID(녹스아이디. 2026-12-19 확인. 사내 USERS 에서 찾은 값을 넣는다). 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 `-`. 2026-12-05 사용자) | 채용담당자 |
 | `DATA_BASE_DT` | TIMESTAMP | Y |  | 데이터기준일 | 데이터기준일 |
 | `SRC_UPD_DT` | TIMESTAMP | Y |  | 원본 기준일. 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일). 읽는 범위를 거르는 값이고 참고용이다(2026-12-17) | 수정일 · 등록일 |
 | `APLCNT_TYPE` | VARCHAR2(30 CHAR) | Y |  | 유형 코드. 코드 그룹 `APPLICANT_TYPE` 의 경력 넷(`PHD` · `CAREER` · `CAREER_PHD` · `CAREER_MASTER`). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -286,9 +288,9 @@ erDiagram
 | `ADVSR_HASH` | VARCHAR2(300 CHAR) | Y |  | 지도교수 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `LAB_NM` | VARCHAR2(100 CHAR) | Y |  | 연구실 | 연구실 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -316,9 +318,9 @@ erDiagram
 | `WORK_CNTRY` | VARCHAR2(50 CHAR) | Y |  | 근무국가 | 근무국가 |
 | `RESP` | CLOB | Y |  | 담당업무 | 담당업무_원문 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -342,9 +344,9 @@ erDiagram
 | `RSCH_TITLE` | VARCHAR2(300 CHAR) | Y |  | 연구제목 | 연구제목 |
 | `RSCH_DTL` | CLOB | Y |  | 연구내용 | 연구내용_원문 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -365,9 +367,9 @@ erDiagram
 | `LANG` | VARCHAR2(30 CHAR) | Y |  | 언어 | 언어 |
 | `GRD_SCORE` | VARCHAR2(30 CHAR) | Y |  | 등급점수(등급 · 점수 섞임. 예 900 / IH) | 등급점수 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -389,9 +391,9 @@ erDiagram
 | `END_DT` | TIMESTAMP | Y |  | 활동기간 종료(받은 날 그대로) | 활동기간_종료 |
 | `ACT_DTL` | CLOB | Y |  | 활동내용 | 활동내용_원문 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -410,9 +412,9 @@ erDiagram
 | `ITM_NM` | VARCHAR2(200 CHAR) | Y |  | 항목(문항 제목. 예 지원 동기) | 항목 |
 | `CONT` | CLOB | Y |  | 내용(지원자가 쓴 글). 블라인드 정보가 섞여 있어도 받은 그대로 둔다(거르는 것은 질문을 만들 때 AI 쪽) | 내용 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -446,9 +448,9 @@ erDiagram
 | `LAST_ATMPT_DT` | TIMESTAMP | Y |  | 마지막으로 받기 · 추출을 시작한 때. 받기 전이거나 추출 순서를 기다리면 NULL. 받는 중 · 추출 중에 멈춘 줄을 다시 집어 가는 데 쓴다(2절 11번) | - |
 | `EXTR_DT` | TIMESTAMP | Y |  | 마지막 추출이 끝난 때 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -489,9 +491,9 @@ erDiagram
 | `SCHD_ALERT_CNT` | NUMBER(10) | Y |  | 면접 일정에서 알린 건수(맞춤 결과가 `MATCHED` 가 아닌 것) | - |
 | `FIN_DT` | TIMESTAMP | Y |  | 끝난 때. 불러오는 중이면 NULL | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -522,9 +524,9 @@ erDiagram
 | `APLCNT_NM_HASH` | VARCHAR2(300 CHAR) | Y |  | 지원자 이름 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `APLCNT_TYPE` | VARCHAR2(30 CHAR) | Y |  | `NEW` 이면 그때 정한 유형 코드(유형이 없으면 NULL). `EXISTS` 이면 NULL | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -553,9 +555,9 @@ erDiagram
 | `AGENT_ID` | VARCHAR2(20 CHAR) | Y |  | 맞춘 에이전트 → `ITV_AGENT_MST.AGENT_ID`. 지원자의 유형 + 면접 종류 코드로 찾는다. 맞추지 못했으면 NULL | - |
 | `MATCH_STAT` | VARCHAR2(20 CHAR) | N |  | 맞춘 결과 `MATCHED`(맞춤) · `DUPLICATE`(같은 지원자의 같은 면접 종류가 이미 있음) · `UNKNOWN_KIND`(그 유형에 없는 면접 종류) · `NO_TYPE`(지원자의 유형을 정하지 못함) · `NO_APPLICANT`(기본사항에 없는 지원자) | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -581,12 +583,12 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 어느 면접인가 → `ITV_EXP_INTV_SCHD.INTV_ID` | 면접ID |
-| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 면접위원 사번. 이름 · 부서는 저장하지 않고 사용자 표에서 찾는다(없으면 `-`) | 사번 |
+| `USR_ID` | VARCHAR2(75 CHAR) | N |  | 면접위원 녹스아이디. 이름 · 부서는 저장하지 않고 사내 사람 정보(`USERS`)에서 찾는다(없으면 `-`) | 녹스아이디 |
 | `ATND_YN` | VARCHAR2(1 CHAR) | Y |  | 참석 여부 | (뷰에 없다. 2026-12-17) 면접일에 면접 방에 들어오면 Y. 비어 있으면 아직 들어오지 않음. N 은 쓰지 않는다 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`, 참석이 기록되면 그 면접위원). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`, 참석이 기록되면 그 면접위원). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -606,7 +608,7 @@ erDiagram
 | `PRE_RPT_ID` | VARCHAR2(20 CHAR) | N |  | 사전 리포트 ID. `EPR` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `EPR2026120500000001`. 시퀀스 `ITV_EXP_SEQ` | - |
 | `APLCNT_NO` | VARCHAR2(20 CHAR) | N |  | 지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) | 지원자ID |
 | `GEN_STAT` | VARCHAR2(20 CHAR) | N |  | 상태 `RUNNING`(만드는 중) · `RETRY`(다시 시도 기다림) · `SUCCEEDED`(만들어짐) · `FAILED`(실패) | - |
-| `ATMPT_CNT` | NUMBER(2) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) | - |
+| `ATMPT_CNT` | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) | - |
 | `LAST_ATMPT_DT` | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 | - |
 | `NEXT_ATMPT_DT` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |
 | `CONT` | CLOB | Y |  | 사전 리포트 전체(JSON 하나. 모양은 신입과 같다). 다 만들기 전 · 실패는 NULL | - |
@@ -617,9 +619,9 @@ erDiagram
 | `CUR_YN` | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 `Y` | - |
 | `GEN_DT` | TIMESTAMP | Y |  | 다 만든 때 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -649,9 +651,9 @@ erDiagram
 | `USE_STAT` | VARCHAR2(20 CHAR) | N |  | 어떻게 썼나 `USED`(썼다) · `FAILED`(추출 실패라 뺌) · `LOW`(글자 적음이라 뺌) · `DOWNLOAD_FAILED`(받지 못해 뺌) | - |
 | `USED_EXTR_RND` | NUMBER(5) | Y |  | 쓴 추출 회차. 쓰지 못했으면 NULL | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -677,7 +679,7 @@ erDiagram
 | `AGENT_ID` | VARCHAR2(20 CHAR) | N |  | 면접 종류 → `ITV_AGENT_MST.AGENT_ID` | - |
 | `PRE_RPT_ID` | VARCHAR2(20 CHAR) | Y |  | 만들 때 쓴 사전 리포트(공통 부분) → `ITV_EXP_PRE_RPT.PRE_RPT_ID`. 없었거나 실패했으면 NULL | - |
 | `GEN_STAT` | VARCHAR2(20 CHAR) | N |  | 상태(3.13 과 같다). 요약과 확인할 점이 모두 끝나야 `SUCCEEDED` | - |
-| `ATMPT_CNT` | NUMBER(2) | N | `1` | 시도 횟수(3.13 과 같다) | - |
+| `ATMPT_CNT` | NUMBER(3) | N | `1` | 시도 횟수(3.13 과 같다) | - |
 | `LAST_ATMPT_DT` | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 | - |
 | `NEXT_ATMPT_DT` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |
 | `FAIL_RSN` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭 | - |
@@ -687,9 +689,9 @@ erDiagram
 | `CUR_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 지금 쓰는 줄인가. 다 만든 줄만 `Y`. (지원자ID, 에이전트)마다 하나 | - |
 | `GEN_DT` | TIMESTAMP | Y |  | 다 만든 때 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`TYPE_RPT_ID`), `CHECK` 는 3.13 과 같은 것(ID 모양 `^EKR[0-9]{16}$`).
@@ -716,9 +718,9 @@ erDiagram
 | `title` | VARCHAR2(200 CHAR) | Y |  | 확인할 점의 제목. 만들지 못했으면 NULL | - |
 | `CONT` | VARCHAR2(1000 CHAR) | Y |  | 확인할 점의 설명: 무엇을 물어 확인할지. 제목과 함께 차거나 함께 빈다 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`check_point_id`), `CHECK (REGEXP_LIKE(check_point_id, '^ECP[0-9]{16}$'))`, `CHECK (SEQ >= 1)`, `CHECK ((title IS NULL AND content IS NULL) OR (title IS NOT NULL AND content IS NOT NULL))`. (`TYPE_RPT_ID`, `SEQ`) · (`TYPE_RPT_ID`, `QST_TYPE_ID`) 는 겹치지 않는다(유니크 제약은 두지 않는다. 2026-12-17. 이 표는 2026-12-15 에 없앴다. `experienced-db.sql` 머리말).
@@ -745,7 +747,7 @@ erDiagram
 | `BASE_QST_SET_ID` | VARCHAR2(20 CHAR) | Y |  | 고른 질문만 다시 만들 때 바탕 묶음 → `ITV_EXP_QST_MST.QST_SET_ID`. `ALL` 이면 NULL | - |
 | `TRGT_QST_CNT` | NUMBER(2) | N |  | 목표 질문 수(1~10). 질문 준비의 최대 질문 수를 옮겨 적는다 | - |
 | `GEN_RSLT` | VARCHAR2(20 CHAR) | N |  | 상태 · 결과 `RUNNING` · `RETRY` · `OK`(정상) · `SHORT`(개수 부족) · `FALLBACK`(대체 질문) · `FAILED`. 코드 그룹 `QUESTION_RESULT` | - |
-| `ATMPT_CNT` | NUMBER(2) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) | - |
+| `ATMPT_CNT` | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) | - |
 | `LAST_ATMPT_DT` | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 | - |
 | `NEXT_ATMPT_DT` | TIMESTAMP | Y |  | 다음에 다시 시도할 때. `RETRY` 일 때만 | - |
 | `FAIL_RSN` | VARCHAR2(1000 CHAR) | Y |  | 실패 까닭. 질문 묶음은 개수 부족의 까닭도 적는다 | - |
@@ -755,9 +757,9 @@ erDiagram
 | `CUR_YN` | VARCHAR2(1 CHAR) | N |  | 지금 쓰는 줄인가. 다 만든 줄만 `Y` | - |
 | `GEN_DT` | TIMESTAMP | Y |  | 다 만든 때 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -806,9 +808,9 @@ erDiagram
 | `EVAL_GUIDE` | VARCHAR2(400 CHAR) | Y |  | 평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) | - |
 | `FLBK_YN` | VARCHAR2(1 CHAR) | N |  | 대체 질문인가 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -835,16 +837,16 @@ erDiagram
 | `INTV_SESS_ID` | VARCHAR2(20 CHAR) | N |  | 면접 방 ID. `ERM` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `ERM2026120500000001`. 시퀀스 `ITV_EXP_SEQ` | - |
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 어느 면접의 방인가 → `ITV_EXP_INTV_SCHD.INTV_ID`(1 : 0..1) | - |
 | `SESS_STAT` | VARCHAR2(20 CHAR) | N |  | 상태 `CREATED`(열었지만 시작 전) · `LIVE`(진행 중) · `ENDED`(끝남) | - |
-| `MAIN_INTVR_ID` | VARCHAR2(30 CHAR) | Y |  | 마이크를 맡은 면접위원(메인 면접위원)의 사번. 면접 AI를 쓰지 않거나 정하기 전이면 NULL | - |
+| `MAIN_INTVR_ID` | VARCHAR2(75 CHAR) | Y |  | 마이크를 맡은 면접위원(메인 면접위원)의 녹스아이디. 면접 AI를 쓰지 않거나 정하기 전이면 NULL | - |
 | `STT_MODEL_NM` | VARCHAR2(100 CHAR) | Y |  | 받아 적기에 쓴 음성 인식 모델 이름 | - |
 | `STRT_DT` | TIMESTAMP | Y |  | 시작한 때 | - |
-| `STRT_ID` | VARCHAR2(30 CHAR) | Y |  | 시작을 누른 면접위원의 사번 | - |
+| `STRT_ID` | VARCHAR2(75 CHAR) | Y |  | 시작을 누른 면접위원의 녹스아이디 | - |
 | `END_DT` | TIMESTAMP | Y |  | 끝낸 때 | - |
-| `END_ID` | VARCHAR2(30 CHAR) | Y |  | 끝내기를 누른 면접위원의 사번 | - |
+| `END_ID` | VARCHAR2(75 CHAR) | Y |  | 끝내기를 누른 면접위원의 녹스아이디 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -872,15 +874,15 @@ erDiagram
 | `SEQ` | NUMBER(10) | N |  | 방 · 출처 안의 순번(1부터) | - |
 | `SPKR` | VARCHAR2(20 CHAR) | N |  | 말한 사람 `INTERVIEWER`(면접위원) · `CANDIDATE`(지원자) · `UNKNOWN`(미확인) | - |
 | `SPKR_MTHD` | VARCHAR2(20 CHAR) | Y |  | 말한 사람을 어떻게 알아냈나 `MANUAL` · `QUESTION_MATCH` · `RULE` · `LLM` · `CHANNEL`. 코드 그룹 `SPEAKER_METHOD`(codes.md 2.31, 2026-12-06) | - |
-| `RAW_TXT` | VARCHAR2(1000 CHAR) | N |  | 받아 적은 그대로의 글. 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다 | - |
+| `RAW_TXT` | VARCHAR2(1000 CHAR) | Y |  | 받아 적은 그대로의 글. 1000자를 넘으면 받아 적는 쪽이 다음 토막으로 나눈다 | - |
 | `RFN_TXT` | VARCHAR2(1000 CHAR) | Y |  | 다듬은 글. 다듬기 전이면 NULL | - |
 | `STRT_OFST_MS` | NUMBER(10) | Y |  | 방을 시작한 때부터 말이 시작된 때까지(1/1000초) | - |
 | `END_OFST_MS` | NUMBER(10) | Y |  | 방을 시작한 때부터 말이 끝난 때까지(1/1000초) | - |
 | `QST_ID` | VARCHAR2(20 CHAR) | Y |  | 어느 질문에 대한 말인가 → `ITV_EXP_QST_DTL.QST_ID`. 모르면 NULL | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -916,9 +918,9 @@ erDiagram
 | `AI_MODEL_NM` | VARCHAR2(100 CHAR) | Y |  | 추천을 만든 AI 모델 이름(Agent 가 저장 요청에 보낸 `model`. 12/14 설계 공통 규칙 B4, 2026-12-15) | - |
 | `PROMPT_VER` | VARCHAR2(30 CHAR) | Y |  | 추천을 만든 지시문 판(서버 글자 `follow-up-v1`. 2026-12-15) | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -939,12 +941,12 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `RCMD_ID` | VARCHAR2(20 CHAR) | N |  | 어느 추천인가 → `ITV_EXP_FLW_RCMD.RCMD_ID` | - |
-| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 채택한 면접위원의 사번 | - |
+| `USR_ID` | VARCHAR2(75 CHAR) | N |  | 채택한 면접위원의 녹스아이디 | - |
 | `ADPT_MTHD` | VARCHAR2(20 CHAR) | N |  | 채택 방법 `CLICK`(눌러서) · `SPOKEN`(말로 물어 저절로) | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -961,14 +963,14 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `ASK_MARK_ID` | VARCHAR2(20 CHAR) | N |  | 물었음 표시 ID. `EAM` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `EAM2026120500000001`. 시퀀스 `ITV_EXP_SEQ` | - |
-| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번 | - |
+| `USR_ID` | VARCHAR2(75 CHAR) | N |  | 표시한 면접위원의 녹스아이디 | - |
 | `QST_ID` | VARCHAR2(20 CHAR) | Y |  | 물은 준비된 질문 · 예상 꼬리 질문 → `ITV_EXP_QST_DTL.QST_ID` | - |
 | `RCMD_ID` | VARCHAR2(20 CHAR) | Y |  | 물은 꼬리 질문(답변에서 만든 것) → `ITV_EXP_FLW_RCMD.RCMD_ID` | - |
 | `ASK_SEQ` | NUMBER(10) | Y |  | 표시한 때의 받아 적은 말 순번 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -990,12 +992,12 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 어느 면접의 메모인가 → `ITV_EXP_INTV_SCHD.INTV_ID` | - |
-| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 쓴 면접위원의 사번. 그 면접의 면접위원만 | - |
+| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 쓴 면접위원의 녹스아이디. 그 면접의 면접위원만 | - |
 | `memo_text` | CLOB | Y |  | 메모. 다 지우면 NULL | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -1013,15 +1015,15 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 어느 면접의 평가인가 → `ITV_EXP_INTV_SCHD.INTV_ID` | - |
-| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 적은 면접위원의 사번 | - |
+| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 적은 면접위원의 녹스아이디 | - |
 | `RPT_ITM_ID` | VARCHAR2(20 CHAR) | N |  | 어느 리포트 항목의 평가인가 → `ITV_RPT_ITM.RPT_ITM_ID`. 리포트 항목은 지움 표시만 하므로 비지 않는다 | - |
 | `report_item_name` | VARCHAR2(100 CHAR) | N |  | 처음 적은 때의 리포트 항목 이름(항목을 지워도 이 이름으로 보인다) | - |
 | `report_item_sort_order` | NUMBER(10) | N |  | 처음 적은 때의 리포트 항목 순서 | - |
 | `evaluation_text` | VARCHAR2(1000 CHAR) | N |  | 평가 글(1,000자까지) | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -1051,9 +1053,9 @@ erDiagram
 | `SKIP_RSN` | VARCHAR2(30 CHAR) | Y |  | 만들지 않은 까닭 `NO_AGENT`(맞는 에이전트 없음) · `AGENT_OFF`(사용 여부 N) · `LIVE_OFF`(면접 AI 사용 여부 N). `SKIPPED` 일 때만 | - |
 | `GEN_DT` | TIMESTAMP | Y |  | 다 만든 때 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
@@ -1074,7 +1076,7 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 어느 리포트의 메일인가 → `ITV_EXP_INTV_RPT.INTV_ID` | - |
-| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 받는 면접위원의 사번 | - |
+| `USR_ID` | VARCHAR2(75 CHAR) | N |  | 받는 면접위원의 녹스아이디 | - |
 | `SEND_STAT` | VARCHAR2(20 CHAR) | N |  | 상태(AI 리포트와 같은 여섯 값) | - |
 | `RCPT_EMAIL` | VARCHAR2(200 CHAR) | Y |  | 보낸 주소. 보낼 때 사용자 표에서 읽어 남긴다 | - |
 | `RCPT_EMAIL_ENC` | VARCHAR2(300 CHAR) | Y |  | 보낸 주소 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
@@ -1085,9 +1087,9 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 | `FAIL_RSN` | VARCHAR2(1000 CHAR) | Y |  | 마지막 실패 까닭(예: 받는 사람의 메일 주소를 찾을 수 없습니다) | - |
 | `SEND_DT` | TIMESTAMP | Y |  | 보낸 때 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 사번(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 `SYSTEM`). 처음 넣을 때는 등록아이디와 같다 | - |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:

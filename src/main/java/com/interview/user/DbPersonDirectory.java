@@ -24,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * app.hr.mode=db: 사내 USERS · DEPARTMENT 표를 읽는다(2026-12-18). 표 이름에는 다른 표처럼 환경 접두사가 붙는다(개발 DEV_USERS, 운영 USERS).
- * 사람은 녹스아이디(USERS.KNOX_ID)로 찾는다(2026-12-18): 우리 표의 사번 칸(EMP_NO · REG_ID …)에는 녹스아이디가 들어 있다.
+ * 사람은 녹스아이디(USERS.KNOX_ID)로 찾는다(2026-12-18): 우리 표의 직원 칸(USR_ID · REG_ID …)에는 녹스아이디가 들어 있다.
  * 재직(STATUS = '0') · 휴직('3')인 사람만 찾는다(2026-12-19 휴직자는 재직처럼). 퇴직은 없는 사람과 같다(로그인하지 못하고 이름 자리에 "-"). 부서 사람 수도 같은 사람만 센다.
  * 로컬 · 테스트는 H2 에 같은 이름의 표를 만들고 지어낸 견본을 넣는다(HrSampleSeed).
  */
@@ -40,7 +40,7 @@ public class DbPersonDirectory implements PersonDirectory {
 
     /**
      * id = 녹스아이디(USERS.KNOX_ID). 대소문자를 가리지 않고 찾고, 돌려주는 사람 ID 는 USERS 의 값 그대로다(로그인 · 관리자 추가가 이 값을 저장한다).
-     * 재직자 가운데 같은 녹스아이디가 둘 이상이면 누구인지 모르므로 찾지 못한 것으로 본다.
+     * 재직 · 휴직자 가운데 같은 녹스아이디가 둘 이상이면 누구인지 모르므로 찾지 못한 것으로 본다.
      */
     @Override
     @Transactional(readOnly = true)
@@ -76,7 +76,7 @@ public class DbPersonDirectory implements PersonDirectory {
             }
         }
         for (String id : twice) {
-            log.warn("재직자 가운데 녹스아이디가 같은 사람이 둘 이상입니다. 찾지 못한 것으로 봅니다: {}", id);
+            log.warn("재직 · 휴직자 가운데 녹스아이디가 같은 사람이 둘 이상입니다. 찾지 못한 것으로 봅니다: {}", id);
             found.remove(id);
         }
         // 부르는 쪽이 넘긴 값 그대로를 열쇠로, 넘긴 순서대로 돌려준다(견본 구현과 같다)

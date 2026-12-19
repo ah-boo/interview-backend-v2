@@ -19,7 +19,8 @@
 
 - `POST /auth/refresh { refreshToken }` → 새 access + **새 refresh**. 쓴 refresh 토큰은 바로 폐기한다(rotation).
 - `POST /auth/logout { refreshToken }` → refresh 토큰 폐기. access 토큰은 만료될 때까지 유효하다(최대 30분).
-- 사용자의 역할이 바뀌어도 이미 발급된 access 토큰에는 만료 전까지 옛 역할이 남는다.
+- 사용자의 역할이 바뀌어도 이미 발급된 access 토큰에는 만료 전까지 옛 역할이 남는다. 부서에 관리자 권한을 주거나 뺄 때도 같다(그 부서 사람이 이미 받은 토큰은 최대 30분 동안 옛 역할로 통한다. 2026-12-19 확인).
+- **부서 관리자**: 사람의 부서 코드(`USERS.DEPT_CODE`)가 관리자 권한을 받은 부서 코드(`ITV_PERM_ASGN.DEPT_CD`)와 정확히 같을 때만 관리자다(`user.DepartmentAdmins`). 상위 부서에 준 권한은 하위 부서 사람에게 미치지 않는다(`docs/inhouse-hr-tables.md` 3장 · 6장).
 
 오류 응답:
 

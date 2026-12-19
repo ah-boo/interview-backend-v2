@@ -1,6 +1,5 @@
 package com.interview.auth;
 
-import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.context.annotation.Profile;
@@ -26,8 +25,9 @@ public class DevLoginAuthProvider implements AuthProvider {
     public String authenticate(Map<String, String> credentials) {
         String employeeNo = credentials.get("employeeNo");
         if (employeeNo == null || employeeNo.trim().isEmpty()) {
-            throw ApiException.unauthorized("UNAUTHORIZED", "등록되지 않은 사번입니다.");
+            throw ApiException.unauthorized("UNAUTHORIZED", "등록되지 않은 계정입니다.");
         }
-        return employeeNo.trim().toUpperCase(Locale.ROOT);
+        // 녹스아이디는 대소문자를 바꾸지 않는다(2026-12-18). 사람 정보가 대소문자를 가리지 않고 찾아 USERS 의 값으로 토큰을 만든다
+        return employeeNo.trim();
     }
 }

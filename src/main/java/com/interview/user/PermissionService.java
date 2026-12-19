@@ -76,7 +76,7 @@ public class PermissionService {
             return out;
         }
         LocalDateTime now = Times.now();
-        for (PermissionAssignment a : repository.findByEmployeeNumber(employeeNo)) {
+        for (PermissionAssignment a : repository.findByUserId(employeeNo)) {
             if (usable(a, now)) {
                 out.add(a);
             }
@@ -106,9 +106,9 @@ public class PermissionService {
     public Set<String> holdersOf(String permissionCode) {
         Set<String> out = new HashSet<String>();
         LocalDateTime now = Times.now();
-        for (PermissionAssignment a : repository.findByPermissionCodeAndEmployeeNumberIsNotNull(permissionCode)) {
+        for (PermissionAssignment a : repository.findByPermissionCodeAndUserIdIsNotNull(permissionCode)) {
             if (usable(a, now)) {
-                out.add(a.getEmployeeNumber());
+                out.add(a.getUserId());
             }
         }
         return out;
@@ -127,7 +127,7 @@ public class PermissionService {
         LocalDateTime now = Times.now();
         PermissionAssignment a = new PermissionAssignment();
         a.setPermissionCode(Permission.ADMIN);
-        a.setEmployeeNumber(employeeNo);
+        a.setUserId(employeeNo);
         a.setGrantSource(PermissionAssignment.MANUAL);
         a.setStartAt(now);
         a.stamp(who, now);
@@ -137,7 +137,7 @@ public class PermissionService {
     /** 개인의 관리자 줄을 지운다(거두기는 줄을 실제로 지운다). */
     @Transactional
     public void revokeAdmin(String employeeNo) {
-        for (PermissionAssignment a : repository.findByEmployeeNumber(employeeNo)) {
+        for (PermissionAssignment a : repository.findByUserId(employeeNo)) {
             if (Permission.ADMIN.equals(a.getPermissionCode())) {
                 log.info("관리자 권한 줄을 지웁니다 id={} 사번={}", a.getId(), employeeNo);
                 repository.delete(a);
@@ -157,7 +157,7 @@ public class PermissionService {
         LocalDateTime now = Times.now();
         for (Map.Entry<String, LocalDate[]> e : found.entrySet()) {
             String no = e.getKey();
-            List<PermissionAssignment> rows = repository.findByEmployeeNumber(no);
+            List<PermissionAssignment> rows = repository.findByUserId(no);
             sync(no, PermissionAssignment.NEW_GRAD_SCHEDULE, e.getValue()[0], rows, now);
             sync(no, PermissionAssignment.EXPERIENCED_SCHEDULE, e.getValue()[1], rows, now);
         }
@@ -187,7 +187,7 @@ public class PermissionService {
         }
         PermissionAssignment a = new PermissionAssignment();
         a.setPermissionCode(Permission.INTERVIEWER);
-        a.setEmployeeNumber(no);
+        a.setUserId(no);
         a.setGrantSource(source);
         a.setStartAt(now);
         a.setEndAt(endAt);
@@ -201,7 +201,7 @@ public class PermissionService {
         LocalDateTime now = Times.now();
         int n = 0;
         for (PermissionAssignment a : repository.findByEndAtLessThanEqual(now)) {
-            log.info("끝난 권한 줄을 지웁니다 id={} 권한={} 사번={} 부서={} 받은 곳={} 끝={}", a.getId(), a.getPermissionCode(), a.getEmployeeNumber(),
+            log.info("끝난 권한 줄을 지웁니다 id={} 권한={} 사번={} 부서={} 받은 곳={} 끝={}", a.getId(), a.getPermissionCode(), a.getUserId(),
                     a.getDepartmentCode(), a.getGrantSource(), a.getEndAt());
             repository.delete(a);
             n++;

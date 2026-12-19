@@ -40,6 +40,12 @@ class LastAdminTest extends ApiTestSupport {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    @Autowired
+    private DepartmentAdmins departmentAdmins;
+
+    @Autowired
+    private HrUserRepository hrUsers;
+
     @AfterEach
     void restore() {
         permissions.revokeAdmin("T9101");
@@ -127,6 +133,43 @@ class LastAdminTest extends ApiTestSupport {
         Result r = api(HttpMethod.PATCH, t9101, USERS + "E1001", TO_INTERVIEWER).expect(409);
         assertThat(r.json.get("code").asText()).isEqualTo("LAST_ADMIN");
         assertThat(permissions.isPersonalAdmin("E1001")).isTrue();
+    }
+
+    /** 관리자 부서에 사람은 있어도 녹스아이디가 없어 로그인할 수 없으면 남는 관리자로 세지 않는다(2026-12-19 코드 검토). */
+    @Test
+    void adminDepartmentWithoutAnyoneWhoCanLogInIsNotCountedAsRemaining() throws Exception {
+        HrUser noKnox = member("9900101", null);
+        HrUser withKnox = member("9900102", "TMPKNOX01");
+        hrUsers.save(noKnox);
+        departmentAdmins.grant("TMPNOLOGIN", AuditedRow.SYSTEM);
+        try {
+            permissions.grantAdmin("T9101", AuditedRow.SYSTEM);
+            String t9101 = login("T9101");
+            permissions.revokeAdmin("T9101");
+
+            // E1001 을 내리면 남는 것은 로그인할 수 있는 사람이 없는 관리자 부서뿐이다
+            Result r = api(HttpMethod.PATCH, t9101, USERS + "E1001", TO_INTERVIEWER).expect(409);
+            assertThat(r.json.get("code").asText()).isEqualTo("LAST_ADMIN");
+            assertThat(permissions.isPersonalAdmin("E1001")).isTrue();
+
+            // 그 부서에 로그인할 수 있는 사람이 생기면 내릴 수 있다
+            hrUsers.save(withKnox);
+            api(HttpMethod.PATCH, t9101, USERS + "E1001", TO_INTERVIEWER).expect(200);
+        } finally {
+            departmentAdmins.revoke("TMPNOLOGIN");
+            hrUsers.deleteAll(java.util.Arrays.asList(noKnox, withKnox));
+        }
+    }
+
+    private static HrUser member(String empNo, String knoxId) {
+        HrUser u = new HrUser();
+        u.setEmployeeNo(empNo);
+        u.setKnoxId(knoxId);
+        u.setDepartmentCode("TMPNOLOGIN");
+        u.setDepartmentName("임시 부서");
+        u.setName("임시 " + empNo);
+        u.setStatus("0");
+        return u;
     }
 
     private Callable<Result> demote(final CountDownLatch start, final String token, final String employeeNo) {

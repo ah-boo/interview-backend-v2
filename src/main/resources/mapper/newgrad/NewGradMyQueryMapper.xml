@@ -15,7 +15,7 @@
                     WHERE mine.RECRT_ID = g.RECRT_ID
                       AND mine.INTV_TYPE_CD = g.INTV_TYPE_CD
                       AND mine.GRP_CD = g.GRP_CD
-                      AND mine.EMP_NO = #{employeeNo}
+                      AND mine.USR_ID = #{employeeNo}
                       AND mine.DEL_YN = 'N')
   </sql>
 
@@ -61,7 +61,7 @@
     SELECT m.RECRT_ID AS recruitment_id,
            m.INTV_TYPE_CD AS interview_kind_code,
            m.GRP_CD AS group_code,
-           m.EMP_NO AS employee_number
+           m.USR_ID AS user_id
       FROM ${tablePrefix}ITV_NEW_INTVR_SCHD m
      WHERE m.DEL_YN = 'N'
        AND EXISTS (SELECT 1
@@ -69,6 +69,6 @@
                       AND g.RECRT_ID = m.RECRT_ID
                       AND g.INTV_TYPE_CD = m.INTV_TYPE_CD
                       AND g.GRP_CD = m.GRP_CD)
-     ORDER BY m.RECRT_ID, m.INTV_TYPE_CD, m.GRP_CD, m.EMP_NO
+     ORDER BY m.RECRT_ID, m.INTV_TYPE_CD, m.GRP_CD, m.USR_ID
   </select>
 </mapper>

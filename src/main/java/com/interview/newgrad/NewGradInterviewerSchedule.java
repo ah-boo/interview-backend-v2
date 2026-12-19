@@ -25,7 +25,7 @@ import lombok.Setter;
  * 한 면접위원이 여러 조에 들 수 있다. 이름 · 부서는 저장하지 않고 사내 사람 정보에서 읽는다(파일의 구분 · 회사명 · 최종로그아웃 · 마감여부도 저장하지 않는다).
  */
 @Entity
-@Table(name = "ITV_NEW_INTVR_SCHD", indexes = @Index(name = "IX_ITV_NEW_INTVR_SCHD_01", columnList = "EMP_NO"))
+@Table(name = "ITV_NEW_INTVR_SCHD", indexes = @Index(name = "IX_ITV_NEW_INTVR_SCHD_01", columnList = "USR_ID"))
 @IdClass(NewGradInterviewerScheduleKey.class)
 @Getter
 @Setter
@@ -47,14 +47,10 @@ public class NewGradInterviewerSchedule extends AuditedRow implements Persistabl
     @Column(name = "GRP_CD", length = 30)
     private String groupCode;
 
-    /** 사번 → 사내 USERS.EMP_NO(외래 키 없음) */
+    /** 면접위원 사용자 ID(녹스아이디) → 사내 USERS.KNOX_ID(외래 키 없음) */
     @Id
-    @Column(name = "EMP_NO", length = 30)
-    private String employeeNumber;
-
-    /** 녹스아이디 */
-    @Column(name = "KNOX_ID", length = 50)
-    private String knoxId;
+    @Column(name = "USR_ID", length = 75)
+    private String userId;
 
     /** 참석 여부(2026-12-17). 면접일에 조 면접 화면에 들어오면 서버가 true 로 바꾼다. null = 아직 들어오지 않음(불참이 아니다). false 는 쓰지 않는다(DB 의 CHECK 가 막는다). */
     @Convert(converter = YnConverter.class)
@@ -67,7 +63,7 @@ public class NewGradInterviewerSchedule extends AuditedRow implements Persistabl
 
     @Override
     public NewGradInterviewerScheduleKey getId() {
-        return new NewGradInterviewerScheduleKey(recruitmentId, interviewKindCode, groupCode, employeeNumber);
+        return new NewGradInterviewerScheduleKey(recruitmentId, interviewKindCode, groupCode, userId);
     }
 
     @Override

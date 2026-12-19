@@ -42,7 +42,7 @@ class PermissionOneRowTest extends ApiTestSupport {
     @AfterEach
     void cleanUp() {
         for (PermissionAssignment a : repository.findAll()) {
-            if (WHO.equals(a.getEmployeeNumber())) {
+            if (WHO.equals(a.getUserId())) {
                 repository.delete(a);
             }
         }
@@ -87,7 +87,7 @@ class PermissionOneRowTest extends ApiTestSupport {
     }
 
     private long interviewerRows() {
-        return repository.findByEmployeeNumber(WHO).stream()
+        return repository.findByUserId(WHO).stream()
                 .filter(a -> Permission.INTERVIEWER.equals(a.getPermissionCode()) && PermissionAssignment.NEW_GRAD_SCHEDULE.equals(a.getGrantSource()))
                 .count();
     }

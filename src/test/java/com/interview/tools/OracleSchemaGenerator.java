@@ -19,6 +19,7 @@ import javax.persistence.Entity;
 
 import org.hibernate.boot.Metadata;
 import org.hibernate.boot.MetadataSources;
+import com.interview.common.InhouseTable;
 import com.interview.common.TablePrefixNamingStrategy;
 import org.hibernate.boot.registry.StandardServiceRegistry;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
@@ -61,10 +62,14 @@ public final class OracleSchemaGenerator {
         System.out.println("Oracle DDL 생성: " + out.getAbsolutePath());
     }
 
-    /** 엔티티 클래스 이름(정렬됨). */
+    /**
+     * 우리가 만드는 표의 엔티티 클래스 이름(정렬됨). 사내에 이미 있는 표를 흉내 낸 엔티티(@InhouseTable. USERS · DEPARTMENT)는 빼고,
+     * 그 표는 db/oracle/inhouse/ 의 스크립트와 InhouseTableTest 가 맡는다(2026-12-18).
+     */
     public static Set<String> entityClassNames() {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(Entity.class));
+        scanner.addExcludeFilter(new AnnotationTypeFilter(InhouseTable.class));
         Set<String> names = new TreeSet<String>();
         for (BeanDefinition bd : scanner.findCandidateComponents("com.interview")) {
             names.add(bd.getBeanClassName());

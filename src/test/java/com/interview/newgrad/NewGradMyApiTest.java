@@ -60,7 +60,7 @@ class NewGradMyApiTest extends ApiTestSupport {
                         { "5", "정보없음", "MG-0005", "부문값", "회로설계", "전기전자", "MC1", "3", future, "오전" } }),
                 "kind", "APPLICANT").expect(200);
         uploadTo(admin, ADMIN_BASE + "/schedule-files", "일정_면접위원.xlsx", sheet(
-                new String[] { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "사번", "이름", "회사명", "부서명", "녹스아이디" },
+                new String[] { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "녹스아이디", "이름", "회사명", "부서명", "사번" },
                 new String[][] { { "1", "MC1", "1", "MC1-1", "", "E1002", "박준호", "가상회사", "SW개발1팀", "" },
                         { "2", "MC1", "2", "MC1-2", "", "E1003", "이하린", "가상회사", "HW설계팀", "" },
                         { "3", "MP1", "1", "MP1-1", "", "E1002", "박준호", "가상회사", "SW개발1팀", "" },
@@ -221,7 +221,7 @@ class NewGradMyApiTest extends ApiTestSupport {
         try {
             String adminSeason = ADMIN_BASE + "/seasons/" + season;
             String[] applicantHeaders = { "번호", "이름", "접수번호", "부문", "직군", "전공계열", "평가위원조", "평가조", "면접일자", "시간" };
-            String[] memberHeaders = { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "사번", "이름", "회사명", "부서명", "녹스아이디" };
+            String[] memberHeaders = { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "녹스아이디", "이름", "회사명", "부서명", "사번" };
             // 같은 조 코드 SG1 이 직무 면접(이하린)과 인성 면접(박준호)에 따로 있다
             uploadTo(admin, adminSeason + "/schedule-files?interviewType=JOB", "직무_지원자.xlsx", sheet(applicantHeaders,
                     new String[][] { { "1", "시즌하나", "SG-0001", "부문값", "회로설계", "전기전자", "SG1", "1", future, "오전" } }), "kind", "APPLICANT")

@@ -24,7 +24,7 @@ public interface ExpMailDeliveryRepository extends JpaRepository<ExpMailDelivery
     /** 가져가기(조건을 단 고치기). 다음 시도 때는 비운다(설계의 CHECK: RETRY 일 때만 있다. ExpInterviewReportRepository.claim 과 같다). */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update ExpMailDelivery m set m.deliveryStatus = 'RUNNING', m.nextAttemptAt = null, m.lastAttemptedAt = :now, m.attemptCount = m.attemptCount + 1,"
-            + " m.updatedBy = 'SYSTEM', m.updatedAt = :now where m.interviewId = :id and m.employeeNumber = :no and m.deleted = false"
+            + " m.updatedBy = 'SYSTEM', m.updatedAt = :now where m.interviewId = :id and m.userId = :no and m.deleted = false"
             + " and (m.deliveryStatus = 'PENDING' or (m.deliveryStatus = 'RETRY' and (m.nextAttemptAt is null or m.nextAttemptAt <= :now)))")
-    int claim(@Param("id") String interviewId, @Param("no") String employeeNumber, @Param("now") LocalDateTime now);
+    int claim(@Param("id") String interviewId, @Param("no") String userId, @Param("now") LocalDateTime now);
 }

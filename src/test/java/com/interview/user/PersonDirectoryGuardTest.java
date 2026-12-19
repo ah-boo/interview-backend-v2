@@ -21,19 +21,19 @@ class PersonDirectoryGuardTest {
     @Test
     void fakeDirectoryDoesNotStartOnProd() {
         assertThatThrownBy(() -> guard("fake", "prod").check()).isInstanceOf(IllegalStateException.class).hasMessageContaining("app.hr.mode");
-        // 설정이 없어도 견본이 뜨므로 같다
-        assertThatThrownBy(() -> guard(null, "prod").check()).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void fakeDirectoryStartsOnDevAndLocal() {
         assertThatCode(() -> guard("fake", "dev").check()).doesNotThrowAnyException();
-        assertThatCode(() -> guard(null, "local").check()).doesNotThrowAnyException();
+        assertThatCode(() -> guard("fake", "local").check()).doesNotThrowAnyException();
         assertThatCode(() -> guard("fake", "local", "test").check()).doesNotThrowAnyException();
     }
 
     @Test
-    void otherModeStartsOnProd() {
-        assertThatCode(() -> guard("users-table", "prod").check()).doesNotThrowAnyException();
+    void dbModeStartsOnProd() {
+        assertThatCode(() -> guard("db", "prod").check()).doesNotThrowAnyException();
+        // 설정이 없으면 db 로 본다(2026-12-18)
+        assertThatCode(() -> guard(null, "prod").check()).doesNotThrowAnyException();
     }
 }

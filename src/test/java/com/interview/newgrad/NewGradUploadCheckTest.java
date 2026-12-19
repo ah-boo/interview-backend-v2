@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -162,8 +163,19 @@ class NewGradUploadCheckTest extends ApiTestSupport {
         // 학력 · 면접위원 파일은 같은 접수번호 · 사번이 여러 줄인 것이 정상이다
         assertThat(reader.read(NewGradKinds.EDUCATION, new ByteArrayInputStream(sheet(new String[] { "접수번호", "순서", "학교명" },
                 new Object[][] { { "DP-0001", "1", "한빛대학교" }, { "DP-0001", "2", "한빛대학교 대학원" } }))).getRows()).hasSize(2);
-        assertThat(reader.read(NewGradKinds.SCHEDULE_INTERVIEWER, new ByteArrayInputStream(sheet(new String[] { "평가위원조", "사번", "이름" },
+        assertThat(reader.read(NewGradKinds.SCHEDULE_INTERVIEWER, new ByteArrayInputStream(sheet(new String[] { "평가위원조", "녹스아이디", "이름" },
                 new Object[][] { { "DA1", "E1002", "박준호" }, { "DB1", "E1002", "박준호" } }))).getRows()).hasSize(2);
+    }
+
+    /** 면접위원은 녹스아이디로 가리킨다(2026-12-18): 녹스아이디 열이 필수이고, 평가위원조는 있는데 녹스아이디가 빈 줄은 건너뛰지 않고 알린다. */
+    @Test
+    void interviewerFileNeedsAKnoxIdOnEveryRow() throws Exception {
+        assertThatThrownBy(() -> reader.read(NewGradKinds.SCHEDULE_INTERVIEWER, new ByteArrayInputStream(sheet(new String[] { "평가위원조", "사번", "이름" },
+                new Object[][] { { "DA1", "12345678", "박준호" } })))).isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).getCode()).isEqualTo("HEADER_MISSING");
+        assertThatThrownBy(() -> reader.read(NewGradKinds.SCHEDULE_INTERVIEWER, new ByteArrayInputStream(sheet(new String[] { "평가위원조", "녹스아이디", "사번" },
+                new Object[][] { { "DA1", "E1002", "1" }, { "DA1", "", "2" }, { "", "", "" } })))).isInstanceOf(ApiException.class)
+                .hasMessageContaining("3행").extracting(e -> ((ApiException) e).getCode()).isEqualTo("KNOX_ID_MISSING");
     }
 
     @Test

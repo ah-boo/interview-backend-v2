@@ -26,15 +26,15 @@ class ExpReportListMixedDataTest extends ExpMixedDataSupport {
         prepareMixedData();
         // 메일 줄을 섞는다(사본의 끝난 면접에만): 모두 보냄(사본 3) · 한 명 실패(사본 10) · 다시 시도 기다림(사본 8) · 지운 줄(사본 4)
         String audit = "'N', 'SYSTEM', CURRENT_TIMESTAMP, 'SYSTEM', CURRENT_TIMESTAMP";
-        String insert = "INSERT INTO ITV_EXP_MAIL_SEND (INTV_ID, EMP_NO, SEND_STAT, ATMPT_CNT, SEND_DT, FAIL_RSN,"
-                + " NEXT_ATMPT_DT, DEL_YN, REG_ID, REG_DT, UPD_ID, UPD_DT) SELECT M.INTV_ID, M.EMP_NO, ";
+        String insert = "INSERT INTO ITV_EXP_MAIL_SEND (INTV_ID, USR_ID, SEND_STAT, ATMPT_CNT, SEND_DT, FAIL_RSN,"
+                + " NEXT_ATMPT_DT, DEL_YN, REG_ID, REG_DT, UPD_ID, UPD_DT) SELECT M.INTV_ID, M.USR_ID, ";
         String from = " FROM ITV_EXP_INTV_SCHD_INTVR M WHERE M.DEL_YN = 'N' AND NOT EXISTS (SELECT 1 FROM ITV_EXP_MAIL_SEND D"
-                + " WHERE D.INTV_ID = M.INTV_ID AND D.EMP_NO = M.EMP_NO) AND M.INTV_ID LIKE ";
+                + " WHERE D.INTV_ID = M.INTV_ID AND D.USR_ID = M.USR_ID) AND M.INTV_ID LIKE ";
         jdbc.update(insert + "'SUCCEEDED', 1, CURRENT_TIMESTAMP, NULL, NULL, " + audit + from + "'___90000003%'");
         jdbc.update(insert + "'RETRY', 1, NULL, '  잠시 뒤 다시 보냅니다  ', CURRENT_TIMESTAMP, " + audit + from + "'___90000008%'");
         jdbc.update(insert + "'SUCCEEDED', 2, CURRENT_TIMESTAMP, NULL, NULL, " + audit + from + "'___90000010%'");
         jdbc.update("UPDATE ITV_EXP_MAIL_SEND SET SEND_STAT = 'FAILED', SEND_DT = NULL, FAIL_RSN = '주소가 없습니다', ATMPT_CNT = 3"
-                + " WHERE INTV_ID LIKE '___90000010%' AND EMP_NO = (SELECT MIN(EMP_NO) FROM ITV_EXP_MAIL_SEND"
+                + " WHERE INTV_ID LIKE '___90000010%' AND USR_ID = (SELECT MIN(USR_ID) FROM ITV_EXP_MAIL_SEND"
                 + " WHERE INTV_ID LIKE '___90000010%')");
         jdbc.update(insert + "'SUCCEEDED', 1, CURRENT_TIMESTAMP, NULL, NULL, 'Y', 'SYSTEM', CURRENT_TIMESTAMP, 'SYSTEM', CURRENT_TIMESTAMP"
                 + from + "'___90000004%'");

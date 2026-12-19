@@ -29,8 +29,8 @@ public interface NewGradInterviewerScheduleRepository extends JpaRepository<NewG
 
     /** 참석으로 바꾼다. 이미 참석이거나 그 조의 면접위원이 아니면 0(아무것도 바꾸지 않는다). */
     @Modifying(flushAutomatically = true)
-    @Query("update NewGradInterviewerSchedule m set m.attended = :yes, m.updatedBy = :employeeNumber, m.updatedAt = :now where m.recruitmentId = :recruitmentId"
-            + " and m.interviewKindCode = :kind and m.groupCode = :groupCode and m.employeeNumber = :employeeNumber and m.attended is null and m.deleted = false")
+    @Query("update NewGradInterviewerSchedule m set m.attended = :yes, m.updatedBy = :userId, m.updatedAt = :now where m.recruitmentId = :recruitmentId"
+            + " and m.interviewKindCode = :kind and m.groupCode = :groupCode and m.userId = :userId and m.attended is null and m.deleted = false")
     int attend(@Param("recruitmentId") String recruitmentId, @Param("kind") String kind, @Param("groupCode") String groupCode,
-            @Param("employeeNumber") String employeeNumber, @Param("yes") Boolean yes, @Param("now") LocalDateTime now);
+            @Param("userId") String userId, @Param("yes") Boolean yes, @Param("now") LocalDateTime now);
 }

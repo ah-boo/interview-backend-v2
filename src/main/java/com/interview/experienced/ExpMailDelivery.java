@@ -37,8 +37,8 @@ public class ExpMailDelivery extends AuditedRow implements Persistable<ExpMailDe
     private String interviewId;
 
     @Id
-    @Column(name = "EMP_NO", length = 30)
-    private String employeeNumber;
+    @Column(name = "USR_ID", length = 75)
+    private String userId;
 
     /** AI 리포트와 같은 여섯 값 */
     @Column(name = "SEND_STAT", nullable = false, length = 20)
@@ -78,7 +78,7 @@ public class ExpMailDelivery extends AuditedRow implements Persistable<ExpMailDe
 
     @Override
     public ExpMailDeliveryKey getId() {
-        return new ExpMailDeliveryKey(interviewId, employeeNumber);
+        return new ExpMailDeliveryKey(interviewId, userId);
     }
 
     @Override

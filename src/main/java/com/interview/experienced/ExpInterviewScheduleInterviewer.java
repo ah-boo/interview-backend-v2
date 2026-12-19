@@ -26,7 +26,7 @@ import lombok.Setter;
  */
 @Entity
 @DynamicUpdate
-@Table(name = "ITV_EXP_INTV_SCHD_INTVR", indexes = @Index(name = "IX_ITV_EXP_INTV_SCHD_INTVR_01", columnList = "EMP_NO"))
+@Table(name = "ITV_EXP_INTV_SCHD_INTVR", indexes = @Index(name = "IX_ITV_EXP_INTV_SCHD_INTVR_01", columnList = "USR_ID"))
 @IdClass(ExpInterviewScheduleInterviewerKey.class)
 @Getter
 @Setter
@@ -38,14 +38,10 @@ public class ExpInterviewScheduleInterviewer extends AuditedRow implements Persi
     @Column(name = "INTV_ID", length = 20)
     private String interviewId;
 
-    /** 면접위원 사번 */
+    /** 면접위원 사용자 ID(녹스아이디 → 사내 USERS.KNOX_ID. 2026-12-19 KNOX_ID 칸은 이 칸과 같은 값이라 지웠다) */
     @Id
-    @Column(name = "EMP_NO", length = 30)
-    private String employeeNumber;
-
-    /** 녹스아이디 */
-    @Column(name = "KNOX_ID", length = 50)
-    private String knoxId;
+    @Column(name = "USR_ID", length = 75)
+    private String userId;
 
     /** 참석 여부(2026-12-17). 면접일에 면접 방에 들어오면 서버가 true 로 바꾼다. null = 아직 들어오지 않음(불참이 아니다). false 는 쓰지 않는다(DB 의 CHECK 가 막는다). */
     @Convert(converter = YnConverter.class)
@@ -57,7 +53,7 @@ public class ExpInterviewScheduleInterviewer extends AuditedRow implements Persi
 
     @Override
     public ExpInterviewScheduleInterviewerKey getId() {
-        return new ExpInterviewScheduleInterviewerKey(interviewId, employeeNumber);
+        return new ExpInterviewScheduleInterviewerKey(interviewId, userId);
     }
 
     @Override

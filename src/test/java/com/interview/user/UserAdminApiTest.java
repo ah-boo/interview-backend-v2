@@ -72,7 +72,7 @@ class UserAdminApiTest extends ApiTestSupport {
             permissionService.revokeAdmin(employeeNo);
         }
         for (String employeeNo : createdInterviewers) {
-            permissionRepository.deleteAll(permissionRepository.findByEmployeeNumber(employeeNo));
+            permissionRepository.deleteAll(permissionRepository.findByUserId(employeeNo));
         }
         // 시드의 관리자(E1001)는 처음 관리자 설정으로 개인 관리자 줄을 받는다. 테스트가 뺐으면 되돌린다
         permissionService.grantAdmin("E1001", "SYSTEM");
@@ -149,7 +149,7 @@ class UserAdminApiTest extends ApiTestSupport {
 
         JsonNode missing = apiGet(admin, USERS + "/lookup?employeeNo=E9999").expect(404).json;
         assertThat(missing.get("code").asText()).isEqualTo("HR_NOT_FOUND");
-        assertThat(missing.get("message").asText()).isEqualTo("인사 정보에서 찾을 수 없는 사번입니다.");
+        assertThat(missing.get("message").asText()).isEqualTo("인사 정보에서 찾을 수 없는 Knox ID 입니다(재직 · 휴직 중인 사람만 찾습니다).");
         assertThat(apiGet(admin, USERS + "/lookup").expect(404).json.get("code").asText()).isEqualTo("HR_NOT_FOUND");
     }
 
@@ -307,7 +307,7 @@ class UserAdminApiTest extends ApiTestSupport {
             assertThat(meView.get("grant").get("state").asText()).isEqualTo("SOON");
 
             // 권한 줄: 받은 곳마다 하나, 끝 = 만료일 다음 날 0시, 등록아이디 SYSTEM
-            List<PermissionAssignment> rows = permissionRepository.findByEmployeeNumber(employeeNo);
+            List<PermissionAssignment> rows = permissionRepository.findByUserId(employeeNo);
             assertThat(rows).hasSize(1);
             assertThat(rows.get(0).getPermissionCode()).isEqualTo("INTERVIEWER");
             assertThat(rows.get(0).getGrantSource()).isEqualTo("NEW_GRAD_SCHEDULE");
@@ -322,12 +322,12 @@ class UserAdminApiTest extends ApiTestSupport {
                     .get("code").asText()).isEqualTo("GRANT_NONE");
             assertThat(grantOf(employeeNo).toString()).isEqualTo("{\"sources\":[],\"state\":\"NONE\"}");
             // 면접일이 앞당겨져 끝이 줄을 만든 때보다 늦지 않게 된 줄은 맞출 때 바로 지운다(끝 > 시작 이라는 설계의 CHECK 를 어기는 줄을 남기지 않는다)
-            assertThat(permissionRepository.findByEmployeeNumber(employeeNo)).isEmpty();
+            assertThat(permissionRepository.findByUserId(employeeNo)).isEmpty();
             // 끝난 줄 지우기를 돌려도 그대로다. 같은 지난 일정으로 다시 맞춰도 줄을 다시 만들지 않는다
             permissionService.deleteExpired();
-            assertThat(permissionRepository.findByEmployeeNumber(employeeNo)).isEmpty();
+            assertThat(permissionRepository.findByUserId(employeeNo)).isEmpty();
             assertThat(grantOf(employeeNo).get("state").asText()).isEqualTo("NONE");
-            assertThat(permissionRepository.findByEmployeeNumber(employeeNo)).isEmpty();
+            assertThat(permissionRepository.findByUserId(employeeNo)).isEmpty();
 
             // 경력 면접 일정에 새로 들어가면 경력 줄이 생긴다. 신입 조가 다시 앞으로 오면 신입 줄도 다시 생기고, 늦은 쪽까지 쓴다
             String expSchedule = expSchedule(today.plusDays(1), false);
@@ -344,7 +344,7 @@ class UserAdminApiTest extends ApiTestSupport {
             assertThat(both.get("experiencedLast").asText()).isEqualTo(today.plusDays(1).toString());
             assertThat(both.get("lastDate").asText()).isEqualTo(today.plusDays(1).toString());
             assertThat(both.get("expiresOn").asText()).isEqualTo(today.plusDays(4).toString());
-            assertThat(permissionRepository.findByEmployeeNumber(employeeNo)).hasSize(2);
+            assertThat(permissionRepository.findByUserId(employeeNo)).hasSize(2);
 
             // 일정에서 모두 빠진 사람은 앞서 받은 만료일을 그대로 둔다
             newGradMemberRepository.deleteById(member.getId()); // 저장한 엔티티는 새 줄 표시(fresh)가 남아 delete 가 무시된다
@@ -411,7 +411,7 @@ class UserAdminApiTest extends ApiTestSupport {
         m.setRecruitmentId(seasonId);
         m.setInterviewKindCode("JOB");
         m.setGroupCode(groupCode);
-        m.setEmployeeNumber(employeeNo);
+        m.setUserId(employeeNo);
         m.stamp(AuditedRow.SYSTEM, Times.now());
         m.setFresh(true);
         return newGradMemberRepository.save(m);
@@ -435,7 +435,7 @@ class UserAdminApiTest extends ApiTestSupport {
     private void expMember(String interviewId, String employeeNo) {
         ExpInterviewScheduleInterviewer m = new ExpInterviewScheduleInterviewer();
         m.setInterviewId(interviewId);
-        m.setEmployeeNumber(employeeNo);
+        m.setUserId(employeeNo);
         m.stamp(AuditedRow.SYSTEM, Times.now());
         m.setFresh(true);
         expMemberRepository.save(m);

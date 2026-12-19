@@ -34,7 +34,7 @@ import lombok.RequiredArgsConstructor;
  * 질문 유형 견본은 비어 있을 때 한 번만 넣는다. 다시 넣으려면 ./data/ 폴더를 지운다.
  *
  * 들어가는 것: 질문 유형 견본(설정 app.seed.question-types). 질문 은행 견본은 질문 은행과 함께 없앴다(2026-12-15).
- * 사용자 표는 없앴다(2026-12-06): 사람은 사내 사람 정보(견본 user.FakePersonDirectory),
+ * 사용자 표는 없앴다(2026-12-06): 사람은 사내 사람 정보(로컬은 H2 의 USERS · DEPARTMENT 흉내 표와 견본 user.HrSampleSeed. 2026-12-18),
  * 처음 관리자는 설정 app.permission.initial-admins(local 은 E1001), 면접위원 권한은 견본 일정이 준다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(NewGradSeed, ExperiencedSeed)이 넣는다.
  */
 @Component

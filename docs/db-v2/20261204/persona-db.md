@@ -2,6 +2,8 @@
 
 > **지난 설계 기록(2026-12-15)**: 이 문서는 그때 정한 것과 이유의 기록이다. 그 뒤에 바뀐 것이 모두 반영돼 있지는 않다. 지금 DB 의 모양은 `docs/db-spec-oracle.md`(명세) · `docs/database.md`(결정) · `db/oracle/schema.sql` 을 본다.
 >
+> **2026-12-19 사람 ID**: 사람은 사번이 아니라 녹스아이디(사내 `USERS.KNOX_ID`)로 가리킨다(2026-12-18 결정. 칸 이름은 2026-12-19 에 `USR_ID` · `…_ID`, 길이 75자). 아래 글에 남은 "사번"은 그때의 표현이고 지금은 녹스아이디로 읽는다. 표별 칸의 형식과 직원 칸 설명은 2026-12-19 에 설계 SQL 에 맞췄다(없어진 칸 · 새 칸은 그대로다. 지금 모양은 `docs/db-spec-oracle.md`). 규칙은 `docs/inhouse-hr-tables.md`.
+>
 > 작성: 2026-12-04 · 브랜치 `db-review-20261204` · 기준: 목업 페르소나 화면 · 모의 서버(`frontend/src/features/personas`, `mocks/server.js` 의 `/admin/personas`, 2026-12-02 참고 목업 기능)를 따른다(2026-12-04 사용자 "목업에 맞춰 디비를 다시 설계해보자"). 참고: `../20261201/db-design.md` 3.22
 >
 > 표 칸(3절)과 생성 스크립트(`persona-db.sql`)는 `tools/db/build-persona-20261204.js` 가 한 곳에서 만든다. 칸을 바꿀 때는 그 스크립트를 고치고 `node tools/db/build-persona-20261204.js` 를 돌린다.
@@ -75,9 +77,9 @@ erDiagram
 | `BADGE_TONE` | VARCHAR2(30 CHAR) | N |  | 이름 배지의 색. 코드 그룹 `BADGE_COLOR`(codes.md 2.12)의 코드(예 `NAVY`). 관리자가 페르소나를 더하거나 고칠 때 고른다. 처음 값은 사용 중인 색 가운데 다음 차례(persona-db.md 2절 7번) |
 | `USE_YN` | VARCHAR2(1 CHAR) | N | `'Y'` | 사용 여부. `N` 이면 면접위원이 고를 수 없다 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 페르소나, `Y` = 지운 페르소나. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 만든 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 만든 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 만든 때 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친(끄기 · 지우기 포함) 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친(끄기 · 지우기 포함) 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:

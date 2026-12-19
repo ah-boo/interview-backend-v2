@@ -53,8 +53,8 @@ public class ExpInterviewSession extends AuditedRow {
     private String sessionStatus;
 
     /** 마이크를 맡은 면접위원의 사번. 지금은 Agent 만 알고 있어 비어 있다 */
-    @Column(name = "MAIN_INTVR_EMP_NO", length = 30)
-    private String mainInterviewerEmployeeNumber;
+    @Column(name = "MAIN_INTVR_ID", length = 75)
+    private String mainInterviewerId;
 
     /** 받아 적기에 쓴 음성 인식 모델 이름(면접 뒤 다시 받아 적은 모델) */
     @Column(name = "STT_MODEL_NM", length = 100)
@@ -64,13 +64,13 @@ public class ExpInterviewSession extends AuditedRow {
     private LocalDateTime startedAt;
 
     /** 시작을 누른 면접위원의 사번(`ExpRoomService.start`) */
-    @Column(name = "STRT_ID", length = 30)
+    @Column(name = "STRT_ID", length = 75)
     private String startedBy;
 
     @Column(name = "END_DT")
     private LocalDateTime endedAt;
 
     /** 끝내기를 누른 면접위원의 사번 */
-    @Column(name = "END_ID", length = 30)
+    @Column(name = "END_ID", length = 75)
     private String endedBy;
 }

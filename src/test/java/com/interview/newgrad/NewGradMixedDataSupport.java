@@ -64,7 +64,7 @@ abstract class NewGradMixedDataSupport extends ApiTestSupport {
         String soon = Times.today().plusDays(5).toString();
         String later = Times.today().plusDays(9).toString();
         String[] seatHeaders = { "번호", "이름", "접수번호", "부문", "직군", "전공계열", "평가위원조", "평가조", "면접일자", "시간" };
-        String[] memberHeaders = { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "사번", "이름", "회사명", "부서명", "녹스아이디" };
+        String[] memberHeaders = { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "녹스아이디", "이름", "회사명", "부서명", "사번" };
         String[] applicantHeaders = { "applicant_no", "name", "applicant_type", "apply_division", "job_category", "major_field", "final_education" };
 
         // 기본 시즌: 조 A2 · A10(코드의 숫자 순서를 본다) · 지난 조 P1. PG-0005 는 지원자 표에 없다(파일의 이름만 있다)
@@ -122,7 +122,7 @@ abstract class NewGradMixedDataSupport extends ApiTestSupport {
         jdbc.update("UPDATE ITV_NEW_INTVR_GRP SET INTV_DT = NULL WHERE GRP_CD LIKE '%~2'");
         jdbc.update("UPDATE ITV_NEW_INTVR_GRP SET INTV_DT = DATEADD(DAY, -20, INTV_DT) WHERE GRP_CD LIKE '%~3'");
         jdbc.update("UPDATE ITV_NEW_INTVR_GRP SET DEL_YN = 'Y' WHERE GRP_CD LIKE '%~4'");
-        jdbc.update("UPDATE ITV_NEW_INTVR_SCHD SET DEL_YN = 'Y' WHERE GRP_CD LIKE '%~5' AND EMP_NO = 'E1003'");
+        jdbc.update("UPDATE ITV_NEW_INTVR_SCHD SET DEL_YN = 'Y' WHERE GRP_CD LIKE '%~5' AND USR_ID = 'E1003'");
         jdbc.update("UPDATE ITV_NEW_APLCNT_MST SET DEL_YN = 'Y' WHERE APLCNT_NO LIKE '%~6'");
         jdbc.update("UPDATE ITV_NEW_APLCNT_INFO SET DEL_YN = 'Y' WHERE APLCNT_NO LIKE '%~7'");
         jdbc.update("UPDATE ITV_NEW_APLCNT_SCHD SET DEL_YN = 'Y' WHERE APLCNT_NO LIKE '%0001~8'");

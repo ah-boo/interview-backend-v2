@@ -3,6 +3,7 @@ package com.interview.user;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -13,6 +14,9 @@ class AdminDepartmentApiTest extends ApiTestSupport {
 
     private static final String USERS = "/api/v1/admin/users";
     private static final String DEPTS = "/api/v1/admin/departments";
+
+    @Autowired
+    private HrDepartmentRepository departments;
 
     @Test
     void departmentAdminsCountAsAdmins() throws Exception {
@@ -63,6 +67,35 @@ class AdminDepartmentApiTest extends ApiTestSupport {
         JsonNode after = find(apiGet(admin, USERS).expect(200).json.get("items"), "employeeNo", "E1003");
         assertThat(after.get("role").asText()).isEqualTo("INTERVIEWER");
         assertThat(after.get("adminVia").isNull()).isTrue();
+    }
+
+    /** 사내 DEPARTMENT.DEPT_CODE 는 120바이트까지다. 권한 표의 부서코드 칸(ITV_PERM_ASGN.DEPT_CD)도 그 길이를 받는다(2026-12-19 30자에서 120자로). */
+    @Test
+    void aDepartmentCodeAsLongAsTheInhouseTableAllowsCanBeGranted() throws Exception {
+        String admin = login("E1001");
+        StringBuilder sb = new StringBuilder("LONGDEPT");
+        while (sb.length() < 120) {
+            sb.append('X');
+        }
+        String code = sb.toString();
+        HrDepartment d = new HrDepartment();
+        d.setDepartmentCode(code);
+        d.setDepartmentName("긴코드견본부서");
+        d.setSortKey("9990");
+        departments.save(d);
+        try {
+            JsonNode dept = api(HttpMethod.POST, admin, USERS, "{\"departmentCode\":\"" + code + "\",\"role\":\"ADMIN\"}").expect(200).json;
+            try {
+                assertThat(dept.get("code").asText()).isEqualTo(code);
+                assertThat(dept.get("name").asText()).isEqualTo("긴코드견본부서");
+                assertThat(find(apiGet(admin, USERS).expect(200).json.get("items"), "code", code)).isNotNull();
+            } finally {
+                api(HttpMethod.DELETE, admin, DEPTS + "/" + code, null).expect(204);
+            }
+        } finally {
+            // 테스트들이 DB 를 같이 쓰므로 넣은 부서를 꼭 지운다(DbPersonDirectoryTest 가 부서 수를 센다)
+            departments.deleteById(code);
+        }
     }
 
     private static JsonNode find(JsonNode items, String field, String value) {

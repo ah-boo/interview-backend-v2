@@ -18,6 +18,6 @@ public interface NewGradMyQueryMapper {
     /** 내 조의 지원자(조마다 순번 순): 조의 키 + applicantNumber, interviewOrder, fileApplicantName, 지원자 표의 이름 · 부문 · 직군 · 전공계열. */
     List<NewGradMyGroupRow> findSeats(@Param("employeeNo") String employeeNo);
 
-    /** 내 조의 면접위원(조마다 사번 순): 조의 키 + employeeNumber. */
+    /** 내 조의 면접위원(조마다 사번 순): 조의 키 + userId. */
     List<NewGradMyGroupRow> findMembers(@Param("employeeNo") String employeeNo);
 }

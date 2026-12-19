@@ -186,18 +186,19 @@ files:
     - { key: order_no, names: [평가조], kind: int }
     - { key: interview_date, names: [면접일자], kind: date }
     - { key: half, names: [시간] }
-  # 면접 일정: 면접위원 파일. 직급명 칸은 읽지 않는다(표에 없다). 생년월일은 블라인드라 읽지 않는다
+  # 면접 일정: 면접위원 파일. 직급명 칸은 읽지 않는다(표에 없다). 생년월일은 블라인드라 읽지 않는다.
+  # 면접위원은 녹스아이디로 가리킨다(2026-12-18): 녹스아이디가 필수이고, 사번 열은 읽지 않는다(양식에만 남긴다)
   SCHEDULE_INTERVIEWER:
     - { key: "no", names: [번호], kind: int }
     - { key: group_code, names: [평가위원조], required: true }
     - { key: member_no, names: [평가위원번호], kind: int }
     - { key: member_id, names: [평가위원아이디] }
     - { key: category, names: [구분] }
-    - { key: employee_no, names: [사번], required: true }
+    - { key: employee_no, names: [사번] }
     - { key: name, names: [이름] }
     - { key: birth_date, names: [생년월일], blind: birthDate }
     - { key: company, names: [회사명] }
     - { key: department, names: [부서명] }
     - { key: last_logout, names: [최종로그아웃] }
     - { key: closed, names: [마감여부] }
-    - { key: knox_id, names: [녹스아이디] }
+    - { key: knox_id, names: [녹스아이디], required: true }

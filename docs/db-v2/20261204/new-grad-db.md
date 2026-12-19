@@ -2,6 +2,8 @@
 
 > **지난 설계 기록(2026-12-15)**: 이 문서는 그때 정한 것과 이유의 기록이다. 그 뒤에 바뀐 것이 모두 반영돼 있지는 않다. 지금 DB 의 모양은 `docs/db-spec-oracle.md`(명세) · `docs/database.md`(결정) · `db/oracle/schema.sql` 을 본다.
 >
+> **2026-12-19 사람 ID**: 사람은 사번이 아니라 녹스아이디(사내 `USERS.KNOX_ID`)로 가리킨다(2026-12-18 결정. 칸 이름은 2026-12-19 에 `USR_ID` · `…_ID`, 길이 75자). 아래 글에 남은 "사번"은 그때의 표현이고 지금은 녹스아이디로 읽는다. 표별 칸의 형식과 직원 칸 설명은 2026-12-19 에 설계 SQL 에 맞췄다(없어진 칸 · 새 칸은 그대로다. 지금 모양은 `docs/db-spec-oracle.md`). 규칙은 `docs/inhouse-hr-tables.md`.
+>
 > 작성: 2026-12-04 · 브랜치 `db-review-20261204` · 기준: 사용자가 준 업로드 항목 목록(`upload-items.md`)과 같은 날 이야기한 것(`upload-items-vs-db.md` 3a절)
 >
 > 표별 칸(3절)과 생성 스크립트(`new-grad-db.sql`)는 `tools/db/build-newgrad-20261204.js` 가 한 곳에서 만든다. 칸을 바꿀 때는 그 스크립트를 고치고 `node tools/db/build-newgrad-20261204.js` 를 돌린다.
@@ -186,11 +188,11 @@ erDiagram
 | `closed_at` | TIMESTAMP | Y | 마감일. 이 시즌 면접 일정의 가장 마지막 면접일 다음 날 00:00. 이때 자동 마감한다. 면접 일정을 올리거나 고칠 때마다 서버가 다시 계산해 고친다. 일정이 없으면 NULL | - |
 | `REGEN_SCHD_DT` | TIMESTAMP | Y | 예약한 "확인 필요 모두 다시 만들기"를 시작할 때. 예약이 없으면 NULL | - |
 | `REGEN_REQ_DT` | TIMESTAMP | Y | 그 예약을 한 때 | - |
-| `REGEN_REQ_ID` | VARCHAR2(30 CHAR) | Y | 그 예약을 한 관리자의 사번 | - |
+| `REGEN_REQ_ID` | VARCHAR2(75 CHAR) | Y | 그 예약을 한 관리자의 녹스아이디 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 지금 시즌, `Y` = 지운 시즌. 만들 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다(지운 시즌은 더 고치지 않는다) | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 만든 관리자의 사번 | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N | 등록아이디. 만든 관리자의 녹스아이디 | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 만든 때 | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번(마감 · 지우기 · 이 시즌의 올리기 · 조 고치기 · 다시 만들기). 만들 때는 등록아이디와 같다. 자동 마감처럼 시스템이 고치면 `SYSTEM` | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 녹스아이디(마감 · 지우기 · 이 시즌의 올리기 · 조 고치기 · 다시 만들기). 만들 때는 등록아이디와 같다. 자동 마감처럼 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 만들 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`RECRT_ID`), `CHECK (DEL_YN IN ('Y', 'N'))`, `CHECK (REGEXP_LIKE(RECRT_ID, '^NGR[0-9]{16}$'))`, `CHECK (RECRT_YYYY BETWEEN 2000 AND 2100)`, `CHECK (recruitment_half IN ('H1', 'H2'))`, `CHECK (status IN ('READY', 'OPEN', 'CLOSED'))`, `CHECK ((REGEN_SCHD_DT IS NULL AND REGEN_REQ_DT IS NULL AND REGEN_REQ_ID IS NULL) OR (REGEN_SCHD_DT IS NOT NULL AND REGEN_REQ_DT IS NOT NULL AND REGEN_REQ_ID IS NOT NULL))`.
@@ -228,9 +230,9 @@ erDiagram
 | `JOB_GRP` | VARCHAR2(50 CHAR) | Y | 그룹직군 | 그룹직군 |
 | `JOB_CTGR` | VARCHAR2(50 CHAR) | Y | 지원직군 | 지원직군 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 녹스아이디. 시스템이 넣으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 이 줄을 넣은 때(올린 때) | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`RECRT_ID`, `APLCNT_NO`), `CHECK (DEL_YN IN ('Y', 'N'))`.
@@ -305,9 +307,9 @@ erDiagram
 | `REQD_LANG_TEST_LOC` | VARCHAR2(100 CHAR) | Y | 필수어학 응시장소 | 응시장소 |
 | `REQD_LANG_CERT_NO` | VARCHAR2(50 CHAR) | Y | 필수어학 자격번호 | 자격번호 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 녹스아이디. 시스템이 넣으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 이 줄을 넣은 때(올린 때) | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`RECRT_ID`, `APLCNT_NO`), `CHECK (DEL_YN IN ('Y', 'N'))`.
@@ -355,9 +357,9 @@ erDiagram
 | `ADVSR_ENC` | VARCHAR2(300 CHAR) | Y | 지도교수 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
 | `ADVSR_HASH` | VARCHAR2(300 CHAR) | Y | 지도교수 해시. 같은 값을 찾을 때 쓴다(지금은 NULL. 2026-12-17) | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 녹스아이디. 시스템이 넣으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 이 줄을 넣은 때(올린 때) | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`RECRT_ID`, `APLCNT_NO`, `SEQ`), `CHECK (DEL_YN IN ('Y', 'N'))`, `CHECK (APLY_EDU_YN IS NULL OR APLY_EDU_YN IN ('Y', 'N'))`.
@@ -389,9 +391,9 @@ erDiagram
 | `MAJOR_FIELD` | VARCHAR2(50 CHAR) | Y | 전공계열 | 전공계열 |
 | `MAJOR_NM` | VARCHAR2(100 CHAR) | Y | 전공 | 전공 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 녹스아이디. 시스템이 넣으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 이 줄을 넣은 때(올린 때) | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`RECRT_ID`, `APLCNT_NO`, `SEQ`), `CHECK (DEL_YN IN ('Y', 'N'))`.
@@ -420,9 +422,9 @@ erDiagram
 | `CERT_NO` | VARCHAR2(50 CHAR) | Y | 취득번호 | 취득번호 |
 | `TEST_LOC` | VARCHAR2(100 CHAR) | Y | 응시장소 | 응시장소 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 녹스아이디. 시스템이 넣으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 이 줄을 넣은 때(올린 때) | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`RECRT_ID`, `APLCNT_NO`, `SEQ`), `CHECK (DEL_YN IN ('Y', 'N'))`.
@@ -448,9 +450,9 @@ erDiagram
 | `AWD_ORG` | VARCHAR2(100 CHAR) | Y | 수상단체 | 수상단체 |
 | `AWD_DTL` | CLOB | Y | 수상상세설명 | 수상상세설명 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 녹스아이디. 시스템이 넣으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 이 줄을 넣은 때(올린 때) | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`RECRT_ID`, `APLCNT_NO`, `SEQ`), `CHECK (DEL_YN IN ('Y', 'N'))`.
@@ -478,9 +480,9 @@ erDiagram
 | `ACT_NM` | VARCHAR2(200 CHAR) | Y | 활동명 | 활동명 |
 | `ACT_DTL` | CLOB | Y | 활동상세설명 | 활동상세설명 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 녹스아이디. 시스템이 넣으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 이 줄을 넣은 때(올린 때) | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`RECRT_ID`, `APLCNT_NO`, `SEQ`), `CHECK (DEL_YN IN ('Y', 'N'))`.
@@ -511,9 +513,9 @@ erDiagram
 | `INTERN_YN` | VARCHAR2(1 CHAR) | Y | 인턴여부 `Y` · `N` | 인턴여부 |
 | `CARR_DTL` | CLOB | Y | 경력상세설명 | 경력상세설명 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 녹스아이디. 시스템이 넣으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 이 줄을 넣은 때(올린 때) | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`RECRT_ID`, `APLCNT_NO`, `SEQ`), `CHECK (DEL_YN IN ('Y', 'N'))`, `CHECK (EMPL_YN IS NULL OR EMPL_YN IN ('Y', 'N'))`, `CHECK (INTERN_YN IS NULL OR INTERN_YN IN ('Y', 'N'))`.
@@ -541,9 +543,9 @@ erDiagram
 | `ESSAY_TOPIC_4` | VARCHAR2(500 CHAR) | Y | 에세이주제4 | 에세이주제4 |
 | `ESSAY_4` | CLOB | Y | 에세이4 | 에세이4 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
-| `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 사번. 시스템이 넣으면 `SYSTEM` | - |
+| `REG_ID` | VARCHAR2(75 CHAR) | N | 등록아이디. 이 줄을 넣은 관리자(올린 사람)의 녹스아이디. 시스템이 넣으면 `SYSTEM` | - |
 | `REG_DT` | TIMESTAMP | N | 등록일. 이 줄을 넣은 때(올린 때) | - |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약: 기본 키 (`RECRT_ID`, `APLCNT_NO`), `CHECK (DEL_YN IN ('Y', 'N'))`.

@@ -13,9 +13,9 @@ CREATE TABLE ITV_PERSONA_MST (
   FLW_GUIDE  VARCHAR2(1000 CHAR),
   GUARD_RULE VARCHAR2(1000 CHAR),
   BADGE_TONE VARCHAR2(30 CHAR) NOT NULL,
-  REG_ID     VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID     VARCHAR2(75 CHAR) NOT NULL,
   REG_DT     TIMESTAMP NOT NULL,
-  UPD_ID     VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID     VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT     TIMESTAMP NOT NULL,
   DEL_YN     VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_PERSONA_MST PRIMARY KEY (PERSONA_ID),
@@ -35,9 +35,9 @@ COMMENT ON COLUMN ITV_PERSONA_MST.QST_LEN IS '질문 길이. SHORT(짧게) · ME
 COMMENT ON COLUMN ITV_PERSONA_MST.FLW_GUIDE IS '꼬리 질문 가이드. 경우별(답변이 모호하면 · 성과가 과해 보이면 · 답변이 충분하면) 여러 줄';
 COMMENT ON COLUMN ITV_PERSONA_MST.GUARD_RULE IS '지침. 이 페르소나만의 지침(예: 모든 지원자에게 같은 표현으로 묻는다)';
 COMMENT ON COLUMN ITV_PERSONA_MST.BADGE_TONE IS '이름 배지의 색. NAVY · GREEN · GRAY · TEAL · SKY · VIOLET · PLUM · OLIVE · BROWN · SLATE(서버 enum BadgeColor). 관리자가 페르소나를 더하거나 고칠 때 고른다. 처음 값은 다음 차례 색(persona-db.md 2절 7번)';
-COMMENT ON COLUMN ITV_PERSONA_MST.REG_ID IS '등록아이디. 만든 관리자의 사번. 설치할 때 넣은 처음 값은 SYSTEM';
+COMMENT ON COLUMN ITV_PERSONA_MST.REG_ID IS '등록아이디. 만든 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM';
 COMMENT ON COLUMN ITV_PERSONA_MST.REG_DT IS '등록일. 만든 때';
-COMMENT ON COLUMN ITV_PERSONA_MST.UPD_ID IS '수정아이디. 마지막으로 고친(끄기 · 지우기 포함) 관리자의 사번. 처음 넣을 때는 등록아이디와 같다';
+COMMENT ON COLUMN ITV_PERSONA_MST.UPD_ID IS '수정아이디. 마지막으로 고친(끄기 · 지우기 포함) 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN ITV_PERSONA_MST.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 COMMENT ON COLUMN ITV_PERSONA_MST.DEL_YN IS '삭제 유무. N = 쓰는 페르소나, Y = 지운 페르소나. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 -- ID: 'PSN' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_CMN_SEQ.NEXTVAL, 8, '0')

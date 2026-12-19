@@ -41,9 +41,12 @@ final class NewGradKinds {
     static final String[][] SCHEDULE_APPLICANT_COLUMNS = { { "번호", "no" }, { "이름", "name" }, { "접수번호", "applicant_no" },
             { "부문", "division" }, { "직군", "job_category" }, { "전공계열", "major_field" }, { "평가위원조", "group_code" },
             { "평가조", "order_no" }, { "면접일자", "interview_date" }, { "시간", "half" } };
-    /** 생년월일은 블라인드라 저장하지 않는다. 평가위원아이디 · 구분 · 최종로그아웃 · 마감여부 · 직급명도 저장하지 않는다(내려받으면 빈칸). */
+    /**
+     * 생년월일은 블라인드라 저장하지 않는다. 평가위원아이디 · 구분 · 최종로그아웃 · 마감여부 · 직급명도 저장하지 않는다(내려받으면 빈칸).
+     * 사번도 저장하지 않는다(2026-12-18: 면접위원은 녹스아이디로 가리킨다. 내려받으면 빈칸).
+     */
     static final String[][] SCHEDULE_INTERVIEWER_COLUMNS = { { "번호", "no" }, { "평가위원조", "group_code" },
-            { "평가위원번호", "member_no" }, { "평가위원아이디", "" }, { "구분", "" }, { "사번", "employee_no" },
+            { "평가위원번호", "member_no" }, { "평가위원아이디", "" }, { "구분", "" }, { "사번", "" },
             { "이름", "name" }, { "생년월일", "" }, { "회사명", "company" }, { "부서명", "department" }, { "직급명", "" },
             { "최종로그아웃", "" }, { "마감여부", "" }, { "녹스아이디", "knox_id" } };
 

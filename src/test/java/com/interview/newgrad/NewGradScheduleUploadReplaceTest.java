@@ -38,7 +38,7 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
     private static final String BASE = "/api/v1/new-grad";
     private static final String[] BASIC = { "접수번호", "이름", "유형" };
     private static final String[] APPLICANTS = { "접수번호", "이름", "평가위원조", "평가조", "면접일자" };
-    private static final String[] MEMBERS = { "평가위원조", "평가위원번호", "사번", "이름" };
+    private static final String[] MEMBERS = { "평가위원조", "평가위원번호", "녹스아이디", "이름" };
 
     private String day;
 
@@ -67,6 +67,39 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
     @AfterEach
     void putStoredFilesBack() {
         NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
+    }
+
+    /**
+     * 면접위원은 녹스아이디로 가리키고(2026-12-18) 사번 열은 읽지 않는다. 계정은 사내 USERS 에서 찾은 녹스아이디만 넣는다(2026-12-19 사용자 규칙):
+     * 파일의 글자가 아니라 USERS 의 값으로 저장하고, 재직 · 휴직자 가운데 없는 녹스아이디가 있으면 파일을 받지 않는다(자르지도 않는다).
+     */
+    @Test
+    void interviewerIdsAreStoredAsUsersHasThemAndUnknownOnesRejectTheFile() throws Exception {
+        String admin = login("E1001");
+        uploadTo(admin, BASE + "/schedule-files", "면접위원.xlsx", sheet(new String[] { "평가위원조", "녹스아이디", "사번", "이름" },
+                new String[][] { { "KX1", "e1004", "12345678", "소문자" }, { "KX1", " E1004 ", "12345678", "같은 사람" }, { "KX1", "t9103", "", "휴직자" } }),
+                "kind", "INTERVIEWER").expect(200);
+        List<String> stored = new ArrayList<String>();
+        for (NewGradInterviewerSchedule m : memberRepository.findAll()) {
+            if ("KX1".equals(m.getGroupCode())) {
+                stored.add(m.getUserId());
+            }
+            assertThat(m.getUserId()).isNotEqualTo("12345678");
+        }
+        assertThat(stored).as("USERS 의 값으로, 같은 사람은 한 번만. 휴직자는 재직처럼 받는다").containsExactlyInAnyOrder("E1004", "T9103");
+
+        StringBuilder id = new StringBuilder("K");
+        while (id.length() < 60) {
+            id.append('x');
+        }
+        JsonNode refused = uploadTo(admin, BASE + "/schedule-files", "면접위원.xlsx", sheet(new String[] { "평가위원조", "녹스아이디", "사번", "이름" },
+                new String[][] { { "KX2", "E1005", "", "있는 사람" }, { "KX2", id.toString(), "12345678", "긴아이디" }, { "KX2", "T9104", "", "퇴직자" } }),
+                "kind", "INTERVIEWER").expect(400).json;
+        assertThat(refused.get("code").asText()).isEqualTo("KNOX_ID_NOT_FOUND");
+        assertThat(refused.get("message").asText()).contains("2건").contains("3행 " + id).contains("4행 T9104");
+        for (NewGradInterviewerSchedule m : memberRepository.findAll()) {
+            assertThat(m.getGroupCode()).as("받지 않은 파일은 아무것도 저장하지 않는다").isNotEqualTo("KX2");
+        }
     }
 
     @Test

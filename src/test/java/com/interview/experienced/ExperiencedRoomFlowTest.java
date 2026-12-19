@@ -143,10 +143,10 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/utterances", "{\"items\":[{\"seq\":3,\"speaker\":\"INTERVIEWER\",\"speakerMethod\":\"RULE\","
                 + "\"rawText\":\"질문\",\"refinedText\":\"질문.\",\"startMs\":8000,\"endMs\":9000,\"matchedQuestionId\":\"" + unknown + "\"}]}").expect(200);
         String firstEmp = row.get("interviewers").get(0).get("employeeNo").asText();
-        assertThat(markRepository.findByEmployeeNumberAndQuestionIdIn(firstEmp, java.util.Collections.singletonList(unknown))).isEmpty();
+        assertThat(markRepository.findByUserIdAndQuestionIdIn(firstEmp, java.util.Collections.singletonList(unknown))).isEmpty();
         internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/events",
                 "{\"type\":\"QUESTION_ASKED\",\"message\":\"m\",\"data\":{\"questionId\":\"" + unknown + "\",\"seq\":3}}").expect(200);
-        assertThat(markRepository.findByEmployeeNumberAndQuestionIdIn(firstEmp, java.util.Collections.singletonList(unknown))).isEmpty();
+        assertThat(markRepository.findByUserIdAndQuestionIdIn(firstEmp, java.util.Collections.singletonList(unknown))).isEmpty();
 
         // 꼬리 질문 추천 → 둘째 면접위원만 채택한다
         internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups",
@@ -302,8 +302,9 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         final ExpMailWork work = new ExpMailWork(mailRepository, reportRepository, interviewerRepository, scheduleRepository, applicantRepository,
                 new com.interview.user.FakePersonDirectory() {
                     @Override
-                    public java.util.Optional<Person> find(String no) {
-                        String name = super.find(no).map(Person::getName).orElse("");
+                    public java.util.Optional<Person> findStored(String no) {
+                        // 메일 보내기는 저장된 ID 로 사람을 읽는다(findStored. 2026-12-19)
+                        String name = super.findStored(no).map(Person::getName).orElse("");
                         return java.util.Optional.of(new Person(no, "", "", "", name, noAddress.equals(no) ? null : no.toLowerCase() + "@mail.example.com"));
                     }
                 },

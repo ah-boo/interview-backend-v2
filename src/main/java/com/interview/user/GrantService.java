@@ -1,9 +1,13 @@
 package com.interview.user;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,9 +55,22 @@ public class GrantService {
         return departmentAdmins.isAdmin(employeeNo) ? "DEPARTMENT" : null;
     }
 
+    /** 미리 읽은 사람으로 본다(사람을 다시 찾지 않는다. 2026-12-19 코드 검토). */
+    private String adminVia(String employeeNo, PersonDirectory.Person person) {
+        if (permissions.isPersonalAdmin(employeeNo)) {
+            return "PERSON";
+        }
+        return departmentAdmins.isAdmin(person) ? "DEPARTMENT" : null;
+    }
+
     /** 실제 역할: 개인이나 부서로 관리자 권한이 있으면 ADMIN, 아니면 INTERVIEWER. 토큰과 화면이 이것을 쓴다. */
     public UserRole roleOf(String employeeNo) {
         return adminVia(employeeNo) != null ? UserRole.ADMIN : UserRole.INTERVIEWER;
+    }
+
+    /** 로그인처럼 사람을 이미 읽은 곳에서 쓴다. */
+    public UserRole roleOf(PersonDirectory.Person person) {
+        return adminVia(person.getEmployeeNo(), person) != null ? UserRole.ADMIN : UserRole.INTERVIEWER;
     }
 
     /**
@@ -133,21 +150,75 @@ public class GrantService {
         return build(employeeNo, Boolean.valueOf(employeeNo.equals(currentEmployeeNo)));
     }
 
+    /** 로그인 응답의 user(사람을 이미 읽었다). */
+    public UserView view(PersonDirectory.Person person) {
+        Line l = line(person.getEmployeeNo(), person);
+        return view(l, null, l.basis == null ? null : byName(l.basis.getCreatedBy()));
+    }
+
+    /**
+     * 사용자 목록의 여러 줄을 한 번에 만든다(2026-12-19 코드 검토). 사람과 "권한을 넣은 사람"의 이름을 한 명씩 찾지 않고 묶어서 읽는다
+     * (사내 USERS 는 사람 수가 많다). 순서는 받은 순서다.
+     */
+    public List<UserView> views(Collection<String> employeeNos, String currentEmployeeNo) {
+        Map<String, PersonDirectory.Person> persons = people.findAll(employeeNos);
+        List<Line> lines = new ArrayList<Line>();
+        Set<String> creators = new LinkedHashSet<String>();
+        for (String no : employeeNos) {
+            Line l = line(no, persons.get(no));
+            lines.add(l);
+            if (l.basis != null && l.basis.getCreatedBy() != null && !AuditedRow.SYSTEM.equals(l.basis.getCreatedBy())) {
+                creators.add(l.basis.getCreatedBy());
+            }
+        }
+        Map<String, PersonDirectory.Person> known = people.findAll(creators);
+        List<UserView> out = new ArrayList<UserView>();
+        for (Line l : lines) {
+            String by = null;
+            if (l.basis != null && l.basis.getCreatedBy() != null && !AuditedRow.SYSTEM.equals(l.basis.getCreatedBy())) {
+                PersonDirectory.Person p = known.get(l.basis.getCreatedBy());
+                by = p == null || p.getName() == null || p.getName().isEmpty() ? "-" : p.getName();
+            }
+            out.add(view(l, Boolean.valueOf(l.employeeNo.equals(currentEmployeeNo)), by));
+        }
+        return out;
+    }
+
     private UserView build(String employeeNo, Boolean me) {
-        PersonDirectory.Person person = people.find(employeeNo).orElse(null);
-        String via = adminVia(employeeNo);
-        GrantDto interviewer = interviewerGrant(employeeNo);
-        PermissionAssignment basis = roleRow(employeeNo, via);
-        return new UserView(employeeNo, person == null ? "-" : person.getName(), person == null ? "-" : person.getDepartmentName(),
-                via != null ? UserRole.ADMIN : UserRole.INTERVIEWER, via, interviewer.getState() != GrantState.NONE,
-                basis == null ? null : Times.toOffset(basis.getCreatedAt()), basis == null ? null : byName(basis.getCreatedBy()),
-                via != null ? null : interviewer, me);
+        Line l = line(employeeNo, people.findStored(employeeNo).orElse(null));
+        return view(l, me, l.basis == null ? null : byName(l.basis.getCreatedBy()));
+    }
+
+    /** 한 사람의 줄에 필요한 것(사람 정보는 미리 읽은 것을 받는다. 없으면 null). */
+    private Line line(String employeeNo, PersonDirectory.Person person) {
+        Line l = new Line();
+        l.employeeNo = employeeNo;
+        l.person = person;
+        l.via = adminVia(employeeNo, person);
+        l.interviewer = interviewerGrant(employeeNo);
+        l.basis = roleRow(employeeNo, l.via, person);
+        return l;
+    }
+
+    private static UserView view(Line l, Boolean me, String createdByName) {
+        return new UserView(l.employeeNo, l.person == null ? "-" : l.person.getName(), l.person == null ? "-" : l.person.getDepartmentName(),
+                l.via != null ? UserRole.ADMIN : UserRole.INTERVIEWER, l.via, l.interviewer.getState() != GrantState.NONE,
+                l.basis == null ? null : Times.toOffset(l.basis.getCreatedAt()), createdByName,
+                l.via != null ? null : l.interviewer, me);
+    }
+
+    private static final class Line {
+        private String employeeNo;
+        private PersonDirectory.Person person;
+        private String via;
+        private GrantDto interviewer;
+        private PermissionAssignment basis;
     }
 
     /** 지금 역할을 준 권한 줄: 개인 관리자 줄, 부서로만 관리자면 그 부서 줄, 면접위원이면 쓸 수 있는 면접위원 줄 가운데 먼저 넣은 줄. */
-    private PermissionAssignment roleRow(String employeeNo, String via) {
+    private PermissionAssignment roleRow(String employeeNo, String via, PersonDirectory.Person person) {
         if ("DEPARTMENT".equals(via)) {
-            return departmentAdmins.rowOf(departmentAdmins.codeOf(employeeNo));
+            return departmentAdmins.rowOf(person == null ? null : person.getDepartmentCode());
         }
         String code = via != null ? Permission.ADMIN : Permission.INTERVIEWER;
         PermissionAssignment first = null;
@@ -172,9 +243,9 @@ public class GrantService {
      * 로그인 뒤 검사: 관리자 권한(개인 · 부서)도 쓸 수 있는 면접위원 줄도 없으면 403 GRANT_NONE.
      * 기한이 지난 줄은 지우므로 받은 적이 없는 사람과 같다. app.grant.enforce-on-login=false 이면 막지 않는다.
      */
-    public void requireUsable(String employeeNo) {
-        if (!props.isEnforceOnLogin() || roleOf(employeeNo) == UserRole.ADMIN
-                || interviewerGrant(employeeNo).getState() != GrantState.NONE) {
+    public void requireUsable(PersonDirectory.Person person) {
+        if (!props.isEnforceOnLogin() || roleOf(person) == UserRole.ADMIN
+                || interviewerGrant(person.getEmployeeNo()).getState() != GrantState.NONE) {
             return;
         }
         throw new ApiException(HttpStatus.FORBIDDEN, "GRANT_NONE", "맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.");

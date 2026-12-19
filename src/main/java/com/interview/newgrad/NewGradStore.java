@@ -490,10 +490,15 @@ class NewGradStore {
                     if (c == 0) {
                         c = NewGradGroups.natural(a.getGroupCode(), b.getGroupCode());
                     }
-                    return c != 0 ? c : a.getEmployeeNumber().compareTo(b.getEmployeeNumber());
+                    return c != 0 ? c : a.getUserId().compareTo(b.getUserId());
                 }
             });
-            Map<String, PersonDirectory.Person> users = new HashMap<String, PersonDirectory.Person>();
+            // 사람은 한 명씩 찾지 않고 한 번에 읽는다(저장된 ID 는 USERS 의 값 그대로다. 2026-12-19 코드 검토)
+            Set<String> ids = new HashSet<String>();
+            for (NewGradInterviewerSchedule m : members) {
+                ids.add(m.getUserId());
+            }
+            Map<String, PersonDirectory.Person> users = people.findAll(ids);
             List<ObjectNode> list = new ArrayList<ObjectNode>();
             String group = null;
             int memberNo = 0;
@@ -501,20 +506,17 @@ class NewGradStore {
                 String key = m.getInterviewKindCode() + ":" + m.getGroupCode();
                 memberNo = key.equals(group) ? memberNo + 1 : 1;
                 group = key;
-                if (!users.containsKey(m.getEmployeeNumber())) {
-                    users.put(m.getEmployeeNumber(), people.find(m.getEmployeeNumber()).orElse(null));
-                }
-                PersonDirectory.Person u = users.get(m.getEmployeeNumber());
+                PersonDirectory.Person u = users.get(m.getUserId());
                 ObjectNode r = Json.object();
                 r.put("interview_kind", m.getInterviewKindCode());
                 r.put("no", list.size() + 1);
                 r.put("group_code", m.getGroupCode());
                 r.put("member_no", memberNo);
-                r.put("employee_no", m.getEmployeeNumber());
+                r.put("employee_no", m.getUserId());
                 r.put("name", u == null || u.getName() == null ? NewGradNames.UNKNOWN : u.getName());
                 r.put("company", props.getDefaultCompany() == null ? "" : props.getDefaultCompany());
                 r.put("department", u == null || u.getDepartmentName() == null ? "" : u.getDepartmentName());
-                r.put("knox_id", m.getKnoxId() == null ? "" : m.getKnoxId());
+                r.put("knox_id", m.getUserId() == null ? "" : m.getUserId()); // 사용자 ID 가 녹스아이디다(2026-12-19)
                 list.add(r);
             }
             return list;

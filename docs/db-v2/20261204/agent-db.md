@@ -2,6 +2,8 @@
 
 > **지난 설계 기록(2026-12-15)**: 이 문서는 그때 정한 것과 이유의 기록이다. 그 뒤에 바뀐 것이 모두 반영돼 있지는 않다. 지금 DB 의 모양은 `docs/db-spec-oracle.md`(명세) · `docs/database.md`(결정) · `db/oracle/schema.sql` 을 본다.
 >
+> **2026-12-19 사람 ID**: 사람은 사번이 아니라 녹스아이디(사내 `USERS.KNOX_ID`)로 가리킨다(2026-12-18 결정. 칸 이름은 2026-12-19 에 `USR_ID` · `…_ID`, 길이 75자). 아래 글에 남은 "사번"은 그때의 표현이고 지금은 녹스아이디로 읽는다. 표별 칸의 형식과 직원 칸 설명은 2026-12-19 에 설계 SQL 에 맞췄다(없어진 칸 · 새 칸은 그대로다. 지금 모양은 `docs/db-spec-oracle.md`). 규칙은 `docs/inhouse-hr-tables.md`.
+>
 > **2026-12-15 없앰(대상 조건 테스트)**: 에이전트 관리의 "실제 지원자로 테스트"와 `ITV_QST_TYPE.tested_target_rule`(마지막으로 테스트한 대상 조건 글) 칸을 없앴다. `question_type_check_5` 는 `tested_target_rule` 조건을 뺐다. 아래 2절의 테스트 설명은 그 전의 기록이다.
 >
 > **2026-12-15 없앰**: `ITV_AGENT_MST.has_been_enabled`(사용 여부를 켠 적이 있는가)와 `ITV_FLW_SET.use_persona_tone`(페르소나 반영) 칸, 그 CHECK(`agent_check_8` · `agent_check_9` · `follow_up_setting_check_3`)를 없앴다. 질문을 보여 주는 면접 종류는 "사용 중이거나 만든 질문이 있는 것"으로 서버가 센다. 면접 중 꼬리 질문 추천은 질문 묶음의 페르소나를 늘 따른다. 질문 은행(쓰인 곳의 하나)도 없앴다. 생성 스크립트 `agent-db.sql` 은 손으로 고쳤고, 아래 3절의 두 칸은 지운 줄로 남긴다.
@@ -138,9 +140,9 @@ erDiagram
 | `USE_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 사용 여부. `N` 이면 새 질문을 만들지 않는다. 새로 더하면 `N` |
 | ~~`has_been_enabled`~~ | VARCHAR2(1 CHAR) | N | `'N'` | (2026-12-15 없앰) 사용 여부를 켠 적이 있는가(목업 `everUsed`). 켜면 `Y` 가 되고 다시 `N` 이 되지 않는다 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -173,9 +175,9 @@ erDiagram
 | `banned_question_updated_by` | VARCHAR2(30 CHAR) | N |  | 공통 금지 질문을 마지막으로 저장한 관리자의 사번. 관리자가 저장한 적이 없으면 `SYSTEM` |
 | `banned_question_updated_at` | TIMESTAMP | N |  | 공통 금지 질문을 마지막으로 저장한 때 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -209,9 +211,9 @@ erDiagram
 | `BAN_QST` | VARCHAR2(1000 CHAR) | Y |  | 이 질문 유형의 금지 질문 |
 | `USE_YN` | VARCHAR2(1 CHAR) | N | `'Y'` | 사용 여부. `N` 이면 질문을 만들 때 건너뛴다. 새로 더하면 `Y`(목업과 같다) |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -241,9 +243,9 @@ erDiagram
 | ~~`use_persona_tone`~~ | VARCHAR2(1 CHAR) | N | `'Y'` | (2026-12-15 없앰) 페르소나 반영. `Y` 면 그 면접위원이 고른 페르소나(면접 스타일 · 꼬리 질문 가이드 · 지침)를 따라 추천한다 **(임시: 뜻)**. 칸 이름은 목업 `usePersonaTone` 그대로 |
 | `BAN_QST` | VARCHAR2(1000 CHAR) | Y |  | 금지 질문(면접 중) |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -267,9 +269,9 @@ erDiagram
 | `QUOTE_INCL_YN` | VARCHAR2(1 CHAR) | N |  | 리포트 항목마다 근거가 된 답변을 인용하는가(목업 `include.quote`) |
 | `WRT_GUIDE` | CLOB | N |  | 리포트 작성 지침 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
@@ -296,9 +298,9 @@ erDiagram
 | `ITM_NM` | VARCHAR2(100 CHAR) | N |  | 리포트 항목 이름. 지우지 않은 것끼리, 같은 에이전트 안에서 겹치지 않는다 |
 | `DSCR` | VARCHAR2(500 CHAR) | Y |  | 무엇을 보는 항목인가(화면 "기준") |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
-| `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 관리자의 사번. 설치할 때 넣은 처음 값은 `SYSTEM` |
+| `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 넣은 때 |
-| `UPD_ID` | VARCHAR2(30 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| `UPD_ID` | VARCHAR2(75 CHAR) | N |  | 수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다 |
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:

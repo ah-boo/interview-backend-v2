@@ -25,5 +25,5 @@ public class NewGradMyGroupRow {
     private String jobCategory;
     private String majorField;
     // 조의 면접위원
-    private String employeeNumber;
+    private String userId;
 }

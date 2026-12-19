@@ -19,5 +19,5 @@ public class ExpInterviewScheduleInterviewerKey implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String interviewId;
-    private String employeeNumber;
+    private String userId;
 }

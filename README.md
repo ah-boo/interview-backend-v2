@@ -33,7 +33,7 @@ curl -X POST http://localhost:8080/api/v1/auth/dev-login \
 curl -H "Authorization: Bearer <토큰>" http://localhost:8080/api/v1/experienced/applicants
 ```
 
-- 처음 뜰 때 가짜 시드 데이터가 들어간다: 질문 유형 견본(`LocalSeedRunner`). 사람은 견본 사람 정보(`resources/people/`)이고, `E1001` 김서연이 처음 관리자(`app.permission.initial-admins`), `E1002`~`E1006` 은 견본 일정으로 면접위원 권한을 받는다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`)이 넣는다.
+- 처음 뜰 때 가짜 시드 데이터가 들어간다: 질문 유형 견본(`LocalSeedRunner`). 사람은 사내 표를 흉내 낸 H2 의 `DEV_USERS` · `DEV_DEPARTMENT`(견본 `resources/people/` 을 넣는다. 재직 · 휴직만 사람)이고, `E1001` 김서연이 처음 관리자(`app.permission.initial-admins`), `E1002`~`E1006` 은 견본 일정으로 면접위원 권한을 받는다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`)이 넣는다.
 - DB 파일은 `./data/` 에 생긴다. 지우면 시드부터 다시 시작한다. 표 이름 앞에는 `DEV_` 가 붙는다(개발 서버와 같다. `DB_TABLE_PREFIX`). 예전에 만든 `data/` 폴더가 있으면 스키마나 값이 지금과 달라 읽을 때 오류가 날 수 있다. 서버를 끄고 `data/` 를 지운 뒤 다시 띄운다([docs/setup.md](docs/setup.md) 2장).
 - Agent 없이 AI 호출(사전 리포트·질문·면접 뒤 리포트)까지 보려면 가짜 Agent 로 띄운다: `AGENT_MODE=fake ./gradlew bootRun`. 가짜 Agent 는 페르소나가 전달되는 것이 보이도록 준비된 질문 앞에 `[페르소나 이름]`을 붙인다(실제 Agent 는 페르소나를 반영한다: 면접 전 질문은 2026-11-30 부터, 면접 중 꼬리 질문 추천은 2026-12-06 부터)
 
@@ -78,7 +78,7 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 | `REDIS_SENTINEL_MASTER`, `REDIS_SENTINEL_NODES` | dev, prod | 없음 | 예: `mymaster`, `h1:26379,h2:26379,h3:26379` |
 | `REDIS_PASSWORD`, `REDIS_SENTINEL_PASSWORD` | dev, prod | 빈 값 | Redis / Sentinel 암호 |
 | `APP_INSTANCE_ID` | 전부 | 호스트 이름 | 서버 이름(`app.jobs.instance-id`) |
-| `INITIAL_ADMINS` | dev, prod | 빈 값(local 은 설정에 `E1001`) | 처음 관리자의 사번(쉼표로 여럿). 서버가 뜰 때 개인 관리자 줄이 없으면 넣는다(`app.permission.initial-admins`) |
+| `INITIAL_ADMINS` | dev, prod | 빈 값(local 은 설정에 `E1001`) | 처음 관리자의 Knox ID(쉼표로 여럿). 사내 USERS(재직 · 휴직)에서 찾아 그 값으로 넣고, 못 찾으면 넣지 않고 로그에 남긴다(2026-12-19). 서버가 뜰 때 개인 관리자 줄이 없으면 넣는다(`app.permission.initial-admins`) |
 | `MAIL_MODE` | 전부 | `off` | 메일 보내기(`off`, `log`, `knox`). [docs/mail.md](docs/mail.md) |
 | `API_DOCS_ENABLED` | 전부 | local 은 `true`, 그 밖은 `false` | API 문서 화면(Swagger UI, `/swagger-ui.html`)을 켠다. 꺼져 있으면 그 주소가 없다(404) |
 

@@ -61,8 +61,8 @@ public class FakeExperiencedSource implements ExperiencedSource {
     private static final String[][] EXEC_INTERVIEWERS = { { "고영철", "가상사업부" }, { "민경숙", "인사팀" }, { "변상호", "견본사업부" },
             { "설은주", "인사팀" }, { "탁재윤", "예시사업부" }, { "함정민", "예시연구소" } };
     /** 사용자 시드의 면접위원: [자리, 사번, 이름, 부서, 녹스아이디]. 자리마다 정한 칸(slots)의 기술면접에 들어간다. */
-    private static final String[][] DEMO = { { "0", "E1002", "박준호", "SW개발1팀", "junho.park" }, { "0", "E1003", "이하린", "HW설계팀", "harin.lee" },
-            { "1", "E1004", "최민재", "AI연구소", "minjae.choi" } };
+    private static final String[][] DEMO = { { "0", "E1002", "박준호", "SW개발1팀", "E1002" }, { "0", "E1003", "이하린", "HW설계팀", "E1003" },
+            { "1", "E1004", "최민재", "AI연구소", "E1004" } };
     private static final int[][] DEMO_SLOTS = { { 1, 3, 5 }, { 0, 2, 4 }, { 1, 4, 6 } };
 
     private final ExperiencedProperties props;
@@ -188,7 +188,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
             a.put("large_job_code", "LJ" + (1 + i % 3));
             a.put("middle_job_code", "MJ" + (1 + i % 3) + (1 + i % 2));
             a.put("small_job_code", "SJ" + (1 + i % 3) + (1 + i % 2) + (1 + i % 4));
-            // 채용담당자 사번(ITV_EXP_APLCNT_MST.RECRTR_EMP_NO): 화면이 사람 정보에서 이름을 찾는다. 사람 정보 견본(people/sample-people.tsv)에 있는 사번을 쓴다(2026-12-16)
+            // 채용담당자 사번(ITV_EXP_APLCNT_MST.RECRTR_ID): 화면이 사람 정보에서 이름을 찾는다. 사람 정보 견본(people/sample-people.tsv)에 있는 사번을 쓴다(2026-12-16)
             a.put("recruiter_code", RECRUITERS[i % RECRUITERS.length]);
             a.put("data_base_date", Times.today().minusDays(7).toString());
             a.put("source_updated_at", Times.today().minusDays(3).atTime(9, 0).plusMinutes(i).toString() + ":00");
@@ -456,7 +456,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
                     job.add(interviewer(seat[1], seat[2], seat[3], seat[4]));
                 } else {
                     int m = (deptIdx * 3 + k) % JOB_INTERVIEWERS.length;
-                    job.add(interviewer("K" + (2001 + m), JOB_INTERVIEWERS[m], dept(i)[1], "iv" + (2001 + m)));
+                    job.add(interviewer("K" + (2001 + m), JOB_INTERVIEWERS[m], dept(i)[1], "K" + (2001 + m)));
                 }
             }
             rows.add(interview(i, "JOB", date, SLOTS[si], plusHour(SLOTS[si]), "A동 30" + ((di % 3) + 1) + "호", job));
@@ -464,7 +464,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
             ArrayNode exec = Json.array();
             for (int k = 0; k < 3; k++) {
                 int m = (di + k * 2) % EXEC_INTERVIEWERS.length;
-                exec.add(interviewer("K" + (1001 + m), EXEC_INTERVIEWERS[m][0], EXEC_INTERVIEWERS[m][1], "iv" + (1001 + m)));
+                exec.add(interviewer("K" + (1001 + m), EXEC_INTERVIEWERS[m][0], EXEC_INTERVIEWERS[m][1], "K" + (1001 + m)));
             }
             rows.add(interview(i, "PERSONALITY", date, slot2, plusHour(slot2), "B동 50" + ((di % 2) + 1) + "호", exec));
         }
@@ -484,9 +484,10 @@ public class FakeExperiencedSource implements ExperiencedSource {
         return r;
     }
 
-    private static ObjectNode interviewer(String employeeNo, String name, String dept, String knoxId) {
+    /** 견본 면접위원. 서버는 knox_id 를 사람 ID 로 쓰고 employee_no 는 읽지 않는다(2026-12-18). 사내 뷰처럼 사번 자리에는 지어낸 숫자를 둔다. */
+    private static ObjectNode interviewer(String id, String name, String dept, String knoxId) {
         ObjectNode o = Json.object();
-        o.put("employee_no", employeeNo);
+        o.put("employee_no", "9" + id.substring(1));
         o.put("name", name);
         o.put("dept_name", dept);
         o.put("knox_id", knoxId);

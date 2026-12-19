@@ -80,7 +80,7 @@ public abstract class ApiTestSupport {
         for (String employeeNo : SEED_INTERVIEWERS) {
             PermissionAssignment row = null;
             boolean usable = false;
-            for (PermissionAssignment a : seedPermissionRepository.findByEmployeeNumber(employeeNo)) {
+            for (PermissionAssignment a : seedPermissionRepository.findByUserId(employeeNo)) {
                 if (Permission.INTERVIEWER.equals(a.getPermissionCode())) {
                     usable = usable || (!a.getStartAt().isAfter(now) && (a.getEndAt() == null || a.getEndAt().isAfter(now)));
                     if (PermissionAssignment.NEW_GRAD_SCHEDULE.equals(a.getGrantSource())) {
@@ -94,7 +94,7 @@ public abstract class ApiTestSupport {
             if (row == null) {
                 row = new PermissionAssignment();
                 row.setPermissionCode(Permission.INTERVIEWER);
-                row.setEmployeeNumber(employeeNo);
+                row.setUserId(employeeNo);
                 row.setGrantSource(PermissionAssignment.NEW_GRAD_SCHEDULE);
                 row.setStartAt(now.minusDays(1));
                 row.stamp(AuditedRow.SYSTEM, now);

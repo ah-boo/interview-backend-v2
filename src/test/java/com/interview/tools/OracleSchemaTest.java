@@ -124,8 +124,8 @@ class OracleSchemaTest {
     @Test
     void compositePrimaryKeysFollowTheDesignOrder() throws Exception {
         String schema = OracleSchemaGenerator.generate();
-        assertThat(schema).contains("primary key (INTV_ID, EMP_NO)").doesNotContain("primary key (EMP_NO, INTV_ID)");
-        assertThat(schema).contains("primary key (RECRT_ID, INTV_TYPE_CD, GRP_CD, EMP_NO)");
+        assertThat(schema).contains("primary key (INTV_ID, USR_ID)").doesNotContain("primary key (USR_ID, INTV_ID)");
+        assertThat(schema).contains("primary key (RECRT_ID, INTV_TYPE_CD, GRP_CD, USR_ID)");
     }
 
     /**
@@ -154,7 +154,7 @@ class OracleSchemaTest {
             for (String column : columns.subList(key.size(), tail)) {
                 boolean foreign = foreignKeys.getOrDefault(table.getKey(), new HashSet<String>()).contains(column);
                 assertThat(foreign && keysEnded).as(table.getKey() + "." + column + " 은 외래 키라 다른 칸보다 위").isFalse();
-                keysEnded = keysEnded || !(foreign || "APLCNT_NO".equals(column) || "EMP_NO".equals(column));
+                keysEnded = keysEnded || !(foreign || "APLCNT_NO".equals(column) || "USR_ID".equals(column));
             }
         }
     }

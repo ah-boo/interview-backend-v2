@@ -163,9 +163,9 @@ public class ExpRoomService {
         if (ExpInterviewSession.ENDED.equals(room.getSessionStatus())) {
             throw ApiException.conflict("ROOM_ALREADY_ENDED", "이미 종료된 방입니다.");
         }
-        String main = room.getMainInterviewerEmployeeNumber();
+        String main = room.getMainInterviewerId();
         if (audio && !user.getEmployeeNo().equals(main) && (main == null || !ExpInterviewSession.LIVE.equals(room.getSessionStatus()))) {
-            room.setMainInterviewerEmployeeNumber(user.getEmployeeNo());
+            room.setMainInterviewerId(user.getEmployeeNo());
             room.touch(user.getEmployeeNo(), Times.now());
             sessionRepository.save(room);
         }
@@ -258,7 +258,7 @@ public class ExpRoomService {
         if (a == null) {
             a = new ExpFollowUpAdoption();
             a.setRecommendationId(r.getId());
-            a.setEmployeeNumber(user.getEmployeeNo());
+            a.setUserId(user.getEmployeeNo());
             a.setAdoptionMethod(how);
             a.stamp(user.getEmployeeNo(), now);
             a.setFresh(true);
@@ -315,8 +315,8 @@ public class ExpRoomService {
     /** 물었음 표시 하나를 넣거나 지운다(지우면 줄을 실제로 지운다. 새 DB 구상 2절 10.5). 받아 적은 말로 저절로 붙일 때도 쓴다. */
     void mark(String questionId, String recommendationId, String employeeNo, boolean asked, Integer atSeq, ExpInterviewSession room) {
         List<ExpQuestionAskedMark> existing = questionId != null
-                ? markRepository.findByEmployeeNumberAndQuestionIdIn(employeeNo, java.util.Collections.singletonList(questionId))
-                : markRepository.findByEmployeeNumberAndRecommendationIdIn(employeeNo, java.util.Collections.singletonList(recommendationId));
+                ? markRepository.findByUserIdAndQuestionIdIn(employeeNo, java.util.Collections.singletonList(questionId))
+                : markRepository.findByUserIdAndRecommendationIdIn(employeeNo, java.util.Collections.singletonList(recommendationId));
         if (!asked) {
             markRepository.deleteAll(existing);
             return;
@@ -333,7 +333,7 @@ public class ExpRoomService {
             seq = Integer.valueOf(last);
         }
         ExpQuestionAskedMark m = new ExpQuestionAskedMark();
-        m.setEmployeeNumber(employeeNo);
+        m.setUserId(employeeNo);
         m.setQuestionId(questionId);
         m.setRecommendationId(recommendationId);
         m.setAskedAtSequenceNumber(seq);

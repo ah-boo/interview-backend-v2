@@ -81,12 +81,12 @@ public class ExpMailWork {
         }
         LocalDateTime now = Times.now();
         int added = 0;
-        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(interviewKey)) {
-            ExpMailDelivery d = mailRepository.findById(new ExpMailDeliveryKey(interviewKey, m.getEmployeeNumber())).orElse(null);
+        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(interviewKey)) {
+            ExpMailDelivery d = mailRepository.findById(new ExpMailDeliveryKey(interviewKey, m.getUserId())).orElse(null);
             if (d == null) {
                 d = new ExpMailDelivery();
                 d.setInterviewId(interviewKey);
-                d.setEmployeeNumber(m.getEmployeeNumber());
+                d.setUserId(m.getUserId());
                 d.stamp(SYSTEM, now);
                 d.setFresh(true);
             } else {
@@ -124,12 +124,12 @@ public class ExpMailWork {
         final LocalDateTime start = Times.now();
         for (final ExpMailDelivery d : mailRepository.findByDeliveryStatusAndLastAttemptedAtLessThanAndDeletedFalse(ExpInterviewReport.RUNNING,
                 start.minusSeconds(props.getStuckSeconds()))) {
-            finish(d.getInterviewId(), d.getEmployeeNumber(), null, "보내는 중에 서버가 멈췄습니다.");
+            finish(d.getInterviewId(), d.getUserId(), null, "보내는 중에 서버가 멈췄습니다.");
         }
         int tried = 0;
         for (ExpMailDelivery d : mailRepository.findClaimable(start)) {
             final String key = d.getInterviewId();
-            final String no = d.getEmployeeNumber();
+            final String no = d.getUserId();
             Integer claimed = tx.execute(status -> Integer.valueOf(mailRepository.claim(key, no, Times.now())));
             if (claimed == null || claimed.intValue() != 1) {
                 continue;
@@ -138,7 +138,7 @@ public class ExpMailWork {
             String error = null;
             String email = null;
             try {
-                email = people.find(no).map(PersonDirectory.Person::getEmail).map(String::trim).filter(x -> !x.isEmpty()).orElse(null);
+                email = people.findStored(no).map(PersonDirectory.Person::getEmail).map(String::trim).filter(x -> !x.isEmpty()).orElse(null);
                 if (email == null) {
                     throw new MailSendException("받는 사람의 메일 주소가 없습니다(사내 사람 정보).");
                 }
@@ -197,9 +197,9 @@ public class ExpMailWork {
     /** 보낼 메일: 받는 사람(사번 · 녹스 아이디 · 메일 주소 · 이름)과 리포트로 만든 제목 · 본문. 녹스 아이디는 지금 일정의 면접위원 줄에서 읽는다. */
     private MailMessage message(String key, String employeeNo, String email) {
         String knoxId = null;
-        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(key)) {
-            if (employeeNo.equals(m.getEmployeeNumber())) {
-                knoxId = m.getKnoxId();
+        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(key)) {
+            if (employeeNo.equals(m.getUserId())) {
+                knoxId = m.getUserId(); // 사용자 ID 가 녹스아이디다(2026-12-19)
             }
         }
         ExpInterviewSchedule s = scheduleRepository.findById(key).orElse(null);

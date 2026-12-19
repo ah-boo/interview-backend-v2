@@ -28,7 +28,7 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "ITV_PERM_ASGN", indexes = {
-        @Index(name = "IX_ITV_PERM_ASGN_01", columnList = "EMP_NO"),
+        @Index(name = "IX_ITV_PERM_ASGN_01", columnList = "USR_ID"),
         @Index(name = "IX_ITV_PERM_ASGN_02", columnList = "DEPT_CD") })
 @Getter
 @Setter
@@ -55,12 +55,12 @@ public class PermissionAssignment extends AuditedRow {
     @Column(name = "PERM_CD", nullable = false, length = 30)
     private String permissionCode;
 
-    /** 받은 사람의 사번(사내 USERS.EMP_NO). 개인에게 준 줄만 */
-    @Column(name = "EMP_NO", length = 30)
-    private String employeeNumber;
+    /** 받은 사람의 사용자 ID(녹스아이디 → 사내 USERS.KNOX_ID). 개인에게 준 줄만 */
+    @Column(name = "USR_ID", length = 75)
+    private String userId;
 
-    /** 받은 부서의 코드(사내 DEPARTMENT.DEPT_CODE). 부서에 준 줄만 */
-    @Column(name = "DEPT_CD", length = 30)
+    /** 받은 부서의 코드(사내 DEPARTMENT.DEPT_CODE. 사내 정의가 120바이트라 120자. 2026-12-19 30자에서 늘림). 부서에 준 줄만 */
+    @Column(name = "DEPT_CD", length = 120)
     private String departmentCode;
 
     /** 받은 곳 MANUAL · NEW_GRAD_SCHEDULE · EXPERIENCED_SCHEDULE */

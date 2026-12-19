@@ -45,6 +45,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class NewGradScheduleService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(NewGradScheduleService.class);
+
     /** 조회에서 두 면접 종류를 함께 볼 때의 interviewType. */
     static final String ALL = "ALL";
 
@@ -326,6 +328,28 @@ public class NewGradScheduleService {
                 keep.add(m.groupCode);
             }
         }
+        // 계정은 사내 USERS 에서 찾은 녹스아이디만 넣는다(2026-12-19 사용자 규칙). 저장할 줄(면접일이 지나 그대로 두는 조 제외)의 녹스아이디를
+        // 한 번에 찾고, 재직 · 휴직자 가운데 없는 것이 있으면 파일을 받지 않는다. 저장하는 값은 파일의 글자가 아니라 USERS 의 값이다
+        Set<String> asked = new LinkedHashSet<String>();
+        for (ObjectNode r : fresh) {
+            if (!keep.contains(s(r, "group_code"))) {
+                asked.add(s(r, "knox_id"));
+            }
+        }
+        Map<String, PersonDirectory.Person> known = people.resolveAll(asked);
+        List<String> missing = new ArrayList<String>();
+        for (int i = 0; i < fresh.size(); i++) {
+            ObjectNode r = fresh.get(i);
+            if (!keep.contains(s(r, "group_code")) && !known.containsKey(s(r, "knox_id"))) {
+                missing.add(lineOf(lines, i) + "행 " + s(r, "knox_id"));
+            }
+        }
+        if (!missing.isEmpty()) {
+            int shown = Math.min(10, missing.size());
+            throw ApiException.badRequest("KNOX_ID_NOT_FOUND", "면접위원 파일에 사내 인사 정보(재직 · 휴직)에서 찾을 수 없는 녹스아이디가 " + missing.size() + "건 있습니다: "
+                    + String.join(", ", missing.subList(0, shown)) + (missing.size() > shown ? " 외 " + (missing.size() - shown) + "건" : "")
+                    + ". 녹스아이디를 고친 뒤 다시 올려 주세요.");
+        }
         Map<String, NewGradScheduleStore.Member> coming = new LinkedHashMap<String, NewGradScheduleStore.Member>();
         Set<String> freshCodes = new LinkedHashSet<String>();
         for (ObjectNode r : fresh) {
@@ -333,7 +357,7 @@ public class NewGradScheduleService {
             if (keep.contains(code)) {
                 continue;
             }
-            String knox = s(r, "knox_id");
+            String knox = known.get(s(r, "knox_id")).getEmployeeNo();
             freshCodes.add(code);
             // 같은 조에 같은 녹스아이디가 두 번이면 첫 줄만. 사용자 ID(USR_ID)에 녹스아이디를 넣는다
             if (!coming.containsKey(code + "\n" + knox)) {
@@ -395,11 +419,25 @@ public class NewGradScheduleService {
         }
         state.seats.addAll(seats.values());
         Set<String> seen = new HashSet<String>();
+        // 사람 ID 는 녹스아이디이고(2026-12-18. 올리는 파일과 같다), 사내 USERS 에서 찾은 값만 넣는다(2026-12-19). 못 찾은 줄은 받지 않고 로그에 남긴다
+        Set<String> asked = new LinkedHashSet<String>();
+        for (ObjectNode r : memberRows) {
+            asked.add(s(r, "knox_id"));
+        }
+        Map<String, PersonDirectory.Person> known = people.resolveAll(asked);
         for (ObjectNode r : memberRows) {
             String code = s(r, "group_code");
-            // 사람 ID 는 녹스아이디다(2026-12-18. 올리는 파일과 같다)
-            String no = s(r, "knox_id");
-            if (code.isEmpty() || no.isEmpty() || code.length() > 30 || no.length() > 75 || !seen.add(code + "\n" + no)) {
+            String raw = s(r, "knox_id");
+            if (code.isEmpty() || raw.isEmpty() || code.length() > 30 || raw.length() > 75) {
+                continue;
+            }
+            PersonDirectory.Person person = known.get(raw);
+            if (person == null) {
+                log.warn("사내 인사 정보에 없는 녹스아이디라 면접위원 일정에 넣지 않았습니다: 조 {} {}", code, raw);
+                continue;
+            }
+            String no = person.getEmployeeNo();
+            if (!seen.add(code + "\n" + no)) {
                 continue;
             }
             state.members.add(new NewGradScheduleStore.Member(code, no));
@@ -568,7 +606,8 @@ public class NewGradScheduleService {
 
     /** 사번이 정확히 맞는 사람을 인사 정보에서 찾아 풀에 더한다. 찾았으면 그 사람. */
     private Member fromHr(Map<String, Member> pool, String employeeNo) {
-        String key = employeeNo == null ? "" : employeeNo.trim().toUpperCase();
+        // 대문자로 바꾸지 않는다(2026-12-19). 사람 정보가 대소문자를 가리지 않고 찾고, 풀에는 USERS 의 값으로 넣는다
+        String key = employeeNo == null ? "" : employeeNo.trim();
         if (key.isEmpty() || pool.containsKey(key)) {
             return pool.get(key);
         }

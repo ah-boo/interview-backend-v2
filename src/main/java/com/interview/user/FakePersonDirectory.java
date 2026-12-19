@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 /**
  * app.hr.mode=fake: 지어낸 견본 사람 · 부서(리소스 `people/sample-people.tsv` · `people/sample-departments.tsv`)를 DB 없이 메모리에서 읽는다. 실제 사람 · 부서가 아니다.
  * 같은 파일을 로컬 · 테스트의 USERS · DEPARTMENT 표에도 넣는다(app.hr.mode=db 의 견본. HrSampleSeed). 2026-12-18 부터 기본은 db 이고,
- * 이 구현은 DB 없이 도는 단위 테스트가 쓴다. 재직(STATUS 0)만 사람으로 본다.
+ * 이 구현은 DB 없이 도는 단위 테스트가 쓴다. 재직(STATUS 0) · 휴직(3)만 사람으로 본다.
  * 메일 주소는 예시용 도메인 example.com 이다(실제로 가지 않는다). 신입 견본 · 가짜 채용 시스템(FakeExperiencedSource)의 면접위원과 테스트가 쓰는 사번이 들어 있다.
  */
 @Component
@@ -38,8 +38,8 @@ public class FakePersonDirectory implements PersonDirectory {
             if (d == null) {
                 throw new IllegalStateException("견본 사람의 부서가 견본 부서에 없습니다: " + p.get("EMP_NO") + " " + p.get("DEPT_CODE"));
             }
-            // 재직(0)만 사람으로 보고, 사람 ID 는 녹스아이디다(DbPersonDirectory 와 같다. 2026-12-18)
-            if (HrUser.EMPLOYED.equals(p.get("STATUS"))) {
+            // 재직(0) · 휴직(3)만 사람으로 보고(2026-12-19), 사람 ID 는 녹스아이디다(DbPersonDirectory 와 같다. 2026-12-18)
+            if (HrUser.ACTIVE.contains(p.get("STATUS"))) {
                 String mail = p.get("EMAIL");
                 String id = p.get("KNOX_ID");
                 people.put(id, new Person(id, id, d.getCode(), d.getName(), p.get("NAME"), mail.isEmpty() ? null : mail));

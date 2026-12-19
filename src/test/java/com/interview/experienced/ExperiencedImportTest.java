@@ -339,6 +339,30 @@ class ExperiencedImportTest extends ApiTestSupport {
             imports.fail(stoppedAgain.getId(), "E1001", "테스트: 칸보다 긴 사업부 코드");
         }
         assertThat(applicantRepository.findById(id).get().getDepartmentCode()).as("긴 값을 저장하지 않는다").isNotEqualTo(longCode.toString());
+
+        // 채용담당자는 사내 USERS 에서 찾은 녹스아이디만 넣는다(2026-12-19 사용자 규칙). 없는 ID 는 저장하지 않고 멈춘다
+        String recruiter = applicantRepository.findById(id).get().getRecruiterId();
+        assertThat(recruiter).isNotEmpty();
+        Map<String, List<ObjectNode>> unknown = source.fetchApplicants(null);
+        find(unknown.get(ExpKinds.APPLICANT), id).put("recruiter_code", "NOBODY99");
+        ExpImport stoppedThird = imports.begin("E1001", ExpImport.KIND_APPLICANT);
+        try {
+            importer.runApplicants(stoppedThird.getId(), unknown, "E1001", "김서연", false);
+            org.assertj.core.api.Assertions.fail("사내 인사 정보에 없는 채용담당자인데 멈추지 않았다");
+        } catch (com.interview.common.ApiException e) {
+            assertThat(e.getCode()).isEqualTo("EXP_RECRUITER_NOT_FOUND");
+            assertThat(e.getMessage()).contains("지원자 " + id + " NOBODY99");
+        } finally {
+            imports.fail(stoppedThird.getId(), "E1001", "테스트: 없는 채용담당자");
+        }
+        assertThat(applicantRepository.findById(id).get().getRecruiterId()).isEqualTo(recruiter);
+        // 대소문자만 다르게 온 ID 는 USERS 의 값으로 바꿔 보므로 "수정됨"이 되지 않고 저장된 값도 그대로다
+        Map<String, List<ObjectNode>> lower = source.fetchApplicants(null);
+        find(lower.get(ExpKinds.APPLICANT), id).put("recruiter_code", " " + recruiter.toLowerCase(java.util.Locale.ROOT) + " ");
+        ExpImport cased = imports.begin("E1001", ExpImport.KIND_APPLICANT);
+        importer.runApplicants(cased.getId(), lower, "E1001", "김서연", false);
+        assertThat(importRepository.findById(cased.getId()).get().getUpdatedApplicantCount()).isZero();
+        assertThat(applicantRepository.findById(id).get().getRecruiterId()).isEqualTo(recruiter);
     }
 
     private static ObjectNode find(List<ObjectNode> rows, String applicantId) {

@@ -5,7 +5,7 @@ description: DB 표나 칸을 읽거나 쓰는 코드를 만들기 전에 쓴다
 
 # DB 표 · 칸 찾기(이름을 추측하지 않는다)
 
-2026-12-17 부터 표 · 칸 이름은 명명 규칙의 약어다(`ITV_EXP_INTV_SESS.STRT_ID`). **이름만 보고 뜻을 정하지 않는다.** `STRT_DT` 는 시작 시각이고 `STRT_ID` 는 시작을 누른 사람의 사번이다. 규칙의 원본은 `AGENTS.md` 2장 · 2.1절과 `docs/db-naming-rule.md` 다.
+2026-12-17 부터 표 · 칸 이름은 명명 규칙의 약어다(`ITV_EXP_INTV_SESS.STRT_ID`). **이름만 보고 뜻을 정하지 않는다.** `STRT_DT` 는 시작 시각이고 `STRT_ID` 는 시작을 누른 사람의 ID(녹스아이디)다. 규칙의 원본은 `AGENTS.md` 2장 · 2.1절과 `docs/db-naming-rule.md` 다.
 
 ## 언제 쓰는가
 

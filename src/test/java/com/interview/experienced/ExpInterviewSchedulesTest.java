@@ -87,8 +87,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             first.add(row("T3-DUP", NEXT, "JOB", far, "10:00", "11:00", "T동 1호"));
             first.add(row("T3-KIND", NEXT, "NOPE", far, "13:00", "14:00", "T동 1호"));
             first.add(row("T3-NONE", "EX-NONE-0001", "JOB", far, "10:00", "11:00", "T동 1호"));
-            // 끝 시각이 시작보다 빠르면 끝 시각을 넣지 않는다. 같은 사번은 한 번만 넣는다
-            first.add(row("T3-PAST", NO_SCHEDULE, "JOB", yesterday, "10:00", "09:00", "T동 2호", "E1004", "E1004", "T3-NOBODY"));
+            // 끝 시각이 시작보다 빠르면 끝 시각을 넣지 않는다. 같은 사람은 한 번만 넣는다(대소문자만 다른 ID 도 같은 사람이다. 2026-12-19)
+            first.add(row("T3-PAST", NO_SCHEDULE, "JOB", yesterday, "10:00", "09:00", "T동 2호", "E1004", "e1004", "e1005"));
             // 필수 칸이 빈 줄 · 면접ID가 겹친 줄은 받지 않는다
             first.add(row("T3-BAD", NEXT, "JOB", "", "10:00", "11:00", ""));
             first.add(row("T3-DUP", NEXT, "JOB", far, "15:00", "16:00", ""));
@@ -109,8 +109,9 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             ObjectNode pastRow = find("T3-PAST");
             assertThat(pastRow.get("end_time").asText()).isEmpty();
             assertThat(pastRow.get("interviewers").size()).isEqualTo(2);
-            // 사용자 표에 없는 면접위원의 이름은 - 로 나온다
-            assertThat(member(pastRow, "T3-NOBODY").get("name").asText()).isEqualTo("-");
+            // 받은 글자(e1005)가 아니라 사내 USERS 의 녹스아이디(E1005)로 저장하고, 이름은 USERS 에서 찾는다(2026-12-19)
+            assertThat(member(pastRow, "e1005")).isNull();
+            assertThat(member(pastRow, "E1005").get("name").asText()).isNotEqualTo("-");
             assertThat(member(pastRow, "E1004").get("name").asText()).isNotEqualTo("-");
 
             // 2. 다시 받는다: 바뀐 줄은 고치고, 오지 않은 줄은 지움 표시하고, 면접일이 지났거나 방을 시작한 일정은 그대로 둔다
@@ -587,9 +588,14 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         ((ObjectNode) tooLong.get("interviewers").get(0)).put("knox_id", longId.toString());
         assertThatThrownBy(() -> refresh(with(base, tooLong), new HashSet<String>())).isInstanceOf(ApiException.class)
                 .extracting(e -> ((ApiException) e).getCode()).isEqualTo("EXP_VALUE_TOO_LONG");
+        // 사내 USERS(재직 · 휴직)에 없는 Knox ID 도 넣지 않고 멈춘다(2026-12-19 사용자 규칙). 없는 사람 · 퇴직자 모두, 어느 지원자의 면접인지 알린다
+        final ObjectNode nobody = row("T3-NOBODY", NO_SCHEDULE, "JOB", day, "10:00", "11:00", "T동 1호", "E1003", "T3-WHO-IS", "T9104");
+        assertThatThrownBy(() -> refresh(with(base, nobody), new HashSet<String>())).isInstanceOf(ApiException.class)
+                .hasMessageContaining("2건").hasMessageContaining("지원자 " + NO_SCHEDULE + "(JOB) T3-WHO-IS").hasMessageContaining("T9104")
+                .extracting(e -> ((ApiException) e).getCode()).isEqualTo("EXP_INTERVIEWER_NOT_FOUND");
         // 멈춘 불러오기는 아무것도 바꾸지 않는다
         for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
-            assertThat(e.getScheduleNumber()).isNotIn("T3-NOKNOX", "T3-LONGKNOX");
+            assertThat(e.getScheduleNumber()).isNotIn("T3-NOKNOX", "T3-LONGKNOX", "T3-NOBODY");
         }
     }
 

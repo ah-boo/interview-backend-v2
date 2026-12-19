@@ -33,7 +33,7 @@
 ## 2. 공통 규칙
 
 - **타입**: 글자는 `VARCHAR2(n CHAR)`(글자 수 기준), 긴 글은 `CLOB`, 숫자는 `NUMBER(p)` · `NUMBER(p,s)`, 때는 `TIMESTAMP`. 참 · 거짓은 `VARCHAR2(1 CHAR)` 에 `Y` · `N` 을 넣고 CHECK 로 막는다.
-- **공통 칸**(거의 모든 표): `REG_ID` 등록아이디(사번, 서버가 넣은 줄은 `SYSTEM`), `REG_DT` 등록일시, `UPD_ID` 수정아이디, `UPD_DT` 수정일시, `DEL_YN` 삭제 유무(Y/N). 표의 맨 끝에 이 순서로 둔다. 줄은 지우지 않고 `DEL_YN = Y` 로 표시한다.
+- **공통 칸**(거의 모든 표): `REG_ID` 등록아이디(녹스아이디, 서버가 넣은 줄은 `SYSTEM`), `REG_DT` 등록일시, `UPD_ID` 수정아이디, `UPD_DT` 수정일시, `DEL_YN` 삭제 유무(Y/N). 표의 맨 끝에 이 순서로 둔다. 줄은 지우지 않고 `DEL_YN = Y` 로 표시한다.
 - **이름**: 표 `ITV_…`, 기본 키 `PK_표`, 외래 키 `FK_표_번호`, CHECK `CK_표_번호`, 인덱스 `IX_표_번호`. 유니크(UK)는 쓰지 않는다(겹침은 서버가 막는다). 아래 명세의 "기본 키"에는 칸만 적었다.
 - **기본값**: 칸의 DEFAULT 는 `design-constraints.sql` 이 건다(`ALTER TABLE … MODIFY`). 값은 설계 SQL(`docs/db-v2/20261204/*.sql`)에 있다.
 - **글자 ID**: 접두사 3자 + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 8자리(예 `NGK2026121500000001`). 접두사와 형식은 표마다 CHECK(`REGEXP_LIKE`)로 막는다.
@@ -1723,7 +1723,7 @@ erDiagram
 | 10 | `LRG_JOB_CD` | 대직무 코드 | VARCHAR2(30 CHAR) | Y |  | 커리어스의 대직무. 채용 시스템 뷰의 large_job_code. JD 를 찾을 때 쓴다(2026-12-18) |
 | 11 | `MID_JOB_CD` | 중직무 코드 | VARCHAR2(30 CHAR) | Y |  | 공채 등록용 중직무. 채용 시스템 뷰의 middle_job_code. JD 를 찾을 때 쓴다(2026-12-18) |
 | 12 | `SML_JOB_CD` | 소직무 코드 | VARCHAR2(30 CHAR) | Y |  | 공채 등록용 소직무. 채용 시스템 뷰의 small_job_code. JD 를 찾을 때 쓴다(2026-12-18) |
-| 13 | `RECRTR_ID` | 채용담당자 ID | VARCHAR2(75 CHAR) | Y |  | 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다). 녹스아이디인지 사번인지 사내에서 확인한다(2026-12-18) |
+| 13 | `RECRTR_ID` | 채용담당자 ID | VARCHAR2(75 CHAR) | Y |  | 뷰의 recruiter_code. 채용 시스템이 녹스아이디로 준다(2026-12-19 확인). 사내 USERS 에서 찾은 녹스아이디를 넣는다(지금은 화면 · AI 에 쓰지 않는다) |
 | 14 | `DATA_BASE_DT` | 데이터기준일 | TIMESTAMP | Y |  | 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 15 | `SRC_UPD_DT` | 원본 기준일 | TIMESTAMP | Y |  | 채용 시스템 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일. 시각까지). 불러올 때 읽는 범위를 거르는 값이고 참고용이다. 수정됐는지는 받은 내용을 우리 DB 의 것과 칸마다 비교해 가른다(2026-12-17) |
 | 16 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |

@@ -112,7 +112,7 @@ COMMENT ON COLUMN ITV_EXP_APLCNT_MST.DEPT_CD IS '부서 코드. 지원한 사업
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.LRG_JOB_CD IS '대직무 코드. 커리어스의 대직무. 채용 시스템 뷰의 large_job_code. JD 를 찾을 때 쓴다(2026-12-18)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.MID_JOB_CD IS '중직무 코드. 공채 등록용 중직무. 채용 시스템 뷰의 middle_job_code. JD 를 찾을 때 쓴다(2026-12-18)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.SML_JOB_CD IS '소직무 코드. 공채 등록용 소직무. 채용 시스템 뷰의 small_job_code. JD 를 찾을 때 쓴다(2026-12-18)';
-COMMENT ON COLUMN ITV_EXP_APLCNT_MST.RECRTR_ID IS '채용담당자 ID. 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다). 녹스아이디인지 사번인지 사내에서 확인한다(2026-12-18)';
+COMMENT ON COLUMN ITV_EXP_APLCNT_MST.RECRTR_ID IS '채용담당자 ID. 뷰의 recruiter_code. 채용 시스템이 녹스아이디로 준다(2026-12-19 확인). 사내 USERS 에서 찾은 녹스아이디를 넣는다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.DATA_BASE_DT IS '데이터기준일. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.SRC_UPD_DT IS '원본 기준일. 채용 시스템 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일. 시각까지). 불러올 때 읽는 범위를 거르는 값이고 참고용이다. 수정됐는지는 받은 내용을 우리 DB 의 것과 칸마다 비교해 가른다(2026-12-17)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.MIL_SVC_STAT IS '병역사항. 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15)';

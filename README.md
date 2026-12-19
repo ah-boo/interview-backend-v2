@@ -78,7 +78,7 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 | `REDIS_SENTINEL_MASTER`, `REDIS_SENTINEL_NODES` | dev, prod | 없음 | 예: `mymaster`, `h1:26379,h2:26379,h3:26379` |
 | `REDIS_PASSWORD`, `REDIS_SENTINEL_PASSWORD` | dev, prod | 빈 값 | Redis / Sentinel 암호 |
 | `APP_INSTANCE_ID` | 전부 | 호스트 이름 | 서버 이름(`app.jobs.instance-id`) |
-| `INITIAL_ADMINS` | dev, prod | 빈 값(local 은 설정에 `E1001`) | 처음 관리자의 사번(쉼표로 여럿). 서버가 뜰 때 개인 관리자 줄이 없으면 넣는다(`app.permission.initial-admins`) |
+| `INITIAL_ADMINS` | dev, prod | 빈 값(local 은 설정에 `E1001`) | 처음 관리자의 Knox ID(쉼표로 여럿). 사내 USERS(재직 · 휴직)에서 찾아 그 값으로 넣고, 못 찾으면 넣지 않고 로그에 남긴다(2026-12-19). 서버가 뜰 때 개인 관리자 줄이 없으면 넣는다(`app.permission.initial-admins`) |
 | `MAIL_MODE` | 전부 | `off` | 메일 보내기(`off`, `log`, `knox`). [docs/mail.md](docs/mail.md) |
 | `API_DOCS_ENABLED` | 전부 | local 은 `true`, 그 밖은 `false` | API 문서 화면(Swagger UI, `/swagger-ui.html`)을 켠다. 꺼져 있으면 그 주소가 없다(404) |
 

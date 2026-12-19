@@ -189,6 +189,39 @@ class ExpStore {
         return new HashSet<String>(applicantRepository.findAllNumbers());
     }
 
+    /**
+     * 받은 지원자 줄의 채용담당자(recruiter_code)를 사내 USERS 의 녹스아이디로 바꿔 둔다(2026-12-19 사용자 규칙: 계정은 USERS 에서 찾은
+     * 녹스아이디만 넣는다. 채용담당자도 녹스아이디로 내려온다). 대소문자를 가리지 않고 찾아 USERS 의 값으로 줄을 고치므로, 저장과
+     * 비교({@link #same})가 모두 그 값으로 된다. 빈 값은 그대로 둔다. 재직 · 휴직자 가운데 없으면 저장하지 않고 멈춘다(409 EXP_RECRUITER_NOT_FOUND).
+     */
+    void resolveRecruiters(List<ObjectNode> applicants) {
+        Set<String> asked = new java.util.LinkedHashSet<String>();
+        for (ObjectNode r : applicants) {
+            String raw = ExpRows.fit(r, "recruiter_code", 75);
+            if (raw != null) {
+                asked.add(raw);
+            }
+        }
+        Map<String, PersonDirectory.Person> found = people.resolveAll(asked);
+        List<String> missing = new ArrayList<String>();
+        for (ObjectNode r : applicants) {
+            String raw = ExpRows.fit(r, "recruiter_code", 75);
+            if (raw == null) {
+                continue;
+            }
+            PersonDirectory.Person p = found.get(raw);
+            if (p == null) {
+                missing.add("지원자 " + s(r, "applicant_id") + " " + raw);
+            } else {
+                r.put("recruiter_code", p.getEmployeeNo());
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new com.interview.common.ApiException(org.springframework.http.HttpStatus.CONFLICT, "EXP_RECRUITER_NOT_FOUND", "채용 시스템의 지원자 정보에 사내 인사 정보(재직 · 휴직)에서 찾을 수 없는 채용담당자 Knox ID 가 "
+                    + missing.size() + "건 있습니다: " + ExpRows.some(missing) + ". 저장하지 않고 멈췄습니다. 채용 시스템에서 고친 뒤 다시 가져와 주세요.");
+        }
+    }
+
     /** 우리 쪽에 있는 지원자 전부의 지원자ID(지움 표시한 줄 포함). 불러올 때 새 지원자인지 가른다. */
     Set<String> knownApplicantIds() {
         return new HashSet<String>(applicantRepository.findAllIds());

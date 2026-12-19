@@ -138,7 +138,7 @@ mybatis:
 | `agent.AgentClient` | `HttpAgentClient`, `FakeAgentClient` | `app.agent.mode=http\|fake` |
 | `auth.TokenStore` | `InMemoryTokenStore`, `RedisTokenStore` | `app.token-store.type=memory\|redis` |
 | `auth.AuthProvider` | `DevLoginAuthProvider`(local), `AdSsoAuthProvider`(ad, 자리) | 프로파일 |
-| `user.PersonDirectory` | `DbPersonDirectory`(같은 DB 계정의 사내 `USERS` · `DEPARTMENT` 표를 읽는다. 2026-12-18. 재직 `STATUS = '0'` 만 사람. **사람 ID 는 녹스아이디**(`USERS.KNOX_ID`. 2026-12-18): 우리 직원 칸(`USR_ID` · `REG_ID` 등. 75자. 2026-12-19 에 `EMP_NO` 를 `USR_ID` 로 바꿨다)에는 녹스아이디가 들어간다. 표는 `user.HrUser` · `HrDepartment`, 로컬 · 테스트는 H2 에 표를 만들고 견본을 넣는다 `user.HrSampleSeed`), `FakePersonDirectory`(같은 견본 `people/sample-people.tsv` · `people/sample-departments.tsv` 를 DB 없이 읽는다. 단위 테스트용). 이름 · 부서 보이기(없으면 `-`), 관리자 추가의 사번 찾기, 부서 찾기 · 부서의 사람 수, 경력 리포트 메일의 받는 사람 주소(`USERS.EMAIL`). prod 에서 `fake` 면 뜨지 않고 dev 는 시작할 때 경고한다(`user.PersonDirectoryGuard`) | `app.hr.mode=db\|fake`(기본 db) |
+| `user.PersonDirectory` | `DbPersonDirectory`(같은 DB 계정의 사내 `USERS` · `DEPARTMENT` 표를 읽는다. 2026-12-18. 재직 `STATUS = '0'` · 휴직 `'3'` 만 사람(2026-12-19). **사람 ID 는 녹스아이디**(`USERS.KNOX_ID`. 2026-12-18): 우리 직원 칸(`USR_ID` · `REG_ID` 등. 75자. 2026-12-19 에 `EMP_NO` 를 `USR_ID` 로 바꿨다)에는 녹스아이디가 들어간다. **계정을 넣을 때는 밖에서 받은 글자를 그대로 넣지 않고 사내 USERS 에서 찾은 녹스아이디(USERS 의 값)만 넣고, 이름 · 부서 · 메일은 저장하지 않고 그 ID 로 USERS 에서 읽는다(2026-12-19 사용자 규칙. 넣는 곳은 테스트 `tools/AccountColumnWriteTest` 의 목록에 있어야 한다. `docs/inhouse-hr-tables.md` 4장).** 밖에서 받은 ID 여럿은 `PersonDirectory.resolveAll` 로 한 번에 찾는다. 표는 `user.HrUser` · `HrDepartment`, 로컬 · 테스트는 H2 에 표를 만들고 견본을 넣는다 `user.HrSampleSeed`), `FakePersonDirectory`(같은 견본 `people/sample-people.tsv` · `people/sample-departments.tsv` 를 DB 없이 읽는다. 단위 테스트용). 이름 · 부서 보이기(없으면 `-`), 관리자 추가의 Knox ID 찾기, 부서 찾기 · 부서의 사람 수, 경력 리포트 메일의 받는 사람 주소(`USERS.EMAIL`). prod 에서 `fake` 면 뜨지 않고 dev 는 시작할 때 경고한다(`user.PersonDirectoryGuard`) | `app.hr.mode=db\|fake`(기본 db) |
 | `user.GrantSource` | `newgrad.NewGradGrantSource`(신입 평가위원조의 면접위원과 면접일), `experienced.ExperiencedGrantSource`(경력 면접 일정의 면접위원과 면접일). 구현이 여럿이면 모두 읽어 합친다 | `app.new-grad.grant-source=true\|false`, `app.experienced.grant-source=true\|false` |
 | `newgrad.NewGradFileReader` | `ExcelNewGradFileReader`(엑셀의 첫 행 = 열 이름. 열 표는 `newgrad-columns.yml`) | 구현은 하나만 뜬다. 열 이름만 바뀌면 `app.new-grad.columns-location` 의 파일을 고친다 |
 | `experienced.ExperiencedSource` | `FakeExperiencedSource`(지어낸 견본), `ViewExperiencedSource`(채용 시스템의 뷰를 읽고 첨부파일의 원본은 파일 API 로 받는다. 뷰 전용 연결 `ExperiencedViewDb`, 파일 받기 `ExperiencedFileApiClient`. 뷰 · 칸 · API 의 모양은 지어낸 것이고 사내에서 맞춘다 → `docs/experienced-view.md`. 2026-12-09) | `app.experienced.source=fake\|view`(`EXPERIENCED_SOURCE`) |
@@ -223,7 +223,7 @@ mybatis:
 | `docs/architecture.md` | 패키지, 흐름, 교체 지점 |
 | `docs/setup.md` | 설치·실행, 내부망 설정 |
 | `docs/database.md` | 테이블, Oracle 전환, Redis Sentinel |
-| `docs/inhouse-hr-tables.md` | 사내 사람 · 부서 표(USERS · DEPARTMENT): 정의, 읽는 법(녹스아이디 · 재직만), 가리키는 우리 칸, 사내 확인할 것 |
+| `docs/inhouse-hr-tables.md` | 사내 사람 · 부서 표(USERS · DEPARTMENT): 정의, 읽는 법(녹스아이디 · 재직과 휴직만), 계정을 넣는 규칙, 가리키는 우리 칸, 사내 확인할 것 |
 | `docs/auth.md` | JWT, dev-login, AD SSO 를 붙일 자리 |
 | `docs/mail.md` | 메일 발송(언제 보내는가, 설정, 사내 메일을 붙이는 법) |
 | `docs/experienced-view.md` | 경력: 채용 시스템의 뷰에서 불러오기(사내에서 바꿀 곳, 뷰와 칸, 주 · 예비 주소, 파일 API) |

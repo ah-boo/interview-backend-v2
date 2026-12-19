@@ -66,8 +66,8 @@ for m in re.finditer(r'CREATE (UNIQUE )?INDEX (\w+) ON (\w+) \((.*)\);\s*$', dc,
 # ---------- 설명 ----------
 col_doc, tab_doc = {}, {}
 AUDIT = {
-    'REG_DT': '등록일시', 'REG_ID': '등록아이디. 사번(서버가 넣은 줄은 SYSTEM)',
-    'UPD_DT': '수정일시', 'UPD_ID': '수정아이디. 마지막으로 고친(지우기 포함) 사람의 사번',
+    'REG_DT': '등록일시', 'REG_ID': '등록아이디. 녹스아이디(서버가 넣은 줄은 SYSTEM)',
+    'UPD_DT': '수정일시', 'UPD_ID': '수정아이디. 마지막으로 고친(지우기 포함) 사람의 녹스아이디',
     'DEL_YN': '삭제 유무. Y 면 지운 줄(줄을 지우지 않고 표시만 한다)',
 }
 
@@ -267,7 +267,7 @@ w('')
 w('## 2. 공통 규칙')
 w('')
 w('- **타입**: 글자는 `VARCHAR2(n CHAR)`(글자 수 기준), 긴 글은 `CLOB`, 숫자는 `NUMBER(p)` · `NUMBER(p,s)`, 때는 `TIMESTAMP`. 참 · 거짓은 `VARCHAR2(1 CHAR)` 에 `Y` · `N` 을 넣고 CHECK 로 막는다.')
-w('- **공통 칸**(거의 모든 표): `REG_ID` 등록아이디(사번, 서버가 넣은 줄은 `SYSTEM`), `REG_DT` 등록일시, `UPD_ID` 수정아이디, `UPD_DT` 수정일시, `DEL_YN` 삭제 유무(Y/N). 표의 맨 끝에 이 순서로 둔다. 줄은 지우지 않고 `DEL_YN = Y` 로 표시한다.')
+w('- **공통 칸**(거의 모든 표): `REG_ID` 등록아이디(녹스아이디, 서버가 넣은 줄은 `SYSTEM`), `REG_DT` 등록일시, `UPD_ID` 수정아이디, `UPD_DT` 수정일시, `DEL_YN` 삭제 유무(Y/N). 표의 맨 끝에 이 순서로 둔다. 줄은 지우지 않고 `DEL_YN = Y` 로 표시한다.')
 w('- **이름**: 표 `ITV_…`, 기본 키 `PK_표`, 외래 키 `FK_표_번호`, CHECK `CK_표_번호`, 인덱스 `IX_표_번호`. 유니크(UK)는 쓰지 않는다(겹침은 서버가 막는다). 아래 명세의 "기본 키"에는 칸만 적었다.')
 w('- **기본값**: 칸의 DEFAULT 는 `design-constraints.sql` 이 건다(`ALTER TABLE … MODIFY`). 값은 설계 SQL(`docs/db-v2/20261204/*.sql`)에 있다.')
 w('- **글자 ID**: 접두사 3자 + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 8자리(예 `NGK2026121500000001`). 접두사와 형식은 표마다 CHECK(`REGEXP_LIKE`)로 막는다.')

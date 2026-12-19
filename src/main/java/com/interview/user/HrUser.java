@@ -15,7 +15,7 @@ import lombok.Setter;
 
 /**
  * 사내 인사 정보 표 USERS 의 한 줄(2026-12-18 사용자가 준 정의. 운영은 USERS, 개발 DB 는 사용자가 만드는 DEV_USERS).
- * 우리는 읽기만 한다. 재직(STATUS = '0')인 줄만 사람으로 본다(휴직 '3' · 퇴직 'DA' 는 없는 사람. DbPersonDirectory).
+ * 우리는 읽기만 한다. 재직(STATUS = '0') · 휴직('3')인 줄만 사람으로 본다(2026-12-19 휴직자는 재직처럼. 퇴직 'DA' 는 없는 사람. DbPersonDirectory).
  * 로컬 · 테스트에서는 H2 에 만들어 지어낸 견본을 넣는다(HrSampleSeed, resources/people/sample-people.tsv).
  * 길이는 사내 정의의 바이트 수를 그대로 적었다(VARCHAR2(n BYTE)).
  */
@@ -30,6 +30,10 @@ public class HrUser {
 
     /** 재직. 이 값인 줄만 사람으로 본다. */
     public static final String EMPLOYED = "0";
+    /** 휴직. 재직처럼 사람으로 본다(2026-12-19 사용자 결정). */
+    public static final String ON_LEAVE = "3";
+    /** 사람으로 보는 상태: 재직 · 휴직. 퇴직(DA) 등 그 밖은 없는 사람이다. */
+    public static final java.util.List<String> ACTIVE = java.util.Collections.unmodifiableList(java.util.Arrays.asList(EMPLOYED, ON_LEAVE));
 
     /** 사번(유저 PK) */
     @Id

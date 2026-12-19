@@ -730,7 +730,7 @@ erDiagram
 | `ITV_NEW_APLCNT_SCHD.GRP_CD`, `ITV_NEW_INTVR_SCHD.GRP_CD` | 같은 시즌 · 같은 면접 종류의 평가위원조(`ITV_NEW_INTVR_GRP`) |
 | `ITV_EXP_INTV_SCHD_INTVR.USR_ID`, `ITV_EXP_FLW_ADPT.USR_ID`, `ITV_EXP_QST_ASK.USR_ID`, `ITV_EXP_MAIL_SEND.USR_ID` | 사내 `USERS.KNOX_ID`(녹스아이디)와 글자로 이어진다 |
 | `ITV_AGENT_MST.APLCNT_TYPE`, `ITV_AGENT_MST.INTV_TYPE_CD` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
-| `REG_ID` · `UPD_ID` 칸(`REGEN_REQ_ID` 같은 `…_by` 칸 포함) | 사람의 녹스아이디를 글자로 적어 둔 것이다(서버가 넣은 줄은 `SYSTEM`). 사내 `USERS` 의 사번과 글자로 이어진다 |
+| `REG_ID` · `UPD_ID` 칸(`REGEN_REQ_ID` 같은 `…_by` 칸 포함) | 사람의 녹스아이디를 글자로 적어 둔 것이다(서버가 넣은 줄은 `SYSTEM`). 사내 `USERS.KNOX_ID` 와 글자로 이어진다 |
 
 ## 6. 표 목록
 

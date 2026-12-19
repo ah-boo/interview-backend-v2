@@ -22,6 +22,13 @@ final class ExpRows {
     private ExpRows() {
     }
 
+    /** 오류 글에 넣을 목록: 앞의 10건만 적고 나머지는 건수로 말한다(글이 끝없이 길어지지 않게. 전체 건수는 부르는 쪽이 함께 적는다). */
+    static String some(java.util.List<String> items) {
+        int n = Math.min(10, items.size());
+        String text = String.join(", ", items.subList(0, n));
+        return items.size() > n ? text + " 외 " + (items.size() - n) + "건" : text;
+    }
+
     // ---- 줄 → 엔티티 ----
 
     static ExpApplicant applicant(ObjectNode r) {
@@ -37,6 +44,7 @@ final class ExpRows {
         a.setLargeJobCode(fit(r, "large_job_code", 30));
         a.setMiddleJobCode(fit(r, "middle_job_code", 30));
         a.setSmallJobCode(fit(r, "small_job_code", 30));
+        // 채용담당자도 녹스아이디다(2026-12-19 확인). 가져오기가 먼저 USERS 의 값으로 바꿔 둔다(ExpStore.resolveRecruiters)
         a.setRecruiterId(fit(r, "recruiter_code", 75));
         a.setDataBaseAt(day(s(r, "data_base_date")));
         a.setSourceUpdatedAt(dateTime(s(r, "source_updated_at")));

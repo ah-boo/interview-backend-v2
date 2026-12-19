@@ -46,6 +46,15 @@ public interface PersonDirectory {
         return out;
     }
 
+    /**
+     * 밖에서 받은 ID(채용 시스템 뷰 · 올린 파일 · 설정에 적힌 값) 여럿을 사내 USERS 의 사람으로 바꾼다(2026-12-19 사용자 규칙:
+     * 계정을 넣을 때는 USERS 에서 찾은 녹스아이디만 넣는다). 대소문자를 가리지 않고 찾고, 열쇠는 받은 글자 그대로, 값의
+     * {@link Person#getEmployeeNo()} 가 저장할 값(USERS.KNOX_ID)이다. 찾지 못한 ID 는 들어 있지 않다.
+     */
+    default Map<String, Person> resolveAll(Collection<String> ids) {
+        return findAll(ids);
+    }
+
     /** 그 사번의 이름. 없거나 이름이 비었으면 null. */
     default String nameOf(String employeeNo) {
         Person p = employeeNo == null ? null : find(employeeNo).orElse(null);

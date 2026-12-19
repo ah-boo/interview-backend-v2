@@ -242,7 +242,7 @@ public class AdminUserService {
             throw ApiException.conflict("USER_EXISTS", "이미 목록에 있는 면접위원입니다. 목록에서 눌러 관리자로 바꿔 주세요.");
         }
         if (person == null) {
-            throw ApiException.notFound("HR_NOT_FOUND", "인사 정보에서 찾을 수 없는 Knox ID 입니다(재직 중인 사람만 찾습니다).");
+            throw ApiException.notFound("HR_NOT_FOUND", "인사 정보에서 찾을 수 없는 Knox ID 입니다(재직 · 휴직 중인 사람만 찾습니다).");
         }
         return person;
     }

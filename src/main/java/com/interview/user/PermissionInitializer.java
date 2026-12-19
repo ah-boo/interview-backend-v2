@@ -24,6 +24,7 @@ public class PermissionInitializer implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(PermissionInitializer.class);
 
     private final PermissionService permissionService;
+    private final PersonDirectory people;
     private final PermissionProperties props;
 
     @Override
@@ -34,11 +35,18 @@ public class PermissionInitializer implements ApplicationRunner {
             log.info("권한 두 줄은 다른 서버가 이미 넣었습니다(기본 키가 겹쳤다).");
         }
         for (String raw : props.getInitialAdmins()) {
-            // 처음 관리자는 녹스아이디로 적는다(2026-12-18). USERS 의 값과 대소문자까지 같게 적는다
-            String no = raw == null ? "" : raw.trim();
-            if (no.isEmpty()) {
+            // 처음 관리자는 녹스아이디로 적는다(2026-12-18). 사내 USERS 에서 찾아 그 값으로 넣는다(2026-12-19 사용자 규칙: 계정은 USERS 에서
+            // 찾은 녹스아이디만 넣는다). 재직 · 휴직자 가운데 없으면 넣지 않고 알린다(서버는 뜬다)
+            String typed = raw == null ? "" : raw.trim();
+            if (typed.isEmpty()) {
                 continue;
             }
+            PersonDirectory.Person person = people.find(typed).orElse(null);
+            if (person == null) {
+                log.warn("처음 관리자 설정(app.permission.initial-admins)의 Knox ID 를 사내 인사 정보에서 찾지 못해 넣지 않았습니다: {}", typed);
+                continue;
+            }
+            String no = person.getEmployeeNo();
             // 유니크가 없어(2026-12-17) 겹침은 예외로 오지 않는다. 있는지 보고 넣는다(빈 DB 에는 서버 한 대만 먼저 띄운다. docs/setup.md 5장)
             if (permissionService.ensureInitialAdmin(no)) {
                 log.info("처음 관리자 권한을 넣었습니다 Knox ID={}", no);

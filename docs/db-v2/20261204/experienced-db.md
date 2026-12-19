@@ -72,7 +72,7 @@ erDiagram
         VARCHAR2 NM
         VARCHAR2 APLY_DEPT_CD
         VARCHAR2 APLY_DEPT_NM
-        VARCHAR2 RECRTR_ID "사번"
+        VARCHAR2 RECRTR_ID "채용담당자 ID"
         VARCHAR2 APLCNT_TYPE "코드 APPLICANT_TYPE 서버 판정"
     }
     ITV_EXP_APLCNT_ATCH {
@@ -244,7 +244,7 @@ erDiagram
 | `SRCNG_CHNL` | VARCHAR2(50 CHAR) | Y |  | 발굴경로(헤드헌터 · 추천 · 직접지원 등) | 발굴경로 |
 | `APLY_DEPT_CD` | VARCHAR2(20 CHAR) | Y |  | 지원부서코드. DB 뷰라 코드도 받는다(2026-12-05 사용자) | 지원부서 |
 | `APLY_DEPT_NM` | VARCHAR2(100 CHAR) | Y |  | 지원부서명. 화면에 보이는 값 | 지원부서 |
-| `RECRTR_ID` | VARCHAR2(30 CHAR) | Y |  | 채용담당자 사번. 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 `-`. 2026-12-05 사용자) | 채용담당자 |
+| `RECRTR_ID` | VARCHAR2(75 CHAR) | Y |  | 채용담당자 ID(녹스아이디. 2026-12-19 확인. 사내 USERS 에서 찾은 값을 넣는다). 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 `-`. 2026-12-05 사용자) | 채용담당자 |
 | `DATA_BASE_DT` | TIMESTAMP | Y |  | 데이터기준일 | 데이터기준일 |
 | `SRC_UPD_DT` | TIMESTAMP | Y |  | 원본 기준일. 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일). 읽는 범위를 거르는 값이고 참고용이다(2026-12-17) | 수정일 · 등록일 |
 | `APLCNT_TYPE` | VARCHAR2(30 CHAR) | Y |  | 유형 코드. 코드 그룹 `APPLICANT_TYPE` 의 경력 넷(`PHD` · `CAREER` · `CAREER_PHD` · `CAREER_MASTER`). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL | - |

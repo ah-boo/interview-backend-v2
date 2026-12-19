@@ -39,7 +39,7 @@
 
 | 끝말 | 뜻 | 지금 | 바꾼 이름 |
 |---|---|---|---|
-| `_ID` | 시스템이 붙인 식별자, 사람(사용자 ID. 값은 녹스아이디, 2026-12-19) | `question_id`, `created_by` | `QST_ID`, `REG_ID` |
+| `_ID` | 시스템이 붙인 식별자, 사람(사용자 ID. 값은 사내 USERS 에서 찾은 녹스아이디, 2026-12-19) | `question_id`, `created_by` | `QST_ID`, `REG_ID` |
 | `_NO` | 업무에서 쓰는 번호 | `applicant_number` | `APLCNT_NO` |
 | `_NM` | 이름 | `company_name` | `CMPNY_NM` |
 | `_CD` | 코드 | `department_code` | `DEPT_CD` |

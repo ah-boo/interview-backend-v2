@@ -150,6 +150,8 @@ class ExpImporter {
     @Transactional
     public void runApplicants(String importId, Map<String, List<ObjectNode>> fetched, String who, String byName, boolean includeLocked) {
         LocalDateTime now = Times.now();
+        // 채용담당자를 USERS 의 녹스아이디로 바꿔 둔다. 없는 사람이 있으면 여기서 멈춘다(2026-12-19)
+        store.resolveRecruiters(list(fetched, ExpKinds.APPLICANT));
         Set<String> known = store.knownApplicantIds();
         Map<String, List<ObjectNode>> files = ExpStore.group(clean(fetched.get(ExpKinds.ATTACHMENT), new ArrayList<String>()));
         Set<String> frozen = schedules.frozenApplicants(startedSchedules());

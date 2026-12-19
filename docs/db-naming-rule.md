@@ -1,7 +1,7 @@
 # DB 명명 규칙
 
 > 2026-12-16 초안, **2026-12-17 확정 · 적용**(초안의 선택을 그대로 확정했다. 4장).
-> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 52개, 칸 약 560개(이름 324가지).
+> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 52개, 칸 약 560개(이름 323가지).
 > **이름의 정본은 이 문서의 표다.** 3장과 부록 A · B 를 고친 뒤 `python db/naming/build_names.py` 를 돌리면 `db/naming/abbreviations.tsv` · `names.tsv` 가 다시 만들어지고, 빌드(`OracleSchemaTest`)가 엔티티의 이름을 이 파일로 검사한다.
 > "지금" 열은 2026-12-17 까지 쓰던 옛 이름이다(옛 문서 · 옛 DB 를 읽을 때 찾아보는 용도).
 
@@ -39,7 +39,7 @@
 
 | 끝말 | 뜻 | 지금 | 바꾼 이름 |
 |---|---|---|---|
-| `_ID` | 시스템이 붙인 식별자, 사람(사번) | `question_id`, `created_by` | `QST_ID`, `REG_ID` |
+| `_ID` | 시스템이 붙인 식별자, 사람(사용자 ID. 값은 녹스아이디, 2026-12-19) | `question_id`, `created_by` | `QST_ID`, `REG_ID` |
 | `_NO` | 업무에서 쓰는 번호 | `applicant_number` | `APLCNT_NO` |
 | `_NM` | 이름 | `company_name` | `CMPNY_NM` |
 | `_CD` | 코드 | `department_code` | `DEPT_CD` |
@@ -59,9 +59,9 @@
 
 | 지금 | 바꾼 이름 | 뜻 |
 |---|---|---|
-| `created_by` | `REG_ID` | 등록자 사번 |
+| `created_by` | `REG_ID` | 등록자 ID |
 | `created_at` | `REG_DT` | 등록일 |
-| `updated_by` | `UPD_ID` | 수정자 사번 |
+| `updated_by` | `UPD_ID` | 수정자 ID |
 | `updated_at` | `UPD_DT` | 수정일 |
 | `is_deleted` | `DEL_YN` | 삭제 여부 |
 
@@ -103,7 +103,7 @@
 
 ## 3. 약어 사전
 
-낱말 250개다. **약어는 이번에 지은 것이다. 사내 표준 용어 사전이 있으면 그쪽 약어로 바꾼다.** 한글은 그 낱말이 우리 칸 이름에서 쓰이는 뜻이다.
+낱말 251개다(`user` 는 2026-12-19 에 더했다). **약어는 이번에 지은 것이다. 사내 표준 용어 사전이 있으면 그쪽 약어로 바꾼다.** 한글은 그 낱말이 우리 칸 이름에서 쓰이는 뜻이다.
 
 
 | 낱말 | 한글 | 약어 | 낱말 | 한글 | 약어 |
@@ -233,13 +233,14 @@
 | level | 수준 | `LVL` | work | 근무 | `WORK` |
 | liberal | 교양 | `LBRL` | writing | 작성 | `WRT` |
 | location | 소재지 | `LOC` | year | 연도 | `YYYY` |
+| user | 사용자 | `USR` |  |  |  |
 
 낱말 묶음과 따로 정한 것:
 
 | 지금 | 바꾼 이름 | 까닭 |
 |---|---|---|
 | `…_at`, `…_date` | `…_DT` | 일시와 날짜를 같은 끝말로 쓴다 |
-| `…_by` | `…_ID` | 값이 사번이다 |
+| `…_by` | `…_ID` | 값이 사용자 ID(녹스아이디)다 |
 | `is_…` | `…_YN` | 여부 |
 | `year` · `month` · `day` | `YYYY` · `MM` · `DD` | 사내 다른 시스템이 이렇게 쓴다 |
 | `year_month` | `YYYYMM` | 연월 |
@@ -267,7 +268,7 @@
 | 7 | 제약 · 인덱스 이름을 2.5절처럼 번호로 붙여도 되나 | 번호 |
 | 8 | 뜻을 모르는 칸 `rw`, `season_id` 는 이름을 바꾸기 전에 지울까 | 지웠다(저장만 하고 읽는 곳이 없었다) |
 
-함께 정한 것: 유니크(UK)를 쓰지 않는다. 설계의 기본값(DEFAULT)은 DB 에도 건다. 날짜 칸의 형은 그대로 둔다. `recruiter_code` 는 값이 사번이라 `RECRTR_EMP_NO` 로, 리포트 설정의 포함 여부 넷은 여부 칸이라 `…_INCL_YN` 으로 한다.
+함께 정한 것: 유니크(UK)를 쓰지 않는다. 설계의 기본값(DEFAULT)은 DB 에도 건다. 날짜 칸의 형은 그대로 둔다. `recruiter_code` 는 값이 사번이라 `RECRTR_EMP_NO` 로(2026-12-19 계정 칸을 사용자 ID 로 모으며 `RECRTR_ID` 로 바꿈), 리포트 설정의 포함 여부 넷은 여부 칸이라 `…_INCL_YN` 으로 한다.
 
 ## 5. 적용해서 바뀐 것
 
@@ -286,7 +287,7 @@
 | 장치 | 역할 |
 |---|---|
 | 약어 사전 파일 `db/naming/abbreviations.tsv` | 낱말 → 약어. 이 문서 3장에서 `build_names.py` 가 뽑는다(정본은 이 문서). 새 이름은 여기서만 찾는다 |
-| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 52개, 칸 324가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
+| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 52개, 칸 323가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
 | 자동 검사 | `OracleSchemaTest`: 사전에 없는 낱말, 부록에 없는 이름, 소문자, 길이(표 26 · 칸 30), `ITV_` 없는 표, 모양이 다른 인덱스 · 시퀀스 이름, 유니크가 있으면 빌드가 실패한다. `PersonalColumnTest`: 개인정보 칸에 `_ENC` · `_HASH` 가 없으면 실패한다(2.6절). `TablePrefixTest`: 매퍼 XML 의 표 이름이 `schema.sql` 에 있는지 본다 |
 | 작업 지침 | `AGENTS.md` 2장과 엔티티 추가 절차(skill `add-entity-and-migration`)에 "이름을 지어내지 않는다. 사전을 먼저 본다"를 적었다 |
 | 칸 설명 | 모든 칸의 한글 설명(COMMENT)과 DB 명세서는 그대로 둔다. 약어 옆에 뜻이 늘 있다 |
@@ -349,7 +350,7 @@
 | 경력 | `experienced_mail_delivery` | `ITV_EXP_MAIL_SEND` | 경력 메일 발송 |
 | 경력 | `experienced_job_description` | `ITV_EXP_JD_MST` | 경력 JD |
 
-## 부록 B. 칸 이름 (324가지)
+## 부록 B. 칸 이름 (323가지)
 
 같은 이름의 칸은 어느 표에서나 같은 새 이름을 쓴다. 한글 이름은 설계의 칸 설명에서 가져왔고, 설명이 길면 약어 사전의 한글 뜻을 이어 적었다. 자세한 뜻은 DB 명세서에 있다.
 
@@ -407,7 +408,7 @@
 | `course_type` | `CRS_TYPE` | 과목 구분 | 1 |
 | `course_year` | `CRS_YYYY` | 수강년도 | 1 |
 | `created_at` | `REG_DT` | 등록일 | 51 |
-| `created_by` | `REG_ID` | 등록자 사번 | 51 |
+| `created_by` | `REG_ID` | 등록자 ID | 52 |
 | `creation_cause` | `CRT_CAUSE` | 생성 원인 | 6 |
 | `credit` | `CRDT` | 취득학점 | 1 |
 | `data_base_at` | `DATA_BASE_DT` | 데이터기준일 | 1 |
@@ -425,12 +426,11 @@
 | `desired_region_3` | `DSRD_RGN_3` | 희망지역3 | 1 |
 | `document_type` | `DOC_TYPE` | 문서유형 | 1 |
 | `education_level` | `EDU_LVL` | 학력 구분 | 2 |
-| `employee_number` | `EMP_NO` | 사번 | 7 |
 | `end_at` | `END_DT` | 종료일 | 4 |
 | `end_offset_milliseconds` | `END_OFST_MS` | 종료 위치(밀리초) | 1 |
 | `end_year_month` | `END_YYYYMM` | 종료 연월 | 1 |
 | `ended_at` | `END_DT` | 종료 일시 | 1 |
-| `ended_by` | `END_ID` | 종료한 사람 사번 | 1 |
+| `ended_by` | `END_ID` | 종료한 사람 ID | 1 |
 | `essay_1` | `ESSAY_1` | 에세이1 | 1 |
 | `essay_2` | `ESSAY_2` | 에세이2 | 1 |
 | `essay_3` | `ESSAY_3` | 에세이3 | 1 |
@@ -521,7 +521,6 @@
 | `join_at` | `ENTR_DT` | 입사일 | 1 |
 | `join_year_month` | `ENTR_YYYYMM` | 입사 연월 | 1 |
 | `kind_report_id` | `TYPE_RPT_ID` | 종류별 리포트 ID | 4 |
-| `knox_id` | `KNOX_ID` | 녹스아이디 | 2 |
 | `lab_name` | `LAB_NM` | 연구실 | 1 |
 | `language` | `LANG` | 언어 | 1 |
 | `last_attempted_at` | `LAST_ATMPT_DT` | 마지막 시도 일시 | 9 |
@@ -533,7 +532,7 @@
 | `liberal_grade_point_maximum` | `LBRL_GPA_MAX` | 교양기타만점 | 1 |
 | `location` | `LOC` | 소재지 | 1 |
 | `main_activities` | `MAIN_ACT` | 주요활동사항 | 1 |
-| `main_interviewer_employee_number` | `MAIN_INTVR_EMP_NO` | 주 면접위원 사번 | 1 |
+| `main_interviewer_id` | `MAIN_INTVR_ID` | 주 면접위원 ID | 1 |
 | `major_credit` | `MAJOR_CRDT` | 전공이수학점 | 1 |
 | `major_field` | `MAJOR_FIELD` | 전공계열 | 4 |
 | `major_grade_point_average` | `MAJOR_GPA_AVG` | 전공평균평점 | 1 |
@@ -593,7 +592,7 @@
 | `recommendation_count` | `RCMD_CNT` | 추천 횟수 | 1 |
 | `recommendation_id` | `RCMD_ID` | 추천 ID | 3 |
 | `recommendation_text` | `RCMD_TXT` | 추천 질문 내용 | 1 |
-| `recruiter_employee_number` | `RECRTR_EMP_NO` | 채용담당자 사번 | 1 |
+| `recruiter_id` | `RECRTR_ID` | 채용담당자 ID | 1 |
 | `recruitment_category` | `RECRT_CTGR` | 채용구분 | 1 |
 | `recruitment_id` | `RECRT_ID` | 채용 시즌 ID | 16 |
 | `recruitment_name` | `RECRT_NM` | 채용 시즌 이름 | 1 |
@@ -601,7 +600,7 @@
 | `recruitment_year` | `RECRT_YYYY` | 채용년도 | 1 |
 | `refined_text` | `RFN_TXT` | 다듬은 글 | 1 |
 | `regeneration_requested_at` | `REGEN_REQ_DT` | 재생성 요청 일시 | 1 |
-| `regeneration_requested_by` | `REGEN_REQ_ID` | 재생성 요청자 사번 | 1 |
+| `regeneration_requested_by` | `REGEN_REQ_ID` | 재생성 요청자 ID | 1 |
 | `regeneration_scheduled_at` | `REGEN_SCHD_DT` | 재생성 예약 일시 | 1 |
 | `regeneration_scope` | `REGEN_SCOPE` | 재생성 범위 | 2 |
 | `remark` | `RMK` | 비고 | 1 |
@@ -641,7 +640,7 @@
 | `start_offset_milliseconds` | `STRT_OFST_MS` | 시작 위치(밀리초) | 1 |
 | `start_year_month` | `STRT_YYYYMM` | 시작 연월 | 1 |
 | `started_at` | `STRT_DT` | 시작 일시 | 1 |
-| `started_by` | `STRT_ID` | 시작한 사람 사번 | 1 |
+| `started_by` | `STRT_ID` | 시작한 사람 ID | 1 |
 | `status` | `STAT` | 상태 | 1 |
 | `storage_path` | `STRG_PATH` | 저장 경로 | 1 |
 | `summary_items` | `SUMM_ITM` | 요약 항목 | 2 |
@@ -661,9 +660,10 @@
 | `untyped_applicant_count` | `NOTYPE_APLCNT_CNT` | 유형없음 지원자 수 | 1 |
 | `updated_applicant_count` | `UPD_APLCNT_CNT` | 수정된 지원자 수 | 1 |
 | `updated_at` | `UPD_DT` | 수정일 | 51 |
-| `updated_by` | `UPD_ID` | 수정자 사번 | 51 |
+| `updated_by` | `UPD_ID` | 수정자 ID | 52 |
 | `usage_status` | `USE_STAT` | 사용 상태 | 1 |
 | `used_extraction_round` | `USED_EXTR_RND` | 사용한 추출 회차 | 1 |
+| `user_id` | `USR_ID` | 사용자 ID(녹스아이디) | 7 |
 | `utterance_id` | `UTTR_ID` | 발화 ID | 2 |
 | `work_country` | `WORK_CNTRY` | 근무국가 | 1 |
 | `writing_guide` | `WRT_GUIDE` | 리포트 작성 지침 | 1 |

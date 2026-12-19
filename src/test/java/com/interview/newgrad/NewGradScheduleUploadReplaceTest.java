@@ -81,11 +81,11 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
                 new String[][] { { "KX1", id.toString(), "12345678", "긴아이디" } }), "kind", "INTERVIEWER").expect(200);
         boolean found = false;
         for (NewGradInterviewerSchedule m : memberRepository.findAll()) {
-            if ("KX1".equals(m.getGroupCode()) && id.toString().equals(m.getEmployeeNumber())) {
+            if ("KX1".equals(m.getGroupCode()) && id.toString().equals(m.getUserId())) {
                 found = true;
-                assertThat(m.getKnoxId()).isEqualTo(id.toString());
+                assertThat(m.getUserId()).isEqualTo(id.toString());
             }
-            assertThat(m.getEmployeeNumber()).isNotEqualTo("12345678");
+            assertThat(m.getUserId()).isNotEqualTo("12345678");
         }
         assertThat(found).isTrue();
     }

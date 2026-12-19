@@ -123,8 +123,8 @@ public class ExperiencedMyService {
         }
         String interviewId = found.get(0).getInterviewId();
         boolean mine = false;
-        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(interviewId)) {
-            mine = mine || m.getEmployeeNumber().equals(user.getEmployeeNo());
+        for (ExpInterviewScheduleInterviewer m : interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(interviewId)) {
+            mine = mine || m.getUserId().equals(user.getEmployeeNo());
         }
         if (!mine) {
             throw ApiException.notFound("MY_INTERVIEW_NOT_FOUND", "내가 면접위원인 면접이 아닙니다.");

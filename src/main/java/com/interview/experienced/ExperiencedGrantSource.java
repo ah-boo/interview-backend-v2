@@ -31,8 +31,8 @@ public class ExperiencedGrantSource implements GrantSource {
         // 사번마다 가장 늦은 면접 시각을 DB 에서 한 번에 읽는다(여러 표를 묶는 집계는 MyBatis 조회 매퍼. AGENTS.md 2.1절)
         List<LastInterview> result = new ArrayList<LastInterview>();
         for (ExpLastInterviewRow row : queryMapper.findLastInterviews()) {
-            if (row.getEmployeeNumber() != null && row.getLastAt() != null) {
-                result.add(new LastInterview(row.getEmployeeNumber(), Track.EXPERIENCED, row.getLastAt().toLocalDate()));
+            if (row.getUserId() != null && row.getLastAt() != null) {
+                result.add(new LastInterview(row.getUserId(), Track.EXPERIENCED, row.getLastAt().toLocalDate()));
             }
         }
         return result;

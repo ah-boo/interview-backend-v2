@@ -32,7 +32,7 @@ public class NewGradAskedMarks {
             return out;
         }
         for (List<String> chunk : Chunks.of(questionIds)) {
-            for (NewGradQuestionAskedMark m : repository.findByEmployeeNumberAndQuestionIdIn(employeeNo, chunk)) {
+            for (NewGradQuestionAskedMark m : repository.findByUserIdAndQuestionIdIn(employeeNo, chunk)) {
                 out.add(m.getQuestionId());
             }
         }
@@ -51,7 +51,7 @@ public class NewGradAskedMarks {
             }
             NewGradQuestionAskedMark m = new NewGradQuestionAskedMark();
             m.setQuestionId(questionId);
-            m.setEmployeeNumber(employeeNo);
+            m.setUserId(employeeNo);
             m.stamp(employeeNo, now);
             m.setFresh(true);
             repository.save(m);
@@ -65,7 +65,7 @@ public class NewGradAskedMarks {
             return;
         }
         for (List<String> chunk : Chunks.of(questionIds)) {
-            repository.deleteAll(repository.findByEmployeeNumberAndQuestionIdIn(employeeNo, chunk));
+            repository.deleteAll(repository.findByUserIdAndQuestionIdIn(employeeNo, chunk));
         }
     }
 }

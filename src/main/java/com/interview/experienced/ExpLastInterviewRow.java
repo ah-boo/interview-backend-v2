@@ -10,6 +10,6 @@ import lombok.Setter;
 @Setter
 public class ExpLastInterviewRow {
 
-    private String employeeNumber;
+    private String userId;
     private LocalDateTime lastAt;
 }

@@ -23,7 +23,7 @@
 | 1 | `ITV_NEW_PRE_RPT` | 사전 리포트 | 지원자 한 명의 사전 리포트를 한 번 만든 것 | `PRE_RPT_ID`(`NGP` + 날짜 + 순번) |
 | 2 | `ITV_NEW_QST_MST` | 질문 묶음 | 지원자 한 명 × 면접 종류 하나의 질문을 한 번 만든 것(기본 묶음 · 면접위원 묶음) | `QST_SET_ID`(`NGQ` + 날짜 + 순번) |
 | 3 | `ITV_NEW_QST_DTL` | 면접 질문 | 묶음 안의 질문 하나(준비된 질문 · 예상 꼬리 질문) | `QST_ID`(`NGI` + 날짜 + 순번) |
-| 4 | `ITV_NEW_QST_ASK` | 물었음 표시 | 조면접에서 면접위원 한 명이 질문 하나를 물었다고 표시한 것(2026-12-05 사용자 결정) | (`QST_ID`, `EMP_NO`) |
+| 4 | `ITV_NEW_QST_ASK` | 물었음 표시 | 조면접에서 면접위원 한 명이 질문 하나를 물었다고 표시한 것(2026-12-05 사용자 결정) | (`QST_ID`, `USR_ID`) |
 
 ```mermaid
 erDiagram
@@ -77,7 +77,7 @@ erDiagram
     }
     ITV_NEW_QST_ASK {
         VARCHAR2 QST_ID PK, FK
-        VARCHAR2 EMP_NO PK "면접위원 사번"
+        VARCHAR2 USR_ID PK "면접위원 사번"
     }
 ```
 
@@ -356,7 +356,7 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 | 칸 | 형식 | NULL | 기본값 | 뜻 |
 |---|---|---|---|---|
 | `QST_ID` | VARCHAR2(20 CHAR) | N |  | 물은 질문(준비된 질문 · 예상 꼬리 질문) → `ITV_NEW_QST_DTL.QST_ID` |
-| `EMP_NO` | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번(사내 유저 표 `USERS.EMP_NO`, 외래 키 없음). 그 면접의 면접위원만 |
+| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번(사내 유저 표 `USERS.KNOX_ID`, 외래 키 없음). 그 면접의 면접위원만 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
 | `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 사번. 저녁 자동 생성은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 만들기 시작한 때 |
@@ -364,11 +364,11 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 
 - 제약:
-  - 기본 키 (`QST_ID`, `EMP_NO`)
+  - 기본 키 (`QST_ID`, `USR_ID`)
   - `CHECK (DEL_YN IN ('Y', 'N'))`
 - 외래 키: `QST_ID` → `ITV_NEW_QST_DTL.QST_ID`.
 - 기본 키 (질문, 면접위원): 면접위원마다 한 질문에 한 번. 기본 키가 질문으로 시작하므로 질문으로 찾는 인덱스를 따로 두지 않는다.
-- 찾기용 인덱스: `EMP_NO`(면접위원이 연 면접의 표시를 한꺼번에 읽기).
+- 찾기용 인덱스: `USR_ID`(면접위원이 연 면접의 표시를 한꺼번에 읽기).
 - **표시를 지우면 줄을 실제로 지운다**(지움 표시를 쓰지 않는 예외. 경력 물었음 표시 `experienced-db.md` 3.21과 같다). 다시 표시하면 새 줄이고, 등록일이 표시한 때다. `DEL_YN` 는 늘 `N`.
 - 채용 시즌 칸을 두지 않는다. 질문 → 묶음을 따라가면 나온다.
 - 신입은 면접 중 꼬리 질문 추천을 저장하는 표가 없어 질문 표만 가리킨다. 추천을 저장하게 되면 경력처럼 추천 칸을 더한다.

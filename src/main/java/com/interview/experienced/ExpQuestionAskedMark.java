@@ -26,8 +26,8 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "ITV_EXP_QST_ASK", indexes = {
-        @Index(name = "IX_ITV_EXP_QST_ASK_03", columnList = "EMP_NO, QST_ID"),
-        @Index(name = "IX_ITV_EXP_QST_ASK_04", columnList = "EMP_NO, RCMD_ID"),
+        @Index(name = "IX_ITV_EXP_QST_ASK_03", columnList = "USR_ID, QST_ID"),
+        @Index(name = "IX_ITV_EXP_QST_ASK_04", columnList = "USR_ID, RCMD_ID"),
         @Index(name = "IX_ITV_EXP_QST_ASK_01", columnList = "QST_ID"),
         @Index(name = "IX_ITV_EXP_QST_ASK_02", columnList = "RCMD_ID") })
 @Getter
@@ -44,8 +44,8 @@ public class ExpQuestionAskedMark extends AuditedRow {
     @Column(name = "ASK_MARK_ID", length = 20)
     private String id;
 
-    @Column(name = "EMP_NO", nullable = false, length = 75)
-    private String employeeNumber;
+    @Column(name = "USR_ID", nullable = false, length = 75)
+    private String userId;
 
     /** 물은 준비된 질문 · 예상 꼬리 질문 → ITV_EXP_QST_DTL.QST_ID */
     @Column(name = "QST_ID", length = 20)

@@ -98,7 +98,7 @@ ALTER TABLE ITV_PERM_MST ADD CONSTRAINT CK_ITV_PERM_MST_02 CHECK (USE_YN IN ('Y'
 ALTER TABLE ITV_PERM_MST ADD CONSTRAINT CK_ITV_PERM_MST_03 CHECK (SORT_SEQ >= 1);
 ALTER TABLE ITV_PERM_ASGN ADD CONSTRAINT CK_ITV_PERM_ASGN_01 CHECK (DEL_YN IN ('Y', 'N'));
 ALTER TABLE ITV_PERM_ASGN ADD CONSTRAINT CK_ITV_PERM_ASGN_02 CHECK (REGEXP_LIKE(PERM_ASGN_ID, '^PMA[0-9]{16}$'));
-ALTER TABLE ITV_PERM_ASGN ADD CONSTRAINT CK_ITV_PERM_ASGN_03 CHECK ((EMP_NO IS NOT NULL AND DEPT_CD IS NULL) OR (EMP_NO IS NULL AND DEPT_CD IS NOT NULL));
+ALTER TABLE ITV_PERM_ASGN ADD CONSTRAINT CK_ITV_PERM_ASGN_03 CHECK ((USR_ID IS NOT NULL AND DEPT_CD IS NULL) OR (USR_ID IS NULL AND DEPT_CD IS NOT NULL));
 ALTER TABLE ITV_PERM_ASGN ADD CONSTRAINT CK_ITV_PERM_ASGN_04 CHECK (DEPT_CD IS NULL OR GRANT_SRC = 'MANUAL');
 ALTER TABLE ITV_PERM_ASGN ADD CONSTRAINT CK_ITV_PERM_ASGN_05 CHECK (GRANT_SRC IN ('MANUAL', 'NEW_GRAD_SCHEDULE', 'EXPERIENCED_SCHEDULE'));
 ALTER TABLE ITV_PERM_ASGN ADD CONSTRAINT CK_ITV_PERM_ASGN_06 CHECK (END_DT IS NULL OR END_DT > STRT_DT);
@@ -306,8 +306,8 @@ ALTER TABLE ITV_EXP_JD_MST ADD CONSTRAINT CK_ITV_EXP_JD_MST_01 CHECK (DEL_YN IN 
 -- 인덱스 4개
 CREATE INDEX IX_ITV_EXP_APLCNT_ATCH_01 ON ITV_EXP_APLCNT_ATCH (APLCNT_NO);
 CREATE INDEX IX_ITV_EXP_APLCNT_ATCH_02 ON ITV_EXP_APLCNT_ATCH (EXTR_STAT, LAST_ATMPT_DT);
-CREATE INDEX IX_ITV_EXP_FLW_ADPT_01 ON ITV_EXP_FLW_ADPT (EMP_NO);
-CREATE INDEX IX_ITV_EXP_MAIL_SEND_02 ON ITV_EXP_MAIL_SEND (EMP_NO);
+CREATE INDEX IX_ITV_EXP_FLW_ADPT_01 ON ITV_EXP_FLW_ADPT (USR_ID);
+CREATE INDEX IX_ITV_EXP_MAIL_SEND_02 ON ITV_EXP_MAIL_SEND (USR_ID);
 
 -- 외래 키 65개
 ALTER TABLE ITV_PERM_ASGN ADD CONSTRAINT FK_ITV_PERM_ASGN_01 FOREIGN KEY (PERM_CD) REFERENCES ITV_PERM_MST(PERM_CD);
@@ -376,7 +376,7 @@ ALTER TABLE ITV_EXP_QST_ASK ADD CONSTRAINT FK_ITV_EXP_QST_ASK_02 FOREIGN KEY (RC
 ALTER TABLE ITV_EXP_INTV_RPT ADD CONSTRAINT FK_ITV_EXP_INTV_RPT_01 FOREIGN KEY (INTV_ID) REFERENCES ITV_EXP_INTV_SCHD(INTV_ID);
 ALTER TABLE ITV_EXP_MAIL_SEND ADD CONSTRAINT FK_ITV_EXP_MAIL_SEND_01 FOREIGN KEY (INTV_ID) REFERENCES ITV_EXP_INTV_RPT(INTV_ID);
 
--- 표 · 칸 설명 898개
+-- 표 · 칸 설명 896개
 COMMENT ON TABLE ITV_PERM_MST IS '권한. 권한 하나가 한 줄(ADMIN · INTERVIEWER 두 줄). 서버가 뜰 때 넣는다';
 COMMENT ON COLUMN ITV_PERM_MST.PERM_CD IS '권한 코드. 기본 키. 프로그램이 이 값으로 권한을 판단한다(ADMIN · INTERVIEWER)';
 COMMENT ON COLUMN ITV_PERM_MST.USE_YN IS '사용 여부. 서버가 뜰 때 넣기만 하고 지금은 읽는 곳이 없다';
@@ -391,7 +391,7 @@ COMMENT ON COLUMN ITV_PERM_MST.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지
 COMMENT ON TABLE ITV_PERM_ASGN IS '권한 연결. 사람 또는 부서에 권한을 준 것 하나가 한 줄. 거두거나 만료되면 줄을 실제로 지운다';
 COMMENT ON COLUMN ITV_PERM_ASGN.PERM_ASGN_ID IS '권한 연결 ID. PMA + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 PMA2026120500000001. 공용 시퀀스 ITV_CMN_SEQ';
 COMMENT ON COLUMN ITV_PERM_ASGN.PERM_CD IS '권한 코드. 준 권한 → ITV_PERM_MST.PERM_CD';
-COMMENT ON COLUMN ITV_PERM_ASGN.EMP_NO IS '녹스아이디. 받은 사람의 녹스아이디 → 사내 USERS.KNOX_ID(외래 키 없음). 개인에게 줄 때만';
+COMMENT ON COLUMN ITV_PERM_ASGN.USR_ID IS '녹스아이디. 받은 사람의 녹스아이디 → 사내 USERS.KNOX_ID(외래 키 없음). 개인에게 줄 때만';
 COMMENT ON COLUMN ITV_PERM_ASGN.DEPT_CD IS '부서 코드. 받은 부서의 코드 → 사내 DEPARTMENT.DEPT_CODE(외래 키 없음). 부서에 줄 때만';
 COMMENT ON COLUMN ITV_PERM_ASGN.GRANT_SRC IS '받은 곳. MANUAL(관리자가 줌) · NEW_GRAD_SCHEDULE(신입 일정) · EXPERIENCED_SCHEDULE(경력 일정)';
 COMMENT ON COLUMN ITV_PERM_ASGN.STRT_DT IS '시작 일시. 쓰기 시작하는 때';
@@ -754,8 +754,7 @@ COMMENT ON TABLE ITV_NEW_INTVR_SCHD IS '신입 면접위원 일정. 조마다 �
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.GRP_CD IS '평가위원조 코드';
-COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.EMP_NO IS '면접위원 녹스아이디. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음)';
-COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.KNOX_ID IS '녹스아이디. 사람 ID(EMP_NO)와 같은 값(2026-12-18). 면접위원 파일의 "녹스아이디" 열. 화면에서 더한 사람은 사내 사람 정보의 값. 없으면 NULL';
+COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.USR_ID IS '면접위원 녹스아이디. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.ATND_YN IS '참석 여부. Y = 면접위원이 면접일에 조 면접 화면에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 시스템이 넣으면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.REG_DT IS '등록일. 넣은 때';
@@ -858,7 +857,7 @@ COMMENT ON COLUMN ITV_NEW_QST_DTL.UPD_DT IS '수정일. 마지막으로 고친 �
 COMMENT ON COLUMN ITV_NEW_QST_DTL.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 COMMENT ON TABLE ITV_NEW_QST_ASK IS '신입 물었음 표시. 면접위원이 질문에 "물었음"을 표시한 것이 한 줄. 표시를 끄면 줄을 실제로 지운다';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.QST_ID IS '질문 ID. 물은 질문(준비된 질문 · 예상 꼬리 질문) → ITV_NEW_QST_DTL.QST_ID';
-COMMENT ON COLUMN ITV_NEW_QST_ASK.EMP_NO IS '면접위원 녹스아이디. 누구의 표시인가. 그 면접의 면접위원만. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음)';
+COMMENT ON COLUMN ITV_NEW_QST_ASK.USR_ID IS '면접위원 녹스아이디. 누구의 표시인가. 그 면접의 면접위원만. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음)';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.REG_ID IS '등록아이디. 표시한 면접위원의 녹스아이디';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.REG_DT IS '등록일. 표시한 때';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.UPD_ID IS '수정아이디. 등록아이디와 같다(표시는 고치지 않고, 끄면 줄을 지운다)';
@@ -896,7 +895,7 @@ COMMENT ON COLUMN ITV_EXP_APLCNT_MST.DEPT_CD IS '부서 코드. 지원한 사업
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.LRG_JOB_CD IS '대직무 코드. 커리어스의 대직무. 채용 시스템 뷰의 large_job_code. JD 를 찾을 때 쓴다(2026-12-18)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.MID_JOB_CD IS '중직무 코드. 공채 등록용 중직무. 채용 시스템 뷰의 middle_job_code. JD 를 찾을 때 쓴다(2026-12-18)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.SML_JOB_CD IS '소직무 코드. 공채 등록용 소직무. 채용 시스템 뷰의 small_job_code. JD 를 찾을 때 쓴다(2026-12-18)';
-COMMENT ON COLUMN ITV_EXP_APLCNT_MST.RECRTR_EMP_NO IS '채용담당자 사번. 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다). 녹스아이디인지 사번인지 사내에서 확인한다(2026-12-18)';
+COMMENT ON COLUMN ITV_EXP_APLCNT_MST.RECRTR_ID IS '채용담당자 ID. 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다). 녹스아이디인지 사번인지 사내에서 확인한다(2026-12-18)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.DATA_BASE_DT IS '데이터기준일. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.SRC_UPD_DT IS '원본 기준일. 채용 시스템 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일. 시각까지). 불러올 때 읽는 범위를 거르는 값이고 참고용이다. 수정됐는지는 받은 내용을 우리 DB 의 것과 칸마다 비교해 가른다(2026-12-17)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.MIL_SVC_STAT IS '병역사항. 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15)';
@@ -1046,8 +1045,7 @@ COMMENT ON COLUMN ITV_EXP_INTV_SCHD.UPD_DT IS '수정일. 마지막으로 고친
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 이번 불러오기에 오지 않아 지운 줄(같은 면접ID가 다시 오면 N 으로 되살린다). 면접일이 지났거나 면접 방을 시작한 일정은 지우지 않는다(진행하지 않은 일정이 다른 면접ID 로 다시 등록되면 지운다. 새 일정이 함께 오는 동안에는 다시 와도 되살리지 않는다)';
 COMMENT ON TABLE ITV_EXP_INTV_SCHD_INTVR IS '경력 면접 일정 면접위원. 면접 한 번 × 면접위원 한 명이 한 줄. 일정을 다시 받으면 빠진 사람은 지우고 새 사람은 넣고 남는 사람의 줄은 그대로 둔다. 면접위원 권한의 근거다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.INTV_ID IS '면접 키. 어느 면접인가 → ITV_EXP_INTV_SCHD.INTV_ID';
-COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.EMP_NO IS '면접위원 녹스아이디. 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -)';
-COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.KNOX_ID IS '녹스아이디. 사람 ID(EMP_NO)와 같은 값(2026-12-18). 뷰가 준 값. 리포트 메일의 받는 사람에 쓴다';
+COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.USR_ID IS '면접위원 녹스아이디. 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -)';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.ATND_YN IS '참석 여부. Y = 면접위원이 면접일에 면접 방에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.REG_ID IS '등록아이디. 불러오기를 누른 관리자의 녹스아이디. 작업이 불러왔으면 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.REG_DT IS '등록일. 그 면접위원이 그 일정에 처음 들어온 불러오기 때';
@@ -1157,7 +1155,7 @@ COMMENT ON TABLE ITV_EXP_INTV_SESS IS '경력 면접 방. 면접 한 번의 방�
 COMMENT ON COLUMN ITV_EXP_INTV_SESS.INTV_SESS_ID IS '면접 방 ID. ERM + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 ERM2026120500000001. 시퀀스 ITV_EXP_SEQ';
 COMMENT ON COLUMN ITV_EXP_INTV_SESS.INTV_ID IS '면접 키. 어느 면접의 방인가 → ITV_EXP_INTV_SCHD.INTV_ID(1 : 0..1)';
 COMMENT ON COLUMN ITV_EXP_INTV_SESS.SESS_STAT IS '방 상태. CREATED(열었지만 시작 전) · LIVE(진행 중) · ENDED(끝남)';
-COMMENT ON COLUMN ITV_EXP_INTV_SESS.MAIN_INTVR_EMP_NO IS '메인 면접위원 녹스아이디. 마이크를 맡은 면접위원(메인 면접위원)의 녹스아이디. 면접 AI를 쓰지 않거나 정하기 전이면 NULL';
+COMMENT ON COLUMN ITV_EXP_INTV_SESS.MAIN_INTVR_ID IS '메인 면접위원 녹스아이디. 마이크를 맡은 면접위원(메인 면접위원)의 녹스아이디. 면접 AI를 쓰지 않거나 정하기 전이면 NULL';
 COMMENT ON COLUMN ITV_EXP_INTV_SESS.STT_MODEL_NM IS '음성 인식 모델 이름. 면접 뒤 다시 받아 적은(POST) 모델. Agent 가 보내지 않으면 unknown. NULL = 아직 다시 받아 적지 않음(값이 있으면 늦게 온 실시간 받아 적기는 받지 않는다)';
 COMMENT ON COLUMN ITV_EXP_INTV_SESS.STRT_DT IS '시작 일시. 시작한 때';
 COMMENT ON COLUMN ITV_EXP_INTV_SESS.STRT_ID IS '시작자 녹스아이디. 시작을 누른 면접위원의 녹스아이디';
@@ -1204,7 +1202,7 @@ COMMENT ON COLUMN ITV_EXP_FLW_RCMD.UPD_DT IS '수정일. 마지막으로 고친 
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON TABLE ITV_EXP_FLW_ADPT IS '경력 꼬리 질문 채택. 면접위원 한 명이 추천 하나를 채택한 것이 한 줄';
 COMMENT ON COLUMN ITV_EXP_FLW_ADPT.RCMD_ID IS '추천 ID. 어느 추천인가 → ITV_EXP_FLW_RCMD.RCMD_ID';
-COMMENT ON COLUMN ITV_EXP_FLW_ADPT.EMP_NO IS '채택한 면접위원의 녹스아이디';
+COMMENT ON COLUMN ITV_EXP_FLW_ADPT.USR_ID IS '채택한 면접위원의 녹스아이디';
 COMMENT ON COLUMN ITV_EXP_FLW_ADPT.ADPT_MTHD IS '채택 방법. CLICK(눌러서) · SPOKEN(말로 물어 저절로)';
 COMMENT ON COLUMN ITV_EXP_FLW_ADPT.REG_ID IS '등록아이디. 채택한 면접위원의 녹스아이디';
 COMMENT ON COLUMN ITV_EXP_FLW_ADPT.REG_DT IS '등록일. 넣은 때';
@@ -1213,7 +1211,7 @@ COMMENT ON COLUMN ITV_EXP_FLW_ADPT.UPD_DT IS '수정일. 마지막으로 고친 
 COMMENT ON COLUMN ITV_EXP_FLW_ADPT.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON TABLE ITV_EXP_QST_ASK IS '경력 물었음 표시. 면접위원이 준비된 질문 또는 채택한 추천에 "물었음"을 표시한 것이 한 줄. 표시를 끄면 줄을 실제로 지운다';
 COMMENT ON COLUMN ITV_EXP_QST_ASK.ASK_MARK_ID IS '물었음 표시 ID. EAM + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EAM2026120500000001. 시퀀스 ITV_EXP_SEQ';
-COMMENT ON COLUMN ITV_EXP_QST_ASK.EMP_NO IS '면접위원 녹스아이디. 누구의 표시인가(손으로 누른 사람. 받아 적은 말로 저절로 붙으면 메인 면접위원)';
+COMMENT ON COLUMN ITV_EXP_QST_ASK.USR_ID IS '면접위원 녹스아이디. 누구의 표시인가(손으로 누른 사람. 받아 적은 말로 저절로 붙으면 메인 면접위원)';
 COMMENT ON COLUMN ITV_EXP_QST_ASK.QST_ID IS '질문 ID. 물은 준비된 질문 · 예상 꼬리 질문 → ITV_EXP_QST_DTL.QST_ID';
 COMMENT ON COLUMN ITV_EXP_QST_ASK.RCMD_ID IS '추천 ID. 물은 꼬리 질문(답변에서 만든 것) → ITV_EXP_FLW_RCMD.RCMD_ID';
 COMMENT ON COLUMN ITV_EXP_QST_ASK.ASK_SEQ IS '표시 때 말 순번. 표시한 때의 받아 적은 말 순번';
@@ -1241,7 +1239,7 @@ COMMENT ON COLUMN ITV_EXP_INTV_RPT.UPD_DT IS '수정일. 마지막으로 고친 
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON TABLE ITV_EXP_MAIL_SEND IS '경력 메일 발송. 면접 한 번 × 받는 면접위원 한 명이 한 줄. AI 리포트 메일을 보낸 기록';
 COMMENT ON COLUMN ITV_EXP_MAIL_SEND.INTV_ID IS '면접 키. 어느 리포트의 메일인가 → ITV_EXP_INTV_RPT.INTV_ID';
-COMMENT ON COLUMN ITV_EXP_MAIL_SEND.EMP_NO IS '받는 면접위원의 녹스아이디';
+COMMENT ON COLUMN ITV_EXP_MAIL_SEND.USR_ID IS '받는 면접위원의 녹스아이디';
 COMMENT ON COLUMN ITV_EXP_MAIL_SEND.SEND_STAT IS '발송 상태. PENDING(대기) · RUNNING(보내는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(보냄) · FAILED(실패). SKIPPED 는 제약에만 있고 넣지 않는다(보내지 않는 면접은 줄이 없다)';
 COMMENT ON COLUMN ITV_EXP_MAIL_SEND.RCPT_EMAIL IS '보낸 주소. 보낼 때 사내 사람 정보에서 읽어 남긴다';
 COMMENT ON COLUMN ITV_EXP_MAIL_SEND.RCPT_EMAIL_ENC IS '보낸 주소 암호문. RCPT_EMAIL 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 RCPT_EMAIL 을 지운다(2026-12-17)';
@@ -1270,9 +1268,9 @@ COMMENT ON COLUMN ITV_EXP_JD_MST.SML_JOB_NM IS '소직무명. 공채 등록용 �
 COMMENT ON COLUMN ITV_EXP_JD_MST.RESP_TXT IS '담당업무. 4000바이트(한글 약 1333자)까지. 더 길면 자르지 않고 넣지 않는다';
 COMMENT ON COLUMN ITV_EXP_JD_MST.NEED_CMPTNC_TXT IS '필요역량. 4000바이트(한글 약 1333자)까지. 더 길면 자르지 않고 넣지 않는다';
 COMMENT ON COLUMN ITV_EXP_JD_MST.PREF_CMPTNC_TXT IS '우대역량. 4000바이트(한글 약 1333자)까지. 더 길면 자르지 않고 넣지 않는다';
-COMMENT ON COLUMN ITV_EXP_JD_MST.REG_ID IS '등록아이디. 넣은 사람의 사번. 서버가 넣었으면 SYSTEM';
+COMMENT ON COLUMN ITV_EXP_JD_MST.REG_ID IS '등록아이디. 넣은 사람의 녹스아이디. 서버가 넣었으면 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_JD_MST.REG_DT IS '등록일. 넣은 때';
-COMMENT ON COLUMN ITV_EXP_JD_MST.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다';
+COMMENT ON COLUMN ITV_EXP_JD_MST.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다';
 COMMENT ON COLUMN ITV_EXP_JD_MST.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
 COMMENT ON COLUMN ITV_EXP_JD_MST.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 

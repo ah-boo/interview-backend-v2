@@ -37,7 +37,7 @@ final class ExpRows {
         a.setLargeJobCode(fit(r, "large_job_code", 30));
         a.setMiddleJobCode(fit(r, "middle_job_code", 30));
         a.setSmallJobCode(fit(r, "small_job_code", 30));
-        a.setRecruiterEmployeeNumber(fit(r, "recruiter_code", 75));
+        a.setRecruiterId(fit(r, "recruiter_code", 75));
         a.setDataBaseAt(day(s(r, "data_base_date")));
         a.setSourceUpdatedAt(dateTime(s(r, "source_updated_at")));
         // 병역은 저장만 한다(2026-12-15). 아래 row(ExpApplicant) 에는 넣지 않아 화면 · AI 로 가지 않는다
@@ -122,7 +122,7 @@ final class ExpRows {
         r.put("sourcing_channel", a.getSourcingChannel());
         r.put("apply_dept_code", a.getApplyDepartmentCode());
         r.put("apply_dept_name", a.getApplyDepartmentName());
-        r.put("recruiter_code", a.getRecruiterEmployeeNumber());
+        r.put("recruiter_code", a.getRecruiterId());
         r.put("applicant_type", a.getApplicantType());
         r.put("data_base_date", ymd(a.getDataBaseAt()));
         return r;

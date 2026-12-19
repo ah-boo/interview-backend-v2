@@ -122,7 +122,7 @@ abstract class NewGradMixedDataSupport extends ApiTestSupport {
         jdbc.update("UPDATE ITV_NEW_INTVR_GRP SET INTV_DT = NULL WHERE GRP_CD LIKE '%~2'");
         jdbc.update("UPDATE ITV_NEW_INTVR_GRP SET INTV_DT = DATEADD(DAY, -20, INTV_DT) WHERE GRP_CD LIKE '%~3'");
         jdbc.update("UPDATE ITV_NEW_INTVR_GRP SET DEL_YN = 'Y' WHERE GRP_CD LIKE '%~4'");
-        jdbc.update("UPDATE ITV_NEW_INTVR_SCHD SET DEL_YN = 'Y' WHERE GRP_CD LIKE '%~5' AND EMP_NO = 'E1003'");
+        jdbc.update("UPDATE ITV_NEW_INTVR_SCHD SET DEL_YN = 'Y' WHERE GRP_CD LIKE '%~5' AND USR_ID = 'E1003'");
         jdbc.update("UPDATE ITV_NEW_APLCNT_MST SET DEL_YN = 'Y' WHERE APLCNT_NO LIKE '%~6'");
         jdbc.update("UPDATE ITV_NEW_APLCNT_INFO SET DEL_YN = 'Y' WHERE APLCNT_NO LIKE '%~7'");
         jdbc.update("UPDATE ITV_NEW_APLCNT_SCHD SET DEL_YN = 'Y' WHERE APLCNT_NO LIKE '%0001~8'");

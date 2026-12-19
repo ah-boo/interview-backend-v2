@@ -490,7 +490,7 @@ class NewGradStore {
                     if (c == 0) {
                         c = NewGradGroups.natural(a.getGroupCode(), b.getGroupCode());
                     }
-                    return c != 0 ? c : a.getEmployeeNumber().compareTo(b.getEmployeeNumber());
+                    return c != 0 ? c : a.getUserId().compareTo(b.getUserId());
                 }
             });
             Map<String, PersonDirectory.Person> users = new HashMap<String, PersonDirectory.Person>();
@@ -501,20 +501,20 @@ class NewGradStore {
                 String key = m.getInterviewKindCode() + ":" + m.getGroupCode();
                 memberNo = key.equals(group) ? memberNo + 1 : 1;
                 group = key;
-                if (!users.containsKey(m.getEmployeeNumber())) {
-                    users.put(m.getEmployeeNumber(), people.find(m.getEmployeeNumber()).orElse(null));
+                if (!users.containsKey(m.getUserId())) {
+                    users.put(m.getUserId(), people.find(m.getUserId()).orElse(null));
                 }
-                PersonDirectory.Person u = users.get(m.getEmployeeNumber());
+                PersonDirectory.Person u = users.get(m.getUserId());
                 ObjectNode r = Json.object();
                 r.put("interview_kind", m.getInterviewKindCode());
                 r.put("no", list.size() + 1);
                 r.put("group_code", m.getGroupCode());
                 r.put("member_no", memberNo);
-                r.put("employee_no", m.getEmployeeNumber());
+                r.put("employee_no", m.getUserId());
                 r.put("name", u == null || u.getName() == null ? NewGradNames.UNKNOWN : u.getName());
                 r.put("company", props.getDefaultCompany() == null ? "" : props.getDefaultCompany());
                 r.put("department", u == null || u.getDepartmentName() == null ? "" : u.getDepartmentName());
-                r.put("knox_id", m.getKnoxId() == null ? "" : m.getKnoxId());
+                r.put("knox_id", m.getUserId() == null ? "" : m.getUserId()); // 사용자 ID 가 녹스아이디다(2026-12-19)
                 list.add(r);
             }
             return list;

@@ -250,7 +250,7 @@ class ExpStore {
         old.setLargeJobCode(a.getLargeJobCode());
         old.setMiddleJobCode(a.getMiddleJobCode());
         old.setSmallJobCode(a.getSmallJobCode());
-        old.setRecruiterEmployeeNumber(a.getRecruiterEmployeeNumber());
+        old.setRecruiterId(a.getRecruiterId());
         old.setDataBaseAt(a.getDataBaseAt());
         old.setSourceUpdatedAt(a.getSourceUpdatedAt());
         old.setMilitaryServiceStatus(a.getMilitaryServiceStatus());

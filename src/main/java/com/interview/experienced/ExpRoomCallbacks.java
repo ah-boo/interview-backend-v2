@@ -90,7 +90,7 @@ public class ExpRoomCallbacks {
     public ObjectNode context(String roomId) {
         ExpInterviewSession room = access.requireRoom(roomId);
         ExpRoomAccess.Interview iv = interviewOf(room);
-        String main = room.getMainInterviewerEmployeeNumber();
+        String main = room.getMainInterviewerId();
         ObjectNode o = Json.object();
         o.put("roomId", room.getId());
         o.put("interviewId", iv.key());
@@ -248,7 +248,7 @@ public class ExpRoomCallbacks {
         ExpInterviewSession room = access.requireRoom(roomId);
         ExpRoomAccess.Interview iv = interviewOf(room);
         access.lock(iv.key()); // 같은 추천을 겹쳐 받아도 한 줄
-        List<ExpQuestion> mainList = roomQuestions.questionsOf(roomQuestions.setOf(iv, room.getMainInterviewerEmployeeNumber()));
+        List<ExpQuestion> mainList = roomQuestions.questionsOf(roomQuestions.setOf(iv, room.getMainInterviewerId()));
         Set<String> knownQuestions = new HashSet<String>();
         for (ExpQuestion q : mainList) {
             knownQuestions.add(q.getId());
@@ -317,7 +317,7 @@ public class ExpRoomCallbacks {
      * 표시는 준비된 질문(EQI)이나 이 방의 꼬리 질문 추천(EFR)만 가리킨다(설계의 외래 키). 모르는 ID 는 버린다.
      */
     private void autoMark(ExpInterviewSession room, String questionId, Integer seq) {
-        String main = room.getMainInterviewerEmployeeNumber();
+        String main = room.getMainInterviewerId();
         if (questionId == null || questionId.isEmpty() || main == null) {
             return;
         }

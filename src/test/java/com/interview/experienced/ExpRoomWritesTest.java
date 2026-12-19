@@ -96,7 +96,7 @@ class ExpRoomWritesTest extends ApiTestSupport {
         })) {
             r.expect(200);
         }
-        assertThat(markRepository.findByEmployeeNumberAndQuestionIdIn(firstNo, java.util.Collections.singletonList(qid))).hasSize(1);
+        assertThat(markRepository.findByUserIdAndQuestionIdIn(firstNo, java.util.Collections.singletonList(qid))).hasSize(1);
 
         // 받아 적은 말의 question_id: 준비된 질문은 남기고, 채택한 추천(EFR) · 모르는 ID 는 비운다
         String utterances = "{\"items\":[" + utterance(1, qid) + "," + utterance(2, recId) + "," + utterance(3, "EQI2099010199999999") + "]}";

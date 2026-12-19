@@ -57,7 +57,7 @@
 
 - **어디에 있나**(2026-12-18 사용자): 우리 표와 같은 스키마(DB 계정)에 있다. 운영은 사내 실제 표 `USERS` · `DEPARTMENT` 를 그대로 읽는다. 표 이름에는 우리 표처럼 환경 접두사가 붙으므로 개발 DB 는 `DEV_USERS` · `DEV_DEPARTMENT` 를 읽고, 이 둘은 사용자가 `db/oracle/inhouse/hr-tables.sql` 의 접두사 판으로 만든다 **(결정)**.
 - **우리 스크립트와 따로**: `schema.sql` · `design-constraints.sql` · `reset-app-tables.sql` 은 이 두 표를 만들거나 지우지 않는다. 엔티티(`user.HrUser` · `HrDepartment`)에는 `@InhouseTable` 을 붙여 스키마 만들기 · 이름 규칙 검사에서 뺀다. 표 · 칸 이름은 사내 그대로라 명명 규칙(`ITV_` …)을 따르지 않는다.
-- **우리 표가 가리키는 칸**(2026-12-18 사용자: 사내 시스템이 계정을 녹스아이디로 넘긴다): 직원 칸(`REG_ID` · `UPD_ID` · `EMP_NO` · `STRT_ID` 등. 이름은 그대로)에는 **녹스아이디**를 넣고 `USERS.KNOX_ID` 로 찾는다(대소문자를 가리지 않고, 저장은 USERS 의 값). 칸 길이는 75자(`USERS.KNOX_ID` 75바이트). `USERS.EMP_NO` 는 쓰지 않는다. 채용담당자 `RECRTR_EMP_NO` 는 채용 시스템이 준 값 그대로다(녹스아이디인지 사내 확인). 재직자 가운데 같은 녹스아이디가 둘이면 찾지 못한 것으로 본다. 부서 칸(`DEPT_CD`)은 `DEPARTMENT.DEPT_CODE`. 사내 표로는 외래 키를 걸지 않는다.
+- **우리 표가 가리키는 칸**(2026-12-18 사용자: 사내 시스템이 계정을 녹스아이디로 넘긴다): 직원 칸(`REG_ID` · `UPD_ID` · `USR_ID` · `STRT_ID` 등. 2026-12-19 에 `EMP_NO` · `…_EMP_NO` 를 `USR_ID` · `…_ID` 로 바꿨다)에는 **녹스아이디**를 넣고 `USERS.KNOX_ID` 로 찾는다(대소문자를 가리지 않고, 저장은 USERS 의 값). 칸 길이는 75자(`USERS.KNOX_ID` 75바이트). `USERS.EMP_NO` 는 쓰지 않는다. 채용담당자 `RECRTR_EMP_NO` 는 채용 시스템이 준 값 그대로다(녹스아이디인지 사내 확인). 재직자 가운데 같은 녹스아이디가 둘이면 찾지 못한 것으로 본다. 부서 칸(`DEPT_CD`)은 `DEPARTMENT.DEPT_CODE`. 사내 표로는 외래 키를 걸지 않는다.
 - **재직만 사람**(2026-12-18 사용자 "재직만 보자"): `STATUS = '0'` 인 줄만 사람으로 본다. 휴직 · 퇴직은 표에 있어도 없는 사람과 같다(로그인하지 못하고 이름 자리에 `-`). 부서의 사람 수도 재직자만 센다.
 - **이름 · 부서 보이기**: 읽을 때 `USERS` 에서 찾는다(부서명도 `USERS.DEPT_NAME`). 없으면(휴직 · 퇴직 등) 이름 자리에 `-`(`new-grad-db.md` 2절 8번). `SYSTEM` 은 "저장한 적 없음" 등 그 자리의 뜻으로 보인다.
 - **부서 찾기**: `DEPARTMENT` 의 부서명 · 부서코드에 찾는 말이 든 부서를 부서정렬순서(`DEPT_BLD_NO`) · 부서코드 순으로 보인다.
@@ -116,7 +116,7 @@
 |---|---|---|---|---|
 | `PERM_ASGN_ID` | VARCHAR2(20 CHAR) | N |  | 권한 연결 ID. `PMA` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `PMA2026120500000001`. 공용 시퀀스 `ITV_CMN_SEQ` |
 | `PERM_CD` | VARCHAR2(30 CHAR) | N |  | 준 권한 → `ITV_PERM_MST.PERM_CD` |
-| `EMP_NO` | VARCHAR2(75 CHAR) | Y |  | 받은 사람의 녹스아이디 → 사내 `USERS.KNOX_ID`(외래 키 없음). 개인에게 줄 때만 |
+| `USR_ID` | VARCHAR2(75 CHAR) | Y |  | 받은 사람의 녹스아이디 → 사내 `USERS.KNOX_ID`(외래 키 없음). 개인에게 줄 때만 |
 | `DEPT_CD` | VARCHAR2(30 CHAR) | Y |  | 받은 부서의 코드 → 사내 `DEPARTMENT.DEPT_CODE`(외래 키 없음). 부서에 줄 때만 |
 | `GRANT_SRC` | VARCHAR2(30 CHAR) | N |  | 받은 곳 `MANUAL`(관리자가 줌) · `NEW_GRAD_SCHEDULE`(신입 일정) · `EXPERIENCED_SCHEDULE`(경력 일정). 코드 그룹 `GRANT_SOURCE` |
 | `STRT_DT` | TIMESTAMP | N |  | 쓰기 시작하는 때 |
@@ -131,14 +131,14 @@
   - 기본 키 (`PERM_ASGN_ID`)
   - `CHECK (DEL_YN IN ('Y', 'N'))`
   - `CHECK (REGEXP_LIKE(PERM_ASGN_ID, '^PMA[0-9]{16}$'))`
-  - `CHECK ((EMP_NO IS NOT NULL AND DEPT_CD IS NULL) OR (EMP_NO IS NULL AND DEPT_CD IS NOT NULL))`
+  - `CHECK ((USR_ID IS NOT NULL AND DEPT_CD IS NULL) OR (USR_ID IS NULL AND DEPT_CD IS NOT NULL))`
   - `CHECK (DEPT_CD IS NULL OR GRANT_SRC = 'MANUAL')`
   - `CHECK (GRANT_SRC IN ('MANUAL', 'NEW_GRAD_SCHEDULE', 'EXPERIENCED_SCHEDULE'))`
   - `CHECK (END_DT IS NULL OR END_DT > STRT_DT)`
 - ID 매기기: `'PMA' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_CMN_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: `PERM_CD` → `ITV_PERM_MST.PERM_CD`.
 - 같은 권한을 같은 대상에게 같은 곳에서 두 번 주지 않는다. 서버가 지킨다. DB 제약은 없다(2026-12-17).
-- 찾기용 인덱스: `EMP_NO`(로그인 · 내 권한), `DEPT_CD`(부서 권한).
+- 찾기용 인덱스: `USR_ID`(로그인 · 내 권한), `DEPT_CD`(부서 권한).
 - 만료 · 거두기는 줄을 실제로 지운다(지움 표시를 쓰지 않는 예외. 2026-12-02 사용자 결정 "회수를 시키는 게 맞다"). 그래서 삭제 유무는 늘 `N` 이다.
 
 ### 3.3 `question_bank` — 질문 은행

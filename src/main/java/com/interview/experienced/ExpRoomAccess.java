@@ -48,7 +48,7 @@ public class ExpRoomAccess {
                 return false;
             }
             for (ExpInterviewScheduleInterviewer m : interviewers) {
-                if (employeeNo.equals(m.getEmployeeNumber())) {
+                if (employeeNo.equals(m.getUserId())) {
                     return true;
                 }
             }
@@ -72,7 +72,7 @@ public class ExpRoomAccess {
         }
         Interview out = new Interview();
         out.schedule = s;
-        out.interviewers = interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(s.getInterviewId());
+        out.interviewers = interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(s.getInterviewId());
         if (s.getAgentId() != null) {
             try {
                 out.agent = agentConfigService.get(s.getAgentId());

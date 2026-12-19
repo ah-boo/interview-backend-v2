@@ -127,7 +127,7 @@ public class ExperiencedScheduleService {
                 if (!deliveries.containsKey(d.getInterviewId())) {
                     deliveries.put(d.getInterviewId(), new HashMap<String, ExpMailDelivery>());
                 }
-                deliveries.get(d.getInterviewId()).put(d.getEmployeeNumber(), d);
+                deliveries.get(d.getInterviewId()).put(d.getUserId(), d);
             }
         }
         boolean mailOn = mailService.enabled();

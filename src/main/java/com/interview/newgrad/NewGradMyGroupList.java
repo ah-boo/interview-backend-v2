@@ -60,12 +60,12 @@ public class NewGradMyGroupList {
         Map<String, List<ObjectNode>> members = new HashMap<String, List<ObjectNode>>();
         Map<String, PersonDirectory.Person> persons = new HashMap<String, PersonDirectory.Person>();
         for (NewGradMyGroupRow m : queryMapper.findMembers(me)) {
-            if (!persons.containsKey(m.getEmployeeNumber())) {
-                persons.put(m.getEmployeeNumber(), people.find(m.getEmployeeNumber()).orElse(null));
+            if (!persons.containsKey(m.getUserId())) {
+                persons.put(m.getUserId(), people.find(m.getUserId()).orElse(null));
             }
-            PersonDirectory.Person u = persons.get(m.getEmployeeNumber());
+            PersonDirectory.Person u = persons.get(m.getUserId());
             ObjectNode r = Json.object();
-            r.put("employee_no", m.getEmployeeNumber());
+            r.put("employee_no", m.getUserId());
             r.put("name", u == null || u.getName() == null ? NewGradNames.UNKNOWN : u.getName());
             r.put("department", u == null || u.getDepartmentName() == null ? "" : u.getDepartmentName());
             list(members, key(m)).add(r);

@@ -22,7 +22,7 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 52 |
-| 칸 | 846 |
+| 칸 | 844 |
 | 기본 키 | 52 |
 | 외래 키 | 65 |
 | 유니크 제약(쓰지 않는다. 2026-12-17) | 0 |
@@ -188,8 +188,8 @@ erDiagram
         VARCHAR2 RECRT_ID PK, FK
         VARCHAR2 INTV_TYPE_CD PK
         VARCHAR2 GRP_CD PK
-        VARCHAR2 EMP_NO PK
-        _ etc "그 밖의 칸 7개"
+        VARCHAR2 USR_ID PK
+        _ etc "그 밖의 칸 6개"
     }
     ITV_NEW_RECRT_MST {
         VARCHAR2 RECRT_ID PK
@@ -222,7 +222,7 @@ erDiagram
     }
     ITV_NEW_QST_ASK {
         VARCHAR2 QST_ID PK, FK
-        VARCHAR2 EMP_NO PK
+        VARCHAR2 USR_ID PK
         _ etc "그 밖의 칸 5개"
     }
     ITV_NEW_QST_DTL {
@@ -420,7 +420,7 @@ erDiagram
 erDiagram
     ITV_EXP_FLW_ADPT {
         VARCHAR2 RCMD_ID PK, FK
-        VARCHAR2 EMP_NO PK
+        VARCHAR2 USR_ID PK
         _ etc "그 밖의 칸 6개"
     }
     ITV_EXP_FLW_RCMD {
@@ -442,8 +442,8 @@ erDiagram
     }
     ITV_EXP_INTV_SCHD_INTVR {
         VARCHAR2 INTV_ID PK, FK
-        VARCHAR2 EMP_NO PK
-        _ etc "그 밖의 칸 7개"
+        VARCHAR2 USR_ID PK
+        _ etc "그 밖의 칸 6개"
     }
     ITV_EXP_INTV_SESS {
         VARCHAR2 INTV_SESS_ID PK
@@ -458,7 +458,7 @@ erDiagram
     }
     ITV_EXP_MAIL_SEND {
         VARCHAR2 INTV_ID PK, FK
-        VARCHAR2 EMP_NO PK
+        VARCHAR2 USR_ID PK
         _ etc "그 밖의 칸 14개"
     }
     ITV_EXP_QST_ASK {
@@ -504,15 +504,15 @@ erDiagram
 | 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_MST`](#ITV_EXP_APLCNT_MST) | 경력 지원자 | 22 | APLCNT_NO | 0 | 0 |
 | 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_RSCH_CARR`](#ITV_EXP_APLCNT_RSCH_CARR) | 경력 연구경력 | 12 | APLCNT_NO, SEQ | 0 | 0 |
 | 경력 지원자 · 가져오기 · JD | [`ITV_EXP_APLCNT_WORK_CARR`](#ITV_EXP_APLCNT_WORK_CARR) | 경력 근무경력 | 16 | APLCNT_NO, SEQ | 0 | 0 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_ADPT`](#ITV_EXP_FLW_ADPT) | 경력 꼬리 질문 채택 | 8 | RCMD_ID, EMP_NO | 1 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_ADPT`](#ITV_EXP_FLW_ADPT) | 경력 꼬리 질문 채택 | 8 | RCMD_ID, USR_ID | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_FLW_RCMD`](#ITV_EXP_FLW_RCMD) | 경력 꼬리 질문 추천 | 16 | RCMD_ID | 4 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_RPT`](#ITV_EXP_INTV_RPT) | 경력 AI 리포트 | 16 | INTV_ID | 1 | 1 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD`](#ITV_EXP_INTV_SCHD) | 경력 면접 일정 | 14 | INTV_ID | 1 | 3 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD_INTVR`](#ITV_EXP_INTV_SCHD_INTVR) | 경력 면접 일정 면접위원 | 9 | INTV_ID, EMP_NO | 1 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SCHD_INTVR`](#ITV_EXP_INTV_SCHD_INTVR) | 경력 면접 일정 면접위원 | 8 | INTV_ID, USR_ID | 1 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_SESS`](#ITV_EXP_INTV_SESS) | 경력 면접 방 | 14 | INTV_SESS_ID | 1 | 2 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_INTV_UTTR`](#ITV_EXP_INTV_UTTR) | 경력 받아 적은 말 | 16 | UTTR_ID | 2 | 1 |
 | 경력 지원자 · 가져오기 · JD | [`ITV_EXP_JD_MST`](#ITV_EXP_JD_MST) | 경력 JD | 18 | JD_ID | 0 | 0 |
-| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_MAIL_SEND`](#ITV_EXP_MAIL_SEND) | 경력 메일 발송 | 16 | INTV_ID, EMP_NO | 1 | 0 |
+| 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_MAIL_SEND`](#ITV_EXP_MAIL_SEND) | 경력 메일 발송 | 16 | INTV_ID, USR_ID | 1 | 0 |
 | 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT`](#ITV_EXP_PRE_RPT) | 경력 사전 리포트 | 18 | PRE_RPT_ID | 0 | 3 |
 | 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT_ATCH`](#ITV_EXP_PRE_RPT_ATCH) | 경력 사전 리포트 첨부파일 | 10 | PRE_RPT_ID, ATCH_ID | 2 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_QST_ASK`](#ITV_EXP_QST_ASK) | 경력 물었음 표시 | 10 | ASK_MARK_ID | 2 | 0 |
@@ -531,9 +531,9 @@ erDiagram
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_MST`](#ITV_NEW_APLCNT_MST) | 신입 지원자 | 17 | RECRT_ID, APLCNT_NO | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_SCHD`](#ITV_NEW_APLCNT_SCHD) | 신입 지원자 일정 | 14 | RECRT_ID, INTV_TYPE_CD, APLCNT_NO | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_GRP`](#ITV_NEW_INTVR_GRP) | 평가위원조 | 9 | RECRT_ID, INTV_TYPE_CD, GRP_CD | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_SCHD`](#ITV_NEW_INTVR_SCHD) | 신입 면접위원 일정 | 11 | RECRT_ID, INTV_TYPE_CD, GRP_CD, EMP_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_SCHD`](#ITV_NEW_INTVR_SCHD) | 신입 면접위원 일정 | 10 | RECRT_ID, INTV_TYPE_CD, GRP_CD, USR_ID | 1 | 0 |
 | 신입 리포트 · 질문 | [`ITV_NEW_PRE_RPT`](#ITV_NEW_PRE_RPT) | 신입 사전 리포트 | 20 | PRE_RPT_ID | 1 | 2 |
-| 신입 리포트 · 질문 | [`ITV_NEW_QST_ASK`](#ITV_NEW_QST_ASK) | 신입 물었음 표시 | 7 | QST_ID, EMP_NO | 1 | 0 |
+| 신입 리포트 · 질문 | [`ITV_NEW_QST_ASK`](#ITV_NEW_QST_ASK) | 신입 물었음 표시 | 7 | QST_ID, USR_ID | 1 | 0 |
 | 신입 리포트 · 질문 | [`ITV_NEW_QST_DTL`](#ITV_NEW_QST_DTL) | 신입 면접 질문 | 19 | QST_ID | 5 | 4 |
 | 신입 리포트 · 질문 | [`ITV_NEW_QST_MST`](#ITV_NEW_QST_MST) | 신입 질문 묶음 | 27 | QST_SET_ID | 7 | 3 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_RECRT_MST`](#ITV_NEW_RECRT_MST) | 채용 시즌 | 14 | RECRT_ID | 0 | 15 |
@@ -560,7 +560,7 @@ erDiagram
 |---|---|---|---|---|---|---|
 | 1 | `PERM_ASGN_ID` | 권한 연결 ID | VARCHAR2(20 CHAR) | N | PK | PMA + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 PMA2026120500000001. 공용 시퀀스 ITV_CMN_SEQ |
 | 2 | `PERM_CD` | 권한 코드 | VARCHAR2(30 CHAR) | N | FK | 준 권한 → ITV_PERM_MST.PERM_CD |
-| 3 | `EMP_NO` | 녹스아이디 | VARCHAR2(75 CHAR) | Y |  | 받은 사람의 녹스아이디 → 사내 USERS.KNOX_ID(외래 키 없음). 개인에게 줄 때만 |
+| 3 | `USR_ID` | 녹스아이디 | VARCHAR2(75 CHAR) | Y |  | 받은 사람의 녹스아이디 → 사내 USERS.KNOX_ID(외래 키 없음). 개인에게 줄 때만 |
 | 4 | `DEPT_CD` | 부서 코드 | VARCHAR2(30 CHAR) | Y |  | 받은 부서의 코드 → 사내 DEPARTMENT.DEPT_CODE(외래 키 없음). 부서에 줄 때만 |
 | 5 | `GRANT_SRC` | 받은 곳 | VARCHAR2(30 CHAR) | N |  | MANUAL(관리자가 줌) · NEW_GRAD_SCHEDULE(신입 일정) · EXPERIENCED_SCHEDULE(경력 일정) |
 | 6 | `STRT_DT` | 시작 일시 | TIMESTAMP | N |  | 쓰기 시작하는 때 |
@@ -573,11 +573,11 @@ erDiagram
 
 - 기본 키 `PK_ITV_PERM_ASGN`: (`PERM_ASGN_ID`)
 - FK `FK_ITV_PERM_ASGN_01`: (PERM_CD) → `ITV_PERM_MST`(PERM_CD)
-- 인덱스 `IX_ITV_PERM_ASGN_01`: (EMP_NO)
+- 인덱스 `IX_ITV_PERM_ASGN_01`: (USR_ID)
 - 인덱스 `IX_ITV_PERM_ASGN_02`: (DEPT_CD)
 - CHECK `CK_ITV_PERM_ASGN_01`: `(DEL_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_PERM_ASGN_02`: `(REGEXP_LIKE(PERM_ASGN_ID, '^PMA[0-9]{16}$'))`
-- CHECK `CK_ITV_PERM_ASGN_03`: `((EMP_NO IS NOT NULL AND DEPT_CD IS NULL) OR (EMP_NO IS NULL AND DEPT_CD IS NOT NULL))`
+- CHECK `CK_ITV_PERM_ASGN_03`: `((USR_ID IS NOT NULL AND DEPT_CD IS NULL) OR (USR_ID IS NULL AND DEPT_CD IS NOT NULL))`
 - CHECK `CK_ITV_PERM_ASGN_04`: `(DEPT_CD IS NULL OR GRANT_SRC = 'MANUAL')`
 - CHECK `CK_ITV_PERM_ASGN_05`: `(GRANT_SRC IN ('MANUAL', 'NEW_GRAD_SCHEDULE', 'EXPERIENCED_SCHEDULE'))`
 - CHECK `CK_ITV_PERM_ASGN_06`: `(END_DT IS NULL OR END_DT > STRT_DT)`
@@ -1215,18 +1215,17 @@ erDiagram
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
 | 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
 | 3 | `GRP_CD` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK |  |
-| 4 | `EMP_NO` | 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | N | PK | 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음) |
-| 5 | `KNOX_ID` | 녹스아이디 | VARCHAR2(75 CHAR) | Y |  | 사람 ID(EMP_NO)와 같은 값(2026-12-18). 면접위원 파일의 "녹스아이디" 열. 화면에서 더한 사람은 사내 사람 정보의 값. 없으면 NULL |
-| 6 | `ATND_YN` | 참석 여부 | VARCHAR2(1 CHAR) | Y |  | Y = 면접위원이 면접일에 조 면접 화면에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다 |
-| 7 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 관리자의 녹스아이디. 시스템이 넣으면 SYSTEM |
-| 8 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 9 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 관리자의 녹스아이디(참석이 기록되면 그 면접위원의 녹스아이디). 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
-| 10 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 11 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
+| 4 | `USR_ID` | 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | N | PK | 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음) |
+| 5 | `ATND_YN` | 참석 여부 | VARCHAR2(1 CHAR) | Y |  | Y = 면접위원이 면접일에 조 면접 화면에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다 |
+| 6 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 관리자의 녹스아이디. 시스템이 넣으면 SYSTEM |
+| 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 8 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 관리자의 녹스아이디(참석이 기록되면 그 면접위원의 녹스아이디). 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM |
+| 9 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 10 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값) |
 
-- 기본 키 `PK_ITV_NEW_INTVR_SCHD`: (`RECRT_ID`, `INTV_TYPE_CD`, `GRP_CD`, `EMP_NO`)
+- 기본 키 `PK_ITV_NEW_INTVR_SCHD`: (`RECRT_ID`, `INTV_TYPE_CD`, `GRP_CD`, `USR_ID`)
 - FK `FK_ITV_NEW_INTVR_SCHD_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
-- 인덱스 `IX_ITV_NEW_INTVR_SCHD_01`: (EMP_NO)
+- 인덱스 `IX_ITV_NEW_INTVR_SCHD_01`: (USR_ID)
 - CHECK `CK_ITV_NEW_INTVR_SCHD_01`: `(DEL_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_NEW_INTVR_SCHD_02`: `(INTV_TYPE_CD IN ('PERSONALITY', 'JOB'))`
 - CHECK `CK_ITV_NEW_INTVR_SCHD_03`: `(ATND_YN = 'Y')`
@@ -1315,16 +1314,16 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | N | PK, FK | 물은 질문(준비된 질문 · 예상 꼬리 질문) → ITV_NEW_QST_DTL.QST_ID |
-| 2 | `EMP_NO` | 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | N | PK | 누구의 표시인가. 그 면접의 면접위원만. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음) |
+| 2 | `USR_ID` | 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | N | PK | 누구의 표시인가. 그 면접의 면접위원만. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음) |
 | 3 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 표시한 면접위원의 녹스아이디 |
 | 4 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 표시한 때 |
 | 5 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 등록아이디와 같다(표시는 고치지 않고, 끄면 줄을 지운다) |
 | 6 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 등록일과 같다(표시는 고치지 않고, 끄면 줄을 지운다) |
 | 7 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(표시를 끄면 줄을 실제로 지운다. 공통 칸이라 둔다) |
 
-- 기본 키 `PK_ITV_NEW_QST_ASK`: (`QST_ID`, `EMP_NO`)
+- 기본 키 `PK_ITV_NEW_QST_ASK`: (`QST_ID`, `USR_ID`)
 - FK `FK_ITV_NEW_QST_ASK_01`: (QST_ID) → `ITV_NEW_QST_DTL`(QST_ID)
-- 인덱스 `IX_ITV_NEW_QST_ASK_01`: (EMP_NO)
+- 인덱스 `IX_ITV_NEW_QST_ASK_01`: (USR_ID)
 - CHECK `CK_ITV_NEW_QST_ASK_01`: `(DEL_YN IN ('Y', 'N'))`
 
 <a id="ITV_NEW_QST_DTL"></a>
@@ -1724,7 +1723,7 @@ erDiagram
 | 10 | `LRG_JOB_CD` | 대직무 코드 | VARCHAR2(30 CHAR) | Y |  | 커리어스의 대직무. 채용 시스템 뷰의 large_job_code. JD 를 찾을 때 쓴다(2026-12-18) |
 | 11 | `MID_JOB_CD` | 중직무 코드 | VARCHAR2(30 CHAR) | Y |  | 공채 등록용 중직무. 채용 시스템 뷰의 middle_job_code. JD 를 찾을 때 쓴다(2026-12-18) |
 | 12 | `SML_JOB_CD` | 소직무 코드 | VARCHAR2(30 CHAR) | Y |  | 공채 등록용 소직무. 채용 시스템 뷰의 small_job_code. JD 를 찾을 때 쓴다(2026-12-18) |
-| 13 | `RECRTR_EMP_NO` | 채용담당자 사번 | VARCHAR2(75 CHAR) | Y |  | 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다). 녹스아이디인지 사번인지 사내에서 확인한다(2026-12-18) |
+| 13 | `RECRTR_ID` | 채용담당자 ID | VARCHAR2(75 CHAR) | Y |  | 뷰의 recruiter_code. 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다). 녹스아이디인지 사번인지 사내에서 확인한다(2026-12-18) |
 | 14 | `DATA_BASE_DT` | 데이터기준일 | TIMESTAMP | Y |  | 뷰의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 15 | `SRC_UPD_DT` | 원본 기준일 | TIMESTAMP | Y |  | 채용 시스템 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일. 시각까지). 불러올 때 읽는 범위를 거르는 값이고 참고용이다. 수정됐는지는 받은 내용을 우리 DB 의 것과 칸마다 비교해 가른다(2026-12-17) |
 | 16 | `MIL_SVC_STAT` | 병역사항 | VARCHAR2(20 CHAR) | Y |  | 병역구분. 채용 시스템 뷰의 military_status(20자까지). 값은 화면 · AI 에 주지 않고 서버가 최대 공백 기간(개월)을 셀 때만 쓴다(2026-12-15) |
@@ -1813,9 +1812,9 @@ erDiagram
 | 11 | `RESP_TXT` | 담당업무 | VARCHAR2(4000 BYTE) | Y |  | 4000바이트(한글 약 1333자)까지. 더 길면 자르지 않고 넣지 않는다 |
 | 12 | `NEED_CMPTNC_TXT` | 필요역량 | VARCHAR2(4000 BYTE) | Y |  | 4000바이트(한글 약 1333자)까지. 더 길면 자르지 않고 넣지 않는다 |
 | 13 | `PREF_CMPTNC_TXT` | 우대역량 | VARCHAR2(4000 BYTE) | Y |  | 4000바이트(한글 약 1333자)까지. 더 길면 자르지 않고 넣지 않는다 |
-| 14 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 사람의 사번. 서버가 넣었으면 SYSTEM |
+| 14 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 사람의 녹스아이디. 서버가 넣었으면 SYSTEM |
 | 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 16 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 사번. 처음 넣을 때는 등록아이디와 같다 |
+| 16 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다 |
 | 17 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 18 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
@@ -2059,7 +2058,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `RCMD_ID` | 추천 ID | VARCHAR2(20 CHAR) | N | PK, FK | 어느 추천인가 → ITV_EXP_FLW_RCMD.RCMD_ID |
-| 2 | `EMP_NO` | 채택한 면접위원의 녹스아이디 | VARCHAR2(75 CHAR) | N | PK |  |
+| 2 | `USR_ID` | 채택한 면접위원의 녹스아이디 | VARCHAR2(75 CHAR) | N | PK |  |
 | 3 | `ADPT_MTHD` | 채택 방법 | VARCHAR2(20 CHAR) | N |  | CLICK(눌러서) · SPOKEN(말로 물어 저절로) |
 | 4 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 채택한 면접위원의 녹스아이디 |
 | 5 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
@@ -2067,9 +2066,9 @@ erDiagram
 | 7 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 8 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키 `PK_ITV_EXP_FLW_ADPT`: (`RCMD_ID`, `EMP_NO`)
+- 기본 키 `PK_ITV_EXP_FLW_ADPT`: (`RCMD_ID`, `USR_ID`)
 - FK `FK_ITV_EXP_FLW_ADPT_01`: (RCMD_ID) → `ITV_EXP_FLW_RCMD`(RCMD_ID)
-- 인덱스 `IX_ITV_EXP_FLW_ADPT_01`: (EMP_NO)
+- 인덱스 `IX_ITV_EXP_FLW_ADPT_01`: (USR_ID)
 - CHECK `CK_ITV_EXP_FLW_ADPT_01`: `(DEL_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_EXP_FLW_ADPT_02`: `(ADPT_MTHD IN ('CLICK', 'SPOKEN'))`
 
@@ -2190,18 +2189,17 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `INTV_ID` | 면접 키 | VARCHAR2(20 CHAR) | N | PK, FK | 어느 면접인가 → ITV_EXP_INTV_SCHD.INTV_ID |
-| 2 | `EMP_NO` | 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | N | PK | 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -) |
-| 3 | `KNOX_ID` | 녹스아이디 | VARCHAR2(75 CHAR) | Y |  | 사람 ID(EMP_NO)와 같은 값(2026-12-18). 뷰가 준 값. 리포트 메일의 받는 사람에 쓴다 |
-| 4 | `ATND_YN` | 참석 여부 | VARCHAR2(1 CHAR) | Y |  | Y = 면접위원이 면접일에 면접 방에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다 |
-| 5 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 불러오기를 누른 관리자의 녹스아이디. 작업이 불러왔으면 SYSTEM |
-| 6 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 그 면접위원이 그 일정에 처음 들어온 불러오기 때 |
-| 7 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM, 참석이 기록되면 그 면접위원). 처음 넣을 때는 등록아이디와 같다 |
-| 8 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 9 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(일정에서 빠진 면접위원의 줄은 실제로 지운다) |
+| 2 | `USR_ID` | 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | N | PK | 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -) |
+| 3 | `ATND_YN` | 참석 여부 | VARCHAR2(1 CHAR) | Y |  | Y = 면접위원이 면접일에 면접 방에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다 |
+| 4 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 불러오기를 누른 관리자의 녹스아이디. 작업이 불러왔으면 SYSTEM |
+| 5 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 그 면접위원이 그 일정에 처음 들어온 불러오기 때 |
+| 6 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM, 참석이 기록되면 그 면접위원). 처음 넣을 때는 등록아이디와 같다 |
+| 7 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 8 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | 늘 N(일정에서 빠진 면접위원의 줄은 실제로 지운다) |
 
-- 기본 키 `PK_ITV_EXP_INTV_SCHD_INTVR`: (`INTV_ID`, `EMP_NO`)
+- 기본 키 `PK_ITV_EXP_INTV_SCHD_INTVR`: (`INTV_ID`, `USR_ID`)
 - FK `FK_ITV_EXP_INTV_SCHD_INTVR_01`: (INTV_ID) → `ITV_EXP_INTV_SCHD`(INTV_ID)
-- 인덱스 `IX_ITV_EXP_INTV_SCHD_INTVR_01`: (EMP_NO)
+- 인덱스 `IX_ITV_EXP_INTV_SCHD_INTVR_01`: (USR_ID)
 - CHECK `CK_ITV_EXP_INTV_SCHD_INTVR_01`: `(DEL_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_EXP_INTV_SCHD_INTVR_02`: `(ATND_YN = 'Y')`
 
@@ -2216,7 +2214,7 @@ erDiagram
 | 1 | `INTV_SESS_ID` | 면접 방 ID | VARCHAR2(20 CHAR) | N | PK | ERM + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 ERM2026120500000001. 시퀀스 ITV_EXP_SEQ |
 | 2 | `INTV_ID` | 면접 키 | VARCHAR2(20 CHAR) | N | FK | 어느 면접의 방인가 → ITV_EXP_INTV_SCHD.INTV_ID(1 : 0..1) |
 | 3 | `SESS_STAT` | 방 상태 | VARCHAR2(20 CHAR) | N |  | CREATED(열었지만 시작 전) · LIVE(진행 중) · ENDED(끝남) |
-| 4 | `MAIN_INTVR_EMP_NO` | 메인 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | Y |  | 마이크를 맡은 면접위원(메인 면접위원)의 녹스아이디. 면접 AI를 쓰지 않거나 정하기 전이면 NULL |
+| 4 | `MAIN_INTVR_ID` | 메인 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | Y |  | 마이크를 맡은 면접위원(메인 면접위원)의 녹스아이디. 면접 AI를 쓰지 않거나 정하기 전이면 NULL |
 | 5 | `STT_MODEL_NM` | 음성 인식 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 면접 뒤 다시 받아 적은(POST) 모델. Agent 가 보내지 않으면 unknown. NULL = 아직 다시 받아 적지 않음(값이 있으면 늦게 온 실시간 받아 적기는 받지 않는다) |
 | 6 | `STRT_DT` | 시작 일시 | TIMESTAMP | Y |  | 시작한 때 |
 | 7 | `STRT_ID` | 시작자 녹스아이디 | VARCHAR2(75 CHAR) | Y |  | 시작을 누른 면접위원의 녹스아이디 |
@@ -2282,7 +2280,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `INTV_ID` | 면접 키 | VARCHAR2(20 CHAR) | N | PK, FK | 어느 리포트의 메일인가 → ITV_EXP_INTV_RPT.INTV_ID |
-| 2 | `EMP_NO` | 받는 면접위원의 녹스아이디 | VARCHAR2(75 CHAR) | N | PK |  |
+| 2 | `USR_ID` | 받는 면접위원의 녹스아이디 | VARCHAR2(75 CHAR) | N | PK |  |
 | 3 | `SEND_STAT` | 발송 상태 | VARCHAR2(20 CHAR) | N |  | PENDING(대기) · RUNNING(보내는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(보냄) · FAILED(실패). SKIPPED 는 제약에만 있고 넣지 않는다(보내지 않는 면접은 줄이 없다) |
 | 4 | `RCPT_EMAIL` | 보낸 주소 | VARCHAR2(200 CHAR) | Y |  | 보낼 때 사내 사람 정보에서 읽어 남긴다 |
 | 5 | `RCPT_EMAIL_ENC` | 보낸 주소 암호문 | VARCHAR2(300 CHAR) | Y |  | RCPT_EMAIL 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 RCPT_EMAIL 을 지운다(2026-12-17) |
@@ -2298,10 +2296,10 @@ erDiagram
 | 15 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
 | 16 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
-- 기본 키 `PK_ITV_EXP_MAIL_SEND`: (`INTV_ID`, `EMP_NO`)
+- 기본 키 `PK_ITV_EXP_MAIL_SEND`: (`INTV_ID`, `USR_ID`)
 - FK `FK_ITV_EXP_MAIL_SEND_01`: (INTV_ID) → `ITV_EXP_INTV_RPT`(INTV_ID)
 - 인덱스 `IX_ITV_EXP_MAIL_SEND_01`: (SEND_STAT, NEXT_ATMPT_DT)
-- 인덱스 `IX_ITV_EXP_MAIL_SEND_02`: (EMP_NO)
+- 인덱스 `IX_ITV_EXP_MAIL_SEND_02`: (USR_ID)
 - CHECK `CK_ITV_EXP_MAIL_SEND_01`: `(DEL_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_EXP_MAIL_SEND_02`: `(SEND_STAT IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED'))`
 - CHECK `CK_ITV_EXP_MAIL_SEND_03`: `(ATMPT_CNT >= 0)`
@@ -2316,7 +2314,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `ASK_MARK_ID` | 물었음 표시 ID | VARCHAR2(20 CHAR) | N | PK | EAM + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EAM2026120500000001. 시퀀스 ITV_EXP_SEQ |
-| 2 | `EMP_NO` | 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | N |  | 누구의 표시인가(손으로 누른 사람. 받아 적은 말로 저절로 붙으면 메인 면접위원) |
+| 2 | `USR_ID` | 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | N |  | 누구의 표시인가(손으로 누른 사람. 받아 적은 말로 저절로 붙으면 메인 면접위원) |
 | 3 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | Y | FK | 물은 준비된 질문 · 예상 꼬리 질문 → ITV_EXP_QST_DTL.QST_ID |
 | 4 | `RCMD_ID` | 추천 ID | VARCHAR2(20 CHAR) | Y | FK | 물은 꼬리 질문(답변에서 만든 것) → ITV_EXP_FLW_RCMD.RCMD_ID |
 | 5 | `ASK_SEQ` | 표시 때 말 순번 | NUMBER(10,0) | Y |  | 표시한 때의 받아 적은 말 순번 |
@@ -2329,8 +2327,8 @@ erDiagram
 - 기본 키 `PK_ITV_EXP_QST_ASK`: (`ASK_MARK_ID`)
 - FK `FK_ITV_EXP_QST_ASK_01`: (QST_ID) → `ITV_EXP_QST_DTL`(QST_ID)
 - FK `FK_ITV_EXP_QST_ASK_02`: (RCMD_ID) → `ITV_EXP_FLW_RCMD`(RCMD_ID)
-- 인덱스 `IX_ITV_EXP_QST_ASK_03`: (EMP_NO, QST_ID)
-- 인덱스 `IX_ITV_EXP_QST_ASK_04`: (EMP_NO, RCMD_ID)
+- 인덱스 `IX_ITV_EXP_QST_ASK_03`: (USR_ID, QST_ID)
+- 인덱스 `IX_ITV_EXP_QST_ASK_04`: (USR_ID, RCMD_ID)
 - 인덱스 `IX_ITV_EXP_QST_ASK_01`: (QST_ID)
 - 인덱스 `IX_ITV_EXP_QST_ASK_02`: (RCMD_ID)
 - CHECK `CK_ITV_EXP_QST_ASK_01`: `(DEL_YN IN ('Y', 'N'))`

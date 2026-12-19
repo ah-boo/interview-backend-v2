@@ -121,7 +121,7 @@ public class ExpRoomQuestions {
         }
         for (List<String> chunk : com.interview.common.Chunks.of(ids)) {
             for (ExpFollowUpAdoption a : adoptionRepository.findByRecommendationIdIn(chunk)) {
-                if (!a.isDeleted() && employeeNo.equals(a.getEmployeeNumber())) {
+                if (!a.isDeleted() && employeeNo.equals(a.getUserId())) {
                     out.add(a.getRecommendationId());
                 }
             }
@@ -263,7 +263,7 @@ public class ExpRoomQuestions {
         List<ExpFollowUpRecommendation> recs = recommendations(room);
         Set<String> seen = new HashSet<String>();
         for (ExpInterviewScheduleInterviewer m : iv.interviewers) {
-            String emp = m.getEmployeeNumber();
+            String emp = m.getUserId();
             if (emp == null || !seen.add(emp)) {
                 continue;
             }
@@ -317,7 +317,7 @@ public class ExpRoomQuestions {
             qids.add(q.getId());
         }
         for (List<String> chunk : com.interview.common.Chunks.of(qids)) {
-            for (ExpQuestionAskedMark m : markRepository.findByEmployeeNumberAndQuestionIdIn(employeeNo, chunk)) {
+            for (ExpQuestionAskedMark m : markRepository.findByUserIdAndQuestionIdIn(employeeNo, chunk)) {
                 out.put(m.getQuestionId(), m);
             }
         }
@@ -326,7 +326,7 @@ public class ExpRoomQuestions {
             rids.add(r.getId());
         }
         for (List<String> chunk : com.interview.common.Chunks.of(rids)) {
-            for (ExpQuestionAskedMark m : markRepository.findByEmployeeNumberAndRecommendationIdIn(employeeNo, chunk)) {
+            for (ExpQuestionAskedMark m : markRepository.findByUserIdAndRecommendationIdIn(employeeNo, chunk)) {
                 out.put(m.getRecommendationId(), m);
             }
         }

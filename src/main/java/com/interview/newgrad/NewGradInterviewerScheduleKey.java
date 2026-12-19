@@ -21,5 +21,5 @@ public class NewGradInterviewerScheduleKey implements Serializable {
     private String recruitmentId;
     private String interviewKindCode;
     private String groupCode;
-    private String employeeNumber;
+    private String userId;
 }

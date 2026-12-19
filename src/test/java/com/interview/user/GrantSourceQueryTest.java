@@ -140,8 +140,8 @@ class GrantSourceQueryTest extends ApiTestSupport {
             }
         }
         Map<String, LocalDate> last = new HashMap<String, LocalDate>();
-        for (ExpInterviewScheduleInterviewer m : expMemberRepository.findByDeletedFalseOrderByInterviewIdAscEmployeeNumberAsc()) {
-            keepLater(last, m.getEmployeeNumber(), dateOf.get(m.getInterviewId()));
+        for (ExpInterviewScheduleInterviewer m : expMemberRepository.findByDeletedFalseOrderByInterviewIdAscUserIdAsc()) {
+            keepLater(last, m.getUserId(), dateOf.get(m.getInterviewId()));
         }
         return last;
     }
@@ -161,7 +161,7 @@ class GrantSourceQueryTest extends ApiTestSupport {
         }
         Map<String, LocalDate> last = new HashMap<String, LocalDate>();
         for (NewGradInterviewerSchedule m : memberRepository.findByRecruitmentIdInAndDeletedFalse(open)) {
-            keepLater(last, m.getEmployeeNumber(), dateOf.get(m.getRecruitmentId() + ":" + m.getInterviewKindCode() + ":" + m.getGroupCode()));
+            keepLater(last, m.getUserId(), dateOf.get(m.getRecruitmentId() + ":" + m.getInterviewKindCode() + ":" + m.getGroupCode()));
         }
         return last;
     }
@@ -193,7 +193,7 @@ class GrantSourceQueryTest extends ApiTestSupport {
     private void expMember(String interviewId, String employeeNo, boolean deleted) {
         ExpInterviewScheduleInterviewer m = new ExpInterviewScheduleInterviewer();
         m.setInterviewId(interviewId);
-        m.setEmployeeNumber(employeeNo);
+        m.setUserId(employeeNo);
         m.stamp(AuditedRow.SYSTEM, Times.now());
         if (deleted) {
             m.remove(AuditedRow.SYSTEM, Times.now());
@@ -238,7 +238,7 @@ class GrantSourceQueryTest extends ApiTestSupport {
         m.setRecruitmentId(group.getRecruitmentId());
         m.setInterviewKindCode(group.getInterviewKindCode());
         m.setGroupCode(group.getGroupCode());
-        m.setEmployeeNumber(employeeNo);
+        m.setUserId(employeeNo);
         m.stamp(AuditedRow.SYSTEM, Times.now());
         if (deleted) {
             m.remove(AuditedRow.SYSTEM, Times.now());

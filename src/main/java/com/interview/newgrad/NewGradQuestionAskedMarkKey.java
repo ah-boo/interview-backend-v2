@@ -19,5 +19,5 @@ public class NewGradQuestionAskedMarkKey implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String questionId;
-    private String employeeNumber;
+    private String userId;
 }

@@ -23,7 +23,7 @@ import lombok.Setter;
  * 읽고 쓰는 곳은 {@link NewGradAskedMarks}, API 는 면접위원 > 신입의 `…/asked`(2026-12-05. API 명세 12.1)다.
  */
 @Entity
-@Table(name = "ITV_NEW_QST_ASK", indexes = @Index(name = "IX_ITV_NEW_QST_ASK_01", columnList = "EMP_NO"))
+@Table(name = "ITV_NEW_QST_ASK", indexes = @Index(name = "IX_ITV_NEW_QST_ASK_01", columnList = "USR_ID"))
 @IdClass(NewGradQuestionAskedMarkKey.class)
 @Getter
 @Setter
@@ -37,8 +37,8 @@ public class NewGradQuestionAskedMark extends AuditedRow implements Persistable<
 
     /** 표시한 면접위원의 사번 */
     @Id
-    @Column(name = "EMP_NO", length = 75)
-    private String employeeNumber;
+    @Column(name = "USR_ID", length = 75)
+    private String userId;
 
     /** 아직 DB 에 없는 줄인가. DB 에서 읽은 줄은 false. */
     @Transient
@@ -46,7 +46,7 @@ public class NewGradQuestionAskedMark extends AuditedRow implements Persistable<
 
     @Override
     public NewGradQuestionAskedMarkKey getId() {
-        return new NewGradQuestionAskedMarkKey(questionId, employeeNumber);
+        return new NewGradQuestionAskedMarkKey(questionId, userId);
     }
 
     @Override

@@ -43,8 +43,7 @@ erDiagram
         VARCHAR2 RECRT_ID PK, FK
         VARCHAR2 INTV_TYPE_CD PK
         VARCHAR2 GRP_CD PK "평가위원조"
-        VARCHAR2 EMP_NO PK "사번"
-        VARCHAR2 KNOX_ID
+        VARCHAR2 USR_ID PK "사번"
         VARCHAR2 ATND_YN "참석 여부"
     }
 ```
@@ -152,8 +151,7 @@ erDiagram
 | `RECRT_ID` | VARCHAR2(20 CHAR) | N | 채용 시즌 → `ITV_NEW_RECRT_MST.RECRT_ID`(`new-grad-db.md` 3.1) | - |
 | `INTV_TYPE_CD` | VARCHAR2(30 CHAR) | N | 면접 종류 코드 `PERSONALITY`(인성 면접) · `JOB`(직무 면접). 코드 그룹 `NEW_GRAD_INTERVIEW_KIND`(codes.md 2.5). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) | (넣은 칸) |
 | `GRP_CD` | VARCHAR2(30 CHAR) | N | 평가위원조 코드 | 평가위원조 |
-| `EMP_NO` | VARCHAR2(30 CHAR) | N | 사번 → 사내 유저 표(외래 키 없음) | 사번 |
-| `KNOX_ID` | VARCHAR2(50 CHAR) | Y | 녹스아이디 | KnoxID |
+| `USR_ID` | VARCHAR2(30 CHAR) | N | 사번 → 사내 유저 표(외래 키 없음) | 사번 |
 | `ATND_YN` | VARCHAR2(1 CHAR) | Y | 참석 여부 | (파일에 없다. 2026-12-17) 면접일에 조 면접 화면에 들어오면 Y. 비어 있으면 아직 들어오지 않음. N 은 쓰지 않는다 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) | - |
 | `REG_ID` | VARCHAR2(30 CHAR) | N | 등록아이디. 넣은 관리자의 사번. 시스템이 넣으면 `SYSTEM` | - |
@@ -161,10 +159,10 @@ erDiagram
 | `UPD_ID` | VARCHAR2(30 CHAR) | N | 수정아이디. 마지막으로 고친 관리자의 사번(참석이 기록되면 그 면접위원의 사번). 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 `SYSTEM` | - |
 | `UPD_DT` | TIMESTAMP | N | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
-- 제약: 기본 키 (`RECRT_ID`, `INTV_TYPE_CD`, `GRP_CD`, `EMP_NO`), `CHECK (DEL_YN IN ('Y', 'N'))`, `CHECK (INTV_TYPE_CD IN ('PERSONALITY', 'JOB'))`.
+- 제약: 기본 키 (`RECRT_ID`, `INTV_TYPE_CD`, `GRP_CD`, `USR_ID`), `CHECK (DEL_YN IN ('Y', 'N'))`, `CHECK (INTV_TYPE_CD IN ('PERSONALITY', 'JOB'))`.
 - `CHECK (ATND_YN = 'Y')`(비어 있는 것은 된다. 2.4).
 - 외래 키: `RECRT_ID` → `ITV_NEW_RECRT_MST.RECRT_ID`.
-- 찾기용 인덱스 `EMP_NO`: 내가 맡은 조 찾기(진행 중이고 지우지 않은 시즌의 줄만 쓴다).
+- 찾기용 인덱스 `USR_ID`: 내가 맡은 조 찾기(진행 중이고 지우지 않은 시즌의 줄만 쓴다).
 - 한 면접위원이 여러 조에 들 수 있다(같은 날이어도 된다. 2026-12-03 현업 요청). 같은 조 안에서 사번이 겹치는 것만 막는다(기본 키).
 - 저장하지 않는 원본 항목:
   - NO.: 줄 번호라 저장하지 않는다

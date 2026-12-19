@@ -82,13 +82,12 @@
 
   <select id="findInterviewers" resultType="com.interview.experienced.ExpInterviewerRow">
     SELECT m.INTV_ID AS interview_id,
-           m.EMP_NO AS employee_number,
-           m.KNOX_ID AS knox_id
+           m.USR_ID AS user_id
       FROM ${tablePrefix}ITV_EXP_INTV_SCHD_INTVR m
      WHERE m.DEL_YN = 'N'
        AND m.INTV_ID IN
        <foreach collection="interviewIds" item="id" open="(" separator="," close=")">#{id}</foreach>
-     ORDER BY m.INTV_ID, m.EMP_NO
+     ORDER BY m.INTV_ID, m.USR_ID
   </select>
 
   <select id="countByDay" resultType="com.interview.experienced.ExpScheduleCountRow">
@@ -123,7 +122,7 @@
   </select>
 
   <select id="countInterviewers" resultType="long">
-    SELECT COUNT(DISTINCT m.EMP_NO)
+    SELECT COUNT(DISTINCT m.USR_ID)
     <include refid="scheduleWithApplicant"/>
       JOIN ${tablePrefix}ITV_EXP_INTV_SCHD_INTVR m ON m.INTV_ID = s.INTV_ID
                                                        AND m.DEL_YN = 'N'

@@ -6,7 +6,7 @@
        마감(CLOSED)했거나 지운 채용 시즌, 지운 조 · 지운 면접위원 줄, 면접 날짜가 없는 조는 뺀다(두 면접 종류 모두 본다).
        로그인할 때와 사용자 목록을 읽을 때마다 돈다(user.GrantService.sync). 전에는 진행 중인 시즌의 일정 표 셋을 통째로 읽어 서버에서 묶었다 -->
   <select id="findLastInterviews" resultType="com.interview.newgrad.NewGradLastInterviewRow">
-    SELECT m.EMP_NO AS employee_number,
+    SELECT m.USR_ID AS user_id,
            MAX(g.INTV_DT) AS last_at
       FROM ${tablePrefix}ITV_NEW_INTVR_SCHD m
       JOIN ${tablePrefix}ITV_NEW_RECRT_MST r ON r.RECRT_ID = m.RECRT_ID
@@ -18,6 +18,6 @@
                                        AND g.DEL_YN = 'N'
                                        AND g.INTV_DT IS NOT NULL
      WHERE m.DEL_YN = 'N'
-     GROUP BY m.EMP_NO
+     GROUP BY m.USR_ID
   </select>
 </mapper>

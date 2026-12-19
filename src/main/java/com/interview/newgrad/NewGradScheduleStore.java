@@ -78,13 +78,12 @@ class NewGradScheduleStore {
     /** 면접위원 일정 한 줄(되어야 할 모습). */
     static final class Member {
         final String groupCode;
+        /** 사용자 ID(녹스아이디) */
         final String employeeNo;
-        final String knoxId;
 
-        Member(String groupCode, String employeeNo, String knoxId) {
+        Member(String groupCode, String employeeNo) {
             this.groupCode = groupCode;
             this.employeeNo = employeeNo;
-            this.knoxId = empty(knoxId) ? null : knoxId;
         }
     }
 
@@ -112,7 +111,7 @@ class NewGradScheduleStore {
             }
             for (NewGradInterviewerSchedule m : data.members) {
                 if (m.getRecruitmentId().equals(recruitmentId) && m.getInterviewKindCode().equals(kind)) {
-                    k.members.add(new Member(m.getGroupCode(), m.getEmployeeNumber(), m.getKnoxId()));
+                    k.members.add(new Member(m.getGroupCode(), m.getUserId()));
                 }
             }
             return k;
@@ -239,7 +238,7 @@ class NewGradScheduleStore {
                     of = new HashMap<String, NewGradInterviewerSchedule>();
                     oldMembers.put(m.getGroupCode(), of);
                 }
-                of.put(m.getEmployeeNumber(), m);
+                of.put(m.getUserId(), m);
             }
         }
         Map<String, Map<String, Member>> wantMembers = new LinkedHashMap<String, Map<String, Member>>();
@@ -270,8 +269,7 @@ class NewGradScheduleStore {
             boolean equal = old.keySet().equals(wanted.keySet());
             if (equal) {
                 for (Member m : wanted.values()) {
-                    equal = equal && same(old.get(m.employeeNo).getKnoxId(), m.knoxId)
-                            && !(dayMoved.contains(code) && Boolean.TRUE.equals(old.get(m.employeeNo).getAttended()));
+                    equal = equal && !(dayMoved.contains(code) && Boolean.TRUE.equals(old.get(m.employeeNo).getAttended()));
                 }
             }
             if (equal) {
@@ -286,10 +284,9 @@ class NewGradScheduleStore {
                 row.setRecruitmentId(recruitmentId);
                 row.setInterviewKindCode(kind);
                 row.setGroupCode(code);
-                row.setEmployeeNumber(m.employeeNo);
-                row.setKnoxId(m.knoxId);
+                row.setUserId(m.employeeNo);
                 NewGradInterviewerSchedule was = old.get(m.employeeNo);
-                if (was != null && same(was.getKnoxId(), m.knoxId)) {
+                if (was != null) {
                     // 그대로 남는 사람: 등록 칸을 그대로 둔다
                     row.setCreatedBy(was.getCreatedBy());
                     row.setCreatedAt(was.getCreatedAt());

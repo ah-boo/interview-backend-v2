@@ -19,7 +19,7 @@
 - 에이전트 관리(2절): `ITV_AGENT_MST` 와 설정 다섯 표. 신입 · 경력의 질문 묶음이 에이전트(면접 종류)를 가리킨다.
 - 관리자 신입(3절): 채용 시즌 → 지원자 · 면접 일정 · 사전 리포트 · 질문. 신입은 면접 방이 없다.
 - 관리자 경력(4절): 지원자 · 첨부파일 · 불러오기 → 면접 일정(면접 키 `EIV…`) → 사전 리포트 · 질문 → 면접 방(`ITV_EXP_INTV_SESS`) · 받아 적은 말 · 꼬리 질문 추천 · 채택 · 물었음 · AI 리포트 · 메일.
-- 사용자 · 권한: `ITV_PERM_MST`, `ITV_PERM_ASGN`. 사람은 사내 `USERS`(읽기만)의 사번 글자로 이어진다(5절). 사용자 표 `IV_USER_ACCOUNT` 는 2026-12-06 에 없앴다.
+- 사용자 · 권한: `ITV_PERM_MST`, `ITV_PERM_ASGN`. 사람은 사내 `USERS`(읽기만)의 녹스아이디 글자로 이어진다(5절). 사용자 표 `IV_USER_ACCOUNT` 는 2026-12-06 에 없앴다.
 
 ## 2. 에이전트 관리
 
@@ -305,7 +305,7 @@ erDiagram
 면접 일정도 새 구상(`docs/db-v2/20261204/new-grad-schedule-db.md`)의 표 셋이다(2026-12-05): 평가위원조 → 지원자 일정 · 면접위원 일정.
 일정은 채용 시즌 · 면접 종류(`PERSONALITY` 인성 · `JOB` 직무)마다 따로다. 같은 조 코드라도 인성 A1 과 직무 A1 은 다른 조다. 조의 면접일은 조 표에 하나만 둔다.
 다시 올리거나 화면에서 조를 고치면 달라진 줄만 실제로 지우고 새로 넣는다. 조의 내용이 바뀌면 조의 수정일이 바뀐다(화면이 읽은 뒤에 다른 사람이 고쳤는지 이 값으로 안다).
-지원자 · 면접위원 표와는 외래 키 없이 접수번호 · 사번 글자로 잇는다. 한 조 안에서 면접 순서는 겹치지 않는다(서버가 맞춘다. 인덱스만 있다).
+지원자 · 면접위원 표와는 외래 키 없이 접수번호 · 녹스아이디 글자로 잇는다. 한 조 안에서 면접 순서는 겹치지 않는다(서버가 맞춘다. 인덱스만 있다).
 
 ```mermaid
 erDiagram
@@ -343,8 +343,7 @@ erDiagram
         string RECRT_ID PK
         string INTV_TYPE_CD PK
         string GRP_CD PK
-        string EMP_NO PK
-        string KNOX_ID
+        string USR_ID PK
         string ATND_YN
         string DEL_YN
         string REG_ID
@@ -499,7 +498,7 @@ erDiagram
         string NM_HASH
         string APLY_DEPT_CD
         string APLY_DEPT_NM
-        string RECRTR_EMP_NO
+        string RECRTR_ID
         string APLCNT_TYPE
     }
     ITV_EXP_APLCNT_EDU {
@@ -568,8 +567,7 @@ erDiagram
     }
     ITV_EXP_INTV_SCHD_INTVR {
         string INTV_ID PK
-        string EMP_NO PK
-        string KNOX_ID
+        string USR_ID PK
         string ATND_YN
     }
     ITV_EXP_PRE_RPT {
@@ -675,12 +673,12 @@ erDiagram
     }
     ITV_EXP_FLW_ADPT {
         string RCMD_ID PK
-        string EMP_NO PK
+        string USR_ID PK
         string ADPT_MTHD
     }
     ITV_EXP_QST_ASK {
         string ASK_MARK_ID PK
-        string EMP_NO
+        string USR_ID
         string QST_ID
         string RCMD_ID
     }
@@ -694,7 +692,7 @@ erDiagram
     }
     ITV_EXP_MAIL_SEND {
         string INTV_ID PK
-        string EMP_NO PK
+        string USR_ID PK
         string SEND_STAT
         string RCPT_EMAIL
         string RCPT_EMAIL_ENC
@@ -727,12 +725,12 @@ erDiagram
 
 | 어디 | 무엇으로 이어지나 |
 | --- | --- |
-| `ITV_NEW_APLCNT_SCHD.APLCNT_NO`, `ITV_NEW_INTVR_SCHD.EMP_NO` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사내 `USERS` 의 사번과 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
+| `ITV_NEW_APLCNT_SCHD.APLCNT_NO`, `ITV_NEW_INTVR_SCHD.USR_ID` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사내 `USERS.KNOX_ID`(녹스아이디)와 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
 | `ITV_NEW_APLCNT_*.APLCNT_NO` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 채용 시즌으로만 외래 키를 걸고 지원자 표끼리는 걸지 않는다 |
 | `ITV_NEW_APLCNT_SCHD.GRP_CD`, `ITV_NEW_INTVR_SCHD.GRP_CD` | 같은 시즌 · 같은 면접 종류의 평가위원조(`ITV_NEW_INTVR_GRP`) |
-| `ITV_EXP_INTV_SCHD_INTVR.EMP_NO`, `ITV_EXP_FLW_ADPT.EMP_NO`, `ITV_EXP_QST_ASK.EMP_NO`, `ITV_EXP_MAIL_SEND.EMP_NO` | 사내 `USERS` 의 사번과 글자로 이어진다 |
+| `ITV_EXP_INTV_SCHD_INTVR.USR_ID`, `ITV_EXP_FLW_ADPT.USR_ID`, `ITV_EXP_QST_ASK.USR_ID`, `ITV_EXP_MAIL_SEND.USR_ID` | 사내 `USERS.KNOX_ID`(녹스아이디)와 글자로 이어진다 |
 | `ITV_AGENT_MST.APLCNT_TYPE`, `ITV_AGENT_MST.INTV_TYPE_CD` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
-| `REG_ID` · `UPD_ID` 칸(`REGEN_REQ_ID` 같은 `…_by` 칸 포함) | 사람의 사번을 글자로 적어 둔 것이다(서버가 넣은 줄은 `SYSTEM`). 사내 `USERS` 의 사번과 글자로 이어진다 |
+| `REG_ID` · `UPD_ID` 칸(`REGEN_REQ_ID` 같은 `…_by` 칸 포함) | 사람의 녹스아이디를 글자로 적어 둔 것이다(서버가 넣은 줄은 `SYSTEM`). 사내 `USERS` 의 사번과 글자로 이어진다 |
 
 ## 6. 표 목록
 

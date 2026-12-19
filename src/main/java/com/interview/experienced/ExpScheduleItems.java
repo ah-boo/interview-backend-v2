@@ -59,7 +59,7 @@ public class ExpScheduleItems {
                     membersOf.put(m.getInterviewId(), list);
                 }
                 list.add(m);
-                numbers.add(m.getEmployeeNumber());
+                numbers.add(m.getUserId());
             }
         }
         Map<String, PersonDirectory.Person> persons = people.findAll(numbers);
@@ -81,9 +81,9 @@ public class ExpScheduleItems {
             List<ExpInterviewerRow> list = membersOf.get(r.getInterviewId());
             if (list != null) {
                 for (ExpInterviewerRow m : list) {
-                    PersonDirectory.Person p = persons.get(m.getEmployeeNumber());
-                    members.add(new String[] { t(m.getEmployeeNumber()), p == null || p.getName() == null || p.getName().isEmpty() ? "-" : t(p.getName()),
-                            p == null ? "" : t(p.getDepartmentName()), t(m.getKnoxId()) });
+                    PersonDirectory.Person p = persons.get(m.getUserId());
+                    members.add(new String[] { t(m.getUserId()), p == null || p.getName() == null || p.getName().isEmpty() ? "-" : t(p.getName()),
+                            p == null ? "" : t(p.getDepartmentName()), t(m.getUserId()) });
                 }
             }
             boolean found = r.getFoundApplicantNumber() != null;

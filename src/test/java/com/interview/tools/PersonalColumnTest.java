@@ -74,7 +74,7 @@ class PersonalColumnTest {
         assertThat(check("NM_ENC")).as("짝이 없는 암호문").hasSize(1);
         assertThat(check("NM_HASH")).as("짝이 없는 해시").hasSize(1);
         assertThat(check("MGR_NM")).as("정하지 않은 새 _NM 칸").hasSize(2);
-        assertThat(check("CMPNY_NM", "EMP_NO", "KNOX_ID", "APLCNT_NO")).isEmpty();
+        assertThat(check("CMPNY_NM", "USR_ID", "KNOX_ID", "APLCNT_NO")).isEmpty();
         assertThat(check("APLCNT_TEL_NO")).hasSize(2);
         assertThat(check("BIRTH_DT")).hasSize(2);
     }

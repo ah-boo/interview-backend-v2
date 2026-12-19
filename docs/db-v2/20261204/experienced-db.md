@@ -72,7 +72,7 @@ erDiagram
         VARCHAR2 NM
         VARCHAR2 APLY_DEPT_CD
         VARCHAR2 APLY_DEPT_NM
-        VARCHAR2 RECRTR_EMP_NO "사번"
+        VARCHAR2 RECRTR_ID "사번"
         VARCHAR2 APLCNT_TYPE "코드 APPLICANT_TYPE 서버 판정"
     }
     ITV_EXP_APLCNT_ATCH {
@@ -244,7 +244,7 @@ erDiagram
 | `SRCNG_CHNL` | VARCHAR2(50 CHAR) | Y |  | 발굴경로(헤드헌터 · 추천 · 직접지원 등) | 발굴경로 |
 | `APLY_DEPT_CD` | VARCHAR2(20 CHAR) | Y |  | 지원부서코드. DB 뷰라 코드도 받는다(2026-12-05 사용자) | 지원부서 |
 | `APLY_DEPT_NM` | VARCHAR2(100 CHAR) | Y |  | 지원부서명. 화면에 보이는 값 | 지원부서 |
-| `RECRTR_EMP_NO` | VARCHAR2(30 CHAR) | Y |  | 채용담당자 사번. 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 `-`. 2026-12-05 사용자) | 채용담당자 |
+| `RECRTR_ID` | VARCHAR2(30 CHAR) | Y |  | 채용담당자 사번. 이름은 저장하지 않고 화면에서 사용자 표로 찾는다(없으면 `-`. 2026-12-05 사용자) | 채용담당자 |
 | `DATA_BASE_DT` | TIMESTAMP | Y |  | 데이터기준일 | 데이터기준일 |
 | `SRC_UPD_DT` | TIMESTAMP | Y |  | 원본 기준일. 뷰의 기준일(수정일이 있으면 수정일, 없으면 등록일). 읽는 범위를 거르는 값이고 참고용이다(2026-12-17) | 수정일 · 등록일 |
 | `APLCNT_TYPE` | VARCHAR2(30 CHAR) | Y |  | 유형 코드. 코드 그룹 `APPLICANT_TYPE` 의 경력 넷(`PHD` · `CAREER` · `CAREER_PHD` · `CAREER_MASTER`). 불러올 때 서버가 학력 · 근무경력으로 정한다(2절 3번). 어느 유형에도 맞지 않으면 NULL | - |
@@ -581,8 +581,7 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 어느 면접인가 → `ITV_EXP_INTV_SCHD.INTV_ID` | 면접ID |
-| `EMP_NO` | VARCHAR2(30 CHAR) | N |  | 면접위원 사번. 이름 · 부서는 저장하지 않고 사용자 표에서 찾는다(없으면 `-`) | 사번 |
-| `KNOX_ID` | VARCHAR2(50 CHAR) | Y |  | 녹스아이디 | 녹스아이디 |
+| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 면접위원 사번. 이름 · 부서는 저장하지 않고 사용자 표에서 찾는다(없으면 `-`) | 사번 |
 | `ATND_YN` | VARCHAR2(1 CHAR) | Y |  | 참석 여부 | (뷰에 없다. 2026-12-17) 면접일에 면접 방에 들어오면 Y. 비어 있으면 아직 들어오지 않음. N 은 쓰지 않는다 |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
 | `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
@@ -591,11 +590,11 @@ erDiagram
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
-  - 기본 키 (`INTV_ID`, `EMP_NO`)
+  - 기본 키 (`INTV_ID`, `USR_ID`)
   - `CHECK (DEL_YN IN ('Y', 'N'))`
   - `CHECK (ATND_YN = 'Y')`(비어 있는 것은 된다)
 - 외래 키: `INTV_ID` → `ITV_EXP_INTV_SCHD.INTV_ID`.
-- 찾기용 인덱스 `EMP_NO`: 면접위원의 "내 경력 면접" 목록.
+- 찾기용 인덱스 `USR_ID`: 면접위원의 "내 경력 면접" 목록.
 - 불러올 때 빠진 면접위원의 줄만 실제로 지운다. 남는 사람의 줄은 그대로 둔다(2절 6번).
 
 ### 3.13 `ITV_EXP_PRE_RPT` — 경력 사전 리포트
@@ -836,7 +835,7 @@ erDiagram
 | `INTV_SESS_ID` | VARCHAR2(20 CHAR) | N |  | 면접 방 ID. `ERM` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `ERM2026120500000001`. 시퀀스 `ITV_EXP_SEQ` | - |
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 어느 면접의 방인가 → `ITV_EXP_INTV_SCHD.INTV_ID`(1 : 0..1) | - |
 | `SESS_STAT` | VARCHAR2(20 CHAR) | N |  | 상태 `CREATED`(열었지만 시작 전) · `LIVE`(진행 중) · `ENDED`(끝남) | - |
-| `MAIN_INTVR_EMP_NO` | VARCHAR2(30 CHAR) | Y |  | 마이크를 맡은 면접위원(메인 면접위원)의 사번. 면접 AI를 쓰지 않거나 정하기 전이면 NULL | - |
+| `MAIN_INTVR_ID` | VARCHAR2(30 CHAR) | Y |  | 마이크를 맡은 면접위원(메인 면접위원)의 사번. 면접 AI를 쓰지 않거나 정하기 전이면 NULL | - |
 | `STT_MODEL_NM` | VARCHAR2(100 CHAR) | Y |  | 받아 적기에 쓴 음성 인식 모델 이름 | - |
 | `STRT_DT` | TIMESTAMP | Y |  | 시작한 때 | - |
 | `STRT_ID` | VARCHAR2(30 CHAR) | Y |  | 시작을 누른 면접위원의 사번 | - |
@@ -940,7 +939,7 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `RCMD_ID` | VARCHAR2(20 CHAR) | N |  | 어느 추천인가 → `ITV_EXP_FLW_RCMD.RCMD_ID` | - |
-| `EMP_NO` | VARCHAR2(30 CHAR) | N |  | 채택한 면접위원의 사번 | - |
+| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 채택한 면접위원의 사번 | - |
 | `ADPT_MTHD` | VARCHAR2(20 CHAR) | N |  | 채택 방법 `CLICK`(눌러서) · `SPOKEN`(말로 물어 저절로) | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
 | `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
@@ -949,7 +948,7 @@ erDiagram
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
-  - 기본 키 (`RCMD_ID`, `EMP_NO`)
+  - 기본 키 (`RCMD_ID`, `USR_ID`)
   - `CHECK (DEL_YN IN ('Y', 'N'))`
   - `CHECK (ADPT_MTHD IN ('CLICK', 'SPOKEN'))`
 - 외래 키: `RCMD_ID` → `ITV_EXP_FLW_RCMD.RCMD_ID`.
@@ -962,7 +961,7 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `ASK_MARK_ID` | VARCHAR2(20 CHAR) | N |  | 물었음 표시 ID. `EAM` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `EAM2026120500000001`. 시퀀스 `ITV_EXP_SEQ` | - |
-| `EMP_NO` | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번 | - |
+| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 표시한 면접위원의 사번 | - |
 | `QST_ID` | VARCHAR2(20 CHAR) | Y |  | 물은 준비된 질문 · 예상 꼬리 질문 → `ITV_EXP_QST_DTL.QST_ID` | - |
 | `RCMD_ID` | VARCHAR2(20 CHAR) | Y |  | 물은 꼬리 질문(답변에서 만든 것) → `ITV_EXP_FLW_RCMD.RCMD_ID` | - |
 | `ASK_SEQ` | NUMBER(10) | Y |  | 표시한 때의 받아 적은 말 순번 | - |
@@ -979,7 +978,7 @@ erDiagram
   - `CHECK ((QST_ID IS NOT NULL AND RCMD_ID IS NULL) OR (QST_ID IS NULL AND RCMD_ID IS NOT NULL))`
 - ID 매기기: `'EAM' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_EXP_SEQ.NEXTVAL, 8, '0')`.
 - 외래 키: `QST_ID` → `ITV_EXP_QST_DTL.QST_ID`, `RCMD_ID` → `ITV_EXP_FLW_RCMD.RCMD_ID`.
-- 찾기용 인덱스 둘 `IX_ITV_EXP_QST_ASK_03` (`EMP_NO`, `QST_ID`) · `IX_ITV_EXP_QST_ASK_04` (`EMP_NO`, `RCMD_ID`): 면접위원마다 한 질문(추천)에 한 번. 서버가 지킨다. DB 제약은 없다(2026-12-17).
+- 찾기용 인덱스 둘 `IX_ITV_EXP_QST_ASK_03` (`USR_ID`, `QST_ID`) · `IX_ITV_EXP_QST_ASK_04` (`USR_ID`, `RCMD_ID`): 면접위원마다 한 질문(추천)에 한 번. 서버가 지킨다. DB 제약은 없다(2026-12-17).
 - **표시를 지우면 줄을 실제로 지운다**(지움 표시를 쓰지 않는 예외. 다시 표시하면 새 줄).
 
 ### 3.22 `experienced_interviewer_memo` — 경력 면접위원 메모
@@ -991,7 +990,7 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 어느 면접의 메모인가 → `ITV_EXP_INTV_SCHD.INTV_ID` | - |
-| `EMP_NO` | VARCHAR2(30 CHAR) | N |  | 쓴 면접위원의 사번. 그 면접의 면접위원만 | - |
+| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 쓴 면접위원의 사번. 그 면접의 면접위원만 | - |
 | `memo_text` | CLOB | Y |  | 메모. 다 지우면 NULL | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
 | `REG_ID` | VARCHAR2(30 CHAR) | N |  | 등록아이디. 넣은 사람의 사번(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |
@@ -1000,7 +999,7 @@ erDiagram
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
-  - 기본 키 (`INTV_ID`, `EMP_NO`)
+  - 기본 키 (`INTV_ID`, `USR_ID`)
   - `CHECK (DEL_YN IN ('Y', 'N'))`
 - 외래 키: `INTV_ID` → `ITV_EXP_INTV_SCHD.INTV_ID`.
 - AI 리포트에는 넣지 않는다.
@@ -1014,7 +1013,7 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 어느 면접의 평가인가 → `ITV_EXP_INTV_SCHD.INTV_ID` | - |
-| `EMP_NO` | VARCHAR2(30 CHAR) | N |  | 적은 면접위원의 사번 | - |
+| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 적은 면접위원의 사번 | - |
 | `RPT_ITM_ID` | VARCHAR2(20 CHAR) | N |  | 어느 리포트 항목의 평가인가 → `ITV_RPT_ITM.RPT_ITM_ID`. 리포트 항목은 지움 표시만 하므로 비지 않는다 | - |
 | `report_item_name` | VARCHAR2(100 CHAR) | N |  | 처음 적은 때의 리포트 항목 이름(항목을 지워도 이 이름으로 보인다) | - |
 | `report_item_sort_order` | NUMBER(10) | N |  | 처음 적은 때의 리포트 항목 순서 | - |
@@ -1026,7 +1025,7 @@ erDiagram
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
-  - 기본 키 (`INTV_ID`, `EMP_NO`, `RPT_ITM_ID`)
+  - 기본 키 (`INTV_ID`, `USR_ID`, `RPT_ITM_ID`)
   - `CHECK (DEL_YN IN ('Y', 'N'))`
 - 외래 키: `INTV_ID` → `ITV_EXP_INTV_SCHD.INTV_ID`, `RPT_ITM_ID` → `ITV_RPT_ITM.RPT_ITM_ID`.
 - 화면은 그 면접의 항목 평가를 한꺼번에 보낸다. 글이 있는 항목은 줄을 넣거나 고치고(지움 표시였으면 되살린다), 글을 다 지운 항목은 지움 표시한다.
@@ -1075,7 +1074,7 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 | 칸 | 형식 | NULL | 기본값 | 뜻 | 원본 항목 |
 |---|---|---|---|---|---|
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 어느 리포트의 메일인가 → `ITV_EXP_INTV_RPT.INTV_ID` | - |
-| `EMP_NO` | VARCHAR2(30 CHAR) | N |  | 받는 면접위원의 사번 | - |
+| `USR_ID` | VARCHAR2(30 CHAR) | N |  | 받는 면접위원의 사번 | - |
 | `SEND_STAT` | VARCHAR2(20 CHAR) | N |  | 상태(AI 리포트와 같은 여섯 값) | - |
 | `RCPT_EMAIL` | VARCHAR2(200 CHAR) | Y |  | 보낸 주소. 보낼 때 사용자 표에서 읽어 남긴다 | - |
 | `RCPT_EMAIL_ENC` | VARCHAR2(300 CHAR) | Y |  | 보낸 주소 암호문. 사내에서 암호화를 붙일 때 채운다(지금은 NULL. 2026-12-17) | - |
@@ -1092,7 +1091,7 @@ AI 리포트를 면접위원 한 명에게 보내는 메일 하나. 리포트가
 | `UPD_DT` | TIMESTAMP | N |  | 수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 | - |
 
 - 제약:
-  - 기본 키 (`INTV_ID`, `EMP_NO`)
+  - 기본 키 (`INTV_ID`, `USR_ID`)
   - `CHECK (DEL_YN IN ('Y', 'N'))`
   - `CHECK (SEND_STAT IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED'))`
   - `CHECK (ATMPT_CNT >= 0)`

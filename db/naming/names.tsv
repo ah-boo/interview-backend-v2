@@ -103,7 +103,7 @@ column	course_name	CRS_NM	전공과목명
 column	course_type	CRS_TYPE	과목 구분
 column	course_year	CRS_YYYY	수강년도
 column	created_at	REG_DT	등록일
-column	created_by	REG_ID	등록자 사번
+column	created_by	REG_ID	등록자 ID
 column	creation_cause	CRT_CAUSE	생성 원인
 column	credit	CRDT	취득학점
 column	data_base_at	DATA_BASE_DT	데이터기준일
@@ -121,12 +121,11 @@ column	desired_region_2	DSRD_RGN_2	희망지역2
 column	desired_region_3	DSRD_RGN_3	희망지역3
 column	document_type	DOC_TYPE	문서유형
 column	education_level	EDU_LVL	학력 구분
-column	employee_number	EMP_NO	사번
 column	end_at	END_DT	종료일
 column	end_offset_milliseconds	END_OFST_MS	종료 위치(밀리초)
 column	end_year_month	END_YYYYMM	종료 연월
 column	ended_at	END_DT	종료 일시
-column	ended_by	END_ID	종료한 사람 사번
+column	ended_by	END_ID	종료한 사람 ID
 column	essay_1	ESSAY_1	에세이1
 column	essay_2	ESSAY_2	에세이2
 column	essay_3	ESSAY_3	에세이3
@@ -217,7 +216,6 @@ column	job_title	JOB_TITLE	직책
 column	join_at	ENTR_DT	입사일
 column	join_year_month	ENTR_YYYYMM	입사 연월
 column	kind_report_id	TYPE_RPT_ID	종류별 리포트 ID
-column	knox_id	KNOX_ID	녹스아이디
 column	lab_name	LAB_NM	연구실
 column	language	LANG	언어
 column	last_attempted_at	LAST_ATMPT_DT	마지막 시도 일시
@@ -229,7 +227,7 @@ column	liberal_grade_point_converted	LBRL_GPA_CONV	교양기타환산학점
 column	liberal_grade_point_maximum	LBRL_GPA_MAX	교양기타만점
 column	location	LOC	소재지
 column	main_activities	MAIN_ACT	주요활동사항
-column	main_interviewer_employee_number	MAIN_INTVR_EMP_NO	주 면접위원 사번
+column	main_interviewer_id	MAIN_INTVR_ID	주 면접위원 ID
 column	major_credit	MAJOR_CRDT	전공이수학점
 column	major_field	MAJOR_FIELD	전공계열
 column	major_grade_point_average	MAJOR_GPA_AVG	전공평균평점
@@ -289,7 +287,7 @@ column	recipient_email_hash	RCPT_EMAIL_HASH	수신자 이메일 해시
 column	recommendation_count	RCMD_CNT	추천 횟수
 column	recommendation_id	RCMD_ID	추천 ID
 column	recommendation_text	RCMD_TXT	추천 질문 내용
-column	recruiter_employee_number	RECRTR_EMP_NO	채용담당자 사번
+column	recruiter_id	RECRTR_ID	채용담당자 ID
 column	recruitment_category	RECRT_CTGR	채용구분
 column	recruitment_id	RECRT_ID	채용 시즌 ID
 column	recruitment_name	RECRT_NM	채용 시즌 이름
@@ -297,7 +295,7 @@ column	recruitment_round	RECRT_RND	채용차수
 column	recruitment_year	RECRT_YYYY	채용년도
 column	refined_text	RFN_TXT	다듬은 글
 column	regeneration_requested_at	REGEN_REQ_DT	재생성 요청 일시
-column	regeneration_requested_by	REGEN_REQ_ID	재생성 요청자 사번
+column	regeneration_requested_by	REGEN_REQ_ID	재생성 요청자 ID
 column	regeneration_scheduled_at	REGEN_SCHD_DT	재생성 예약 일시
 column	regeneration_scope	REGEN_SCOPE	재생성 범위
 column	remark	RMK	비고
@@ -337,7 +335,7 @@ column	start_at	STRT_DT	시작일
 column	start_offset_milliseconds	STRT_OFST_MS	시작 위치(밀리초)
 column	start_year_month	STRT_YYYYMM	시작 연월
 column	started_at	STRT_DT	시작 일시
-column	started_by	STRT_ID	시작한 사람 사번
+column	started_by	STRT_ID	시작한 사람 ID
 column	status	STAT	상태
 column	storage_path	STRG_PATH	저장 경로
 column	summary_items	SUMM_ITM	요약 항목
@@ -357,9 +355,10 @@ column	unsure_action	UNSURE_ACTN	불확실 처리
 column	untyped_applicant_count	NOTYPE_APLCNT_CNT	유형없음 지원자 수
 column	updated_applicant_count	UPD_APLCNT_CNT	수정된 지원자 수
 column	updated_at	UPD_DT	수정일
-column	updated_by	UPD_ID	수정자 사번
+column	updated_by	UPD_ID	수정자 ID
 column	usage_status	USE_STAT	사용 상태
 column	used_extraction_round	USED_EXTR_RND	사용한 추출 회차
+column	user_id	USR_ID	사용자 ID(녹스아이디)
 column	utterance_id	UTTR_ID	발화 ID
 column	work_country	WORK_CNTRY	근무국가
 column	writing_guide	WRT_GUIDE	리포트 작성 지침

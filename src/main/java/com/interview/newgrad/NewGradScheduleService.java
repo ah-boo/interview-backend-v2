@@ -335,9 +335,9 @@ public class NewGradScheduleService {
             }
             String knox = s(r, "knox_id");
             freshCodes.add(code);
-            // 같은 조에 같은 녹스아이디가 두 번이면 첫 줄만. 사람 ID(EMP_NO) · 녹스아이디 칸에 모두 녹스아이디를 넣는다
+            // 같은 조에 같은 녹스아이디가 두 번이면 첫 줄만. 사용자 ID(USR_ID)에 녹스아이디를 넣는다
             if (!coming.containsKey(code + "\n" + knox)) {
-                coming.put(code + "\n" + knox, new NewGradScheduleStore.Member(code, knox, knox));
+                coming.put(code + "\n" + knox, new NewGradScheduleStore.Member(code, knox));
             }
         }
         Set<String> lost = new HashSet<String>();
@@ -402,7 +402,7 @@ public class NewGradScheduleService {
             if (code.isEmpty() || no.isEmpty() || code.length() > 30 || no.length() > 75 || !seen.add(code + "\n" + no)) {
                 continue;
             }
-            state.members.add(new NewGradScheduleStore.Member(code, no, no));
+            state.members.add(new NewGradScheduleStore.Member(code, no));
             if (!state.groups.containsKey(code)) {
                 state.groups.put(code, null);
             }
@@ -781,16 +781,14 @@ public class NewGradScheduleService {
         state.touched.add(code);
 
         // 면접위원: 이 조의 줄을 새로 쓴다(남는 사람의 녹스아이디는 그대로)
-        Map<String, String> knoxOf = new HashMap<String, String>();
         for (Iterator<NewGradScheduleStore.Member> it = state.members.iterator(); it.hasNext();) {
             NewGradScheduleStore.Member m = it.next();
             if (m.groupCode.equals(code)) {
-                knoxOf.put(m.employeeNo, m.knoxId);
                 it.remove();
             }
         }
         for (Member p : members) {
-            state.members.add(new NewGradScheduleStore.Member(code, p.employeeNo, knoxOf.containsKey(p.employeeNo) ? knoxOf.get(p.employeeNo) : p.knoxId));
+            state.members.add(new NewGradScheduleStore.Member(code, p.employeeNo));
         }
 
         // 지원자: 이 조의 줄을 새로 쓰고, 다른 조에서 데려온 지원자는 그 조에서 뺀 뒤 그 조의 순번을 다시 매긴다

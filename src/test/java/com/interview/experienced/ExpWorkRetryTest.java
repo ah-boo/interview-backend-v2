@@ -194,7 +194,7 @@ class ExpWorkRetryTest extends ApiTestSupport {
     private void delivery(String employeeNo, String status, int attempts, LocalDateTime lastAttemptedAt) throws Exception {
         ExpMailDelivery d = new ExpMailDelivery();
         d.setInterviewId(MAIL);
-        d.setEmployeeNumber(employeeNo);
+        d.setUserId(employeeNo);
         d.setFresh(true);
         d.setDeliveryStatus(status);
         d.setAttemptCount(Integer.valueOf(attempts));

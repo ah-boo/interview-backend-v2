@@ -143,10 +143,10 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/utterances", "{\"items\":[{\"seq\":3,\"speaker\":\"INTERVIEWER\",\"speakerMethod\":\"RULE\","
                 + "\"rawText\":\"질문\",\"refinedText\":\"질문.\",\"startMs\":8000,\"endMs\":9000,\"matchedQuestionId\":\"" + unknown + "\"}]}").expect(200);
         String firstEmp = row.get("interviewers").get(0).get("employeeNo").asText();
-        assertThat(markRepository.findByEmployeeNumberAndQuestionIdIn(firstEmp, java.util.Collections.singletonList(unknown))).isEmpty();
+        assertThat(markRepository.findByUserIdAndQuestionIdIn(firstEmp, java.util.Collections.singletonList(unknown))).isEmpty();
         internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/events",
                 "{\"type\":\"QUESTION_ASKED\",\"message\":\"m\",\"data\":{\"questionId\":\"" + unknown + "\",\"seq\":3}}").expect(200);
-        assertThat(markRepository.findByEmployeeNumberAndQuestionIdIn(firstEmp, java.util.Collections.singletonList(unknown))).isEmpty();
+        assertThat(markRepository.findByUserIdAndQuestionIdIn(firstEmp, java.util.Collections.singletonList(unknown))).isEmpty();
 
         // 꼬리 질문 추천 → 둘째 면접위원만 채택한다
         internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups",

@@ -6,6 +6,7 @@
 -- 2026-12-15 손으로 바꿈(사용자 결정): 표 new_grad_check_point 와 질문의 check_point_id(· check_6 · 외래 키 · 인덱스)를 지우고,
 --   요약과 확인할 점을 면접 종류별 리포트의 JSON 칸 둘(SUMM_ITM · CHK_PNT)에 넣는다. 질문은 질문 유형으로 찾는다.
 -- 시퀀스는 sequences.sql, 채용 시즌(ITV_NEW_RECRT_MST)은 new-grad-db.sql 이 먼저 만든다.
+-- 2026-12-19 손으로 바꿈(사용자 결정): 계정(녹스아이디)이 들어가는 칸을 사용자 ID 로 — EMP_NO → USR_ID, MAIN_INTVR_EMP_NO → MAIN_INTVR_ID, RECRTR_EMP_NO → RECRTR_ID. 면접위원 표의 KNOX_ID(USR_ID 와 같은 값)는 지웠다.
 -- 2026-12-15 손으로 바꿈(사용자 결정): 질문의 generated_question_set_id(· check_9 · 외래 키 · 인덱스)와 referenced_information 을 지웠다(읽는 곳이 없거나 늘 비어 있었다).
 -- 2026-12-15 손으로 더함(사용자 결정: 질문과 꼬리 질문은 한 표에 둔다): 질문의 check_10(꼬리 질문은 준비된 질문 칸 7개가 비어 있다).
 -- 2026-12-15 손으로 더함(사용자 결정): 면접 종류별 리포트의 CARR_SUMM(그 면접 종류에서 볼 학력 · 경력 요약).
@@ -296,22 +297,22 @@ CREATE INDEX IX_ITV_NEW_QST_DTL_05 ON ITV_NEW_QST_DTL (QST_TYPE_ID);
 -- 물었음 표시
 CREATE TABLE ITV_NEW_QST_ASK (
   QST_ID VARCHAR2(20 CHAR) NOT NULL,
-  EMP_NO VARCHAR2(75 CHAR) NOT NULL,
+  USR_ID VARCHAR2(75 CHAR) NOT NULL,
   REG_ID VARCHAR2(75 CHAR) NOT NULL,
   REG_DT TIMESTAMP NOT NULL,
   UPD_ID VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT TIMESTAMP NOT NULL,
   DEL_YN VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  CONSTRAINT PK_ITV_NEW_QST_ASK PRIMARY KEY (QST_ID, EMP_NO),
+  CONSTRAINT PK_ITV_NEW_QST_ASK PRIMARY KEY (QST_ID, USR_ID),
   CONSTRAINT CK_ITV_NEW_QST_ASK_01 CHECK (DEL_YN IN ('Y', 'N'))
 );
 COMMENT ON TABLE ITV_NEW_QST_ASK IS '신입 물었음 표시. 면접위원이 질문에 "물었음"을 표시한 것이 한 줄. 표시를 끄면 줄을 실제로 지운다';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.QST_ID IS '질문 ID. 물은 질문(준비된 질문 · 예상 꼬리 질문) → ITV_NEW_QST_DTL.QST_ID';
-COMMENT ON COLUMN ITV_NEW_QST_ASK.EMP_NO IS '면접위원 녹스아이디. 누구의 표시인가. 그 면접의 면접위원만. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음)';
+COMMENT ON COLUMN ITV_NEW_QST_ASK.USR_ID IS '면접위원 녹스아이디. 누구의 표시인가. 그 면접의 면접위원만. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음)';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.REG_ID IS '등록아이디. 표시한 면접위원의 녹스아이디';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.REG_DT IS '등록일. 표시한 때';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.UPD_ID IS '수정아이디. 등록아이디와 같다(표시는 고치지 않고, 끄면 줄을 지운다)';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.UPD_DT IS '수정일. 등록일과 같다(표시는 고치지 않고, 끄면 줄을 지운다)';
 COMMENT ON COLUMN ITV_NEW_QST_ASK.DEL_YN IS '삭제 유무. 늘 N(표시를 끄면 줄을 실제로 지운다. 공통 칸이라 둔다)';
 ALTER TABLE ITV_NEW_QST_ASK ADD CONSTRAINT FK_ITV_NEW_QST_ASK_01 FOREIGN KEY (QST_ID) REFERENCES ITV_NEW_QST_DTL(QST_ID);
-CREATE INDEX IX_ITV_NEW_QST_ASK_01 ON ITV_NEW_QST_ASK (EMP_NO);
+CREATE INDEX IX_ITV_NEW_QST_ASK_01 ON ITV_NEW_QST_ASK (USR_ID);

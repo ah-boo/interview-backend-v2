@@ -233,13 +233,13 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(status("T3-TD-OLD")).isEqualTo("MATCHED");
             assertThat(status("T3-TD-NEW")).isEqualTo("DUPLICATE");
             String oldKey = scheduleRepository.findByScheduleNumber("T3-TD-OLD").get().getInterviewId();
-            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(oldKey)).hasSize(2);
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(oldKey)).hasSize(2);
             // 면접 시각이 지난 뒤(같은 날 저녁)에 받았다: 진행하지 않았으므로 내일 일정으로 바뀐다
             LocalDateTime evening = Times.today().atTime(19, 30);
             ExpInterviewSchedules.Result r = refresh(with(base, oldRow, newRow), new HashSet<String>(), evening);
             assertThat(scheduleRepository.findByScheduleNumber("T3-TD-OLD").get().isDeleted()).isTrue();
             assertThat(status("T3-TD-NEW")).isEqualTo("MATCHED");
-            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(oldKey)).isEmpty();
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(oldKey)).isEmpty();
             assertThat(r.skipped).isEqualTo(1);
             // 받은 수는 저장한 줄만 센다(받지 않은 옛 줄은 뺀다)
             assertThat(r.received).isEqualTo(base.size() + 1);
@@ -424,7 +424,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             // 같은 날 장소와 면접위원이 바뀐 일정을 다시 받는다
             refresh(with(base, row("T3-ATND", NO_SCHEDULE, "JOB", today, "15:00", "16:00", "T동 2호", "E1003", "E1002"),
                     row("T3-LATER", NO_SCHEDULE, "PERSONALITY", later, "10:00", "11:00", "T동 1호", "E1003")), new HashSet<String>());
-            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(key)).extracting("employeeNumber")
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(key)).extracting("userId")
                     .containsExactly("E1002", "E1003");
             assertThat(attended(key, "E1003")).isTrue();
             assertThat(attended(key, "E1002")).isNull();
@@ -497,7 +497,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
                         new HashSet<String>(), WHO, Times.now());
                 return null;
             });
-            assertThat(member(keep, "E1004").getKnoxId()).isEqualTo("E1004");
+            assertThat(member(keep, "E1004").getUserId()).isEqualTo("E1004");
             assertThat(attended(keep, "E1004")).as("사번 칸만 바뀌는 사이에 들어온 사람").isTrue();
 
             // 날짜를 내년으로 옮기는 중에 들어온 사람: 기다렸다가 바뀐 날짜를 본다
@@ -539,7 +539,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
 
             // 사번이 겹친 줄은 한 번만, 빠진 사람은 지우고 새 사람은 넣는다
             refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1002", "E1002", "E1004")), new HashSet<String>());
-            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(key)).extracting("employeeNumber")
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(key)).extracting("userId")
                     .containsExactly("E1002", "E1004");
             api(HttpMethod.POST, third, "/api/v1/interviews/" + key + "/room", null).expect(403);
             api(HttpMethod.POST, login("E1002"), "/api/v1/interviews/" + key + "/room", null).expect(200);
@@ -558,9 +558,9 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
 
             // 오지 않은 일정: 면접위원 줄이 모두 없어진다. 다시 오면 명단이 돌아온다
             refresh(base, new HashSet<String>());
-            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(key)).isEmpty();
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(key)).isEmpty();
             refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1004")), new HashSet<String>());
-            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByEmployeeNumberAsc(key)).extracting("employeeNumber")
+            assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(key)).extracting("userId")
                     .containsExactly("E1004");
         } finally {
             removeRooms();

@@ -1,7 +1,7 @@
 # interview-backend
 
-면접 지원 웹 애플리케이션의 백엔드. 지원자·면접 일정·질문·면접 방·평가·리포트의 **기록을 맡는다**(DB 에 쓰는 것은 이 서비스뿐이다).
-AI(요약, 질문, STT, 채점, 보고서)는 별도 서비스인 Agent 가 하고, 백엔드는 Agent 를 부르고 결과를 저장한다.
+면접 지원 웹 애플리케이션의 백엔드. 지원자·면접 일정·질문·면접 방·리포트의 **기록을 맡는다**(DB 에 쓰는 것은 이 서비스뿐이다).
+AI(요약, 질문, STT, 보고서)는 별도 서비스인 Agent 가 하고, 백엔드는 Agent 를 부르고 결과를 저장한다.
 
 ```
 브라우저(Vue) ──REST /api/v1 (JWT)──▶ 백엔드(이 레포) ── JPA ──▶ Oracle (local 은 H2)
@@ -103,7 +103,6 @@ src/main/java/com/interview/
   auth/           JWT, 보안 설정, TokenStore(메모리/Redis), AuthProvider(dev-login/AD SSO 자리)
   user/           사내 사람 정보(PersonDirectory), 권한 표, 면접위원 권한(GrantSource), 관리자 · 부서 권한 주기
   persona/        면접 페르소나(목록, 관리자 관리, 기본 다섯 가지 넣기)
-  code/           코드 관리
   agentconfig/    에이전트 관리(질문 유형, 질문 생성 · 꼬리 질문 · 리포트 설정)
   briefing/       신입 질문 · 사전 리포트의 저녁 자동 생성
   newgrad/        관리자 > 신입(시즌, 지원자 · 일정 파일, 사전 리포트 · 질문), 면접위원의 신입 조 면접

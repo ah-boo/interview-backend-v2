@@ -44,7 +44,7 @@ description: 지원자 입력 경로를 바꾸거나 늘릴 때 쓴다. 신입 �
 
 1. **받는 방식 확인.** 뷰 테이블 · 전용 계정 · API 중 무엇인지, 줄의 칸 이름이 무엇인지. 칸 이름은 `ExperiencedSource` 의 주석과 `ExpKinds` 가 기준이다.
 2. **`ExperiencedSource` 의 새 구현.** 기존 `FakeExperiencedSource` 를 고치지 않는다. `@ConditionalOnProperty(prefix = "app.experienced", name = "source", havingValue = "<새 값>")` 으로 고른다.
-   - `fetch()`: 종류(`ExpKinds` 의 키) → 줄 목록. 칸 이름이 다르면 여기서 맞춘다.
+   - `fetchApplicants(since)`: 지원자 정보. 종류(`ExpKinds` 의 키) → 줄 목록. `fetchInterviews(from)`: 면접 일정 줄 목록(2026-12-17 에 둘로 나눴다). 칸 이름이 다르면 여기서 맞춘다.
    - `openAttachment(fileKey)`: 첨부파일 원본.
    - **블라인드**: 구현이 블라인드 칸을 주더라도 `ExpImporter` 가 저장 전에 버린다. 그래도 받지 않을 수 있으면 받지 않는다.
 3. 사내 값(접속 주소, 계정)은 코드에 적지 않고 설정 클래스(`ExperiencedProperties`, `app.experienced.*`)와 환경변수로 받는다.

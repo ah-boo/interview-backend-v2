@@ -76,6 +76,9 @@ public class NewGradApplicantList {
         // 사전 리포트 생성 상태(요약과 거르기에 쓴다): 상태 칸만 읽는다
         NewGradBriefSummary briefs = new NewGradBriefSummary(season == null || season.getId() == null ? new ArrayList<NewGradReportStateRow>()
                 : questionQueryMapper.findReportStatesOfSeason(season.getId()));
+        // 면접 종류별 리포트의 상태(2026-12-18): 면접 종류를 골라 "사전 리포트가 없는 지원자 모두 만들기"를 누르면 잡힐 지원자 수를 센다
+        NewGradBriefSummary kindBriefs = new NewGradBriefSummary(season == null || season.getId() == null ? new ArrayList<NewGradReportStateRow>()
+                : questionQueryMapper.findKindReportStatesOfSeason(season.getId()));
 
         int ok = 0;
         int check = 0;
@@ -108,6 +111,12 @@ public class NewGradApplicantList {
                     kindSummaries.put(t, ks);
                 }
                 ks.add(set, states.scheduledDate(s(r, "applicant_no"), t) != null);
+                if (NewGradApplicantService.regenTarget(set, t)) {
+                    ks.regenTargets++;
+                }
+                if (NewGradBriefFill.kindTarget(briefs.stateOf(s(r, "applicant_no")), kindBriefs.stateOf(s(r, "applicant_no"), set.agent.getId()), set)) {
+                    ks.briefTargets++;
+                }
                 kindCheck = kindCheck || (t.equals(kind) && !set.inFlight() && set.needsCheck());
                 kindOk = kindOk || (t.equals(kind) && "OK".equals(set.status));
             }
@@ -225,6 +234,8 @@ public class NewGradApplicantList {
             ObjectNode o = ks.addObject();
             o.put("interviewType", e.getKey());
             e.getValue().write(o);
+            // 그 면접 종류를 골라 사전 리포트가 없는 지원자를 차례로 만들고 있는가(2026-12-18)
+            o.put("briefFilling", season != null && briefFill.filling(season.getId(), e.getKey()));
         }
         return out;
     }
@@ -249,6 +260,10 @@ public class NewGradApplicantList {
         int locked;
         /** 그 면접 종류의 면접 일정이 있는 지원자 수(2026-12-16). */
         int scheduled;
+        /** 그 면접 종류를 골라 "모두 다시 만들기"를 누르면 접수될 지원자 수(확인이 필요하고 만들 수 있고 만드는 중이 아니다. 2026-12-18). */
+        int regenTargets;
+        /** 그 면접 종류를 골라 "사전 리포트가 없는 지원자 모두 만들기"를 누르면 잡힐 지원자 수(2026-12-18). */
+        int briefTargets;
         final Map<String, Integer> byStatus = statusCounts();
 
         KindSummary(String name) {
@@ -289,6 +304,8 @@ public class NewGradApplicantList {
             }
             o.put("locked", locked);
             o.put("scheduled", scheduled);
+            o.put("regenTargets", regenTargets);
+            o.put("briefTargets", briefTargets);
         }
     }
 

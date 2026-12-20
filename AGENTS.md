@@ -8,7 +8,7 @@
 Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernate 5.6) · MyBatis(조회 전용, `mybatis-spring-boot-starter` 2.3.2) · Oracle(운영) / H2 Oracle 호환 모드(local·test)
 · Redis Sentinel · JWT(jjwt 0.11.5) · Apache POI 5.2.3 · springdoc-openapi-ui 1.7.0(API 문서 화면) · Lombok · JUnit 5
 
-- **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 로 나눈다(2026-12-04 결정. 새 DB 설계가 표 51개(2026-12-18 에 경력 JD 를 더해 52개) · 외래 키 65개로 정규화되어 조인이 많은 목록 · 검색 · 집계를 JPQL 만으로 쓰기 어렵다). 어느 쪽에 무엇을 쓰는지와 지킬 것은 2.1절. MyBatis 는 사내 다른 프로젝트가 이미 쓰고 있어 사내 미러에 있다. 의존성과 설정은 첫 매퍼(면접위원 권한의 근거. `experienced.ExperiencedGrantQueryMapper` · `newgrad.NewGradGrantQueryMapper`)를 만들 때 더했다(2026-12-06).
+- **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 로 나눈다(2026-12-04 결정. 새 DB 설계가 표 51개(2026-12-18 에 경력 JD 와 신입 다시 만들기 예약을 더해 53개) · 외래 키 66개로 정규화되어 조인이 많은 목록 · 검색 · 집계를 JPQL 만으로 쓰기 어렵다). 어느 쪽에 무엇을 쓰는지와 지킬 것은 2.1절. MyBatis 는 사내 다른 프로젝트가 이미 쓰고 있어 사내 미러에 있다. 의존성과 설정은 첫 매퍼(면접위원 권한의 근거. `experienced.ExperiencedGrantQueryMapper` · `newgrad.NewGradGrantQueryMapper`)를 만들 때 더했다(2026-12-06).
 
 ## 2. 금지 사항
 
@@ -29,8 +29,8 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
   - 빈 문자열은 Oracle 에서 NULL 이다. 자유 입력 문자열 컬럼에 `nullable = false` 를 걸지 않는다. `'' = ''` 같은 비교에 기대지 않는다.
   - `IN (...)` 에 1000개 넘게 넣지 않는다 → `Chunks.of(ids)` 로 나눈다.
   - **사내에 이미 있는 표는 예외다**(2026-12-18): 사내 사람 · 부서 표 `USERS` · `DEPARTMENT` 를 흉내 낸 엔티티(`user.HrUser` · `HrDepartment`)는 표 · 칸 이름이 사내 그대로이고(명명 규칙 · `_ENC` · `_HASH` 를 따르지 않는다) `@InhouseTable` · `@Immutable` 을 붙인다. `schema.sql` · 설계 제약 · `reset-app-tables.sql` 과 그 검사에서 빠지고, 개발 DB 용 스크립트는 `db/oracle/inhouse/hr-tables.sql`, 검사는 `InhouseTableTest` 다. 환경 접두사는 다른 표처럼 붙는다. 읽기만 한다(`docs/database.md` "사내 표").
-  - **모든 표가 새 DB 설계(`docs/db-v2/`)를 따른다**(2026-12-06 에 마지막 `IV_` 표를 걷어냈다). 예 · 아니오는 `YnConverter`. 새 표도 같은 규칙으로 만든다(`OracleSchemaTest` 가 모든 표를 이 규칙으로 검사한다).
-  - **새 구상(`docs/db-v2/20261204/`)이 있는 표는 그 구상을 따른다**(2026-12-05. 예전 설계 `docs/db-v2/db-design.md` 등은 2026-12-15 에 지웠다). 지금은 `persona`, 에이전트 관리의 여섯 표(`docs/db-v2/20261204/agent-db.md`), 신입의 채용 시즌과 지원자 표 아홉(`docs/db-v2/20261204/new-grad-db.md`), 신입 면접 일정의 표 셋(`docs/db-v2/20261204/new-grad-schedule-db.md`), 신입 질문 만들기의 표 다섯(`docs/db-v2/20261204/new-grad-generation-db.md`), 경력의 지원자 표 일곱과 불러오기 표 둘· 첨부파일 표 · 면접 일정 표 둘 · 질문 만들기의 표 다섯 · 면접 중 · 뒤의 표 일곱(`docs/db-v2/20261204/experienced-db.sql` 의 25개 모두. 2026-12-18 에 경력 JD `ITV_EXP_JD_MST` 를 더했다. 지원자의 코드 넷이 모두 맞는 JD 를 사전 리포트 · 면접 종류별 리포트(확인할 점) · 질문 만들기의 Agent 요청에 싣는다 `ExpJobDescriptions`. 면접 방 · 받아 적기 · 리포트 작업 · 메일 발송도 `experienced` 패키지가 이 표로 스스로 돌린다. 아래 `experienced` 줄)이다. 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스 넷), 지우기는 줄을 지우지 않고 `DEL_YN` 를 `Y` 로, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`).
+  - **모든 표가 새 DB 설계의 규칙을 따른다**(2026-12-06 에 마지막 `IV_` 표를 걷어냈다. 지금 DB 의 정본은 `db/oracle/schema.sql` · `db/oracle/design-constraints.sql` 이다. `docs/db-v2/20261204/` 의 SQL 파일은 `design-constraints.sql` 을 만드는 입력이고 글 문서는 지난 설계 기록이다). 예 · 아니오는 `YnConverter`. 새 표도 같은 규칙으로 만든다(`OracleSchemaTest` 가 모든 표를 이 규칙으로 검사한다).
+  - **새 구상(`docs/db-v2/20261204/`)이 있는 표는 그 구상에서 나왔다**(2026-12-05. 그 뒤의 바뀜은 `docs/database.md` 에 있고 폴더의 글 문서는 고치지 않는다. 예전 설계 `docs/db-v2/db-design.md` 등은 2026-12-15 에 지웠다). 지금은 `persona`, 에이전트 관리의 여섯 표(`docs/db-v2/20261204/agent-db.md`), 신입의 채용 시즌과 지원자 표 아홉(`docs/db-v2/20261204/new-grad-db.md`), 신입 면접 일정의 표 셋(`docs/db-v2/20261204/new-grad-schedule-db.md`), 신입 질문 만들기의 표 다섯(`docs/db-v2/20261204/new-grad-generation-db.md`), 경력의 지원자 표 일곱과 불러오기 표 둘· 첨부파일 표 · 면접 일정 표 둘 · 질문 만들기의 표 다섯 · 면접 중 · 뒤의 표 일곱(`docs/db-v2/20261204/experienced-db.sql` 의 25개 모두. 2026-12-18 에 경력 JD `ITV_EXP_JD_MST` 를 더했다. 지원자의 코드 넷이 모두 맞는 JD 를 사전 리포트 · 면접 종류별 리포트(확인할 점) · 질문 만들기의 Agent 요청에 싣는다 `ExpJobDescriptions`. 면접 방 · 받아 적기 · 리포트 작업 · 메일 발송도 `experienced` 패키지가 이 표로 스스로 돌린다. 아래 `experienced` 줄)이다. 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스 넷), 지우기는 줄을 지우지 않고 `DEL_YN` 를 `Y` 로, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`).
 - **엔티티 사이에 `@ManyToOne` 등 연관을 걸지 않는다.** 다른 엔티티는 `Long xxxId`(글자 ID 인 표는 `String xxxId`)로만 가리킨다(기능 패키지 간 결합과 지연 로딩 문제를 피한다).
 - JSON 모양 데이터(profile, summary, content, scores)는 `@Lob @Convert(converter = JsonNodeConverter.class)` 로 CLOB 에 저장한다.
 - **블라인드 항목(성별, 생년월일, 가족, 주소 등)을 저장·응답·Agent 요청에 넣지 않는다.** Agent 로 가는 DTO(`agent/dto/AgentDtos`, `FollowUpRedoDtos`)와 방 context 에 면접자 이름·수험번호를 넣지 않는다. 바꿨으면 `BlindFieldTest` 를 돌린다.
@@ -123,7 +123,7 @@ mybatis:
 | `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |
 | `apidocs` | API 문서 화면(Swagger UI)의 설정. `springdoc.api-docs.enabled` 가 켜져 있을 때만 뜬다(local 의 기본). API 명세의 원본은 여전히 `docs/contract/api-contract.md` 다. 컨트롤러에 Swagger 애너테이션을 달지 않는다(설명은 문서에 쓴다) |
 | `newgrad` | 관리자 > 신입: 채용 시즌, 시즌마다 지원자 정보 파일 8종(지원자 표 아홉)과 면접 일정 파일(인성 · 직무 × 지원자 · 면접위원. 일정 표 셋), 평가위원조 보기와 고치기, 시즌의 마감일과 자동 마감, 시즌마다 지원자의 사전 리포트와 지원자 × 면접 종류의 면접 종류별 리포트 · 확인할 점 · 질문(질문 만들기의 표 다섯. 기본 묶음과 페르소나 묶음. 만들기 · 다시 시도는 `NewGradGeneration` 이 AI 작업 표를 거치지 않고 스스로 한다). 관리자 전용 |
-| `experienced` | 관리자 > 경력: 채용 시스템에서 불러온 지원자 정보 일곱 가지(새 구상의 표 일곱. 없는 지원자는 새로 받고, 받은 내용이 하나라도 다른 지원자는 첨부파일 · 사전 리포트 · 질문을 지우고 새로 만든다(읽는 범위는 처음 1년, 그 뒤 7일. 우리 DB 의 값과 칸마다 직접 비교한다 `ExpCompare`. 받은 값은 자르지 않고, 우리 칸보다 길면 `EXP_VALUE_TOO_LONG` 으로 멈춘다. 2026-12-17). 지원자 정보 받기와 면접 일정 받기는 따로 돈다. 유형은 서버가 학력 · 근무경력으로 정한다 `ExpTypes`)와 불러오기 기록 · 지원자별 결과(표 둘. 불러오기 본문은 `ExpImporter`), 첨부파일(표 하나. 원본은 받아서 파일 저장소에 두고 글자를 뽑는다 `ExpAttachments`), 면접 일정과 면접위원(표 둘. 불러올 때마다 갱신하고 유형 + 면접 종류 코드로 에이전트를 맞춘다 `ExpInterviewSchedules`), 지원자의 사전 리포트와 지원자 × 면접 종류의 면접 종류별 리포트 · 확인할 점 · 질문(질문 만들기의 표 여섯. 기본 묶음과 페르소나 묶음. 만들기 · 다시 시도는 `ExpGeneration` 이 AI 작업 표를 거치지 않고 스스로 한다. 스스로 시작하는 규칙은 `ExpAutoGeneration`: 첨부파일이 모두 끝나면 사전 리포트, 일정이 맞춰진 면접 종류의 질문, 다시 추출이 끝나면 둘 다 다시. ), 첨부파일의 글자 추출, 면접 일정과 면접 평가. 면접 중 · 뒤의 표 일곱은 이 패키지가 바로 쓴다(2026-12-06. 면접은 일정 한 줄이고 면접 키 `EIV…` 로 가리킨다 `ExpSchedule`): 면접 방 · 질문 목록 · 물었음 · 꼬리 질문 채택은 `ExpRoomController` · `ExpRoomService`(API 명세 17장. 권한은 `ExpRoomAccess`: 그 면접의 면접위원만. 질문 목록 · 물었음 · 채택은 면접위원마다 따로 `ExpRoomQuestions`, 마이크 입장권을 받은 사람이 메인 면접위원), Agent 콜백(받아 적은 말 · 추천 · 다시 받아 적은 말 · 일)은 `ExpInternalRoomController` · `ExpRoomCallbacks`, 면접 뒤 AI 리포트는 `ExpReportWork`(표의 상태로 다시 시도. `common.JobConfig` 의 스레드풀), 리포트 메일은 `ExpMailWork`. 면접위원 권한의 근거는 `ExperiencedGrantSource`, 시스템 상태의 집계는 `ExperiencedStatusService`. 받기 · 추출이 멈춘 첨부파일을 되돌리는 주기 작업은 `ExpExtractRecovery`, prod 에서 견본 연동(가져오는 곳 · 추출기)으로 뜨지 않게 막는 것은 `ExperiencedSourceGuard`. 관리자 화면은 관리자 전용, 면접 방 · 내 화면은 그 면접의 면접위원 |
+| `experienced` | 관리자 > 경력: 채용 시스템에서 불러온 지원자 정보 일곱 가지(새 구상의 표 일곱. 없는 지원자는 새로 받고, 받은 내용이 하나라도 다른 지원자는 첨부파일 · 사전 리포트 · 질문을 지우고 새로 만든다(읽는 범위는 처음 1년, 그 뒤 7일. 우리 DB 의 값과 칸마다 직접 비교한다 `ExpCompare`. 받은 값은 자르지 않고, 우리 칸보다 길면 `EXP_VALUE_TOO_LONG` 으로 멈춘다. 2026-12-17). 지원자 정보 받기와 면접 일정 받기는 따로 돈다. 유형은 서버가 학력 · 근무경력으로 정한다 `ExpTypes`)와 불러오기 기록 · 지원자별 결과(표 둘. 불러오기 본문은 `ExpImporter`), 첨부파일(표 하나. 원본은 받아서 파일 저장소에 두고 글자를 뽑는다 `ExpAttachments`), 면접 일정과 면접위원(표 둘. 불러올 때마다 갱신하고 유형 + 면접 종류 코드로 에이전트를 맞춘다 `ExpInterviewSchedules`), 지원자의 사전 리포트와 지원자 × 면접 종류의 면접 종류별 리포트 · 확인할 점 · 질문(질문 만들기의 표 다섯. 기본 묶음과 페르소나 묶음. 만들기 · 다시 시도는 `ExpGeneration` 이 AI 작업 표를 거치지 않고 스스로 한다. 스스로 시작하는 규칙은 `ExpAutoGeneration`: 첨부파일이 모두 끝나면 사전 리포트, 유형에 맞는 면접 종류마다 질문(면접 일정이 없어도 만든다. 2026-12-17), 다시 추출이 끝나면 둘 다 다시. ), 첨부파일의 글자 추출, 면접 일정. 면접 중 · 뒤의 표 일곱은 이 패키지가 바로 쓴다(2026-12-06. 면접은 일정 한 줄이고 면접 키 `EIV…` 로 가리킨다 `ExpSchedule`): 면접 방 · 질문 목록 · 물었음 · 꼬리 질문 채택은 `ExpRoomController` · `ExpRoomService`(API 명세 17장. 권한은 `ExpRoomAccess`: 그 면접의 면접위원만. 질문 목록 · 물었음 · 채택은 면접위원마다 따로 `ExpRoomQuestions`, 마이크 입장권을 받은 사람이 메인 면접위원), Agent 콜백(받아 적은 말 · 추천 · 다시 받아 적은 말 · 일)은 `ExpInternalRoomController` · `ExpRoomCallbacks`, 면접 뒤 AI 리포트는 `ExpReportWork`(표의 상태로 다시 시도. `common.JobConfig` 의 스레드풀), 리포트 메일은 `ExpMailWork`. 면접위원 권한의 근거는 `ExperiencedGrantSource`, 시스템 상태의 집계는 `ExperiencedStatusService`. 받기 · 추출이 멈춘 첨부파일을 되돌리는 주기 작업은 `ExpExtractRecovery`, prod 에서 견본 연동(가져오는 곳 · 추출기)으로 뜨지 않게 막는 것은 `ExperiencedSourceGuard`. 관리자 화면은 관리자 전용, 면접 방 · 내 화면은 그 면접의 면접위원 |
 
 - 다른 기능의 데이터가 필요하면 그 기능의 **service** 를 부른다. 읽기 전용 조립(예: `experienced.ExpSchedule`)만 repository 를 직접 쓴다.
 - enum, 오류 코드, 설정(`@ConfigurationProperties`)은 **주인 기능의 패키지**에 둔다. 예: `InterviewType` → `agentconfig`, `app.experienced.*` → `experienced/ExperiencedProperties`, `app.new-grad.*` → `newgrad/NewGradProperties`, `app.jobs.*` → `common/JobProperties`.
@@ -184,15 +184,15 @@ mybatis:
 - `DocsReferenceTest` 는 이 파일 · README · `docs/` · `.opencode/skills/` 에 적힌 파일 이름이 실제로 있는지 본다. 파일을 옮기거나 지웠으면 문서도 같이 고친다.
 - 테스트 프로파일은 `local,test`: 메모리 H2 + Fake Agent + 시드. 테스트 클래스들이 DB 를 공유하므로 **다른 테스트가 만든 데이터에 기대지 말고**, 필요한 데이터는 그 테스트 안에서 만든다.
 
-## 8. 브랜치 규칙 (3명이 동시에 작업, `dev` + `main`)
+## 8. 브랜치 규칙 (`main` 하나)
 
-- 길게 사는 브랜치는 둘이다. `dev`는 작업을 모으는 곳이고, `main`은 매주 화요일에 올리는 확인된 지점이다.
-- 작업 브랜치는 `dev`에서 따서 하루 이틀 안에 PR로 `dev`에 합친다(스쿼시 병합: 작업 하나가 커밋 하나로 남는다). 오래 사는 작업 브랜치를 두지 않는다.
-- `main`에는 직접 커밋하지 않는다. 화요일에 병합 담당이 세 서비스를 함께 띄워 확인한 뒤 `dev`를 `main`으로 올리고(일반 병합) 태그를 붙인다(예: `2026-w47`). 세 레포는 같은 날 같은 태그로 올린다.
-- `dev`는 항상 빌드되고 테스트가 통과해야 한다. 깨졌으면 새 작업보다 복구가 먼저다.
-- 작업 브랜치 이름은 `feat/<짧은-설명>`, `fix/<짧은-설명>`.
+- 길게 사는 브랜치는 `main` 하나다(2026-12-18 에 실제에 맞춰 고쳤다. `dev` 브랜치와 주별 태그는 쓰지 않는다).
+- 작업 브랜치는 `main`에서 따서 PR로 `main`에 합친다(일반 병합: 병합 커밋이 남는다). 오래 사는 작업 브랜치를 두지 않는다.
+- `main`에는 직접 커밋하지 않는다. 여러 레포에 걸친 작업은 같은 이름의 브랜치로 올리고 함께 합친다.
+- `main`은 항상 빌드되고 테스트가 통과해야 한다. 깨졌으면 새 작업보다 복구가 먼저다.
+- 작업 브랜치 이름은 무엇을 하는지 알 수 있게 짧게 적는다. 한글 이름을 쓴다(예: `경력-면접-바로가기-주소`).
 - PR은 작게 올린다(리뷰하는 사람이 15분 안에 읽을 크기, 한 가지 목적). 대략 300줄 이내다. PR 에 `./gradlew build` 결과를 붙인다.
-- 커밋 메시지(= PR 제목)는 `<영역>: <무엇을 왜>` 한 줄, 한국어. 예: `speaker: 되묻기 구간 규칙 추가`. 영역은 기능 폴더나 패키지 이름이다. API 명세를 바꾸면 앞에 `[API 변경]`을 붙인다. `dev`에는 스쿼시로 합치므로 PR 제목이 그대로 커밋 한 줄이 된다.
+- 커밋 메시지(= PR 제목)는 `<영역>: <무엇을 왜>` 한 줄, 한국어. 예: `speaker: 되묻기 구간 규칙 추가`. 영역은 기능 폴더나 패키지 이름이다. API 명세를 바꾸면 앞에 `[API 변경]`을 붙인다.
 - 리뷰는 1명, 영역이 다른 사람이 본다. API 명세를 바꾸는 PR은 세 명 모두 확인한다.
 - 덜 끝난 기능은 **기능 플래그** 뒤에 두고 합친다: `application.yml` 의 `app.features.<이름>: false` → 코드에서 `@Value("${app.features.<이름>:false}")` 또는 `@ConditionalOnProperty`. 끝나면 플래그를 지운다.
 - **공용 파일 수정을 최소화한다.** 충돌이 잦은 파일: `application.yml`, `build.gradle`, `SecurityConfig`, `LocalSeedRunner`, `db/oracle/schema.sql`, `AGENTS.md`.
@@ -208,7 +208,7 @@ mybatis:
 | 레포 | 역할 | 이 레포와의 접점 |
 | --- | --- | --- |
 | `interview-frontend` (Vue) | 화면 | `/api/v1/**` (JWT). CORS 허용 출처는 `app.security.cors-allowed-origins` |
-| `interview-agent` (Python) | STT, 꼬리질문, 요약, 채점, 보고서 | 백엔드 → Agent: `agent/HttpAgentClient`. Agent → 백엔드: `experienced/ExpInternalRoomController`. 방 입장권 비밀키 공유 |
+| `interview-agent` (Python) | STT, 꼬리질문, 요약, 보고서 | 백엔드 → Agent: `agent/HttpAgentClient`. Agent → 백엔드: `experienced/ExpInternalRoomController`. 방 입장권 비밀키 공유 |
 
 - **백엔드가 기록의 주인이다.** Agent 는 DB 에 닿지 않는다. Agent 가 저장할 것은 내부 API 로 백엔드에 보낸다.
 - **AI 로직은 여기에 두지 않는다.** 프롬프트, 모델 호출, 유사도 계산, 텍스트 분석은 Agent 몫이다. 여기에는 저장·권한·업무 규칙만 둔다.
@@ -228,7 +228,7 @@ mybatis:
 | `docs/mail.md` | 메일 발송(언제 보내는가, 설정, 사내 메일을 붙이는 법) |
 | `docs/experienced-view.md` | 경력: 채용 시스템의 뷰에서 불러오기(사내에서 바꿀 곳, 뷰와 칸, 주 · 예비 주소, 파일 API) |
 | `docs/open-questions.md` | 가정으로 구현한 것과 바꿀 위치 |
-| `docs/db-v2/` | 새 DB 설계(설계 · 규칙 · Oracle 스크립트 · ERD · 비교 · 옮기는 순서. 2026-12-04 공통 설계에서 복사). `20261204/` 는 그 뒤의 새 구상(페르소나 · 에이전트 · 신입 지원자 · 시퀀스 · 코드. 2026-12-05 복사)이고, 다르면 새 구상이 기준이다 |
+| `docs/db-v2/` | `20261204/` 만 있다(2026-12-04 ~ 12-15 의 설계 폴더). **지금 DB 의 정본이 아니다**: 그 안의 SQL 파일 8개는 `design-constraints.sql` 을 만드는 입력이라 설계를 바꿀 때 고치고, 글 문서는 지난 설계 기록이다(`docs/db-v2/20261204/README.md`) |
 | `.opencode/skills/*/SKILL.md` | 작업별 절차 |
 
 문서는 사실만 간결하게 쓰고, 코드가 바뀌면 같은 PR 에서 고친다.

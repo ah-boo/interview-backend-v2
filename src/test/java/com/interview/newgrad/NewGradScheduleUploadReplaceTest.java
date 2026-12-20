@@ -228,6 +228,95 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
         assertThat(attended("SA1", "E1002")).as("면접일이 아님").isNull();
     }
 
+    /**
+     * 접속 중(2026-12-18. API 명세 12.1): 조 면접 화면이 "지금 있다"고 알리면 내 줄의 마지막 참석 일시만 바뀌고, 그 조의 면접위원이 누가 참석했고
+     * 누가 접속 중인지 돌려준다. 조(시즌 × 면접 종류 × 조)마다 따로다. 일정 파일을 다시 올려도 "달라짐"으로 보지 않고, 면접 날짜가 바뀌면 참석과 함께 비운다.
+     */
+    @Test
+    void presenceRecordsLastSeenAndTellsWhoIsOnline() throws Exception {
+        String admin = login("E1001");
+        day = Times.today().toString();
+        seed(admin);
+        // SA1 에 면접위원 둘(E1002 · E1003)
+        upload(admin, "INTERVIEWER", MEMBERS, new String[][] { { "SA1", "1", "E1002", "박준호" }, { "SA1", "2", "E1003", "이하린" },
+                { "SB1", "1", "E1003", "이하린" } }).expect(200);
+        String first = login("E1002");
+        String second = login("E1003");
+        String groups = "/api/v1/me/new-grad/seasons/" + rowSeasons.defaultSeason().getId() + "/groups/PERSONALITY/";
+
+        // 내가 들어가는 조가 아니면 조 면접 화면과 같이 404
+        assertThat(api(HttpMethod.POST, first, groups + "SB1/presence", null).expect(404).json.get("code").asText()).isEqualTo("GROUP_NOT_FOUND");
+        assertThat(member("SA1", "E1002").getLastAttendedAt()).isNull();
+
+        // 처음 알린다: 참석이 남고(enter 를 부르지 않아도) 접속 중이 된다. 다른 사람은 아직이다
+        JsonNode one = api(HttpMethod.POST, first, groups + "SA1/presence", null).expect(200).json;
+        assertThat(one.get("onlineSeconds").asInt()).isEqualTo(60);
+        assertThat(one.get("interviewers").size()).isEqualTo(2);
+        JsonNode me = one.get("interviewers").get(0);
+        java.util.List<String> fields = new java.util.ArrayList<String>();
+        me.fieldNames().forEachRemaining(fields::add);
+        assertThat(fields).as("ID · 이름 말고 다른 사람 정보는 주지 않는다").containsExactly("employeeNo", "name", "attended", "online", "me");
+        assertThat(me.get("employeeNo").asText()).isEqualTo("E1002");
+        assertThat(me.get("name").asText()).isEqualTo("박준호");
+        assertThat(me.get("attended").asBoolean()).isTrue();
+        assertThat(me.get("online").asBoolean()).isTrue();
+        assertThat(me.get("me").asBoolean()).isTrue();
+        JsonNode other = one.get("interviewers").get(1);
+        assertThat(other.get("employeeNo").asText()).isEqualTo("E1003");
+        assertThat(other.get("attended").asBoolean()).isFalse();
+        assertThat(other.get("online").asBoolean()).isFalse();
+        assertThat(other.get("me").asBoolean()).isFalse();
+        assertThat(attended("SA1", "E1002")).isTrue();
+        assertThat(attended("SA1", "E1003")).as("알리지 않은 사람의 줄은 그대로").isNull();
+        assertThat(member("SA1", "E1003").getLastAttendedAt()).isNull();
+        java.time.LocalDateTime seenAt = member("SA1", "E1002").getLastAttendedAt();
+        assertThat(seenAt).isNotNull();
+        java.time.LocalDateTime updatedAt = member("SA1", "E1002").getUpdatedAt();
+
+        // 관리자 일정 응답에 참석이 나온다
+        for (JsonNode m : group(admin, "SA1").get("interviewers")) {
+            assertThat(m.get("attended").asBoolean()).isEqualTo("E1002".equals(m.get("employeeNo").asText()));
+        }
+
+        // 알린 지 정해 둔 시간(60초)이 지나면 접속 중이 아니다(참석은 남는다). 다른 사람이 보아도 같다
+        NewGradInterviewerSchedule away = member("SA1", "E1002");
+        away.setLastAttendedAt(Times.now().minusSeconds(61));
+        memberRepository.saveAndFlush(away);
+        JsonNode seenBySecond = api(HttpMethod.POST, second, groups + "SA1/presence", null).expect(200).json.get("interviewers");
+        assertThat(seenBySecond.get(0).get("attended").asBoolean()).isTrue();
+        assertThat(seenBySecond.get(0).get("online").asBoolean()).as("60초 넘게 알리지 않았다").isFalse();
+        assertThat(seenBySecond.get(0).get("me").asBoolean()).isFalse();
+        assertThat(seenBySecond.get(1).get("online").asBoolean()).isTrue();
+        assertThat(seenBySecond.get(1).get("me").asBoolean()).isTrue();
+        // 다시 알리면 접속 중이다. 마지막 참석 일시만 바뀌고 수정일은 그대로다
+        JsonNode back = api(HttpMethod.POST, first, groups + "SA1/presence", null).expect(200).json.get("interviewers");
+        assertThat(back.get(0).get("online").asBoolean()).isTrue();
+        assertThat(back.get(1).get("online").asBoolean()).isTrue();
+        assertThat(member("SA1", "E1002").getLastAttendedAt()).isAfter(Times.now().minusSeconds(30));
+        assertThat(member("SA1", "E1002").getUpdatedAt()).as("자료를 고친 것이 아니다").isEqualTo(updatedAt);
+
+        // 같은 면접위원 파일을 다시 올려도 달라진 것으로 보지 않는다(조의 수정일이 그대로). 줄을 새로 넣게 고쳐도 남는 사람의 값은 남는다
+        String before = group(admin, "SA1").get("updatedAt").asText();
+        upload(admin, "INTERVIEWER", MEMBERS, new String[][] { { "SA1", "1", "E1002", "박준호" }, { "SA1", "2", "E1003", "이하린" },
+                { "SB1", "1", "E1003", "이하린" } }).expect(200);
+        assertThat(group(admin, "SA1").get("updatedAt").asText()).as("마지막 참석 일시는 비교하지 않는다").isEqualTo(before);
+        upload(admin, "INTERVIEWER", MEMBERS, new String[][] { { "SA1", "1", "E1002", "박준호" }, { "SB1", "1", "E1003", "이하린" } }).expect(200);
+        assertThat(membersOf(admin, "SA1")).containsExactly("E1002");
+        assertThat(attended("SA1", "E1002")).isTrue();
+        assertThat(member("SA1", "E1002").getLastAttendedAt()).as("남는 사람의 마지막 참석 일시").isNotNull();
+
+        // 면접 날짜가 바뀌면 참석과 함께 비우고, 면접일이 아니면 알려도 기록하지 않는다(읽기만 한다)
+        String later = Times.today().plusDays(3).toString();
+        upload(admin, "APPLICANT", APPLICANTS, new String[][] { { "SY-1001", "공채하나", "SA1", "1", later } }).expect(200);
+        assertThat(attended("SA1", "E1002")).as("날짜가 바뀜").isNull();
+        assertThat(member("SA1", "E1002").getLastAttendedAt()).as("날짜가 바뀜").isNull();
+        JsonNode otherDay = api(HttpMethod.POST, first, groups + "SA1/presence", null).expect(200).json.get("interviewers");
+        assertThat(otherDay.get(0).get("attended").asBoolean()).isFalse();
+        assertThat(otherDay.get(0).get("online").asBoolean()).isFalse();
+        assertThat(attended("SA1", "E1002")).as("면접일이 아님").isNull();
+        assertThat(member("SA1", "E1002").getLastAttendedAt()).as("면접일이 아님").isNull();
+    }
+
     /** 관리자가 조의 날짜를 바꾸거나 시즌을 마감하는 사이에 들어온 사람: 기다렸다가 바뀐 것을 보고 기록하지 않는다(PR 검토. 2026-12-17). */
     @Test
     void enteringWhileTheDateIsBeingMovedDoesNotMarkAttendance() throws Exception {

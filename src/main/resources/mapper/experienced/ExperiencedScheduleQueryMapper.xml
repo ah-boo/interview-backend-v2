@@ -82,7 +82,8 @@
 
   <select id="findInterviewers" resultType="com.interview.experienced.ExpInterviewerRow">
     SELECT m.INTV_ID AS interview_id,
-           m.USR_ID AS user_id
+           m.USR_ID AS user_id,
+           m.ATND_YN AS attended
       FROM ${tablePrefix}ITV_EXP_INTV_SCHD_INTVR m
      WHERE m.DEL_YN = 'N'
        AND m.INTV_ID IN

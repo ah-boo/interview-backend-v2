@@ -536,6 +536,7 @@ class ExpInterviewSchedules {
                     o.put("name", u == null || u.getName() == null || u.getName().isEmpty() ? "-" : u.getName());
                     o.put("dept_name", u == null || u.getDepartmentName() == null ? "" : u.getDepartmentName());
                     o.put("knox_id", m.getUserId() == null ? "" : m.getUserId()); // 사용자 ID 가 녹스아이디다(2026-12-19)
+                    o.put("attended", Boolean.TRUE.equals(m.getAttended()));
                 }
             }
             out.add(r);

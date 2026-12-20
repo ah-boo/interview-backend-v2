@@ -170,6 +170,14 @@ class ExpGeneration {
      * 같은 (지원자, 에이전트)에 만드는 중 · 다시 시도 기다림인 묶음이 있는지는 부르는 쪽이 먼저 본다.
      */
     ExpQuestionSet startDefault(String applicantId, AgentConfigDtos.AgentDto agent, String who, String cause) {
+        return startDefault(applicantId, agent, who, cause, false);
+    }
+
+    /**
+     * renewKind(2026-12-18. 면접 종류를 골라 "모두 다시 만들기"): 그 면접 종류의 리포트가 쓸 수 있어도 새로 만들고, 질문은 새 리포트로 만든다
+     * (질문 묶음은 만드는 중인 리포트를 기다린다). 공통 부분은 앞과 같다: 없을 때만 만든다.
+     */
+    ExpQuestionSet startDefault(String applicantId, AgentConfigDtos.AgentDto agent, String who, String cause, boolean renewKind) {
         LocalDateTime now = Times.now();
         ExpQuestionSet set = setRepository.save(newSet(applicantId, agent, who, cause, now));
         boolean any = false;
@@ -190,7 +198,7 @@ class ExpGeneration {
         }
         // 공통 부분을 새로 만드는 중이면(처음 · 다시 추출 · 사전 리포트만 다시 만들기) 그것을 보고 만드는 면접 종류별 리포트도 새로 만든다(2026-12-15)
         // 첨부파일이 바뀌어 다시 만들 때는 앞의 사전 리포트로 만든 면접 종류별 리포트도 쓰지 않는다(2026-12-16)
-        ExpKindReport kind = ensureKind(applicantId, agent.getId(), renewing,
+        ExpKindReport kind = ensureKind(applicantId, agent.getId(), renewing || renewKind,
                 ExpQuestionSet.CAUSE_ATTACHMENT_CHANGED.equals(cause) ? currentReportId : null, cause, who, now);
         final String setId = set.getId();
         final String kindId = kind == null ? null : kind.getId();
@@ -1535,7 +1543,7 @@ class ExpGeneration {
             return plan;
         }
         if (plan.persona == null || !plan.persona.isEnabled()) {
-            plan.blocked = "쓰지 않는 페르소나입니다.";
+            plan.blocked = "쓰지 않는 질문 스타일입니다.";
             return plan;
         }
         if (plan.agent == null || ExpQuestions.interviewType(plan.agent.getInterviewType()) == null) {

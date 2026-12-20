@@ -89,12 +89,13 @@ class AgentConfigApiTest extends ApiTestSupport {
         for (int n = 0; n < seeded.size(); n++) {
             JsonNode a = seeded.get(n);
             boolean experienced = n >= 6;
-            boolean job = n % 2 == 1;
+            // 유형 안의 순서는 직무 → 인성이다(2026-12-18 사용자 결정. 앞에는 인성 → 직무였다)
+            boolean job = n % 2 == 0;
             assertThat(a.get("id").asText()).matches("AGT\\d{16}");
             assertThat(a.get("track").asText()).isEqualTo(experienced ? "EXPERIENCED" : "NEW_GRAD");
             assertThat(a.get("applicantType").asText()).isEqualTo(types[n / 2]);
             assertThat(a.get("interviewType").asText()).isEqualTo(job ? "JOB" : "PERSONALITY");
-            assertThat(a.get("name").asText()).isEqualTo(experienced ? (job ? "기술면접" : "HR면접") : (job ? "직무 면접" : "인성 면접"));
+            assertThat(a.get("name").asText()).isEqualTo(experienced ? (job ? "기술면접" : "HR면접") : (job ? "기술면접" : "임원면접"));
             assertThat(a.get("order").asInt()).isEqualTo(n % 2 + 1);
             assertThat(a.get("liveEnabled").asBoolean()).isEqualTo(experienced);
             assertThat(a.get("enabled").asBoolean()).isTrue();
@@ -164,7 +165,7 @@ class AgentConfigApiTest extends ApiTestSupport {
                 "VALIDATION");
         assertCode(api(HttpMethod.POST, admin, AGENTS,
                 "{\"track\":\"NEW_GRAD\",\"applicantType\":\"INTERN\",\"name\":\"스물한 글자가 넘는 아주 긴 면접 종류 이름\"}"), 400, "VALIDATION");
-        assertCode(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"NEW_GRAD\",\"applicantType\":\"INTERN\",\"name\":\"인성 면접\"}"), 409,
+        assertCode(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"NEW_GRAD\",\"applicantType\":\"INTERN\",\"name\":\"임원면접\"}"), 409,
                 "AGENT_NAME_DUPLICATE");
         // 같은 이름이라도 유형이 다르면 겹치지 않는다.
         remember(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"NEW_GRAD\",\"applicantType\":\"OPEN\",\"name\":\"추가검증 면접\"}")
@@ -291,7 +292,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         // 이름: 빈칸, 같은 유형 안의 중복, 자기 이름은 그대로 보내도 된다.
         assertCode(api(HttpMethod.PATCH, admin, url, "{\"name\":\"\"}"), 400, "VALIDATION");
         assertCode(api(HttpMethod.PATCH, admin, url, "{\"name\":null}"), 400, "VALIDATION");
-        assertCode(api(HttpMethod.PATCH, admin, url, "{\"name\":\"직무 면접\"}"), 409, "AGENT_NAME_DUPLICATE");
+        assertCode(api(HttpMethod.PATCH, admin, url, "{\"name\":\"기술면접\"}"), 409, "AGENT_NAME_DUPLICATE");
         api(HttpMethod.PATCH, admin, url, "{\"name\":\"고치기검증 면접\"}").expect(200);
         JsonNode renamed = api(HttpMethod.PATCH, admin, url, "{\"name\":\"이름바꿈 면접\"}").expect(200).json;
         assertThat(renamed.get("name").asText()).isEqualTo("이름바꿈 면접");
@@ -764,7 +765,7 @@ class AgentConfigApiTest extends ApiTestSupport {
             assertThat(defaults.get("items").get(i).get("description")).isEqualTo(initial.get("items").get(i).get("description"));
         }
         assertThat(defaults.has("updatedAt")).isFalse();
-        // 처음 넣은 면접 종류: 신입의 직무 면접, 경력의 기술면접 · HR면접, 신입의 인성 면접
+        // 처음 넣은 면접 종류: 신입의 기술면접, 경력의 기술면접 · HR면접, 신입의 임원면접
         JsonNode job = apiGet(admin, AGENTS + "/" + seededId("NEW_GRAD", "OPEN", "JOB") + "/report/default").expect(200).json;
         assertThat(job.get("items").get(0).get("name").asText()).isEqualTo("직무 역량");
         assertThat(job.get("items").get(0).get("description").asText()).isEqualTo("직무 지식과 경험을 구체적 사례로 설명하는가");

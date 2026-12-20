@@ -94,6 +94,8 @@ final class NewGradGroups {
                 m.put("company", s(r, "company"));
                 m.put("department", s(r, "department"));
                 m.put("knoxId", s(r, "knox_id"));
+                // 면접일에 조 면접 화면에 들어왔는가(ATND_YN. 2026-12-18)
+                m.put("attended", r.path("attended").asBoolean(false));
             }
             return o;
         }

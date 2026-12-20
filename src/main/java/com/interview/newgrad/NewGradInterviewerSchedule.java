@@ -37,7 +37,7 @@ public class NewGradInterviewerSchedule extends AuditedRow implements Persistabl
     @Column(name = "RECRT_ID", length = 20)
     private String recruitmentId;
 
-    /** 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다. */
+    /** 면접 종류 코드 PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다. */
     @Id
     @Column(name = "INTV_TYPE_CD", length = 30)
     private String interviewKindCode;
@@ -56,6 +56,14 @@ public class NewGradInterviewerSchedule extends AuditedRow implements Persistabl
     @Convert(converter = YnConverter.class)
     @Column(name = "ATND_YN", length = 1)
     private Boolean attended;
+
+    /**
+     * 마지막 참석 일시(2026-12-18). 참석한 면접위원의 화면이 면접일에 조 면접 화면에서 마지막으로 "지금 있다"고 알린 때. 이때부터 정해 둔 시간 안이면 접속 중이다
+     * ({@link com.interview.common.Presence}). 조(시즌 × 면접 종류 × 조)마다 따로다. 참석이 비어 있으면 이것도 비어 있다.
+     * 이 칸만 바꿀 때는 수정아이디 · 수정일을 바꾸지 않는다.
+     */
+    @Column(name = "LAST_ATND_DT")
+    private java.time.LocalDateTime lastAttendedAt;
 
     /** 아직 DB 에 없는 줄인가(서버가 만든 줄). DB 에서 읽은 줄은 false. 키를 서버가 정하므로 저장할 때 먼저 읽어 보지 않게 한다. */
     @Transient

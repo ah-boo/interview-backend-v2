@@ -24,7 +24,7 @@
 
 | 설정의 이름(`names.*`) | 지어낸 뷰 이름 | 한 줄 | 칸 |
 | --- | --- | --- | --- |
-| `applicant` | `V_EXP_APPLICANT` | 지원자 하나 | `applicant_id`, `name`, `sourcing_channel`, `apply_dept_code`, `apply_dept_name`, `dept_code`, `large_job_code`, `middle_job_code`, `small_job_code`(사업부 · 대 · 중 · 소직무 코드. 경력 JD 를 찾는다. 2026-12-18), `recruiter_code`, `data_base_date`, `source_updated_at`(기준일) |
+| `applicant` | `V_EXP_APPLICANT` | 지원자 하나 | `applicant_id`, `name`, `sourcing_channel`, `apply_dept_code`, `apply_dept_name`, `dept_code`, `large_job_code`, `middle_job_code`, `small_job_code`(사업부 · 대 · 중 · 소직무 코드. 경력 JD 를 찾는다. 2026-12-18), `recruiter_code`, `data_base_date`, `source_updated_at`(기준일), `military_status`, `military_period`(저장만 한다. 4장) |
 | `education` | `V_EXP_EDUCATION` | 학력 하나 | `applicant_id`, `seq`, `edu_level`, `is_final_education`, `is_integrated_phd`, `school_name`, `school_location`, `major_field`, `major_name`, `admission_date`, `graduation_date`, `graduation_status`, `advisor`, `lab_name` |
 | `work-career` | `V_EXP_WORK_CAREER` | 근무경력 하나 | `applicant_id`, `seq`, `company_name`, `is_employed`, `join_date`, `leave_date`, `is_main_career`, `job_title`, `job_duty`, `work_country`, `responsibilities` |
 | `research-career` | `V_EXP_RESEARCH_CAREER` | 연구경력 하나 | `applicant_id`, `seq`, `research_org`, `start_date`, `end_date`, `research_title`, `research_detail` |
@@ -100,7 +100,7 @@ jdbc:oracle:thin:@(DESCRIPTION=
 ## 5. 구조
 
 ```
-ExperiencedSyncService ─ ExperiencedSource.fetch()
+ExperiencedSyncService ─ ExperiencedSource.fetchApplicants(since) · fetchInterviews(from)
                            └ ViewExperiencedSource (app.experienced.source=view)
                                ├ ExperiencedViewDb            뷰 전용 연결(HikariCP) + MyBatis. 스프링 빈으로 내놓지 않는다
                                │   └ ExperiencedViewQueryMapper  + resources/recruit-view/ExperiencedViewQueryMapper.xml
@@ -108,7 +108,7 @@ ExperiencedSyncService ─ ExperiencedSource.fetch()
 ```
 
 - 뷰 전용 연결과 MyBatis 는 `ExperiencedViewDb` 안에만 둔다. 스프링 빈(`DataSource` · `SqlSessionFactory`)으로 내놓으면 스프링이 우리 DB 의 연결 · JPA · 조회 매퍼를 스스로 만들지 않게 되기 때문이다. 그래서 우리 DB 쪽 설정은 그대로다.
-- 뷰는 읽기만 한다. 우리 DB 의 트랜잭션과 따로 돈다: 뷰를 모두 읽은 뒤에 불러오기의 저장(한 트랜잭션)이 시작된다.
+- 뷰는 읽기만 한다. 우리 DB 의 트랜잭션과 따로 돈다: 지원자 정보 받기와 면접 일정 받기가 따로 돌고(2026-12-17), 각각 뷰를 읽은 뒤에 저장이 시작된다.
 - 무엇을 어떻게 저장하는지(새로 받기 · 수정된 지원자 바꾸기, 유형 판정, 일정 갱신, 블라인드)는 견본일 때와 같다(`ExpImporter`. `docs/db-v2/20261204/experienced-db.md` 2절).
 - `source=fake` 일 때는 위의 세 클래스가 뜨지 않는다(local · 테스트는 접속 정보 없이 돈다).
 

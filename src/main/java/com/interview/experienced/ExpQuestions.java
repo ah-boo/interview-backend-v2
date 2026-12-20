@@ -841,8 +841,8 @@ class ExpQuestions {
             } else {
                 o.set("questions", Json.array());
                 String state = states.get(personaId);
-                o.put("note", base == null ? "아직 기본 질문이 없습니다." : "RUNNING".equals(state) ? "이 페르소나의 질문을 만드는 중입니다."
-                        : "FAILED".equals(state) ? "이 페르소나의 질문을 만들지 못했습니다." : "이 페르소나의 질문은 아직 만들지 않았습니다.");
+                o.put("note", base == null ? "아직 기본 질문이 없습니다." : "RUNNING".equals(state) ? "이 질문 스타일의 질문을 만드는 중입니다."
+                        : "FAILED".equals(state) ? "이 질문 스타일의 질문을 만들지 못했습니다." : "이 질문 스타일의 질문은 아직 만들지 않았습니다.");
             }
         }
     }
@@ -996,7 +996,12 @@ class ExpQuestions {
     }
 
     void submit(QSet set, String who, String cause) {
-        set.latest = generation.startDefault(set.applicantId, set.agent, who, cause);
+        submit(set, who, cause, false);
+    }
+
+    /** renewKind: 그 면접 종류의 리포트부터 새로 만든다(2026-12-18. 면접 종류를 골라 모두 다시 만들기). */
+    void submit(QSet set, String who, String cause, boolean renewKind) {
+        set.latest = generation.startDefault(set.applicantId, set.agent, who, cause, renewKind);
         set.status = "RUNNING";
     }
 

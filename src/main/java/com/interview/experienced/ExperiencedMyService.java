@@ -46,6 +46,51 @@ public class ExperiencedMyService {
     private final ExpInterviewScheduleInterviewerRepository interviewerRepository;
     private final ExpMyInterviewList myInterviewList;
     private final PersonaService personaService;
+    private final com.interview.user.PersonDirectory people;
+    private final com.interview.common.Presence presence;
+
+    /**
+     * 면접 방에 "지금 있다"고 알리고, 그 면접의 면접위원이 누가 참석했고 누가 접속 중인지 받는다(2026-12-18. API 명세 12.1).
+     * 응답 { onlineSeconds, interviewers[{ employeeNo, name, attended, online, me }] }(녹스아이디 순).
+     * 볼 수 있는 사람은 면접 방과 같다: 없는 면접은 404 INTERVIEW_NOT_FOUND, 그 면접의 면접위원이 아니면 403.
+     * 면접일에 참석(방 열기가 남긴다)한 내 줄의 마지막 참석 일시만 지금으로 바꾼다. 다른 날이거나 아직 참석이 아니면 읽기만 한다.
+     * 화면이 20초쯤마다 부르므로 지원자 · 에이전트 설정은 읽지 않는다(일정 줄 하나와 그 면접의 면접위원 줄만).
+     */
+    public ObjectNode presence(String interviewKey, CurrentUser user) {
+        ExpInterviewSchedule schedule = interviewKey == null || interviewKey.isEmpty() ? null : scheduleRepository.findById(interviewKey).orElse(null);
+        if (schedule == null || schedule.isDeleted()) {
+            throw ApiException.notFound("INTERVIEW_NOT_FOUND", "면접을 찾을 수 없습니다.");
+        }
+        List<ExpInterviewScheduleInterviewer> members = interviewerRepository
+                .findByInterviewIdAndDeletedFalseOrderByUserIdAsc(schedule.getInterviewId());
+        String me = user.getEmployeeNo();
+        boolean mine = false;
+        for (ExpInterviewScheduleInterviewer m : members) {
+            mine = mine || m.getUserId().equals(me);
+        }
+        if (!mine) {
+            throw ApiException.forbidden("이 면접의 면접위원이 아닙니다.");
+        }
+        java.time.LocalDateTime now = com.interview.common.Times.now();
+        boolean seen = schedule.getStartAt() != null && schedule.getStartAt().toLocalDate().equals(com.interview.common.Times.today())
+                && interviewerRepository.seen(schedule.getInterviewId(), me, Boolean.TRUE, now) == 1;
+        List<String> numbers = new ArrayList<String>();
+        for (ExpInterviewScheduleInterviewer m : members) {
+            numbers.add(m.getUserId());
+        }
+        java.util.Map<String, com.interview.user.PersonDirectory.Person> persons = people.findAll(numbers);
+        ObjectNode out = Json.object();
+        out.put("onlineSeconds", presence.onlineSeconds());
+        com.fasterxml.jackson.databind.node.ArrayNode list = out.putArray("interviewers");
+        for (ExpInterviewScheduleInterviewer m : members) {
+            boolean isMe = m.getUserId().equals(me);
+            com.interview.user.PersonDirectory.Person p = persons.get(m.getUserId());
+            // 방금 바꾼 내 줄은 다시 읽지 않고 지금으로 본다
+            presence.add(list, m.getUserId(), p == null || p.getName() == null || p.getName().isEmpty() ? "-" : p.getName(),
+                    Boolean.TRUE.equals(m.getAttended()) || (isMe && seen), isMe && seen ? now : m.getLastAttendedAt(), isMe, now);
+        }
+        return out;
+    }
 
     private static boolean mine(ExpSchedule.Row row, CurrentUser user) {
         for (JsonNode v : row.source.path("interviewers")) {

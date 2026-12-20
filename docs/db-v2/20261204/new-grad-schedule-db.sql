@@ -20,7 +20,7 @@ CREATE TABLE ITV_NEW_INTVR_GRP (
 );
 COMMENT ON TABLE ITV_NEW_INTVR_GRP IS '평가위원조. 시즌 · 면접 종류마다 조 하나가 한 줄(면접일). 일정 파일을 올릴 때 생긴다';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.GRP_CD IS '평가위원조 코드. 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(인성 A1과 직무 A1은 다른 조)';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_DT IS '면접일. 그날 00:00. 지원자 일정 파일의 면접일자에서 정한다. 면접위원 파일만 들어와 아직 모르면 NULL';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 시스템이 넣으면 SYSTEM';
@@ -53,7 +53,7 @@ CREATE TABLE ITV_NEW_APLCNT_SCHD (
 );
 COMMENT ON TABLE ITV_NEW_APLCNT_SCHD IS '신입 지원자 일정. 시즌 · 면접 종류마다 지원자 한 명이 한 줄. 어느 조의 몇 번째인가';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.APLCNT_NO IS '접수번호. 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(지원자는 면접 종류마다 한 조)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.GRP_CD IS '평가위원조 코드';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_SEQ IS '조 안의 순번. 1부터. 파일의 "평가조" 열로 읽는다(열의 뜻은 확인 필요). 화면에서 조를 고치면 서버가 1부터 다시 매긴다';
@@ -75,6 +75,7 @@ CREATE TABLE ITV_NEW_INTVR_SCHD (
   GRP_CD       VARCHAR2(30 CHAR) NOT NULL,
   USR_ID       VARCHAR2(75 CHAR) NOT NULL,
   ATND_YN      VARCHAR2(1 CHAR),
+  LAST_ATND_DT TIMESTAMP,
   REG_ID       VARCHAR2(75 CHAR) NOT NULL,
   REG_DT       TIMESTAMP NOT NULL,
   UPD_ID       VARCHAR2(75 CHAR) NOT NULL,
@@ -87,10 +88,11 @@ CREATE TABLE ITV_NEW_INTVR_SCHD (
 );
 COMMENT ON TABLE ITV_NEW_INTVR_SCHD IS '신입 면접위원 일정. 조마다 면접위원 한 명이 한 줄. 면접위원 권한의 근거다';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.GRP_CD IS '평가위원조 코드';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.USR_ID IS '면접위원 녹스아이디. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.ATND_YN IS '참석 여부. Y = 면접위원이 면접일에 조 면접 화면에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다';
+COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.LAST_ATND_DT IS '마지막 참석 일시. 참석(ATND_YN = Y)한 면접위원의 화면이 면접일에 조 면접 화면에서 마지막으로 "지금 있다"고 알린 때(2026-12-18. 화면이 20초쯤마다 알린다). 이때부터 정해 둔 시간(기본 60초) 안이면 화면에 접속 중으로 보인다. 조(시즌 × 면접 종류 × 조)마다 따로다. 참석이 비어 있으면 이 칸도 비어 있다. 이 칸만 바꿀 때는 수정아이디 · 수정일을 바꾸지 않는다. 일정을 고쳐도 남는 사람의 값은 그대로 두고, 면접 날짜가 바뀌면 참석과 함께 비운다';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 시스템이 넣으면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.UPD_ID IS '수정아이디. 마지막으로 고친 관리자의 녹스아이디(참석이 기록되면 그 면접위원의 녹스아이디). 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM';

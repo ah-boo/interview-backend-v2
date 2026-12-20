@@ -45,9 +45,20 @@ class Agents {
         return null;
     }
 
-    /** 한 유형의 면접 종류, 순서대로(에이전트 ID 순 = 더한 순서. 2026-12-14). */
+    /**
+     * 한 유형의 면접 종류, 순서대로: 직무(JOB) → 인성(PERSONALITY) → 그 밖은 에이전트 ID 순(= 더한 순서. 2026-12-14).
+     * 2026-12-18: 직무를 인성보다 앞에 둔다({@link InterviewType#rank}).
+     */
     List<Agent> siblings(String typeCode) {
-        return agentRepository.findByApplicantTypeAndDeletedFalseOrderByIdAsc(typeCode);
+        List<Agent> list = new ArrayList<Agent>(agentRepository.findByApplicantTypeAndDeletedFalseOrderByIdAsc(typeCode));
+        Collections.sort(list, new Comparator<Agent>() {
+            @Override
+            public int compare(Agent a, Agent b) {
+                // 안정 정렬이라 차례가 같은 것끼리는 ID 순이 그대로 남는다
+                return Integer.compare(InterviewType.rank(a.getCode()), InterviewType.rank(b.getCode()));
+            }
+        });
+        return list;
     }
 
     /** 유형. 표의 CHECK 대신 enum {@link ApplicantType} 으로 관리한다(2026-12-15). */
@@ -55,7 +66,7 @@ class Agents {
         return new Types();
     }
 
-    /** 구분(신입 → 경력), 유형(enum 의 순서), 유형 안의 순서대로. */
+    /** 구분(신입 → 경력), 유형(enum 의 순서), 유형 안의 순서(직무 → 인성 → 그 밖은 ID 순)대로. */
     List<Agent> sorted(List<Agent> list) {
         final Types types = types();
         List<Agent> all = new ArrayList<Agent>(list);
@@ -65,6 +76,7 @@ class Agents {
                 int c = a.getTrack().compareTo(b.getTrack());
                 c = c != 0 ? c : Integer.compare(types.order(a.getApplicantType()), types.order(b.getApplicantType()));
                 c = c != 0 ? c : a.getApplicantType().compareTo(b.getApplicantType());
+                c = c != 0 ? c : Integer.compare(InterviewType.rank(a.getCode()), InterviewType.rank(b.getCode()));
                 return c != 0 ? c : a.getId().compareTo(b.getId());
             }
         });

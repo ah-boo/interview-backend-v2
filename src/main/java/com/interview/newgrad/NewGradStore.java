@@ -517,6 +517,8 @@ class NewGradStore {
                 r.put("company", props.getDefaultCompany() == null ? "" : props.getDefaultCompany());
                 r.put("department", u == null || u.getDepartmentName() == null ? "" : u.getDepartmentName());
                 r.put("knox_id", m.getUserId() == null ? "" : m.getUserId()); // 사용자 ID 가 녹스아이디다(2026-12-19)
+                // 참석 여부(2026-12-18 관리자 화면에 낸다). 엑셀 양식의 열이 아니라 내려받는 파일에는 나가지 않는다
+                r.put("attended", Boolean.TRUE.equals(m.getAttended()));
                 list.add(r);
             }
             return list;

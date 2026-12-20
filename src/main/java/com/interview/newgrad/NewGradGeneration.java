@@ -120,12 +120,21 @@ class NewGradGeneration {
      * who: 누른 사람의 사번(저녁 자동 생성 · 견본은 SYSTEM), cause: FIRST · APPLICANT_INFO_CHANGED · MANUAL.
      */
     NewGradQuestionSet startDefault(String recruitmentId, String applicantNo, AgentConfigDtos.AgentDto agent, String who, String cause) {
+        return startDefault(recruitmentId, applicantNo, agent, who, cause, false);
+    }
+
+    /**
+     * renewKind(2026-12-18. 면접 종류를 골라 "모두 다시 만들기"): 그 면접 종류의 리포트가 쓸 수 있어도 새로 만들고, 질문은 새 리포트로 만든다
+     * (질문 묶음은 만드는 중인 리포트를 기다린다). 공통 부분은 앞과 같다: 없거나 다시 만들 것일 때만 만든다.
+     */
+    NewGradQuestionSet startDefault(String recruitmentId, String applicantNo, AgentConfigDtos.AgentDto agent, String who, String cause,
+            boolean renewKind) {
         LocalDateTime now = Times.now();
         NewGradQuestionSet set = newSet(recruitmentId, applicantNo, agent, who, cause, now);
         setRepository.save(set);
         NewGradPreInterviewReport report = ensureReport(recruitmentId, applicantNo, who, now);
         // 공통 부분을 새로 만들면 그것을 보고 만드는 면접 종류별 리포트도 새로 만든다
-        NewGradKindReport kind = ensureKind(recruitmentId, applicantNo, agent.getId(), report != null, who, now);
+        NewGradKindReport kind = ensureKind(recruitmentId, applicantNo, agent.getId(), report != null || renewKind, who, now);
         final String setId = set.getId();
         final String reportId = report == null ? null : report.getId();
         final String kindId = kind == null ? null : kind.getId();
@@ -191,7 +200,7 @@ class NewGradGeneration {
 
     /**
      * 그 지원자 × 면접 종류의 리포트가 필요하면 만들기를 시작한다: 만드는 중인 것도 지금 쓰는 것도 없거나, 지금 쓰는 것이 "다시 만들 것"이거나,
-     * 공통 부분을 새로 만들 때(commonRenewed). 새로 시작했으면 그 줄, 아니면 null.
+     * 공통 부분을 새로 만들거나 면접 종류를 골라 모두 다시 만들 때(commonRenewed). 새로 시작했으면 그 줄, 아니면 null(만드는 중인 것이 있으면 그것을 쓴다).
      */
     private NewGradKindReport ensureKind(String recruitmentId, String applicantNo, String agentId, boolean commonRenewed, String who,
             LocalDateTime now) {
@@ -1450,7 +1459,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
             return plan;
         }
         if (plan.persona == null || !plan.persona.isEnabled()) {
-            plan.blocked = "쓰지 않는 페르소나입니다.";
+            plan.blocked = "쓰지 않는 질문 스타일입니다.";
             return plan;
         }
         if (plan.agent == null || NewGradQuestions.interviewType(plan.agent.getInterviewType()) == null) {

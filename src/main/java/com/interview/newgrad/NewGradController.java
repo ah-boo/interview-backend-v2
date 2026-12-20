@@ -81,13 +81,17 @@ public class NewGradController {
         return applicantService.regenerateBrief(seasonId, applicantNo, user);
     }
 
-    /** 사전 리포트가 미생성 · 실패인 지원자 모두: 사전 리포트를 만들고 이어서 질문을 다시 만든다(2026-12-16). 한 명씩 차례로 접수한다. */
+    /**
+     * 사전 리포트가 미생성 · 실패인 지원자 모두: 사전 리포트를 만들고 이어서 질문을 다시 만든다(2026-12-16). 한 명씩 차례로 접수한다.
+     * body { interviewType? }(2026-12-18): 주면 그 면접 종류의 리포트 · 질문만 만든다.
+     */
     @PostMapping("/pre-interview-reports/regenerate-missing")
-    public ObjectNode regenerateMissingBriefs(@PathVariable(required = false) String seasonId, @AuthenticationPrincipal CurrentUser user) {
-        return briefFill.request(seasonId, user);
+    public ObjectNode regenerateMissingBriefs(@PathVariable(required = false) String seasonId, @RequestBody(required = false) JsonNode body,
+            @AuthenticationPrincipal CurrentUser user) {
+        return briefFill.request(seasonId, body, user);
     }
 
-    /** body { startAt?: "HH:mm" }. startAt 이 없으면 지금 모두 접수하고, 있으면 그 시각으로 예약한다. */
+    /** body { startAt?: "HH:mm", interviewType? }. startAt 이 없으면 지금부터 차례로 접수하고, 있으면 그 시각으로 예약한다. interviewType 을 주면 그 면접 종류만(2026-12-18). */
     @PostMapping("/questions/regenerate-check")
     public ObjectNode regenerateCheck(@PathVariable(required = false) String seasonId, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
@@ -100,8 +104,9 @@ public class NewGradController {
     }
 
     @DeleteMapping("/questions/regenerate-plan")
-    public org.springframework.http.ResponseEntity<Void> cancelRegeneratePlan(@PathVariable(required = false) String seasonId) {
-        applicantService.cancelRegenPlan(seasonId);
+    public org.springframework.http.ResponseEntity<Void> cancelRegeneratePlan(@PathVariable(required = false) String seasonId,
+            @RequestParam(required = false) String interviewType) {
+        applicantService.cancelRegenPlan(seasonId, interviewType);
         return org.springframework.http.ResponseEntity.noContent().build();
     }
 
@@ -112,7 +117,7 @@ public class NewGradController {
         return applicantService.questionExport(seasonId, interviewTypes, followUps, date, countOnly);
     }
 
-    // ---- 면접 일정(채용 시즌 · 면접 종류마다. interviewType 을 주지 않으면 인성 면접) ----
+    // ---- 면접 일정(채용 시즌 · 면접 종류마다. interviewType 을 주지 않으면 임원면접) ----
 
     @GetMapping("/schedule-files")
     public ObjectNode scheduleFiles(@PathVariable(required = false) String seasonId) {
@@ -150,7 +155,7 @@ public class NewGradController {
         return scheduleService.saveGroup(seasonId, interviewType, code, body, user);
     }
 
-    /** 앞 판의 경로(면접 종류 없음): 인성 면접의 조로 본다. 프런트가 새 경로로 바뀌면 없앤다. */
+    /** 앞 판의 경로(면접 종류 없음): 임원면접의 조로 본다. 프런트가 새 경로로 바뀌면 없앤다. */
     @PutMapping("/schedule/groups/{code}")
     public ObjectNode saveGroup(@PathVariable(required = false) String seasonId, @PathVariable String code, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {

@@ -26,6 +26,7 @@ table	new_grad_interview_kind_report	ITV_NEW_TYPE_RPT	신입 면접 종류별 �
 table	new_grad_question_set	ITV_NEW_QST_MST	신입 질문 묶음
 table	new_grad_question	ITV_NEW_QST_DTL	신입 면접 질문
 table	new_grad_question_asked_mark	ITV_NEW_QST_ASK	신입 물었음 표시
+table	new_grad_regeneration_plan	ITV_NEW_REGEN_SCHD	신입 다시 만들기 예약
 table	experienced_applicant	ITV_EXP_APLCNT_MST	경력 지원자
 table	experienced_applicant_education	ITV_EXP_APLCNT_EDU	경력 학력
 table	experienced_applicant_work_career	ITV_EXP_APLCNT_WORK_CARR	경력 근무경력
@@ -219,6 +220,7 @@ column	kind_report_id	TYPE_RPT_ID	종류별 리포트 ID
 column	lab_name	LAB_NM	연구실
 column	language	LANG	언어
 column	last_attempted_at	LAST_ATMPT_DT	마지막 시도 일시
+column	last_attended_at	LAST_ATND_DT	마지막 참석 일시
 column	leave_at	RETR_DT	퇴사일
 column	leave_year_month	RETR_YYYYMM	퇴사 연월
 column	liberal_credit	LBRL_CRDT	교양기타이수학점

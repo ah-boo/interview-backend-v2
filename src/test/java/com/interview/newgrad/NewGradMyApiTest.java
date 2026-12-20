@@ -85,8 +85,8 @@ class NewGradMyApiTest extends ApiTestSupport {
         assertThat(mc1.get("groupCode").asText()).isEqualTo("MC1");
         assertThat(mc1.get("seasonId").asText()).as("어느 시즌의 조인지").isEqualTo(rowSeasons.defaultSeason().getId());
         assertThat(mc1.get("seasonName").asText()).isEqualTo(rowSeasons.defaultSeason().getName());
-        assertThat(mc1.get("interviewType").asText()).as("면접 종류를 주지 않고 올린 일정은 인성 면접").isEqualTo("PERSONALITY");
-        assertThat(mc1.get("interviewTypeName").asText()).isEqualTo("인성 면접");
+        assertThat(mc1.get("interviewType").asText()).as("면접 종류를 주지 않고 올린 일정은 임원면접").isEqualTo("PERSONALITY");
+        assertThat(mc1.get("interviewTypeName").asText()).isEqualTo("임원면접");
         assertThat(mc1.get("date").asText()).isEqualTo(future);
         assertThat(mc1.get("interviewers").size()).isEqualTo(2);
         assertThat(mc1.get("interviewers").get(0).get("name").asText()).isEqualTo("박준호");
@@ -94,7 +94,7 @@ class NewGradMyApiTest extends ApiTestSupport {
         assertThat(mc1.get("applicants").get(0).get("jobCategory").asText()).isEqualTo("회로설계");
         assertThat(apiGet(admin, BASE + "/groups").expect(200).json.get("items").size()).as("관리자는 면접위원이 아니다").isZero();
 
-        // 조 하나: 내 조만. 조는 시즌 · 면접 종류 · 조 코드로 가린다(면접 종류를 주지 않고 올린 일정은 인성 면접)
+        // 조 하나: 내 조만. 조는 시즌 · 면접 종류 · 조 코드로 가린다(면접 종류를 주지 않고 올린 일정은 임원면접)
         final String G = BASE + "/seasons/" + rowSeasons.defaultSeason().getId() + "/groups/PERSONALITY";
         JsonNode one = apiGet(first, G + "/MC1").expect(200).json;
         assertThat(one.get("locked").asBoolean()).isFalse();
@@ -222,7 +222,7 @@ class NewGradMyApiTest extends ApiTestSupport {
             String adminSeason = ADMIN_BASE + "/seasons/" + season;
             String[] applicantHeaders = { "번호", "이름", "접수번호", "부문", "직군", "전공계열", "평가위원조", "평가조", "면접일자", "시간" };
             String[] memberHeaders = { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "녹스아이디", "이름", "회사명", "부서명", "사번" };
-            // 같은 조 코드 SG1 이 직무 면접(이하린)과 인성 면접(박준호)에 따로 있다
+            // 같은 조 코드 SG1 이 기술면접(이하린)과 임원면접(박준호)에 따로 있다
             uploadTo(admin, adminSeason + "/schedule-files?interviewType=JOB", "직무_지원자.xlsx", sheet(applicantHeaders,
                     new String[][] { { "1", "시즌하나", "SG-0001", "부문값", "회로설계", "전기전자", "SG1", "1", future, "오전" } }), "kind", "APPLICANT")
                             .expect(200);
@@ -249,7 +249,7 @@ class NewGradMyApiTest extends ApiTestSupport {
                 if (season.equals(g.get("seasonId").asText())) {
                     found++;
                     assertThat(g.get("interviewType").asText()).isEqualTo("JOB");
-                    assertThat(g.get("interviewTypeName").asText()).isEqualTo("직무 면접");
+                    assertThat(g.get("interviewTypeName").asText()).isEqualTo("기술면접");
                     assertThat(g.get("groupCode").asText()).isEqualTo("SG1");
                     assertThat(g.get("seasonName").asText()).startsWith("면접위원 화면 시험 시즌");
                 }
@@ -264,7 +264,7 @@ class NewGradMyApiTest extends ApiTestSupport {
             assertThat(apiGet(me, BASE + "/seasons/NGR0000000000000000/groups/JOB/SG1").expect(404).json.get("code").asText())
                     .isEqualTo("SEASON_NOT_OPEN");
 
-            // 지원자: 그 조의 면접 종류(직무 면접)의 질문만
+            // 지원자: 그 조의 면접 종류(기술면접)의 질문만
             String url = mine + "/applicants/SG-0001";
             JsonNode view = apiGet(me, url).expect(200).json;
             assertThat(view.get("interviews").size()).isEqualTo(1);

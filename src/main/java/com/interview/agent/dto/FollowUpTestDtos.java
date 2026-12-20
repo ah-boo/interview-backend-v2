@@ -33,7 +33,7 @@ public final class FollowUpTestDtos {
         /** 금지 질문(면접 중). 없으면 빈 문자열. */
         private String ban;
         private Track track;
-        /** 면접 종류 이름(예: 신입 직무 면접, 경력 기술면접). */
+        /** 면접 종류 이름(예: 신입 기술면접, 경력 기술면접). */
         private String interviewTypeName;
     }
 

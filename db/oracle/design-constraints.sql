@@ -11,7 +11,7 @@ ALTER SEQUENCE ITV_EXP_SEQ MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE ITV_QST_SEQ MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 ALTER SEQUENCE ITV_CMN_SEQ MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;
 
--- 칸의 기본값 79개
+-- 칸의 기본값 80개
 ALTER TABLE ITV_PERM_MST MODIFY (USE_YN DEFAULT 'Y');
 ALTER TABLE ITV_PERM_MST MODIFY (DEL_YN DEFAULT 'N');
 ALTER TABLE ITV_PERM_ASGN MODIFY (DEL_YN DEFAULT 'N');
@@ -32,6 +32,7 @@ ALTER TABLE ITV_FLW_SET MODIFY (DEL_YN DEFAULT 'N');
 ALTER TABLE ITV_RPT_SET MODIFY (DEL_YN DEFAULT 'N');
 ALTER TABLE ITV_RPT_ITM MODIFY (DEL_YN DEFAULT 'N');
 ALTER TABLE ITV_NEW_RECRT_MST MODIFY (DEL_YN DEFAULT 'N');
+ALTER TABLE ITV_NEW_REGEN_SCHD MODIFY (DEL_YN DEFAULT 'N');
 ALTER TABLE ITV_NEW_APLCNT_MST MODIFY (DEL_YN DEFAULT 'N');
 ALTER TABLE ITV_NEW_APLCNT_INFO MODIFY (DEL_YN DEFAULT 'N');
 ALTER TABLE ITV_NEW_APLCNT_EDU MODIFY (DEL_YN DEFAULT 'N');
@@ -139,7 +140,7 @@ ALTER TABLE ITV_RPT_ITM ADD CONSTRAINT CK_ITV_RPT_ITM_03 CHECK (SORT_SEQ >= 1);
 ALTER TABLE ITV_NEW_RECRT_MST ADD CONSTRAINT CK_ITV_NEW_RECRT_MST_01 CHECK (DEL_YN IN ('Y', 'N'));
 ALTER TABLE ITV_NEW_RECRT_MST ADD CONSTRAINT CK_ITV_NEW_RECRT_MST_02 CHECK (REGEXP_LIKE(RECRT_ID, '^NGR[0-9]{16}$'));
 ALTER TABLE ITV_NEW_RECRT_MST ADD CONSTRAINT CK_ITV_NEW_RECRT_MST_03 CHECK (STAT IN ('READY', 'OPEN', 'CLOSED'));
-ALTER TABLE ITV_NEW_RECRT_MST ADD CONSTRAINT CK_ITV_NEW_RECRT_MST_04 CHECK ((REGEN_SCHD_DT IS NULL AND REGEN_REQ_DT IS NULL AND REGEN_REQ_ID IS NULL) OR (REGEN_SCHD_DT IS NOT NULL AND REGEN_REQ_DT IS NOT NULL AND REGEN_REQ_ID IS NOT NULL));
+ALTER TABLE ITV_NEW_REGEN_SCHD ADD CONSTRAINT CK_ITV_NEW_REGEN_SCHD_01 CHECK (DEL_YN IN ('Y', 'N'));
 ALTER TABLE ITV_NEW_APLCNT_MST ADD CONSTRAINT CK_ITV_NEW_APLCNT_MST_01 CHECK (DEL_YN IN ('Y', 'N'));
 ALTER TABLE ITV_NEW_APLCNT_INFO ADD CONSTRAINT CK_ITV_NEW_APLCNT_INFO_01 CHECK (DEL_YN IN ('Y', 'N'));
 ALTER TABLE ITV_NEW_APLCNT_EDU ADD CONSTRAINT CK_ITV_NEW_APLCNT_EDU_01 CHECK (DEL_YN IN ('Y', 'N'));
@@ -309,13 +310,14 @@ CREATE INDEX IX_ITV_EXP_APLCNT_ATCH_02 ON ITV_EXP_APLCNT_ATCH (EXTR_STAT, LAST_A
 CREATE INDEX IX_ITV_EXP_FLW_ADPT_01 ON ITV_EXP_FLW_ADPT (USR_ID);
 CREATE INDEX IX_ITV_EXP_MAIL_SEND_02 ON ITV_EXP_MAIL_SEND (USR_ID);
 
--- 외래 키 65개
+-- 외래 키 66개
 ALTER TABLE ITV_PERM_ASGN ADD CONSTRAINT FK_ITV_PERM_ASGN_01 FOREIGN KEY (PERM_CD) REFERENCES ITV_PERM_MST(PERM_CD);
 ALTER TABLE ITV_QST_GEN_SET ADD CONSTRAINT FK_ITV_QST_GEN_SET_01 FOREIGN KEY (AGENT_ID) REFERENCES ITV_AGENT_MST(AGENT_ID);
 ALTER TABLE ITV_QST_TYPE ADD CONSTRAINT FK_ITV_QST_TYPE_01 FOREIGN KEY (AGENT_ID) REFERENCES ITV_QST_GEN_SET(AGENT_ID);
 ALTER TABLE ITV_FLW_SET ADD CONSTRAINT FK_ITV_FLW_SET_01 FOREIGN KEY (AGENT_ID) REFERENCES ITV_AGENT_MST(AGENT_ID);
 ALTER TABLE ITV_RPT_SET ADD CONSTRAINT FK_ITV_RPT_SET_01 FOREIGN KEY (AGENT_ID) REFERENCES ITV_AGENT_MST(AGENT_ID);
 ALTER TABLE ITV_RPT_ITM ADD CONSTRAINT FK_ITV_RPT_ITM_01 FOREIGN KEY (AGENT_ID) REFERENCES ITV_RPT_SET(AGENT_ID);
+ALTER TABLE ITV_NEW_REGEN_SCHD ADD CONSTRAINT FK_ITV_NEW_REGEN_SCHD_01 FOREIGN KEY (RECRT_ID) REFERENCES ITV_NEW_RECRT_MST(RECRT_ID);
 ALTER TABLE ITV_NEW_APLCNT_MST ADD CONSTRAINT FK_ITV_NEW_APLCNT_MST_01 FOREIGN KEY (RECRT_ID) REFERENCES ITV_NEW_RECRT_MST(RECRT_ID);
 ALTER TABLE ITV_NEW_APLCNT_INFO ADD CONSTRAINT FK_ITV_NEW_APLCNT_INFO_01 FOREIGN KEY (RECRT_ID) REFERENCES ITV_NEW_RECRT_MST(RECRT_ID);
 ALTER TABLE ITV_NEW_APLCNT_EDU ADD CONSTRAINT FK_ITV_NEW_APLCNT_EDU_01 FOREIGN KEY (RECRT_ID) REFERENCES ITV_NEW_RECRT_MST(RECRT_ID);
@@ -376,7 +378,7 @@ ALTER TABLE ITV_EXP_QST_ASK ADD CONSTRAINT FK_ITV_EXP_QST_ASK_02 FOREIGN KEY (RC
 ALTER TABLE ITV_EXP_INTV_RPT ADD CONSTRAINT FK_ITV_EXP_INTV_RPT_01 FOREIGN KEY (INTV_ID) REFERENCES ITV_EXP_INTV_SCHD(INTV_ID);
 ALTER TABLE ITV_EXP_MAIL_SEND ADD CONSTRAINT FK_ITV_EXP_MAIL_SEND_01 FOREIGN KEY (INTV_ID) REFERENCES ITV_EXP_INTV_RPT(INTV_ID);
 
--- 표 · 칸 설명 896개
+-- 표 · 칸 설명 906개
 COMMENT ON TABLE ITV_PERM_MST IS '권한. 권한 하나가 한 줄(ADMIN · INTERVIEWER 두 줄). 서버가 뜰 때 넣는다';
 COMMENT ON COLUMN ITV_PERM_MST.PERM_CD IS '권한 코드. 기본 키. 프로그램이 이 값으로 권한을 판단한다(ADMIN · INTERVIEWER)';
 COMMENT ON COLUMN ITV_PERM_MST.USE_YN IS '사용 여부. 서버가 뜰 때 넣기만 하고 지금은 읽는 곳이 없다';
@@ -421,7 +423,7 @@ COMMENT ON COLUMN ITV_AGENT_MST.AGENT_ID IS '에이전트 ID. AGT + 만든 날�
 COMMENT ON COLUMN ITV_AGENT_MST.TRACK IS '구분. NEW_GRAD(신입) · EXPERIENCED(경력)';
 COMMENT ON COLUMN ITV_AGENT_MST.APLCNT_TYPE IS '유형 코드. 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER';
 COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_CD IS '면접 종류 코드. 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 KIND_ + 에이전트 ID 의 숫자 16자리로 붙인다';
-COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_NM IS '면접 종류 이름. 예 신입 인성 면접, 경력 HR면접. 화면은 20자까지 받는다';
+COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_NM IS '면접 종류 이름. 예 신입 임원면접, 경력 HR면접. 화면은 20자까지 받는다';
 COMMENT ON COLUMN ITV_AGENT_MST.USE_YN IS '사용 여부. N 이면 새 질문을 만들지 않는다(이미 만든 질문은 계속 보인다). 새로 더하면 N. 경력은 면접 방 · AI 리포트도 막는다';
 COMMENT ON COLUMN ITV_AGENT_MST.AI_USE_YN IS '면접 AI 사용 여부. Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천하고 면접 뒤 AI 리포트를 만든다. 신입은 면접 방이 없어 늘 N(서버가 막는다. 2026-12-15)';
 COMMENT ON COLUMN ITV_AGENT_MST.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM';
@@ -502,14 +504,22 @@ COMMENT ON COLUMN ITV_NEW_RECRT_MST.STAT IS '상태. READY(면접 준비) · OPE
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.RECRT_NM IS '채용 시즌 이름. 예 "2026년 하반기 신입 채용". 60자까지. 지우지 않은 시즌끼리 겹치지 않는다(서버가 저장 전에 확인한다. DB 제약은 없다)';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.INTV_STRT_DT IS '면접 시작일. 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL. 관리자가 직접 마감해도 바꾸지 않는다(2026-12-15)';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.INTV_END_DT IS '면접 종료일. 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣는다(관리자가 직접 마감해도 바꾸지 않는다). 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다(일정 없이 마감했으면 마감한 날 + 30일). 일정이 없으면 NULL';
-COMMENT ON COLUMN ITV_NEW_RECRT_MST.REGEN_SCHD_DT IS '다시 만들기 예약 시작일시. "확인 필요 모두 다시 만들기"를 시작할 때. 시작 시각을 주지 않으면 누른 때, 주면 그 시각(지났으면 내일). 예약이 없으면 NULL. 다 접수했거나 취소 · 마감 · 지우면 세 칸을 함께 비운다';
-COMMENT ON COLUMN ITV_NEW_RECRT_MST.REGEN_REQ_DT IS '다시 만들기 예약 요청일시. 그 예약을 한 때. 이 뒤에 만든 질문 묶음은 다시 접수하지 않는다';
-COMMENT ON COLUMN ITV_NEW_RECRT_MST.REGEN_REQ_ID IS '다시 만들기 예약 요청자 녹스아이디. 그 예약을 한 관리자. 예약이 접수하는 질문 묶음의 만든 사람이 된다';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.REG_ID IS '등록아이디. 만든 관리자의 녹스아이디. 서버가 만든 기본 시즌은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.REG_DT IS '등록일. 만든 때';
-COMMENT ON COLUMN ITV_NEW_RECRT_MST.UPD_ID IS '수정아이디. 마지막으로 고친 관리자의 녹스아이디(마감 · 지우기 · 지원자 파일 올리기 · 면접 일정 올리기 · 조 고치기 · 모두 다시 만들기 예약). 만들 때는 등록아이디와 같다. 자동 상태 바꾸기 · 자동 삭제 · 견본 넣기는 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_RECRT_MST.UPD_ID IS '수정아이디. 마지막으로 고친 관리자의 녹스아이디(마감 · 지우기 · 지원자 파일 올리기 · 면접 일정 올리기 · 조 고치기). 만들 때는 등록아이디와 같다. 자동 상태 바꾸기 · 자동 삭제 · 견본 넣기는 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.UPD_DT IS '수정일. 마지막으로 고친 때. 만들 때는 등록일과 같다';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.DEL_YN IS '삭제 유무. N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 관리자가 지우거나, 마감한 시즌의 면접 종료일 + 30일(일정 없이 마감했으면 마감한 날 + 30일)이 지나면 서버가 Y 로 바꾼다(수정아이디 SYSTEM). 지울 때 다시 만들기 예약 세 칸도 비운다. 지운 사람 · 때는 수정아이디 · 수정일에 남는다. 그 아래 지원자 · 일정 · 질문 줄은 바꾸지 않는다';
+COMMENT ON TABLE ITV_NEW_REGEN_SCHD IS '신입 다시 만들기 예약. 채용 시즌 · 면접 종류마다 예약 하나가 한 줄(2026-12-18). 관리자가 "확인 필요 모두 다시 만들기"를 누를 때 생기고, 다 접수했거나 취소 · 시즌 마감 · 시즌 지우기 때 줄을 지운다. 직무 예약과 인성 예약은 서로 건드리지 않는다';
+COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID';
+COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.INTV_TYPE_CD IS '면접 종류 코드. 그 예약이 다시 만드는 면접 종류(예 JOB · PERSONALITY). 그 시즌 유형의 에이전트에 있는 면접 종류다. 예약은 그 면접 종류의 리포트를 먼저 다시 만들고 그것으로 질문을 만든다';
+COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REGEN_SCHD_DT IS '다시 만들기 예약 시작일시. "확인 필요 모두 다시 만들기"를 시작할 때. 시작 시각을 주지 않으면 누른 때, 주면 그 시각(지났으면 내일). 같은 면접 종류로 다시 누르면 바뀐다';
+COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REGEN_REQ_DT IS '다시 만들기 예약 요청일시. 그 예약을 한 때. 이 뒤에 만든 질문 묶음은 이 예약이 다시 접수하지 않는다';
+COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REGEN_REQ_ID IS '다시 만들기 예약 요청자 녹스아이디. 그 예약을 한 관리자. 예약이 접수하는 질문 묶음의 만든 사람이 된다';
+COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REG_ID IS '등록아이디. 예약한 관리자의 녹스아이디';
+COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REG_DT IS '등록일. 처음 예약한 때';
+COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.UPD_ID IS '수정아이디. 마지막으로 예약을 바꾼 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다';
+COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.UPD_DT IS '수정일. 마지막으로 예약을 바꾼 때. 처음 넣을 때는 등록일과 같다';
+COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 예약은 줄을 실제로 지우므로 늘 N 이다';
 COMMENT ON TABLE ITV_NEW_APLCNT_MST IS '신입 지원자. 시즌마다 지원자 한 명이 한 줄. 기본사항 파일을 올릴 때 생긴다. 다시 올리면 지우고 새로 넣는다';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.APLCNT_NO IS '접수번호';
@@ -727,7 +737,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.UPD_DT IS '수정일. 지금은 늘 등�
 COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15)';
 COMMENT ON TABLE ITV_NEW_INTVR_GRP IS '평가위원조. 시즌 · 면접 종류마다 조 하나가 한 줄(면접일). 일정 파일을 올릴 때 생긴다';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.GRP_CD IS '평가위원조 코드. 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(인성 A1과 직무 A1은 다른 조)';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_DT IS '면접일. 그날 00:00. 지원자 일정 파일의 면접일자에서 정한다. 면접위원 파일만 들어와 아직 모르면 NULL';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 시스템이 넣으면 SYSTEM';
@@ -737,7 +747,7 @@ COMMENT ON COLUMN ITV_NEW_INTVR_GRP.UPD_DT IS '수정일. 마지막으로 고친
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 COMMENT ON TABLE ITV_NEW_APLCNT_SCHD IS '신입 지원자 일정. 시즌 · 면접 종류마다 지원자 한 명이 한 줄. 어느 조의 몇 번째인가';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.APLCNT_NO IS '접수번호. 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(지원자는 면접 종류마다 한 조)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.GRP_CD IS '평가위원조 코드';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_SEQ IS '조 안의 순번. 1부터. 파일의 "평가조" 열로 읽는다(열의 뜻은 확인 필요). 화면에서 조를 고치면 서버가 1부터 다시 매긴다';
@@ -752,10 +762,11 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.UPD_DT IS '수정일. 마지막으로 고�
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 COMMENT ON TABLE ITV_NEW_INTVR_SCHD IS '신입 면접위원 일정. 조마다 면접위원 한 명이 한 줄. 면접위원 권한의 근거다';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.GRP_CD IS '평가위원조 코드';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.USR_ID IS '면접위원 녹스아이디. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.ATND_YN IS '참석 여부. Y = 면접위원이 면접일에 조 면접 화면에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다';
+COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.LAST_ATND_DT IS '마지막 참석 일시. 참석(ATND_YN = Y)한 면접위원의 화면이 면접일에 조 면접 화면에서 마지막으로 "지금 있다"고 알린 때(2026-12-18. 화면이 20초쯤마다 알린다). 이때부터 정해 둔 시간(기본 60초) 안이면 화면에 접속 중으로 보인다. 조(시즌 × 면접 종류 × 조)마다 따로다. 참석이 비어 있으면 이 칸도 비어 있다. 이 칸만 바꿀 때는 수정아이디 · 수정일을 바꾸지 않는다. 일정을 고쳐도 남는 사람의 값은 그대로 두고, 면접 날짜가 바뀌면 참석과 함께 비운다';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 시스템이 넣으면 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.UPD_ID IS '수정아이디. 마지막으로 고친 관리자의 녹스아이디(참석이 기록되면 그 면접위원의 녹스아이디). 처음 넣을 때는 등록아이디와 같다. 시스템이 고치면 SYSTEM';
@@ -1047,6 +1058,7 @@ COMMENT ON TABLE ITV_EXP_INTV_SCHD_INTVR IS '경력 면접 일정 면접위원. 
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.INTV_ID IS '면접 키. 어느 면접인가 → ITV_EXP_INTV_SCHD.INTV_ID';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.USR_ID IS '면접위원 녹스아이디. 이름 · 부서는 저장하지 않고 사내 사람 정보에서 찾는다(없으면 -)';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.ATND_YN IS '참석 여부. Y = 면접위원이 면접일에 면접 방에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다';
+COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.LAST_ATND_DT IS '마지막 참석 일시. 참석(ATND_YN = Y)한 면접위원의 화면이 면접일에 면접 방에서 마지막으로 "지금 있다"고 알린 때(2026-12-18. 화면이 20초쯤마다 알린다). 이때부터 정해 둔 시간(기본 60초) 안이면 화면에 접속 중으로 보인다. 참석이 비어 있으면 이 칸도 비어 있다. 이 칸만 바꿀 때는 수정아이디 · 수정일을 바꾸지 않는다. 면접 날짜가 바뀌면 참석과 함께 비운다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.REG_ID IS '등록아이디. 불러오기를 누른 관리자의 녹스아이디. 작업이 불러왔으면 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.REG_DT IS '등록일. 그 면접위원이 그 일정에 처음 들어온 불러오기 때';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD_INTVR.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM, 참석이 기록되면 그 면접위원). 처음 넣을 때는 등록아이디와 같다';

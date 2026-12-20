@@ -25,7 +25,7 @@ class ExpScheduleKindNameTest {
 
     @Test
     void newGradKeepsItsNames() {
-        assertThat(InterviewType.firstName(Track.NEW_GRAD, "JOB")).isEqualTo("직무 면접");
-        assertThat(InterviewType.firstName(Track.NEW_GRAD, "PERSONALITY")).isEqualTo("인성 면접");
+        assertThat(InterviewType.firstName(Track.NEW_GRAD, "JOB")).isEqualTo("기술면접");
+        assertThat(InterviewType.firstName(Track.NEW_GRAD, "PERSONALITY")).isEqualTo("임원면접");
     }
 }

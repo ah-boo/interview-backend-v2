@@ -611,7 +611,7 @@ class NewGradGenerationTest extends ApiTestSupport {
                 return i;
             }
         }
-        throw new AssertionError("직무 면접이 없음");
+        throw new AssertionError("기술면접이 없음");
     }
 
     private static byte[] sheet(String[] headers, String[][] rows) throws Exception {

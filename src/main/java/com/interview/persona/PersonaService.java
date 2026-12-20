@@ -51,7 +51,7 @@ public class PersonaService {
     @Transactional(readOnly = true)
     public Persona get(String id) {
         return repository.findById(id == null ? "" : id).filter(p -> !p.isDeleted())
-                .orElseThrow(() -> ApiException.notFound("PERSONA_NOT_FOUND", "페르소나를 찾을 수 없습니다."));
+                .orElseThrow(() -> ApiException.notFound("PERSONA_NOT_FOUND", "질문 스타일을 찾을 수 없습니다."));
     }
 
     /** 면접에 고를 수 있는(쓰는) 페르소나인지 확인하고 돌려준다. */
@@ -59,7 +59,7 @@ public class PersonaService {
     public Persona requireAvailable(String id) {
         Persona persona = get(id);
         if (!persona.isEnabled()) {
-            throw ApiException.badRequest("PERSONA_NOT_AVAILABLE", "쓰지 않는 페르소나입니다. 다른 페르소나를 골라 주세요.");
+            throw ApiException.badRequest("PERSONA_NOT_AVAILABLE", "쓰지 않는 질문 스타일입니다. 다른 질문 스타일을 골라 주세요.");
         }
         return persona;
     }
@@ -100,7 +100,7 @@ public class PersonaService {
         Persona p = get(id);
         if (request.getName() != null) {
             if (request.getUpdatedAt() != null && !request.getUpdatedAt().isEqual(Times.toOffset(p.getUpdatedAt()))) {
-                throw ApiException.conflict("PERSONA_CHANGED", "다른 사람이 이 페르소나를 먼저 고쳤습니다. 창을 닫고 다시 열어 주세요.");
+                throw ApiException.conflict("PERSONA_CHANGED", "다른 사람이 이 질문 스타일을 먼저 고쳤습니다. 창을 닫고 다시 열어 주세요.");
             }
             applyText(p, request, id);
             String tone = request.getTone();
@@ -112,7 +112,7 @@ public class PersonaService {
             boolean turningOn = request.getEnabled() && !p.isEnabled();
             if (turningOn && !hasRoomToEnable()) {
                 if (request.getName() == null) { // 스위치로 켜기
-                    throw ApiException.conflict("PERSONA_LIMIT", "사용 중인 페르소나는 다섯 개까지입니다. 다른 페르소나의 사용을 먼저 꺼 주세요.");
+                    throw ApiException.conflict("PERSONA_LIMIT", "사용 중인 질문 스타일은 다섯 개까지입니다. 다른 질문 스타일의 사용을 먼저 꺼 주세요.");
                 }
                 // 수정 창에서 켜고 저장: 글 칸은 저장하고 사용은 꺼 둔다
             } else {
@@ -158,7 +158,7 @@ public class PersonaService {
     private void applyText(Persona p, PersonaDtos.SaveRequest r, String selfId) {
         String name = trim(r.getName());
         if (name == null) {
-            throw ApiException.badRequest("PERSONA_NAME_REQUIRED", "페르소나명을 적어 주세요.");
+            throw ApiException.badRequest("PERSONA_NAME_REQUIRED", "질문 스타일 이름을 적어 주세요.");
         }
         String description = trim(r.getDescription());
         if (description == null) {
@@ -168,7 +168,7 @@ public class PersonaService {
         if (style == null) {
             throw ApiException.badRequest("PERSONA_STYLE_REQUIRED", "면접 스타일을 적어 주세요.");
         }
-        maxLength(name, NAME_MAX, "페르소나명은");
+        maxLength(name, NAME_MAX, "질문 스타일 이름은");
         maxLength(description, DESCRIPTION_MAX, "설명은");
         maxLength(style, TEXT_MAX, "면접 스타일은");
         String guide = trim(r.getFollowUpGuide());
@@ -177,7 +177,7 @@ public class PersonaService {
         maxLength(guard, TEXT_MAX, "지침은");
         for (Persona other : repository.findByNameAndDeletedFalse(name)) {
             if (!other.getId().equals(selfId)) {
-                throw ApiException.conflict("PERSONA_NAME_TAKEN", "같은 이름의 페르소나가 이미 있습니다.");
+                throw ApiException.conflict("PERSONA_NAME_TAKEN", "같은 이름의 질문 스타일이 이미 있습니다.");
             }
         }
         p.setName(name);

@@ -34,7 +34,7 @@ final class AgentConfigDefaults {
     }
 
     /**
-     * 리포트 항목의 기본값: { 이름, 기준 }. 경력의 기술면접 / 신입의 직무 면접 / 경력의 그 밖 / 신입의 그 밖.
+     * 리포트 항목의 기본값: { 이름, 기준 }. 경력의 기술면접 / 신입의 기술면접 / 경력의 그 밖 / 신입의 그 밖.
      * 경력은 글로벌인재포털의 평가 항목이다(목업 2026-12-03 결정. 면접위원이 이 항목마다 평가를 적던 것은 2026-12-16 에 없앴다).
      * 2026-12-09 목업(76ff600)의 경력 견본으로 바꿨다: 이름은 사용자가 알려 준 그대로, 기준 글은 목업이 붙인 그대로.
      * 사내 DB 는 통째로 다시 만들어 이 값으로 새로 넣는다(2026-12-15. 예전 변경 SQL 은 지웠다).
@@ -63,7 +63,7 @@ final class AgentConfigDefaults {
         return items;
     }
 
-    /** 처음 넣는 에이전트: 유형마다 둘(신입 인성 면접 · 직무 면접, 경력 HR면접 · 기술면접. 유형 일곱이면 열넷). 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y. */
+    /** 처음 넣는 에이전트: 유형마다 둘(신입 임원면접 · 기술면접, 경력 HR면접 · 기술면접. 유형 일곱이면 열넷). 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y. */
     static List<Agent> agents(Agents.Types types) {
         List<Agent> list = new ArrayList<Agent>();
         for (String typeCode : types.codes()) {
@@ -76,7 +76,7 @@ final class AgentConfigDefaults {
         return list;
     }
 
-    /** 넣는 차례(인성 → 직무)가 유형 안의 순서다(에이전트 ID 순). */
+    /** 넣는 차례는 인성 → 직무다(에이전트 ID 순). 화면의 순서는 ID 가 아니라 {@link InterviewType#rank} 가 정한다(직무 → 인성. 2026-12-18). */
     private static Agent agent(Track track, String typeCode, String code, String name) {
         Agent a = new Agent();
         a.setTrack(track);

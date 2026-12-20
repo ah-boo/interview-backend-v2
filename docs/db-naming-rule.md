@@ -1,7 +1,7 @@
 # DB 명명 규칙
 
 > 2026-12-16 초안, **2026-12-17 확정 · 적용**(초안의 선택을 그대로 확정했다. 4장).
-> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 52개, 칸 약 560개(이름 323가지).
+> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 53개, 칸 약 560개(이름 324가지).
 > **이름의 정본은 이 문서의 표다.** 3장과 부록 A · B 를 고친 뒤 `python db/naming/build_names.py` 를 돌리면 `db/naming/abbreviations.tsv` · `names.tsv` 가 다시 만들어지고, 빌드(`OracleSchemaTest`)가 엔티티의 이름을 이 파일로 검사한다.
 > "지금" 열은 2026-12-17 까지 쓰던 옛 이름이다(옛 문서 · 옛 DB 를 읽을 때 찾아보는 용도).
 
@@ -287,7 +287,7 @@
 | 장치 | 역할 |
 |---|---|
 | 약어 사전 파일 `db/naming/abbreviations.tsv` | 낱말 → 약어. 이 문서 3장에서 `build_names.py` 가 뽑는다(정본은 이 문서). 새 이름은 여기서만 찾는다 |
-| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 52개, 칸 323가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
+| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 53개, 칸 324가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
 | 자동 검사 | `OracleSchemaTest`: 사전에 없는 낱말, 부록에 없는 이름, 소문자, 길이(표 26 · 칸 30), `ITV_` 없는 표, 모양이 다른 인덱스 · 시퀀스 이름, 유니크가 있으면 빌드가 실패한다. `PersonalColumnTest`: 개인정보 칸에 `_ENC` · `_HASH` 가 없으면 실패한다(2.6절). `TablePrefixTest`: 매퍼 XML 의 표 이름이 `schema.sql` 에 있는지 본다 |
 | 작업 지침 | `AGENTS.md` 2장과 엔티티 추가 절차(skill `add-entity-and-migration`)에 "이름을 지어내지 않는다. 사전을 먼저 본다"를 적었다 |
 | 칸 설명 | 모든 칸의 한글 설명(COMMENT)과 DB 명세서는 그대로 둔다. 약어 옆에 뜻이 늘 있다 |
@@ -324,6 +324,7 @@
 | 신입 | `new_grad_question_set` | `ITV_NEW_QST_MST` | 신입 질문 묶음 |
 | 신입 | `new_grad_question` | `ITV_NEW_QST_DTL` | 신입 면접 질문 |
 | 신입 | `new_grad_question_asked_mark` | `ITV_NEW_QST_ASK` | 신입 물었음 표시 |
+| 신입 | `new_grad_regeneration_plan` | `ITV_NEW_REGEN_SCHD` | 신입 다시 만들기 예약 |
 | 경력 | `experienced_applicant` | `ITV_EXP_APLCNT_MST` | 경력 지원자 |
 | 경력 | `experienced_applicant_education` | `ITV_EXP_APLCNT_EDU` | 경력 학력 |
 | 경력 | `experienced_applicant_work_career` | `ITV_EXP_APLCNT_WORK_CARR` | 경력 근무경력 |
@@ -350,7 +351,7 @@
 | 경력 | `experienced_mail_delivery` | `ITV_EXP_MAIL_SEND` | 경력 메일 발송 |
 | 경력 | `experienced_job_description` | `ITV_EXP_JD_MST` | 경력 JD |
 
-## 부록 B. 칸 이름 (323가지)
+## 부록 B. 칸 이름 (324가지)
 
 같은 이름의 칸은 어느 표에서나 같은 새 이름을 쓴다. 한글 이름은 설계의 칸 설명에서 가져왔고, 설명이 길면 약어 사전의 한글 뜻을 이어 적었다. 자세한 뜻은 DB 명세서에 있다.
 
@@ -407,7 +408,7 @@
 | `course_name` | `CRS_NM` | 전공과목명 | 1 |
 | `course_type` | `CRS_TYPE` | 과목 구분 | 1 |
 | `course_year` | `CRS_YYYY` | 수강년도 | 1 |
-| `created_at` | `REG_DT` | 등록일 | 51 |
+| `created_at` | `REG_DT` | 등록일 | 52 |
 | `created_by` | `REG_ID` | 등록자 ID | 52 |
 | `creation_cause` | `CRT_CAUSE` | 생성 원인 | 6 |
 | `credit` | `CRDT` | 취득학점 | 1 |
@@ -492,7 +493,7 @@
 | `interview_at` | `INTV_DT` | 면접일 | 1 |
 | `interview_end_date` | `INTV_END_DT` | 면접 종료일 | 1 |
 | `interview_id` | `INTV_ID` | 면접 ID | 5 |
-| `interview_kind_code` | `INTV_TYPE_CD` | 면접 종류 코드 | 5 |
+| `interview_kind_code` | `INTV_TYPE_CD` | 면접 종류 코드 | 6 |
 | `interview_kind_name` | `INTV_TYPE_NM` | 면접 종류 이름 | 1 |
 | `interview_order` | `INTV_SEQ` | 조 안의 순번 | 1 |
 | `interview_session_id` | `INTV_SESS_ID` | 면접 진행 ID | 3 |
@@ -502,7 +503,7 @@
 | `is_apply_education` | `APLY_EDU_YN` | 지원 학력 여부 | 1 |
 | `is_attended` | `ATND_YN` | 참석 여부 | 2 |
 | `is_current` | `CUR_YN` | 현재 여부 | 6 |
-| `is_deleted` | `DEL_YN` | 삭제 여부 | 51 |
+| `is_deleted` | `DEL_YN` | 삭제 여부 | 52 |
 | `is_employed` | `EMPL_YN` | 재직 여부 | 2 |
 | `is_enabled` | `USE_YN` | 사용 여부 | 4 |
 | `is_fallback` | `FLBK_YN` | 대체 질문 여부 | 2 |
@@ -524,6 +525,7 @@
 | `lab_name` | `LAB_NM` | 연구실 | 1 |
 | `language` | `LANG` | 언어 | 1 |
 | `last_attempted_at` | `LAST_ATMPT_DT` | 마지막 시도 일시 | 9 |
+| `last_attended_at` | `LAST_ATND_DT` | 마지막 참석 일시 | 2 |
 | `leave_at` | `RETR_DT` | 퇴사일 | 1 |
 | `leave_year_month` | `RETR_YYYYMM` | 퇴사 연월 | 1 |
 | `liberal_credit` | `LBRL_CRDT` | 교양기타이수학점 | 1 |
@@ -594,7 +596,7 @@
 | `recommendation_text` | `RCMD_TXT` | 추천 질문 내용 | 1 |
 | `recruiter_id` | `RECRTR_ID` | 채용담당자 ID | 1 |
 | `recruitment_category` | `RECRT_CTGR` | 채용구분 | 1 |
-| `recruitment_id` | `RECRT_ID` | 채용 시즌 ID | 16 |
+| `recruitment_id` | `RECRT_ID` | 채용 시즌 ID | 17 |
 | `recruitment_name` | `RECRT_NM` | 채용 시즌 이름 | 1 |
 | `recruitment_round` | `RECRT_RND` | 채용차수 | 1 |
 | `recruitment_year` | `RECRT_YYYY` | 채용년도 | 1 |
@@ -659,7 +661,7 @@
 | `unsure_action` | `UNSURE_ACTN` | 불확실 처리 | 1 |
 | `untyped_applicant_count` | `NOTYPE_APLCNT_CNT` | 유형없음 지원자 수 | 1 |
 | `updated_applicant_count` | `UPD_APLCNT_CNT` | 수정된 지원자 수 | 1 |
-| `updated_at` | `UPD_DT` | 수정일 | 51 |
+| `updated_at` | `UPD_DT` | 수정일 | 52 |
 | `updated_by` | `UPD_ID` | 수정자 ID | 52 |
 | `usage_status` | `USE_STAT` | 사용 상태 | 1 |
 | `used_extraction_round` | `USED_EXTR_RND` | 사용한 추출 회차 | 1 |

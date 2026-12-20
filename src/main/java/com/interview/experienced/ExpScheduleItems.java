@@ -83,7 +83,7 @@ public class ExpScheduleItems {
                 for (ExpInterviewerRow m : list) {
                     PersonDirectory.Person p = persons.get(m.getUserId());
                     members.add(new String[] { t(m.getUserId()), p == null || p.getName() == null || p.getName().isEmpty() ? "-" : t(p.getName()),
-                            p == null ? "" : t(p.getDepartmentName()), t(m.getUserId()) });
+                            p == null ? "" : t(p.getDepartmentName()), t(m.getUserId()), "Y".equals(m.getAttended()) ? "Y" : "" });
                 }
             }
             boolean found = r.getFoundApplicantNumber() != null;

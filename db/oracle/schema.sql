@@ -292,6 +292,7 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         INTV_ID varchar2(20 char) not null,
         USR_ID varchar2(75 char) not null,
         ATND_YN varchar2(1 char),
+        LAST_ATND_DT timestamp,
         REG_ID varchar2(75 char) not null,
         REG_DT timestamp not null,
         UPD_ID varchar2(75 char) not null,
@@ -800,6 +801,7 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         GRP_CD varchar2(30 char) not null,
         USR_ID varchar2(75 char) not null,
         ATND_YN varchar2(1 char),
+        LAST_ATND_DT timestamp,
         REG_ID varchar2(75 char) not null,
         REG_DT timestamp not null,
         UPD_ID varchar2(75 char) not null,
@@ -904,15 +906,26 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         RECRT_NM varchar2(60 char) not null,
         INTV_STRT_DT date,
         INTV_END_DT date,
-        REGEN_SCHD_DT timestamp,
-        REGEN_REQ_DT timestamp,
-        REGEN_REQ_ID varchar2(75 char),
         REG_ID varchar2(75 char) not null,
         REG_DT timestamp not null,
         UPD_ID varchar2(75 char) not null,
         UPD_DT timestamp not null,
         DEL_YN varchar2(1 char) not null,
         constraint PK_ITV_NEW_RECRT_MST primary key (RECRT_ID)
+    );
+
+    create table ITV_NEW_REGEN_SCHD (
+        RECRT_ID varchar2(20 char) not null,
+        INTV_TYPE_CD varchar2(30 char) not null,
+        REGEN_SCHD_DT timestamp not null,
+        REGEN_REQ_DT timestamp not null,
+        REGEN_REQ_ID varchar2(75 char) not null,
+        REG_ID varchar2(75 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(75 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_REGEN_SCHD primary key (RECRT_ID, INTV_TYPE_CD)
     );
 
     create table ITV_NEW_TYPE_RPT (

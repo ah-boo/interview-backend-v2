@@ -26,6 +26,7 @@ table	new_grad_interview_kind_report	ITV_NEW_TYPE_RPT	신입 면접 종류별 �
 table	new_grad_question_set	ITV_NEW_QST_MST	신입 질문 묶음
 table	new_grad_question	ITV_NEW_QST_DTL	신입 면접 질문
 table	new_grad_question_asked_mark	ITV_NEW_QST_ASK	신입 물었음 표시
+table	new_grad_regeneration_plan	ITV_NEW_REGEN_SCHD	신입 다시 만들기 예약
 table	experienced_applicant	ITV_EXP_APLCNT_MST	경력 지원자
 table	experienced_applicant_education	ITV_EXP_APLCNT_EDU	경력 학력
 table	experienced_applicant_work_career	ITV_EXP_APLCNT_WORK_CARR	경력 근무경력

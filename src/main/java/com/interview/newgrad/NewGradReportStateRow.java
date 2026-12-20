@@ -13,6 +13,8 @@ import lombok.Setter;
 public class NewGradReportStateRow {
 
     private String applicantNumber;
+    /** 면접 종류별 리포트의 줄일 때만: 그 면접 종류의 에이전트 ID(2026-12-18). 사전 리포트(공통 부분)의 줄이면 null. */
+    private String agentId;
     private String preInterviewReportId;
     private String generationStatus;
     /** 지금 쓰는 줄인가(Y · N). */

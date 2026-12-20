@@ -44,6 +44,7 @@ public class NewGradSeasonService {
 
     private final NewGradRecruitmentRepository repository;
     private final NewGradSeasons seasons;
+    private final NewGradRegenPlanRepository planRepository;
     private final NewGradStore store;
     private final NewGradNames names;
     private final NewGradTypeSource types;
@@ -178,10 +179,11 @@ public class NewGradSeasonService {
     }
 
     /** 예약해 둔 "모두 다시 만들기"를 없앤다(마감 · 지우기). */
-    private static void clearPlan(NewGradRecruitment season) {
-        season.setRegenerationScheduledAt(null);
-        season.setRegenerationRequestedAt(null);
-        season.setRegenerationRequestedBy(null);
+    private void clearPlan(NewGradRecruitment season) {
+        List<NewGradRegenPlan> plans = planRepository.findByRecruitmentIdAndDeletedFalse(season.getId());
+        if (!plans.isEmpty()) {
+            planRepository.deleteAll(plans);
+        }
     }
 
     /** 지우기(지움 표시). 준비 중 · 진행 중 · 마감 어느 쪽이든 지울 수 있다. */

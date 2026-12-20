@@ -179,7 +179,7 @@ class NewGradNightBatchTest extends ApiTestSupport {
         api(HttpMethod.DELETE, admin, plan, null).expect(204);
         assertThat(apiGet(admin, plan).expect(200).json.get("startAt").isNull()).isTrue();
         api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", "{\"startAt\":\"23:59\"}").expect(200);
-        LocalDateTime startAt = rowSeasons.defaultSeason().getRegenerationScheduledAt();
+        LocalDateTime startAt = planStart();
 
         // 시각 전에는 돌지 않는다. 시각부터 하나씩, 먼저 면접인 지원자부터 접수한다
         assertThat(planRunner.runOnce(startAt.minusMinutes(1))).isZero();
@@ -191,7 +191,7 @@ class NewGradNightBatchTest extends ApiTestSupport {
         assertThat(state(admin, "NP-0002", "NP-")).isEqualTo("CHECK");
 
         // 끝까지 돌리면 모두 만들고 예약이 지워진다
-        for (int i = 0; i < 20 && rowSeasons.defaultSeason().getRegenerationScheduledAt() != null; i++) {
+        for (int i = 0; i < 20 && planStart() != null; i++) {
             planRunner.runOnce(startAt.plusMinutes(1));
             awaitIdle();
         }
@@ -244,5 +244,16 @@ class NewGradNightBatchTest extends ApiTestSupport {
             wb.write(out);
             return out.toByteArray();
         }
+    }
+
+    /** 기본 시즌의 예약 가운데 가장 이른 시작 시각. 예약이 없으면 null. */
+    private LocalDateTime planStart() {
+        LocalDateTime first = null;
+        for (NewGradRegenPlan plan : applicantService.regenPlansOf(rowSeasons.defaultSeason().getId())) {
+            if (first == null || plan.getScheduledAt().isBefore(first)) {
+                first = plan.getScheduledAt();
+            }
+        }
+        return first;
     }
 }

@@ -996,7 +996,12 @@ class ExpQuestions {
     }
 
     void submit(QSet set, String who, String cause) {
-        set.latest = generation.startDefault(set.applicantId, set.agent, who, cause);
+        submit(set, who, cause, false);
+    }
+
+    /** renewKind: 그 면접 종류의 리포트부터 새로 만든다(2026-12-18. 면접 종류를 골라 모두 다시 만들기). */
+    void submit(QSet set, String who, String cause, boolean renewKind) {
+        set.latest = generation.startDefault(set.applicantId, set.agent, who, cause, renewKind);
         set.status = "RUNNING";
     }
 

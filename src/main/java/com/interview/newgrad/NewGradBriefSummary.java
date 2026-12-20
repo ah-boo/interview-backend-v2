@@ -24,10 +24,12 @@ final class NewGradBriefSummary {
 
     NewGradBriefSummary(List<NewGradReportStateRow> rows) {
         for (NewGradReportStateRow r : rows) {
-            One of = byApplicant.get(r.getApplicantNumber());
+            // 면접 종류별 리포트의 줄(에이전트가 있다)은 지원자 × 에이전트마다 따로 본다(2026-12-18)
+            String key = r.getAgentId() == null ? r.getApplicantNumber() : kindKey(r.getApplicantNumber(), r.getAgentId());
+            One of = byApplicant.get(key);
             if (of == null) {
                 of = new One();
-                byApplicant.put(r.getApplicantNumber(), of);
+                byApplicant.put(key, of);
             }
             if ("Y".equals(r.getIsCurrent())) {
                 of.current = true;
@@ -54,6 +56,20 @@ final class NewGradBriefSummary {
             return "READY";
         }
         return "FAILED".equals(of.latestStatus) ? "FAILED" : "NONE";
+    }
+
+    private static String kindKey(String applicantNumber, String agentId) {
+        return applicantNumber + "\n" + agentId;
+    }
+
+    /** 그 지원자 × 면접 종류(에이전트)의 리포트 상태(면접 종류별 리포트의 줄로 만들었을 때). 규칙은 stateOf 와 같다. */
+    String stateOf(String applicantNumber, String agentId) {
+        return stateOf(kindKey(applicantNumber, agentId));
+    }
+
+    /** 그 지원자 × 면접 종류(에이전트)의 가장 최근 리포트 줄을 만든 때(없으면 null). */
+    java.time.LocalDateTime latestAt(String applicantNumber, String agentId) {
+        return latestAt(kindKey(applicantNumber, agentId));
     }
 
     /** 그 지원자의 가장 최근 사전 리포트 줄을 만든 때(없으면 null). */

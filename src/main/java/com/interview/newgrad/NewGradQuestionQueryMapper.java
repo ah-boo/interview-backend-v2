@@ -17,4 +17,7 @@ public interface NewGradQuestionQueryMapper {
 
     /** 그 채용 시즌의 사전 리포트 줄(지우지 않은 것)의 상태 칸만. 지원자 탭의 "사전 리포트 생성 상태" 요약이 쓴다. */
     List<NewGradReportStateRow> findReportStatesOfSeason(@Param("recruitmentId") String recruitmentId);
+
+    /** 그 채용 시즌의 면접 종류별 리포트 줄(지우지 않은 것)의 상태 칸만. 줄의 ID 는 preInterviewReportId 에, 에이전트는 agentId 에 담는다(2026-12-18). */
+    List<NewGradReportStateRow> findKindReportStatesOfSeason(@Param("recruitmentId") String recruitmentId);
 }

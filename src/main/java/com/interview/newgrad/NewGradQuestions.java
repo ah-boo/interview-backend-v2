@@ -839,7 +839,12 @@ class NewGradQuestions {
     }
 
     void submit(Ctx ctx, QSet set, String who, String cause) {
-        NewGradQuestionSet started = generation.startDefault(ctx.data.recruitmentId(), set.applicantNo, set.agent, who, cause);
+        submit(ctx, set, who, cause, false);
+    }
+
+    /** renewKind: 그 면접 종류의 리포트부터 새로 만든다(2026-12-18. 면접 종류를 골라 모두 다시 만들기). */
+    void submit(Ctx ctx, QSet set, String who, String cause, boolean renewKind) {
+        NewGradQuestionSet started = generation.startDefault(ctx.data.recruitmentId(), set.applicantNo, set.agent, who, cause, renewKind);
         set.latest = started;
         set.status = "RUNNING";
     }

@@ -654,4 +654,130 @@ class ExpGenerationTest extends ApiTestSupport {
         }
         assertThat(jobOf(apiGet(admin, url).expect(200).json).get("personas").size()).isEqualTo(enabled.size());
     }
+
+    /**
+     * 면접 종류를 골라 "모두 다시 만들기"(2026-12-18 사용자 요청. API 명세 11.3): 그 면접 종류만 접수하고, 그 면접 종류의 리포트를 먼저 다시 만든 뒤
+     * 새 리포트로 질문을 만든다. 공통 부분과 다른 면접 종류의 리포트 · 질문은 그대로다.
+     */
+    @Test
+    void regenerateCheckTargetsOneInterviewKindAndRemakesItsReportFirst() throws Exception {
+        final String admin = login("E1001");
+        applicant = KIND_APPLICANT;
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        awaitSettled();
+        awaitAllSettled();
+        final String url = BASE + "/applicants/" + applicant;
+        JsonNode interviews = apiGet(admin, url).expect(200).json.get("interviews");
+        assertThat(interviews.size()).as("기술면접과 HR면접").isGreaterThanOrEqualTo(2);
+        assertThat(interviews.get(0).get("interviewType").asText()).as("면접 종류의 순서는 기술(JOB) → HR(PERSONALITY)이다").isEqualTo("JOB");
+        assertThat(interviews.get(1).get("interviewType").asText()).isEqualTo("PERSONALITY");
+        String jobAgent = interviews.get(0).get("agent").get("id").asText();
+        String otherAgent = interviews.get(1).get("agent").get("id").asText();
+        JsonNode kinds = apiGet(admin, BASE + "/applicants?size=1").expect(200).json.get("interviewKinds");
+        assertThat(kinds.get(0).get("interviewType").asText()).isEqualTo("JOB");
+        assertThat(kinds.get(0).has("regenTargets")).isTrue();
+
+        // 질문 묶음은 리포트의 확인할 점에서 질문을 만들었을 때 그 리포트를 적는다. 확인할 점은 질문 유형이 있어야 생기므로 기술면접에 둘 넣고 끝나면 지운다
+        List<String> addedTypes = new ArrayList<String>();
+        for (String name : new String[] { "종류검증 유형 가", "종류검증 유형 나" }) {
+            addedTypes.add(api(HttpMethod.POST, admin, "/api/v1/agents/" + jobAgent + "/question-types",
+                    "{\"name\":\"" + name + "\",\"description\":\"확인하려는 것\",\"criteria\":\"직접 한 일을 확인한다.\",\"target\":\"ALL\","
+                            + "\"examples\":\"직접 맡은 일을 말씀해 주세요.\"}").expect(200).json.get("id").asText());
+        }
+        try {
+            remakesTheKindReportFirst(admin, jobAgent, otherAgent);
+        } finally {
+            for (String id : addedTypes) {
+                api(HttpMethod.DELETE, admin, "/api/v1/agents/" + jobAgent + "/question-types/" + id, null);
+            }
+        }
+    }
+
+    private void remakesTheKindReportFirst(String admin, String jobAgent, String otherAgent) throws Exception {
+        // 기술면접의 질문을 "개수 부족"으로 바꿔 확인이 필요하게 만든다
+        ExpQuestionSet jobSet = currentSetOf(jobAgent);
+        String oldJobKind = currentKindOf(jobAgent).getId();
+        String otherKind = currentKindOf(otherAgent).getId();
+        String otherSet = currentSetOf(otherAgent).getId();
+        String report = currentReport().getId();
+        jobSet.setGenerationResult(ExpQuestionSet.SHORT);
+        setRepository.save(jobSet);
+        int jobTargets = find(apiGet(admin, BASE + "/applicants?size=1").expect(200).json.get("interviewKinds"), "JOB").get("regenTargets").asInt();
+        assertThat(jobTargets).isGreaterThanOrEqualTo(1);
+
+        assertThat(api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", "{\"interviewType\":\"NOPE\"}").expect(400).json.get("code").asText())
+                .isEqualTo("VALIDATION");
+        JsonNode accepted = api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", "{\"interviewType\":\"JOB\"}").expect(200).json;
+        assertThat(accepted.get("interviewType").asText()).isEqualTo("JOB");
+        assertThat(accepted.get("applicants").asInt()).as("목록의 수와 같다").isEqualTo(jobTargets);
+        assertThat(accepted.get("sets").asInt()).as("지원자마다 기술면접 하나만").isEqualTo(jobTargets);
+        awaitSettled();
+        awaitAllSettled();
+
+        ExpKindReport newJobKind = currentKindOf(jobAgent);
+        assertThat(newJobKind.getId()).as("기술면접의 리포트를 새로 만들었다").isNotEqualTo(oldJobKind);
+        ExpQuestionSet newJobSet = currentSetOf(jobAgent);
+        assertThat(newJobSet.getId()).isNotEqualTo(jobSet.getId());
+        assertThat(newJobSet.getKindReportId()).as("질문은 새로 만든 리포트로 만들었다").isEqualTo(newJobKind.getId());
+        assertThat(currentReport().getId()).as("공통 부분은 쓸 수 있어 그대로 쓴다").isEqualTo(report);
+        assertThat(currentKindOf(otherAgent).getId()).as("HR면접의 리포트는 그대로다").isEqualTo(otherKind);
+        assertThat(currentSetOf(otherAgent).getId()).as("HR면접의 질문은 그대로다").isEqualTo(otherSet);
+
+        // 면접 종류를 고르지 않으면 앞과 같다: 쓸 수 있는 면접 종류의 리포트는 그대로 쓴다
+        newJobSet.setGenerationResult(ExpQuestionSet.SHORT);
+        setRepository.save(newJobSet);
+        JsonNode all = api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", null).expect(200).json;
+        assertThat(all.get("interviewType").isNull()).isTrue();
+        awaitSettled();
+        awaitAllSettled();
+        assertThat(currentSetOf(jobAgent).getId()).isNotEqualTo(newJobSet.getId());
+        assertThat(currentKindOf(jobAgent).getId()).as("고르지 않으면 리포트를 다시 만들지 않는다").isEqualTo(newJobKind.getId());
+    }
+
+    /** 모든 지원자의 면접 종류별 리포트 · 기본 질문 만들기가 끝날 때까지(한꺼번에 다시 만들기는 다른 지원자의 것도 접수한다). */
+    private void awaitAllSettled() throws Exception {
+        await("모든 지원자의 리포트와 질문", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                for (ExpKindReport k : kindRepository.findByDeletedFalse()) {
+                    if (k.isInFlight()) {
+                        return Boolean.FALSE;
+                    }
+                }
+                for (ExpQuestionSet s : setRepository.findByDefaultQuestionSetIdIsNullAndDeletedFalse()) {
+                    if (s.isInFlight()) {
+                        return Boolean.FALSE;
+                    }
+                }
+                return Boolean.TRUE;
+            }
+        });
+    }
+
+    private ExpQuestionSet currentSetOf(String agentId) {
+        for (ExpQuestionSet s : defaultSets()) {
+            if (s.isCurrent() && agentId.equals(s.getAgentId())) {
+                return s;
+            }
+        }
+        throw new AssertionError("지금 쓰는 질문 묶음이 없음: " + agentId);
+    }
+
+    private ExpKindReport currentKindOf(String agentId) {
+        for (ExpKindReport k : kindRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicant))) {
+            if (k.isCurrent() && agentId.equals(k.getAgentId())) {
+                return k;
+            }
+        }
+        throw new AssertionError("지금 쓰는 면접 종류별 리포트가 없음: " + agentId);
+    }
+
+    private static JsonNode find(JsonNode kinds, String interviewType) {
+        for (JsonNode k : kinds) {
+            if (interviewType.equals(k.path("interviewType").asText())) {
+                return k;
+            }
+        }
+        throw new AssertionError("면접 종류가 없음: " + interviewType);
+    }
 }

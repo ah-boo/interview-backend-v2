@@ -57,7 +57,7 @@ public class NewGradApplicantService {
     private final NewGradQuestions questions;
     private final NewGradProperties props;
     private final NewGradGeneration generation;
-    private final NewGradRecruitmentRepository seasonRepository;
+    private final NewGradRegenPlanRepository planRepository;
     private final NewGradApplicantList applicantList;
     private final com.interview.persona.PersonaService personaService;
 
@@ -306,6 +306,11 @@ public class NewGradApplicantService {
 
     /** 좁게 읽어 고른 묶음을 그 지원자만 온전히 읽어 다시 찾아 접수한다(2026-12-07). 그 사이에 없어졌으면 접수하지 않는다. */
     private void submitOne(NewGradRecruitment season, NewGradQuestions.QSet picked, String who, String cause) {
+        submitOne(season, picked, who, cause, false);
+    }
+
+    /** renewKind: 그 면접 종류의 리포트부터 새로 만든다(2026-12-18). */
+    private void submitOne(NewGradRecruitment season, NewGradQuestions.QSet picked, String who, String cause, boolean renewKind) {
         String no = picked.applicantNo;
         NewGradStore.Snapshot one = store.snapshot(season, Collections.singletonList(no));
         List<ObjectNode> rows = one.of(NewGradKinds.APPLICANT, no);
@@ -315,7 +320,7 @@ public class NewGradApplicantService {
         NewGradQuestions.Ctx ctx = questions.context(one, Collections.singletonList(no));
         for (NewGradQuestions.QSet set : ctx.setsOf(rows.get(0))) {
             if (set.agent.getId().equals(picked.agent.getId())) {
-                questions.submit(ctx, set, who, cause);
+                questions.submit(ctx, set, who, cause, renewKind);
                 return;
             }
         }
@@ -682,12 +687,16 @@ public class NewGradApplicantService {
     }
 
     /**
-     * 그 시즌의 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets, startAt }
+     * 그 시즌의 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets, startAt, interviewType }
      * 한꺼번에 접수하지 않는다: 접수할 것을 "예약"으로 적어 두고 {@link NewGradRegenPlanRunner} 가 면접일이 가까운 것부터 차례로 접수한다
      * (사내 LLM 은 키마다 호출 제한이 있어, 여러 명을 한꺼번에 접수하면 줄을 서다가 제한 시간을 넘겨 실패한다).
      * - body 의 startAt("HH:mm")이 없으면 지금부터 차례로 만든다(응답의 startAt 은 null). 첫 하나는 이 요청에서 바로 접수한다.
      * - startAt 이 있으면 그 시각부터 만든다(오늘 그 시각이 지났으면 내일).
-     * 예약은 시즌마다 하나다(채용 시즌 줄의 예약 칸 셋): 다시 누르면 앞의 것이 바뀐다. applicants · sets 는 누른 때에 확인이 필요한 수다.
+     * 예약은 시즌 × 면접 종류마다 하나다(표 `ITV_NEW_REGEN_SCHD`. 2026-12-18 사용자 결정 "직무 · 인성별로"): 같은 면접 종류로 다시 누르면 그 종류의 것만 바뀐다.
+     * - body 의 interviewType: 주면 그 면접 종류의 것만 세고 그 종류의 예약만 만든다 · 바꾼다(다른 종류의 예약은 그대로다). 그 시즌에 없는 면접 종류면 400 VALIDATION.
+     *   안 주면 다시 만들 것이 있는 면접 종류마다 예약을 하나씩 만든다 · 바꾼다(다시 만들 것이 없는 종류의 예약은 그대로다).
+     * - 어느 쪽이든 예약은 그 면접 종류의 리포트를 먼저 다시 만들고 그것으로 질문을 만든다(공통 부분은 없거나 다시 만들 것일 때만 만든다).
+     * applicants · sets 는 누른 때에 확인이 필요한 수다.
      */
     @Transactional
     public ObjectNode regenerateCheck(String seasonId, JsonNode body, CurrentUser user) {
@@ -704,14 +713,18 @@ public class NewGradApplicantService {
         // 다시 만들 것이 하나도 없으면 적어 두지 않는다
         NewGradStore.Snapshot data = store.snapshot(season);
         NewGradQuestions.Ctx ctx = questions.context(data);
+        String kind = kindOf(body, ctx.allKinds());
         int applicants = 0;
         int count = 0;
+        // 다시 만들 것이 있는 면접 종류(예약을 만들 종류)
+        Set<String> kinds = new LinkedHashSet<String>();
         for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
             int n = 0;
             for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
                 // 고른 질문만 다시 만드는 중(partialRunning)인 것은 빼다: 상태가 지금 쓰는 묶음의 것이라 확인 필요로 보인다(2026-12-10. 경력과 같게)
-                if (set.needsCheck() && set.generatable() && !set.inFlight()) {
+                if (regenTarget(set, kind)) {
                     n++;
+                    kinds.add(set.agent.getInterviewType());
                 }
             }
             if (n > 0) {
@@ -730,91 +743,213 @@ public class NewGradApplicantService {
                 startAt = startAt.plusDays(1);
             }
         }
-        season.setRegenerationScheduledAt(startAt);
-        season.setRegenerationRequestedAt(now);
-        season.setRegenerationRequestedBy(NewGradNames.who(user));
-        season.touch(NewGradNames.who(user), now);
-        seasonRepository.saveAndFlush(season);
+        String who = NewGradNames.who(user);
+        List<String> ordered = orderedKinds(kinds);
+        for (String k : ordered) {
+            NewGradRegenPlan plan = planRepository.findById(new NewGradRegenPlanKey(season.getId(), k)).orElse(null);
+            if (plan == null) {
+                plan = new NewGradRegenPlan();
+                plan.setRecruitmentId(season.getId());
+                plan.setInterviewKindCode(k);
+                plan.setFresh(true);
+                plan.stamp(who, now);
+            } else {
+                plan.setDeleted(Boolean.FALSE);
+                plan.touch(who, now);
+            }
+            plan.setScheduledAt(startAt);
+            plan.setRequestedAt(now);
+            plan.setRequestedBy(who);
+            planRepository.saveAndFlush(plan);
+        }
         if (time == null) {
             // 지금 바로: 첫 하나는 기다리지 않고 접수한다. 나머지는 차례로 접수된다
-            submitNextOfPlan(season.getId());
+            for (String k : ordered) {
+                if (submitNextOfPlan(season.getId(), k)) {
+                    break;
+                }
+            }
         }
         ObjectNode out = Json.object();
         out.put("applicants", applicants);
         out.put("sets", count);
         out.put("startAt", time == null ? null : NewGradViews.iso(startAt));
+        out.put("interviewType", kind);
         return out;
     }
 
-    /** "모두 다시 만들기"를 예약해 둔(마감하지 않은) 시즌들. */
-    @Transactional(readOnly = true)
-    public List<NewGradRecruitment> plannedSeasons() {
-        List<NewGradRecruitment> planned = new ArrayList<NewGradRecruitment>();
-        for (NewGradRecruitment season : seasonRepository.findByRegenerationScheduledAtIsNotNullAndDeletedFalse()) {
-            if (!season.isClosed()) {
-                planned.add(season);
+    /** 면접 종류 코드를 직무 → 인성 → 그 밖(코드 순)으로 세운다. */
+    static List<String> orderedKinds(java.util.Collection<String> kinds) {
+        List<String> out = new ArrayList<String>(kinds);
+        Collections.sort(out, new Comparator<String>() {
+            @Override
+            public int compare(String x, String y) {
+                int c = Integer.compare(com.interview.agentconfig.InterviewType.rank(x), com.interview.agentconfig.InterviewType.rank(y));
+                return c != 0 ? c : x.compareTo(y);
+            }
+        });
+        return out;
+    }
+
+    /**
+     * body 의 interviewType: 없으면 null(모든 면접 종류). 그 시즌의 면접 종류 코드가 아니면 400 VALIDATION.
+     * "모두 다시 만들기"와 "사전 리포트가 없는 지원자 모두 만들기"가 함께 쓴다(2026-12-18).
+     */
+    static String kindOf(JsonNode body, java.util.Collection<AgentConfigDtos.AgentDto> kinds) {
+        String kind = body == null || body.path("interviewType").isNull() ? "" : body.path("interviewType").asText("").trim();
+        if (kind.isEmpty()) {
+            return null;
+        }
+        for (AgentConfigDtos.AgentDto a : kinds) {
+            if (kind.equals(a.getInterviewType())) {
+                return kind;
             }
         }
+        throw NewGradViews.invalid("면접 종류를 확인해 주세요.");
+    }
+
+    /** "모두 다시 만들기"가 접수할 묶음인가: 확인이 필요하고 만들 수 있고 만드는 중이 아니다. kind 를 주면 그 면접 종류의 것만. */
+    static boolean regenTarget(NewGradQuestions.QSet set, String kind) {
+        return (kind == null || kind.equals(set.agent.getInterviewType())) && set.needsCheck() && set.generatable() && !set.inFlight();
+    }
+
+    /** "모두 다시 만들기" 예약 모두(마감 · 삭제하지 않은 시즌의 것). 시작 시각이 이른 것부터, 같으면 직무 → 인성 → 그 밖. */
+    @Transactional(readOnly = true)
+    public List<NewGradRegenPlan> regenPlans() {
+        List<NewGradRegenPlan> planned = new ArrayList<NewGradRegenPlan>();
+        Map<String, Boolean> open = new HashMap<String, Boolean>();
+        for (NewGradRegenPlan plan : planRepository.findByDeletedFalse()) {
+            Boolean ok = open.get(plan.getRecruitmentId());
+            if (ok == null) {
+                NewGradRecruitment season = seasons.find(plan.getRecruitmentId());
+                ok = season != null && !season.isClosed();
+                open.put(plan.getRecruitmentId(), ok);
+            }
+            if (ok) {
+                planned.add(plan);
+            }
+        }
+        sortPlans(planned, true);
         return planned;
     }
 
-    /** 예약의 모습: { startAt, requestedAt, requestedBy, started }. started 는 시작 시각이 지나 지금 차례로 만들고 있는가. 예약이 없으면 모두 null. */
+    /** 그 시즌의 예약들: 직무 → 인성 → 그 밖. */
+    @Transactional(readOnly = true)
+    public List<NewGradRegenPlan> regenPlansOf(String recruitmentId) {
+        List<NewGradRegenPlan> plans = new ArrayList<NewGradRegenPlan>(planRepository.findByRecruitmentIdAndDeletedFalse(recruitmentId));
+        sortPlans(plans, false);
+        return plans;
+    }
+
+    private static void sortPlans(List<NewGradRegenPlan> plans, final boolean byStart) {
+        Collections.sort(plans, new Comparator<NewGradRegenPlan>() {
+            @Override
+            public int compare(NewGradRegenPlan x, NewGradRegenPlan y) {
+                int c = byStart ? x.getScheduledAt().compareTo(y.getScheduledAt()) : 0;
+                c = c != 0 ? c : Integer.compare(com.interview.agentconfig.InterviewType.rank(x.getInterviewKindCode()),
+                        com.interview.agentconfig.InterviewType.rank(y.getInterviewKindCode()));
+                c = c != 0 ? c : x.getInterviewKindCode().compareTo(y.getInterviewKindCode());
+                return c != 0 ? c : x.getRecruitmentId().compareTo(y.getRecruitmentId());
+            }
+        });
+    }
+
+    /**
+     * 예약의 모습(2026-12-18 면접 종류마다 하나): { plans: [{ interviewType, startAt, requestedAt, requestedBy, started }], startAt, requestedAt, requestedBy, started, interviewType }.
+     * plans 는 직무 → 인성 → 그 밖, 예약이 없으면 빈 배열. started 는 시작 시각이 지나 지금 차례로 만들고 있는가.
+     * 맨 위의 다섯 칸은 앞의 모양을 읽는 화면을 위한 것이다: 가장 먼저 시작하는 예약의 값(같으면 직무가 먼저). 예약이 없으면 모두 null.
+     */
     @Transactional(readOnly = true)
     public ObjectNode regenPlanView(String seasonId) {
         NewGradRecruitment season = seasons.resolve(seasonId);
+        List<NewGradRegenPlan> plans = season.isClosed() ? new ArrayList<NewGradRegenPlan>() : regenPlansOf(season.getId());
+        NewGradNames.Lookup who = names.lookup();
+        LocalDateTime now = Times.now();
         ObjectNode out = Json.object();
-        if (season.getRegenerationScheduledAt() == null) {
+        ArrayNode items = out.putArray("plans");
+        NewGradRegenPlan first = null;
+        for (NewGradRegenPlan plan : plans) {
+            planFields(items.addObject(), plan, who, now);
+            if (first == null || plan.getScheduledAt().isBefore(first.getScheduledAt())) {
+                first = plan;
+            }
+        }
+        if (first == null) {
             out.putNull("startAt");
             out.putNull("requestedAt");
             out.putNull("requestedBy");
             out.putNull("started");
+            out.putNull("interviewType");
         } else {
-            String name = names.lookup().of(season.getRegenerationRequestedBy());
-            out.put("startAt", NewGradViews.iso(season.getRegenerationScheduledAt()));
-            out.put("requestedAt", NewGradViews.iso(season.getRegenerationRequestedAt()));
-            out.put("requestedBy", name == null ? "" : name);
-            out.put("started", !season.getRegenerationScheduledAt().isAfter(Times.now()));
+            planFields(out, first, who, now);
         }
         return out;
     }
 
-    /** 예약을 취소한다(마감한 시즌이면 409 SEASON_CLOSED). 이미 접수한 것은 그대로 돈다. */
-    @Transactional
-    public void cancelRegenPlan(String seasonId) {
-        clearRegenPlan(seasons.writable(seasonId).getId());
-    }
-
-    /** 예약을 지운다(취소했거나, 다 접수했다). */
-    @Transactional
-    public void clearRegenPlan(String recruitmentId) {
-        NewGradRecruitment season = seasons.find(recruitmentId);
-        if (season == null || season.getRegenerationScheduledAt() == null) {
-            return;
-        }
-        season.setRegenerationScheduledAt(null);
-        season.setRegenerationRequestedAt(null);
-        season.setRegenerationRequestedBy(null);
-        seasonRepository.save(season);
+    private static void planFields(ObjectNode out, NewGradRegenPlan plan, NewGradNames.Lookup who, LocalDateTime now) {
+        String name = who.of(plan.getRequestedBy());
+        out.put("interviewType", plan.getInterviewKindCode());
+        out.put("startAt", NewGradViews.iso(plan.getScheduledAt()));
+        out.put("requestedAt", NewGradViews.iso(plan.getRequestedAt()));
+        out.put("requestedBy", name == null ? "" : name);
+        out.put("started", !plan.getScheduledAt().isAfter(now));
     }
 
     /**
-     * 그 시즌의 예약에서 다음 하나를 접수한다: 확인이 필요한 것 가운데 면접일이 가장 가까운 것. 접수했으면 true, 더 없으면 false.
-     * 이 예약을 한 뒤에 한 번이라도 접수한 것(이 예약이 접수했거나, 그 사이에 화면에서 누른 것)은 다시 접수하지 않는다.
+     * 예약을 취소한다(마감한 시즌이면 409 SEASON_CLOSED). 이미 접수한 것은 그대로 돈다.
+     * interviewType: 주면 그 면접 종류의 예약만 취소한다(다른 면접 종류의 예약은 그대로 둔다). 안 주면 그 시즌의 예약을 모두 취소한다.
      */
     @Transactional
-    public boolean submitNextOfPlan(String recruitmentId) {
+    public void cancelRegenPlan(String seasonId, String interviewType) {
+        NewGradRecruitment season = seasons.writable(seasonId);
+        String kind = interviewType == null ? "" : interviewType.trim();
+        if (kind.isEmpty()) {
+            clearRegenPlan(season.getId());
+        } else {
+            clearRegenPlan(season.getId(), kind);
+        }
+    }
+
+    /** 그 시즌의 예약을 모두 지운다(취소 · 마감 · 시즌 지우기). */
+    @Transactional
+    public void clearRegenPlan(String recruitmentId) {
+        List<NewGradRegenPlan> plans = planRepository.findByRecruitmentIdAndDeletedFalse(recruitmentId);
+        if (!plans.isEmpty()) {
+            planRepository.deleteAll(plans);
+            planRepository.flush();
+        }
+    }
+
+    /** 그 면접 종류의 예약 하나를 지운다(취소했거나, 다 접수했다). */
+    @Transactional
+    public void clearRegenPlan(String recruitmentId, String kind) {
+        NewGradRegenPlan plan = planRepository.findById(new NewGradRegenPlanKey(recruitmentId, kind)).orElse(null);
+        if (plan != null) {
+            planRepository.delete(plan);
+            planRepository.flush();
+        }
+    }
+
+    /**
+     * 그 시즌 · 그 면접 종류의 예약에서 다음 하나를 접수한다: 그 종류의 확인이 필요한 것 가운데 면접일이 가장 가까운 것. 접수했으면 true, 더 없으면 false.
+     * 이 예약을 한 뒤에 한 번이라도 접수한 것(이 예약이 접수했거나, 그 사이에 화면에서 누른 것)은 다시 접수하지 않는다(예약마다 자기 요청 시각으로 본다).
+     * 그 면접 종류의 리포트부터 다시 만든다(2026-12-18).
+     */
+    @Transactional
+    public boolean submitNextOfPlan(String recruitmentId, String kind) {
         NewGradRecruitment season = seasons.find(recruitmentId);
-        if (season == null || season.isClosed() || season.getRegenerationRequestedAt() == null) {
+        NewGradRegenPlan plan = planRepository.findById(new NewGradRegenPlanKey(recruitmentId, kind)).orElse(null);
+        if (season == null || season.isClosed() || plan == null || plan.isDeleted()) {
             return false;
         }
-        LocalDateTime requestedAt = season.getRegenerationRequestedAt();
+        LocalDateTime requestedAt = plan.getRequestedAt();
         // 고르기는 좁은 칸 · 질문 묶음만으로 한다(2026-12-07. 예약이 하나 접수할 때마다 부른다)
         NewGradStore.Snapshot data = store.scheduleSnapshot(season);
         NewGradQuestions.Ctx ctx = questions.stateContext(data);
         NewGradQuestions.QSet best = null;
         for (ObjectNode row : data.rows(NewGradKinds.APPLICANT)) {
             for (NewGradQuestions.QSet set : ctx.setsOf(row)) {
-                if (!set.needsCheck() || !set.generatable() || set.inFlight()) {
+                if (!regenTarget(set, kind)) {
                     continue;
                 }
                 if (set.latest != null && !set.latest.getCreatedAt().isBefore(requestedAt)) {
@@ -828,8 +963,8 @@ public class NewGradApplicantService {
         if (best == null) {
             return false;
         }
-        String who = season.getRegenerationRequestedBy();
-        submitOne(season, best, who == null ? AuditedRow.SYSTEM : who, NewGradQuestionSet.CAUSE_MANUAL);
+        String who = plan.getRequestedBy();
+        submitOne(season, best, who == null ? AuditedRow.SYSTEM : who, NewGradQuestionSet.CAUSE_MANUAL, true);
         return true;
     }
 

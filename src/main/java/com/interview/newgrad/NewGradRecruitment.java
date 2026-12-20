@@ -1,7 +1,6 @@
 package com.interview.newgrad;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 
 import javax.persistence.Column;
 import javax.persistence.Entity;
@@ -77,16 +76,6 @@ public class NewGradRecruitment extends AuditedRow {
     /** 면접 종료일: 이 시즌 조 가운데 가장 늦은 면접일. 다음 날 자동 마감, + 30일 뒤 자동 삭제(2026-12-15). 직접 마감해도 바꾸지 않는다. */
     @Column(name = "INTV_END_DT")
     private LocalDate interviewEndDate;
-
-    /** 예약한 "확인 필요 모두 다시 만들기"를 시작할 때. 예약이 없으면 세 칸이 모두 비어 있다(질문 만들기를 새 표로 옮길 때부터 쓴다). */
-    @Column(name = "REGEN_SCHD_DT")
-    private LocalDateTime regenerationScheduledAt;
-
-    @Column(name = "REGEN_REQ_DT")
-    private LocalDateTime regenerationRequestedAt;
-
-    @Column(name = "REGEN_REQ_ID", length = 75)
-    private String regenerationRequestedBy;
 
     public boolean isClosed() {
         return CLOSED.equals(status);

@@ -135,6 +135,9 @@ public class ExpApplicantList {
                     kindSummaries.put(t, ks);
                 }
                 ks.add(set, set.matched && set.interviewDate != null);
+                if (ExperiencedApplicantService.regenTarget(set, t)) {
+                    ks.regenTargets++;
+                }
                 kindCheck = kindCheck || (t.equals(kind) && !set.inFlight() && set.needsCheck());
                 kindOk = kindOk || (t.equals(kind) && "OK".equals(set.status));
             }
@@ -313,6 +316,8 @@ public class ExpApplicantList {
         int locked;
         /** 그 면접 종류에 맞춰진 면접 일정이 있는 지원자 수(2026-12-16). */
         int scheduled;
+        /** 그 면접 종류를 골라 "모두 다시 만들기"를 누르면 접수될 지원자 수(확인이 필요하고 만들 수 있고 만드는 중이 아니다. 2026-12-18). */
+        int regenTargets;
         final Map<String, Integer> byStatus = statusCounts();
 
         KindSummary(String name) {
@@ -353,6 +358,7 @@ public class ExpApplicantList {
             }
             o.put("locked", locked);
             o.put("scheduled", scheduled);
+            o.put("regenTargets", regenTargets);
         }
     }
 

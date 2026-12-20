@@ -341,17 +341,39 @@ public class ExperiencedApplicantService {
         return detail(after, questions.context(after, Collections.singletonList(applicantId)), requireApplicant(after, applicantId));
     }
 
-    /** 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets } */
+    /** 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets, interviewType } */
     @Transactional
     public ObjectNode regenerateCheck(CurrentUser user) {
+        return regenerateCheck(null, user);
+    }
+
+    /**
+     * body 의 interviewType(2026-12-18 사용자 요청): 주면 그 면접 종류의 것만 센다 · 접수한다. 이때는 그 면접 종류의 리포트를 먼저 다시 만들고
+     * 그것으로 질문을 만든다(공통 부분은 없을 때만 만든다). 다른 면접 종류는 건드리지 않는다. 경력의 면접 종류 코드가 아니면 400 VALIDATION.
+     * 안 주면 앞과 같다(모든 면접 종류. 면접 종류별 리포트는 쓸 수 있으면 그대로 쓴다).
+     */
+    @Transactional
+    public ObjectNode regenerateCheck(JsonNode body, CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
         ExpQuestions.Ctx ctx = questions.context(data);
+        String kind = body == null || body.path("interviewType").isNull() ? "" : body.path("interviewType").asText("").trim();
+        if (kind.isEmpty()) {
+            kind = null;
+        } else {
+            boolean known = false;
+            for (com.interview.agentconfig.AgentConfigDtos.AgentDto a : ctx.experienced()) {
+                known = known || kind.equals(a.getInterviewType());
+            }
+            if (!known) {
+                throw ApiException.badRequest("VALIDATION", "면접 종류를 확인해 주세요.");
+            }
+        }
         int applicants = 0;
         int count = 0;
         for (ObjectNode row : data.rows(ExpKinds.APPLICANT)) {
             List<ExpQuestions.QSet> targets = new ArrayList<ExpQuestions.QSet>();
             for (ExpQuestions.QSet set : ctx.setsOf(row)) {
-                if (set.needsCheck() && set.generatable() && !set.inFlight()) {
+                if (regenTarget(set, kind)) {
                     targets.add(set);
                 }
             }
@@ -359,7 +381,7 @@ public class ExperiencedApplicantService {
                 continue;
             }
             for (ExpQuestions.QSet set : targets) {
-                questions.submit(set, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL);
+                questions.submit(set, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL, kind != null);
             }
             applicants++;
             count += targets.size();
@@ -370,7 +392,13 @@ public class ExperiencedApplicantService {
         ObjectNode out = Json.object();
         out.put("applicants", applicants);
         out.put("sets", count);
+        out.put("interviewType", kind);
         return out;
+    }
+
+    /** "모두 다시 만들기"가 접수할 묶음인가: 확인이 필요하고 만들 수 있고 만드는 중이 아니다. kind 를 주면 그 면접 종류의 것만(목록의 수와 같은 규칙). */
+    static boolean regenTarget(ExpQuestions.QSet set, String kind) {
+        return (kind == null || kind.equals(set.agent.getInterviewType())) && set.needsCheck() && set.generatable() && !set.inFlight();
     }
 
     // ---- 첨부파일 다시 추출 ----

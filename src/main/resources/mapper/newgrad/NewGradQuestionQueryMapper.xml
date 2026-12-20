@@ -29,4 +29,18 @@
      WHERE r.RECRT_ID = #{recruitmentId}
        AND r.DEL_YN = 'N'
   </select>
+
+  <!-- 시즌 전체의 면접 종류별 리포트 줄을 상태 칸만 읽는다(내용 CLOB 은 읽지 않는다).
+       면접 종류를 골라 "사전 리포트가 없는 지원자 모두 만들기"의 대상과 그 수(2026-12-18) -->
+  <select id="findKindReportStatesOfSeason" resultType="com.interview.newgrad.NewGradReportStateRow">
+    SELECT r.APLCNT_NO AS applicant_number,
+           r.AGENT_ID AS agent_id,
+           r.TYPE_RPT_ID AS pre_interview_report_id,
+           r.GEN_STAT AS generation_status,
+           r.CUR_YN AS is_current,
+           r.REG_DT AS created_at
+      FROM ${tablePrefix}ITV_NEW_TYPE_RPT r
+     WHERE r.RECRT_ID = #{recruitmentId}
+       AND r.DEL_YN = 'N'
+  </select>
 </mapper>

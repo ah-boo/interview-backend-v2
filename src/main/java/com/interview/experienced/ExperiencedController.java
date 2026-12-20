@@ -70,9 +70,10 @@ public class ExperiencedController {
         return applicantService.regenerate(applicantId, body, user);
     }
 
+    /** body { interviewType? }(2026-12-18): 주면 그 면접 종류만 다시 만든다(그 면접 종류의 리포트부터). 없으면 확인이 필요한 것 모두. */
     @PostMapping("/questions/regenerate-check")
-    public ObjectNode regenerateCheck(@AuthenticationPrincipal CurrentUser user) {
-        return applicantService.regenerateCheck(user);
+    public ObjectNode regenerateCheck(@RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
+        return applicantService.regenerateCheck(body, user);
     }
 
     @PostMapping("/applicants/{applicantId}/attachments/re-extract")

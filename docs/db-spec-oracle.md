@@ -620,7 +620,7 @@ erDiagram
 | 2 | `TRACK` | 구분 | VARCHAR2(20 CHAR) | N |  | NEW_GRAD(신입) · EXPERIENCED(경력) |
 | 3 | `APLCNT_TYPE` | 유형 코드 | VARCHAR2(30 CHAR) | N |  | 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER |
 | 4 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N |  | 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 KIND_ + 에이전트 ID 의 숫자 16자리로 붙인다 |
-| 5 | `INTV_TYPE_NM` | 면접 종류 이름 | VARCHAR2(100 CHAR) | N |  | 예 신입 인성 면접, 경력 HR면접. 화면은 20자까지 받는다 |
+| 5 | `INTV_TYPE_NM` | 면접 종류 이름 | VARCHAR2(100 CHAR) | N |  | 예 신입 임원면접, 경력 HR면접. 화면은 20자까지 받는다 |
 | 6 | `USE_YN` | 사용 여부 | VARCHAR2(1 CHAR) | N |  | N 이면 새 질문을 만들지 않는다(이미 만든 질문은 계속 보인다). 새로 더하면 N. 경력은 면접 방 · AI 리포트도 막는다 |
 | 7 | `AI_USE_YN` | 면접 AI 사용 여부 | VARCHAR2(1 CHAR) | N |  | Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천하고 면접 뒤 AI 리포트를 만든다. 신입은 면접 방이 없어 늘 N(서버가 막는다. 2026-12-15) |
 | 8 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM |
@@ -1160,7 +1160,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
-| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
 | 3 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK | 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(지원자는 면접 종류마다 한 조) |
 | 4 | `GRP_CD` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N |  |  |
 | 5 | `INTV_SEQ` | 조 안의 순번 | NUMBER(5) | N |  | 1부터. 파일의 "평가조" 열로 읽는다(열의 뜻은 확인 필요). 화면에서 조를 고치면 서버가 1부터 다시 매긴다 |
@@ -1190,7 +1190,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
-| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
 | 3 | `GRP_CD` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK | 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(인성 A1과 직무 A1은 다른 조) |
 | 4 | `INTV_DT` | 면접일 | TIMESTAMP | Y |  | 그날 00:00. 지원자 일정 파일의 면접일자에서 정한다. 면접위원 파일만 들어와 아직 모르면 NULL |
 | 5 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 관리자의 녹스아이디. 시스템이 넣으면 SYSTEM |
@@ -1213,7 +1213,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
-| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
 | 3 | `GRP_CD` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK |  |
 | 4 | `USR_ID` | 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | N | PK | 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음) |
 | 5 | `ATND_YN` | 참석 여부 | VARCHAR2(1 CHAR) | Y |  | Y = 면접위원이 면접일에 조 면접 화면에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다 |

@@ -222,7 +222,9 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(kindList.get("items").get(0).get("questions").size()).as("줄은 늘 모든 면접 종류").isEqualTo(2);
         JsonNode kinds = kindList.get("interviewKinds");
         assertThat(kinds.size()).isEqualTo(2);
-        assertThat(kinds.get(0).get("interviewType").asText()).isEqualTo("PERSONALITY");
+        // 면접 종류의 순서는 직무 → 인성이다(2026-12-18 사용자 결정. 앞에는 인성 → 직무였다)
+        assertThat(kinds.get(0).get("interviewType").asText()).isEqualTo("JOB");
+        assertThat(kinds.get(1).get("interviewType").asText()).isEqualTo("PERSONALITY");
         assertThat(kinds.get(0).get("name").asText()).isNotEmpty();
         JsonNode jobKind = find(kinds, "interviewType", "JOB");
         assertThat(jobKind.get("total").asInt()).isEqualTo(jobKind.get("ok").asInt() + jobKind.get("check").asInt() + jobKind.get("running").asInt());
@@ -501,12 +503,15 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(sc10.get("date").asText()).isEqualTo(future);
         assertThat(after.get("summary").get("unassignedApplicants").asInt()).as("SG-0002 가 조에서 빠졌다").isEqualTo(1);
         JsonNode scheduleFiles = apiGet(admin, BASE + "/schedule-files").expect(200).json.get("items");
-        // 일정 파일 칸은 면접 종류 × 파일 종류로 넷이다. 올리지 않은 직무 면접 칸은 비어 있다. 올린 기록은 올린 때 · 사람만
+        // 일정 파일 칸은 면접 종류 × 파일 종류로 넷이다. 올리지 않은 기술면접 칸은 비어 있다. 올린 기록은 올린 때 · 사람만
+        // 칸의 순서는 직무 → 인성이다(2026-12-18 사용자 결정. 앞에는 인성 → 직무였다)
         assertThat(scheduleFiles.size()).isEqualTo(4);
-        assertThat(scheduleFiles.get(0).get("interviewType").asText()).isEqualTo("PERSONALITY");
-        assertThat(fieldNames(scheduleFiles.get(0).get("upload"))).isEqualTo("uploadedAt,uploadedBy");
-        assertThat(scheduleFiles.get(2).get("interviewType").asText()).isEqualTo("JOB");
-        assertThat(scheduleFiles.get(2).get("upload").isNull()).isTrue();
+        assertThat(scheduleFiles.get(0).get("interviewType").asText()).isEqualTo("JOB");
+        assertThat(scheduleFiles.get(1).get("interviewType").asText()).isEqualTo("JOB");
+        assertThat(scheduleFiles.get(0).get("upload").isNull()).isTrue();
+        assertThat(scheduleFiles.get(2).get("interviewType").asText()).isEqualTo("PERSONALITY");
+        assertThat(scheduleFiles.get(3).get("interviewType").asText()).isEqualTo("PERSONALITY");
+        assertThat(fieldNames(scheduleFiles.get(2).get("upload"))).isEqualTo("uploadedAt,uploadedBy");
 
         // 막는 것: 지난 조, 지난 조의 지원자 데려오기, 없는 조, 같은 사람 두 번, 없는 사람
         assertThat(api(HttpMethod.PUT, admin, BASE + "/schedule/groups/SA1", "{\"interviewers\":[],\"applicants\":[]}").expect(409).json
@@ -526,7 +531,7 @@ class NewGradApiTest extends ApiTestSupport {
         // 내려받기: 올리는 양식과 같은 열, 고친 내용이 들어 있다. 하루만 받을 수도 있다
         JsonNode export = apiGet(admin, BASE + "/schedule/export?date=" + future).expect(200).json;
         JsonNode applicantFile = export.get("files").get(0);
-        assertThat(applicantFile.get("fileName").asText()).isEqualTo("면접일정_인성_지원자_" + future.replace("-", "") + ".xlsx");
+        assertThat(applicantFile.get("fileName").asText()).isEqualTo("면접일정_임원_지원자_" + future.replace("-", "") + ".xlsx");
         assertThat(applicantFile.get("columns").get(6).asText()).isEqualTo("평가위원조");
         assertThat(applicantFile.get("rows").size()).isEqualTo(3);
         assertThat(applicantFile.get("rows").get(0).get(0).asInt()).as("번호는 1부터 다시").isEqualTo(1);
@@ -544,7 +549,10 @@ class NewGradApiTest extends ApiTestSupport {
         JsonNode reset = apiGet(admin, BASE + "/schedule").expect(200).json;
         assertThat(values(find(reset.get("items"), "groupCode", "SC2").get("applicants"), "applicantNo")).containsExactly("SG-0001");
         assertThat(find(reset.get("items"), "groupCode", "SA1").get("applicants").size()).as("면접일이 지난 조는 다시 올려도 남는다").isEqualTo(1);
-        assertThat(apiGet(admin, BASE + "/schedule-files").expect(200).json.get("items").get(0).get("upload").get("uploadedAt").asText()).isNotEmpty();
+        // 임원면접의 지원자 일정 칸(2026-12-18 부터 직무가 앞이라 셋째 칸이다. 앞에는 첫 칸이었다)
+        JsonNode personalityFile = apiGet(admin, BASE + "/schedule-files").expect(200).json.get("items").get(2);
+        assertThat(personalityFile.get("interviewType").asText()).isEqualTo("PERSONALITY");
+        assertThat(personalityFile.get("upload").get("uploadedAt").asText()).isNotEmpty();
     }
 
     @Test

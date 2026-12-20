@@ -92,7 +92,7 @@ class FollowUpTestHttpCallTest {
         status = 500;
         response = "{\"code\":\"MODEL_FAILED\",\"message\":\"모델이 응답하지 않습니다.\",\"details\":{}}";
         Throwable thrown = catchThrowable(
-                () -> client.followUpTest(new FollowUpTestDtos.Request("답변", "지침", 1, "", Track.NEW_GRAD, "인성 면접")));
+                () -> client.followUpTest(new FollowUpTestDtos.Request("답변", "지침", 1, "", Track.NEW_GRAD, "임원면접")));
         assertThat(thrown).isInstanceOf(AgentException.class);
         assertThat(((AgentException) thrown).getCode()).isEqualTo("MODEL_FAILED");
     }

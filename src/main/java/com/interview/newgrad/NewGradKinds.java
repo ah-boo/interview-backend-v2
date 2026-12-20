@@ -31,9 +31,9 @@ final class NewGradKinds {
             new String[] { "APPLICANT", "지원자 일정", SCHEDULE_APPLICANT },
             new String[] { "INTERVIEWER", "면접위원", SCHEDULE_INTERVIEWER }));
 
-    /** 면접 종류 [코드, 화면 이름]. 일정은 면접 종류마다 따로다(일정 파일은 면접 종류 × 파일 = 네 칸). */
+    /** 면접 종류 [코드, 화면 이름], 화면에 보이는 차례대로(직무 → 인성. 2026-12-18. InterviewType.rank 와 같다). 일정은 면접 종류마다 따로다(일정 파일은 면접 종류 × 파일 = 네 칸). */
     static final List<String[]> INTERVIEW_KINDS = Collections.unmodifiableList(Arrays.asList(
-            new String[] { "PERSONALITY", "인성 면접" }, new String[] { "JOB", "직무 면접" }));
+            new String[] { "JOB", "기술면접" }, new String[] { "PERSONALITY", "임원면접" }));
     /** 면접 종류를 주지 않은 요청이 쓰는 면접 종류(앞 판의 화면은 면접 종류를 보내지 않는다). */
     static final String DEFAULT_INTERVIEW_KIND = "PERSONALITY";
 
@@ -63,7 +63,7 @@ final class NewGradKinds {
         return null;
     }
 
-    /** 면접 종류의 순서(인성 → 직무). 모르는 코드는 맨 뒤. */
+    /** 면접 종류의 순서(직무 → 인성. 2026-12-18). 모르는 코드는 맨 뒤. */
     static int kindOrder(String code) {
         for (int i = 0; i < INTERVIEW_KINDS.size(); i++) {
             if (INTERVIEW_KINDS.get(i)[0].equals(code)) {

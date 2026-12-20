@@ -421,7 +421,7 @@ COMMENT ON COLUMN ITV_AGENT_MST.AGENT_ID IS '에이전트 ID. AGT + 만든 날�
 COMMENT ON COLUMN ITV_AGENT_MST.TRACK IS '구분. NEW_GRAD(신입) · EXPERIENCED(경력)';
 COMMENT ON COLUMN ITV_AGENT_MST.APLCNT_TYPE IS '유형 코드. 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER';
 COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_CD IS '면접 종류 코드. 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 KIND_ + 에이전트 ID 의 숫자 16자리로 붙인다';
-COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_NM IS '면접 종류 이름. 예 신입 인성 면접, 경력 HR면접. 화면은 20자까지 받는다';
+COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_NM IS '면접 종류 이름. 예 신입 임원면접, 경력 HR면접. 화면은 20자까지 받는다';
 COMMENT ON COLUMN ITV_AGENT_MST.USE_YN IS '사용 여부. N 이면 새 질문을 만들지 않는다(이미 만든 질문은 계속 보인다). 새로 더하면 N. 경력은 면접 방 · AI 리포트도 막는다';
 COMMENT ON COLUMN ITV_AGENT_MST.AI_USE_YN IS '면접 AI 사용 여부. Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천하고 면접 뒤 AI 리포트를 만든다. 신입은 면접 방이 없어 늘 N(서버가 막는다. 2026-12-15)';
 COMMENT ON COLUMN ITV_AGENT_MST.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM';
@@ -727,7 +727,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.UPD_DT IS '수정일. 지금은 늘 등�
 COMMENT ON COLUMN ITV_NEW_APLCNT_ESSAY.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15)';
 COMMENT ON TABLE ITV_NEW_INTVR_GRP IS '평가위원조. 시즌 · 면접 종류마다 조 하나가 한 줄(면접일). 일정 파일을 올릴 때 생긴다';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.GRP_CD IS '평가위원조 코드. 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(인성 A1과 직무 A1은 다른 조)';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.INTV_DT IS '면접일. 그날 00:00. 지원자 일정 파일의 면접일자에서 정한다. 면접위원 파일만 들어와 아직 모르면 NULL';
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 시스템이 넣으면 SYSTEM';
@@ -737,7 +737,7 @@ COMMENT ON COLUMN ITV_NEW_INTVR_GRP.UPD_DT IS '수정일. 마지막으로 고친
 COMMENT ON COLUMN ITV_NEW_INTVR_GRP.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 COMMENT ON TABLE ITV_NEW_APLCNT_SCHD IS '신입 지원자 일정. 시즌 · 면접 종류마다 지원자 한 명이 한 줄. 어느 조의 몇 번째인가';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.APLCNT_NO IS '접수번호. 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(지원자는 면접 종류마다 한 조)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.GRP_CD IS '평가위원조 코드';
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.INTV_SEQ IS '조 안의 순번. 1부터. 파일의 "평가조" 열로 읽는다(열의 뜻은 확인 필요). 화면에서 조를 고치면 서버가 1부터 다시 매긴다';
@@ -752,7 +752,7 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.UPD_DT IS '수정일. 마지막으로 고�
 COMMENT ON COLUMN ITV_NEW_APLCNT_SCHD.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값)';
 COMMENT ON TABLE ITV_NEW_INTVR_SCHD IS '신입 면접위원 일정. 조마다 면접위원 한 명이 한 줄. 면접위원 권한의 근거다';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1)';
-COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
+COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.INTV_TYPE_CD IS '면접 종류 코드. PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.GRP_CD IS '평가위원조 코드';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.USR_ID IS '면접위원 녹스아이디. 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음)';
 COMMENT ON COLUMN ITV_NEW_INTVR_SCHD.ATND_YN IS '참석 여부. Y = 면접위원이 면접일에 조 면접 화면에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다';

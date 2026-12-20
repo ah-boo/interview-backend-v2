@@ -68,7 +68,7 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
         String day1 = Times.today().plusDays(5).toString();
         String day2 = Times.today().plusDays(8).toString();
 
-        // 인성 면접과 직무 면접에 같은 조 코드(PA1)를 쓴다: 서로 다른 조다
+        // 임원면접과 기술면접에 같은 조 코드(PA1)를 쓴다: 서로 다른 조다
         JsonNode up = upload(admin, base, "APPLICANT", null, APPLICANTS,
                 new String[][] { { "SX-1001", "일정하나", "PA1", "1", day1, "오전" }, { "SX-1002", "일정둘", "PA1", "2", day1, "오후" } }).expect(200).json;
         assertThat(up.get("interviewType").asText()).as("면접 종류를 주지 않으면 인성").isEqualTo("PERSONALITY");
@@ -83,7 +83,7 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
         assertThat(pa1.get("interviewType").asText()).isEqualTo("PERSONALITY");
         assertThat(pa1.get("date").asText()).isEqualTo(day1);
         assertThat(pa1.get("applicants").size()).isEqualTo(2);
-        assertThat(pa1.get("interviewers").size()).as("직무 면접의 면접위원은 인성 조에 보이지 않는다").isZero();
+        assertThat(pa1.get("interviewers").size()).as("기술면접의 면접위원은 인성 조에 보이지 않는다").isZero();
         assertThat(personality.get("kinds").get(0).get("groups").asInt()).isEqualTo(1);
         assertThat(personality.get("kinds").get(1).get("groups").asInt()).isEqualTo(1);
         assertThat(personality.get("grantedInterviewers").asInt()).as("두 면접 종류를 합친 면접위원 수").isEqualTo(1);
@@ -93,7 +93,7 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
         assertThat(job.get("items").get(0).get("date").asText()).isEqualTo(day2);
         assertThat(job.get("items").get(0).get("applicants").size()).isEqualTo(1);
         assertThat(job.get("items").get(0).get("interviewers").get(0).get("employeeNo").asText()).isEqualTo("E1002");
-        // 직무 면접에 조가 없는 지원자: SX-1002
+        // 기술면접에 조가 없는 지원자: SX-1002
         assertThat(job.get("unassigned").size()).isEqualTo(1);
         assertThat(job.get("unassigned").get(0).get("applicantNo").asText()).isEqualTo("SX-1002");
 
@@ -115,18 +115,20 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
                 assertThat(row.get("scheduleState").asText()).isEqualTo("ALL");
             } else {
                 assertThat(dates).containsEntry("PERSONALITY", day1).containsEntry("JOB", null);
-                assertThat(row.get("scheduleState").asText()).as("직무 면접 일정이 없다").isEqualTo("PARTIAL");
+                assertThat(row.get("scheduleState").asText()).as("기술면접 일정이 없다").isEqualTo("PARTIAL");
             }
         }
         assertThat(rows.size()).isEqualTo(2);
 
-        // 일정 파일 칸: 인성(지원자 · 면접위원), 직무(지원자 · 면접위원)
+        // 일정 파일 칸: 직무(지원자 · 면접위원), 인성(지원자 · 면접위원). 2026-12-18 사용자 결정으로 직무가 앞이다(앞에는 인성 → 직무였다)
         JsonNode cards = apiGet(admin, base + "/schedule-files").expect(200).json.get("items");
         assertThat(cards.size()).isEqualTo(4);
+        assertThat(cards.get(0).get("interviewType").asText()).isEqualTo("JOB");
         assertThat(cards.get(0).get("upload").get("uploadedAt").asText()).isNotEmpty();
-        assertThat(cards.get(1).get("upload").isNull()).as("인성 면접의 면접위원 파일은 올리지 않았다").isTrue();
+        assertThat(cards.get(1).get("upload").get("uploadedAt").asText()).isNotEmpty();
+        assertThat(cards.get(2).get("interviewType").asText()).isEqualTo("PERSONALITY");
         assertThat(cards.get(2).get("upload").get("uploadedAt").asText()).isNotEmpty();
-        assertThat(cards.get(3).get("upload").get("uploadedAt").asText()).isNotEmpty();
+        assertThat(cards.get(3).get("upload").isNull()).as("임원면접의 면접위원 파일은 올리지 않았다").isTrue();
 
         // 조 고치기는 면접 종류를 경로에 적는다. 직무 조를 고쳐도 인성 조는 그대로다
         JsonNode saved = api(HttpMethod.PUT, admin, base + "/schedule/groups/JOB/PA1",
@@ -184,7 +186,7 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
         assertThat(dated.get("interviewStartDate").asText()).as("면접 시작일 = 가장 이른 면접일(2026-12-15)").isEqualTo(past);
         assertThat(dated.get("interviewEndDate").asText()).as("면접 종료일 = 가장 늦은 면접일").isEqualTo(day1);
         assertThat(dated.get("status").asText()).as("오늘이 면접 기간 안이면 면접 진행").isEqualTo("OPEN");
-        // 직무 면접이 더 늦으면 마감일도 늦어진다(두 면접 종류를 합쳐서 본다)
+        // 기술면접이 더 늦으면 마감일도 늦어진다(두 면접 종류를 합쳐서 본다)
         upload(admin, base, "APPLICANT", "JOB", APPLICANTS, new String[][] { { "SX-1002", "일정둘", "PC9", "1", day2, "오후" } }).expect(200);
         assertThat(apiGet(admin, base).expect(200).json.get("interviewEndDate").asText()).isEqualTo(day2);
 

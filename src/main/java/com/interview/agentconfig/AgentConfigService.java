@@ -79,7 +79,7 @@ public class AgentConfigService {
         }
         for (Agent agent : all) {
             increase(settings.kindCount, agent.getApplicantType());
-            // 유형 안의 순서: 에이전트 ID 순(= 더한 순서. 2026-12-14 sort_order 칸을 없앴다). all 이 그 순서다
+            // 유형 안의 순서: 직무 → 인성 → 그 밖은 에이전트 ID 순(= 더한 순서. 2026-12-14 sort_order 칸을 없앴다. 2026-12-18 직무 먼저). all 이 그 순서다
             settings.order.put(agent.getId(), settings.kindCount.get(agent.getApplicantType()));
         }
         List<AgentConfigDtos.AgentDto> items = new ArrayList<AgentConfigDtos.AgentDto>();

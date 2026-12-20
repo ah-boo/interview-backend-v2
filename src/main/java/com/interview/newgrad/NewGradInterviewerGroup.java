@@ -35,7 +35,7 @@ public class NewGradInterviewerGroup extends AuditedRow implements Persistable<N
     @Column(name = "RECRT_ID", length = 20)
     private String recruitmentId;
 
-    /** 면접 종류 코드 PERSONALITY(인성 면접) · JOB(직무 면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다. */
+    /** 면접 종류 코드 PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다. */
     @Id
     @Column(name = "INTV_TYPE_CD", length = 30)
     private String interviewKindCode;

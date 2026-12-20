@@ -112,7 +112,7 @@ public class NewGradController {
         return applicantService.questionExport(seasonId, interviewTypes, followUps, date, countOnly);
     }
 
-    // ---- 면접 일정(채용 시즌 · 면접 종류마다. interviewType 을 주지 않으면 인성 면접) ----
+    // ---- 면접 일정(채용 시즌 · 면접 종류마다. interviewType 을 주지 않으면 임원면접) ----
 
     @GetMapping("/schedule-files")
     public ObjectNode scheduleFiles(@PathVariable(required = false) String seasonId) {
@@ -150,7 +150,7 @@ public class NewGradController {
         return scheduleService.saveGroup(seasonId, interviewType, code, body, user);
     }
 
-    /** 앞 판의 경로(면접 종류 없음): 인성 면접의 조로 본다. 프런트가 새 경로로 바뀌면 없앤다. */
+    /** 앞 판의 경로(면접 종류 없음): 임원면접의 조로 본다. 프런트가 새 경로로 바뀌면 없앤다. */
     @PutMapping("/schedule/groups/{code}")
     public ObjectNode saveGroup(@PathVariable(required = false) String seasonId, @PathVariable String code, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {

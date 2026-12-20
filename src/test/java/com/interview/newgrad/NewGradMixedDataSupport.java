@@ -89,7 +89,7 @@ abstract class NewGradMixedDataSupport extends ApiTestSupport {
                         { "PG-0004", "견주기넷", "OPEN", "가상사업부", "회로설계", "전기전자", "학사" } }),
                 "table", "applicant").expect(200);
 
-        // 둘째 시즌: 같은 조 코드가 직무 면접과 인성 면접에 따로 있다(같은 날 · 더 늦은 날)
+        // 둘째 시즌: 같은 조 코드가 기술면접과 임원면접에 따로 있다(같은 날 · 더 늦은 날)
         ObjectNode body = objectMapper.createObjectNode();
         body.put("name", "내 조 견주기 시즌 " + System.nanoTime());
         body.put("applicantType", "OPEN");

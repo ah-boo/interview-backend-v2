@@ -1450,7 +1450,7 @@ private void saveQuestions(NewGradQuestionSet set, Prepared prepared, AgentDtos.
             return plan;
         }
         if (plan.persona == null || !plan.persona.isEnabled()) {
-            plan.blocked = "쓰지 않는 페르소나입니다.";
+            plan.blocked = "쓰지 않는 질문 스타일입니다.";
             return plan;
         }
         if (plan.agent == null || NewGradQuestions.interviewType(plan.agent.getInterviewType()) == null) {

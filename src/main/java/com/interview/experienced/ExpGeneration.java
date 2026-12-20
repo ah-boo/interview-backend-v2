@@ -1535,7 +1535,7 @@ class ExpGeneration {
             return plan;
         }
         if (plan.persona == null || !plan.persona.isEnabled()) {
-            plan.blocked = "쓰지 않는 페르소나입니다.";
+            plan.blocked = "쓰지 않는 질문 스타일입니다.";
             return plan;
         }
         if (plan.agent == null || ExpQuestions.interviewType(plan.agent.getInterviewType()) == null) {

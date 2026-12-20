@@ -220,6 +220,7 @@ column	kind_report_id	TYPE_RPT_ID	종류별 리포트 ID
 column	lab_name	LAB_NM	연구실
 column	language	LANG	언어
 column	last_attempted_at	LAST_ATMPT_DT	마지막 시도 일시
+column	last_attended_at	LAST_ATND_DT	마지막 참석 일시
 column	leave_at	RETR_DT	퇴사일
 column	leave_year_month	RETR_YYYYMM	퇴사 연월
 column	liberal_credit	LBRL_CRDT	교양기타이수학점

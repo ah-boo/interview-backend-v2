@@ -46,6 +46,13 @@ public class NewGradMyController {
         return ResponseEntity.noContent().build();
     }
 
+    /** 조 면접 화면에 "지금 있다"고 알리고 그 조 면접위원의 참석 · 접속 중을 받는다(API 명세 12.1. 2026-12-18). 화면이 들어올 때와 20초쯤마다 부른다. */
+    @PostMapping("/seasons/{seasonId}/groups/{type}/{code}/presence")
+    public ObjectNode presence(@PathVariable String seasonId, @PathVariable String type, @PathVariable String code,
+            @AuthenticationPrincipal CurrentUser user) {
+        return service.presence(seasonId, type, code, user);
+    }
+
     @GetMapping("/seasons/{seasonId}/groups/{type}/{code}/applicants/{applicantNo}")
     public ObjectNode applicant(@PathVariable String seasonId, @PathVariable String type, @PathVariable String code,
             @PathVariable String applicantNo, @RequestParam(required = false) String personaId, @AuthenticationPrincipal CurrentUser user) {

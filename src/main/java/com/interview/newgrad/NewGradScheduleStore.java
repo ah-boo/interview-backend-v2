@@ -300,6 +300,7 @@ class NewGradScheduleStore {
                         row.touch(who, now); // 참석을 비웠다: 수정 칸은 비운 사람
                     } else {
                         row.setAttended(was.getAttended()); // 남는 사람의 참석은 그대로
+                        row.setLastAttendedAt(was.getLastAttendedAt()); // 마지막 참석 일시도(접속 중 표시. 2026-12-18)
                     }
                 }
                 row.setFresh(true);

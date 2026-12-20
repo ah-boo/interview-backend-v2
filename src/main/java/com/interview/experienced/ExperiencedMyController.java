@@ -30,6 +30,12 @@ public class ExperiencedMyController {
         return service.interview(id, personaId, user);
     }
 
+    /** 면접 방에 "지금 있다"고 알리고 면접위원의 참석 · 접속 중을 받는다(API 명세 12.1. 2026-12-18). 화면이 들어올 때와 20초쯤마다 부른다. */
+    @org.springframework.web.bind.annotation.PostMapping("/interviews/{id}/presence")
+    public ObjectNode presence(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        return service.presence(id, user);
+    }
+
     /** 면접 종류 코드와 지원자 번호로 면접 키를 찾는다(API 명세 12.2. 2026-12-18. 화면 주소 /interviews/exp/{면접 종류 코드}/{지원자 번호}). */
     @GetMapping("/interview-key")
     public ObjectNode interviewKey(@org.springframework.web.bind.annotation.RequestParam(required = false) String interviewType,

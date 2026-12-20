@@ -146,9 +146,6 @@ erDiagram
         string STAT
         date INTV_STRT_DT
         date INTV_END_DT
-        datetime REGEN_SCHD_DT
-        datetime REGEN_REQ_DT
-        string REGEN_REQ_ID
         string DEL_YN
         string REG_ID
         datetime REG_DT
@@ -303,7 +300,7 @@ erDiagram
 ```
 
 면접 일정도 새 구상(`docs/db-v2/20261204/new-grad-schedule-db.md`)의 표 셋이다(2026-12-05): 평가위원조 → 지원자 일정 · 면접위원 일정.
-일정은 채용 시즌 · 면접 종류(`PERSONALITY` 인성 · `JOB` 직무)마다 따로다. 같은 조 코드라도 인성 A1 과 직무 A1 은 다른 조다. 조의 면접일은 조 표에 하나만 둔다.
+일정은 채용 시즌 · 면접 종류(`JOB` 직무 · `PERSONALITY` 인성. 보여 주는 순서도 직무 → 인성. 2026-12-18)마다 따로다. 같은 조 코드라도 직무 A1 과 인성 A1 은 다른 조다. 조의 면접일은 조 표에 하나만 둔다.
 다시 올리거나 화면에서 조를 고치면 달라진 줄만 실제로 지우고 새로 넣는다. 조의 내용이 바뀌면 조의 수정일이 바뀐다(화면이 읽은 뒤에 다른 사람이 고쳤는지 이 값으로 안다).
 지원자 · 면접위원 표와는 외래 키 없이 접수번호 · 녹스아이디 글자로 잇는다. 한 조 안에서 면접 순서는 겹치지 않는다(서버가 맞춘다. 인덱스만 있다).
 
@@ -345,6 +342,7 @@ erDiagram
         string GRP_CD PK
         string USR_ID PK
         string ATND_YN
+        datetime LAST_ATND_DT
         string DEL_YN
         string REG_ID
         datetime REG_DT
@@ -454,11 +452,11 @@ erDiagram
     }
 ```
 
-질문 만들기는 새 구상의 표 다섯이다(2026-12-05 셋, 2026-12-14 면접 종류별 리포트 · 확인할 점 더함. 위 "신입 질문 만들기" 그림). 다시 만들기 예약은 채용 시즌 줄의 예약 칸 셋에 둔다(앞의 표 `IV_NG_REGEN_PLAN` 은 없앴다).
+질문 만들기는 새 구상의 표 다섯이다(2026-12-05 셋, 2026-12-14 면접 종류별 리포트 · 확인할 점 더함. 위 "신입 질문 만들기" 그림). 다시 만들기 예약은 표 `ITV_NEW_REGEN_SCHD`(채용 시즌 × 면접 종류마다 하나. 2026-12-18. 기본 키 `RECRT_ID` + `INTV_TYPE_CD`, 칸 10개, 외래 키는 채용 시즌)에 둔다. 그림에는 넣지 않았다.
 
 ## 4. 관리자 경력
 
-지원자 정보 일곱 가지와 첨부파일, 불러오기 기록 · 결과, 면접 일정 · 면접위원, 사전 리포트 · 면접 종류별 리포트 · 확인할 점 · 질문 만들기의 표 여섯(면접 종류별 리포트 · 확인할 점은 2026-12-15 더함), 면접 중 · 뒤의 표 아홉은 새 구상의 표 스물일곱이다(2026-12-05. 2026-12-06 부터 면접 방 · 받아 적은 말 · 추천 · AI 리포트 · 메일도 이 표가 원본이다. 아래 "경력 지원자와 불러오기" 그림. `docs/db-v2/20261204/experienced-db.md`).
+지원자 정보 일곱 가지와 첨부파일, 불러오기 기록 · 결과, 면접 일정 · 면접위원, 사전 리포트 · 면접 종류별 리포트 · 확인할 점 · 질문 만들기의 표 다섯(면접 종류별 리포트 · 확인할 점은 2026-12-15 더함), 면접 중 · 뒤의 표 일곱은 새 구상의 표 스물넷이다(2026-12-05. 2026-12-06 부터 면접 방 · 받아 적은 말 · 추천 · AI 리포트 · 메일도 이 표가 원본이다. 아래 "경력 지원자와 불러오기" 그림. `docs/db-v2/20261204/experienced-db.md`).
 
 **경력 지원자와 불러오기(새 구상)**
 
@@ -569,6 +567,7 @@ erDiagram
         string INTV_ID PK
         string USR_ID PK
         string ATND_YN
+        datetime LAST_ATND_DT
     }
     ITV_EXP_PRE_RPT {
         string PRE_RPT_ID PK
@@ -729,8 +728,8 @@ erDiagram
 | `ITV_NEW_APLCNT_*.APLCNT_NO` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 채용 시즌으로만 외래 키를 걸고 지원자 표끼리는 걸지 않는다 |
 | `ITV_NEW_APLCNT_SCHD.GRP_CD`, `ITV_NEW_INTVR_SCHD.GRP_CD` | 같은 시즌 · 같은 면접 종류의 평가위원조(`ITV_NEW_INTVR_GRP`) |
 | `ITV_EXP_INTV_SCHD_INTVR.USR_ID`, `ITV_EXP_FLW_ADPT.USR_ID`, `ITV_EXP_QST_ASK.USR_ID`, `ITV_EXP_MAIL_SEND.USR_ID` | 사내 `USERS.KNOX_ID`(녹스아이디)와 글자로 이어진다 |
-| `ITV_AGENT_MST.APLCNT_TYPE`, `ITV_AGENT_MST.INTV_TYPE_CD` | 지원자의 유형(`APPLICANT_TYPE`)과 면접의 유형(`INTERVIEW_TYPE`)의 이름. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
-| `REG_ID` · `UPD_ID` 칸(`REGEN_REQ_ID` 같은 `…_by` 칸 포함) | 사람의 녹스아이디를 글자로 적어 둔 것이다(서버가 넣은 줄은 `SYSTEM`). 사내 `USERS.KNOX_ID` 와 글자로 이어진다 |
+| `ITV_AGENT_MST.APLCNT_TYPE`, `ITV_AGENT_MST.INTV_TYPE_CD` | 지원자의 유형(enum `ApplicantType` 의 이름. 코드 그룹은 2026-12-15 에 없앴다)과 면접 종류 코드. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
+| `REG_ID` · `UPD_ID` 칸(`REGEN_REQ_ID` 같은 `…_ID` 사번 칸 포함) | 사람의 녹스아이디를 글자로 적어 둔 것이다(서버가 넣은 줄은 `SYSTEM`). 사내 `USERS.KNOX_ID` 와 글자로 이어진다 |
 
 ## 6. 표 목록
 
@@ -744,20 +743,20 @@ erDiagram
 | `ITV_EXP_APLCNT_ACT` | 12 | - |
 | `ITV_EXP_APLCNT_MOTV` | 9 | - |
 | `ITV_EXP_APLCNT_ATCH` | 22 | - |
-| `ITV_EXP_INTV_SCHD` | 14 | - |
-| `ITV_EXP_INTV_SCHD_INTVR` | 9 | - |
+| `ITV_EXP_INTV_SCHD` | 14 | `ITV_AGENT_MST` |
+| `ITV_EXP_INTV_SCHD_INTVR` | 10 | `ITV_EXP_INTV_SCHD` |
 | `ITV_EXP_PRE_RPT` | 18 | - |
-| `ITV_EXP_PRE_RPT_ATCH` | 10 | - |
-| `ITV_EXP_TYPE_RPT` | 22 | - |
-| `ITV_EXP_QST_MST` | 25 | - |
-| `ITV_EXP_QST_DTL` | 19 | - |
-| `ITV_EXP_INTV_SESS` | 14 | - |
-| `ITV_EXP_INTV_UTTR` | 16 | - |
-| `ITV_EXP_FLW_RCMD` | 16 | - |
-| `ITV_EXP_FLW_ADPT` | 8 | - |
-| `ITV_EXP_QST_ASK` | 10 | - |
-| `ITV_EXP_INTV_RPT` | 16 | - |
-| `ITV_EXP_MAIL_SEND` | 16 | - |
+| `ITV_EXP_PRE_RPT_ATCH` | 10 | `ITV_EXP_PRE_RPT`, `ITV_EXP_APLCNT_ATCH` |
+| `ITV_EXP_TYPE_RPT` | 22 | `ITV_AGENT_MST`, `ITV_EXP_PRE_RPT` |
+| `ITV_EXP_QST_MST` | 25 | `ITV_AGENT_MST`, `ITV_PERSONA_MST`, `ITV_EXP_PRE_RPT`, `ITV_EXP_TYPE_RPT`, `ITV_EXP_QST_MST` |
+| `ITV_EXP_QST_DTL` | 19 | `ITV_EXP_QST_MST`, `ITV_EXP_QST_DTL`, `ITV_QST_TYPE` |
+| `ITV_EXP_INTV_SESS` | 14 | `ITV_EXP_INTV_SCHD` |
+| `ITV_EXP_INTV_UTTR` | 16 | `ITV_EXP_INTV_SESS`, `ITV_EXP_QST_DTL` |
+| `ITV_EXP_FLW_RCMD` | 16 | `ITV_EXP_INTV_SESS`, `ITV_EXP_INTV_UTTR`, `ITV_EXP_QST_DTL` |
+| `ITV_EXP_FLW_ADPT` | 8 | `ITV_EXP_FLW_RCMD` |
+| `ITV_EXP_QST_ASK` | 10 | `ITV_EXP_QST_DTL`, `ITV_EXP_FLW_RCMD` |
+| `ITV_EXP_INTV_RPT` | 16 | `ITV_EXP_INTV_SCHD` |
+| `ITV_EXP_MAIL_SEND` | 16 | `ITV_EXP_INTV_RPT` |
 | `ITV_EXP_APLCNT_IMP` | 18 | - |
 | `ITV_EXP_APLCNT_IMP_RSLT` | 12 | `ITV_EXP_APLCNT_IMP` |
 | `ITV_PERSONA_MST` | 14 | - |
@@ -767,7 +766,7 @@ erDiagram
 | `ITV_FLW_SET` | 9 | `ITV_AGENT_MST` |
 | `ITV_RPT_SET` | 11 | `ITV_AGENT_MST` |
 | `ITV_RPT_ITM` | 10 | `ITV_AGENT_MST` |
-| `ITV_NEW_RECRT_MST` | 14 | - |
+| `ITV_NEW_RECRT_MST` | 11 | - |
 | `ITV_NEW_APLCNT_MST` | 17 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_INFO` | 66 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_EDU` | 27 | `ITV_NEW_RECRT_MST` |
@@ -778,8 +777,9 @@ erDiagram
 | `ITV_NEW_APLCNT_CARR` | 18 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_ESSAY` | 15 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_INTVR_GRP` | 9 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_REGEN_SCHD` | 10 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_SCHD` | 14 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
-| `ITV_NEW_INTVR_SCHD` | 11 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
+| `ITV_NEW_INTVR_SCHD` | 12 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
 | `ITV_NEW_PRE_RPT` | 20 | `ITV_NEW_RECRT_MST`, `ITV_NEW_APLCNT_MST` |
 | `ITV_NEW_TYPE_RPT` | 24 | `ITV_NEW_RECRT_MST`, `ITV_AGENT_MST`, `ITV_NEW_PRE_RPT` |
 | `ITV_NEW_QST_MST` | 27 | `ITV_NEW_RECRT_MST`, `ITV_AGENT_MST`, `ITV_NEW_APLCNT_MST`, `ITV_PERSONA_MST`, `ITV_NEW_PRE_RPT`, `ITV_NEW_TYPE_RPT`, `ITV_NEW_QST_MST` |

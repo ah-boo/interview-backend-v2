@@ -131,7 +131,8 @@ class ExpSchedule {
         ObjectNode src = row.source;
         List<String[]> members = new ArrayList<String[]>();
         for (JsonNode v : src.path("interviewers")) {
-            members.add(new String[] { s(v, "employee_no"), s(v, "name"), s(v, "dept_name"), s(v, "knox_id") });
+            members.add(new String[] { s(v, "employee_no"), s(v, "name"), s(v, "dept_name"), s(v, "knox_id"),
+                    v.path("attended").asBoolean(false) ? "Y" : "" });
         }
         LocalDateTime endedAt = row.room != null && row.room.getEndedAt() != null ? row.room.getEndedAt() : row.end;
         return viewOf(keyOf(row), ExpViews.applicantRef(data, s(src, "applicant_id")), s(src, "interview_type"), row.agent,
@@ -141,7 +142,7 @@ class ExpSchedule {
 
     /**
      * 일정 한 줄의 응답을 값만 받아 만든다(스냅숏으로 읽은 것과 조회 매퍼로 읽은 것이 같은 응답을 내게 한 곳에 둔다. 2026-12-06).
-     * interviewers 의 한 줄은 { 사번, 이름, 부서, 녹스아이디 }. 글은 앞뒤 빈칸을 뺀 것을 받는다.
+     * interviewers 의 한 줄은 { 사용자 ID, 이름, 부서, 녹스아이디, 참석("Y" 또는 빈 글) }. 글은 앞뒤 빈칸을 뺀 것을 받는다.
      */
     static ObjectNode viewOf(String interviewKey, ObjectNode applicantRef, String kindCode, AgentConfigDtos.AgentDto agent, String matchStatus,
             String date, String startTime, String endTime, LocalDateTime start, LocalDateTime endedAt, String roomName,
@@ -169,6 +170,8 @@ class ExpSchedule {
             m.put("name", v[1]);
             m.put("department", v[2]);
             m.put("knoxId", v[3]);
+            // 면접일에 면접 방에 들어왔는가(ATND_YN. 2026-12-18)
+            m.put("attended", v.length > 4 && "Y".equals(v[4]));
         }
         o.put("status", status);
         return o;

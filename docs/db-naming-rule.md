@@ -351,7 +351,7 @@
 | 경력 | `experienced_mail_delivery` | `ITV_EXP_MAIL_SEND` | 경력 메일 발송 |
 | 경력 | `experienced_job_description` | `ITV_EXP_JD_MST` | 경력 JD |
 
-## 부록 B. 칸 이름 (323가지)
+## 부록 B. 칸 이름 (324가지)
 
 같은 이름의 칸은 어느 표에서나 같은 새 이름을 쓴다. 한글 이름은 설계의 칸 설명에서 가져왔고, 설명이 길면 약어 사전의 한글 뜻을 이어 적었다. 자세한 뜻은 DB 명세서에 있다.
 
@@ -525,6 +525,7 @@
 | `lab_name` | `LAB_NM` | 연구실 | 1 |
 | `language` | `LANG` | 언어 | 1 |
 | `last_attempted_at` | `LAST_ATMPT_DT` | 마지막 시도 일시 | 9 |
+| `last_attended_at` | `LAST_ATND_DT` | 마지막 참석 일시 | 2 |
 | `leave_at` | `RETR_DT` | 퇴사일 | 1 |
 | `leave_year_month` | `RETR_YYYYMM` | 퇴사 연월 | 1 |
 | `liberal_credit` | `LBRL_CRDT` | 교양기타이수학점 | 1 |

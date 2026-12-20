@@ -52,6 +52,10 @@ public class NewGradMyService {
     private final NewGradAskedMarks askedMarks;
     private final NewGradMyGroupList myGroupList;
     private final NewGradScheduleStore scheduleStore;
+    private final NewGradInterviewerScheduleRepository memberRepository;
+    private final NewGradInterviewerGroupRepository groupRepository;
+    private final com.interview.user.PersonDirectory people;
+    private final com.interview.common.Presence presence;
 
     /** 내가 들어가는 조: 진행 중인 시즌 모두에서(날짜 → 시즌 → 면접 종류 → 조 코드 순. 날짜 없는 조는 맨 뒤). 조회 매퍼로 내 조만 읽는다. */
     public ObjectNode groups(CurrentUser user) {
@@ -72,6 +76,56 @@ public class NewGradMyService {
         if (Times.today().toString().equals(g.date)) { // 다른 날은 시즌을 잠그지 않는다. 날짜는 잠근 뒤에 다시 본다
             scheduleStore.attendToday(season.getId(), g.kind, g.code, user.getEmployeeNo());
         }
+    }
+
+    /**
+     * 조 면접 화면에 "지금 있다"고 알리고, 그 조의 면접위원이 누가 참석했고 누가 접속 중인지 받는다(2026-12-18. API 명세 12.1).
+     * 응답 { onlineSeconds, interviewers[{ employeeNo, name, attended, online, me }] }(녹스아이디 순). 조(시즌 × 면접 종류 × 조)마다 따로다:
+     * 신입은 한 조가 지원자 여럿을 잇달아 보므로 지원자마다가 아니라 조마다 본다.
+     * 볼 수 있는 사람은 조 면접 화면과 같다: 진행 중이 아닌 시즌은 404 SEASON_NOT_OPEN, 내가 들어가는 조가 아니면 404 GROUP_NOT_FOUND.
+     * 면접일이면 내 참석을 남기고(enter 와 같다. 이미 참석이면 그대로) 내 줄의 마지막 참석 일시를 지금으로 바꾼다. 다른 날이면 읽기만 한다.
+     * 화면이 20초쯤마다 부르므로 시즌 전체(지원자 · 일정)를 읽지 않는다(그 조의 면접위원 줄과 조의 면접 날짜만).
+     */
+    public ObjectNode presence(String seasonId, String type, String code, CurrentUser user) {
+        NewGradRecruitment season = season(seasonId);
+        List<NewGradInterviewerSchedule> members = type == null || code == null ? new ArrayList<NewGradInterviewerSchedule>()
+                : memberRepository.findByRecruitmentIdAndInterviewKindCodeAndGroupCodeAndDeletedFalseOrderByUserIdAsc(season.getId(), type, code);
+        String me = user.getEmployeeNo();
+        NewGradInterviewerSchedule mine = null;
+        for (NewGradInterviewerSchedule m : members) {
+            if (m.getUserId().equals(me)) {
+                mine = m;
+            }
+        }
+        if (mine == null) {
+            throw ApiException.notFound("GROUP_NOT_FOUND", "내가 들어가는 조가 아닙니다.");
+        }
+        java.time.LocalDateTime now = Times.now();
+        java.time.LocalDateTime interviewAt = groupRepository.interviewAtOf(season.getId(), type, code).orElse(null);
+        boolean seen = false;
+        if (interviewAt != null && interviewAt.toLocalDate().equals(Times.today())) {
+            if (!Boolean.TRUE.equals(mine.getAttended())) {
+                // 아직 참석이 아니다: enter 와 같은 길로 남긴다(시즌을 잠그고 날짜를 다시 본다). 한 번뿐이다
+                scheduleStore.attendToday(season.getId(), type, code, me);
+            }
+            seen = memberRepository.seen(season.getId(), type, code, me, Boolean.TRUE, now) == 1;
+        }
+        List<String> numbers = new ArrayList<String>();
+        for (NewGradInterviewerSchedule m : members) {
+            numbers.add(m.getUserId());
+        }
+        Map<String, com.interview.user.PersonDirectory.Person> persons = people.findAll(numbers);
+        ObjectNode out = Json.object();
+        out.put("onlineSeconds", presence.onlineSeconds());
+        ArrayNode list = out.putArray("interviewers");
+        for (NewGradInterviewerSchedule m : members) {
+            boolean isMe = m.getUserId().equals(me);
+            com.interview.user.PersonDirectory.Person p = persons.get(m.getUserId());
+            // 방금 바꾼 내 줄은 다시 읽지 않고 지금으로 본다
+            presence.add(list, m.getUserId(), p == null || p.getName() == null ? NewGradNames.UNKNOWN : p.getName(),
+                    Boolean.TRUE.equals(m.getAttended()) || (isMe && seen), isMe && seen ? now : m.getLastAttendedAt(), isMe, now);
+        }
+        return out;
     }
 
     /** 그 시즌에서 지원자 한 명의 지원자 정보만 읽는다(면접 일정은 시즌 전체. 2026-12-07). */

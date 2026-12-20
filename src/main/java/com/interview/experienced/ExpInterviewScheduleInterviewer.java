@@ -48,6 +48,13 @@ public class ExpInterviewScheduleInterviewer extends AuditedRow implements Persi
     @Column(name = "ATND_YN", length = 1)
     private Boolean attended;
 
+    /**
+     * 마지막 참석 일시(2026-12-18). 참석한 면접위원의 화면이 면접일에 면접 방에서 마지막으로 "지금 있다"고 알린 때. 이때부터 정해 둔 시간 안이면 접속 중이다
+     * ({@link com.interview.common.Presence}). 참석이 비어 있으면 이것도 비어 있다. 이 칸만 바꿀 때는 수정아이디 · 수정일을 바꾸지 않는다.
+     */
+    @Column(name = "LAST_ATND_DT")
+    private java.time.LocalDateTime lastAttendedAt;
+
     @Transient
     private boolean fresh;
 

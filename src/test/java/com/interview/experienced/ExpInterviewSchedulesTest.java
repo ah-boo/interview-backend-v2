@@ -449,6 +449,101 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
     }
 
     /**
+     * 접속 중(2026-12-18. API 명세 12.1): 면접 방이 "지금 있다"고 알리면 참석한 내 줄의 마지막 참석 일시만 바뀌고, 그 면접의 면접위원이 누가 참석했고
+     * 누가 접속 중인지 돌려준다. 참석은 앞과 같이 방 열기가 남긴다. 일정을 다시 받아도 남는 사람의 값은 그대로이고, 면접 날짜가 바뀌면 참석과 함께 비운다.
+     */
+    @Test
+    void presenceRecordsLastSeenAndTellsWhoIsOnline() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String today = Times.today().toString();
+        String later = Times.today().plusDays(300).toString();
+        try {
+            refresh(with(base, row("T3-PRES", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004")), new HashSet<String>());
+            final String key = scheduleRepository.findByScheduleNumber("T3-PRES").get().getInterviewId();
+            String first = login("E1003");
+            String second = login("E1004");
+            String url = "/api/v1/me/experienced/interviews/" + key + "/presence";
+
+            // 볼 수 있는 사람은 면접 방과 같다: 그 면접의 면접위원만(관리자도 안 된다)
+            api(HttpMethod.POST, login("E1002"), url, null).expect(403);
+            api(HttpMethod.POST, admin, url, null).expect(403);
+            assertThat(api(HttpMethod.POST, first, "/api/v1/me/experienced/interviews/EIV0000000000000000/presence", null).expect(404).json.get("code")
+                    .asText()).isEqualTo("INTERVIEW_NOT_FOUND");
+
+            // 방을 열기 전(참석이 아니다): 읽기만 한다
+            JsonNode before = api(HttpMethod.POST, first, url, null).expect(200).json;
+            assertThat(before.get("onlineSeconds").asInt()).isEqualTo(60);
+            assertThat(before.get("interviewers").size()).isEqualTo(2);
+            assertThat(before.get("interviewers").get(0).get("employeeNo").asText()).isEqualTo("E1003");
+            assertThat(before.get("interviewers").get(0).get("me").asBoolean()).isTrue();
+            assertThat(before.get("interviewers").get(0).get("attended").asBoolean()).isFalse();
+            assertThat(before.get("interviewers").get(0).get("online").asBoolean()).isFalse();
+            assertThat(attended(key, "E1003")).as("알리는 것만으로는 참석이 아니다(방 열기가 남긴다)").isNull();
+            assertThat(member(key, "E1003").getLastAttendedAt()).isNull();
+
+            // 방을 열고 알린다: 참석이고 접속 중이다. 들어오지 않은 사람은 그대로다
+            api(HttpMethod.POST, first, "/api/v1/interviews/" + key + "/room", null).expect(200);
+            LocalDateTime updatedAt = member(key, "E1003").getUpdatedAt();
+            JsonNode one = api(HttpMethod.POST, first, url, null).expect(200).json.get("interviewers");
+            java.util.List<String> fields = new java.util.ArrayList<String>();
+            one.get(0).fieldNames().forEachRemaining(fields::add);
+            assertThat(fields).as("ID · 이름 말고 다른 사람 정보는 주지 않는다").containsExactly("employeeNo", "name", "attended", "online", "me");
+            assertThat(one.get(0).get("attended").asBoolean()).isTrue();
+            assertThat(one.get(0).get("online").asBoolean()).isTrue();
+            assertThat(one.get(1).get("employeeNo").asText()).isEqualTo("E1004");
+            assertThat(one.get(1).get("attended").asBoolean()).isFalse();
+            assertThat(one.get(1).get("online").asBoolean()).isFalse();
+            assertThat(member(key, "E1003").getLastAttendedAt()).isNotNull();
+            assertThat(member(key, "E1003").getUpdatedAt()).as("마지막 참석 일시만 바꾼다(수정일은 그대로)").isEqualTo(updatedAt);
+            assertThat(member(key, "E1004").getLastAttendedAt()).as("알리지 않은 사람의 줄은 그대로").isNull();
+
+            // 관리자 면접 일정 응답에 참석이 나온다
+            JsonNode item = null;
+            for (JsonNode i : apiGet(admin, BASE + "/schedule?date=" + today + "&size=200").expect(200).json.get("items")) {
+                if (key.equals(i.get("interviewId").asText())) {
+                    item = i;
+                }
+            }
+            assertThat(item).isNotNull();
+            for (JsonNode m : item.get("interviewers")) {
+                assertThat(m.get("attended").asBoolean()).isEqualTo("E1003".equals(m.get("employeeNo").asText()));
+            }
+
+            // 알린 지 정해 둔 시간(60초)이 지나면 접속 중이 아니다(참석은 남는다)
+            ExpInterviewScheduleInterviewer away = member(key, "E1003");
+            away.setLastAttendedAt(Times.now().minusSeconds(61));
+            interviewerRepository.saveAndFlush(away);
+            api(HttpMethod.POST, second, "/api/v1/interviews/" + key + "/room", null).expect(200);
+            JsonNode seenBySecond = api(HttpMethod.POST, second, url, null).expect(200).json.get("interviewers");
+            assertThat(seenBySecond.get(0).get("attended").asBoolean()).isTrue();
+            assertThat(seenBySecond.get(0).get("online").asBoolean()).as("60초 넘게 알리지 않았다").isFalse();
+            assertThat(seenBySecond.get(1).get("online").asBoolean()).isTrue();
+            assertThat(seenBySecond.get(1).get("me").asBoolean()).isTrue();
+            assertThat(api(HttpMethod.POST, first, url, null).expect(200).json.get("interviewers").get(0).get("online").asBoolean()).isTrue();
+
+            // 같은 날 장소가 바뀐 일정을 다시 받아도 남는 사람의 값은 그대로다
+            refresh(with(base, row("T3-PRES", NO_SCHEDULE, "JOB", today, "15:00", "16:00", "T동 2호", "E1003", "E1004")), new HashSet<String>());
+            assertThat(attended(key, "E1003")).isTrue();
+            assertThat(member(key, "E1003").getLastAttendedAt()).isNotNull();
+
+            // 면접 날짜가 바뀌면 참석과 함께 비우고, 면접일이 아니면 알려도 기록하지 않는다
+            refresh(with(base, row("T3-PRES", NO_SCHEDULE, "JOB", later, "15:00", "16:00", "T동 2호", "E1003", "E1004")), new HashSet<String>());
+            assertThat(attended(key, "E1003")).as("날짜가 바뀜").isNull();
+            assertThat(member(key, "E1003").getLastAttendedAt()).as("날짜가 바뀜").isNull();
+            assertThat(member(key, "E1004").getLastAttendedAt()).as("날짜가 바뀜").isNull();
+            JsonNode otherDay = api(HttpMethod.POST, first, url, null).expect(200).json.get("interviewers");
+            assertThat(otherDay.get(0).get("attended").asBoolean()).isFalse();
+            assertThat(otherDay.get(0).get("online").asBoolean()).isFalse();
+            assertThat(member(key, "E1003").getLastAttendedAt()).as("면접일이 아님").isNull();
+        } finally {
+            removeRooms();
+            removeAddedRows(base);
+        }
+    }
+
+    /**
      * 불러오기와 방 열기가 겹칠 때(PR 검토에서 나온 것. 2026-12-17). 불러오기의 트랜잭션을 열어 둔 채 방을 연다.
      * 바뀌지 않은 일정의 방은 기다리지 않고 열리고 참석도 지워지지 않는다. 날짜를 바꾸는 일정이면 끝날 때까지 기다렸다가 바뀐 날짜를 보고 기록하지 않는다.
      */

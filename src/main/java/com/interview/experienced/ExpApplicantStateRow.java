@@ -26,6 +26,8 @@ public class ExpApplicantStateRow {
     private String interviewId;
     private String interviewKindCode;
     private LocalDateTime startAt;
+    /** 끝 시각(없을 수 있다. HR면접이 기술면접을 기다리는지 가를 때 쓴다. 2026-12-21) */
+    private LocalDateTime endAt;
     private String matchStatus;
     private String agentId;
     // 첨부파일

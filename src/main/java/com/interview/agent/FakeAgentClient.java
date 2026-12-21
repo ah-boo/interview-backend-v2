@@ -94,6 +94,7 @@ public class FakeAgentClient implements AgentClient {
     @Override
     public AgentDtos.BriefingResponse createBriefing(AgentDtos.BriefingRequest request) {
         record(request);
+        // 앞 면접의 결과(previousInterviews. 2026-12-21)는 받은 요청에 남기기만 한다(getRecorded). 견본 응답은 그것으로 달라지지 않는다
         String failing = failingJobTitle;
         if (failing != null && failing.equals(request.getJobTitle())) {
             throw new AgentException(AgentException.AGENT_UNAVAILABLE, "Agent 가 응답하지 않습니다. (가짜 장애)", null);

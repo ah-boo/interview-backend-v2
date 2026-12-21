@@ -103,6 +103,8 @@ class HttpAgentClientTest {
         assertThat(sent.has("applicantTypeName")).isFalse();
         assertThat(sent.has("persona")).isFalse();
         assertThat(sent.has("predictedFollowUps")).isFalse();
+        // 앞 면접의 결과(previousInterviews. 2026-12-21)도 없으면 보내지 않는다
+        assertThat(sent.has("previousInterviews")).isFalse();
         // /health 에 llmStatus·sttStatus 가 없으면 null 이다.
         assertThat(client.health().isUp()).isTrue();
         assertThat(client.health().getLlmStatus()).isNull();
@@ -128,6 +130,15 @@ class HttpAgentClientTest {
         request.setApplicantTypeName("기업경력+박사");
         request.setPersona(new AgentDtos.PersonaPart("행동 탐색형", "설명", "실제 사례를 묻는다.", "LONG", "빠진 단계를 다시 묻는다.", "지킬 것"));
         request.setPredictedFollowUps(3);
+        // 앞 면접의 결과(API 명세 4.1 previousInterviews. 2026-12-21): 경력 HR면접에 기술면접의 AI 리포트를 싣는다
+        AgentDtos.PreviousInterviewPart previous = new AgentDtos.PreviousInterviewPart();
+        previous.setInterviewType("JOB");
+        previous.setInterviewTypeName("기술면접");
+        previous.setHeadline("한 줄 총평");
+        previous.setOverallComment("코멘트");
+        previous.setConcerns(java.util.Collections.singletonList("기여 범위가 불분명"));
+        previous.setCheckResults(java.util.Collections.singletonList(new AgentDtos.PreviousCheckResult("협업 경험", "PARTIAL", "일부만 확인")));
+        request.setPreviousInterviews(java.util.Collections.singletonList(previous));
 
         AgentDtos.BriefingResponse response = client.createBriefing(request);
 
@@ -142,6 +153,17 @@ class HttpAgentClientTest {
         assertThat(sent.has("questionCount")).isFalse();
         assertThat(receivedBody.get("/internal/v1/briefings")).doesNotContain(":null");
         assertThat(sent.get("predictedFollowUps").asInt()).isEqualTo(3);
+        com.fasterxml.jackson.databind.JsonNode prev = sent.get("previousInterviews").get(0);
+        assertThat(prev.get("interviewType").asText()).isEqualTo("JOB");
+        assertThat(prev.get("interviewTypeName").asText()).isEqualTo("기술면접");
+        assertThat(prev.get("headline").asText()).isEqualTo("한 줄 총평");
+        assertThat(prev.get("overallComment").asText()).isEqualTo("코멘트");
+        assertThat(prev.get("strengths").size()).isZero();
+        assertThat(prev.get("concerns").get(0).asText()).isEqualTo("기여 범위가 불분명");
+        assertThat(prev.get("nextRoundChecks").size()).isZero();
+        assertThat(prev.get("checkResults").get(0).get("title").asText()).isEqualTo("협업 경험");
+        assertThat(prev.get("checkResults").get(0).get("status").asText()).isEqualTo("PARTIAL");
+        assertThat(prev.get("checkResults").get(0).get("finding").asText()).isEqualTo("일부만 확인");
         assertThat(sent.get("persona").get("name").asText()).isEqualTo("행동 탐색형");
         assertThat(sent.get("persona").get("interviewStyle").asText()).isEqualTo("실제 사례를 묻는다.");
         assertThat(sent.get("persona").get("questionLength").asText()).isEqualTo("LONG");

@@ -34,6 +34,7 @@
            s.APLCNT_NO AS applicant_number,
            s.INTV_TYPE_CD AS interview_kind_code,
            s.STRT_DT AS start_at,
+           s.END_DT AS end_at,
            s.MATCH_STAT AS match_status,
            s.AGENT_ID AS agent_id
       FROM ${tablePrefix}ITV_EXP_INTV_SCHD s

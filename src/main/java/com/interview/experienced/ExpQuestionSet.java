@@ -58,6 +58,8 @@ public class ExpQuestionSet extends AuditedRow {
     public static final String CAUSE_FIRST = "FIRST";
     public static final String CAUSE_ATTACHMENT_CHANGED = "ATTACHMENT_CHANGED";
     public static final String CAUSE_MANUAL = "MANUAL";
+    /** 기술면접의 AI 리포트가 끝나 HR면접의 면접 종류별 리포트 · 질문을 다시 만들었다(자동. 2026-12-21. API 명세 11.3). */
+    public static final String CAUSE_PREVIOUS_INTERVIEW = "PREVIOUS_INTERVIEW";
 
     @Id
     @GeneratedValue(generator = "expQuestionSetId")
@@ -126,7 +128,7 @@ public class ExpQuestionSet extends AuditedRow {
     @Column(name = "PROMPT_VER", length = 30)
     private String promptVersion;
 
-    /** 만든 까닭 FIRST · ATTACHMENT_CHANGED · MANUAL. */
+    /** 만든 까닭 FIRST · ATTACHMENT_CHANGED · MANUAL · PREVIOUS_INTERVIEW. */
     @Column(name = "CRT_CAUSE", nullable = false, length = 30)
     private String creationCause;
 

@@ -140,12 +140,10 @@ public class NewGradColumns {
     }
 
     /**
-     * 채용차수를 비교하는 값: 공백을 모두 떼고 대문자로. 채용차수는 숫자로 온다(2026-12-21 사용자): 숫자만 있으면 앞의 0 을 뗀다
-     * (엑셀 서식으로 "01" 처럼 보이는 칸도 1 과 같다).
+     * 채용차수를 비교하는 값: 공백을 모두 떼고 대문자로. 채용차수는 숫자로 온다(2026-12-21 사용자. 65 · 64 처럼 오고 앞에 0 을 붙여 오지 않는다).
      */
     static String roundKey(String round) {
-        String k = squash(round).toUpperCase(Locale.ROOT);
-        return k.matches("\\d+") ? k.replaceFirst("^0+(?=\\d)", "") : k;
+        return squash(round).toUpperCase(Locale.ROOT);
     }
 
     /** 그 채용차수의 신입 유형 코드. 짝이 없거나 비었으면 null(부르는 쪽이 공채로 본다). */

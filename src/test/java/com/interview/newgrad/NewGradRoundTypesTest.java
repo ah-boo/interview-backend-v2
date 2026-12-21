@@ -26,19 +26,17 @@ class NewGradRoundTypesTest {
         assertThat(NewGradColumns.roundTypes(null)).isEmpty();
     }
 
-    /** 채용차수는 숫자로 온다(2026-12-21): 앞의 0 은 떼고 비교한다. 숫자가 아닌 값은 그대로 둔다. */
+    /** 채용차수는 숫자로 온다(2026-12-21. 65 · 64 처럼 온다): 같은 숫자끼리만 짝이 맞는다. */
     @Test
-    void numericRoundsIgnoreLeadingZeros() {
+    void numericRoundsMatchOnlyTheSameNumber() {
         Map<String, List<String>> byType = new LinkedHashMap<String, List<String>>();
-        byType.put("OPEN", Arrays.asList("1", "2"));
-        byType.put("INTERN", Arrays.asList("04"));
+        byType.put("OPEN", Arrays.asList("64", "65"));
+        byType.put("INTERN", Arrays.asList("6"));
         Map<String, String> rounds = NewGradColumns.roundTypes(byType);
-        assertThat(rounds.get(NewGradColumns.roundKey("01"))).isEqualTo("OPEN");
-        assertThat(rounds.get(NewGradColumns.roundKey(" 4 "))).as("표에 04 로 적어도 4 와 같다").isEqualTo("INTERN");
-        assertThat(rounds.get(NewGradColumns.roundKey("0"))).as("0 은 0 으로 남는다").isNull();
-        assertThat(NewGradColumns.roundKey("0")).isEqualTo("0");
-        assertThat(NewGradColumns.roundKey("10")).isEqualTo("10");
-        assertThat(rounds.get(NewGradColumns.roundKey("12"))).as("짝이 없는 숫자").isNull();
+        assertThat(rounds.get(NewGradColumns.roundKey("65"))).isEqualTo("OPEN");
+        assertThat(rounds.get(NewGradColumns.roundKey(" 6 "))).as("공백은 뗀다").isEqualTo("INTERN");
+        assertThat(rounds.get(NewGradColumns.roundKey("66"))).as("짝이 없는 숫자").isNull();
+        assertThat(rounds.get(NewGradColumns.roundKey("5"))).as("65 의 일부가 맞는 것으로 보지 않는다").isNull();
     }
 
     @Test

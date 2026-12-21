@@ -187,6 +187,9 @@ public class NewGradApplicantService {
     /**
      * 다시 올리기 앞뒤를 견준다(그 정보의 줄만): 줄이 달라진 지원자의 지금 쓰는 사전 리포트 · 질문 묶음에 "다시 만들 것"을 켜고,
      * 기본사항에서 빠진 지원자의 사전 리포트 · 질문에는 지움 표시를 한다. 처음 올린 지원자는 표시할 것이 없다.
+     * 채용차수가 바뀌어 유형이 바뀐 지원자(기본사항)도 사전 리포트 · 질문에 지움 표시를 한다(2026-12-21 사용자 결정: 유형이 바뀌면 새로 만든다).
+     * 앞 유형의 에이전트로 만든 질문 · 면접 종류별 리포트는 새 유형에서 쓰지 않기 때문이다. 그 지원자는 처음 올린 지원자처럼 "미생성"이 되어
+     * 저녁 자동 생성 · "사전 리포트가 없는 지원자 모두 만들기" · 지원자의 다시 만들기가 새 유형으로 만든다. 면접일이 지나 줄을 그대로 둔 지원자는 줄이 같아 해당하지 않는다.
      */
     private void markChanges(NewGradStore.Snapshot before, NewGradStore.Snapshot after, String kind, boolean basic, String who,
             LocalDateTime now) {
@@ -200,6 +203,10 @@ public class NewGradApplicantService {
             List<ObjectNode> a = was.get(no);
             List<ObjectNode> b = is.get(no);
             if (basic && b == null) {
+                removed.add(no);
+            } else if (basic && a != null && !a.isEmpty() && !b.isEmpty()
+                    && !NewGradCandidates.typeCode(a.get(0)).equals(NewGradCandidates.typeCode(b.get(0)))) {
+                // 유형이 바뀌었다: 앞 유형으로 만든 것을 지우고 새로 만든다
                 removed.add(no);
             } else if (!String.valueOf(a).equals(String.valueOf(b))) {
                 changed.add(no);

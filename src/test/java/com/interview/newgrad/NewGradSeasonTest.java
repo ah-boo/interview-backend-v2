@@ -208,7 +208,7 @@ class NewGradSeasonTest extends ApiTestSupport {
         String[] headers = { "접수번호", "이름", "유형", "채용차수" };
         JsonNode basic = uploadTo(admin, SEASONS + "/" + id + "/applicant-files", "기본사항.xlsx", sheet(headers, new String[][] {
                 { "SE-3001", "차수인턴", "공채", "4" },
-                { "SE-3002", "차수장학", "인턴", " 09 " },
+                { "SE-3002", "차수장학", "인턴", " 9 " },
                 { "SE-3003", "차수공채", "장학생", "3" },
                 { "SE-3004", "차수모름", "인턴", "10" },
                 { "SE-3005", "차수없음", "장학생", "" } }), "table", "applicant").expect(200).json;
@@ -216,7 +216,7 @@ class NewGradSeasonTest extends ApiTestSupport {
         assertThat(basic.get("unmatchedRounds").asInt()).as("짝이 없는 차수와 빈 차수").isEqualTo(2);
 
         assertThat(typeOf(id, "SE-3001")).as("파일의 유형 열이 아니라 채용차수").isEqualTo("INTERN");
-        assertThat(typeOf(id, "SE-3002")).as("공백과 앞의 0 은 떼고 비교한다").isEqualTo("SCHOLARSHIP");
+        assertThat(typeOf(id, "SE-3002")).as("공백은 떼고 비교한다").isEqualTo("SCHOLARSHIP");
         assertThat(typeOf(id, "SE-3003")).isEqualTo("OPEN");
         assertThat(typeOf(id, "SE-3004")).as("짝이 없으면 공채").isEqualTo("OPEN");
         assertThat(typeOf(id, "SE-3005")).as("비면 공채").isEqualTo("OPEN");

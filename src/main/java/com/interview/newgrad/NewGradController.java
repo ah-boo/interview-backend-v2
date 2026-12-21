@@ -1,5 +1,7 @@
 package com.interview.newgrad;
 
+import java.util.List;
+
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -124,8 +126,9 @@ public class NewGradController {
         return scheduleService.files(seasonId);
     }
 
+    /** 일정 파일 올리기. 같은 면접 종류 · 같은 파일 종류의 파일을 여러 개("file" 을 여러 번) 함께 받아 합쳐 넣는다(2026-12-21). */
     @PostMapping(value = "/schedule-files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ObjectNode uploadScheduleFile(@PathVariable(required = false) String seasonId, @RequestPart(value = "file", required = false) MultipartFile file,
+    public ObjectNode uploadScheduleFile(@PathVariable(required = false) String seasonId, @RequestPart(value = "file", required = false) List<MultipartFile> file,
             @RequestParam(value = "kind", required = false) String kind, @RequestParam(value = "interviewType", required = false) String interviewType,
             @AuthenticationPrincipal CurrentUser user) {
         return scheduleService.upload(seasonId, kind, interviewType, file, user);

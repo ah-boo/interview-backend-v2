@@ -157,6 +157,21 @@ public abstract class ApiTestSupport {
         return perform(builder);
     }
 
+    /** 파일 여러 개("file" 을 여러 번)와 글자 값들(이름, 값 차례)을 multipart 로 올린다(예: 신입 일정 파일 여러 개. 2026-12-21). */
+    protected Result uploadFilesTo(String token, String url, java.util.Map<String, byte[]> files, String... params) throws Exception {
+        org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder builder = multipart(url);
+        for (java.util.Map.Entry<String, byte[]> f : files.entrySet()) {
+            builder.file(new MockMultipartFile("file", f.getKey(), XLSX, f.getValue()));
+        }
+        for (int i = 0; i + 1 < params.length; i += 2) {
+            builder.param(params[i], params[i + 1]);
+        }
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        return perform(builder);
+    }
+
     protected byte[] download(String token, String url) throws Exception {
         MockHttpServletResponse response = mockMvc.perform(get(url).header("Authorization", "Bearer " + token))
                 .andReturn().getResponse();

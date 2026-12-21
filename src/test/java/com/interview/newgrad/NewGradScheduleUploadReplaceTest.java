@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -29,7 +30,9 @@ import com.interview.common.Times;
 import com.interview.support.ApiTestSupport;
 
 /**
- * 신입 면접 일정 파일(지원자 일정, 면접위원) 다시 올리기(2026-12-14): 그 면접 종류 · 그 파일의 줄 전체가 새 파일의 줄로 바뀐다.
+ * 신입 면접 일정 파일(지원자 일정, 면접위원) 올리기.
+ * - 2026-12-21 사용자 결정: 같은 면접 종류의 파일 여러 개(면접 차수마다 따로 온 파일)를 한 번에 받아 합쳐 넣고,
+ *   다시 올리면 파일에 든 조만 바뀐다(파일에 없는 조는 그대로). 그 전(2026-12-14)에는 그 면접 종류 · 그 파일의 줄 전체가 바뀌었다.
  * 올린 파일은 종류마다 하나라 다른 테스트와 같은 줄을 본다. 그래서 테스트마다 시작할 때 이 테스트가 올리는 세 종류(기본사항, 일정 두 가지)의
  * 저장된 줄을 따로 들어 두고 비운 뒤, 끝날 때 들어 둔 것으로 되돌린다(NewGradUploadReplaceTest 와 같은 방식).
  */
@@ -102,27 +105,130 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
         }
     }
 
+    /**
+     * 2026-12-21 사용자 결정: 다른 부분에 넣은 파일(지원자 일정 부분에 면접위원 파일 등)은 창에서 미리 경고하지 않고, 서버가 첫 줄의 열 이름을 보고 알린다.
+     * 어느 양식도 아니면 본래 오류(HEADER_MISSING)다. 여러 파일에서 한 조의 면접일이 섞이면 어느 파일 · 어느 줄끼리 다른지 적는다.
+     */
     @Test
-    void uploadingAScheduleFileAgainReplacesTheWholeFile() throws Exception {
+    void fileOfTheOtherKindAndMixedDatesAcrossFilesAreExplained() throws Exception {
+        String admin = login("E1001");
+        Map<String, byte[]> members = new LinkedHashMap<String, byte[]>();
+        members.put("65_직무_면접위원.xlsx", sheet(MEMBERS, new String[][] { { "WK1", "1", "E1002", "박준호" } }));
+        JsonNode asSeats = uploadFilesTo(admin, BASE + "/schedule-files", members, "kind", "APPLICANT", "interviewType", "JOB").expect(400).json;
+        assertThat(asSeats.get("code").asText()).isEqualTo("SCHEDULE_FILE_WRONG_KIND");
+        assertThat(asSeats.get("message").asText()).contains("65_직무_면접위원.xlsx").contains("면접위원 부분에 넣어 주세요");
+
+        Map<String, byte[]> seats = new LinkedHashMap<String, byte[]>();
+        seats.put("65_인성_지원자.xlsx", sheet(APPLICANTS, new String[][] { { "SY-1001", "공채하나", "WK2", "1", day } }));
+        JsonNode asMembers = uploadFilesTo(admin, BASE + "/schedule-files", seats, "kind", "INTERVIEWER", "interviewType", "PERSONALITY").expect(400).json;
+        assertThat(asMembers.get("code").asText()).isEqualTo("SCHEDULE_FILE_WRONG_KIND");
+        assertThat(asMembers.get("message").asText()).contains("65_인성_지원자.xlsx").contains("지원자 일정 부분에 넣어 주세요");
+
+        Map<String, byte[]> neither = new LinkedHashMap<String, byte[]>();
+        neither.put("명단.xlsx", sheet(new String[] { "이름", "메모" }, new String[][] { { "누구", "없음" } }));
+        assertThat(uploadFilesTo(admin, BASE + "/schedule-files", neither, "kind", "APPLICANT").expect(400).json.get("code").asText())
+                .as("어느 양식도 아니면 본래 오류").isEqualTo("HEADER_MISSING");
+
+        String other = Times.today().plusDays(7).toString();
+        Map<String, byte[]> twoDays = new LinkedHashMap<String, byte[]>();
+        twoDays.put("65_인성_지원자.xlsx", sheet(APPLICANTS, new String[][] { { "SY-1001", "공채하나", "WK3", "1", day } }));
+        twoDays.put("66_인성_지원자.xlsx", sheet(APPLICANTS, new String[][] { { "SY-1002", "공채둘", "WK3", "2", other } }));
+        JsonNode mixed = uploadFilesTo(admin, BASE + "/schedule-files", twoDays, "kind", "APPLICANT").expect(400).json;
+        assertThat(mixed.get("code").asText()).isEqualTo("SCHEDULE_GROUP_DATE_MIXED");
+        assertThat(mixed.get("message").asText()).contains("WK3(65_인성_지원자.xlsx 2행 " + day + ", 66_인성_지원자.xlsx 2행 " + other + ")");
+        assertThat(group(admin, "WK3")).as("받지 않은 요청은 아무것도 넣지 않는다").isNull();
+    }
+
+    /** 2026-12-21 사용자 결정: 다시 올리면 파일에 든 조만 새 내용으로 바뀌고, 파일에 없는 조는 그대로 남는다(나눠 올려도 다 남는다). */
+    @Test
+    void uploadingAgainReplacesOnlyTheGroupsInTheFile() throws Exception {
         String admin = login("E1001");
         seed(admin);
 
-        // 지원자 일정을 한 사람으로 다시 올린다: 파일에 없는 지원자의 줄도 없어진다. 지원자가 없어진 SA1 은 면접위원이 남아 면접일만 비워진다
+        // 지원자 일정: SB1 에 있던 SY-2001 을 SB2 로 옮긴 파일. SB1 의 줄은 지원자가 옮겨 가서 없어지고(면접위원이 남아 조는 남는다), 파일에 없는 SA1 은 그대로다
         JsonNode up = upload(admin, "APPLICANT", APPLICANTS, new String[][] { { "SY-2001", "인턴하나", "SB2", "1", day } }).expect(200).json;
-        assertThat(up.get("rows").asInt()).isEqualTo(1);
+        assertThat(up.get("rows").asInt()).as("올린 파일의 줄 수").isEqualTo(1);
         assertThat(up.has("applicantTypes")).isFalse();
         assertThat(up.has("keptOtherRows")).isFalse();
         assertThat(up.get("keptGroups").asInt()).isZero();
+        assertThat(up.get("fileNames")).hasSize(1);
         assertThat(applicantsOf(admin, "SB2")).containsExactly("SY-2001");
-        assertThat(applicantsOf(admin, "SA1")).isEmpty();
+        assertThat(applicantsOf(admin, "SA1")).containsExactly("SY-1001", "SY-1002");
         assertThat(applicantsOf(admin, "SB1")).isEmpty();
+        assertThat(membersOf(admin, "SB1")).containsExactly("E1003");
 
-        // 면접위원을 다시 올린다: 파일에 없는 조(SA1 · SB1)의 면접위원도 없어진다
+        // 면접위원: SB2 만 든 파일. 파일에 없는 조(SA1 · SB1)의 면접위원은 그대로다
         JsonNode members = upload(admin, "INTERVIEWER", MEMBERS, new String[][] { { "SB2", "1", "E1003", "이하린" } }).expect(200).json;
         assertThat(members.get("rows").asInt()).isEqualTo(1);
         assertThat(membersOf(admin, "SB2")).containsExactly("E1003");
-        assertThat(group(admin, "SA1")).isNull();
-        assertThat(group(admin, "SB1")).isNull();
+        assertThat(membersOf(admin, "SA1")).containsExactly("E1002");
+        assertThat(membersOf(admin, "SB1")).containsExactly("E1003");
+
+        // 같은 조를 다시 올리면 그 조만 바뀐다: SA1 에 SY-1001 만 남기고, SA1 면접위원을 E1004 로 바꾼다
+        upload(admin, "APPLICANT", APPLICANTS, new String[][] { { "SY-1001", "공채하나", "SA1", "1", day } }).expect(200);
+        upload(admin, "INTERVIEWER", MEMBERS, new String[][] { { "SA1", "1", "E1004", "최다은" } }).expect(200);
+        assertThat(applicantsOf(admin, "SA1")).containsExactly("SY-1001");
+        assertThat(membersOf(admin, "SA1")).containsExactly("E1004");
+        assertThat(applicantsOf(admin, "SB2")).containsExactly("SY-2001");
+        assertThat(membersOf(admin, "SB2")).containsExactly("E1003");
+    }
+
+    /**
+     * 2026-12-21 사용자 예: 면접위원 파일 다섯 개(65 인성 · 65 직무 · 66 인성 · 67 인성 · 67 직무)를 면접 종류를 골라 올리면 다섯 파일의 내용이 모두 들어간다.
+     * 화면은 같은 면접 종류의 파일을 요청 하나로 함께 보낸다(인성 셋, 직무 둘). 다른 차수의 같은 조 이름은 같은 조로 합친다.
+     * 하나씩 따로 올려도 앞서 올린 차수의 조가 남는다. 여러 파일 가운데 하나라도 틀리면 아무것도 넣지 않고, 오류에 그 파일 이름과 행을 적는다.
+     */
+    @Test
+    void severalFilesOfOneKindAreMergedAndEveryFileStays() throws Exception {
+        String admin = login("E1001");
+        Map<String, byte[]> personality = new LinkedHashMap<String, byte[]>();
+        personality.put("65_인성_면접위원.xlsx", sheet(MEMBERS, new String[][] { { "P65A", "1", "E1002", "박준호" }, { "SAME", "1", "E1003", "이하린" } }));
+        personality.put("66_인성_면접위원.xlsx", sheet(MEMBERS, new String[][] { { "P66A", "1", "E1003", "이하린" }, { "SAME", "1", "E1004", "최다은" } }));
+        personality.put("67_인성_면접위원.xlsx", sheet(MEMBERS, new String[][] { { "P67A", "1", "E1004", "최다은" } }));
+        Map<String, byte[]> job = new LinkedHashMap<String, byte[]>();
+        job.put("65_직무_면접위원.xlsx", sheet(MEMBERS, new String[][] { { "J65A", "1", "E1005", "정민" } }));
+        job.put("67_직무_면접위원.xlsx", sheet(MEMBERS, new String[][] { { "J67A", "1", "E1002", "박준호" } }));
+
+        JsonNode up = uploadFilesTo(admin, BASE + "/schedule-files", personality, "kind", "INTERVIEWER", "interviewType", "PERSONALITY").expect(200).json;
+        assertThat(up.get("rows").asInt()).as("세 파일의 줄을 합친 수").isEqualTo(5);
+        assertThat(values(up.get("fileNames"))).containsExactly("65_인성_면접위원.xlsx", "66_인성_면접위원.xlsx", "67_인성_면접위원.xlsx");
+        assertThat(up.get("fileName").asText()).isEqualTo("65_인성_면접위원.xlsx · 66_인성_면접위원.xlsx · 67_인성_면접위원.xlsx");
+        uploadFilesTo(admin, BASE + "/schedule-files", job, "kind", "INTERVIEWER", "interviewType", "JOB").expect(200);
+
+        assertThat(membersOf(admin, "PERSONALITY", "P65A")).containsExactly("E1002");
+        assertThat(membersOf(admin, "PERSONALITY", "P66A")).containsExactly("E1003");
+        assertThat(membersOf(admin, "PERSONALITY", "P67A")).containsExactly("E1004");
+        assertThat(membersOf(admin, "PERSONALITY", "SAME")).as("다른 차수의 같은 조 이름은 같은 조").containsExactlyInAnyOrder("E1003", "E1004");
+        assertThat(membersOf(admin, "JOB", "J65A")).containsExactly("E1005");
+        assertThat(membersOf(admin, "JOB", "J67A")).containsExactly("E1002");
+        assertThat(membersOf(admin, "JOB", "P65A")).as("면접 종류가 다르면 다른 조").isEmpty();
+
+        // 지원자 일정 파일도 여러 개를 합쳐 넣는다
+        uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx",
+                sheet(BASIC, new String[][] { { "SY-1001", "공채하나", "공채" }, { "SY-1002", "공채둘", "공채" } }), "table", "applicant").expect(200);
+        Map<String, byte[]> seats = new LinkedHashMap<String, byte[]>();
+        seats.put("65_인성_지원자.xlsx", sheet(APPLICANTS, new String[][] { { "SY-1001", "공채하나", "P65A", "1", day } }));
+        seats.put("66_인성_지원자.xlsx", sheet(APPLICANTS, new String[][] { { "SY-1002", "공채둘", "P66A", "1", day } }));
+        uploadFilesTo(admin, BASE + "/schedule-files", seats, "kind", "APPLICANT", "interviewType", "PERSONALITY").expect(200);
+        assertThat(applicantsOf(admin, "P65A")).containsExactly("SY-1001");
+        assertThat(applicantsOf(admin, "P66A")).containsExactly("SY-1002");
+
+        // 하나씩 따로 올려도 앞서 올린 차수의 조는 남는다
+        Map<String, byte[]> later = new LinkedHashMap<String, byte[]>();
+        later.put("68_인성_면접위원.xlsx", sheet(MEMBERS, new String[][] { { "P68A", "1", "E1005", "정민" } }));
+        uploadFilesTo(admin, BASE + "/schedule-files", later, "kind", "INTERVIEWER", "interviewType", "PERSONALITY").expect(200);
+        assertThat(membersOf(admin, "PERSONALITY", "P68A")).containsExactly("E1005");
+        assertThat(membersOf(admin, "PERSONALITY", "P65A")).containsExactly("E1002");
+        assertThat(membersOf(admin, "PERSONALITY", "SAME")).containsExactlyInAnyOrder("E1003", "E1004");
+
+        // 두 파일 가운데 하나에 없는 녹스아이디가 있으면 아무것도 넣지 않고, 그 파일 이름과 행을 알린다
+        Map<String, byte[]> bad = new LinkedHashMap<String, byte[]>();
+        bad.put("69_인성_면접위원.xlsx", sheet(MEMBERS, new String[][] { { "P69A", "1", "E1002", "박준호" } }));
+        bad.put("70_인성_면접위원.xlsx", sheet(MEMBERS, new String[][] { { "P70A", "1", "E1003", "이하린" }, { "P70A", "2", "T9104", "퇴직자" } }));
+        JsonNode refused = uploadFilesTo(admin, BASE + "/schedule-files", bad, "kind", "INTERVIEWER", "interviewType", "PERSONALITY").expect(400).json;
+        assertThat(refused.get("code").asText()).isEqualTo("KNOX_ID_NOT_FOUND");
+        assertThat(refused.get("message").asText()).contains("70_인성_면접위원.xlsx 3행 T9104");
+        assertThat(membersOf(admin, "PERSONALITY", "P69A")).as("받지 않은 요청은 아무것도 저장하지 않는다").isEmpty();
     }
 
     /**
@@ -431,9 +537,25 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
         return valuesOf(token, groupCode, "interviewers", "employeeNo");
     }
 
-    private List<String> valuesOf(String token, String groupCode, String list, String field) throws Exception {
+    private List<String> membersOf(String token, String interviewType, String groupCode) throws Exception {
+        return valuesOf(token, BASE + "/schedule?interviewType=" + interviewType, groupCode, "interviewers", "employeeNo");
+    }
+
+    private static List<String> values(JsonNode array) {
         List<String> out = new ArrayList<String>();
-        for (JsonNode g : apiGet(token, BASE + "/schedule").expect(200).json.get("items")) {
+        for (JsonNode x : array) {
+            out.add(x.asText());
+        }
+        return out;
+    }
+
+    private List<String> valuesOf(String token, String groupCode, String list, String field) throws Exception {
+        return valuesOf(token, BASE + "/schedule", groupCode, list, field);
+    }
+
+    private List<String> valuesOf(String token, String url, String groupCode, String list, String field) throws Exception {
+        List<String> out = new ArrayList<String>();
+        for (JsonNode g : apiGet(token, url).expect(200).json.get("items")) {
             if (groupCode.equals(g.get("groupCode").asText())) {
                 for (JsonNode x : g.get(list)) {
                     out.add(x.get(field).asText());

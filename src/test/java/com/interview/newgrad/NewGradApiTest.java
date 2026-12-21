@@ -566,8 +566,9 @@ class NewGradApiTest extends ApiTestSupport {
                 nameless);
         assertThat(up.get("uploadedBy").asText()).isEqualTo("-");
         String future = Times.today().plusDays(5).toString();
-        ObjectNode sched = scheduleService.upload(null, "APPLICANT", null, new org.springframework.mock.web.MockMultipartFile("file", "일정.xlsx", XLSX,
-                scheduleApplicants(new String[] { "KN-0001", "이름없음", "KN1", "1", future })), nameless);
+        ObjectNode sched = scheduleService.upload(null, "APPLICANT", null, java.util.Collections.<org.springframework.web.multipart.MultipartFile>singletonList(
+                new org.springframework.mock.web.MockMultipartFile("file", "일정.xlsx", XLSX, scheduleApplicants(new String[] { "KN-0001", "이름없음", "KN1", "1", future }))),
+                nameless);
         assertThat(sched.get("uploadedBy").asText()).isEqualTo("-");
     }
 

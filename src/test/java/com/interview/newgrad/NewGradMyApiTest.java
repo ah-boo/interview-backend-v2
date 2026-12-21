@@ -51,6 +51,14 @@ class NewGradMyApiTest extends ApiTestSupport {
         final String admin = login("E1001");
         String past = Times.today().minusDays(2).toString();
         String future = Times.today().plusDays(5).toString();
+        // 면접위원 파일을 먼저 올린다: 면접일이 지난 조는 지원자 일정이 들어간 뒤로는 면접위원을 더하지 않는다(2026-12-22 결정)
+        uploadTo(admin, ADMIN_BASE + "/schedule-files", "일정_면접위원.xlsx", sheet(
+                new String[] { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "녹스아이디", "이름", "회사명", "부서명", "사번" },
+                new String[][] { { "1", "MC1", "1", "MC1-1", "", "E1002", "박준호", "가상회사", "SW개발1팀", "" },
+                        { "2", "MC1", "2", "MC1-2", "", "E1003", "이하린", "가상회사", "HW설계팀", "" },
+                        { "3", "MP1", "1", "MP1-1", "", "E1002", "박준호", "가상회사", "SW개발1팀", "" },
+                        { "4", "MX1", "1", "MX1-1", "", "E1003", "이하린", "가상회사", "HW설계팀", "" } }),
+                "kind", "INTERVIEWER").expect(200);
         uploadTo(admin, ADMIN_BASE + "/schedule-files", "일정_지원자.xlsx", sheet(
                 new String[] { "번호", "이름", "접수번호", "부문", "직군", "전공계열", "평가위원조", "평가조", "면접일자", "시간" },
                 new String[][] { { "1", "내조둘", "MG-0002", "부문값", "회로설계", "전기전자", "MC1", "2", future, "오전" },
@@ -59,13 +67,6 @@ class NewGradMyApiTest extends ApiTestSupport {
                         { "4", "남의조", "MG-0004", "부문값", "회로설계", "전기전자", "MX1", "1", future, "오전" },
                         { "5", "정보없음", "MG-0005", "부문값", "회로설계", "전기전자", "MC1", "3", future, "오전" } }),
                 "kind", "APPLICANT").expect(200);
-        uploadTo(admin, ADMIN_BASE + "/schedule-files", "일정_면접위원.xlsx", sheet(
-                new String[] { "번호", "평가위원조", "평가위원번호", "평가위원아이디", "구분", "녹스아이디", "이름", "회사명", "부서명", "사번" },
-                new String[][] { { "1", "MC1", "1", "MC1-1", "", "E1002", "박준호", "가상회사", "SW개발1팀", "" },
-                        { "2", "MC1", "2", "MC1-2", "", "E1003", "이하린", "가상회사", "HW설계팀", "" },
-                        { "3", "MP1", "1", "MP1-1", "", "E1002", "박준호", "가상회사", "SW개발1팀", "" },
-                        { "4", "MX1", "1", "MX1-1", "", "E1003", "이하린", "가상회사", "HW설계팀", "" } }),
-                "kind", "INTERVIEWER").expect(200);
         uploadTo(admin, ADMIN_BASE + "/applicant-files", "기본사항.xlsx", sheet(
                 new String[] { "applicant_no", "name", "applicant_type", "apply_division", "job_category", "major_field", "final_education" },
                 new String[][] { { "MG-0001", "내조하나", "OPEN", "가상사업부", "회로설계", "전기전자", "학사" },

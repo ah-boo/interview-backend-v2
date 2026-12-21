@@ -80,7 +80,6 @@ public class NewGradSeasons {
         }
         season = new NewGradRecruitment();
         season.setName(props.getDefaultSeasonName());
-        season.setApplicantType(props.getDefaultSeasonType());
         season.stamp(AuditedRow.SYSTEM, Times.now());
         return repository.save(season);
     }

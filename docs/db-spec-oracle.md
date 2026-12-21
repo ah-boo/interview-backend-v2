@@ -170,7 +170,7 @@ erDiagram
     ITV_NEW_APLCNT_MST {
         VARCHAR2 RECRT_ID PK, FK
         VARCHAR2 APLCNT_NO PK
-        _ etc "그 밖의 칸 15개"
+        _ etc "그 밖의 칸 16개"
     }
     ITV_NEW_APLCNT_SCHD {
         VARCHAR2 RECRT_ID PK, FK
@@ -193,7 +193,7 @@ erDiagram
     }
     ITV_NEW_RECRT_MST {
         VARCHAR2 RECRT_ID PK
-        _ etc "그 밖의 칸 10개"
+        _ etc "그 밖의 칸 9개"
     }
     ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_ACT : "RECRT_ID"
     ITV_NEW_RECRT_MST ||--o{ ITV_NEW_APLCNT_AWD : "RECRT_ID"
@@ -534,7 +534,7 @@ erDiagram
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_EDU`](#ITV_NEW_APLCNT_EDU) | 신입 학력사항 | 27 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_ESSAY`](#ITV_NEW_APLCNT_ESSAY) | 신입 에세이 | 15 | RECRT_ID, APLCNT_NO | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_INFO`](#ITV_NEW_APLCNT_INFO) | 신입 기본사항 | 66 | RECRT_ID, APLCNT_NO | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_MST`](#ITV_NEW_APLCNT_MST) | 신입 지원자 | 17 | RECRT_ID, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_MST`](#ITV_NEW_APLCNT_MST) | 신입 지원자 | 18 | RECRT_ID, APLCNT_NO | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_SCHD`](#ITV_NEW_APLCNT_SCHD) | 신입 지원자 일정 | 14 | RECRT_ID, INTV_TYPE_CD, APLCNT_NO | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_GRP`](#ITV_NEW_INTVR_GRP) | 평가위원조 | 9 | RECRT_ID, INTV_TYPE_CD, GRP_CD | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_SCHD`](#ITV_NEW_INTVR_SCHD) | 신입 면접위원 일정 | 11 | RECRT_ID, INTV_TYPE_CD, GRP_CD, USR_ID | 1 | 0 |
@@ -542,7 +542,7 @@ erDiagram
 | 신입 리포트 · 질문 | [`ITV_NEW_QST_ASK`](#ITV_NEW_QST_ASK) | 신입 물었음 표시 | 7 | QST_ID, USR_ID | 1 | 0 |
 | 신입 리포트 · 질문 | [`ITV_NEW_QST_DTL`](#ITV_NEW_QST_DTL) | 신입 면접 질문 | 19 | QST_ID | 5 | 4 |
 | 신입 리포트 · 질문 | [`ITV_NEW_QST_MST`](#ITV_NEW_QST_MST) | 신입 질문 묶음 | 27 | QST_SET_ID | 7 | 3 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_RECRT_MST`](#ITV_NEW_RECRT_MST) | 채용 시즌 | 11 | RECRT_ID | 0 | 16 |
+| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_RECRT_MST`](#ITV_NEW_RECRT_MST) | 채용 시즌 | 10 | RECRT_ID | 0 | 16 |
 | 신입 리포트 · 질문 | [`ITV_NEW_REGEN_SCHD`](#ITV_NEW_REGEN_SCHD) | 신입 다시 만들기 예약 | 10 | RECRT_ID, INTV_TYPE_CD | 1 | 0 |
 | 신입 리포트 · 질문 | [`ITV_NEW_TYPE_RPT`](#ITV_NEW_TYPE_RPT) | 신입 면접 종류별 리포트 | 24 | TYPE_RPT_ID | 3 | 1 |
 | 공통 · 시스템 | [`ITV_PERM_ASGN`](#ITV_PERM_ASGN) | 권한 연결 | 12 | PERM_ASGN_ID | 1 | 0 |
@@ -1137,21 +1137,22 @@ erDiagram
 |---|---|---|---|---|---|---|
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
 | 2 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK |  |
-| 3 | `NM` | 이름 | VARCHAR2(50 CHAR) | N |  | 파일에 비어 있으면 접수번호를 넣는다 |
-| 4 | `NM_ENC` | 이름 암호문 | VARCHAR2(300 CHAR) | Y |  | NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17) |
-| 5 | `NM_HASH` | 이름 해시 | VARCHAR2(300 CHAR) | Y |  | NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
-| 6 | `CMPNY_NM` | 지원회사명 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 7 | `RECRT_YYYY` | 채용년도 | NUMBER(4) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 8 | `RECRT_CTGR` | 채용구분 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 9 | `RECRT_RND` | 채용차수 | VARCHAR2(20 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 10 | `APLY_DIV` | 지원부문 | VARCHAR2(50 CHAR) | Y |  |  |
-| 11 | `JOB_GRP` | 그룹직군 | VARCHAR2(50 CHAR) | Y |  |  |
-| 12 | `JOB_CTGR` | 지원직군 | VARCHAR2(50 CHAR) | Y |  |  |
-| 13 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
-| 14 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
-| 15 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
-| 16 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
-| 17 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
+| 3 | `APLCNT_TYPE` | 유형 코드 | VARCHAR2(30 CHAR) | Y |  | 신입 셋(OPEN 공채 · INTERN 인턴 · SCHOLARSHIP 장학생. 서버 enum ApplicantType). 기본사항을 올릴 때 서버가 채용차수 RECRT_RND 로 정한다(짝은 서버 설정 newgrad-columns.yml 의 round-types. 짝이 없거나 비면 OPEN. 2026-12-21). 파일의 유형 열은 읽지 않는다. 질문 만들기가 이 유형의 에이전트 설정을 쓴다. DB의 CHECK 는 두지 않는다 |
+| 4 | `NM` | 이름 | VARCHAR2(50 CHAR) | N |  | 파일에 비어 있으면 접수번호를 넣는다 |
+| 5 | `NM_ENC` | 이름 암호문 | VARCHAR2(300 CHAR) | Y |  | NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17) |
+| 6 | `NM_HASH` | 이름 해시 | VARCHAR2(300 CHAR) | Y |  | NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17) |
+| 7 | `CMPNY_NM` | 지원회사명 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 8 | `RECRT_YYYY` | 채용년도 | NUMBER(4) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 9 | `RECRT_CTGR` | 채용구분 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 10 | `RECRT_RND` | 채용차수 | VARCHAR2(20 CHAR) | Y |  | 엑셀 파일의 값 그대로. 서버가 이 값으로 유형 APLCNT_TYPE 을 정한다(2026-12-21). 화면 · AI 에 그대로 보내지는 않는다 |
+| 11 | `APLY_DIV` | 지원부문 | VARCHAR2(50 CHAR) | Y |  |  |
+| 12 | `JOB_GRP` | 그룹직군 | VARCHAR2(50 CHAR) | Y |  |  |
+| 13 | `JOB_CTGR` | 지원직군 | VARCHAR2(50 CHAR) | Y |  |  |
+| 14 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
+| 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
+| 16 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
+| 17 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 지금은 늘 등록일과 같다 |
+| 18 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 늘 N: 다시 올리면 그 줄을 실제로 지우고 새로 넣는다(2026-12-15) |
 
 - 기본 키 `PK_ITV_NEW_APLCNT_MST`: (`RECRT_ID`, `APLCNT_NO`)
 - FK `FK_ITV_NEW_APLCNT_MST_01`: (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
@@ -1247,16 +1248,15 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK | NGR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGR2026120400000001. 만들 때 매기고 바꾸지 않는다 |
-| 2 | `APLCNT_TYPE` | 신입 유형 코드 | VARCHAR2(30 CHAR) | N |  | OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다 |
-| 3 | `STAT` | 상태 | VARCHAR2(20 CHAR) | N |  | READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). 만들 때 READY. 면접 일정을 올리거나 고칠 때 바로 READY · OPEN 을 맞추고(시작일 전이거나 일정이 없으면 READY), 하루 한 번(00:10 과 서버가 뜬 직후) 날짜로 맞춘다: 종료일 다음 날 CLOSED(수정아이디 SYSTEM). 관리자가 직접 CLOSED 로 바꿀 수 있고(날짜는 그대로) 다시 열지 않는다. 마감하면 다시 만들기 예약을 비운다 |
-| 4 | `RECRT_NM` | 채용 시즌 이름 | VARCHAR2(60 CHAR) | N |  | 예 "2026년 하반기 신입 채용". 60자까지. 지우지 않은 시즌끼리 겹치지 않는다(서버가 저장 전에 확인한다. DB 제약은 없다) |
-| 5 | `INTV_STRT_DT` | 면접 시작일 | DATE | Y |  | 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL. 관리자가 직접 마감해도 바꾸지 않는다(2026-12-15) |
-| 6 | `INTV_END_DT` | 면접 종료일 | DATE | Y |  | 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣는다(관리자가 직접 마감해도 바꾸지 않는다). 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다(일정 없이 마감했으면 마감한 날 + 30일). 일정이 없으면 NULL |
-| 7 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 만든 관리자의 녹스아이디. 서버가 만든 기본 시즌은 SYSTEM |
-| 8 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만든 때 |
-| 9 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 관리자의 녹스아이디(마감 · 지우기 · 지원자 파일 올리기 · 면접 일정 올리기 · 조 고치기). 만들 때는 등록아이디와 같다. 자동 상태 바꾸기 · 자동 삭제 · 견본 넣기는 SYSTEM |
-| 10 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 만들 때는 등록일과 같다 |
-| 11 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 관리자가 지우거나, 마감한 시즌의 면접 종료일 + 30일(일정 없이 마감했으면 마감한 날 + 30일)이 지나면 서버가 Y 로 바꾼다(수정아이디 SYSTEM). 지울 때 다시 만들기 예약 세 칸도 비운다. 지운 사람 · 때는 수정아이디 · 수정일에 남는다. 그 아래 지원자 · 일정 · 질문 줄은 바꾸지 않는다 |
+| 2 | `STAT` | 상태 | VARCHAR2(20 CHAR) | N |  | READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). 만들 때 READY. 면접 일정을 올리거나 고칠 때 바로 READY · OPEN 을 맞추고(시작일 전이거나 일정이 없으면 READY), 하루 한 번(00:10 과 서버가 뜬 직후) 날짜로 맞춘다: 종료일 다음 날 CLOSED(수정아이디 SYSTEM). 관리자가 직접 CLOSED 로 바꿀 수 있고(날짜는 그대로) 다시 열지 않는다. 마감하면 다시 만들기 예약을 비운다 |
+| 3 | `RECRT_NM` | 채용 시즌 이름 | VARCHAR2(60 CHAR) | N |  | 예 "2026년 하반기 신입 채용". 60자까지. 지우지 않은 시즌끼리 겹치지 않는다(서버가 저장 전에 확인한다. DB 제약은 없다) |
+| 4 | `INTV_STRT_DT` | 면접 시작일 | DATE | Y |  | 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL. 관리자가 직접 마감해도 바꾸지 않는다(2026-12-15) |
+| 5 | `INTV_END_DT` | 면접 종료일 | DATE | Y |  | 이 시즌 조 가운데 가장 늦은 면접일. 일정이 바뀔 때마다 다시 넣는다(관리자가 직접 마감해도 바꾸지 않는다). 다음 날 자동 마감, 이날 + 30일이 지나면 자동으로 지운다(일정 없이 마감했으면 마감한 날 + 30일). 일정이 없으면 NULL |
+| 6 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 만든 관리자의 녹스아이디. 서버가 만든 기본 시즌은 SYSTEM |
+| 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만든 때 |
+| 8 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 관리자의 녹스아이디(마감 · 지우기 · 지원자 파일 올리기 · 면접 일정 올리기 · 조 고치기). 만들 때는 등록아이디와 같다. 자동 상태 바꾸기 · 자동 삭제 · 견본 넣기는 SYSTEM |
+| 9 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 만들 때는 등록일과 같다 |
+| 10 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 관리자가 지우거나, 마감한 시즌의 면접 종료일 + 30일(일정 없이 마감했으면 마감한 날 + 30일)이 지나면 서버가 Y 로 바꾼다(수정아이디 SYSTEM). 지울 때 다시 만들기 예약 세 칸도 비운다. 지운 사람 · 때는 수정아이디 · 수정일에 남는다. 그 아래 지원자 · 일정 · 질문 줄은 바꾸지 않는다 |
 
 - 기본 키 `PK_ITV_NEW_RECRT_MST`: (`RECRT_ID`)
 - 인덱스 `IX_ITV_NEW_RECRT_MST_01`: (STAT, INTV_END_DT)
@@ -1454,7 +1454,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID |
-| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | 그 예약이 다시 만드는 면접 종류(예 JOB · PERSONALITY). 그 시즌 유형의 에이전트에 있는 면접 종류다. 예약은 그 면접 종류의 리포트를 먼저 다시 만들고 그것으로 질문을 만든다 |
+| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | 그 예약이 다시 만드는 면접 종류(예 JOB · PERSONALITY). 신입 에이전트에 있는 면접 종류다(유형은 지원자마다 다르다. 2026-12-21). 예약은 그 면접 종류의 리포트를 먼저 다시 만들고 그것으로 질문을 만든다 |
 | 3 | `REGEN_SCHD_DT` | 다시 만들기 예약 시작일시 | TIMESTAMP | N |  | "확인 필요 모두 다시 만들기"를 시작할 때. 시작 시각을 주지 않으면 누른 때, 주면 그 시각(지났으면 내일). 같은 면접 종류로 다시 누르면 바뀐다 |
 | 4 | `REGEN_REQ_DT` | 다시 만들기 예약 요청일시 | TIMESTAMP | N |  | 그 예약을 한 때. 이 뒤에 만든 질문 묶음은 이 예약이 다시 접수하지 않는다 |
 | 5 | `REGEN_REQ_ID` | 다시 만들기 예약 요청자 녹스아이디 | VARCHAR2(75 CHAR) | N |  | 그 예약을 한 관리자. 예약이 접수하는 질문 묶음의 만든 사람이 된다 |

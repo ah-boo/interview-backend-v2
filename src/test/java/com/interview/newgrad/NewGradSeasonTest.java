@@ -38,6 +38,8 @@ class NewGradSeasonTest extends ApiTestSupport {
     @Autowired
     private NewGradApplicantBasicRepository basicRepository;
     @Autowired
+    private NewGradApplicantRepository applicantRepository;
+    @Autowired
     private NewGradApplicantEducationRepository educationRepository;
     private Map<String, List<ObjectNode>> rowsBefore;
     private final List<String> made = new ArrayList<String>();
@@ -57,18 +59,18 @@ class NewGradSeasonTest extends ApiTestSupport {
         NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
     }
 
-    /** 시즌의 유형(2026-12-14): 신입 유형 하나만 받는다. 경력 유형 · 없는 값은 400. */
+    /** 시즌에는 유형이 없다(2026-12-21. 등록 팝업에서 뺐다). 이름만 받고, applicantType 을 보내도 읽지 않는다. */
     @Test
-    void seasonTakesOneNewGradType() throws Exception {
+    void seasonIsCreatedWithoutType() throws Exception {
         String admin = login("E1001");
-        assertThat(create(admin, "시즌유형 없음", null).expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
-        assertThat(create(admin, "시즌유형 경력", "CAREER").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
-        assertThat(create(admin, "시즌유형 모름", "NOPE").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
+        JsonNode plain = create(admin, "시즌유형 없음").expect(201).json;
+        made.add(plain.get("id").asText());
+        assertThat(plain.has("applicantType")).isFalse();
 
-        JsonNode intern = create(admin, "시즌유형 인턴", "INTERN").expect(201).json;
-        made.add(intern.get("id").asText());
-        assertThat(intern.get("applicantType").asText()).isEqualTo("INTERN");
-        assertThat(apiGet(admin, SEASONS + "/" + intern.get("id").asText()).expect(200).json.get("applicantType").asText()).isEqualTo("INTERN");
+        JsonNode sent = create(admin, "시즌유형 보냄", "CAREER").expect(201).json;
+        made.add(sent.get("id").asText());
+        assertThat(sent.has("applicantType")).as("보낸 유형은 읽지 않는다").isFalse();
+        assertThat(apiGet(admin, SEASONS + "/" + sent.get("id").asText()).expect(200).json.has("applicantType")).isFalse();
     }
 
     @Test
@@ -85,7 +87,7 @@ class NewGradSeasonTest extends ApiTestSupport {
         assertThat(season.get("status").asText()).as("만들면 준비 중").isEqualTo("READY");
         assertThat(season.get("statusName").asText()).isEqualTo("면접 준비");
         assertThat(season.has("year") || season.has("half")).as("연도 · 반기는 2026-12-15 에 없앴다").isFalse();
-        assertThat(season.get("applicantType").asText()).isEqualTo("OPEN");
+        assertThat(season.has("applicantType")).as("시즌의 유형은 2026-12-21 에 없앴다").isFalse();
         assertThat(season.get("createdBy").asText()).as("사번으로 찾은 이름").isEqualTo("김서연");
         assertThat(season.get("applicants").asInt()).isZero();
         assertThat(season.get("interviewStartDate").isNull()).isTrue();
@@ -107,7 +109,7 @@ class NewGradSeasonTest extends ApiTestSupport {
         assertThat(open.get("status").asText()).as("지원자 파일을 올려도 면접 일정이 없으면 면접 준비(2026-12-15)").isEqualTo("READY");
         assertThat(open.get("statusName").asText()).isEqualTo("면접 준비");
         assertThat(open.get("applicants").asInt()).isEqualTo(1);
-        assertThat(open.get("applicantTypes").toString()).isEqualTo("[\"OPEN\"]");
+        assertThat(open.get("applicantTypes").toString()).as("채용차수 열이 없으면 공채").isEqualTo("[\"OPEN\"]");
 
         // 마감: 보기만 된다. 다시 열기는 없다
         JsonNode closed = api(HttpMethod.POST, admin, SEASONS + "/" + id + "/close", null).expect(200).json;
@@ -194,37 +196,53 @@ class NewGradSeasonTest extends ApiTestSupport {
     }
 
     /**
-     * 신입 유형은 ApplicantType 의 신입 셋이다(2026-12-15. 표의 CHECK 없이 enum 으로 관리). 경력 유형으로는 시즌을 만들 수 없고,
-     * 시즌의 지원자는 파일의 유형 값과 상관없이 모두 그 유형이다(2026-12-14).
+     * 지원자의 유형은 기본사항의 채용차수로 지원자마다 정한다(2026-12-21. 짝은 newgrad-columns.yml 의 round-types 예시 값).
+     * 파일의 "유형" 열은 읽지 않는다. 공백은 떼고 보고, 짝이 없거나 빈 차수는 공채로 보며 그 수를 올리기 결과에 알린다.
+     * 다시 올려 차수가 바뀌면 유형도 바뀐다.
      */
     @Test
-    void applicantTypeFollowsTheSeason() throws Exception {
+    void applicantTypeComesFromRecruitmentRound() throws Exception {
         String admin = login("E1001");
-        String code = "SCHOLARSHIP";
-        // 경력 유형으로는 신입 시즌을 만들 수 없다
-        assertThat(create(admin, "시즌검증 경력 유형", "CAREER").expect(400).json.get("code").asText()).isEqualTo("SEASON_TYPE_INVALID");
-        {
-            String id = create(admin, "시즌검증 유형 코드", code).expect(201).json.get("id").asText();
-            made.add(id);
-            JsonNode basic = uploadBasic(admin, id, new String[][] {
-                    { "SE-3001", "유형하나", "시즌검증유형", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "", "" },
-                    { "SE-3002", "유형둘", "공채", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "", "" },
-                    { "SE-3003", "유형셋", "모르는 값", "가상사업부", "회로설계", "전기전자", "가상전자", "2027", "공정설계", "", "" } }).expect(200).json;
-            assertThat(basic.has("applicantTypes")).isFalse();
-            int found = 0;
-            for (NewGradApplicantBasic b : basicRepository.findAll()) {
-                if (id.equals(b.getRecruitmentId())) {
-                    found++;
-                }
+        String id = create(admin, "시즌검증 채용차수 유형").expect(201).json.get("id").asText();
+        made.add(id);
+        String[] headers = { "접수번호", "이름", "유형", "채용차수" };
+        JsonNode basic = uploadTo(admin, SEASONS + "/" + id + "/applicant-files", "기본사항.xlsx", sheet(headers, new String[][] {
+                { "SE-3001", "차수인턴", "공채", "4" },
+                { "SE-3002", "차수장학", "인턴", " 09 " },
+                { "SE-3003", "차수공채", "장학생", "3" },
+                { "SE-3004", "차수모름", "인턴", "10" },
+                { "SE-3005", "차수없음", "장학생", "" } }), "table", "applicant").expect(200).json;
+        assertThat(basic.get("rows").asInt()).isEqualTo(5);
+        assertThat(basic.get("unmatchedRounds").asInt()).as("짝이 없는 차수와 빈 차수").isEqualTo(2);
+
+        assertThat(typeOf(id, "SE-3001")).as("파일의 유형 열이 아니라 채용차수").isEqualTo("INTERN");
+        assertThat(typeOf(id, "SE-3002")).as("공백과 앞의 0 은 떼고 비교한다").isEqualTo("SCHOLARSHIP");
+        assertThat(typeOf(id, "SE-3003")).isEqualTo("OPEN");
+        assertThat(typeOf(id, "SE-3004")).as("짝이 없으면 공채").isEqualTo("OPEN");
+        assertThat(typeOf(id, "SE-3005")).as("비면 공채").isEqualTo("OPEN");
+
+        JsonNode season = apiGet(admin, SEASONS + "/" + id).expect(200).json;
+        assertThat(season.get("applicantTypes").toString()).as("지원자에 든 유형들(목록 순서)").isEqualTo("[\"OPEN\",\"INTERN\",\"SCHOLARSHIP\"]");
+        assertThat(apiGet(admin, SEASONS + "/" + id + "/applicants?applicantType=OPEN").expect(200).json.get("total").asInt()).isEqualTo(3);
+        JsonNode interns = apiGet(admin, SEASONS + "/" + id + "/applicants?applicantType=INTERN").expect(200).json;
+        assertThat(interns.get("total").asInt()).isEqualTo(1);
+        assertThat(interns.get("items").get(0).get("applicantType").asText()).isEqualTo("INTERN");
+
+        // 다시 올려 차수가 바뀌면 유형도 바뀐다
+        JsonNode again = uploadTo(admin, SEASONS + "/" + id + "/applicant-files", "기본사항.xlsx", sheet(headers, new String[][] {
+                { "SE-3001", "차수인턴", "공채", "1" } }), "table", "applicant").expect(200).json;
+        assertThat(again.get("unmatchedRounds").asInt()).isZero();
+        assertThat(typeOf(id, "SE-3001")).isEqualTo("OPEN");
+    }
+
+    /** 그 시즌 지원자의 저장된 유형(지원자 표의 유형 칸). */
+    private String typeOf(String seasonId, String applicantNo) {
+        for (NewGradApplicant a : applicantRepository.findByRecruitmentIdAndDeletedFalse(seasonId)) {
+            if (applicantNo.equals(a.getApplicantNumber())) {
+                return a.getApplicantType();
             }
-            assertThat(found).isEqualTo(3);
-            JsonNode season = apiGet(admin, SEASONS + "/" + id).expect(200).json;
-            assertThat(season.get("applicantType").asText()).isEqualTo(code);
-            assertThat(season.get("applicantTypes").toString()).isEqualTo("[\"" + code + "\"]");
-            JsonNode list = apiGet(admin, SEASONS + "/" + id + "/applicants?applicantType=" + code).expect(200).json;
-            assertThat(list.get("total").asInt()).isEqualTo(3);
-            assertThat(apiGet(admin, SEASONS + "/" + id + "/applicants?applicantType=OPEN").expect(200).json.get("total").asInt()).isZero();
         }
+        return null;
     }
 
     @Test
@@ -295,7 +313,7 @@ class NewGradSeasonTest extends ApiTestSupport {
     // ---- 도우미 ----
 
     private Result create(String token, String name) throws Exception {
-        return create(token, name, "OPEN");
+        return create(token, name, null);
     }
 
     private Result create(String token, String name, String applicantType) throws Exception {

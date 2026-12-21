@@ -9,7 +9,8 @@ import com.interview.agentconfig.Track;
 
 /**
  * 신입 지원자의 유형. {@link ApplicantType} 가운데 구분이 신입인 것이다(2026-12-15. 표의 CHECK 는 두지 않는다).
- * 공채(OPEN) · 인턴(INTERN) · 장학생(SCHOLARSHIP). 지원자의 유형은 채용 시즌의 유형이다(2026-12-14. 파일의 "유형" 칸은 읽지 않는다).
+ * 공채(OPEN) · 인턴(INTERN) · 장학생(SCHOLARSHIP). 지원자의 유형은 기본사항의 채용차수로 지원자마다 정한다(2026-12-21. {@link NewGradRowMapper#typeOf}.
+ * 파일의 "유형" 칸은 읽지 않는다. 2026-12-14 ~ 12-20 에는 채용 시즌의 유형이었다).
  */
 final class NewGradTypes {
 
@@ -39,7 +40,7 @@ final class NewGradTypes {
         return codes;
     }
 
-    /** 지원자 줄의 유형 코드: 시즌의 유형이다(2026-12-14. NewGradStore 가 줄에 넣는다). 비어 있으면 공채(NewGradCandidates.typeCode 와 같다). */
+    /** 지원자 줄의 유형 코드: 지원자 표의 유형 칸(채용차수로 정한 값. 2026-12-21). 비어 있으면 공채(NewGradCandidates.typeCode 와 같다). */
     static String of(ObjectNode applicantRow) {
         return NewGradCandidates.typeCode(applicantRow);
     }

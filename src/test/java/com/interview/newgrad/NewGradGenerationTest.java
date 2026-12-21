@@ -249,6 +249,43 @@ class NewGradGenerationTest extends ApiTestSupport {
     }
 
     /**
+     * 한 시즌에 유형이 섞인다(2026-12-21: 유형은 채용차수로 지원자마다 정한다). 질문을 만들 때 Agent 로 가는 유형은 지원자의 것이다
+     * (인턴 차수의 지원자는 인턴, 짝이 없는 차수의 지원자는 공채).
+     */
+    @Test
+    void eachApplicantIsGeneratedWithTheTypeOfItsRound() throws Exception {
+        final String admin = login("E1001");
+        uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(new String[] { "applicant_no", "name", "recruitment_round", "job_category" },
+                new String[][] { { "GE-0101", "차수인턴", "6", "차수인턴직군" }, { "GE-0102", "차수모름", "99", "차수모름직군" } }),
+                "table", "applicant").expect(200);
+        fakeAgent.clearRecorded();
+        api(HttpMethod.POST, admin, BASE + "/applicants/GE-0101/questions/regenerate", "{}").expect(200);
+        api(HttpMethod.POST, admin, BASE + "/applicants/GE-0102/questions/regenerate", "{}").expect(200);
+        await("두 지원자의 사전 리포트 요청", new Callable<Boolean>() {
+            @Override
+            public Boolean call() {
+                return typeSentFor("차수인턴직군") != null && typeSentFor("차수모름직군") != null;
+            }
+        });
+        assertThat(typeSentFor("차수인턴직군")).isEqualTo("INTERN");
+        assertThat(typeSentFor("차수모름직군")).as("짝이 없는 차수는 공채").isEqualTo("OPEN");
+        assertThat(apiGet(admin, BASE + "/applicants?q=GE-010&applicantType=INTERN").expect(200).json.get("total").asInt()).isEqualTo(1);
+    }
+
+    /** 그 직군의 지원자로 Agent 에 간 첫 요청의 유형. 아직 없으면 null. */
+    private String typeSentFor(String jobTitle) {
+        for (Object r : fakeAgent.getRecorded()) {
+            if (r instanceof com.interview.agent.dto.AgentDtos.BriefingRequest) {
+                com.interview.agent.dto.AgentDtos.BriefingRequest b = (com.interview.agent.dto.AgentDtos.BriefingRequest) r;
+                if (jobTitle.equals(b.getJobTitle())) {
+                    return b.getApplicantType();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * 만드는 순서(2026-12-14 사용자 결정): 사전 리포트(공통 부분) → 면접 종류별 리포트(질문 유형마다 요약 + 확인할 점) → 질문(확인할 점 하나에서 하나).
      * 상세의 interviews[].kindSummary 와 questions[].checkPoint 로 보인다. 사전 리포트만 다시 만들면 공통 부분과 면접 종류별 리포트를 모두 새로 만든다.
      */

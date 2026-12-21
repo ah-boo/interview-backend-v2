@@ -39,7 +39,8 @@ import lombok.RequiredArgsConstructor;
  * 관리자 > 신입 > 지원자 · 질문: 지원자 정보 파일 8종을 올리고, 지원자마다 만들어진 질문과 사전 리포트를 보고, 필요한 지원자만 다시 만든다.
  * - 지원자 정보는 채용 시즌마다 새 DB 구상의 표 9개에 줄 단위로 둔다(2026-12-05. {@link NewGradStore}).
  * - 같은 정보를 다시 올리면 그 정보의 줄을 모두 지우고 새로 넣는다(2026-12-14). 다만 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(kept).
- * - 지원자의 유형은 채용 시즌의 유형이다(2026-12-14. 파일의 "유형" 열은 읽지 않는다).
+ * - 지원자의 유형은 기본사항의 채용차수로 지원자마다 정한다(2026-12-21. 짝은 newgrad-columns.yml 의 round-types, 짝이 없거나 비면 공채.
+ *   파일의 "유형" 열은 읽지 않는다. 2026-12-14 ~ 12-20 에는 채용 시즌의 유형이었다).
  * - 지원자 목록은 기본사항의 줄이다.
  * - 질문 만들기 · 예약 · 질문 엑셀도 채용 시즌마다 따로다. 질문 생성 결과는 {@link NewGradQuestions} 가 새 표(사전 리포트 · 질문 묶음 · 질문)에서 읽고,
  *   만들기는 {@link NewGradGeneration} 이 한다.
@@ -59,6 +60,7 @@ public class NewGradApplicantService {
     private final NewGradGeneration generation;
     private final NewGradRegenPlanRepository planRepository;
     private final NewGradApplicantList applicantList;
+    private final NewGradRowMapper rowMapper;
     private final com.interview.persona.PersonaService personaService;
 
     // ---- 파일 ----
@@ -84,7 +86,8 @@ public class NewGradApplicantService {
     /**
      * 지원자 정보 파일 하나를 그 채용 시즌에 올린다(마감한 시즌이면 409 SEASON_CLOSED).
      * 그 정보의 표 전체를 파일의 줄로 바꾼다({@link #replace}). 어느 파일이든 먼저 올릴 수 있다(2026-12-14).
-     * 지원자의 유형은 시즌의 유형이다: 파일의 "유형" 열은 읽지 않는다(2026-12-14).
+     * 지원자의 유형은 채용차수로 정한다(2026-12-21. {@link NewGradRowMapper#typeOf}). 기본사항이면 응답의 unmatchedRounds 에
+     * 짝이 없는(또는 빈) 채용차수라 공채로 본 줄 수를 알린다. 파일의 "유형" 열은 읽지 않는다.
      */
     @Transactional
     public ObjectNode upload(String seasonId, String table, MultipartFile file, CurrentUser user) {
@@ -125,6 +128,16 @@ public class NewGradApplicantService {
         out.put("uploadedAt", NewGradViews.iso(now));
         out.put("uploadedBy", user.getName() == null || user.getName().isEmpty() ? NewGradNames.UNKNOWN : user.getName()); // 이름이 없으면 목록(GET)과 같이 "-"
         out.put("kept", kept);
+        // 채용차수로 유형을 찾지 못해 공채로 본 줄 수(기본사항만. 2026-12-21). 면접일이 지나 그대로 둔 지원자의 줄도 센다(파일의 줄을 센다)
+        int unmatched = 0;
+        if (basic) {
+            for (ObjectNode r : read.getRows()) {
+                if (rowMapper.roundUnmatched(r)) {
+                    unmatched++;
+                }
+            }
+        }
+        out.put("unmatchedRounds", unmatched);
         return out;
     }
 

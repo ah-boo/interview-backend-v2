@@ -54,7 +54,11 @@ public class NewGradSeed implements ApplicationRunner {
             { "설비/제조직", "품질·신뢰성", "산업공학", "산업공학" } };
     private static final String[] DIVISIONS = { "가상사업부", "견본사업부", "예시연구소" };
     private static final String[] SCHOOLS = { "한빛대학교", "새솔대학교", "가람대학교", "누리대학교" };
-    // 유형(공채 · 인턴 · 장학생)은 2026-12-14 부터 채용 시즌이 하나로 정한다(ITV_NEW_RECRT_MST.APLCNT_TYPE). 견본은 공채 시즌 하나라 지원자마다 유형을 두지 않는다(2026-12-16)
+    /**
+     * 견본 지원자의 채용차수(2026-12-21: 유형은 지원자마다 채용차수로 정한다. 짝은 newgrad-columns.yml 의 round-types 예시 값).
+     * 열 명 가운데 여섯은 공채(1 ~ 3), 하나씩 인턴(5) · 장학생(8), 짝이 없는 차수(12) 하나와 빈 칸 하나(둘 다 공채로 본다).
+     */
+    private static final String[] ROUNDS = { "1", "1", "2", "1", "3", "12", "2", "5", "8", "" };
     /** 견본 면접위원: [사람 ID, 이름, 부서, 녹스아이디]. 사람 ID 가 녹스아이디라 둘이 같다(2026-12-18). 사람 정보 견본(people/sample-people.tsv)의 KNOX_ID 와 같은 값이다. 앞의 다섯은 사용자 시드의 면접위원과 같은 사번이다. */
     private static final String[][] MEMBERS = { { "E1002", "박준호", "SW개발1팀", "E1002" }, { "E1003", "이하린", "HW설계팀", "E1003" },
             { "E1004", "최민재", "AI연구소", "E1004" }, { "E1005", "정유진", "경영지원팀", "E1005" }, { "E1006", "한지후", "플랫폼개발팀", "E1006" },
@@ -116,6 +120,7 @@ public class NewGradSeed implements ApplicationRunner {
             a.put("final_education", master ? "석사" : "학사");
             a.put("apply_education", master ? "석사" : "학사");
             a.put("main_activities", new String[] { "캡스톤 디자인 팀장", "학부 연구생", "교내 프로그래밍 동아리 운영" }[i % 3]);
+            a.put("recruitment_round", ROUNDS[i % ROUNDS.length]);
             // 병역(2026-12-15 부터 저장만 한다. 화면 · AI 로 가는 줄에는 없다)
             a.put("military_status", i % 2 == 0 ? "군필" : "비대상");
             if (i % 2 == 0) {

@@ -171,6 +171,10 @@ class NewGradRowMapper {
                 }
                 b.field.set(out[b.table], value(b, row.get(b.key), line));
             }
+            if (out[0] instanceof NewGradApplicant) {
+                // 유형은 파일의 열이 아니라 채용차수로 정한다(2026-12-21). 짝이 없거나 비면 공채
+                ((NewGradApplicant) out[0]).setApplicantType(typeOf(row));
+            }
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("신입 지원자 줄을 만들 수 없습니다: " + kind, e);
         }
@@ -210,7 +214,25 @@ class NewGradRowMapper {
         } catch (IllegalAccessException e) {
             throw new IllegalStateException("신입 지원자 줄을 읽을 수 없습니다: " + kind, e);
         }
+        if (first instanceof NewGradApplicant) {
+            String type = ((NewGradApplicant) first).getApplicantType();
+            row.put(APPLICANT_TYPE, type == null ? "" : type);
+        }
         return row;
+    }
+
+    /** 지원자 줄의 유형 키(열 표에 없는 키다. 서버가 채용차수로 정한다. 2026-12-21). */
+    static final String APPLICANT_TYPE = "applicant_type";
+
+    /** 기본사항 줄의 채용차수로 정한 신입 유형. 짝이 없거나 비면 공채({@link NewGradCandidates#DEFAULT_TYPE}). */
+    String typeOf(JsonNode row) {
+        String type = columns.typeOfRound(NewGradStore.s(row, "recruitment_round"));
+        return type == null ? NewGradCandidates.DEFAULT_TYPE : type;
+    }
+
+    /** 채용차수로 유형을 찾지 못한(짝이 없거나 빈) 줄인가. 올리기 결과에 그 수를 알린다. */
+    boolean roundUnmatched(JsonNode row) {
+        return columns.typeOfRound(NewGradStore.s(row, "recruitment_round")) == null;
     }
 
     private static String columnName(Binding b) {

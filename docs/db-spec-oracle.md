@@ -1168,7 +1168,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
-| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 올릴 때 고른 값이 정한다(2026-12-03 결정. 2026-12-21 부터 파일마다 고른다) |
 | 3 | `APLCNT_NO` | 접수번호 | VARCHAR2(20 CHAR) | N | PK | 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(지원자는 면접 종류마다 한 조) |
 | 4 | `GRP_CD` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N |  |  |
 | 5 | `INTV_SEQ` | 조 안의 순번 | NUMBER(5) | N |  | 1부터. 파일의 "평가조" 열로 읽는다(열의 뜻은 확인 필요). 화면에서 조를 고치면 서버가 1부터 다시 매긴다 |
@@ -1198,7 +1198,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
-| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 올릴 때 고른 값이 정한다(2026-12-03 결정. 2026-12-21 부터 파일마다 고른다) |
 | 3 | `GRP_CD` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK | 같은 시즌 · 같은 면접 종류 안에서 겹치지 않는다(인성 A1과 직무 A1은 다른 조) |
 | 4 | `INTV_DT` | 면접일 | TIMESTAMP | Y |  | 그날 00:00. 지원자 일정 파일의 면접일자에서 정한다. 면접위원 파일만 들어와 아직 모르면 NULL |
 | 5 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 관리자의 녹스아이디. 시스템이 넣으면 SYSTEM |
@@ -1221,7 +1221,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, FK | → ITV_NEW_RECRT_MST.RECRT_ID(new-grad-db.md 3.1) |
-| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 파일을 넣은 칸이 정한다(2026-12-03 결정) |
+| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | PERSONALITY(임원면접) · JOB(기술면접). 파일 안의 열이 아니라 올릴 때 고른 값이 정한다(2026-12-03 결정. 2026-12-21 부터 파일마다 고른다) |
 | 3 | `GRP_CD` | 평가위원조 코드 | VARCHAR2(30 CHAR) | N | PK |  |
 | 4 | `USR_ID` | 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | N | PK | 사내 유저 표 USERS.KNOX_ID 의 값(외래 키 없음) |
 | 5 | `ATND_YN` | 참석 여부 | VARCHAR2(1 CHAR) | Y |  | Y = 면접위원이 면접일에 조 면접 화면에 들어왔다(서버가 저절로 넣는다). 비어 있으면 아직 들어오지 않은 것이다. 불참이라는 뜻이 아니고 N 은 쓰지 않는다. 일정을 다시 받아도 남는 사람은 그대로 두고, 면접 날짜가 바뀌면 비운다 |

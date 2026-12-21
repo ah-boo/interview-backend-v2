@@ -310,7 +310,6 @@ class NewGradSeasonScheduleTest extends ApiTestSupport {
     private String season(String admin, String name) throws Exception {
         ObjectNode body = objectMapper.createObjectNode();
         body.put("name", name);
-        body.put("applicantType", "OPEN");
         String id = api(HttpMethod.POST, admin, SEASONS, body.toString()).expect(201).json.get("id").asText();
         made.add(id);
         uploadTo(admin, SEASONS + "/" + id + "/applicant-files", "기본사항.xlsx",

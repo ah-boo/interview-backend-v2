@@ -95,7 +95,7 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(kept.get("lastInterviewDate").asText()).isEqualTo(past);
         assertThat(find(list.get("items"), "applicantNo", "KP-0002")).as("새 파일에 없는 지원자는 빠진다").isNull();
         JsonNode added = find(list.get("items"), "applicantNo", "KP-0003");
-        assertThat(added.get("applicantType").asText()).as("파일의 유형 값이 아니라 시즌의 유형").isEqualTo("OPEN");
+        assertThat(added.get("applicantType").asText()).as("파일의 유형 값은 읽지 않는다: 채용차수 열이 없으면 공채(2026-12-21)").isEqualTo("OPEN");
         assertThat(added.get("closed").asBoolean()).isFalse();
 
         JsonNode files = apiGet(admin, BASE + "/applicant-files").expect(200).json;
@@ -110,6 +110,7 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(second.has("edits")).isFalse();
         assertThat(second.get("fileName").asText()).isEqualTo("기본사항2.xlsx");
         assertThat(second.has("applicantTypes")).as("2026-12-14 없앰").isFalse();
+        assertThat(second.get("unmatchedRounds").asInt()).as("채용차수 열이 없으면 모두 공채로 본다(2026-12-21)").isEqualTo(2);
 
         // 엑셀이 아닌 파일, 어느 정보인지 모르는 파일, 꼭 있어야 하는 열이 없는 파일
         assertThat(uploadTable(admin, "applicant", "기본사항.csv", "a,b".getBytes("UTF-8")).expect(400).json.get("code").asText())

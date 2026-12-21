@@ -155,6 +155,7 @@ erDiagram
     ITV_NEW_APLCNT_MST {
         string RECRT_ID PK
         string APLCNT_NO PK
+        string APLCNT_TYPE
         string NM
         string NM_ENC
         string NM_HASH

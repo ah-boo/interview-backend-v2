@@ -57,13 +57,8 @@ public class NewGradRecruitment extends AuditedRow {
 
     // 연도 RECRT_YYYY · 반기 recruitment_half 는 2026-12-15 에 없앴다(사용자 결정: 등록 팝업에서 연도 · 반기를 뺐다. 목록의 작은 글씨에만 쓰였다).
 
-    /**
-     * 신입 유형(ApplicantType 의 신입: OPEN · INTERN · SCHOLARSHIP). 만들 때 꼭 고르고 바꾸지 않는다
-     * (2026-12-14 사용자 결정 "채용 시즌 등록 팝업에 유형을 등록할 수 있게" · "중복선택이 불가하게". 설계 `docs/20261214/new-grad-applicant.md` 4.1).
-     * 표의 CHECK 는 두지 않고 코드로 검사한다. 그 시즌 지원자 모두의 유형이다(지원자 표의 유형 칸은 없앴다. 2026-12-14).
-     */
-    @Column(name = "APLCNT_TYPE", nullable = false, length = 30)
-    private String applicantType;
+    // 유형 APLCNT_TYPE 은 2026-12-21 에 없앴다(사용자 결정: 등록 팝업에서 유형을 뺐다. 유형은 지원자마다 기본사항의 채용차수로 정한다.
+    // 지원자 표 ITV_NEW_APLCNT_MST.APLCNT_TYPE. 2026-12-14 ~ 12-20 에는 시즌의 유형이 그 시즌 지원자 모두의 유형이었다).
 
     /** 상태 READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). */
     @Column(name = "STAT", nullable = false, length = 20)

@@ -55,26 +55,21 @@ class NewGradStore {
     /** 기본 시즌의 것(옮기는 동안만: 면접 일정 · 질문 만들기 · 면접위원 화면 · 저녁 자동 생성이 쓴다). 기본 시즌이 없으면 빈 것. */
     Snapshot snapshot() {
         NewGradRecruitment season = seasons.findDefault();
-        return new Snapshot(season == null ? null : season.getId(), season != null, typeOf(season));
+        return new Snapshot(season == null ? null : season.getId(), season != null);
     }
 
     /** 그 채용 시즌의 것. */
     Snapshot snapshot(NewGradRecruitment season) {
-        return new Snapshot(season.getId(), seasons.isDefault(season), typeOf(season));
-    }
-
-    /** 시즌의 신입 유형(2026-12-14: 그 시즌 지원자 모두의 유형이다). 시즌이 없으면 빈 값. */
-    private static String typeOf(NewGradRecruitment season) {
-        return season == null || season.getApplicantType() == null ? "" : season.getApplicantType();
+        return new Snapshot(season.getId(), seasons.isDefault(season));
     }
 
     /**
      * 그 채용 시즌의 면접 일정을 볼 때와 지원자 목록의 건수를 셀 때 쓴다(2026-12-06): 지원자 줄(NewGradKinds.APPLICANT)에 좁은 칸
-     * (applicant_no · name · applicant_type(시즌의 유형) · apply_division · job_category · major_field)만 있다. 조회 매퍼 NewGradScheduleQueryMapper 로 읽는다
+     * (applicant_no · name · applicant_type(채용차수로 정한 유형. 2026-12-21) · apply_division · job_category · major_field)만 있다. 조회 매퍼 NewGradScheduleQueryMapper 로 읽는다
      * (기본사항 표의 80여 칸을 읽지 않는다). 다른 칸은 빈 값으로 보이니 일정 화면 밖에서는 쓰지 않는다.
      */
     Snapshot scheduleSnapshot(NewGradRecruitment season) {
-        return new Snapshot(season.getId(), seasons.isDefault(season), typeOf(season), true, null);
+        return new Snapshot(season.getId(), seasons.isDefault(season), true, null);
     }
 
     /**
@@ -82,7 +77,7 @@ class NewGradStore {
      * 면접 일정은 시즌 전체를 읽는다(면접일 · 마감을 가르는 데 쓴다. 칸이 적다).
      */
     Snapshot snapshot(NewGradRecruitment season, Collection<String> applicantNos) {
-        return new Snapshot(season.getId(), seasons.isDefault(season), typeOf(season), false, new ArrayList<String>(new java.util.TreeSet<String>(applicantNos)));
+        return new Snapshot(season.getId(), seasons.isDefault(season), false, new ArrayList<String>(new java.util.TreeSet<String>(applicantNos)));
     }
 
     NewGradScheduleStore schedule() {
@@ -350,16 +345,14 @@ class NewGradStore {
         /** 지원자 정보를 읽을 지원자(접수번호 순). null 이면 시즌 전체({@link NewGradStore#snapshot(NewGradRecruitment, Collection)}). */
         private final List<String> scope;
 
-        /** 시즌의 신입 유형. 지원자 줄의 applicant_type 으로 넣는다(2026-12-14. 지원자 표에 유형 칸이 없다). */
-        private final String applicantType;
+        // 지원자의 유형은 지원자 줄의 applicant_type(지원자 표의 칸. 채용차수로 정한다. 2026-12-21)이다. 2026-12-14 ~ 12-20 에는 시즌의 유형을 넣었다
 
-        Snapshot(String recruitmentId, boolean defaultSeason, String applicantType) {
-            this(recruitmentId, defaultSeason, applicantType, false, null);
+        Snapshot(String recruitmentId, boolean defaultSeason) {
+            this(recruitmentId, defaultSeason, false, null);
         }
 
-        Snapshot(String recruitmentId, boolean defaultSeason, String applicantType, boolean narrowApplicants, List<String> scope) {
+        Snapshot(String recruitmentId, boolean defaultSeason, boolean narrowApplicants, List<String> scope) {
             this.recruitmentId = recruitmentId;
-            this.applicantType = applicantType;
             this.defaultSeason = defaultSeason;
             this.narrowApplicants = narrowApplicants;
             this.scope = scope;
@@ -381,6 +374,7 @@ class NewGradStore {
                 r.put("name", a.getName() == null ? "" : a.getName());
                 r.put("apply_division", a.getApplyDivision() == null ? "" : a.getApplyDivision());
                 r.put("job_category", a.getJobCategory() == null ? "" : a.getJobCategory());
+                r.put(NewGradRowMapper.APPLICANT_TYPE, a.getApplicantType() == null ? "" : a.getApplicantType());
                 r.put("major_field", a.getMajorField() == null ? "" : a.getMajorField());
                 list.add(r);
             }
@@ -401,12 +395,6 @@ class NewGradStore {
             if (list == null && NewGradRowMapper.isApplicantKind(kind)) {
                 list = recruitmentId == null ? new ArrayList<ObjectNode>()
                         : narrowApplicants && NewGradKinds.APPLICANT.equals(kind) ? narrowApplicantRows() : readRows(recruitmentId, kind, scope);
-                if (NewGradKinds.APPLICANT.equals(kind)) {
-                    // 지원자의 유형은 시즌이 정한다(2026-12-14)
-                    for (ObjectNode r : list) {
-                        r.put("applicant_type", applicantType);
-                    }
-                }
                 rows.put(kind, list);
             }
             if (list == null) {

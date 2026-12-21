@@ -19,7 +19,7 @@ files:
     - { key: applicant_no, names: [접수번호], required: true, column: APLCNT_NO }
     - { key: birth_date, names: [생년월일], blind: birthDate }
     - { key: name, names: [이름, 성명], column: NM }
-    # "유형" 열은 읽지 않는다(2026-12-14. 지원자의 유형은 채용 시즌이 정한다. 올리는 파일이 어느 유형인지 확인할 수 없다)
+    # "유형" 열은 읽지 않는다(2026-12-14). 지원자의 유형은 아래 "채용차수"로 서버가 정한다(2026-12-21. 맨 아래 round-types)
     - { key: apply_division, names: [지원부문], column: APLY_DIV }
     - { key: job_group, names: [그룹직군], column: JOB_GRP }
     - { key: job_category, names: [지원직군], column: JOB_CTGR }
@@ -202,3 +202,13 @@ files:
     - { key: last_logout, names: [최종로그아웃] }
     - { key: closed, names: [마감여부] }
     - { key: knox_id, names: [녹스아이디], required: true }
+# 채용차수 → 신입 유형(2026-12-21 사용자 결정). 기본사항의 "채용차수" 값으로 지원자마다 유형을 정한다(한 시즌에 여러 유형이 섞인다).
+# - 왼쪽은 신입 유형 코드(에이전트 관리의 유형: OPEN 공채 · INTERN 인턴 · SCHOLARSHIP 장학생), 오른쪽은 그 유형인 채용차수 값들이다.
+# - 채용차수는 숫자로 온다(2026-12-21 사용자. 65 · 64 처럼 오고 앞에 0 을 붙여 오지 않는다). 값은 공백을 모두 떼고 대소문자를 가리지 않고 비교한다.
+#   짝이 없는 차수 · 빈 칸은 공채(OPEN)로 본다(올리기 결과에 그 수가 나온다).
+# - 아래 값은 지어낸 예시다(1 ~ 3 공채, 4 ~ 6 인턴, 7 ~ 9 장학생, 그 밖은 공채). 실제 규칙은 사내에서 이 값만 바꿔 넣는다.
+# - 신입 유형이 아닌 코드, 빈 값, 두 유형에 함께 든 값이 있으면 서버가 뜨지 않는다.
+round-types:
+  OPEN: [1, 2, 3]
+  INTERN: [4, 5, 6]
+  SCHOLARSHIP: [7, 8, 9]

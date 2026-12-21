@@ -47,7 +47,6 @@ public class NewGradSeasonService {
     private final NewGradRegenPlanRepository planRepository;
     private final NewGradStore store;
     private final NewGradNames names;
-    private final NewGradTypeSource types;
 
     /** 지우지 않은 시즌, 최근에 만든 것부터. 면접 종료일 + 30일이 지난 마감 시즌은 빠진다(자동 삭제가 돌기 전이라도). */
     @Transactional(readOnly = true)
@@ -78,26 +77,21 @@ public class NewGradSeasonService {
         return view(seasons.require(id), names.lookup());
     }
 
-    /** body { name, applicantType } → 준비 중인 새 시즌(연도 · 반기는 2026-12-15 에 없앴다). 유형은 사용 중인 신입 유형 하나(2026-12-14). */
+    /** body { name } → 준비 중인 새 시즌(연도 · 반기는 2026-12-15, 유형은 2026-12-21 에 없앴다. 유형은 지원자마다 채용차수로 정한다. applicantType 을 보내도 읽지 않는다). */
     @Transactional
     public ObjectNode create(JsonNode body, CurrentUser user) {
         String name = body == null ? "" : body.path("name").asText("").trim();
-        String applicantType = body == null ? "" : body.path("applicantType").asText("").trim();
         if (name.isEmpty()) {
             throw ApiException.badRequest("SEASON_NAME_REQUIRED", "채용 시즌 이름을 적어 주세요.");
         }
         if (name.length() > NAME_MAX) {
             throw ApiException.badRequest("SEASON_NAME_TOO_LONG", "채용 시즌 이름은 " + NAME_MAX + "자까지 적을 수 있습니다.");
         }
-        if (!types.selectable(applicantType)) {
-            throw ApiException.badRequest("SEASON_TYPE_INVALID", "유형을 골라 주세요.");
-        }
         if (seasons.nameTaken(name)) {
             throw ApiException.conflict("SEASON_NAME_TAKEN", "\"" + name + "\"은 이미 있는 채용 시즌 이름입니다. 다른 이름을 적어 주세요.");
         }
         NewGradRecruitment season = new NewGradRecruitment();
         season.setName(name);
-        season.setApplicantType(applicantType);
         season.stamp(NewGradNames.who(user), Times.now());
         return view(repository.save(season), names.lookup());
     }
@@ -214,12 +208,11 @@ public class NewGradSeasonService {
         return NewGradRecruitment.READY.equals(status) ? "면접 준비" : NewGradRecruitment.OPEN.equals(status) ? "면접 진행" : "마감";
     }
 
-    /** 시즌 한 줄: 시즌의 칸 + 지원자 수(유형) + 면접 일정에서 센 것(조 · 면접위원 수, 면접 기간, 면접이 남은 지원자 수). */
+    /** 시즌 한 줄: 시즌의 칸 + 지원자 수 · 지원자에 든 유형들(지원자마다 채용차수로 정한다. 2026-12-21) + 면접 일정에서 센 것(조 · 면접위원 수, 면접 기간, 면접이 남은 지원자 수). */
     private ObjectNode view(NewGradRecruitment season, NewGradNames.Lookup who) {
         ObjectNode o = Json.object();
         o.put("id", season.getId());
         o.put("name", season.getName());
-        o.put("applicantType", season.getApplicantType());
         o.put("status", season.getStatus());
         o.put("statusName", statusName(season.getStatus()));
         o.put("interviewStartDate", season.getInterviewStartDate() == null ? null : season.getInterviewStartDate().toString());

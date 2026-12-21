@@ -92,7 +92,6 @@ abstract class NewGradMixedDataSupport extends ApiTestSupport {
         // 둘째 시즌: 같은 조 코드가 기술면접과 임원면접에 따로 있다(같은 날 · 더 늦은 날)
         ObjectNode body = objectMapper.createObjectNode();
         body.put("name", "내 조 견주기 시즌 " + System.nanoTime());
-        body.put("applicantType", "OPEN");
         season = api(HttpMethod.POST, admin, ADMIN_BASE + "/seasons", body.toString()).expect(201).json.get("id").asText();
         String adminSeason = ADMIN_BASE + "/seasons/" + season;
         uploadTo(admin, adminSeason + "/schedule-files?interviewType=JOB", "직무_지원자.xlsx", sheet(seatHeaders,

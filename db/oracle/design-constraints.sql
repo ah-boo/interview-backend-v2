@@ -499,7 +499,6 @@ COMMENT ON COLUMN ITV_RPT_ITM.UPD_DT IS '수정일. 마지막으로 고친 때. 
 COMMENT ON COLUMN ITV_RPT_ITM.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON TABLE ITV_NEW_RECRT_MST IS '채용 시즌. 신입 채용 한 번이 한 줄. 지원자 · 일정 · 리포트 · 질문이 모두 시즌 아래에 있다';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.RECRT_ID IS '채용 시즌 ID. NGR + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리(앞을 0으로 채움). 예 NGR2026120400000001. 만들 때 매기고 바꾸지 않는다';
-COMMENT ON COLUMN ITV_NEW_RECRT_MST.APLCNT_TYPE IS '신입 유형 코드. OPEN(공채) · INTERN(인턴) · SCHOLARSHIP(장학생). 만들 때 꼭 고르고 바꾸지 않는다. 그 시즌 지원자 모두의 유형이다(2026-12-14). DB의 CHECK 는 두지 않고 서버가 enum ApplicantType 으로 확인한다';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.STAT IS '상태. READY(면접 준비) · OPEN(면접 진행) · CLOSED(마감). 만들 때 READY. 면접 일정을 올리거나 고칠 때 바로 READY · OPEN 을 맞추고(시작일 전이거나 일정이 없으면 READY), 하루 한 번(00:10 과 서버가 뜬 직후) 날짜로 맞춘다: 종료일 다음 날 CLOSED(수정아이디 SYSTEM). 관리자가 직접 CLOSED 로 바꿀 수 있고(날짜는 그대로) 다시 열지 않는다. 마감하면 다시 만들기 예약을 비운다';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.RECRT_NM IS '채용 시즌 이름. 예 "2026년 하반기 신입 채용". 60자까지. 지우지 않은 시즌끼리 겹치지 않는다(서버가 저장 전에 확인한다. DB 제약은 없다)';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.INTV_STRT_DT IS '면접 시작일. 이 시즌 조 가운데 가장 이른 면접일. 면접 일정을 올리거나 고칠 때마다 서버가 다시 넣는다. 일정이 없으면 NULL. 관리자가 직접 마감해도 바꾸지 않는다(2026-12-15)';
@@ -511,7 +510,7 @@ COMMENT ON COLUMN ITV_NEW_RECRT_MST.UPD_DT IS '수정일. 마지막으로 고친
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.DEL_YN IS '삭제 유무. N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 관리자가 지우거나, 마감한 시즌의 면접 종료일 + 30일(일정 없이 마감했으면 마감한 날 + 30일)이 지나면 서버가 Y 로 바꾼다(수정아이디 SYSTEM). 지울 때 다시 만들기 예약 세 칸도 비운다. 지운 사람 · 때는 수정아이디 · 수정일에 남는다. 그 아래 지원자 · 일정 · 질문 줄은 바꾸지 않는다';
 COMMENT ON TABLE ITV_NEW_REGEN_SCHD IS '신입 다시 만들기 예약. 채용 시즌 · 면접 종류마다 예약 하나가 한 줄(2026-12-18). 관리자가 "확인 필요 모두 다시 만들기"를 누를 때 생기고, 다 접수했거나 취소 · 시즌 마감 · 시즌 지우기 때 줄을 지운다. 직무 예약과 인성 예약은 서로 건드리지 않는다';
 COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID';
-COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.INTV_TYPE_CD IS '면접 종류 코드. 그 예약이 다시 만드는 면접 종류(예 JOB · PERSONALITY). 그 시즌 유형의 에이전트에 있는 면접 종류다. 예약은 그 면접 종류의 리포트를 먼저 다시 만들고 그것으로 질문을 만든다';
+COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.INTV_TYPE_CD IS '면접 종류 코드. 그 예약이 다시 만드는 면접 종류(예 JOB · PERSONALITY). 신입 에이전트에 있는 면접 종류다(유형은 지원자마다 다르다. 2026-12-21). 예약은 그 면접 종류의 리포트를 먼저 다시 만들고 그것으로 질문을 만든다';
 COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REGEN_SCHD_DT IS '다시 만들기 예약 시작일시. "확인 필요 모두 다시 만들기"를 시작할 때. 시작 시각을 주지 않으면 누른 때, 주면 그 시각(지났으면 내일). 같은 면접 종류로 다시 누르면 바뀐다';
 COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REGEN_REQ_DT IS '다시 만들기 예약 요청일시. 그 예약을 한 때. 이 뒤에 만든 질문 묶음은 이 예약이 다시 접수하지 않는다';
 COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REGEN_REQ_ID IS '다시 만들기 예약 요청자 녹스아이디. 그 예약을 한 관리자. 예약이 접수하는 질문 묶음의 만든 사람이 된다';
@@ -523,13 +522,14 @@ COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y
 COMMENT ON TABLE ITV_NEW_APLCNT_MST IS '신입 지원자. 시즌마다 지원자 한 명이 한 줄. 기본사항 파일을 올릴 때 생긴다. 다시 올리면 지우고 새로 넣는다';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.APLCNT_NO IS '접수번호';
+COMMENT ON COLUMN ITV_NEW_APLCNT_MST.APLCNT_TYPE IS '유형 코드. 신입 셋(OPEN 공채 · INTERN 인턴 · SCHOLARSHIP 장학생. 서버 enum ApplicantType). 기본사항을 올릴 때 서버가 채용차수 RECRT_RND 로 정한다(짝은 서버 설정 newgrad-columns.yml 의 round-types. 짝이 없거나 비면 OPEN. 2026-12-21). 파일의 유형 열은 읽지 않는다. 질문 만들기가 이 유형의 에이전트 설정을 쓴다. DB의 CHECK 는 두지 않는다';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.NM IS '이름. 파일에 비어 있으면 접수번호를 넣는다';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.NM_ENC IS '이름 암호문. NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.NM_HASH IS '이름 해시. NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.CMPNY_NM IS '지원회사명. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_YYYY IS '채용년도. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_CTGR IS '채용구분. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
-COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_RND IS '채용차수. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_RND IS '채용차수. 엑셀 파일의 값 그대로. 서버가 이 값으로 유형 APLCNT_TYPE 을 정한다(2026-12-21). 화면 · AI 에 그대로 보내지는 않는다';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.APLY_DIV IS '지원부문';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.JOB_GRP IS '그룹직군';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.JOB_CTGR IS '지원직군';

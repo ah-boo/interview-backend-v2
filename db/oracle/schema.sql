@@ -746,6 +746,7 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
     create table ITV_NEW_APLCNT_MST (
         RECRT_ID varchar2(20 char) not null,
         APLCNT_NO varchar2(20 char) not null,
+        APLCNT_TYPE varchar2(30 char),
         NM varchar2(50 char) not null,
         NM_ENC varchar2(300 char),
         NM_HASH varchar2(300 char),
@@ -901,7 +902,6 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
 
     create table ITV_NEW_RECRT_MST (
         RECRT_ID varchar2(20 char) not null,
-        APLCNT_TYPE varchar2(30 char) not null,
         STAT varchar2(20 char) not null,
         RECRT_NM varchar2(60 char) not null,
         INTV_STRT_DT date,

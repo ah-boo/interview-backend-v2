@@ -53,7 +53,7 @@ description: 지원자 입력 경로를 바꾸거나 늘릴 때 쓴다. 신입 �
 
 ## C. 검증 · 저장 규칙을 바꾼다
 
-- 신입: `NewGradApplicantService`(지원자 파일 8종), `NewGradScheduleService`(일정 파일). 다시 올리면 줄을 실제로 지우고 새로 넣는다.
+- 신입: `NewGradApplicantService`(지원자 파일 8종), `NewGradScheduleService`(일정 파일). 다시 올리면 줄을 실제로 지우고 새로 넣는다. 지원자 파일은 그 시즌 · 그 정보의 표 전체를 새 파일의 줄로 바꾸고(면접일이 지난 지원자의 줄은 그대로), 일정 파일은 **파일에 든 조**만 바꾼다(같은 종류 파일 여러 개를 합쳐 받음. 면접일이 지난 조는 그대로. 2026-12-21 ~ 22).
 - 경력: `ExpImporter`(없는 지원자는 새로 받고, 받은 내용이 우리 DB 의 것과 하나라도 다른 지원자(`ExpCompare` 가 칸마다 비교)는 딸린 것을 지우고(`wipe`) 새로 만든다 `runApplicants`. 저장하는 칸을 더하면 엔티티의 `@Column` 필드라 비교에 저절로 들어간다. 받은 글자는 `ExpRows.fit` 으로 넣는다(자르지 않는다. 칸보다 길면 `EXP_VALUE_TOO_LONG`), 일정은 따로 받아 갱신 `runSchedules` · `ExpInterviewSchedules`. 2026-12-17).
 - 규칙을 바꾸면 `docs/open-questions.md` 1장도 고친다.
 

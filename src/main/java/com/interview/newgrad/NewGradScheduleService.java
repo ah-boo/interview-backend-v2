@@ -253,6 +253,26 @@ public class NewGradScheduleService {
      */
     private int applySeats(NewGradScheduleStore.Kind state, Rows read) {
         List<ObjectNode> fresh = read.rows;
+        // 같은 접수번호가 여러 파일에 나오면 받지 않는다(2026-12-22 PR 검토 뒤 사용자 결정). 한 파일 안의 겹침은 파일을 읽을 때 본다(DUPLICATE_IN_FILE).
+        // 받으면 뒤 파일의 조로 조용히 들어가고, 앞 파일의 조는 그 지원자가 빠져 비거나 없어질 수 있다
+        Map<String, List<String>> placesOfNo = new LinkedHashMap<String, List<String>>();
+        for (int i = 0; i < fresh.size(); i++) {
+            String no = s(fresh.get(i), "applicant_no");
+            if (!placesOfNo.containsKey(no)) {
+                placesOfNo.put(no, new ArrayList<String>());
+            }
+            placesOfNo.get(no).add(read.places.get(i));
+        }
+        List<String> twice = new ArrayList<String>(); // "SY-1001(65_인성_지원자.xlsx 2행, 66_인성_지원자.xlsx 3행)"
+        for (Map.Entry<String, List<String>> e : placesOfNo.entrySet()) {
+            if (e.getValue().size() > 1) {
+                twice.add(e.getKey() + "(" + String.join(", ", e.getValue()) + ")");
+            }
+        }
+        if (!twice.isEmpty()) {
+            throw ApiException.badRequest("DUPLICATE_IN_FILE", "지원자 일정 파일들에 같은 접수번호가 두 번 이상 나옵니다: " + NewGradTypes.listed(twice)
+                    + ". 지원자 한 명이 한 줄이 되게 고친 뒤 다시 올려 주세요.");
+        }
         List<String> badSlots = new ArrayList<String>();
         Map<String, String> dateOf = new LinkedHashMap<String, String>();
         Map<String, String> firstPlaceOf = new HashMap<String, String>(); // 조마다 처음 면접일을 적은 자리
@@ -293,12 +313,11 @@ public class NewGradScheduleService {
                     + NewGradTypes.listed(new ArrayList<String>(mixed.values())) + ". 파일을 확인해 주세요.");
         }
         // 면접일이 지난 조: 앞 줄을 그대로 두고, 새 파일의 그 조 줄과 그 조에 든 지원자의 줄은 버린다
-        Set<String> locked = lockedCodes(state);
-        Set<String> keep = new HashSet<String>();
+        // 면접일이 지난 조는 늘 그대로 둔다(그 조에 앞 줄이 있든 없든. 2026-12-22 PR 검토 뒤 사용자 결정)
+        Set<String> keep = lockedCodes(state);
         Map<String, String> pastGroupOf = new HashMap<String, String>();
         for (NewGradScheduleStore.Seat seat : state.seats) {
-            if (locked.contains(seat.groupCode)) {
-                keep.add(seat.groupCode);
+            if (keep.contains(seat.groupCode)) {
                 pastGroupOf.put(seat.applicantNo, seat.groupCode);
             }
         }
@@ -402,13 +421,9 @@ public class NewGradScheduleService {
                 throw tooLong(read.places.get(i), "녹스아이디", 75);
             }
         }
-        Set<String> locked = lockedCodes(state);
-        Set<String> keep = new HashSet<String>();
-        for (NewGradScheduleStore.Member m : state.members) {
-            if (locked.contains(m.groupCode)) {
-                keep.add(m.groupCode);
-            }
-        }
+        // 면접일이 지난 조는 늘 그대로 둔다(2026-12-22 PR 검토 뒤 사용자 결정). 앞에는 면접위원이 이미 있는 지난 조만 그대로 둬서,
+        // 지원자 일정만 올린 채 면접일이 지난 조에 나중에 올린 면접위원 파일의 사람이 더해졌다
+        Set<String> keep = lockedCodes(state);
         // 계정은 사내 USERS 에서 찾은 녹스아이디만 넣는다(2026-12-19 사용자 규칙). 저장할 줄(면접일이 지나 그대로 두는 조 제외)의 녹스아이디를
         // 한 번에 찾고, 재직 · 휴직자 가운데 없는 것이 있으면 파일을 받지 않는다. 저장하는 값은 파일의 글자가 아니라 USERS 의 값이다
         Set<String> asked = new LinkedHashSet<String>();

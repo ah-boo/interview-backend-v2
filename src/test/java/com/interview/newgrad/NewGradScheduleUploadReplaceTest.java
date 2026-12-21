@@ -139,6 +139,31 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
         assertThat(group(admin, "WK3")).as("받지 않은 요청은 아무것도 넣지 않는다").isNull();
     }
 
+    /**
+     * 2026-12-22 PR 검토 뒤 사용자 결정:
+     * - 같은 접수번호가 여러 파일에 나오면 받지 않고 어느 파일 · 어느 줄인지 알린다(받으면 뒤 파일의 조로 조용히 들어간다).
+     * - 면접일이 지난 조는 늘 그대로 둔다: 지원자 일정만 올린 채 면접일이 지난 조에 나중에 면접위원 파일을 올려도 사람이 더해지지 않는다.
+     */
+    @Test
+    void duplicateApplicantsAcrossFilesAreRejectedAndPastGroupsNeverChange() throws Exception {
+        String admin = login("E1001");
+        Map<String, byte[]> seats = new LinkedHashMap<String, byte[]>();
+        seats.put("65_인성_지원자.xlsx", sheet(APPLICANTS, new String[][] { { "SY-1001", "공채하나", "DA1", "1", day } }));
+        seats.put("66_인성_지원자.xlsx", sheet(APPLICANTS, new String[][] { { "SY-1002", "공채둘", "DB1", "1", day }, { "SY-1001", "공채하나", "DB1", "2", day } }));
+        JsonNode twice = uploadFilesTo(admin, BASE + "/schedule-files", seats, "kind", "APPLICANT").expect(400).json;
+        assertThat(twice.get("code").asText()).isEqualTo("DUPLICATE_IN_FILE");
+        assertThat(twice.get("message").asText()).contains("SY-1001(65_인성_지원자.xlsx 2행, 66_인성_지원자.xlsx 3행)");
+        assertThat(group(admin, "DA1")).as("받지 않은 요청은 아무것도 넣지 않는다").isNull();
+
+        // 지원자 일정만 올린 조 PZ1 의 면접일이 지났다. 그 뒤 PZ1 이 든 면접위원 파일을 올려도 PZ1 은 그대로이고, 다른 조(PZ2)만 들어간다
+        String past = Times.today().minusDays(2).toString();
+        upload(admin, "APPLICANT", APPLICANTS, new String[][] { { "SY-1001", "공채하나", "PZ1", "1", past } }).expect(200);
+        JsonNode members = upload(admin, "INTERVIEWER", MEMBERS, new String[][] { { "PZ1", "1", "E1002", "박준호" }, { "PZ2", "1", "E1003", "이하린" } }).expect(200).json;
+        assertThat(members.get("keptGroups").asInt()).as("파일에 들었지만 면접일이 지나 바꾸지 않은 조").isEqualTo(1);
+        assertThat(membersOf(admin, "PZ1")).isEmpty();
+        assertThat(membersOf(admin, "PZ2")).containsExactly("E1003");
+    }
+
     /** 2026-12-21 사용자 결정: 다시 올리면 파일에 든 조만 새 내용으로 바뀌고, 파일에 없는 조는 그대로 남는다(나눠 올려도 다 남는다). */
     @Test
     void uploadingAgainReplacesOnlyTheGroupsInTheFile() throws Exception {

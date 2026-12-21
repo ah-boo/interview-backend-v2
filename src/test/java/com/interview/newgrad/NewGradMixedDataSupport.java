@@ -68,13 +68,7 @@ abstract class NewGradMixedDataSupport extends ApiTestSupport {
         String[] applicantHeaders = { "applicant_no", "name", "applicant_type", "apply_division", "job_category", "major_field", "final_education" };
 
         // 기본 시즌: 조 A2 · A10(코드의 숫자 순서를 본다) · 지난 조 P1. PG-0005 는 지원자 표에 없다(파일의 이름만 있다)
-        uploadTo(admin, ADMIN_BASE + "/schedule-files", "일정_지원자.xlsx", sheet(seatHeaders,
-                new String[][] { { "1", "견주기둘", "PG-0002", "부문값", "회로설계", "전기전자", "A2", "2", soon, "오전" },
-                        { "2", "견주기하나", "PG-0001", "부문값", "회로설계", "전기전자", "A2", "1", soon, "오전" },
-                        { "3", "견주기셋", "PG-0003", "부문값", "회로설계", "전기전자", "A10", "1", soon, "오후" },
-                        { "4", "견주기넷", "PG-0004", "부문값", "회로설계", "전기전자", "P1", "1", past, "오전" },
-                        { "5", "파일이름만", "PG-0005", "부문값", "회로설계", "전기전자", "A2", "3", soon, "오전" } }),
-                "kind", "APPLICANT").expect(200);
+        // 면접위원 파일을 먼저 올린다: 면접일이 지난 조(P1)는 지원자 일정이 들어간 뒤로는 면접위원을 더하지 않는다(2026-12-22 결정)
         uploadTo(admin, ADMIN_BASE + "/schedule-files", "일정_면접위원.xlsx", sheet(memberHeaders,
                 new String[][] { { "1", "A2", "1", "A2-1", "", "E1003", "이하린", "가상회사", "HW설계팀", "" },
                         { "2", "A2", "2", "A2-2", "", "E1002", "박준호", "가상회사", "SW개발1팀", "" },
@@ -82,6 +76,13 @@ abstract class NewGradMixedDataSupport extends ApiTestSupport {
                         { "4", "P1", "1", "P1-1", "", "E1002", "박준호", "가상회사", "SW개발1팀", "" },
                         { "5", "P1", "2", "P1-2", "", "T9101", "견본", "가상회사", "견본부서", "" } }),
                 "kind", "INTERVIEWER").expect(200);
+        uploadTo(admin, ADMIN_BASE + "/schedule-files", "일정_지원자.xlsx", sheet(seatHeaders,
+                new String[][] { { "1", "견주기둘", "PG-0002", "부문값", "회로설계", "전기전자", "A2", "2", soon, "오전" },
+                        { "2", "견주기하나", "PG-0001", "부문값", "회로설계", "전기전자", "A2", "1", soon, "오전" },
+                        { "3", "견주기셋", "PG-0003", "부문값", "회로설계", "전기전자", "A10", "1", soon, "오후" },
+                        { "4", "견주기넷", "PG-0004", "부문값", "회로설계", "전기전자", "P1", "1", past, "오전" },
+                        { "5", "파일이름만", "PG-0005", "부문값", "회로설계", "전기전자", "A2", "3", soon, "오전" } }),
+                "kind", "APPLICANT").expect(200);
         uploadTo(admin, ADMIN_BASE + "/applicant-files", "기본사항.xlsx", sheet(applicantHeaders,
                 new String[][] { { "PG-0001", "견주기하나", "OPEN", "가상사업부", "회로설계", "전기전자", "학사" },
                         { "PG-0002", "견주기둘", "OPEN", "가상사업부", "공정", "화학", "석사" },

@@ -40,6 +40,8 @@ import lombok.RequiredArgsConstructor;
  *   줄이 없으면 NONE(만들기 전), 그 밖에는 지금 쓰는 줄의 결과 OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 섞임).
  * - 잠금: 그 면접 종류의 면접일이 오늘이거나 지났거나, 면접을 시작했거나, 지원자의 마지막 면접일이 지났으면 다시 만들 수 없다.
  * - 첨부파일: 질문에 쓴 사전 리포트가 못 쓴 파일(missingAttachments), 그 뒤에 추출 결과가 바뀐 파일(changedAttachments)을 계산해 보인다.
+ * - 기다림(2026-12-21. API 명세 11.3 "HR면접은 기술면접 뒤에 만든다"): HR면접(PERSONALITY)의 질문이 아직 없고(NONE) 그 지원자의 기술면접(JOB)을
+ *   기다리는 중이면 waitingFor 가 "JOB" 이다. 기다리는 것은 "확인이 필요한 것"으로 세지 않는다({@link QSet#needsCheck}).
  * 지금 질문을 만들 수 있는 면접 종류는 코드가 기존 면접 유형(JOB, PERSONALITY)과 같은 것뿐이다(Agent 요청의 면접 종류 칸).
  * 면접 방(`ITV_EXP_INTV_SESS`)은 면접 키(EIV…)로 함께 읽어 둔다(잠금과 일정 화면).
  */
@@ -59,6 +61,8 @@ class ExpQuestions {
     private final ExperiencedProperties props;
     private final ExpStore store;
     private final ExperiencedApplicantQueryMapper applicantQueryMapper;
+    private final ExpInterviewReportRepository interviewReportRepository;
+    private final ExpPreviousInterviews previousInterviews;
 
     /** 한 지원자 × 한 에이전트의 기본 묶음들. */
     private static final class Sets {
@@ -100,6 +104,8 @@ class ExpQuestions {
         private final Map<String, List<ExpAttachment>> files = new HashMap<String, List<ExpAttachment>>();
         private final Map<String, String> names = new HashMap<String, String>();
         private final Map<String, List<AgentConfigDtos.AgentDto>> kindsByType = new HashMap<String, List<AgentConfigDtos.AgentDto>>();
+        /** 면접 키 → 그 면접의 AI 리포트가 아직 도는 중인가(끝난 기술면접을 HR면접이 기다리는지 볼 때만 읽는다). */
+        private final Map<String, Boolean> reportRunning = new HashMap<String, Boolean>();
         private List<AgentConfigDtos.AgentDto> experienced;
         final String today = Times.today().toString();
         /** 읽어 둔 지원자(지원자 ID). null 이면 전부. */
@@ -419,6 +425,10 @@ class ExpQuestions {
          * 면접을 이미 시작했거나 지원자의 마지막 면접일이 지났으면 그대로 잠근다. 질문이 하나라도 있으면 그대로 잠근다.
          */
         private QSet openIfEmptyToday(QSet set) {
+            if (set.waitingFor != null) {
+                // 기술면접을 기다리는 HR면접: "지금 만들어 주세요"를 적지 않는다(2026-12-21)
+                return set;
+            }
             boolean none = "NONE".equals(set.status);
             boolean empty = none || ("FAILED".equals(set.status) && set.count == 0);
             // 2026-12-16: 면접일 당일은 잠기지 않는다(다음 날부터 잠근다). 오늘이 면접일인데 질문이 없으면 까닭만 적는다
@@ -436,6 +446,56 @@ class ExpQuestions {
                 set.reason = "질문을 만들지 않은 채 면접일이 지났거나 면접을 시작했습니다.";
             }
             return set;
+        }
+
+        /**
+         * 그 면접 종류(HR면접)가 기다리는 면접 종류의 코드(지금은 "JOB"). 기다리지 않으면 null(2026-12-21. API 명세 11.3).
+         * 기다리는 때: 그 지원자에게 짝이 맞은(MATCHED) 기술면접 일정이 있고, HR면접 일정이 없거나 기술면접보다 뒤이고,
+         * 기술면접을 시작하지 않았으면 예정한 끝 시각({@link #scheduledEnd})이 지나지 않았을 때, 진행 중이면 늘,
+         * 끝났으면 그 AI 리포트 작업이 끝날 때까지(성공 · 끝내 실패) 기다린다.
+         * 질문이 아직 없는(NONE) 묶음에만 부른다. 설정(app.experienced.hr-after-job)을 끄면 늘 null 이다.
+         */
+        private String waitingFor(String applicantId, AgentConfigDtos.AgentDto a) {
+            if (!previousInterviews.applies(a.getInterviewType())) {
+                return null;
+            }
+            ObjectNode job = data.interviewRow(applicantId, ExpPreviousInterviews.PREVIOUS_KIND);
+            if (job == null || !ExpInterviewSchedule.MATCHED.equals(s(job, "match_status"))) {
+                return null;
+            }
+            LocalDateTime jobStart = ExpViews.at(s(job, "interview_date"), s(job, "start_time"));
+            ObjectNode mine = data.interviewRow(applicantId, a.getInterviewType());
+            if (mine != null && ExpInterviewSchedule.MATCHED.equals(s(mine, "match_status"))) {
+                LocalDateTime myStart = ExpViews.at(s(mine, "interview_date"), s(mine, "start_time"));
+                if (jobStart == null || myStart == null || !myStart.isAfter(jobStart)) {
+                    // HR면접이 먼저다(또는 같은 때다)
+                    return null;
+                }
+            }
+            String jobKey = s(job, "interview_key");
+            ExpInterviewSession room = roomOf(jobKey);
+            if (room != null && ExpInterviewSession.ENDED.equals(room.getSessionStatus())) {
+                // 끝났다: AI 리포트 작업이 끝날 때까지(성공 · 끝내 실패) 기다린다. 리포트를 만들지 않는 면접(SKIPPED)이면 기다리지 않는다
+                return reportRunning(jobKey) ? ExpPreviousInterviews.PREVIOUS_KIND : null;
+            }
+            if (room != null && ExpInterviewSession.LIVE.equals(room.getSessionStatus())) {
+                // 진행 중이다: 예정한 끝 시각이 지났어도 기다린다(끝나면 리포트 작업이 생긴다)
+                return ExpPreviousInterviews.PREVIOUS_KIND;
+            }
+            LocalDateTime end = scheduledEnd(s(job, "interview_date"), s(job, "start_time"), s(job, "end_time"));
+            return end != null && Times.now().isBefore(end) ? ExpPreviousInterviews.PREVIOUS_KIND : null;
+        }
+
+        /** 그 면접의 AI 리포트가 아직 도는 중인가(기다림 · 만드는 중 · 다시 시도 기다림). 줄이 없거나 끝났으면(성공 · 실패 · 만들지 않음) false. */
+        private boolean reportRunning(String interviewKey) {
+            Boolean running = reportRunning.get(interviewKey);
+            if (running == null) {
+                ExpInterviewReport r = interviewReportRepository.findById(interviewKey).orElse(null);
+                running = Boolean.valueOf(r != null && !r.isDeleted() && (ExpInterviewReport.PENDING.equals(r.getReportStatus())
+                        || ExpInterviewReport.RUNNING.equals(r.getReportStatus()) || ExpInterviewReport.RETRY.equals(r.getReportStatus())));
+                reportRunning.put(interviewKey, running);
+            }
+            return running.booleanValue();
         }
 
         private QSet set(String applicantId, AgentConfigDtos.AgentDto a) {
@@ -485,6 +545,12 @@ class ExpQuestions {
                 // 쓰지 않는 면접 종류는 만들지 않는다(SKIPPED)
                 set.status = set.kindOff ? "SKIPPED" : "NONE";
                 set.reason = set.kindOff ? "면접 종류를 사용하지 않아 질문을 만들지 않습니다." : "아직 이 지원자의 질문을 만들지 않았습니다.";
+                if (!set.kindOff) {
+                    set.waitingFor = waitingFor(applicantId, a);
+                    if (set.waitingFor != null) {
+                        set.reason = "기술면접이 끝난 뒤에 기술면접의 AI 리포트를 보고 만듭니다.";
+                    }
+                }
                 return set;
             }
             ExpQuestionSet latest = of.latest;
@@ -529,6 +595,20 @@ class ExpQuestions {
                 set.reason = latest.getFailureReason() == null ? "" : latest.getFailureReason();
             }
             return set;
+        }
+    }
+
+    /** 예정한 끝 시각: 끝 시각 칸이 있으면(시작보다 늦을 때만) 그 시각, 없으면 면접일의 끝(다음 날 0시). 면접일을 읽을 수 없으면 null. */
+    static LocalDateTime scheduledEnd(String date, String startTime, String endTime) {
+        LocalDateTime start = ExpViews.at(date, startTime);
+        LocalDateTime end = ExpViews.at(date, endTime);
+        if (end != null && (start == null || end.isAfter(start))) {
+            return end;
+        }
+        try {
+            return java.time.LocalDate.parse(date).plusDays(1).atStartOfDay();
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 
@@ -582,6 +662,8 @@ class ExpQuestions {
         ExpKindReport kindCurrent;
         ExpKindReport kindLatest;
         ExpKindReport kindLastManual;
+        /** 기다리는 면접 종류의 코드(2026-12-21. 지금은 "JOB": HR면접이 기술면접을 기다린다). 기다리지 않으면 null. 기다리는 동안 status 는 NONE 이다. */
+        String waitingFor;
         /** 질문에 쓴 사전 리포트가 못 쓴 첨부파일의 이름. */
         List<String> missing = new ArrayList<String>();
         /** 질문에 쓴 사전 리포트를 만든 뒤에 추출 결과가 바뀐 첨부파일의 이름. */
@@ -594,9 +676,10 @@ class ExpQuestions {
 
         /**
          * 확인이 필요한가: 정상이 아니고(개수 부족 · 대체 질문 · 실패 · 만들기 전) 잠기지 않았고 쓰는 면접 종류다.
+         * 기술면접을 기다리는 HR면접은 "만들기 전"으로 세지 않는다(2026-12-21. 한꺼번에 만들기도 접수하지 않는다).
          */
         boolean needsCheck() {
-            return !locked && !kindOff && ("SHORT".equals(status) || "FALLBACK".equals(status)
+            return !locked && !kindOff && waitingFor == null && ("SHORT".equals(status) || "FALLBACK".equals(status)
                     || "FAILED".equals(status) || "NONE".equals(status));
         }
 
@@ -638,6 +721,8 @@ class ExpQuestions {
             o.put("generatedAt", generatedAt);
             o.put("round", round);
             o.put("check", needsCheck());
+            // 기다리는 면접 종류의 코드("JOB" 또는 null. 2026-12-21. API 명세 11.3)
+            o.put("waitingFor", waitingFor);
             putState(o);
             return o;
         }
@@ -729,7 +814,17 @@ class ExpQuestions {
         // 그 에이전트의 기본 페르소나: 만들 때 쓰는 페르소나는 쓰는 것 가운데 맨 앞의 것이다. 여기서는 주지 않는다
         o.putNull("defaultPersona");
         o.put("check", set.needsCheck());
+        // HR면접은 기술면접 뒤에 만든다(2026-12-21. API 명세 11.3): 기다리는 면접 종류와, 끝난 기술면접 AI 리포트의 요약(지금의 값)
+        o.put("waitingFor", set.waitingFor);
+        o.set("previousInterview", previousInterview(set));
         return o;
+    }
+
+    /**
+     * 그 면접 종류가 보는 앞 면접(HR면접이면 그 지원자의 끝난 기술면접)의 AI 리포트 요약(API 명세 11.3 previousInterview). 없으면 null 노드.
+     */
+    JsonNode previousInterview(QSet set) {
+        return previousInterviews.viewOf(set.applicantId, set.agent.getInterviewType());
     }
 
     /**
@@ -987,7 +1082,7 @@ class ExpQuestions {
 
     /**
      * 질문(과 필요하면 사전 리포트) 만들기를 시작한다(요청 스레드에서 Agent 를 부르지 않는다. {@link ExpGeneration}).
-     * who: 누른 사람의 사번(작업이면 SYSTEM), cause: FIRST · ATTACHMENT_CHANGED · MANUAL.
+     * who: 누른 사람의 사번(작업이면 SYSTEM), cause: FIRST · ATTACHMENT_CHANGED · MANUAL · PREVIOUS_INTERVIEW.
      * 만드는 중 · 다시 시도 기다림인지, 맞춘 일정이 있는지는 부르는 쪽이 먼저 본다({@link QSet#inFlight}, {@link QSet#generatable}).
      */
     /** 사전 리포트만 다시 만들기를 시작한다(2026-12-09. 질문은 그대로). */

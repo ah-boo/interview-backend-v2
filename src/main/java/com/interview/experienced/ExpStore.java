@@ -80,7 +80,7 @@ class ExpStore {
     /**
      * 전체 지원자의 상태를 가르는 데 필요한 좁은 줄만 읽는다(2026-12-06. 조회 매퍼 ExperiencedApplicantQueryMapper).
      * 지원자 줄에는 applicant_id · name · applicant_type · apply_dept_name · first_received_at 만, 면접 일정 줄에는 interview_id · interview_key · applicant_id · interview_type ·
-     * interview_date · match_status · agent_id 만 있다. 다른 종류의 줄은 읽을 수 없다(읽으면 오류). 숨기는 지원자의 줄은 SQL 에서 이미 빠진다.
+     * interview_date · start_time · end_time · match_status · agent_id 만 있다. 다른 종류의 줄은 읽을 수 없다(읽으면 오류). 숨기는 지원자의 줄은 SQL 에서 이미 빠진다.
      */
     Snapshot stateSnapshot() {
         return new Snapshot(null, true);
@@ -633,6 +633,9 @@ class ExpStore {
                     r.put("applicant_id", e.getApplicantNumber());
                     r.put("interview_type", e.getInterviewKindCode());
                     r.put("interview_date", e.getStartAt().toLocalDate().toString());
+                    // 시작 · 끝 시각(2026-12-21. HR면접이 기술면접을 기다리는지 가를 때 쓴다. ExpQuestions)
+                    r.put("start_time", e.getStartAt().toLocalTime().toString());
+                    r.put("end_time", e.getEndAt() == null ? "" : e.getEndAt().toLocalTime().toString());
                     r.put("match_status", e.getMatchStatus());
                     r.put("agent_id", e.getAgentId());
                     list.add(r);

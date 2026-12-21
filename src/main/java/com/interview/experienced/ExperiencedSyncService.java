@@ -35,6 +35,7 @@ public class ExperiencedSyncService {
     private final ExpImports imports;
     private final ExpImporter importer;
     private final ExperiencedProperties props;
+    private final ExpAutoGeneration autoGeneration;
 
     /** 가져온 지원자 정보의 상태: 정보마다 건수, 마지막으로 불러온 기록과 결과, 지원자 수. */
     public ObjectNode view() {
@@ -57,19 +58,30 @@ public class ExperiencedSyncService {
     public ObjectNode sync(String who, String byName, boolean includeLocked) {
         // 지원자 정보 받기와 면접 일정 받기는 따로 돈다(2026-12-17): 기록도 따로 남고, 앞의 것이 실패해도 뒤의 것은 돈다
         RuntimeException failed = null;
+        // HR면접 것은 면접 일정을 받은 뒤에 본다(2026-12-21. 기술면접을 기다릴지는 일정을 알아야 가른다. ExpAutoGeneration)
+        autoGeneration.holdForSchedules(true);
         try {
-            syncApplicants(who, byName, includeLocked);
-        } catch (ApiException e) {
-            if ("IMPORT_RUNNING".equals(e.getCode())) {
-                throw e;
+            try {
+                syncApplicants(who, byName, includeLocked);
+            } catch (ApiException e) {
+                if ("IMPORT_RUNNING".equals(e.getCode())) {
+                    throw e;
+                }
+                failed = e;
+            } catch (RuntimeException e) {
+                failed = e;
             }
-            failed = e;
-        } catch (RuntimeException e) {
-            failed = e;
+            try {
+                // 견본(includeLocked)은 지난 면접도 보이게 모두 받는다
+                syncSchedules(who, includeLocked ? LocalDate.of(2000, 1, 1) : Times.today().minusDays(Math.max(0, props.getSchedulePastDays())));
+            } catch (RuntimeException e) {
+                failed = failed == null ? e : failed;
+            }
+        } finally {
+            autoGeneration.holdForSchedules(false);
         }
         try {
-            // 견본(includeLocked)은 지난 면접도 보이게 모두 받는다
-            syncSchedules(who, includeLocked ? LocalDate.of(2000, 1, 1) : Times.today().minusDays(Math.max(0, props.getSchedulePastDays())));
+            autoGeneration.schedulesSettled(who, includeLocked);
         } catch (RuntimeException e) {
             failed = failed == null ? e : failed;
         }

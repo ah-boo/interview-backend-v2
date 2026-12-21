@@ -70,6 +70,40 @@ public final class AgentDtos {
          */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private List<CheckPointPart> checkPoints;
+        /**
+         * 앞 면접의 결과(선택. 2026-12-21. API 명세 4.1): 경력 HR면접(PERSONALITY)의 확인할 점 · 질문을 만들 때, 그 지원자의 끝난 기술면접(JOB)의
+         * AI 리포트가 있으면 싣는다. 없으면 보내지 않는다(지금까지와 같이 만든다). 받아 적은 대화 · 지원자 이름 · 면접위원 이름은 없다.
+         */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private List<PreviousInterviewPart> previousInterviews;
+    }
+
+    /**
+     * 4.1 의 previousInterviews 한 건(2026-12-21): 앞 면접의 AI 리포트(4.3 ReportContent)에서 옮긴 값.
+     * 길이는 백엔드가 자른다: 글은 줄마다 300자, 목록은 5줄, checkResults 는 10줄까지.
+     */
+    @Data
+    @NoArgsConstructor
+    public static class PreviousInterviewPart {
+        /** 앞 면접의 면접 종류 코드(지금은 JOB)와 이름(예 기술면접). */
+        private String interviewType;
+        private String interviewTypeName;
+        private String headline;
+        private String overallComment;
+        private List<String> strengths = new ArrayList<String>();
+        private List<String> concerns = new ArrayList<String>();
+        private List<String> nextRoundChecks = new ArrayList<String>();
+        private List<PreviousCheckResult> checkResults = new ArrayList<PreviousCheckResult>();
+    }
+
+    /** previousInterviews[].checkResults 한 건: 확인할 점의 제목, 확인됐는지(CONFIRMED · PARTIAL · NOT_CONFIRMED), 면접에서 드러난 내용. */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class PreviousCheckResult {
+        private String title;
+        private String status;
+        private String finding;
     }
 
     /** 4.1 의 questionSetting: 공통 금지 질문과 사용 중인 질문 유형(우선순위 순). */

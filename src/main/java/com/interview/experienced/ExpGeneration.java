@@ -56,6 +56,8 @@ import com.interview.agentconfig.Track;
  * 2026-12-15(사용자 결정: 경력도 신입과 같은 구조): 만드는 순서는 ① 사전 리포트(공통 부분) → ② 면접 종류별 리포트({@link ExpKindReport}: 그 면접 종류의
  * 질문 유형마다 요약 한 칸 + 확인할 점 하나) → ③ 질문 묶음(저장된 확인할 점 하나에서 질문 하나)이다. ②는 ①이, ③은 ①과 그 면접 종류의 ②가 끝난 뒤
  * (성공 · 실패) 돈다. ②가 끝내 실패하면 질문은 확인할 점 없이 앞의 방식으로 만든다.
+ * 2026-12-21(사용자 결정: HR면접은 기술면접 뒤에): HR면접(PERSONALITY)의 ② · ③ 요청에는 그 지원자의 끝난 기술면접(JOB)의 AI 리포트를
+ * previousInterviews 로 싣는다({@link ExpPreviousInterviews}). 언제 만들기 시작하는지(기다림)는 {@link ExpAutoGeneration} 이 정한다.
  * 첨부파일에서 뽑은 글은 아직 Agent 로 보내지 않는다(글 안의 이름 · 블라인드 항목을 가리는 일이 정해지지 않았다. `docs/open-questions.md`).
  */
 @Component
@@ -68,8 +70,8 @@ class ExpGeneration {
     private static final List<String> KIND_PARTS = Arrays.asList("KIND_SUMMARY", "CHECK_POINTS");
     /** 지시문 판(prompt_version, 2026-12-15). 서버가 정한 글자다(Agent 가 돌려주지 않는다). 신입과 같은 글자. */
     static final String PROMPT_COMMON = "common-report-v2"; // v2(2026-12-16): 지원자 프로필을 대상 조건과 같은 이름으로
-    static final String PROMPT_KIND = "kind-report-v5"; // v5(2026-12-18): 확인할 점이 직무 기술서(JD)를 본다. v4(2026-12-17): 면접 종류를 코드로 가리킨다. v3(2026-12-16): 지원자 프로필 이름표 · 시스템 계산. v2(2026-12-15): 학력 · 경력 요약(career)
-    static final String PROMPT_QUESTIONS = "questions-v3"; // v3(2026-12-18): 확인할 점에서 만드는 질문도 직무 기술서(JD)를 본다. v2(2026-12-16): 지원자 프로필 이름표 · 시스템 계산
+    static final String PROMPT_KIND = "kind-report-v6"; // v6(2026-12-21): HR면접의 확인할 점이 앞 면접(기술면접)의 결과를 본다. v5(2026-12-18): 확인할 점이 직무 기술서(JD)를 본다. v4(2026-12-17): 면접 종류를 코드로 가리킨다. v3(2026-12-16): 지원자 프로필 이름표 · 시스템 계산. v2(2026-12-15): 학력 · 경력 요약(career)
+    static final String PROMPT_QUESTIONS = "questions-v4"; // v4(2026-12-21): HR면접의 질문이 앞 면접(기술면접)의 결과를 본다. v3(2026-12-18): 확인할 점에서 만드는 질문도 직무 기술서(JD)를 본다. v2(2026-12-16): 지원자 프로필 이름표 · 시스템 계산
     /** 페르소나 묶음(말투만 바꾸기, 2026-12-15). */
     static final String PROMPT_RESTYLE = "restyle-v1";
 
@@ -90,6 +92,7 @@ class ExpGeneration {
     private final ExpGenerationRunner runner;
     private final ExpAutoGeneration autoGeneration;
     private final ExpJobDescriptions jobDescriptions;
+    private final ExpPreviousInterviews previousInterviews;
     private final TransactionTemplate tx;
     /** 이 서버에서 지금 Agent 를 부르고 있는 줄(같은 줄을 두 번 돌리지 않게). */
     private final Set<String> working = ConcurrentHashMap.newKeySet();
@@ -105,7 +108,7 @@ class ExpGeneration {
             QuestionPrepService questionPrepService, PersonaService personaService, AgentClient agentClient, ExperiencedProperties props,
             BriefingProperties briefingProps,
             @Lazy ExpGenerationRunner runner, @Lazy ExpAutoGeneration autoGeneration, PlatformTransactionManager transactionManager,
-            ExpJobDescriptions jobDescriptions) {
+            ExpJobDescriptions jobDescriptions, ExpPreviousInterviews previousInterviews) {
         this.reportRepository = reportRepository;
         this.reportFileRepository = reportFileRepository;
         this.setRepository = setRepository;
@@ -123,6 +126,7 @@ class ExpGeneration {
         this.runner = runner;
         this.autoGeneration = autoGeneration;
         this.jobDescriptions = jobDescriptions;
+        this.previousInterviews = previousInterviews;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -130,7 +134,7 @@ class ExpGeneration {
 
     /**
      * 사전 리포트 만들기를 시작한다(부르는 쪽의 트랜잭션 안에서). 만드는 중 · 다시 시도 기다림인 줄이 있는지는 부르는 쪽이 먼저 본다.
-     * who: 누른 사람의 사번(작업이면 SYSTEM), cause: FIRST · ATTACHMENT_CHANGED · MANUAL.
+     * who: 누른 사람의 사번(작업이면 SYSTEM), cause: FIRST · ATTACHMENT_CHANGED · MANUAL · PREVIOUS_INTERVIEW(기술면접이 끝나 HR면접 것을 다시 만든다. 2026-12-21).
      */
     ExpPreInterviewReport startReport(String applicantId, String who, String cause) {
         return startReport(applicantId, who, cause, Collections.<String>emptyList());
@@ -659,6 +663,8 @@ class ExpGeneration {
         request.setParts(KIND_PARTS);
         // 확인할 점이 지원 직무의 JD 를 보게 싣는다(2026-12-18). Agent 는 면접 종류별 요약에는 넣지 않는다
         request.setJdText(jobDescriptions.textFor(kind.getApplicantNumber()));
+        // HR면접이면 끝난 기술면접의 AI 리포트를 싣는다(2026-12-21. API 명세 4.1 previousInterviews). 없으면 보내지 않는다
+        request.setPreviousInterviews(previousInterviews.partsFor(kind.getApplicantNumber(), agent.getInterviewType()));
         kind.setPreInterviewReportId(null);
         for (ExpPreInterviewReport r : reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(kind.getApplicantNumber()))) {
             if (r.isCurrent() && r.getContent() != null && r.getContent().isObject()) {
@@ -1157,6 +1163,8 @@ class ExpGeneration {
         // 기본 묶음은 페르소나 없이 만든다(2026-12-15. 페르소나마다의 말투는 페르소나 묶음으로. 면접위원 묶음은 2026-12-15 에 없앴다)
         request.setPersona(PersonaParts.agent(null));
         request.setParts(QUESTIONS_ONLY);
+        // HR면접이면 끝난 기술면접의 AI 리포트를 싣는다(2026-12-21. API 명세 4.1 previousInterviews). 없으면 보내지 않는다
+        request.setPreviousInterviews(previousInterviews.partsFor(set.getApplicantNumber(), agent.getInterviewType()));
         // 확인할 점이 있으면 거기서 만든다(확인할 점 하나에서 질문 하나라 JD · 이력서로 나누지 않는다). 없으면 앞의 방식 그대로
         if (kindCurrent != null) {
             List<AgentDtos.CheckPointPart> points = new ArrayList<AgentDtos.CheckPointPart>();

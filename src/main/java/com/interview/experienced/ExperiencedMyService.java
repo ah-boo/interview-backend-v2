@@ -302,6 +302,13 @@ public class ExperiencedMyService {
         decorate(qs);
         out.set("questions", qs);
         out.put("questionNote", note);
+        // HR면접은 기술면접 뒤에 만든다(2026-12-21. API 명세 11.3 · 12.2): 기다리는 면접 종류("JOB" 또는 null)와 끝난 기술면접 AI 리포트의 요약(없으면 null)
+        out.put("waitingFor", mySet == null ? null : mySet.waitingFor);
+        if (mySet == null) {
+            out.putNull("previousInterview");
+        } else {
+            out.set("previousInterview", questions.previousInterview(mySet));
+        }
 
         // 끝난 면접에만: AI 리포트와 내게 보내는 메일의 상태
         if ("DONE".equals(row.status)) {

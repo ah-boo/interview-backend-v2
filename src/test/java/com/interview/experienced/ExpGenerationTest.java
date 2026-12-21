@@ -20,6 +20,9 @@ import com.interview.support.ApiTestSupport;
  * 경력 사전 리포트 · 질문 만들기의 규칙(`docs/db-v2/20261204/experienced-db.md` 2절 9번 · 3.13 ~ 3.16절. 2026-12-05):
  * 첨부파일이 끝나면 사전 리포트를, 일정이 맞춰진 면접 종류의 질문을 만들고, 쓴 첨부파일을 남기고, 다시 추출해 글이 달라지면 둘 다 다시 만든다(앞의 줄은 지난 줄로 남는다).
  * 가져오는 곳은 견본(FakeExperiencedSource)이다. 5번(EX-2026-0005)은 다음 평일 면접(첨부파일 정상)이다.
+ * 이 테스트는 면접 종류마다 같은 만들기 규칙(리포트 → 면접 종류별 리포트 → 질문, 다시 만들기, 페르소나 묶음)을 두 면접 종류에서 본다.
+ * 견본의 HR면접은 늘 같은 날 기술면접 뒤라 "HR면접은 기술면접 뒤에 만든다"(2026-12-21)를 켜 두면 HR면접 것이 생기지 않는다.
+ * 그래서 여기서는 그 설정(app.experienced.hr-after-job)을 끄고 돈다. 기다림 · 앞 면접의 결과 싣기는 ExpHrAfterJobTest 가 본다.
  */
 class ExpGenerationTest extends ApiTestSupport {
 
@@ -53,6 +56,18 @@ class ExpGenerationTest extends ApiTestSupport {
     private ExpInterviewScheduleRepository scheduleRepository;
     @Autowired
     private ExpKindReportRepository kindRepository;
+    @Autowired
+    private ExperiencedProperties props;
+
+    @org.junit.jupiter.api.BeforeEach
+    void makeBothKindsAtOnce() {
+        props.setHrAfterJob(false);
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void restoreHrAfterJob() {
+        props.setHrAfterJob(true);
+    }
 
     private List<ExpPreInterviewReport> reports() {
         return reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicant));

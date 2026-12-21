@@ -527,7 +527,7 @@ CREATE TABLE ITV_EXP_PRE_RPT (
   CONSTRAINT CK_ITV_EXP_PRE_RPT_04 CHECK ((GEN_STAT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_STAT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL)),
   CONSTRAINT CK_ITV_EXP_PRE_RPT_05 CHECK (CUR_YN = 'N' OR GEN_STAT = 'SUCCEEDED'),
   CONSTRAINT CK_ITV_EXP_PRE_RPT_06 CHECK (ATMPT_CNT >= 1),
-  CONSTRAINT CK_ITV_EXP_PRE_RPT_07 CHECK (CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL')),
+  CONSTRAINT CK_ITV_EXP_PRE_RPT_07 CHECK (CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL', 'PREVIOUS_INTERVIEW')),
   CONSTRAINT CK_ITV_EXP_PRE_RPT_08 CHECK (CUR_YN IN ('Y', 'N'))
 );
 COMMENT ON TABLE ITV_EXP_PRE_RPT IS '경력 사전 리포트. 지원자의 사전 리포트를 한 번 만든 것이 한 줄(공통 부분). 다시 만들면 줄이 늘고 지금 쓰는 줄은 현재 여부 Y';
@@ -535,7 +535,7 @@ COMMENT ON COLUMN ITV_EXP_PRE_RPT.PRE_RPT_ID IS '사전 리포트 ID. EPR + 만�
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.APLCNT_NO IS '지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.CUR_YN IS '현재 여부. 지금 쓰는 줄인가. 다 만든 줄만 Y';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.GEN_STAT IS '생성 상태. RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패)';
-COMMENT ON COLUMN ITV_EXP_PRE_RPT.CRT_CAUSE IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름)';
+COMMENT ON COLUMN ITV_EXP_PRE_RPT.CRT_CAUSE IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) · PREVIOUS_INTERVIEW(기술면접의 AI 리포트가 끝나 HR면접 것을 다시 만듦, 자동. 2026-12-21)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.ATMPT_CNT IS '시도 횟수. 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';
@@ -616,7 +616,7 @@ CREATE TABLE ITV_EXP_TYPE_RPT (
   CONSTRAINT CK_ITV_EXP_TYPE_RPT_04 CHECK ((GEN_STAT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_STAT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL)),
   CONSTRAINT CK_ITV_EXP_TYPE_RPT_05 CHECK (CUR_YN = 'N' OR GEN_STAT = 'SUCCEEDED'),
   CONSTRAINT CK_ITV_EXP_TYPE_RPT_06 CHECK (ATMPT_CNT >= 1),
-  CONSTRAINT CK_ITV_EXP_TYPE_RPT_07 CHECK (CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL')),
+  CONSTRAINT CK_ITV_EXP_TYPE_RPT_07 CHECK (CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL', 'PREVIOUS_INTERVIEW')),
   CONSTRAINT CK_ITV_EXP_TYPE_RPT_08 CHECK (CUR_YN IN ('Y', 'N'))
 );
 COMMENT ON TABLE ITV_EXP_TYPE_RPT IS '경력 면접 종류별 리포트. 지원자 × 면접 종류의 요약 · 확인할 점을 한 번 만든 것이 한 줄. 면접 전에 만든다(면접 뒤의 AI 리포트와 다른 표다)';
@@ -626,7 +626,7 @@ COMMENT ON COLUMN ITV_EXP_TYPE_RPT.AGENT_ID IS '에이전트 ID. 면접 종류 �
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.PRE_RPT_ID IS '사전 리포트 ID. 만들 때 쓴 사전 리포트(공통 부분) → ITV_EXP_PRE_RPT.PRE_RPT_ID. 없었거나 실패했으면 NULL';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CUR_YN IS '현재 여부. 지금 쓰는 줄인가. 다 만든 줄만 Y 가 될 수 있다. (지원자ID, 에이전트)마다 하나';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.GEN_STAT IS '생성 상태. RUNNING(만드는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(만들어짐) · FAILED(실패). 요약과 확인할 점이 모두 끝나야 SUCCEEDED';
-COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CRT_CAUSE IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름)';
+COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CRT_CAUSE IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) · PREVIOUS_INTERVIEW(기술면접의 AI 리포트가 끝나 HR면접 것을 다시 만듦, 자동. 2026-12-21)';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.ATMPT_CNT IS '시도 횟수. 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';
@@ -635,7 +635,7 @@ COMMENT ON COLUMN ITV_EXP_TYPE_RPT.SUMM_ITM IS '요약. 화면의 경험기반 �
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CHK_PNT IS '면접 중 핵심 검증사항. JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CARR_SUMM IS '학력 · 경력 요약. 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
-COMMENT ON COLUMN ITV_EXP_TYPE_RPT.PROMPT_VER IS '지시문 판. 서버가 정한 글자(지금 kind-report-v5). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL';
+COMMENT ON COLUMN ITV_EXP_TYPE_RPT.PROMPT_VER IS '지시문 판. 서버가 정한 글자(지금 kind-report-v6). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.GEN_DT IS '생성 완료 일시. 다 만든 때. 결과가 나오면 채운다';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.REG_ID IS '등록아이디. 만들기를 누른 사람의 녹스아이디. 작업이 만들었으면 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.REG_DT IS '등록일. 만들기 시작한 때';
@@ -687,7 +687,7 @@ CREATE TABLE ITV_EXP_QST_MST (
   CONSTRAINT CK_ITV_EXP_QST_MST_07 CHECK ((GEN_RSLT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_RSLT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL)),
   CONSTRAINT CK_ITV_EXP_QST_MST_08 CHECK (CUR_YN = 'N' OR GEN_RSLT IN ('OK', 'SHORT', 'FALLBACK')),
   CONSTRAINT CK_ITV_EXP_QST_MST_09 CHECK (ATMPT_CNT >= 1),
-  CONSTRAINT CK_ITV_EXP_QST_MST_10 CHECK (CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL')),
+  CONSTRAINT CK_ITV_EXP_QST_MST_10 CHECK (CRT_CAUSE IN ('FIRST', 'ATTACHMENT_CHANGED', 'MANUAL', 'PREVIOUS_INTERVIEW')),
   CONSTRAINT CK_ITV_EXP_QST_MST_11 CHECK (CUR_YN IN ('Y', 'N')),
   CONSTRAINT CK_ITV_EXP_QST_MST_12 CHECK (DFLT_QST_SET_ID IS NULL OR PERSONA_ID IS NOT NULL)
 );
@@ -702,7 +702,7 @@ COMMENT ON COLUMN ITV_EXP_QST_MST.PRE_RPT_ID IS '사전 리포트 ID. 만들 때
 COMMENT ON COLUMN ITV_EXP_QST_MST.TYPE_RPT_ID IS '면접 종류별 리포트 ID. 만들 때 쓴 면접 종류별 리포트 → ITV_EXP_TYPE_RPT.TYPE_RPT_ID. 없었거나 실패했으면 NULL(확인할 점 없이 만든 질문. 2026-12-15). 다 만들 때 적는다(만드는 중 · 실패한 묶음은 NULL). 페르소나 묶음은 기본 묶음의 값';
 COMMENT ON COLUMN ITV_EXP_QST_MST.CUR_YN IS '현재 여부. 지금 쓰는 줄이면 Y. 다 만든 줄만 Y 가 된다. 페르소나 묶음은 다 만들어도 그사이 기본 묶음이 바뀌었으면 N';
 COMMENT ON COLUMN ITV_EXP_QST_MST.GEN_RSLT IS '생성 결과. 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED';
-COMMENT ON COLUMN ITV_EXP_QST_MST.CRT_CAUSE IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름)';
+COMMENT ON COLUMN ITV_EXP_QST_MST.CRT_CAUSE IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) · PREVIOUS_INTERVIEW(기술면접의 AI 리포트가 끝나 HR면접 것을 다시 만듦, 자동. 2026-12-21)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.REGEN_SCOPE IS '만든 범위. ALL(전체) · SELECTED(고른 질문만)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.TRGT_QST_CNT IS '목표 질문 수. 1~10. 질문 준비의 최대 질문 수를 옮겨 적는다';
 COMMENT ON COLUMN ITV_EXP_QST_MST.ATMPT_CNT IS '시도 횟수. 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번)';
@@ -710,7 +710,7 @@ COMMENT ON COLUMN ITV_EXP_QST_MST.LAST_ATMPT_DT IS '마지막 시도 일시. 마
 COMMENT ON COLUMN ITV_EXP_QST_MST.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';
 COMMENT ON COLUMN ITV_EXP_QST_MST.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패는 마지막 오류. 다 만든 줄에도 개수 부족(SHORT) · 대체 질문(FALLBACK)의 까닭, 기본 질문이 그사이 바뀌어 쓰지 않는 페르소나 묶음의 까닭을 적는다. 그 밖에는 NULL';
 COMMENT ON COLUMN ITV_EXP_QST_MST.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
-COMMENT ON COLUMN ITV_EXP_QST_MST.PROMPT_VER IS '지시문 판. 기본 묶음 questions-v3 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
+COMMENT ON COLUMN ITV_EXP_QST_MST.PROMPT_VER IS '지시문 판. 기본 묶음 questions-v4 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.GEN_DT IS '생성 완료 일시. 다 만든 때';
 COMMENT ON COLUMN ITV_EXP_QST_MST.REG_ID IS '등록아이디. 만들기를 시작한 사람의 녹스아이디(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM. 페르소나 묶음은 늘 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_QST_MST.REG_DT IS '등록일. 넣은 때';

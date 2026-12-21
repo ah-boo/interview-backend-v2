@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -37,6 +38,8 @@ import com.interview.common.json.Json;
  * <li>처음 시도에서 Agent 에 방 마무리(finalize)를 부르고, 받아 적은 말로 리포트를 만든다(LIVE). 다시 받아 적은 말이 오면 다시 PENDING 으로 두어 그 말로 다시 만든다(REFINED).</li>
  * <li>실패하면 max-attempts 번까지 retry-seconds 뒤에 다시 하고, 다 실패하면 FAILED. RUNNING 인 채 stale-minutes 가 지난 줄은 멈춘 것으로 보고 실패로 친다.</li>
  * <li>다시 받아 적은 말로 만든 리포트가 저장되면 면접위원마다 메일 줄을 넣는다({@link ExpMailWork}. 메일 설정이 켜져 있을 때).</li>
+ * <li>리포트 작업이 끝나면(성공 · 끝내 실패 · 만들지 않음) 기술면접을 기다리던 HR면접의 면접 종류별 리포트 · 질문을 만들기 시작한다
+ * ({@link ExpAutoGeneration#previousInterviewSettled}. 2026-12-21. API 명세 11.3). 다시 시도를 기다리는 동안에는 시작하지 않는다.</li>
  * </ul>
  * AI 참고 평가(옛 기능)는 하지 않는다. 합격 여부는 AI 가 정하지 않는다.
  */
@@ -55,6 +58,7 @@ public class ExpReportWork {
     private final ExpKindReportRepository kindReportRepository;
     private final ExpRoomAccess access;
     private final ExpMailWork mailWork;
+    private final ExpAutoGeneration autoGeneration;
     private final AgentClient agentClient;
     private final Executor executor;
     private final TransactionTemplate tx;
@@ -65,7 +69,8 @@ public class ExpReportWork {
     public ExpReportWork(ExpInterviewReportRepository reportRepository, ExpInterviewSessionRepository sessionRepository,
             ExpInterviewUtteranceRepository utteranceRepository, ExpPreInterviewReportRepository preReportRepository,
             ExpKindReportRepository kindReportRepository, ExpRoomAccess access,
-            ExpMailWork mailWork, AgentClient agentClient, @Qualifier(JobConfig.EXECUTOR) Executor executor,
+            ExpMailWork mailWork, @Lazy ExpAutoGeneration autoGeneration, AgentClient agentClient,
+            @Qualifier(JobConfig.EXECUTOR) Executor executor,
             PlatformTransactionManager transactionManager,
             @Value("${app.experienced.report.max-attempts:3}") int maxAttempts,
             @Value("${app.experienced.report.retry-seconds:300}") int retrySeconds,
@@ -77,6 +82,7 @@ public class ExpReportWork {
         this.kindReportRepository = kindReportRepository;
         this.access = access;
         this.mailWork = mailWork;
+        this.autoGeneration = autoGeneration;
         this.agentClient = agentClient;
         this.executor = executor;
         this.tx = new TransactionTemplate(transactionManager);
@@ -117,6 +123,31 @@ public class ExpReportWork {
         reportRepository.save(row);
         if (skip == null) {
             startAfterCommit(iv.key());
+        } else {
+            // 리포트를 만들지 않는 면접: 기다릴 것이 없다. 저장된 뒤에 기다리던 HR면접 것을 만들기 시작한다
+            final String key = iv.key();
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        settled(key);
+                    }
+                });
+            } else {
+                settled(key);
+            }
+        }
+    }
+
+    /**
+     * 리포트 작업이 끝났다(성공 · 끝내 실패 · 만들지 않음): 기술면접이면 그 지원자의 HR면접 것을 만들기 시작한다(2026-12-21).
+     * 트랜잭션 밖에서 부른다. 실패해도 리포트는 그대로다(로그만 남긴다).
+     */
+    private void settled(String interviewKey) {
+        try {
+            autoGeneration.previousInterviewSettled(interviewKey);
+        } catch (RuntimeException e) {
+            log.warn("AI 리포트가 끝난 뒤 HR면접의 사전 리포트 · 질문 만들기를 시작하지 못했습니다 interviewId={} : {}", interviewKey, e.toString());
         }
     }
 
@@ -181,13 +212,16 @@ public class ExpReportWork {
         List<ExpInterviewReport> stuck = reportRepository.findByReportStatusAndLastAttemptedAtLessThanAndDeletedFalse(ExpInterviewReport.RUNNING,
                 now.minusMinutes(staleMinutes));
         for (final ExpInterviewReport r : stuck) {
-            tx.execute(status -> {
+            Boolean ended = tx.execute(status -> {
                 ExpInterviewReport row = reportRepository.findById(r.getInterviewId()).orElse(null);
                 if (row != null && ExpInterviewReport.RUNNING.equals(row.getReportStatus())) {
-                    fail(row, "리포트를 만들던 서버가 멈췄습니다.", now);
+                    return Boolean.valueOf(fail(row, "리포트를 만들던 서버가 멈췄습니다.", now));
                 }
-                return null;
+                return Boolean.FALSE;
             });
+            if (Boolean.TRUE.equals(ended)) {
+                settled(r.getInterviewId());
+            }
         }
         return stuck.size();
     }
@@ -219,10 +253,10 @@ public class ExpReportWork {
             final AgentDtos.ReportRequest request = request(iv, room, refined);
             final AgentDtos.ReportResponse response = agentClient.createReport(request);
             final boolean mail = refined;
-            tx.execute(status -> {
+            Boolean saved = tx.execute(status -> {
                 ExpInterviewReport r = reportRepository.findById(interviewKey).orElse(null);
                 if (!mine(r, claimedAt)) {
-                    return null; // 그 사이 다시 받아 적은 말이 와서 다른 시도가 가져갔다: 그 시도의 결과를 남긴다
+                    return Boolean.FALSE; // 그 사이 다시 받아 적은 말이 와서 다른 시도가 가져갔다: 그 시도의 결과를 남긴다
                 }
                 LocalDateTime now = Times.now();
                 r.setReportStatus(ExpInterviewReport.SUCCEEDED);
@@ -237,18 +271,21 @@ public class ExpReportWork {
                 if (mail) {
                     mailWork.request(interviewKey);
                 }
-                return null;
+                return Boolean.TRUE;
             });
+            if (Boolean.TRUE.equals(saved)) {
+                settled(interviewKey);
+            }
         } catch (RuntimeException e) {
             log.warn("AI 리포트를 만들지 못했습니다 interviewId={} : {}", interviewKey, e.toString());
             final String reason = e.getMessage() == null || e.getMessage().isEmpty() ? "리포트를 만들지 못했습니다." : e.getMessage();
-            tx.execute(status -> {
+            Boolean ended = tx.execute(status -> {
                 ExpInterviewReport r = reportRepository.findById(interviewKey).orElse(null);
-                if (mine(r, claimedAt)) {
-                    fail(r, reason, Times.now());
-                }
-                return null;
+                return Boolean.valueOf(mine(r, claimedAt) && fail(r, reason, Times.now()));
             });
+            if (Boolean.TRUE.equals(ended)) {
+                settled(interviewKey);
+            }
         }
     }
 
@@ -260,9 +297,11 @@ public class ExpReportWork {
         return r != null && ExpInterviewReport.RUNNING.equals(r.getReportStatus()) && claimedAt.equals(r.getLastAttemptedAt());
     }
 
-    private void fail(ExpInterviewReport r, String reason, LocalDateTime now) {
+    /** 오류를 적는다. 끝났으면(FAILED. 더 시도하지 않는다) true, 다시 시도를 기다리면 false. */
+    private boolean fail(ExpInterviewReport r, String reason, LocalDateTime now) {
         int attempts = r.getAttemptCount() == null ? 0 : r.getAttemptCount().intValue();
-        if (attempts < maxAttempts) {
+        boolean retry = attempts < maxAttempts;
+        if (retry) {
             r.setReportStatus(ExpInterviewReport.RETRY);
             r.setNextAttemptAt(now.plusSeconds(retrySeconds));
         } else {
@@ -272,6 +311,7 @@ public class ExpReportWork {
         r.setFailureReason(cut(reason, 1000));
         r.touch(SYSTEM, now);
         reportRepository.save(r);
+        return !retry;
     }
 
     /** Agent 에 보내는 리포트 요청(API 명세 4.3). 지원자의 이름 · 블라인드 항목은 넣지 않는다. */

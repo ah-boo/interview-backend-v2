@@ -40,7 +40,9 @@ class ExpRoomWritesTest extends ApiTestSupport {
         String today = com.interview.common.Times.today().toString();
         JsonNode row = null;
         for (JsonNode x : apiGet(admin, "/api/v1/experienced/schedule").expect(200).json.get("items")) {
-            if (x.get("date").asText().compareTo(today) > 0 && "SCHEDULED".equals(x.get("status").asText()) && !x.get("kindMissing").asBoolean()
+            // 기술면접을 고른다: HR면접의 질문은 기술면접이 끝난 뒤에 만들어져(2026-12-21) 아직 없을 수 있다
+            if ("JOB".equals(x.get("interviewType").asText())
+                    && x.get("date").asText().compareTo(today) > 0 && "SCHEDULED".equals(x.get("status").asText()) && !x.get("kindMissing").asBoolean()
                     && x.get("interviewers").size() >= 2 && (row == null || x.get("date").asText().compareTo(row.get("date").asText()) >= 0)) {
                 row = x;
             }
@@ -86,6 +88,12 @@ class ExpRoomWritesTest extends ApiTestSupport {
         }
 
         // 같은 물었음 표시가 겹쳐 들어와도 한 줄
+        await("그 면접의 질문", new java.util.concurrent.Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return Boolean.valueOf(apiGet(first, "/api/v1/interviews/" + key + "/questions").expect(200).json.get("items").size() > 0);
+            }
+        });
         final String qid = apiGet(first, "/api/v1/interviews/" + key + "/questions").expect(200).json.get("items").get(0).get("id").asText();
         final String body = "{\"interviewId\":\"" + key + "\",\"asked\":true}";
         for (Result r : together(8, new Call() {

@@ -1,7 +1,8 @@
 # interview-backend-v2 오픈소스 라이선스 목록
 
 - 기준: `build.gradle`(Spring Boot 2.7.5, Java 8)의 의존성을 Gradle로 풀어 낸 결과
-- 모듈 수: 138개 (직접 의존 17개, 간접 의존 121개). 실행 110개, 개발 28개
+- 모듈 수: 141개 (직접 의존 19개, 간접 의존 122개). 실행 113개, 개발 28개
+- 2026-12-22: 주기 작업의 잠금(ShedLock)을 붙이면서 3개가 늘었다(`net.javacrumbs.shedlock:shedlock-spring` · `shedlock-provider-jdbc-template` 과 그것이 끌어오는 `shedlock-core`. 모두 Apache-2.0)
 - 2026-12-06: 조회 매퍼(MyBatis)를 붙이면서 4개가 늘었다(`org.mybatis.spring.boot:mybatis-spring-boot-starter` 와 그것이 끌어오는 3개. 모두 Apache-2.0)
 - 2026-11-30: API 문서 화면(Swagger UI)을 붙이면서 8개가 늘었다(`org.springdoc:springdoc-openapi-ui` 와 그것이 끌어오는 7개. 모두 Apache-2.0)
 - 구분: 실행 = `runtimeClasspath`에 있는 것(배포하는 jar에 들어간다). 개발(테스트) = `testRuntimeClasspath`에만 있는 것. 개발(컴파일 전용) = `compileClasspath`·`annotationProcessor`에만 있는 것(lombok)
@@ -17,6 +18,8 @@
 | io.jsonwebtoken:jjwt-api | 0.11.5 | Apache-2.0 | 실행 |
 | io.jsonwebtoken:jjwt-impl | 0.11.5 | Apache-2.0 | 실행 |
 | io.jsonwebtoken:jjwt-jackson | 0.11.5 | Apache-2.0 | 실행 |
+| net.javacrumbs.shedlock:shedlock-provider-jdbc-template | 4.48.0 | Apache-2.0 | 실행 |
+| net.javacrumbs.shedlock:shedlock-spring | 4.48.0 | Apache-2.0 | 실행 |
 | org.apache.poi:poi-ooxml | 5.2.3 | Apache-2.0 | 실행 |
 | org.mybatis.spring.boot:mybatis-spring-boot-starter | 2.3.2 | Apache-2.0 | 실행 |
 | org.springdoc:springdoc-openapi-ui | 1.7.0 | Apache-2.0 | 실행 |
@@ -69,6 +72,7 @@
 | jakarta.validation:jakarta.validation-api | 2.0.2 | Apache-2.0 | 실행 |
 | jakarta.xml.bind:jakarta.xml.bind-api | 2.3.3 | EDL-1.0 | 실행 |
 | net.bytebuddy:byte-buddy | 1.12.18 | Apache-2.0 | 실행 |
+| net.javacrumbs.shedlock:shedlock-core | 4.48.0 | Apache-2.0 | 실행 |
 | org.apache.commons:commons-collections4 | 4.4 | Apache-2.0 | 실행 |
 | org.apache.commons:commons-compress | 1.21 | Apache-2.0 | 실행 |
 | org.apache.commons:commons-lang3 | 3.12.0 | Apache-2.0 | 실행 |
@@ -159,7 +163,7 @@
 
 | 라이선스 | 전체 | 그중 실행 |
 | --- | --- | --- |
-| Apache-2.0 | 105 | 90 |
+| Apache-2.0 | 108 | 93 |
 | EPL-2.0 | 8 | 1 |
 | MIT | 6 | 3 |
 | EDL-1.0 | 6 | 5 |
@@ -171,7 +175,7 @@
 | EPL-2.0 / EDL-1.0 (둘 중 선택) | 1 | 1 |
 | MPL-2.0 / EPL-1.0 (둘 중 선택) | 1 | 1 |
 | Oracle Free Use Terms and Conditions (오픈소스 아님, 무료 사용 약관) | 1 | 1 |
-| 합계 | 138 | 110 |
+| 합계 | 141 | 113 |
 
 ## 4. 카피레프트(GPL, AGPL, LGPL, MPL, EPL, CDDL)
 
@@ -204,7 +208,7 @@
 
 - 좌표와 버전: `./gradlew dependencies --configuration <이름> --offline -q`를 `runtimeClasspath`, `testRuntimeClasspath`, `compileClasspath`, `annotationProcessor` 네 가지로 돌려 얻었다.
 - 라이선스: 이 PC의 Gradle 캐시(`~/.gradle/caches/modules-2/files-2.1/<group>/<artifact>/<version>/*/*.pom`)에 있는 POM의 `<licenses>` 항목에서 읽었다. 본인 POM에 없으면 `<parent>`를 따라 올라가 상위 POM의 값을 썼다.
-- 본인 POM에서 읽은 것 86개, 상위 POM에서 읽은 것 48개, 확인 못 함 0개.
+- 본인 POM에서 읽은 것 86개, 상위 POM에서 읽은 것 51개(2026-12-22 의 ShedLock 3개는 상위 POM `shedlock-parent` 에서 읽었다), 확인 못 함 0개.
 - 표의 라이선스 이름은 POM에 적힌 글자를 SPDX 식 줄임말로 바꿔 적은 것이다(예: "The Apache Software License, Version 2.0" → Apache-2.0). 카피레프트에 해당하는 것은 4장에 POM의 글자를 그대로 적었다.
 - 불확실한 점: POM에 적힌 값만 봤다. jar 안의 LICENSE·NOTICE 파일 본문은 확인하지 않았다. logback은 POM에 LGPL의 버전이 없고, antlr 2.7.7과 curvesapi는 "BSD License"라고만 적혀 있어 조항 수를 알 수 없다. `org.junit:junit-bom`은 버전 묶음(BOM)이라 jar가 없다.
 - Gradle 플러그인(`org.springframework.boot` 2.7.5, `io.spring.dependency-management` 1.0.15.RELEASE)과 Gradle 자체(래퍼 7.5.1), 플러그인이 끌어오는 빌드용 모듈은 이 목록에 없다.

@@ -4,8 +4,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
 import lombok.RequiredArgsConstructor;
 
@@ -17,14 +18,17 @@ import lombok.RequiredArgsConstructor;
  */
 @Component
 @RequiredArgsConstructor
-class NewGradSeasonCloser {
+public class NewGradSeasonCloser {
 
     private static final Logger log = LoggerFactory.getLogger(NewGradSeasonCloser.class);
 
     private final NewGradSeasonService seasonService;
     private final NewGradProperties props;
 
-    @Scheduled(cron = "${app.new-grad.auto-close-cron:0 10 0 * * *}", zone = "${app.time-zone:Asia/Seoul}")
+    /** 잠금 이름. 서버가 여러 대여도 한 대만 마감한다(잠금 표 SHEDLOCK. JobConfig). */
+    public static final String LOCK = "newgrad-season-close";
+
+    /** 정해진 때의 마감 · 삭제. 도는 때와 잠금은 scheduler.Schedules 에 적혀 있다. */
     public void run() {
         if (!props.isAutoClose()) {
             return;
@@ -43,8 +47,13 @@ class NewGradSeasonCloser {
         }
     }
 
-    /** 서버가 뜬 직후 한 번: 꺼져 있던 동안 지난 00:10 에 할 일을 채운다. */
+    /**
+     * 서버가 뜬 직후 한 번: 꺼져 있던 동안 지난 00:10 에 할 일을 채운다.
+     * 같은 잠금을 쓰되 끝나면 바로 푼다(잡고 있으면 00:10 바로 앞에 서버를 켰을 때 그 차례가 건너뛰어진다).
+     * 두 대를 함께 켜도 동시에는 돌지 않는다(겹치면 한 대만 돌고, 겹치지 않으면 차례로 한 번씩 돈다. 결과는 같다).
+     */
     @EventListener(ApplicationReadyEvent.class)
+    @SchedulerLock(name = LOCK, lockAtMostFor = "30m")
     public void runOnStart() {
         run();
     }

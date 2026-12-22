@@ -1,6 +1,7 @@
 package com.interview.experienced;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.HashMap;
 import java.util.List;
@@ -12,6 +13,7 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.support.ApiTestSupport;
 
@@ -72,7 +74,10 @@ class ExperiencedImportTest extends ApiTestSupport {
             assertThat(a.getMiddleJobCode()).isNotEmpty();
             assertThat(a.getSmallJobCode()).isNotEmpty();
             assertThat(a.getDataBaseAt()).isNotNull();
-            assertThat(a.getCreatedBy()).isEqualTo(a.getUpdatedBy());
+            // 받은 뒤로 고쳐진 적이 없는 줄만 본다: 다른 테스트가 먼저 받아 둔 지원자를 여기서 고치면 등록 · 수정 아이디가 달라진다(도는 순서에 기대지 않게. 2026-12-22)
+            if (a.getCreatedAt().equals(a.getUpdatedAt())) {
+                assertThat(a.getCreatedBy()).isEqualTo(a.getUpdatedBy());
+            }
             // 유형은 서버가 학력 · 근무경력으로 정한다(견본은 넷 가운데 하나가 나오게 지어냈다)
             assertThat(a.getApplicantType()).isIn("PHD", "CAREER", "CAREER_PHD", "CAREER_MASTER");
             // 받은 불러오기의 결과에 새로 받음으로 남아 있다
@@ -434,6 +439,33 @@ class ExperiencedImportTest extends ApiTestSupport {
             assertThat(stale.getReceivedApplicantCount()).isNull();
         } finally {
             importRepository.deleteById(running.getId());
+        }
+    }
+
+    /** 이 서버가 돌리고 있는 불러오기는 30분이 넘어도 멈춘 것으로 보지 않는다(2026-12-22). 끝난 뒤에 남은 줄만 시간으로 본다. */
+    @Test
+    void anImportThisServerIsRunningIsNeverTakenForStuck() {
+        ExpImport mine = imports.begin("E1001", ExpImport.KIND_APPLICANT);
+        ExpImport next = null;
+        try {
+            mine.setCreatedAt(Times.now().minusMinutes(ExpImports.STALE_MINUTES + 1));
+            importRepository.saveAndFlush(mine);
+
+            assertThatThrownBy(() -> imports.begin("E1001", ExpImport.KIND_APPLICANT)).isInstanceOf(ApiException.class)
+                    .satisfies(e -> assertThat(((ApiException) e).getCode()).isEqualTo("IMPORT_RUNNING"));
+            assertThat(importRepository.findById(mine.getId()).get().getStatus()).as("돌고 있는 줄은 그대로다").isEqualTo(ExpImport.RUNNING);
+
+            // 이 서버에서 끝났는데 줄이 "불러오는 중"으로 남았으면(서버가 멈췄던 것과 같다) 앞과 같이 실패로 돌리고 새로 시작한다
+            imports.finished(mine.getId());
+            next = imports.begin("E1001", ExpImport.KIND_APPLICANT);
+            assertThat(importRepository.findById(mine.getId()).get().getStatus()).isEqualTo(ExpImport.FAILED);
+        } finally {
+            imports.finished(mine.getId());
+            importRepository.deleteById(mine.getId());
+            if (next != null) {
+                imports.finished(next.getId());
+                importRepository.deleteById(next.getId());
+            }
         }
     }
 }

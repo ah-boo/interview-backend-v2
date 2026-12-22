@@ -6,14 +6,14 @@
 ## 1. 스택 (바꾸지 않는다)
 
 Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernate 5.6) · MyBatis(조회 전용, `mybatis-spring-boot-starter` 2.3.2) · Oracle(운영) / H2 Oracle 호환 모드(local·test)
-· Redis Sentinel · JWT(jjwt 0.11.5) · Apache POI 5.2.3 · springdoc-openapi-ui 1.7.0(API 문서 화면) · Lombok · JUnit 5
+· Redis Sentinel · JWT(jjwt 0.11.5) · Apache POI 5.2.3 · springdoc-openapi-ui 1.7.0(API 문서 화면) · ShedLock 4.48.0(주기 작업의 잠금) · Lombok · JUnit 5
 
 - **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 로 나눈다(2026-12-04 결정. 새 DB 설계가 표 51개(2026-12-18 에 경력 JD 와 신입 다시 만들기 예약을 더해 53개) · 표 사이 참조 66개로 정규화되어 조인이 많은 목록 · 검색 · 집계를 JPQL 만으로 쓰기 어렵다). 어느 쪽에 무엇을 쓰는지와 지킬 것은 2.1절. MyBatis 는 사내 다른 프로젝트가 이미 쓰고 있어 사내 미러에 있다. 의존성과 설정은 첫 매퍼(면접위원 권한의 근거. `experienced.ExperiencedGrantQueryMapper` · `newgrad.NewGradGrantQueryMapper`)를 만들 때 더했다(2026-12-06).
 
 ## 2. 금지 사항
 
 - **Java 8 문법만.** `var`, `record`, text block(`"""`), switch 식, `List.of`/`Map.of`, `String.isBlank()`, `Optional.isEmpty()`, `stream().toList()` 금지. `javax.*` 를 쓴다(`jakarta.*` 아님).
-- **SQL 은 MyBatis XML 매퍼의 조회에만 쓴다.** `@Query(nativeQuery = true)`, `JdbcTemplate`, `createNativeQuery`, MyBatis 애너테이션 SQL(`@Select` 등), MyBatis 로 하는 쓰기(`insert` · `update` · `delete`)는 쓰지 않는다. 쓰기와 한 표 조회는 JPA(파생 쿼리 · JPQL · `Specification`)로 한다. 규칙은 2.1절.
+- **SQL 은 MyBatis XML 매퍼의 조회에만 쓴다.** `@Query(nativeQuery = true)`, `JdbcTemplate`, `createNativeQuery`, MyBatis 애너테이션 SQL(`@Select` 등), MyBatis 로 하는 쓰기(`insert` · `update` · `delete`)는 쓰지 않는다. 쓰기와 한 표 조회는 JPA(파생 쿼리 · JPQL · `Specification`)로 한다. 규칙은 2.1절. 예외 한 곳: `common/JobConfig` 가 주기 작업 잠금(ShedLock)의 `LockProvider` 에 넘기려고 `JdbcTemplate` 을 만든다(SQL 은 라이브러리 안에 있고 우리가 쓰지 않는다. 표 이름의 접두사는 거기서 붙인다). 다른 곳에서는 만들지 않는다.
 - **Oracle 에서 깨지는 것 금지** (이름 규칙과 VARCHAR 길이는 `OracleSchemaTest` 가 검사한다):
   - **표 · 칸 · 제약 · 인덱스 이름은 명명 규칙(`docs/db-naming-rule.md`. 2026-12-17 확정)을 따른다.** 표는 `ITV_` + 영역(`NEW` 신입 · `EXP` 경력 · 없음) + 주제 + 끝말(`MST` · `INFO` · `DTL` · `ITM` · `SET`)이고 26자까지, 칸은 대문자 약어 + 종류 끝말(`_ID` · `_NO` · `_NM` · `_CD` · `_TYPE` · `_STAT` · `_DT` · `_YN` · `_CNT` · `_SEQ` · `_TXT`)이고 30자까지다. 공통 칸은 `REG_ID` · `REG_DT` · `UPD_ID` · `UPD_DT` · `DEL_YN`(표의 맨 끝), 제약 · 인덱스는 `PK_표` · `CK_표_번호` · `IX_표_번호`(유니크와 **외래 키는 걸지 않는다**. 외래 키는 2026-12-22 결정. 가리키는 관계는 설계 SQL 의 `-- 참조(제약 없음)` 주석으로 적는다. DB 가 막지 않으므로 밖에서 받은 ID 는 저장 전에 확인하고, 다른 표가 가리키는 줄은 실제로 지우지 않는다: `docs/database.md` 3장 "참조 점검"), 시퀀스는 `ITV_NEW_SEQ` · `ITV_EXP_SEQ` · `ITV_QST_SEQ` · `ITV_CMN_SEQ` 다.
   - **이름을 지어내지 않는다. 사전을 먼저 본다.** 약어는 `db/naming/abbreviations.tsv`(규칙 문서 3장)에서 고르고, 새 표 · 칸 이름은 규칙 문서의 부록 A · B 에 올린 뒤 `python db/naming/build_names.py` 로 `db/naming/names.tsv` 를 다시 만든다. 사전에 없는 낱말이 필요하면 사람에게 묻는다(`OracleSchemaTest` 가 사전 · 문서에 없는 이름을 막는다).
@@ -28,7 +28,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
   - `VARCHAR` 길이는 1000 이하(한글 3바이트 × 1000 < Oracle 한도 4000바이트). 더 길면 `@Lob`. 예외: 경력 JD(`ITV_EXP_JD_MST`)의 담당업무 · 필요역량 · 우대역량 세 칸은 사용자 결정으로 `VARCHAR2(4000 BYTE)`(`columnDefinition`. 한글 약 1333자)이고, 넣는 쪽이 UTF-8 바이트 길이를 재서 넘으면 멈춘다(2026-12-18).
   - 빈 문자열은 Oracle 에서 NULL 이다. 자유 입력 문자열 컬럼에 `nullable = false` 를 걸지 않는다. `'' = ''` 같은 비교에 기대지 않는다.
   - `IN (...)` 에 1000개 넘게 넣지 않는다 → `Chunks.of(ids)` 로 나눈다.
-  - **사내에 이미 있는 표는 예외다**(2026-12-18): 사내 사람 · 부서 표 `USERS` · `DEPARTMENT` 를 흉내 낸 엔티티(`user.HrUser` · `HrDepartment`)는 표 · 칸 이름이 사내 그대로이고(명명 규칙 · `_ENC` · `_HASH` 를 따르지 않는다) `@InhouseTable` · `@Immutable` 을 붙인다. `schema.sql` · 설계 제약 · `reset-app-tables.sql` 과 그 검사에서 빠지고, 개발 DB 용 스크립트는 `db/oracle/inhouse/hr-tables.sql`, 검사는 `InhouseTableTest` 다. 환경 접두사는 다른 표처럼 붙는다. 읽기만 한다(`docs/database.md` "사내 표").
+  - **사내에 이미 있는 표는 예외다**(2026-12-18): 사내 사람 · 부서 표 `USERS` · `DEPARTMENT` 를 흉내 낸 엔티티(`user.HrUser` · `HrDepartment`)는 표 · 칸 이름이 사내 그대로이고(명명 규칙 · `_ENC` · `_HASH` 를 따르지 않는다) `@InhouseTable` · `@Immutable` 을 붙인다. `schema.sql` · 설계 제약 · `reset-app-tables.sql` 과 그 검사에서 빠지고, 개발 DB 용 스크립트는 `db/oracle/inhouse/hr-tables.sql`, 검사는 `InhouseTableTest` 다. 환경 접두사는 다른 표처럼 붙는다. 읽기만 한다(`docs/database.md` "사내 표"). 주기 작업의 잠금 표 `SHEDLOCK`(2026-12-22. ShedLock 라이브러리의 표. 엔티티 `common.SchedulerLockRow`, 스크립트 `db/oracle/inhouse/shedlock.sql`)도 같은 예외다. 이 표는 라이브러리가 읽고 쓰고, 우리 코드는 엔티티로 읽지도 쓰지도 않는다(`docs/database.md` "주기 작업의 잠금 표").
   - **모든 표가 새 DB 설계의 규칙을 따른다**(2026-12-06 에 마지막 `IV_` 표를 걷어냈다. 지금 DB 의 정본은 `db/oracle/schema.sql` · `db/oracle/design-constraints.sql` 이다. `docs/db-v2/20261204/` 의 SQL 파일은 `design-constraints.sql` 을 만드는 입력이고 글 문서는 지난 설계 기록이다). 예 · 아니오는 `YnConverter`. 새 표도 같은 규칙으로 만든다(`OracleSchemaTest` 가 모든 표를 이 규칙으로 검사한다).
   - **새 구상(`docs/db-v2/20261204/`)이 있는 표는 그 구상에서 나왔다**(2026-12-05. 그 뒤의 바뀜은 `docs/database.md` 에 있고 폴더의 글 문서는 원칙적으로 고치지 않는다. 다만 신입 면접 일정 문서는 2026-12-21 ~ 22 의 올리기 규칙을 2.1절에 덧붙였다. 예전 설계 `docs/db-v2/db-design.md` 등은 2026-12-15 에 지웠다). 지금은 `persona`, 에이전트 관리의 여섯 표(`docs/db-v2/20261204/agent-db.md`), 신입의 채용 시즌과 지원자 표 아홉(`docs/db-v2/20261204/new-grad-db.md`), 신입 면접 일정의 표 셋(`docs/db-v2/20261204/new-grad-schedule-db.md`), 신입 질문 만들기의 표 다섯(`docs/db-v2/20261204/new-grad-generation-db.md`), 경력의 지원자 표 일곱과 불러오기 표 둘· 첨부파일 표 · 면접 일정 표 둘 · 질문 만들기의 표 다섯 · 면접 중 · 뒤의 표 일곱(`docs/db-v2/20261204/experienced-db.sql` 의 25개 모두. 2026-12-18 에 경력 JD `ITV_EXP_JD_MST` 를 더했다. 지원자의 코드 넷이 모두 맞는 JD 를 사전 리포트 · 면접 종류별 리포트(확인할 점) · 질문 만들기의 Agent 요청에 싣는다 `ExpJobDescriptions`. 면접 방 · 받아 적기 · 리포트 작업 · 메일 발송도 `experienced` 패키지가 이 표로 스스로 돌린다. 아래 `experienced` 줄)이다. 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스 넷), 지우기는 줄을 지우지 않고 `DEL_YN` 를 `Y` 로, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`).
 - **엔티티 사이에 `@ManyToOne` 등 연관을 걸지 않는다.** 다른 엔티티는 `Long xxxId`(글자 ID 인 표는 `String xxxId`)로만 가리킨다(기능 패키지 간 결합과 지연 로딩 문제를 피한다).
@@ -111,7 +111,7 @@ mybatis:
 
 | 패키지 | 내용 |
 | --- | --- |
-| `common` | ApiException, 오류·목록 응답, `Times`(시각), `Chunks`, JSON 변환기, 표 접두사(`TablePrefixConfig` · `TablePrefixNamingStrategy`). **여기에 기능 코드를 넣지 않는다** |
+| `common` | ApiException, 오류·목록 응답, `Times`(시각), `Chunks`, JSON 변환기, 표 접두사(`TablePrefixConfig` · `TablePrefixNamingStrategy`), 스레드풀과 주기 작업의 잠금(`JobConfig`. 잠금 표의 엔티티 `SchedulerLockRow`). **여기에 기능 코드를 넣지 않는다** |
 | `auth` `user` | JWT·보안 설정·TokenStore·AuthProvider / 사용자 |
 | `persona` | 면접 페르소나(목록·관리, 기본 다섯 가지 넣기, 면접에 적용되는 페르소나 고르는 규칙) |
 | `briefing` | 신입 질문 · 사전 리포트의 저녁 자동 생성(`BriefingNightBatch`). 질문 은행(`questionbank`)은 2026-12-15 에 없앴다 |
@@ -120,6 +120,7 @@ mybatis:
 | `seed` | local 시드(질문 유형 견본. 질문 은행은 2026-12-15 에 없앴다. 사용자 표는 2026-12-06 에 없앴다: 사람은 `user.PersonDirectory`, 처음 관리자는 `app.permission.initial-admins`) |
 | `mail` | 메일을 보내는 곳(`MailSender`, `MailMessage`, `MailProperties`). 발송 기록 · 다시 시도와 무엇을 누구에게 보낼지는 부르는 기능이 정한다(지금은 `experienced.ExpMailWork`: 경력 면접의 리포트, 표 `ITV_EXP_MAIL_SEND`) |
 | `systemstatus` | 시스템 상태(서비스 연결, AI 리포트 작업 대기, 일별 면접 방 수)와 AI 모델 보기(`/admin/models`, Agent `/health` 의 `models` 를 옮긴다). 읽기 전용. `experienced.ExperiencedStatusService` 의 집계와 `AgentClient.health()` 를 읽어 조립한다 |
+| `scheduler` | 주기 작업의 목록(`Schedules`. 2026-12-22): 서버가 스스로 도는 일 11개가 언제 도는지와 잠금, 그리고 한 자리를 같이 쓰는 일의 순서(신입 접수 셋)만 적는다. **하는 일은 넣지 않는다**(기능 쪽 메서드를 부르기만 한다) |
 | `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |
 | `apidocs` | API 문서 화면(Swagger UI)의 설정. `springdoc.api-docs.enabled` 가 켜져 있을 때만 뜬다(local 의 기본). API 명세의 원본은 여전히 `docs/contract/api-contract.md` 다. 컨트롤러에 Swagger 애너테이션을 달지 않는다(설명은 문서에 쓴다) |
 | `newgrad` | 관리자 > 신입: 채용 시즌, 시즌마다 지원자 정보 파일 8종(지원자 표 아홉)과 면접 일정 파일(인성 · 직무 × 지원자 · 면접위원. 일정 표 셋. 같은 종류 파일 여러 개를 합쳐 넣고, 다시 올리면 파일에 든 조만 바꾸며 면접일이 지난 조는 그대로 둔다. 2026-12-21 ~ 22), 평가위원조 보기와 고치기, 시즌의 마감일과 자동 마감, 시즌마다 지원자의 사전 리포트와 지원자 × 면접 종류의 면접 종류별 리포트 · 확인할 점 · 질문(질문 만들기의 표 다섯. 기본 묶음과 페르소나 묶음. 만들기 · 다시 시도는 `NewGradGeneration` 이 AI 작업 표를 거치지 않고 스스로 한다). 관리자 전용 |
@@ -154,7 +155,7 @@ mybatis:
 2. 주인 패키지를 정한다(없으면 새 패키지). 엔티티 → repository → service → dto → controller 순으로 만든다. 여러 표를 묶는 조회면 repository 대신(또는 함께) 조회 매퍼를 만든다(2.1절).
 3. 엔티티를 만들거나 바꿨으면 `./gradlew generateOracleSchema` 로 `db/oracle/schema.sql` 을 다시 만든다. 설계의 제약 · 인덱스가 달라졌으면 `./gradlew generateDesignConstraints` 도 돌린다(`DesignConstraintsTest` 가 알려 준다. 두 파일에는 접두사를 적지 않는다. 개발 DB 에 돌릴 판은 `./gradlew generatePrefixedSchema` 가 만든다. 테스트 DB 에는 설계의 CHECK 가 걸려 있고, 운영에는 없는 외래 키도 참조 주석대로 테스트에만 건다: `docs/database.md` 3장).
 4. 권한을 건다: ADMIN 전용은 컨트롤러에 `@PreAuthorize("hasRole('ADMIN')")`, 면접 단위 쓰기는 서비스 첫 줄에 그 기능의 권한 확인(예: `ExpRoomAccess.require(interviewKey, user)`).
-5. 오래 걸리는 Agent 호출은 요청 스레드에서 하지 않는다. 그 기능의 표에 상태를 두고 `common.JobConfig` 의 스레드풀에서 트랜잭션 밖으로 부른다(예: `experienced.ExpReportWork`, `newgrad.NewGradGeneration`). Agent 호출은 트랜잭션 밖, 저장만 `@Transactional`. (신입 · 경력의 사전 리포트 · 질문 만들기는 자기 표에 상태 · 다시 시도를 두므로 `newgrad.NewGradGeneration` · `experienced.ExpGeneration` 이 같은 스레드풀에서 스스로 돌린다.)
+5. 오래 걸리는 Agent 호출은 요청 스레드에서 하지 않는다. 그 기능의 표에 상태를 두고 `common.JobConfig` 의 스레드풀에서 트랜잭션 밖으로 부른다(예: `experienced.ExpReportWork`, `newgrad.NewGradGeneration`). Agent 호출은 트랜잭션 밖, 저장만 `@Transactional`. (신입 · 경력의 사전 리포트 · 질문 만들기는 자기 표에 상태 · 다시 시도를 두므로 `newgrad.NewGradGeneration` · `experienced.ExpGeneration` 이 같은 스레드풀에서 스스로 돌린다.) **주기 작업의 도는 때(`@Scheduled`)는 `scheduler.Schedules` 한 곳에만 적는다**(2026-12-22. 사내 기본 레포와 같은 자리. `SchedulesTest` 가 본다): 하는 일은 기능 쪽의 public 메서드에 두고, `Schedules` 에는 때가 되면 그 메서드를 부르는 한 줄만 더한다. 켜고 끄는 설정과 오류 처리는 기능 쪽 메서드에 둔다. 서버가 여러 대여도 한 대만 돌아야 하면 `Schedules` 의 그 메서드에 `@SchedulerLock(name, lockAtMostFor, lockAtLeastFor)` 을 붙인다(ShedLock. 지금은 하루 한 번 도는 경력 가져오기 · 신입 시즌 마감 둘과, 잠금 하나를 같이 쓰는 신입 접수 셋). **"세고 나서 새 줄을 만드는" 주기 작업은 잠금이 있어야 한다**(유니크가 없어 겹침을 DB 가 막지 못한다). 이미 있는 줄을 조건부 UPDATE 로 가져가는 작업은 잠금이 없어도 된다. 잠겨 있으면 기다리지 않고 그 차례를 건너뛴다. 붙이는 메서드는 public 이어야 하고 같은 클래스 안에서 부르면 잠기지 않는다. `lockAtMostFor` 는 평소 걸리는 시간보다 훨씬 길게 잡는다(`docs/architecture.md` 5장).
 6. 테스트를 쓴다(`ApiTestSupport` 를 상속하면 로그인·호출·대기 도우미가 있다). local 에서 화면이 보이게 하려면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 유형은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더한다.
 7. 문서를 고친다(`docs/` 의 해당 파일, 필요하면 이 파일).
 8. `./gradlew build` 가 통과하는지 확인한다.

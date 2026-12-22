@@ -111,6 +111,7 @@ src/main/java/com/interview/
   agent/          Agent 클라이언트(HTTP / Fake)
   internal/       X-Internal-Key 필터
   systemstatus/   시스템 상태(서비스 연결, AI 리포트 대기, 일별 면접 방 수), AI 모델 보기. 읽기 전용
+  scheduler/      주기 작업의 목록(언제 도는지와 잠금. 하는 일은 기능 쪽에 있다)
   apidocs/        API 문서 화면(Swagger UI) 설정
   seed/           local 시드 데이터(질문 유형 견본)
 src/main/resources/

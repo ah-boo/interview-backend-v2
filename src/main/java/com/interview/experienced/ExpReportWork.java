@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
 import org.slf4j.Logger;
@@ -11,7 +13,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -36,7 +37,8 @@ import com.interview.common.json.Json;
  * <li>방을 끝내면 리포트 줄을 PENDING 으로 넣는다. 실시간 기능을 쓰지 않는 면접은 SKIPPED(까닭 NO_AGENT · AGENT_OFF · LIVE_OFF).</li>
  * <li>가져가기는 조건을 단 고치기다(새 DB 구상 2절 11번): PENDING · 기다림이 지난 RETRY → RUNNING. 바뀐 줄이 1이면 이 서버가 한다.</li>
  * <li>처음 시도에서 Agent 에 방 마무리(finalize)를 부르고, 받아 적은 말로 리포트를 만든다(LIVE). 다시 받아 적은 말이 오면 다시 PENDING 으로 두어 그 말로 다시 만든다(REFINED).</li>
- * <li>실패하면 max-attempts 번까지 retry-seconds 뒤에 다시 하고, 다 실패하면 FAILED. RUNNING 인 채 stale-minutes 가 지난 줄은 멈춘 것으로 보고 실패로 친다.</li>
+ * <li>실패하면 max-attempts 번까지 retry-seconds 뒤에 다시 하고, 다 실패하면 FAILED. RUNNING 인 채 stale-minutes 가 지난 줄은 멈춘 것으로 보고 실패로 친다.
+ * 이 서버가 지금 만들고 있는 시도는 시간이 지나도 멈춘 것으로 보지 않는다(2026-12-22. Agent 를 기다리는 시간 report-seconds 가 stale-minutes 보다 길다).</li>
  * <li>다시 받아 적은 말로 만든 리포트가 저장되면 면접위원마다 메일 줄을 넣는다({@link ExpMailWork}. 메일 설정이 켜져 있을 때).</li>
  * <li>리포트 작업이 끝나면(성공 · 끝내 실패 · 만들지 않음) 기술면접을 기다리던 HR면접의 면접 종류별 리포트 · 질문을 만들기 시작한다
  * ({@link ExpAutoGeneration#previousInterviewSettled}. 2026-12-21. API 명세 11.3). 다시 시도를 기다리는 동안에는 시작하지 않는다.</li>
@@ -65,6 +67,8 @@ public class ExpReportWork {
     private final int maxAttempts;
     private final int retrySeconds;
     private final int staleMinutes;
+    /** 이 서버가 지금 만들고 있는 시도({@link #token}. 가져갈 때 넣고 끝나면 뺀다). */
+    final Set<String> working = ConcurrentHashMap.newKeySet();
 
     public ExpReportWork(ExpInterviewReportRepository reportRepository, ExpInterviewSessionRepository sessionRepository,
             ExpInterviewUtteranceRepository utteranceRepository, ExpPreInterviewReportRepository preReportRepository,
@@ -193,8 +197,7 @@ public class ExpReportWork {
         }
     }
 
-    /** 주기적으로: 멈춘 줄을 정리하고, 가져갈 수 있는 줄을 가져간다. */
-    @Scheduled(initialDelayString = "${app.experienced.report.poll-millis:30000}", fixedDelayString = "${app.experienced.report.poll-millis:30000}")
+    /** 주기적으로: 멈춘 줄을 정리하고, 가져갈 수 있는 줄을 가져간다. 도는 때는 scheduler.Schedules 에 적혀 있다. */
     public void poll() {
         try {
             recoverStale();
@@ -212,6 +215,9 @@ public class ExpReportWork {
         List<ExpInterviewReport> stuck = reportRepository.findByReportStatusAndLastAttemptedAtLessThanAndDeletedFalse(ExpInterviewReport.RUNNING,
                 now.minusMinutes(staleMinutes));
         for (final ExpInterviewReport r : stuck) {
+            if (working.contains(token(r.getInterviewId(), r.getLastAttemptedAt()))) {
+                continue; // 이 서버가 아직 Agent 를 기다리고 있다
+            }
             Boolean ended = tx.execute(status -> {
                 ExpInterviewReport row = reportRepository.findById(r.getInterviewId()).orElse(null);
                 if (row != null && ExpInterviewReport.RUNNING.equals(row.getReportStatus())) {
@@ -233,6 +239,8 @@ public class ExpReportWork {
         if (claimed == null || claimed.intValue() != 1) {
             return;
         }
+        final String token = token(interviewKey, claimedAt);
+        working.add(token);
         try {
             ExpInterviewReport row = reportRepository.findById(interviewKey).orElse(null);
             ExpRoomAccess.Interview iv = access.find(interviewKey);
@@ -286,7 +294,14 @@ public class ExpReportWork {
             if (Boolean.TRUE.equals(ended)) {
                 settled(interviewKey);
             }
+        } finally {
+            working.remove(token);
         }
+    }
+
+    /** 한 시도의 이름: 면접 키와 가져간 때. 다시 받아 적은 말이 와서 새 시도가 가져가면 앞 시도와 이름이 다르다. */
+    static String token(String interviewKey, LocalDateTime claimedAt) {
+        return interviewKey + "@" + claimedAt;
     }
 
     /**

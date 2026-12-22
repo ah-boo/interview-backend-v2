@@ -3,7 +3,6 @@ package com.interview.newgrad;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.interview.common.Times;
@@ -17,7 +16,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Component
 @RequiredArgsConstructor
-class NewGradGenerationRunner {
+public class NewGradGenerationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(NewGradGenerationRunner.class);
 
@@ -45,7 +44,7 @@ class NewGradGenerationRunner {
         generation.executeSelected(setId);
     }
 
-    @Scheduled(initialDelayString = "${app.new-grad.generation.poll-millis:30000}", fixedDelayString = "${app.new-grad.generation.poll-millis:30000}")
+    /** 도는 때는 scheduler.Schedules 에 적혀 있다. */
     public void poll() {
         try {
             generation.sweep(Times.now());

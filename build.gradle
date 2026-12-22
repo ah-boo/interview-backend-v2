@@ -29,6 +29,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
     // 여러 표를 묶는 조회(조회 전용. AGENTS.md 2.1절). Spring Boot 2.7 · Java 8 에 맞는 2.3.x
     implementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter:2.3.2'
+    // 주기 작업의 잠금(서버가 여러 대여도 한 대만 돈다. common/JobConfig). 사내 기본 레포가 쓰는 라이브러리다. Java 8 에서 도는 것은 4.x 까지다
+    implementation 'net.javacrumbs.shedlock:shedlock-spring:4.48.0'
+    implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:4.48.0'
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml'
     implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
     runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'

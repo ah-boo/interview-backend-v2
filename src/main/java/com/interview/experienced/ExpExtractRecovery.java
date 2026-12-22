@@ -5,8 +5,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
-import org.springframework.scheduling.annotation.EnableScheduling;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
@@ -19,7 +17,6 @@ import lombok.RequiredArgsConstructor;
  * 멈춘 서버가 다시 뜨지 않으면 치울 곳이 없다(2026-11-29 검토).
  */
 @Component
-@EnableScheduling
 @Order(105)
 @RequiredArgsConstructor
 public class ExpExtractRecovery implements ApplicationRunner {
@@ -33,8 +30,7 @@ public class ExpExtractRecovery implements ApplicationRunner {
         sweep();
     }
 
-    /** 주기적으로(기본 5분) 오래 남은 받기 · 추출을 치운다. */
-    @Scheduled(initialDelayString = "${app.experienced.extract-stuck-check-millis:300000}", fixedDelayString = "${app.experienced.extract-stuck-check-millis:300000}")
+    /** 주기적으로(기본 5분) 오래 남은 받기 · 추출을 치운다. 도는 때는 scheduler.Schedules 에 적혀 있다. */
     public void sweep() {
         try {
             int count = attachments.failInterrupted();

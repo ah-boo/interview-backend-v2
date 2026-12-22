@@ -28,7 +28,7 @@ import com.interview.tools.TablePrefixer;
  * 부모를 먼저 지우면 테스트에서 드러나게 한다. 운영 DB 는 이것을 막아 주지 않으므로 서버가 지켜야 한다.
  *
  * 서버가 뜰 때 가장 먼저 건다(견본 · 처음 값을 넣기 전). H2 가 받지 못하는 문장은 건너뛰고 skipped 에 남긴다(지금은 없어야 한다).
- * 테스트 프로파일에서만 뜬다(src/test). DesignConstraintsOnH2Test 가 몇 개가 걸렸는지 본다.
+ * 테스트 프로파일에서만 뜬다(src/test). DesignConstraintsTest 가 몇 개가 걸렸는지 본다.
  */
 @Component
 @Profile("test")

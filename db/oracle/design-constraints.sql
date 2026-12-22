@@ -4,7 +4,7 @@
 -- 왜: schema.sql 은 JPA 엔티티에서 나와 기본값 · CHECK 가 없다.
 --     유니크는 쓰지 않는다(2026-12-17 결정). 같은 줄이 겹쳐 들어가지 않게 하는 것은 서버가 한다.
 --     외래 키도 걸지 않는다(2026-12-22 결정). 어느 칸이 어느 표를 가리키는지는 아래 "참조" 주석에만 있고, 맞추는 것은 서버가 한다.
--- 확인: 실제 Oracle 에서는 돌려 보지 못했다. H2 로 옮길 수 있는 것은 DesignConstraintsOnH2Test 가 테스트 전체에 걸어 본다.
+-- 확인: 실제 Oracle 에서는 돌려 보지 못했다. H2 로 옮길 수 있는 것은 DesignConstraintsOnH2 가 테스트 전체에 걸어 본다.
 
 -- 시퀀스 설정(최댓값 · 순환 · 캐시) 4개
 ALTER SEQUENCE ITV_NEW_SEQ MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;

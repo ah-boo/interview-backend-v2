@@ -154,7 +154,8 @@ public final class DesignConstraintsGenerator {
                     }
                     continue;
                 }
-                if (line.startsWith("-- 참조")) {
+                // 띄어쓰기나 들여쓰기가 달라도 참조를 적으려던 줄이면 여기서 본다. 조용히 건너뛰면 점검 SQL 과 테스트 DB 에서 함께 빠진다
+                if (line.matches("^\\s*--\\s*참조.*") || line.contains("제약 없음)")) {
                     Matcher reference = REFERENCE.matcher(line);
                     if (!reference.matches()) {
                         throw new IllegalStateException(name + " 의 참조 주석을 읽지 못했습니다(-- 참조(제약 없음): 표(칸) -> 표(칸)): " + line);
@@ -193,7 +194,7 @@ public final class DesignConstraintsGenerator {
         sql.append("-- 왜: schema.sql 은 JPA 엔티티에서 나와 기본값 · CHECK 가 없다.\n");
         sql.append("--     유니크는 쓰지 않는다(2026-12-17 결정). 같은 줄이 겹쳐 들어가지 않게 하는 것은 서버가 한다.\n");
         sql.append("--     외래 키도 걸지 않는다(2026-12-22 결정). 어느 칸이 어느 표를 가리키는지는 아래 \"참조\" 주석에만 있고, 맞추는 것은 서버가 한다.\n");
-        sql.append("-- 확인: 실제 Oracle 에서는 돌려 보지 못했다. H2 로 옮길 수 있는 것은 DesignConstraintsOnH2Test 가 테스트 전체에 걸어 본다.\n\n");
+        sql.append("-- 확인: 실제 Oracle 에서는 돌려 보지 못했다. H2 로 옮길 수 있는 것은 DesignConstraintsOnH2 가 테스트 전체에 걸어 본다.\n\n");
         section(sql, "시퀀스 설정(최댓값 · 순환 · 캐시)", sequences);
         section(sql, "칸의 기본값", defaults);
         section(sql, "CHECK 제약", checks);

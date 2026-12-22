@@ -104,7 +104,7 @@ public class Something extends AuditedRow {         // DEL_YN 와 등록 · 수�
 2. 표 · 칸 · 제약 · 칸 설명 · 기본값(DEFAULT)이 바뀌었으면 설계 SQL(`docs/db-v2/20261204/*.sql`)도 같이 고친다(제약 · 기본값은 여기서 나오고, 명세서의 칸 설명도 여기 `COMMENT` 에서 읽는다). 새 칸은 순서에 맞는 자리에 넣는다: 기본 키 → 다른 표를 가리키는 칸 → 구분자 → 나머지 → 공통 다섯 칸(`REG_ID` · `REG_DT` · `UPD_ID` · `UPD_DT` · `DEL_YN`).
 3. 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 `docs/db-spec-oracle.md` 를 다시 만든다.
 4. 표를 더하거나 없앴거나 이름을 바꿨으면 `db/oracle/reset-app-tables.sql` 의 목록을 고친다(없앤 표 · 옛 이름은 목록에 남긴다).
-5. 사내에서 `reset-app-tables.sql` → `schema.sql` → `design-constraints.sql` 순으로 돌린다(데이터가 모두 사라진다).
+5. 사내에서 서버를 모두 끄고 `reset-app-tables.sql` → `schema.sql` → `design-constraints.sql` 순으로 돌린다(데이터가 모두 사라진다).
 
 ## 6. 체크리스트
 

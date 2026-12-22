@@ -209,6 +209,7 @@ public class ExpRoomCallbacks {
         ExpInterviewSession room = access.requireRoom(roomId);
         // 통째로 바꾸기가 겹치면 둘 다 지우고 둘 다 넣어 두 벌이 된다. 한 줄로 세운다(2026-12-17. 유니크가 없다)
         access.lock(room.getInterviewId());
+        // 꼬리 질문 추천의 UTTR_ID 는 LIVE 줄만 가리킨다(saveFollowUps). 외래 키가 없으니 추천을 POST 에도 붙이려면 여기를 함께 고친다
         utteranceRepository.deleteBySessionAndSource(room.getId(), ExpInterviewUtterance.POST);
         room = access.requireRoom(roomId);
         LocalDateTime now = Times.now();

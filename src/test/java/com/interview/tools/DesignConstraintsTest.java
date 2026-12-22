@@ -107,7 +107,8 @@ class DesignConstraintsTest extends ApiTestSupport {
             assertThat(sql).doesNotContainIgnoringCase("foreign key").doesNotContainIgnoringCase("references ");
         }
         assertThat(design.sql).contains("-- 참조(제약 없음): ITV_EXP_QST_DTL(QST_SET_ID) -> ITV_EXP_QST_MST(QST_SET_ID)");
-        assertThat(design.references).hasSizeGreaterThan(60);
+        // 가리키는 칸을 더하거나 빼면 이 수도 고친다(주석을 빠뜨린 것을 알아채려고 정확히 본다)
+        assertThat(design.references).hasSize(66);
         assertThat(onH2.references()).hasSize(design.references.size());
     }
 

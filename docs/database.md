@@ -135,7 +135,7 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 | 언제 생기나 | 무엇이 맡나 |
 |---|---|
 | 화면 · Agent 가 없는 ID 를 보냄 | 서버가 저장 전에 찾아 본다. 새 기능도 밖에서 받은 ID 는 꼭 확인한다 |
-| 자식이 있는 부모를 지움 | 서버는 부모 줄을 실제로 지우지 않고 지움 표시(`DEL_YN = 'Y'`)만 한다. 채용 시즌 · 에이전트 · 질문 유형 · 페르소나 · 질문 묶음 · 리포트 · 면접 일정이 그렇다. 실제로 지우는 것은 아무도 가리키지 않는 줄뿐이다 |
+| 자식이 있는 부모를 지움 | 서버는 부모 줄을 실제로 지우지 않고 지움 표시(`DEL_YN = 'Y'`)만 한다. 채용 시즌 · 에이전트 · 질문 유형 · 페르소나 · 질문 묶음 · 리포트 · 면접 일정이 그렇다. 실제로 지우는 것은 아무도 가리키지 않는 줄뿐이다. 예외 하나: 받아 적은 말(`ITV_EXP_INTV_UTTR`)은 꼬리 질문 추천의 `UTTR_ID` 가 가리키는 표인데, 다시 받아 적은 말(POST)이 또 오면 먼저 온 POST 줄을 실제로 지운다. 추천은 실시간으로 받아 적은 말(LIVE)만 가리키므로 괜찮다. 추천을 POST 에도 붙이게 되면 이 지우기를 함께 고친다 |
 | 코드를 잘못 짬 | 테스트 DB 에만 참조를 외래 키로 건다(`support.DesignConstraintsOnH2`). 그 기능의 테스트가 실패한다 |
 | 사람이 SQL 로 넣거나 지움 | `db/oracle/check-references.sql` 을 돌려 찾는다 |
 
@@ -167,7 +167,7 @@ jdbc:h2:file:./data/interview;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER
 
 **사내 DB 는 통째로 다시 만든다(2026-12-15 사용자 결정 "디비도 많이 변했으니깐 전체 삭제 후 저장할꺼야")**: 아래 "다시 만들기" 순서로 돌린다. 변경 SQL 을 만들지 않는다. 그 전(2026-12-06 ~ 15)의 단계별 변경 SQL `db/oracle/changes/` 21개는 2026-12-15 에 지웠다(git 기록에 있다. 거기에만 있던 칸 설명은 설계 SQL 로 옮겼다).
 
-**다시 만들기**(데이터가 모두 사라진다): `db/oracle/reset-app-tables.sql`(앱 표 53개와 없앤 옛 표, 시퀀스 넷을 지움. 사내 사용자 · 부서 표는 건드리지 않음. 개발 DB 는 파일 안의 `prefix` 를 `DEV_` 로) → `schema.sql` → `design-constraints.sql` → 앱을 띄운다(에이전트 · 페르소나 · 처음 관리자는 앱이 넣는다). 표를 더하거나 없애면 이 파일의 목록도 고친다(빠지면 `OracleSchemaTest.resetScriptCoversEverySchemaObject` 가 실패한다. 없앤 표는 목록에 남긴다).
+**다시 만들기**(데이터가 모두 사라진다): **서버를 모두 끈다**(켜 둔 채 만들면 권한 종류 표가 빈 사이에 권한 줄이 먼저 들어갈 수 있다. 외래 키가 없어 DB 가 막지 않는다) → `db/oracle/reset-app-tables.sql`(앱 표 53개와 없앤 옛 표, 시퀀스 넷을 지움. 사내 사용자 · 부서 표는 건드리지 않음. 개발 DB 는 파일 안의 `prefix` 를 `DEV_` 로) → `schema.sql` → `design-constraints.sql` → 앱을 띄운다(에이전트 · 페르소나 · 처음 관리자는 앱이 넣는다). 표를 더하거나 없애면 이 파일의 목록도 고친다(빠지면 `OracleSchemaTest.resetScriptCoversEverySchemaObject` 가 실패한다. 없앤 표는 목록에 남긴다).
 
 실제 운영을 시작해 운영 데이터를 지켜야 하게 되면, 그때 ALTER 문을 쓰는 방식을 다시 정한다: 엔티티를 고치고 `./gradlew generateOracleSchema` → `git diff db/oracle/schema.sql` 로 차이를 보고 ALTER 문으로 옮긴다. 필수 칸은 NULL 허용으로 더하고 → 값을 채우고 → NOT NULL 로 바꾼다. 칸 이름 바꾸기 · 지우기는 두 번에 나눈다. 배포는 ALTER → 앱.
 

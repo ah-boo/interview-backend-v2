@@ -8,14 +8,14 @@
 Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernate 5.6) · MyBatis(조회 전용, `mybatis-spring-boot-starter` 2.3.2) · Oracle(운영) / H2 Oracle 호환 모드(local·test)
 · Redis Sentinel · JWT(jjwt 0.11.5) · Apache POI 5.2.3 · springdoc-openapi-ui 1.7.0(API 문서 화면) · Lombok · JUnit 5
 
-- **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 로 나눈다(2026-12-04 결정. 새 DB 설계가 표 51개(2026-12-18 에 경력 JD 와 신입 다시 만들기 예약을 더해 53개) · 외래 키 66개로 정규화되어 조인이 많은 목록 · 검색 · 집계를 JPQL 만으로 쓰기 어렵다). 어느 쪽에 무엇을 쓰는지와 지킬 것은 2.1절. MyBatis 는 사내 다른 프로젝트가 이미 쓰고 있어 사내 미러에 있다. 의존성과 설정은 첫 매퍼(면접위원 권한의 근거. `experienced.ExperiencedGrantQueryMapper` · `newgrad.NewGradGrantQueryMapper`)를 만들 때 더했다(2026-12-06).
+- **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 로 나눈다(2026-12-04 결정. 새 DB 설계가 표 51개(2026-12-18 에 경력 JD 와 신입 다시 만들기 예약을 더해 53개) · 표 사이 참조 66개로 정규화되어 조인이 많은 목록 · 검색 · 집계를 JPQL 만으로 쓰기 어렵다). 어느 쪽에 무엇을 쓰는지와 지킬 것은 2.1절. MyBatis 는 사내 다른 프로젝트가 이미 쓰고 있어 사내 미러에 있다. 의존성과 설정은 첫 매퍼(면접위원 권한의 근거. `experienced.ExperiencedGrantQueryMapper` · `newgrad.NewGradGrantQueryMapper`)를 만들 때 더했다(2026-12-06).
 
 ## 2. 금지 사항
 
 - **Java 8 문법만.** `var`, `record`, text block(`"""`), switch 식, `List.of`/`Map.of`, `String.isBlank()`, `Optional.isEmpty()`, `stream().toList()` 금지. `javax.*` 를 쓴다(`jakarta.*` 아님).
 - **SQL 은 MyBatis XML 매퍼의 조회에만 쓴다.** `@Query(nativeQuery = true)`, `JdbcTemplate`, `createNativeQuery`, MyBatis 애너테이션 SQL(`@Select` 등), MyBatis 로 하는 쓰기(`insert` · `update` · `delete`)는 쓰지 않는다. 쓰기와 한 표 조회는 JPA(파생 쿼리 · JPQL · `Specification`)로 한다. 규칙은 2.1절.
 - **Oracle 에서 깨지는 것 금지** (이름 규칙과 VARCHAR 길이는 `OracleSchemaTest` 가 검사한다):
-  - **표 · 칸 · 제약 · 인덱스 이름은 명명 규칙(`docs/db-naming-rule.md`. 2026-12-17 확정)을 따른다.** 표는 `ITV_` + 영역(`NEW` 신입 · `EXP` 경력 · 없음) + 주제 + 끝말(`MST` · `INFO` · `DTL` · `ITM` · `SET`)이고 26자까지, 칸은 대문자 약어 + 종류 끝말(`_ID` · `_NO` · `_NM` · `_CD` · `_TYPE` · `_STAT` · `_DT` · `_YN` · `_CNT` · `_SEQ` · `_TXT`)이고 30자까지다. 공통 칸은 `REG_ID` · `REG_DT` · `UPD_ID` · `UPD_DT` · `DEL_YN`(표의 맨 끝), 제약 · 인덱스는 `PK_표` · `FK_표_번호` · `CK_표_번호` · `IX_표_번호`, 시퀀스는 `ITV_NEW_SEQ` · `ITV_EXP_SEQ` · `ITV_QST_SEQ` · `ITV_CMN_SEQ` 다.
+  - **표 · 칸 · 제약 · 인덱스 이름은 명명 규칙(`docs/db-naming-rule.md`. 2026-12-17 확정)을 따른다.** 표는 `ITV_` + 영역(`NEW` 신입 · `EXP` 경력 · 없음) + 주제 + 끝말(`MST` · `INFO` · `DTL` · `ITM` · `SET`)이고 26자까지, 칸은 대문자 약어 + 종류 끝말(`_ID` · `_NO` · `_NM` · `_CD` · `_TYPE` · `_STAT` · `_DT` · `_YN` · `_CNT` · `_SEQ` · `_TXT`)이고 30자까지다. 공통 칸은 `REG_ID` · `REG_DT` · `UPD_ID` · `UPD_DT` · `DEL_YN`(표의 맨 끝), 제약 · 인덱스는 `PK_표` · `CK_표_번호` · `IX_표_번호`(유니크와 **외래 키는 걸지 않는다**. 외래 키는 2026-12-22 결정. 가리키는 관계는 설계 SQL 의 `-- 참조(제약 없음)` 주석으로 적는다. DB 가 막지 않으므로 밖에서 받은 ID 는 저장 전에 확인하고, 다른 표가 가리키는 줄은 실제로 지우지 않는다: `docs/database.md` 3장 "참조 점검"), 시퀀스는 `ITV_NEW_SEQ` · `ITV_EXP_SEQ` · `ITV_QST_SEQ` · `ITV_CMN_SEQ` 다.
   - **이름을 지어내지 않는다. 사전을 먼저 본다.** 약어는 `db/naming/abbreviations.tsv`(규칙 문서 3장)에서 고르고, 새 표 · 칸 이름은 규칙 문서의 부록 A · B 에 올린 뒤 `python db/naming/build_names.py` 로 `db/naming/names.tsv` 를 다시 만든다. 사전에 없는 낱말이 필요하면 사람에게 묻는다(`OracleSchemaTest` 가 사전 · 문서에 없는 이름을 막는다).
   - **개인정보 칸은 `_ENC`(암호문) · `_HASH`(해시) 칸과 함께 만든다**(2026-12-17 결정. 규칙 문서 2.6절): 사람 이름 · 메일 · 전화번호 · 주민번호 · 계좌번호 · 생일. 예: `NM` → `NM_ENC` · `NM_HASH`, 둘 다 `VARCHAR2(300 CHAR)`, NULL 허용. **지금은 칸만 두고 비워 둔다. 개발은 평문 칸으로 한다**(새 칸을 채우거나 읽는 코드를 만들지 않는다. 암호화와 평문 칸 삭제는 사내에서 한다: `docs/database.md`). `PersonalColumnTest` 가 검사한다. 새 `_NM` 칸은 사람 이름인지 먼저 정한다.
   - **유니크(UK)를 쓰지 않는다**(2026-12-17 결정): `unique = true`, `@UniqueConstraint`, 설계 SQL 의 `UNIQUE` 제약 · 유니크 인덱스 모두. 겹치면 안 되는 값은 서버가 저장 전에 조회로 확인하고(한 서버 안에서는 잠금으로 차례를 세운다), 찾는 속도가 필요하면 일반 인덱스를 둔다. DB 가 겹침을 막지 않으므로 서버를 여러 대 띄우면 겹칠 수 있다(`docs/setup.md`).
@@ -152,7 +152,7 @@ mybatis:
 
 1. API 명세를 확인한다. API 명세에 없는 API 면 먼저 6장 절차.
 2. 주인 패키지를 정한다(없으면 새 패키지). 엔티티 → repository → service → dto → controller 순으로 만든다. 여러 표를 묶는 조회면 repository 대신(또는 함께) 조회 매퍼를 만든다(2.1절).
-3. 엔티티를 만들거나 바꿨으면 `./gradlew generateOracleSchema` 로 `db/oracle/schema.sql` 을 다시 만든다. 설계의 제약 · 인덱스가 달라졌으면 `./gradlew generateDesignConstraints` 도 돌린다(`DesignConstraintsTest` 가 알려 준다. 두 파일에는 접두사를 적지 않는다. 개발 DB 에 돌릴 판은 `./gradlew generatePrefixedSchema` 가 만든다. 테스트 DB 에는 설계의 CHECK · 외래 키가 걸려 있다: `docs/database.md` 3장).
+3. 엔티티를 만들거나 바꿨으면 `./gradlew generateOracleSchema` 로 `db/oracle/schema.sql` 을 다시 만든다. 설계의 제약 · 인덱스가 달라졌으면 `./gradlew generateDesignConstraints` 도 돌린다(`DesignConstraintsTest` 가 알려 준다. 두 파일에는 접두사를 적지 않는다. 개발 DB 에 돌릴 판은 `./gradlew generatePrefixedSchema` 가 만든다. 테스트 DB 에는 설계의 CHECK 가 걸려 있고, 운영에는 없는 외래 키도 참조 주석대로 테스트에만 건다: `docs/database.md` 3장).
 4. 권한을 건다: ADMIN 전용은 컨트롤러에 `@PreAuthorize("hasRole('ADMIN')")`, 면접 단위 쓰기는 서비스 첫 줄에 그 기능의 권한 확인(예: `ExpRoomAccess.require(interviewKey, user)`).
 5. 오래 걸리는 Agent 호출은 요청 스레드에서 하지 않는다. 그 기능의 표에 상태를 두고 `common.JobConfig` 의 스레드풀에서 트랜잭션 밖으로 부른다(예: `experienced.ExpReportWork`, `newgrad.NewGradGeneration`). Agent 호출은 트랜잭션 밖, 저장만 `@Transactional`. (신입 · 경력의 사전 리포트 · 질문 만들기는 자기 표에 상태 · 다시 시도를 두므로 `newgrad.NewGradGeneration` · `experienced.ExpGeneration` 이 같은 스레드풀에서 스스로 돌린다.)
 6. 테스트를 쓴다(`ApiTestSupport` 를 상속하면 로그인·호출·대기 도우미가 있다). local 에서 화면이 보이게 하려면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 유형은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더한다.
@@ -176,7 +176,7 @@ mybatis:
 ./gradlew test --tests '*ExperiencedRoomFlow*'
 ./gradlew bootRun                  # local, 8080. Agent 없이 AI 작업까지: AGENT_MODE=fake ./gradlew bootRun
 ./gradlew generateOracleSchema     # db/oracle/schema.sql 다시 만들기
-./gradlew generateDesignConstraints # db/oracle/design-constraints.sql(설계에만 있는 CHECK · 외래 키 · 인덱스) 다시 만들기
+./gradlew generateDesignConstraints # db/oracle/design-constraints.sql(설계에만 있는 기본값 · CHECK · 인덱스) · check-references.sql(부모 없는 줄 점검) 다시 만들기
 ./gradlew generatePrefixedSchema   # 개발 DB 용: 표 접두사 DEV_ 를 붙인 스크립트를 build/db/oracle-prefixed 에 만들기
 ```
 

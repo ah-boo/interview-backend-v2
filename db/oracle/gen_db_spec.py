@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Oracle 기준 DB 명세서(ERD + 테이블 명세서)를 만든다.
-쓰는 것: db/oracle/schema.sql(표 · 칸 · 기본 키 · 유니크 · 인덱스), db/oracle/design-constraints.sql(CHECK · 외래 키 · 함수 인덱스 · 시퀀스),
+쓰는 것: db/oracle/schema.sql(표 · 칸 · 기본 키 · 유니크 · 인덱스), db/oracle/design-constraints.sql(CHECK · 참조 주석 · 인덱스 · 시퀀스),
 칸 설명: docs/db-v2/20261204/*.sql 의 COMMENT > 엔티티 Javadoc(바꾸기 SQL db/oracle/changes/ 는 2026-12-15 에 없앴다).
 사용(레포 맨 위에서): python db/oracle/gen_db_spec.py  → docs/db-spec-oracle.md 를 다시 쓴다.
 표준 라이브러리만 쓴다(Python 3.6 이상). schema.sql · design-constraints.sql 을 먼저 다시 만든 뒤 돌린다.
@@ -38,7 +38,7 @@ for m in re.finditer(r'create table (\w+) \((.*?)\n    \);', sch, re.S):
         notnull = rest.endswith('not null')
         typ = rest[:-len('not null')].strip() if notnull else rest
         cols.append({'name': name, 'type': typ.upper(), 'notnull': notnull})
-    tables[m.group(1)] = {'cols': cols, 'pk': pk, 'uk': [], 'fk': [], 'ck': [], 'ix': []}
+    tables[m.group(1)] = {'cols': cols, 'pk': pk, 'uk': [], 'ref': [], 'ck': [], 'ix': []}
 tables = OrderedDict(sorted(tables.items()))
 
 seqs = re.findall(r'create sequence (\w+)', sch)
@@ -50,15 +50,12 @@ for m in re.finditer(r'create (unique )?index (\w+) on (\w+) \((.*?)\);', sch):
 # ---------- design-constraints.sql ----------
 dc = read('db/oracle/design-constraints.sql')
 seq_alter = re.findall(r'ALTER SEQUENCE (\w+) (.*?);', dc)
-for m in re.finditer(r'ALTER TABLE (\w+) ADD CONSTRAINT (\w+) (CHECK|FOREIGN KEY) (.*?);\s*$', dc, re.M):
-    t, name, kind, body = m.groups()
-    if t not in tables:
-        continue
-    if kind == 'CHECK':
-        tables[t]['ck'].append((name, body.strip()))
-    else:
-        fm = re.match(r'\((.*?)\) REFERENCES (\w+)\s*\((.*?)\)', body)
-        tables[t]['fk'].append((name, [c.strip() for c in fm.group(1).split(',')], fm.group(2), [c.strip() for c in fm.group(3).split(',')]))
+for m in re.finditer(r'ALTER TABLE (\w+) ADD CONSTRAINT (\w+) CHECK (.*?);\s*$', dc, re.M):
+    if m.group(1) in tables:
+        tables[m.group(1)]['ck'].append((m.group(2), m.group(3).strip()))
+# 외래 키는 걸지 않는다(2026-12-22). 어느 칸이 어느 표를 가리키는지는 주석에서 읽는다
+for m in re.finditer(r'^-- 참조\(제약 없음\): (\w+)\((\w+)\) -> (\w+)\((\w+)\)\s*$', dc, re.M):
+    tables[m.group(1)]['ref'].append(([m.group(2)], m.group(3), [m.group(4)]))
 for m in re.finditer(r'CREATE (UNIQUE )?INDEX (\w+) ON (\w+) \((.*)\);\s*$', dc, re.M):
     if m.group(3) in tables:
         tables[m.group(3)]['ix'].append((m.group(2), m.group(4), bool(m.group(1))))
@@ -184,7 +181,7 @@ def keys_of(t, c):
     tb = tables[t]
     if c in tb['pk']:
         k.append('PK')
-    if any(c in f[1] for f in tb['fk']):
+    if any(c in f[0] for f in tb['ref']):
         k.append('FK')
     if any(c in u[1] for u in tb['uk']):
         k.append('UK')
@@ -195,7 +192,7 @@ def erd(area_key):
     own = [t for t in tables if area_of[t] == area_key]
     rels, stubs = [], OrderedDict()
     for t in own:
-        for name, cols, rt, rcols in tables[t]['fk']:
+        for cols, rt, rcols in tables[t]['ref']:
             nullable = any(not next(x for x in tables[t]['cols'] if x['name'] == c)['notnull'] for c in cols)
             card = '|o--o{' if nullable else '||--o{'
             rels.append('    %s %s %s : "%s"' % (rt, card, t, ', '.join(cols)))
@@ -228,7 +225,7 @@ def erd(area_key):
 L = []
 w = L.append
 ncols = sum(len(v['cols']) for v in tables.values())
-nfk = sum(len(v['fk']) for v in tables.values())
+nref = sum(len(v['ref']) for v in tables.values())
 nck = sum(len(v['ck']) for v in tables.values())
 nuk = sum(len(v['uk']) for v in tables.values())
 nix = sum(len(v['ix']) for v in tables.values())
@@ -238,7 +235,7 @@ w('> 기준: 2026-12-17 `명명규칙-테이블재설계` 브랜치(명명 규�
 w('>')
 w('> 만든 법: 아래 파일에서 뽑아 만들었다(손으로 쓰지 않는다). 스키마가 바뀌면 `./gradlew generateOracleSchema generateDesignConstraints` 뒤에 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 다시 뽑는다.')
 w('> - 표 · 칸 · 타입 · NOT NULL · 기본 키 · 인덱스: `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema` 로 나온 것)')
-w('> - CHECK · 외래 키 · 기본값 · 엔티티로 적지 못한 인덱스 · 시퀀스 설정 · 칸 설명: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)')
+w('> - CHECK · 참조(주석) · 기본값 · 엔티티로 적지 못한 인덱스 · 시퀀스 설정 · 칸 설명: `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`)')
 w('> - 논리명 · 설명: Oracle 칸 주석(`COMMENT ON COLUMN`). 설계 SQL(`docs/db-v2/20261204/*.sql`)에서 읽는다(같은 주석을 `design-constraints.sql` 이 Oracle 에 건다). 주석은 `논리명. 설명` 꼴로 쓴다: 첫 마침표 앞이 논리명(짧은 명사)이고 뒤가 설명이다(2026-12-17 에 시스템과 비교해 고쳤다).')
 w('>')
 w('> 개발 DB 처럼 표 이름에 접두사(`DEV_` 등)를 붙인 곳은 표 · 제약 · 인덱스 이름 앞에 그 접두사가 붙는다. 표와 칸이 왜 그런 모양인지(결정 · 이력)는 [database.md](database.md), 업무 흐름으로 본 그림은 [erd.md](erd.md).')
@@ -258,7 +255,8 @@ w('|---|---|')
 w('| 표 | %d |' % len(tables))
 w('| 칸 | %d |' % ncols)
 w('| 기본 키 | %d |' % sum(1 for v in tables.values() if v['pk']))
-w('| 외래 키 | %d |' % nfk)
+w('| 외래 키 제약(걸지 않는다. 2026-12-22) | 0 |')
+w('| 다른 표를 가리키는 칸(참조. 제약 없음) | %d |' % nref)
 w('| 유니크 제약(쓰지 않는다. 2026-12-17) | %d |' % nuk)
 w('| CHECK 제약 | %d |' % nck)
 w('| 인덱스(기본 키의 인덱스 제외) | %d |' % nix)
@@ -268,10 +266,10 @@ w('## 2. 공통 규칙')
 w('')
 w('- **타입**: 글자는 `VARCHAR2(n CHAR)`(글자 수 기준), 긴 글은 `CLOB`, 숫자는 `NUMBER(p)` · `NUMBER(p,s)`, 때는 `TIMESTAMP`. 참 · 거짓은 `VARCHAR2(1 CHAR)` 에 `Y` · `N` 을 넣고 CHECK 로 막는다.')
 w('- **공통 칸**(거의 모든 표): `REG_ID` 등록아이디(녹스아이디, 서버가 넣은 줄은 `SYSTEM`), `REG_DT` 등록일시, `UPD_ID` 수정아이디, `UPD_DT` 수정일시, `DEL_YN` 삭제 유무(Y/N). 표의 맨 끝에 이 순서로 둔다. 줄은 지우지 않고 `DEL_YN = Y` 로 표시한다.')
-w('- **이름**: 표 `ITV_…`, 기본 키 `PK_표`, 외래 키 `FK_표_번호`, CHECK `CK_표_번호`, 인덱스 `IX_표_번호`. 유니크(UK)는 쓰지 않는다(겹침은 서버가 막는다). 아래 명세의 "기본 키"에는 칸만 적었다.')
+w('- **이름**: 표 `ITV_…`, 기본 키 `PK_표`, CHECK `CK_표_번호`, 인덱스 `IX_표_번호`. 유니크(UK)는 쓰지 않는다(겹침은 서버가 막는다). 아래 명세의 "기본 키"에는 칸만 적었다.')
 w('- **기본값**: 칸의 DEFAULT 는 `design-constraints.sql` 이 건다(`ALTER TABLE … MODIFY`). 값은 설계 SQL(`docs/db-v2/20261204/*.sql`)에 있다.')
 w('- **글자 ID**: 접두사 3자 + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 8자리(예 `NGK2026121500000001`). 접두사와 형식은 표마다 CHECK(`REGEXP_LIKE`)로 막는다.')
-w('- **외래 키**: 엔티티끼리 연관을 두지 않고 번호만 저장한다. 외래 키는 `design-constraints.sql` 이 건다(이 문서의 FK).')
+w('- **참조**: 엔티티끼리 연관을 두지 않고 번호만 저장한다. **외래 키 제약은 걸지 않는다**(2026-12-22 결정). 이 문서의 참조 · FK 는 어느 칸이 어느 표를 가리키는지만 보여 준다. 맞추는 것은 서버가 한다.')
 w('')
 w('### 시퀀스')
 w('')
@@ -287,9 +285,9 @@ for s in seqs:
 w('')
 w('## 3. ERD')
 w('')
-w('영역마다 그림 하나다. 칸은 키(PK · FK)만 그렸고, 나머지 칸은 "그 밖의 칸 n개"로 줄였다(전체는 5절). 다른 영역의 표는 기본 키만 있는 상자로 그렸다.')
+w('영역마다 그림 하나다. 칸은 키(PK)와 다른 표를 가리키는 칸(FK 로 표시. 제약은 없다)만 그렸고, 나머지 칸은 "그 밖의 칸 n개"로 줄였다(전체는 5절). 다른 영역의 표는 기본 키만 있는 상자로 그렸다.')
 w('')
-w('선: `||--o{` 는 "하나에 여러 개"(FK 칸 NOT NULL), `|o--o{` 는 FK 칸이 비어 있을 수 있음. 선의 글은 FK 칸이다.')
+w('선: `||--o{` 는 "하나에 여러 개"(가리키는 칸이 NOT NULL), `|o--o{` 는 그 칸이 비어 있을 수 있음. 선의 글은 가리키는 칸이다.')
 w('')
 for i, (title, key, _) in enumerate(AREAS, 1):
     own = [t for t in tables if area_of[t] == key]
@@ -302,16 +300,16 @@ for i, (title, key, _) in enumerate(AREAS, 1):
     w('')
 w('## 4. 테이블 목록')
 w('')
-w('| 영역 | 표 | 논리명 | 칸 | 기본 키 | FK | 참조됨 |')
+w('| 영역 | 표 | 논리명 | 칸 | 기본 키 | 참조 | 참조됨 |')
 w('|---|---|---|---|---|---|---|')
 refd = {}
 for t, v in tables.items():
-    for f in v['fk']:
-        refd[f[2]] = refd.get(f[2], 0) + 1
+    for f in v['ref']:
+        refd[f[1]] = refd.get(f[1], 0) + 1
 area_title = {k: tt for tt, k, _ in AREAS}
 for t, v in tables.items():
     w('| %s | [`%s`](#%s) | %s | %d | %s | %d | %d |' % (area_title[area_of[t]], t, t.replace('_', '_'), cell(table_logical(t)), len(v['cols']),
-                                               ', '.join(v['pk']), len(v['fk']), refd.get(t, 0)))
+                                               ', '.join(v['pk']), len(v['ref']), refd.get(t, 0)))
 w('')
 w('## 5. 테이블 명세')
 w('')
@@ -338,11 +336,11 @@ for i, (title, key, _) in enumerate(AREAS, 1):
             logical, rest = split_logical(txt)
             check_logical('%s.%s' % (t, c['name']), logical)
             w('| %d | `%s` | %s | %s | %s | %s | %s |' % (n, c['name'], cell(logical), c['type'], 'N' if c['notnull'] else 'Y',
-                                                     ', '.join(keys_of(t, c['name'])), cell(rest)))
+                                                     ', '.join(keys_of(t, c['name'])).replace('FK', '참조'), cell(rest)))
         w('')
         w('- 기본 키 `PK_%s`: (%s)' % (t, ', '.join('`%s`' % c for c in v['pk'])))
-        for name, cols, rt, rcols in v['fk']:
-            w('- FK `%s`: (%s) → `%s`(%s)' % (name, ', '.join(cols), rt, ', '.join(rcols)))
+        for cols, rt, rcols in v['ref']:
+            w('- 참조(제약 없음): (%s) → `%s`(%s)' % (', '.join(cols), rt, ', '.join(rcols)))
         for name, cols in v['uk']:
             w('- 유니크 `%s`: (%s)' % (name, ', '.join(cols)))
         for name, body, uq in v['ix']:
@@ -352,7 +350,7 @@ for i, (title, key, _) in enumerate(AREAS, 1):
         w('')
 
 io.open(OUT, 'w', encoding='utf-8', newline='\n').write('\n'.join(L) + '\n')
-print('tables', len(tables), 'cols', ncols, 'fk', nfk, 'ck', nck, 'uk', nuk, 'ix', nix)
+print('tables', len(tables), 'cols', ncols, 'ref', nref, 'ck', nck, 'uk', nuk, 'ix', nix)
 srcs = {}
 for t, v in tables.items():
     for c in v['cols']:

@@ -5,7 +5,7 @@
 | 무엇을 볼 때 | 정본 |
 |---|---|
 | 표 · 칸 · 타입 · 기본 키 · 인덱스(유니크는 쓰지 않는다. 2026-12-17) | `db/oracle/schema.sql`(엔티티에서 `./gradlew generateOracleSchema`) |
-| CHECK · 외래 키 · 기본값 · 엔티티로 적지 못한 인덱스 · 시퀀스 설정 · 설명 | `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`) |
+| CHECK · 참조(주석) · 기본값 · 엔티티로 적지 못한 인덱스 · 시퀀스 설정 · 설명 | `db/oracle/design-constraints.sql`(`./gradlew generateDesignConstraints`) |
 | 표 · 칸 명세(논리명 · 설명 포함) | `docs/db-spec-oracle.md`(`python db/oracle/gen_db_spec.py`) |
 | 표와 칸이 왜 그런 모양인지(결정 · 이력) | `docs/database.md` |
 | 사내 DB 만들기 | `reset-app-tables.sql` → `schema.sql` → `design-constraints.sql`(통째로 다시 만든다) |
@@ -21,6 +21,8 @@
 ## 이 폴더의 `.md`: 지난 설계 기록
 
 영역별로 그때 정한 것과 이유를 적은 기록이다. 2026-12-19 에 표별 칸의 형식(직원 칸 75자 등)과 직원 칸 설명(사번 → 녹스아이디)만 설계 SQL 에 맞췄다. 그 뒤에 바뀐 것(코드 관리 · 질문 은행 · 면접위원 묶음 · 실제 지원자로 테스트 등을 없앰)이 모두 반영돼 있지는 않다. 지금 모양은 위의 정본을 본다.
+
+**외래 키는 걸지 않는다(2026-12-22 결정).** 아래 기록의 "외래 키"와 그림의 FK 는 "그 표를 가리키는 칸"으로 읽는다. `.sql` 에는 `-- 참조(제약 없음): 표(칸) -> 표(칸)` 주석으로 적는다.
 
 | 파일 | 내용 |
 |---|---|

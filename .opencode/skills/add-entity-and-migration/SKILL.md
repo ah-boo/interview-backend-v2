@@ -59,7 +59,7 @@ public class Something extends AuditedRow {         // DEL_YN 와 등록 · 수�
 | 칸 이름의 끝말: `_ID` · `_NO` · `_NM` · `_CD` · `_TYPE` · `_STAT` · `_DT`(날짜 · 시각 모두) · `_YN` · `_CNT` · `_SEQ` · `_TXT` | 규칙 2.3절. 한 낱말 칸(`TRACK` 등)은 끝말 없이 쓴다 |
 | **사람 이름 · 메일 · 전화번호 · 주민번호 · 계좌번호 · 생일 칸은 `…_ENC` · `…_HASH` 칸(둘 다 `length = 300`)과 함께 만든다.** 원래 칸 바로 아래에 둔다. NULL 을 허용하고 비워 둔다. 저장 · 조회 코드는 평문 칸만 쓴다. 예: `newgrad/NewGradApplicant.java` 의 `name` · `nameEncrypted` · `nameHash` | 2026-12-17 결정(규칙 문서 2.6절). 암호화는 사내에서 붙인다. `PersonalColumnTest` 가 빠진 칸을 잡는다 |
 | **유니크(UK)를 쓰지 않는다**: `unique = true`, `@UniqueConstraint`, 설계 SQL 의 `UNIQUE` 모두 금지 | 2026-12-17 결정. 겹치면 안 되는 값은 서버가 저장 전에 조회로 확인한다(예: `persona/PersonaService`, `user/GrantService`). 빨리 찾아야 하면 일반 인덱스를 둔다 |
-| 제약 · 인덱스 이름: `PK_표`, `FK_표_번호`, `CK_표_번호`, `IX_표_번호`(번호 두 자리) | 규칙 2.5절. 번호는 설계 SQL 에 적힌 순서다 |
+| 제약 · 인덱스 이름: `PK_표`, `CK_표_번호`, `IX_표_번호`(번호 두 자리) | 규칙 2.5절. 번호는 설계 SQL 에 적힌 순서다 |
 | 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE, KEY, TEXT, START, SESSION, RESOURCE, ACCESS ... | DDL·쿼리가 깨진다. `INTV_TYPE_CD`, `SORT_SEQ`, `ORGN_TYPE`, `QST_TXT` 처럼 끝말을 붙인 이름을 쓴다 |
 | PK 는 새 DB 설계의 글자 ID(`common.DatedIdGenerator` 와 공유 시퀀스. `agentconfig/Agent.java` 를 본뜬다). `GenerationType.IDENTITY`, `AUTO` 금지 | Oracle·H2 모두에서 같은 동작 |
 | 문자열 `length` 는 **1000 이하**. 더 길면 `@Lob` | VARCHAR2 한도는 4000바이트, 한글은 3바이트 |
@@ -67,7 +67,7 @@ public class Something extends AuditedRow {         // DEL_YN 와 등록 · 수�
 | enum 은 `@Enumerated(EnumType.STRING)`, `length = 20` 정도 | 순서(ORDINAL)로 저장하면 값 추가 때 깨진다 |
 | `boolean` 칸은 이름을 `…_YN` 으로 하고 `@Convert(converter = YnConverter.class)` 를 단다 | `Y` · `N` 한 글자로 저장한다(설계의 CHECK) |
 | 시각은 `LocalDateTime`, 날짜는 `LocalDate`. 컬럼 이름은 둘 다 `…_DT` | `DATE` 를 이름으로 못 쓴다. 시간대는 `Times` 가 처리한다 |
-| `@ManyToOne` / `@OneToMany` 를 쓰지 않는다 | 이 레포의 규칙(패키지 간 결합, 지연 로딩 문제 방지). FK 제약도 만들지 않는다 |
+| `@ManyToOne` / `@OneToMany` 를 쓰지 않는다 | 이 레포의 규칙(패키지 간 결합, 지연 로딩 문제 방지). 외래 키 제약도 걸지 않는다(2026-12-22 결정). 다른 표를 가리키는 칸은 설계 SQL 에 `-- 참조(제약 없음): 표(칸) -> 표(칸)` 주석으로 적는다. 테스트 DB 에만 외래 키로 걸려, 부모 없는 줄을 쓰면 테스트가 실패한다 |
 | JSON 은 CLOB + `JsonNodeConverter`. DB 에서 JSON 내부를 조건으로 조회하지 않는다 | Oracle 버전에 따라 JSON 함수가 다르다. 조회 조건이 될 값은 별도 컬럼으로 뺀다 |
 | CLOB 컬럼을 `where`, `order by`, `distinct`, `group by` 에 쓰지 않는다 | Oracle 이 허용하지 않는다 |
 
@@ -100,8 +100,8 @@ public class Something extends AuditedRow {         // DEL_YN 와 등록 · 수�
 
 2026-12-15 부터 사내 DB 는 지운 뒤 통째로 다시 만든다(`docs/database.md` 3장). ALTER 문이나 변경 SQL(`db/oracle/changes/`)을 만들지 않는다.
 
-1. `./gradlew generateOracleSchema generateDesignConstraints` 로 `schema.sql` · `design-constraints.sql` 을 다시 만든다.
-2. 표 · 칸 · 제약 · 칸 설명 · 기본값(DEFAULT)이 바뀌었으면 설계 SQL(`docs/db-v2/20261204/*.sql`)도 같이 고친다(제약 · 기본값은 여기서 나오고, 명세서의 칸 설명도 여기 `COMMENT` 에서 읽는다). 새 칸은 순서에 맞는 자리에 넣는다: 기본 키 → 외래 키 → 구분자 → 나머지 → 공통 다섯 칸(`REG_ID` · `REG_DT` · `UPD_ID` · `UPD_DT` · `DEL_YN`).
+1. `./gradlew generateOracleSchema generateDesignConstraints` 로 `schema.sql` · `design-constraints.sql` · `check-references.sql` 을 다시 만든다.
+2. 표 · 칸 · 제약 · 칸 설명 · 기본값(DEFAULT)이 바뀌었으면 설계 SQL(`docs/db-v2/20261204/*.sql`)도 같이 고친다(제약 · 기본값은 여기서 나오고, 명세서의 칸 설명도 여기 `COMMENT` 에서 읽는다). 새 칸은 순서에 맞는 자리에 넣는다: 기본 키 → 다른 표를 가리키는 칸 → 구분자 → 나머지 → 공통 다섯 칸(`REG_ID` · `REG_DT` · `UPD_ID` · `UPD_DT` · `DEL_YN`).
 3. 레포 맨 위에서 `python db/oracle/gen_db_spec.py` 로 `docs/db-spec-oracle.md` 를 다시 만든다.
 4. 표를 더하거나 없앴거나 이름을 바꿨으면 `db/oracle/reset-app-tables.sql` 의 목록을 고친다(없앤 표 · 옛 이름은 목록에 남긴다).
 5. 사내에서 `reset-app-tables.sql` → `schema.sql` → `design-constraints.sql` 순으로 돌린다(데이터가 모두 사라진다).

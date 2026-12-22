@@ -77,6 +77,24 @@ class TablePrefixTest {
         assertThat(prefixed).contains("-- 새 DB 설계(docs/db-v2/20261204/*.sql)에는 있고 schema.sql 에는 없는 제약 · 인덱스 · 설명.");
     }
 
+    /** 참조 점검은 조회문이라 FROM 뒤의 표에 붙는다(붙지 않으면 개발 DB 를 점검한다면서 운영의 표를 센다). */
+    @Test
+    void referenceCheckGetsThePrefixOnEveryTable() throws IOException {
+        String original = read("db/oracle/check-references.sql");
+        String prefixed = TablePrefixer.apply(original, PREFIX);
+
+        Pattern from = Pattern.compile("FROM (\\w+)");
+        Matcher m = from.matcher(prefixed.replaceAll("(?m)^--.*$", ""));
+        int count = 0;
+        while (m.find()) {
+            assertThat(m.group(1)).startsWith(PREFIX + "ITV_");
+            count++;
+        }
+        assertThat(count).isGreaterThan(120);
+        assertThat(prefixed.replace(PREFIX, "")).isEqualTo(original.replace(PREFIX, ""));
+        assertThat(TablePrefixer.apply(prefixed, PREFIX)).isEqualTo(prefixed);
+    }
+
     @Test
     void emptyPrefixChangesNothingAndTwiceIsOnce() throws IOException {
         String original = read("db/oracle/design-constraints.sql");

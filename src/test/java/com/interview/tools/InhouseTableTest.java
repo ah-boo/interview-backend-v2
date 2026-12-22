@@ -20,6 +20,7 @@ import org.hibernate.annotations.Immutable;
 import org.junit.jupiter.api.Test;
 
 import com.interview.common.InhouseTable;
+import com.interview.common.SchedulerLockRow;
 import com.interview.user.HrDepartment;
 import com.interview.user.HrUser;
 
@@ -30,15 +31,18 @@ import com.interview.user.HrUser;
 class InhouseTableTest {
 
     private static final String SCRIPT = "db/oracle/inhouse/hr-tables.sql";
+    /** 주기 작업의 잠금 표 SHEDLOCK(2026-12-22. ShedLock 라이브러리의 표. 사내에 이미 있다). */
+    private static final String LOCK_SCRIPT = "db/oracle/inhouse/shedlock.sql";
     private static final Pattern TABLE = Pattern.compile("CREATE TABLE (\\w+) \\((.*?)\\n\\);", Pattern.DOTALL);
-    private static final Pattern COLUMN = Pattern.compile("^\\s*([A-Z_]+)\\s+VARCHAR2\\((\\d+) BYTE\\)(\\s+NOT NULL)?,?$");
+    private static final Pattern COLUMN = Pattern.compile("^\\s*([A-Z_]+)\\s+(?:VARCHAR2\\((\\d+) BYTE\\)|TIMESTAMP\\(3\\))(\\s+NOT NULL)?,?$");
     private static final Pattern KEY = Pattern.compile("CONSTRAINT PK_(\\w+) PRIMARY KEY \\((\\w+)\\)");
 
     @Test
     void scriptMatchesTheEntities() throws Exception {
-        Map<String, String> script = tables(read(SCRIPT));
-        Class<?>[] entities = { HrUser.class, HrDepartment.class };
-        assertThat(script.keySet()).containsExactlyInAnyOrder("USERS", "DEPARTMENT");
+        String sql = read(SCRIPT) + "\n" + read(LOCK_SCRIPT);
+        Map<String, String> script = tables(sql);
+        Class<?>[] entities = { HrUser.class, HrDepartment.class, SchedulerLockRow.class };
+        assertThat(script.keySet()).containsExactlyInAnyOrder("USERS", "DEPARTMENT", "SHEDLOCK");
         for (Class<?> type : entities) {
             assertThat(type.isAnnotationPresent(InhouseTable.class) && type.isAnnotationPresent(Immutable.class) && type.isAnnotationPresent(Entity.class))
                     .as(type.getSimpleName() + " 에 @Entity · @Immutable · @InhouseTable").isTrue();
@@ -51,7 +55,6 @@ class InhouseTableTest {
             assertThat(key.group(2)).isEqualTo(idColumn(type));
             assertThat(script.get(table)).contains(idColumn(type) + " ").containsPattern(idColumn(type) + "\\s+VARCHAR2\\(\\d+ BYTE\\)\\s+NOT NULL");
             // 표 · 칸마다 설명이 있다
-            String sql = read(SCRIPT);
             assertThat(sql).contains("COMMENT ON TABLE " + table + " IS '");
             for (String column : columns(type).keySet()) {
                 assertThat(sql).as(table + "." + column + " 의 설명").contains("COMMENT ON COLUMN " + table + "." + column + " IS '");
@@ -66,15 +69,23 @@ class InhouseTableTest {
                 "db/oracle/reset-app-tables.sql" }) {
             // 칸 설명에 "사내 USERS.EMP_NO" 처럼 적힌 것은 된다. 표를 만들거나 지우거나 가리키는 문장 · 지우기 목록에만 없으면 된다
             String sql = read(ours).toUpperCase();
-            for (String table : new String[] { "USERS", "DEPARTMENT" }) {
+            for (String table : new String[] { "USERS", "DEPARTMENT", "SHEDLOCK" }) {
                 assertThat(sql).as(ours + " 의 " + table).doesNotContainPattern("\\b(TABLE|REFERENCES|INDEX|ON)\\s+" + table + "\\b")
                         .doesNotContain("'" + table + "'");
             }
         }
-        assertThat(OracleSchemaGenerator.entityClassNames()).doesNotContain(HrUser.class.getName(), HrDepartment.class.getName());
+        assertThat(OracleSchemaGenerator.entityClassNames()).doesNotContain(HrUser.class.getName(), HrDepartment.class.getName(),
+                SchedulerLockRow.class.getName());
         String prefixed = TablePrefixer.apply(read(SCRIPT), "DEV_");
         assertThat(prefixed).contains("CREATE TABLE DEV_USERS (", "CREATE TABLE DEV_DEPARTMENT (", "CONSTRAINT DEV_PK_USERS PRIMARY KEY (EMP_NO)",
                 "COMMENT ON COLUMN DEV_USERS.EMP_NO IS", "COMMENT ON TABLE DEV_DEPARTMENT IS").doesNotContain("CREATE TABLE USERS");
+    }
+
+    /** 잠금 표도 개발 DB 용 판에는 접두사가 붙는다(개발과 운영이 같은 DB 계정을 써서 표를 같이 쓰면 서로의 작업을 건너뛴다). */
+    @Test
+    void lockTableGetsThePrefix() throws Exception {
+        assertThat(TablePrefixer.apply(read(LOCK_SCRIPT), "DEV_")).contains("CREATE TABLE DEV_SHEDLOCK (", "CONSTRAINT DEV_PK_SHEDLOCK PRIMARY KEY (NAME)",
+                "COMMENT ON COLUMN DEV_SHEDLOCK.NAME IS", "COMMENT ON TABLE DEV_SHEDLOCK IS").doesNotContain("CREATE TABLE SHEDLOCK");
     }
 
     private static Map<String, String> tables(String sql) {
@@ -86,25 +97,25 @@ class InhouseTableTest {
         return out;
     }
 
-    /** 칸 이름 → 길이(스크립트). */
+    /** 칸 이름 → 길이(스크립트). 시각 칸은 0. */
     private static Map<String, Integer> columns(String body) {
         Map<String, Integer> out = new LinkedHashMap<String, Integer>();
         for (String line : body.split("\n")) {
             Matcher m = COLUMN.matcher(line);
             if (m.matches()) {
-                out.put(m.group(1), Integer.valueOf(m.group(2)));
+                out.put(m.group(1), Integer.valueOf(m.group(2) == null ? "0" : m.group(2)));
             }
         }
         return out;
     }
 
-    /** 칸 이름 → 길이(엔티티). */
+    /** 칸 이름 → 길이(엔티티). 시각 칸은 0. */
     private static Map<String, Integer> columns(Class<?> type) {
         Map<String, Integer> out = new LinkedHashMap<String, Integer>();
         for (Field f : type.getDeclaredFields()) {
             Column c = f.getAnnotation(Column.class);
             if (c != null) {
-                out.put(c.name(), c.length());
+                out.put(c.name(), Integer.valueOf(f.getType() == String.class ? c.length() : 0));
             }
         }
         return out;

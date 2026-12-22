@@ -9,7 +9,6 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.interview.common.Times;
@@ -48,7 +47,7 @@ public class NewGradRegenPlanRunner {
         this.failurePauseMinutes = failurePauseMinutes;
     }
 
-    @Scheduled(initialDelayString = "${app.new-grad.regen-plan.poll-millis:15000}", fixedDelayString = "${app.new-grad.regen-plan.poll-millis:15000}")
+    /** 도는 때는 scheduler.Schedules 에 적혀 있다. */
     public void poll() {
         if (!enabled) {
             return;

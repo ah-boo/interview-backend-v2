@@ -97,6 +97,27 @@
 - 재직(`STATUS = '0'`) · 휴직(`'3'`)인 사람만 사람으로 본다(2026-12-19 휴직자는 재직처럼). 퇴직은 로그인하지 못하고 이름 자리에 `-` 가 보인다.
 - **사람은 녹스아이디로 찾는다**(2026-12-18 사용자: 사내 시스템이 계정을 녹스아이디로 넘긴다). 우리 표의 직원 칸(`USR_ID` · `REG_ID` · `UPD_ID` · `STRT_ID` · `END_ID` · `MAIN_INTVR_ID` · `RECRTR_ID` · `REGEN_REQ_ID`. 2026-12-19 에 `EMP_NO` · `…_EMP_NO` 를 `USR_ID` · `…_ID` 로 바꿨다)에는 녹스아이디가 들어가고 `USERS.KNOX_ID` 와 맞춘다. 계정을 넣을 때는 밖에서 받은 글자를 그대로 넣지 않고 사내 USERS 에서 찾은 녹스아이디(USERS 의 값)만 넣고, 이름 · 부서 · 메일은 저장하지 않고 그 ID 로 USERS 에서 읽는다(2026-12-19 사용자 규칙. 넣는 곳은 테스트 `tools/AccountColumnWriteTest` 의 목록에 있어야 한다. `docs/inhouse-hr-tables.md` 4장). 사람으로 보는 것은 재직 · 휴직자다(2026-12-19). 칸 길이는 75자다. 경력 뷰 · 신입 면접위원 파일도 녹스아이디를 받는다(빈 줄이 있으면 멈춘다). 로컬 견본은 `E1001` 같은 값이 사내 `USERS.KNOX_ID` 이고 `USERS.EMP_NO` 는 지어낸 숫자다.
 
+### 주기 작업의 잠금 표 (SHEDLOCK. 2026-12-22)
+
+서버가 여러 대여도 한 대만 돌아야 하는 주기 작업이 이 표의 줄을 먼저 차지한다(`common.JobConfig`. 작업 목록은 [architecture.md](architecture.md) 5장).
+
+- ShedLock 라이브러리(`net.javacrumbs.shedlock` 4.48.0)가 정한 표다. 사내에서 받은 기본 레포가 이 라이브러리를 쓰고, 표도 사내의 우리 스키마에 이미 있다(2026-12-22 사용자 확인). 라이브러리가 읽고 쓰고, 우리 코드는 이 표를 직접 읽지도 쓰지도 않는다.
+- 작업 하나가 한 줄이다. 줄은 서버가 넣는다.
+
+  | 칸 | 종류 | 뜻 |
+  | --- | --- | --- |
+  | `NAME` | VARCHAR2(100) | 잠금 이름. 기본 키 |
+  | `LOCK_UNTIL` | TIMESTAMP | 이 시각까지 잠겨 있다. 지났으면 누구나 차지할 수 있다 |
+  | `LOCKED_AT` | TIMESTAMP | 마지막으로 잠근 시각 |
+  | `LOCKED_BY` | VARCHAR2(255) | 마지막으로 잠근 서버 이름(`APP_INSTANCE_ID`. 기본은 호스트 이름) |
+
+- **시각은 UTC 다**(Oracle. DB 의 시계로 적는다): 업무 시간대(한국)보다 9시간 이르게 보인다. 서버끼리 시계가 달라도 어긋나지 않게 하려는 것이다. 로컬 · 테스트의 H2 에서는 DB 의 현재 시각이다.
+- **줄을 손으로 지우지 않는다.** 서버는 줄이 있다고 기억하고 있어, 지우면 서버를 다시 띄울 때까지 그 작업이 돌지 않는다. 잠금을 풀어야 하면 `LOCK_UNTIL` 을 지난 시각으로 고친다.
+- 표 · 칸 이름은 라이브러리가 정한 그대로다(명명 규칙 `ITV_` … 를 따르지 않는다). 환경 접두사는 우리 표처럼 붙는다: 운영 `SHEDLOCK`, 개발 DB · 로컬 `DEV_SHEDLOCK`. **개발과 운영이 표를 같이 쓰면 안 된다**: 같은 DB 계정을 쓰므로(아래 "운영과 개발이 DB 를 같이 쓴다") 개발 서버가 잠근 동안 운영 서버가 그 작업을 건너뛴다.
+- **우리 스크립트에는 없다**(사내 표와 같은 방식): 엔티티 `common.SchedulerLockRow` 에 `@InhouseTable` 을 붙여 `schema.sql` · 설계 제약 · `reset-app-tables.sql` 과 그 검사에서 뺀다. 개발 DB 용 정의는 `db/oracle/inhouse/shedlock.sql`, 칸이 엔티티와 같은지는 `InhouseTableTest` 가 본다.
+- **개발 DB**: `./gradlew generatePrefixedSchema` 가 `build/db/oracle-prefixed` 의 `inhouse` 폴더에 만든 판(`DEV_SHEDLOCK`)으로 사람이 만든다. **운영 DB**: 이미 있는 표를 쓴다. dev · prod 는 표가 없거나 칸이 다르면 서버가 뜰 때 `validate` 에서 멈춘다. **로컬 · 테스트(H2)**: Hibernate 가 엔티티로 만든다.
+- **사내에서 확인할 것**(외부에서는 볼 수 없었다): ① 기본 레포의 ShedLock 버전(다르면 `build.gradle` 의 두 줄을 그 값으로), ② 기본 레포에 잠금 설정(`@EnableSchedulerLock` · `LockProvider` 빈)이 이미 있는지와 그 표 이름(있으면 우리 `JobConfig.lockProvider` 는 물러나게 되어 있지만 설정이 읽히는 순서에 달렸으므로 한쪽만 남긴다. 그쪽이 접두사 없는 `SHEDLOCK` 을 쓰면 개발과 운영이 겹친다), ③ 표의 실제 칸 이름 · 종류(위 표와 같은지. `LOCKED_AT`), ④ `DEV_SHEDLOCK` 이 없으면 만들기. 실제 Oracle 에서는 돌려 보지 못했다.
+
 ## 2. local: H2 (Oracle 호환 모드)
 
 ```

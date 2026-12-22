@@ -6,7 +6,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
@@ -54,7 +53,7 @@ public class PermissionInitializer implements ApplicationRunner {
         }
     }
 
-    @Scheduled(initialDelayString = "${app.permission.expire-poll-millis:600000}", fixedDelayString = "${app.permission.expire-poll-millis:600000}")
+    /** 도는 때는 scheduler.Schedules 에 적혀 있다. */
     public void expire() {
         if (!props.isExpireEnabled()) {
             return;

@@ -8,7 +8,6 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -56,7 +55,7 @@ public class BriefingNightBatch {
         this.parallel = Math.max(1, parallel);
     }
 
-    @Scheduled(initialDelayString = "${app.briefing.night.poll-millis:15000}", fixedDelayString = "${app.briefing.night.poll-millis:15000}")
+    /** 도는 때는 scheduler.Schedules 에 적혀 있다. */
     public void poll() {
         if (!enabled) {
             return;

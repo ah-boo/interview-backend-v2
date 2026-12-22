@@ -6,7 +6,6 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -105,7 +104,7 @@ public class ExpMailWork {
         return added;
     }
 
-    @Scheduled(initialDelayString = "${app.mail.poll-millis:30000}", fixedDelayString = "${app.mail.poll-millis:30000}")
+    /** 도는 때는 scheduler.Schedules 에 적혀 있다. */
     public void poll() {
         if (props.isPollEnabled()) {
             try {

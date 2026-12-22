@@ -7,9 +7,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Component;
+
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
 import com.interview.agentconfig.AuditedRow;
 import com.interview.common.ApiException;
@@ -30,7 +31,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Component
 @RequiredArgsConstructor
-class ExpAutoSync {
+public class ExpAutoSync {
 
     private static final Logger log = LoggerFactory.getLogger(ExpAutoSync.class);
 
@@ -38,7 +39,10 @@ class ExpAutoSync {
     private final ExperiencedProperties props;
     private final ExpImportRepository importRepository;
 
-    @Scheduled(cron = "${app.experienced.auto-sync-cron:0 30 19 * * *}", zone = "${app.time-zone:Asia/Seoul}")
+    /** 잠금 이름. 서버가 여러 대여도 한 대만 가져온다(잠금 표 SHEDLOCK. JobConfig). */
+    public static final String LOCK = "exp-auto-sync";
+
+    /** 정해진 때의 가져오기. 도는 때와 잠금은 scheduler.Schedules 에 적혀 있다. */
     public void run() {
         if (!props.isAutoSync()) {
             return;
@@ -46,8 +50,12 @@ class ExpAutoSync {
         runOnce();
     }
 
-    /** 서버가 뜬 직후 한 번: 꺼져 있던 동안 놓친 차례가 있으면 채운다(견본을 넣는 ExperiencedSeed 보다 뒤에 돈다). */
+    /**
+     * 서버가 뜬 직후 한 번: 꺼져 있던 동안 놓친 차례가 있으면 채운다(견본을 넣는 ExperiencedSeed 보다 뒤에 돈다).
+     * 같은 잠금을 쓰되 끝나면 바로 푼다(잡고 있으면 정해진 때 바로 앞에 서버를 켰을 때 그 차례가 건너뛰어진다).
+     */
     @EventListener(ApplicationReadyEvent.class)
+    @SchedulerLock(name = LOCK, lockAtMostFor = "2h")
     public void runOnStart() {
         if (!props.isAutoSync()) {
             return;

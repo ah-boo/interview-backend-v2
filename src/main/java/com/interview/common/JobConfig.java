@@ -2,19 +2,39 @@ package com.interview.common;
 
 import java.net.InetAddress;
 
+import javax.sql.DataSource;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-/** AI 작업 전용 스레드풀. 주기적으로 도는 일(리포트 · 메일 · 질문 만들기 · 멈춘 추출 정리 · 시즌 자동 마감 등의 @Scheduled)을 위해 스케줄링도 켠다. */
+import net.javacrumbs.shedlock.core.LockProvider;
+import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
+import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
+
+/**
+ * AI 작업 전용 스레드풀. 주기적으로 도는 일(리포트 · 메일 · 질문 만들기 · 멈춘 추출 정리 · 시즌 자동 마감 등)을 위해 스케줄링도 켠다.
+ * 주기 작업의 목록(언제 도는지)은 scheduler.Schedules 한 곳에 있다.
+ *
+ * 주기 작업의 잠금(ShedLock. 2026-12-22): 서버가 여러 대여도 한 대만 돌아야 하는 작업은 메서드에 {@code @SchedulerLock} 을 붙인다.
+ * 잠금 표의 줄을 먼저 차지한 서버만 돌고, 다른 서버는 그 차례를 건너뛴다(기다리지 않는다). 붙이지 않은 작업은 잠그지 않는다.
+ * 붙이는 메서드는 public 이어야 하고 final 이면 안 된다. 같은 클래스 안에서 부르면 잠기지 않는다.
+ */
 @Configuration
 @EnableAsync
 @EnableScheduling
+@EnableSchedulerLock(defaultLockAtMostFor = "30m")
 public class JobConfig {
 
     public static final String EXECUTOR = "aiJobExecutor";
+
+    /** 잠금 표의 이름(사내에 이미 있는 ShedLock 의 표. 환경 접두사는 다른 표처럼 앞에 붙는다: 개발 DEV_SHEDLOCK). */
+    public static final String LOCK_TABLE = "SHEDLOCK";
 
     @Bean(name = EXECUTOR)
     public ThreadPoolTaskExecutor aiJobExecutor(JobProperties props) {
@@ -29,6 +49,22 @@ public class JobConfig {
         executor.setThreadNamePrefix("ai-job-");
         executor.setWaitForTasksToCompleteOnShutdown(false);
         return executor;
+    }
+
+    /**
+     * 주기 작업의 잠금을 잠금 표에 적는다. 시각은 DB 의 시계로 적어(Oracle 에서는 UTC) 서버끼리 시계가 달라도 어긋나지 않는다. 잠근 서버 이름은 작업자 이름이다.
+     * 개발과 운영이 같은 DB 계정을 쓰므로 표 이름에 환경 접두사를 붙인다(표를 같이 쓰면 개발 서버가 잠근 동안 운영 서버가 건너뛴다).
+     * 잠금 설정이 이미 있으면(사내 기본 레포) 그것을 쓴다.
+     */
+    @Bean
+    @ConditionalOnMissingBean(LockProvider.class)
+    public LockProvider lockProvider(DataSource dataSource, WorkerId workerId, @Value("${app.db.table-prefix:}") String prefix) {
+        return new JdbcTemplateLockProvider(JdbcTemplateLockProvider.Configuration.builder()
+                .withJdbcTemplate(new JdbcTemplate(dataSource))
+                .withTableName((prefix == null ? "" : prefix.trim()) + LOCK_TABLE)
+                .withLockedByValue(workerId.get())
+                .usingDbTime()
+                .build());
     }
 
     /** 이 서버의 작업자 이름. */

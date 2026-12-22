@@ -112,6 +112,8 @@ public class ExperiencedSyncService {
             imports.fail(record.getId(), who, e instanceof ApiException ? e.getMessage()
                     : "불러온 것을 저장하지 못했습니다(" + e.getClass().getSimpleName() + ").");
             throw e;
+        } finally {
+            imports.finished(record.getId());
         }
     }
 
@@ -150,6 +152,8 @@ public class ExperiencedSyncService {
             imports.fail(record.getId(), who, e instanceof ApiException ? e.getMessage()
                     : "불러온 면접 일정을 저장하지 못했습니다(" + e.getClass().getSimpleName() + ").");
             throw e;
+        } finally {
+            imports.finished(record.getId());
         }
     }
 }

@@ -95,6 +95,19 @@ class ExpWorkRetryTest extends ApiTestSupport {
         assertThat(reportRepository.findById(STALE).get().getReportStatus()).isEqualTo(ExpInterviewReport.RETRY);
         assertThat(reportRepository.findById(STALE).get().getFailureReason()).contains("멈췄습니다");
         assertThat(reportRepository.findById(STALE_LAST).get().getReportStatus()).isEqualTo(ExpInterviewReport.FAILED);
+
+        // 이 서버가 지금 만들고 있는 시도는 오래돼도 그대로 둔다(2026-12-22. Agent 를 30분 넘게 기다릴 수 있다). 끝난 뒤에 남았으면 멈춘 것으로 본다
+        report(STALE, ExpInterviewReport.RUNNING, 1, old);
+        String token = ExpReportWork.token(STALE, reportRepository.findById(STALE).get().getLastAttemptedAt());
+        reportWork.working.add(token);
+        try {
+            reportWork.recoverStale();
+            assertThat(reportRepository.findById(STALE).get().getReportStatus()).isEqualTo(ExpInterviewReport.RUNNING);
+        } finally {
+            reportWork.working.remove(token);
+        }
+        reportWork.recoverStale();
+        assertThat(reportRepository.findById(STALE).get().getReportStatus()).isEqualTo(ExpInterviewReport.RETRY);
     }
 
     @Test

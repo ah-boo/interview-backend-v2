@@ -27,8 +27,7 @@ import com.interview.common.json.Json;
  * <li>낮에 관리자가 누르는 "다시 만들기"는 이것과 상관없이 바로 접수되어 바로 돈다(누른 만큼 한꺼번에 나간다).</li>
  * </ul>
  *
- * 서버가 두 대면 두 대가 각각 본다. 동시에 도는 수는 DB 를 보고 세지만 두 대가 같은 순간에 보면 그 수를 넘겨 접수할 수 있다
- * (같은 면접이면 briefing 이 하나로 합친다).
+ * 서버가 여러 대여도 신입 접수 셋이 잠금 하나(`newgrad-submit`)를 같이 써서 한 번에 한 대만 세고 접수한다(2026-12-22. scheduler.Schedules).
  */
 @Component
 public class BriefingNightBatch {

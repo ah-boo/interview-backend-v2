@@ -53,14 +53,22 @@ class NewGradSubmitLockTest extends ApiTestSupport {
     }
 
     @Test
-    void takesTheLockAndLetsGo() {
+    void takesTheLockAndLetsGo() throws Exception {
         lock.free();
 
         schedules.newGradSubmit();
 
         assertThat(lock.lockedBy()).as("잠금을 차지한다").isEqualTo(workerId.get());
         // 끝나면 바로 푼다: 다음 차례(15초 뒤)가 막히지 않는다. 잠금 표의 시각은 DB 시계라 DB 의 지금과 견준다
-        LocalDateTime dbNow = jdbc.queryForObject("SELECT LOCALTIMESTAMP", Timestamp.class).toLocalDateTime();
-        assertThat(lock.lockUntil()).as("끝나면 바로 푼다").isBefore(dbNow.plusSeconds(5));
+        // 테스트 환경에서는 같은 잠금을 주기 작업이 0.2초마다 잠깐 잡는다. 그 순간에 읽으면 5분 뒤로 보이므로 몇 번 다시 읽는다
+        boolean released = false;
+        for (int i = 0; i < 30 && !released; i++) {
+            LocalDateTime dbNow = jdbc.queryForObject("SELECT LOCALTIMESTAMP", Timestamp.class).toLocalDateTime();
+            released = lock.lockUntil().isBefore(dbNow.plusSeconds(5));
+            if (!released) {
+                Thread.sleep(100);
+            }
+        }
+        assertThat(released).as("끝나면 바로 푼다").isTrue();
     }
 }

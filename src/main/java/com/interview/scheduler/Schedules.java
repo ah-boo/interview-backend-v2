@@ -89,10 +89,11 @@ public class Schedules {
 
     /**
      * 경력 지원자 정보 가져오기. 매일 19:30(업무 시간대).
-     * 서버가 여러 대여도 한 대만 돈다. 돈 뒤 5분은 잠금을 잡고 있고(서버끼리 시계가 조금 달라 잇달아 두 번 도는 것을 막는다), 도는 중에 서버가 죽으면 2시간 뒤에 풀린다.
+     * 서버가 여러 대여도 한 대만 돈다. 돈 뒤 5분은 잠금을 잡고 있고(서버끼리 시계가 조금 달라 잇달아 두 번 도는 것을 막는다), 도는 중에 서버가 죽으면 30분 뒤에 풀린다
+     * (가져오는 중인 기록을 멈춘 것으로 보는 30분과 같다. 더 길면 죽은 서버를 다시 켰을 때 놓친 가져오기를 채우지 못한다).
      */
     @Scheduled(cron = "${app.experienced.auto-sync-cron:0 30 19 * * *}", zone = "${app.time-zone:Asia/Seoul}")
-    @SchedulerLock(name = ExpAutoSync.LOCK, lockAtMostFor = "2h", lockAtLeastFor = "5m")
+    @SchedulerLock(name = ExpAutoSync.LOCK, lockAtMostFor = "30m", lockAtLeastFor = "5m")
     public void expAutoSync() {
         expAutoSync.run();
     }

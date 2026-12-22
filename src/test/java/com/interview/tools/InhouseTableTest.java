@@ -62,7 +62,8 @@ class InhouseTableTest {
     /** 우리가 만드는 표의 스크립트에는 들어가지 않는다. 개발 DB 용 판에는 접두사가 붙는다. */
     @Test
     void stayOutOfOurScriptsAndGetThePrefix() throws Exception {
-        for (String ours : new String[] { "db/oracle/schema.sql", "db/oracle/design-constraints.sql", "db/oracle/reset-app-tables.sql" }) {
+        for (String ours : new String[] { "db/oracle/schema.sql", "db/oracle/design-constraints.sql", "db/oracle/check-references.sql",
+                "db/oracle/reset-app-tables.sql" }) {
             // 칸 설명에 "사내 USERS.EMP_NO" 처럼 적힌 것은 된다. 표를 만들거나 지우거나 가리키는 문장 · 지우기 목록에만 없으면 된다
             String sql = read(ours).toUpperCase();
             for (String table : new String[] { "USERS", "DEPARTMENT" }) {

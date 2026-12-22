@@ -138,7 +138,7 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
             assertThat(matched).startsWith("EQI");
         }
 
-        // 모르는 질문 ID 와 맞았다는 말: 말에는 남기지 않고, 메인 면접위원의 물었음도 만들지 않는다(설계의 외래 키)
+        // 모르는 질문 ID 와 맞았다는 말: 말에는 남기지 않고, 메인 면접위원의 물었음도 만들지 않는다(설계의 참조)
         final String unknown = "EQI2099010199999999";
         internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/utterances", "{\"items\":[{\"seq\":3,\"speaker\":\"INTERVIEWER\",\"speakerMethod\":\"RULE\","
                 + "\"rawText\":\"질문\",\"refinedText\":\"질문.\",\"startMs\":8000,\"endMs\":9000,\"matchedQuestionId\":\"" + unknown + "\"}]}").expect(200);

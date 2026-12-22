@@ -2,9 +2,9 @@
 
 > 다루는 것: 표와 그 사이의 관계. `db/oracle/schema.sql` 에서 뽑아 만든 그림이다(2026-11-30. 2026-12-06 에 옛 `IV_` 표를 걷어낸 것을, 2026-12-15 에 12/14 ~ 15 의 바뀜(면접 종류별 리포트 · 확인할 점, 페르소나 묶음, 면접위원 묶음 · 만든 쪽 칸 없앰, 경력 기본사항 `IMP_ID` 없앰, 질문 은행 표 · `ITV_AGENT_MST.has_been_enabled` · `ITV_FLW_SET.use_persona_tone` 없앰)을, 2026-12-16 에 경력 면접 평가 표 `experienced_interview_evaluation` · 면접위원 메모 표 `experienced_interviewer_memo` 없앰을 반영했다). 표와 칸의 설명은 [database.md](database.md).
 >
-> **`schema.sql` 에는 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계다. 설계의 외래 키 65개는 `db/oracle/design-constraints.sql` 이 건다(그 밖의 관계는 코드가 지킨다).
+> **`schema.sql` 에는 외래 키가 없다.** 프로젝트 규칙(엔티티 사이의 연관 금지)대로 번호만 저장한다. 아래의 선은 번호 칸의 이름으로 본 논리적 관계다. `design-constraints.sql` 도 외래 키를 걸지 않는다(2026-12-22 결정). 관계는 모두 코드가 지킨다.
 >
-> 선 읽는 법: `||--o{` 는 "하나에 여러 개", `||--o|` 는 "하나에 많아야 하나", 왼쪽이 `|o` 면 그 번호가 비어 있을 수 있다. 칸의 `PK` 는 기본 키, `FK` 는 다른 표의 번호를 담는 칸이다.
+> 선 읽는 법: `||--o{` 는 "하나에 여러 개", `||--o|` 는 "하나에 많아야 하나", 왼쪽이 `|o` 면 그 번호가 비어 있을 수 있다. 칸의 `PK` 는 기본 키, `FK` 는 다른 표의 번호를 담는 칸이다(제약이 걸렸다는 뜻이 아니다).
 >
 > 스키마를 바꾸면 `./gradlew generateOracleSchema` 로 `schema.sql` 을 다시 만든 뒤 이 그림도 고친다.
 >
@@ -453,7 +453,7 @@ erDiagram
     }
 ```
 
-질문 만들기는 새 구상의 표 다섯이다(2026-12-05 셋, 2026-12-14 면접 종류별 리포트 · 확인할 점 더함. 위 "신입 질문 만들기" 그림). 다시 만들기 예약은 표 `ITV_NEW_REGEN_SCHD`(채용 시즌 × 면접 종류마다 하나. 2026-12-18. 기본 키 `RECRT_ID` + `INTV_TYPE_CD`, 칸 10개, 외래 키는 채용 시즌)에 둔다. 그림에는 넣지 않았다.
+질문 만들기는 새 구상의 표 다섯이다(2026-12-05 셋, 2026-12-14 면접 종류별 리포트 · 확인할 점 더함. 위 "신입 질문 만들기" 그림). 다시 만들기 예약은 표 `ITV_NEW_REGEN_SCHD`(채용 시즌 × 면접 종류마다 하나. 2026-12-18. 기본 키 `RECRT_ID` + `INTV_TYPE_CD`, 칸 10개, 가리키는 표는 채용 시즌)에 둔다. 그림에는 넣지 않았다.
 
 ## 4. 관리자 경력
 
@@ -726,7 +726,7 @@ erDiagram
 | 어디 | 무엇으로 이어지나 |
 | --- | --- |
 | `ITV_NEW_APLCNT_SCHD.APLCNT_NO`, `ITV_NEW_INTVR_SCHD.USR_ID` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사내 `USERS.KNOX_ID`(녹스아이디)와 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
-| `ITV_NEW_APLCNT_*.APLCNT_NO` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 채용 시즌으로만 외래 키를 걸고 지원자 표끼리는 걸지 않는다 |
+| `ITV_NEW_APLCNT_*.APLCNT_NO` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 설계의 참조는 채용 시즌으로만 적고 지원자 표끼리는 글자로 잇는다 |
 | `ITV_NEW_APLCNT_SCHD.GRP_CD`, `ITV_NEW_INTVR_SCHD.GRP_CD` | 같은 시즌 · 같은 면접 종류의 평가위원조(`ITV_NEW_INTVR_GRP`) |
 | `ITV_EXP_INTV_SCHD_INTVR.USR_ID`, `ITV_EXP_FLW_ADPT.USR_ID`, `ITV_EXP_QST_ASK.USR_ID`, `ITV_EXP_MAIL_SEND.USR_ID` | 사내 `USERS.KNOX_ID`(녹스아이디)와 글자로 이어진다 |
 | `ITV_AGENT_MST.APLCNT_TYPE`, `ITV_AGENT_MST.INTV_TYPE_CD` | 지원자의 유형(enum `ApplicantType` 의 이름. 코드 그룹은 2026-12-15 에 없앴다)과 면접 종류 코드. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |

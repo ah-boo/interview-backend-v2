@@ -45,7 +45,7 @@ curl -H "Authorization: Bearer <토큰>" http://localhost:8080/api/v1/experience
 | `./gradlew test` | 테스트만 (메모리 H2 + Fake Agent) |
 | `./gradlew bootRun` | local 로 실행 |
 | `./gradlew generateOracleSchema` | 엔티티로부터 `db/oracle/schema.sql` 을 다시 만든다 |
-| `./gradlew generateDesignConstraints` | 설계 SQL 에만 있는 CHECK · 외래 키 · 인덱스를 `db/oracle/design-constraints.sql` 로 다시 만든다 |
+| `./gradlew generateDesignConstraints` | 설계 SQL 에만 있는 기본값 · CHECK · 인덱스를 `db/oracle/design-constraints.sql` 로, 부모 없는 줄을 찾는 점검 SQL 을 `db/oracle/check-references.sql` 로 다시 만든다 |
 | `./gradlew generatePrefixedSchema` | 개발 DB 용: `db/oracle` 의 스크립트에 표 접두사 `DEV_` 를 붙여 `build/db/oracle-prefixed/` 에 만든다(다른 접두사는 `-PtablePrefix=QA_`) |
 
 ## 프로파일

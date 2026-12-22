@@ -209,6 +209,7 @@ public class ExpRoomCallbacks {
         ExpInterviewSession room = access.requireRoom(roomId);
         // 통째로 바꾸기가 겹치면 둘 다 지우고 둘 다 넣어 두 벌이 된다. 한 줄로 세운다(2026-12-17. 유니크가 없다)
         access.lock(room.getInterviewId());
+        // 꼬리 질문 추천의 UTTR_ID 는 LIVE 줄만 가리킨다(saveFollowUps). 외래 키가 없으니 추천을 POST 에도 붙이려면 여기를 함께 고친다
         utteranceRepository.deleteBySessionAndSource(room.getId(), ExpInterviewUtterance.POST);
         room = access.requireRoom(roomId);
         LocalDateTime now = Times.now();
@@ -314,7 +315,7 @@ public class ExpRoomCallbacks {
 
     /**
      * 받아 적은 말이 질문과 맞으면 메인 면접위원의 물었음으로 표시한다(메인이 없으면 하지 않는다).
-     * 표시는 준비된 질문(EQI)이나 이 방의 꼬리 질문 추천(EFR)만 가리킨다(설계의 외래 키). 모르는 ID 는 버린다.
+     * 표시는 준비된 질문(EQI)이나 이 방의 꼬리 질문 추천(EFR)만 가리킨다(설계의 참조). 모르는 ID 는 버린다.
      */
     private void autoMark(ExpInterviewSession room, String questionId, Integer seq) {
         String main = room.getMainInterviewerId();
@@ -331,7 +332,7 @@ public class ExpRoomCallbacks {
         roomService.mark(recommendation ? null : questionId, recommendation ? questionId : null, main, true, seq, room);
     }
 
-    /** 받아 적은 말의 question_id 칸은 준비된 질문(EQI)만 가리킨다(설계의 외래 키). 채택한 추천(EFR) · 모르는 ID 면 비운다(물었음 표시는 따로 남는다). */
+    /** 받아 적은 말의 question_id 칸은 준비된 질문(EQI)만 가리킨다(설계의 참조). 채택한 추천(EFR) · 모르는 ID 면 비운다(물었음 표시는 따로 남는다). */
     private void keepKnownQuestion(ExpInterviewUtterance u) {
         if (u.getQuestionId() != null && !roomQuestions.isQuestion(u.getQuestionId())) {
             u.setQuestionId(null);

@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.interview.support.ApiTestSupport;
 import com.interview.support.DesignConstraintsOnH2;
@@ -25,6 +26,9 @@ class DesignConstraintsTest extends ApiTestSupport {
     @Autowired
     private DesignConstraintsOnH2 onH2;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @Test
     void fileIsUpToDate() throws Exception {
         File file = new File(DesignConstraintsGenerator.OUT);
@@ -33,6 +37,9 @@ class DesignConstraintsTest extends ApiTestSupport {
         assertThat(onDisk)
                 .as("엔티티(schema.sql)나 설계 SQL 이 바뀌었습니다. ./gradlew generateDesignConstraints 를 실행해 " + DesignConstraintsGenerator.OUT + " 을 다시 만드세요.")
                 .isEqualTo(DesignConstraintsGenerator.generate(new File(".")).sql);
+        String check = new String(Files.readAllBytes(new File(DesignConstraintsGenerator.CHECK_OUT).toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n");
+        assertThat(check).as("설계 SQL 의 참조가 바뀌었습니다. ./gradlew generateDesignConstraints 를 실행해 " + DesignConstraintsGenerator.CHECK_OUT + " 을 다시 만드세요.")
+                .isEqualTo(DesignConstraintsGenerator.referenceCheck(DesignConstraintsGenerator.generate(new File(".")).references));
     }
 
     /**
@@ -75,20 +82,59 @@ class DesignConstraintsTest extends ApiTestSupport {
     }
 
     @Test
-    void checksForeignKeysAndIndexesAreAppliedToTheTestDatabase() throws Exception {
+    void checksAndIndexesAreAppliedToTheTestDatabase() throws Exception {
         DesignConstraintsGenerator.Result design = DesignConstraintsGenerator.generate(new File("."));
         assertThat(design.checks).isNotEmpty();
-        assertThat(design.foreignKeys).isNotEmpty();
         // 시퀀스 넷을 설계의 설정으로 바꾼다(99,999,999 다음은 1. sequences.sql). H2 도 받는다
         assertThat(design.sequences).hasSize(4).allSatisfy(statement -> assertThat(statement).endsWith(" MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20;"));
         assertThat(onH2.applied()).containsAll(design.sequences);
         // 기본값: 모든 표의 삭제 여부('N')를 비롯해 설계에 적힌 것이 모두 나온다(schema.sql 에는 기본값이 없다)
         assertThat(design.defaults).hasSizeGreaterThan(70).contains("ALTER TABLE ITV_PERSONA_MST MODIFY (DEL_YN DEFAULT 'N');");
-        // 기본값 · CHECK · 외래 키 · 인덱스 · 설명은 H2 에 모두 걸린다. 유니크는 쓰지 않으므로(2026-12-17) 건너뛰는 문장이 없다
-        assertThat(onH2.applied()).containsAll(design.defaults).containsAll(design.checks).containsAll(design.foreignKeys).containsAll(design.indexes)
+        // 기본값 · CHECK · 인덱스 · 설명은 H2 에 모두 걸린다. 유니크는 쓰지 않으므로(2026-12-17) 건너뛰는 문장이 없다
+        assertThat(onH2.applied()).containsAll(design.defaults).containsAll(design.checks).containsAll(design.indexes)
                 .containsAll(design.comments);
         assertThat(onH2.skipped()).isEmpty();
         assertThat(design.sql).doesNotContainIgnoringCase("unique");
         assertThat(onH2.applied().size() + onH2.skipped().size()).isEqualTo(design.statements().size());
+    }
+
+    /** 외래 키는 운영 DB 에 걸지 않는다(2026-12-22 결정). 가리키는 관계는 주석으로만 남고, 테스트 DB 에만 걸어 서버가 지키는지 본다. */
+    @Test
+    void foreignKeysAreOnlyInTheTestDatabase() throws Exception {
+        DesignConstraintsGenerator.Result design = DesignConstraintsGenerator.generate(new File("."));
+        String schema = new String(Files.readAllBytes(new File(DesignConstraintsGenerator.SCHEMA).toPath()), StandardCharsets.UTF_8);
+        for (String sql : new String[] { design.sql, schema }) {
+            assertThat(sql).doesNotContainIgnoringCase("foreign key").doesNotContainIgnoringCase("references ");
+        }
+        assertThat(design.sql).contains("-- 참조(제약 없음): ITV_EXP_QST_DTL(QST_SET_ID) -> ITV_EXP_QST_MST(QST_SET_ID)");
+        // 가리키는 칸을 더하거나 빼면 이 수도 고친다(주석을 빠뜨린 것을 알아채려고 정확히 본다)
+        assertThat(design.references).hasSize(66);
+        assertThat(onH2.references()).hasSize(design.references.size());
+    }
+
+    /** 참조 점검 SQL 은 부모 없는 줄이 있는 참조만 보여 준다. 다른 테스트가 부모 없이 넣어 둔 견본이 있을 수 있어 늘어난 만큼만 본다. */
+    @Test
+    void referenceCheckFindsARowWithoutItsParent() throws Exception {
+        String sql = DesignConstraintsGenerator.referenceCheck(DesignConstraintsGenerator.generate(new File(".")).references);
+        String season = "ITV_NEW_REGEN_SCHD.RECRT_ID -> ITV_NEW_RECRT_MST.RECRT_ID";
+        java.util.Map<String, Integer> before = missing(sql);
+        withoutForeignKeys(() -> jdbc.update("INSERT INTO ITV_NEW_REGEN_SCHD (RECRT_ID, INTV_TYPE_CD, REGEN_SCHD_DT, REGEN_REQ_DT, REGEN_REQ_ID, REG_ID, REG_DT, UPD_ID, UPD_DT, DEL_YN)"
+                + " VALUES ('NRC2026122299999999', 'JOB', SYSTIMESTAMP, SYSTIMESTAMP, 'E1001', 'E1001', SYSTIMESTAMP, 'E1001', SYSTIMESTAMP, 'N')"));
+        try {
+            java.util.Map<String, Integer> expected = new java.util.HashMap<String, Integer>(before);
+            expected.merge(season, Integer.valueOf(1), Integer::sum);
+            assertThat(missing(sql)).isEqualTo(expected);
+        } finally {
+            jdbc.update("DELETE FROM ITV_NEW_REGEN_SCHD WHERE RECRT_ID = 'NRC2026122299999999'");
+        }
+        assertThat(missing(sql)).isEqualTo(before);
+    }
+
+    private java.util.Map<String, Integer> missing(String sql) {
+        java.util.Map<String, Integer> out = new java.util.HashMap<String, Integer>();
+        jdbc.query(sql.substring(sql.indexOf("SELECT REF_NM"), sql.lastIndexOf(';')), rs -> {
+            out.put(rs.getString("REF_NM"), Integer.valueOf(rs.getInt("MISS_CNT")));
+        });
+        return out;
     }
 }

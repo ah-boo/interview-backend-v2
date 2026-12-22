@@ -129,17 +129,15 @@ class OracleSchemaTest {
     }
 
     /**
-     * 설계의 칸 순서 규칙(2026-12-16 사용자 결정): 기본 키 → 외래 키(지원자 · 면접위원 번호와 섞일 수 있다) → 구분자 → 나머지 → 공통 다섯 칸.
-     * 구분자를 어디까지로 볼지는 사람이 정하므로 여기서는 기본 키 · 외래 키 · 공통 칸의 자리만 본다.
+     * 설계의 칸 순서 규칙(2026-12-16 사용자 결정): 기본 키 → 다른 표를 가리키는 칸(지원자 · 면접위원 번호와 섞일 수 있다) → 구분자 → 나머지 → 공통 다섯 칸.
+     * 구분자를 어디까지로 볼지는 사람이 정하므로 여기서는 기본 키 · 가리키는 칸 · 공통 칸의 자리만 본다.
      */
     @Test
     void columnsFollowTheAgreedOrder() throws Exception {
         java.util.Map<String, List<String>> keys = DesignConstraintsGenerator.primaryKeys(new File("."));
-        java.util.Map<String, Set<String>> foreignKeys = new java.util.HashMap<String, Set<String>>();
-        for (String statement : DesignConstraintsGenerator.generate(new File(".")).foreignKeys) {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("ALTER TABLE (\\w+) .* FOREIGN KEY \\((\\w+)\\)").matcher(statement);
-            assertThat(m.find()).isTrue();
-            foreignKeys.computeIfAbsent(m.group(1), k -> new HashSet<String>()).add(m.group(2));
+        java.util.Map<String, Set<String>> references = new java.util.HashMap<String, Set<String>>();
+        for (String[] reference : DesignConstraintsGenerator.generate(new File(".")).references) {
+            references.computeIfAbsent(reference[0], k -> new HashSet<String>()).add(reference[1]);
         }
         java.util.Map<String, List<String>> tables = DesignConstraintsGenerator.columns(new File("."));
         assertThat(tables).hasSizeGreaterThan(40);
@@ -152,8 +150,8 @@ class OracleSchemaTest {
                     .containsExactly("REG_ID", "REG_DT", "UPD_ID", "UPD_DT", "DEL_YN");
             boolean keysEnded = false;
             for (String column : columns.subList(key.size(), tail)) {
-                boolean foreign = foreignKeys.getOrDefault(table.getKey(), new HashSet<String>()).contains(column);
-                assertThat(foreign && keysEnded).as(table.getKey() + "." + column + " 은 외래 키라 다른 칸보다 위").isFalse();
+                boolean foreign = references.getOrDefault(table.getKey(), new HashSet<String>()).contains(column);
+                assertThat(foreign && keysEnded).as(table.getKey() + "." + column + " 은 다른 표를 가리키는 칸이라 나머지보다 위").isFalse();
                 keysEnded = keysEnded || !(foreign || "APLCNT_NO".equals(column) || "USR_ID".equals(column));
             }
         }

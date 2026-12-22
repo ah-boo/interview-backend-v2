@@ -18,10 +18,13 @@ import java.util.regex.Pattern;
 /**
  * 새 DB 설계(docs/db-v2/20261204/*.sql)에는 있고 db/oracle/schema.sql 에는 없는 제약 · 인덱스를 모아 Oracle 용 SQL 로 만든다.
  *
- * schema.sql 은 JPA 엔티티에서 나오므로 엔티티로 적을 수 없는 것(CHECK, 외래 키, 함수 유니크 인덱스)과 엔티티에 적지 않은 인덱스가 빠져 있다.
+ * schema.sql 은 JPA 엔티티에서 나오므로 엔티티로 적을 수 없는 것(기본값, CHECK)과 엔티티에 적지 않은 인덱스가 빠져 있다.
+ * 외래 키는 걸지 않는다(2026-12-22 결정). 어느 칸이 어느 표를 가리키는지는 설계 SQL 의 "-- 참조(제약 없음): 표(칸) -> 표(칸)" 주석으로만 남기고, 만든 파일에도 주석으로 옮긴다.
  * 운영 스키마는 schema.sql 을 돌린 뒤 이 파일(db/oracle/design-constraints.sql)을 돌려 설계와 같게 맞춘다.
  *
  * 표 · 칸 설명(COMMENT ON)도 함께 넣는다(2026-12-16).
+ *
+ * 같은 참조로 점검 SQL(db/oracle/check-references.sql)도 만든다(2026-12-22): 외래 키가 없으므로 부모 없는 줄은 이것을 돌려 찾는다.
  *
  * 실행: ./gradlew generateDesignConstraints
  * 엔티티(schema.sql)나 설계 SQL 을 바꾸면 다시 실행한다. 안 하면 DesignConstraintsTest 가 실패한다.
@@ -31,8 +34,9 @@ public final class DesignConstraintsGenerator {
     static final String DESIGN_DIR = "docs/db-v2/20261204";
     static final String SCHEMA = "db/oracle/schema.sql";
     static final String OUT = "db/oracle/design-constraints.sql";
+    static final String CHECK_OUT = "db/oracle/check-references.sql";
 
-    /** 설계 파일을 읽는 순서(외래 키가 가리키는 표가 먼저 오게 할 필요는 없다: 표는 schema.sql 이 이미 다 만들었다). */
+    /** 설계 파일을 읽는 순서(가리키는 표가 먼저 오게 할 필요는 없다: 표는 schema.sql 이 이미 다 만들었다). */
     private static final List<String> FILES = Arrays.asList("system-db.sql", "persona-db.sql", "agent-db.sql", "new-grad-db.sql",
             "new-grad-schedule-db.sql", "new-grad-generation-db.sql", "experienced-db.sql");
 
@@ -40,7 +44,8 @@ public final class DesignConstraintsGenerator {
     private static final Pattern CHECK = Pattern.compile("^\\s+CONSTRAINT (\\w+) CHECK (\\(.*\\)),?$");
     /** 설계의 기본값: 표 안의 칸 줄 "칸 형 DEFAULT 값 [NOT NULL]". 값은 글자('N')나 숫자다. */
     private static final Pattern DEFAULT = Pattern.compile("^\\s+(\\w+)\\s+\\w+(?:\\([^)]*\\))?\\s+DEFAULT ('[^']*'|\\d+)(?: NOT NULL)?,?$");
-    private static final Pattern FOREIGN_KEY = Pattern.compile("^ALTER TABLE (\\w+) ADD CONSTRAINT (\\w+) FOREIGN KEY .*;$");
+    /** 다른 표를 가리키는 칸(제약은 걸지 않는다). 표 · 칸 · 가리키는 표 · 칸. */
+    private static final Pattern REFERENCE = Pattern.compile("^-- 참조\\(제약 없음\\): (\\w+)\\((\\w+)\\) -> (\\w+)\\((\\w+)\\)$");
     private static final Pattern INDEX = Pattern.compile("^CREATE INDEX (\\w+) ON (\\w+) (\\(.*\\));$");
     /** 설계의 시퀀스 설정(sequences.sql). schema.sql 의 시퀀스는 Hibernate 가 "start with 1 increment by 1" 로만 만든다. */
     static final String SEQUENCES = "sequences.sql";
@@ -60,15 +65,20 @@ public final class DesignConstraintsGenerator {
 
     public static void main(String[] args) throws IOException {
         File out = new File(args.length > 0 ? args[0] : OUT);
-        Files.write(out.toPath(), generate(new File(".")).sql.getBytes(StandardCharsets.UTF_8));
+        Result result = generate(new File("."));
+        Files.write(out.toPath(), result.sql.getBytes(StandardCharsets.UTF_8));
         System.out.println("설계 제약 SQL 생성: " + out.getAbsolutePath());
+        File check = new File(args.length > 1 ? args[1] : CHECK_OUT);
+        Files.write(check.toPath(), referenceCheck(result.references).getBytes(StandardCharsets.UTF_8));
+        System.out.println("참조 점검 SQL 생성: " + check.getAbsolutePath());
     }
 
     /** 만든 SQL 과 종류별 문장. */
     public static final class Result {
         public final String sql;
         public final List<String> checks = new ArrayList<String>();
-        public final List<String> foreignKeys = new ArrayList<String>();
+        /** 다른 표를 가리키는 칸: {표, 칸, 가리키는 표, 가리키는 칸}. DB 에는 걸지 않는다(statements 에 없다). */
+        public final List<String[]> references = new ArrayList<String[]>();
         /** 칸의 기본값을 거는 문장(ALTER TABLE … MODIFY). schema.sql 은 엔티티에서 나와 기본값이 없다(2026-12-17). */
         public final List<String> defaults = new ArrayList<String>();
         public final List<String> indexes = new ArrayList<String>();
@@ -83,13 +93,12 @@ public final class DesignConstraintsGenerator {
             this.sql = sql;
         }
 
-        /** 모든 문장, 파일에 적힌 순서(시퀀스 → 기본값 → CHECK → 인덱스 → 외래 키 → 설명). */
+        /** 모든 문장, 파일에 적힌 순서(시퀀스 → 기본값 → CHECK → 인덱스 → 설명). */
         public List<String> statements() {
             List<String> all = new ArrayList<String>(sequences);
             all.addAll(defaults);
             all.addAll(checks);
             all.addAll(indexes);
-            all.addAll(foreignKeys);
             all.addAll(comments);
             return all;
         }
@@ -98,7 +107,8 @@ public final class DesignConstraintsGenerator {
     public static Result generate(File projectDir) throws IOException {
         String schema = read(new File(projectDir, SCHEMA)).toLowerCase(Locale.ROOT);
         List<String> checks = new ArrayList<String>();
-        List<String> foreignKeys = new ArrayList<String>();
+        List<String[]> references = new ArrayList<String[]>();
+        List<String> referenceLines = new ArrayList<String>();
         List<String> defaults = new ArrayList<String>();
         List<String> indexes = new ArrayList<String>();
         List<String> comments = new ArrayList<String>();
@@ -126,6 +136,9 @@ public final class DesignConstraintsGenerator {
                 if (line.startsWith("CREATE UNIQUE INDEX") || line.matches("^\\s+CONSTRAINT \\w+ UNIQUE .*")) {
                     throw new IllegalStateException(name + " 에 유니크가 있습니다. 이 설계는 유니크를 쓰지 않습니다(2026-12-17 결정. 겹침은 서버가 막는다): " + line);
                 }
+                if (!line.startsWith("--") && line.contains("FOREIGN KEY")) {
+                    throw new IllegalStateException(name + " 에 외래 키가 있습니다. 이 설계는 외래 키를 걸지 않습니다(2026-12-22 결정). '-- 참조(제약 없음): 표(칸) -> 표(칸)' 주석으로 적으세요: " + line);
+                }
                 Matcher dflt = DEFAULT.matcher(line);
                 if (table != null && dflt.matches()) {
                     defaults.add("ALTER TABLE " + table + " MODIFY (" + dflt.group(1) + " DEFAULT " + dflt.group(2) + ");");
@@ -141,11 +154,14 @@ public final class DesignConstraintsGenerator {
                     }
                     continue;
                 }
-                Matcher fk = FOREIGN_KEY.matcher(line);
-                if (fk.matches()) {
-                    if (!inSchema(schema, fk.group(2))) {
-                        foreignKeys.add(line);
+                // 띄어쓰기나 들여쓰기가 달라도 참조를 적으려던 줄이면 여기서 본다. 조용히 건너뛰면 점검 SQL 과 테스트 DB 에서 함께 빠진다
+                if (line.matches("^\\s*--\\s*참조.*") || line.contains("제약 없음)")) {
+                    Matcher reference = REFERENCE.matcher(line);
+                    if (!reference.matches()) {
+                        throw new IllegalStateException(name + " 의 참조 주석을 읽지 못했습니다(-- 참조(제약 없음): 표(칸) -> 표(칸)): " + line);
                     }
+                    references.add(new String[] { reference.group(1), reference.group(2), reference.group(3), reference.group(4) });
+                    referenceLines.add(line);
                     continue;
                 }
                 Matcher index = INDEX.matcher(line);
@@ -175,24 +191,51 @@ public final class DesignConstraintsGenerator {
         sql.append("-- 새 DB 설계(").append(DESIGN_DIR).append("/*.sql)에는 있고 schema.sql 에는 없는 제약 · 인덱스 · 설명.\n");
         sql.append("-- 이 파일은 자동 생성된다. 직접 고치지 말고 ./gradlew generateDesignConstraints 를 실행한다.\n");
         sql.append("-- 언제: db/oracle/schema.sql 로 표를 만든 다음에 돌린다(표가 비어 있을 때가 가장 안전하다. 줄이 있으면 어긋난 줄 때문에 실패할 수 있다).\n");
-        sql.append("-- 왜: schema.sql 은 JPA 엔티티에서 나와 기본값 · CHECK · 외래 키가 없다.\n");
+        sql.append("-- 왜: schema.sql 은 JPA 엔티티에서 나와 기본값 · CHECK 가 없다.\n");
         sql.append("--     유니크는 쓰지 않는다(2026-12-17 결정). 같은 줄이 겹쳐 들어가지 않게 하는 것은 서버가 한다.\n");
-        sql.append("-- 확인: 실제 Oracle 에서는 돌려 보지 못했다. H2 로 옮길 수 있는 것은 DesignConstraintsOnH2Test 가 테스트 전체에 걸어 본다.\n\n");
+        sql.append("--     외래 키도 걸지 않는다(2026-12-22 결정). 어느 칸이 어느 표를 가리키는지는 아래 \"참조\" 주석에만 있고, 맞추는 것은 서버가 한다.\n");
+        sql.append("-- 확인: 실제 Oracle 에서는 돌려 보지 못했다. H2 로 옮길 수 있는 것은 DesignConstraintsOnH2 가 테스트 전체에 걸어 본다.\n\n");
         section(sql, "시퀀스 설정(최댓값 · 순환 · 캐시)", sequences);
         section(sql, "칸의 기본값", defaults);
         section(sql, "CHECK 제약", checks);
         section(sql, "인덱스", indexes);
-        section(sql, "외래 키", foreignKeys);
+        section(sql, "참조(주석만. DB 에는 걸지 않는다)", referenceLines);
         section(sql, "표 · 칸 설명", comments);
         Result result = new Result(sql.toString());
         result.sequences.addAll(sequences);
         result.comments.addAll(comments);
         result.checks.addAll(checks);
-        result.foreignKeys.addAll(foreignKeys);
+        result.references.addAll(references);
         result.defaults.addAll(defaults);
         result.indexes.addAll(indexes);
         result.sameColumnsUnderAnotherName.addAll(sameColumns);
         return result;
+    }
+
+    /**
+     * 참조 점검 SQL: 참조마다 부모 줄이 없는 줄 수를 세어, 있는 것만 보여 준다. 조회뿐이다(Oracle 과 H2 에서 같은 문장이 돈다).
+     * 외래 키가 막던 것과 똑같이 본다: 칸이 비어 있으면 세지 않고, 부모가 지움 표시(DEL_YN = 'Y')여도 줄이 있으면 있는 것이다.
+     */
+    static String referenceCheck(List<String[]> references) {
+        StringBuilder sql = new StringBuilder();
+        sql.append("-- 참조 점검: 다른 표를 가리키는데 그 줄이 없는 줄(부모 없는 줄)이 몇 개인지 센다. 조회만 하고 아무것도 바꾸지 않는다.\n");
+        sql.append("-- 이 파일은 자동 생성된다. 직접 고치지 말고 ./gradlew generateDesignConstraints 를 실행한다(설계 SQL 의 참조 주석에서 나온다).\n");
+        sql.append("-- 왜: 외래 키를 걸지 않아(2026-12-22 결정) 사람이 SQL 로 잘못 넣거나 지운 것을 DB 가 막지 않는다.\n");
+        sql.append("-- 언제: SQL 로 자료를 넣거나 지운 뒤, 서버를 반영한 뒤, 운영 중에는 한 달에 한 번.\n");
+        sql.append("-- 결과: 한 줄도 나오지 않으면 정상이다. 나오면 지우지 말고 어디서 생겼는지 먼저 본다(docs/database.md 3장 \"참조 점검\").\n");
+        sql.append("-- 개발 DB: ./gradlew generatePrefixedSchema 가 만든 판(표 이름에 DEV_ 가 붙는다)을 돌린다. 결과의 REF_NM 에는 접두사가 붙지 않는다.\n");
+        sql.append("-- 확인: 실제 Oracle 에서는 돌려 보지 못했다. 테스트 DB(H2)에서는 DesignConstraintsTest 가 돌려 본다.\n\n");
+        sql.append("SELECT REF_NM, MISS_CNT\n  FROM (\n");
+        for (int i = 0; i < references.size(); i++) {
+            String[] r = references.get(i);
+            sql.append(i == 0 ? "        " : "        UNION ALL\n        ");
+            sql.append("SELECT '").append(r[0]).append('.').append(r[1]).append(" -> ").append(r[2]).append('.').append(r[3]).append("' AS REF_NM, COUNT(*) AS MISS_CNT\n");
+            sql.append("          FROM ").append(r[0]).append(" c\n");
+            sql.append("         WHERE c.").append(r[1]).append(" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ").append(r[2]).append(" p WHERE p.").append(r[3])
+                    .append(" = c.").append(r[1]).append(")\n");
+        }
+        sql.append("       ) t\n WHERE MISS_CNT > 0\n ORDER BY REF_NM;\n");
+        return sql.toString();
     }
 
     /** 설계의 기본 키: 표 이름 → 칸 순서(설계에 적은 대문자 그대로). 복합 키의 순서가 곧 인덱스의 순서라 schema.sql 도 이 순서로 적는다(OracleSchemaGenerator). */

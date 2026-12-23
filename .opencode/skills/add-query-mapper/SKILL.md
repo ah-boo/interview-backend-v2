@@ -41,10 +41,10 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.interview.newgrad.NewGradScheduleQueryMapper">
+<mapper namespace="com.interview.newgrad.schedule.mapper.NewGradScheduleQueryMapper">
 
   <!-- 면접 일정 화면이 지원자에서 쓰는 칸만 읽는다 -->
-  <select id="findApplicants" resultType="com.interview.newgrad.NewGradApplicantRefRow">
+  <select id="findApplicants" resultType="com.interview.newgrad.applicant.vo.NewGradApplicantRefRow">
     SELECT a.APLCNT_NO AS applicant_number,
            a.NM AS name,
            a.APLY_DIV AS apply_division,

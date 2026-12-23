@@ -57,7 +57,7 @@ public class Something extends AuditedRow {         // DEL_YN 와 등록 · 수�
 | 표 이름은 `ITV_` 로 시작하는 대문자 이름, **26자 이내**. 칸 이름은 **30자 이내** | 명명 규칙(`docs/db-naming-rule.md`). 개발 DB 의 접두사 `DEV_` 를 붙여도 30자다. `@Table(name=…)`, `@Column(name=…)`, `@Index(name=…)` 를 대문자로 직접 적는다 |
 | 이름의 낱말은 모두 약어 사전(`db/naming/abbreviations.tsv`)에 있어야 한다. 새 약어를 짓지 않는다 | 같은 낱말이 표마다 다른 약어가 되지 않게 한다. `OracleSchemaTest` 가 사전에 없는 낱말을 잡는다 |
 | 칸 이름의 끝말: `_ID` · `_NO` · `_NM` · `_CD` · `_TYPE` · `_STAT` · `_DT`(날짜 · 시각 모두) · `_YN` · `_CNT` · `_SEQ` · `_TXT` | 규칙 2.3절. 한 낱말 칸(`TRACK` 등)은 끝말 없이 쓴다 |
-| **사람 이름 · 메일 · 전화번호 · 주민번호 · 계좌번호 · 생일 칸은 `…_ENC` · `…_HASH` 칸(둘 다 `length = 300`)과 함께 만든다.** 원래 칸 바로 아래에 둔다. NULL 을 허용하고 비워 둔다. 저장 · 조회 코드는 평문 칸만 쓴다. 예: `newgrad/NewGradApplicant.java` 의 `name` · `nameEncrypted` · `nameHash` | 2026-12-17 결정(규칙 문서 2.6절). 암호화는 사내에서 붙인다. `PersonalColumnTest` 가 빠진 칸을 잡는다 |
+| **사람 이름 · 메일 · 전화번호 · 주민번호 · 계좌번호 · 생일 칸은 `…_ENC` · `…_HASH` 칸(둘 다 `length = 300`)과 함께 만든다.** 원래 칸 바로 아래에 둔다. NULL 을 허용하고 비워 둔다. 저장 · 조회 코드는 평문 칸만 쓴다. 예: `newgrad/applicant/entity/NewGradApplicant.java` 의 `name` · `nameEncrypted` · `nameHash` | 2026-12-17 결정(규칙 문서 2.6절). 암호화는 사내에서 붙인다. `PersonalColumnTest` 가 빠진 칸을 잡는다 |
 | **유니크(UK)를 쓰지 않는다**: `unique = true`, `@UniqueConstraint`, 설계 SQL 의 `UNIQUE` 모두 금지 | 2026-12-17 결정. 겹치면 안 되는 값은 서버가 저장 전에 조회로 확인한다(예: `persona/PersonaService`, `user/GrantService`). 빨리 찾아야 하면 일반 인덱스를 둔다 |
 | 제약 · 인덱스 이름: `PK_표`, `CK_표_번호`, `IX_표_번호`(번호 두 자리) | 규칙 2.5절. 번호는 설계 SQL 에 적힌 순서다 |
 | 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE, KEY, TEXT, START, SESSION, RESOURCE, ACCESS ... | DDL·쿼리가 깨진다. `INTV_TYPE_CD`, `SORT_SEQ`, `ORGN_TYPE`, `QST_TXT` 처럼 끝말을 붙인 이름을 쓴다 |
@@ -120,5 +120,5 @@ public class Something extends AuditedRow {         // DEL_YN 와 등록 · 수�
 - [ ] 설계 SQL(`docs/db-v2/20261204/*.sql`)과 `design-constraints.sql` · `docs/db-spec-oracle.md` 를 맞췄다
 - [ ] 표를 더하거나 없앴으면 `reset-app-tables.sql` 목록을 고쳤다
 - [ ] `docs/database.md` 의 테이블 표를 고쳤다
-- [ ] local 화면에 보여야 하면 그 기능의 견본(`newgrad.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 유형은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더했다
+- [ ] local 화면에 보여야 하면 그 기능의 견본(`newgrad.common.service.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 유형은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더했다
 - [ ] `./gradlew build` 통과

@@ -8,6 +8,10 @@ import java.util.Map;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
+import com.interview.newgrad.common.service.NewGradKinds;
+import com.interview.newgrad.common.service.NewGradStore;
+import com.interview.newgrad.schedule.service.NewGradScheduleStore;
+import com.interview.newgrad.season.service.NewGradSeasons;
 
 /**
  * 테스트끼리 기본 채용 시즌의 지원자 줄(새 표 9개)과 면접 일정 줄(표 셋)이 섞이지 않게 한다: 테스트 앞에서 치워 두고 끝나면 되돌린다.

@@ -22,6 +22,20 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
+import com.interview.newgrad.applicant.service.NewGradApplicantService;
+import com.interview.newgrad.common.service.NewGradStore;
+import com.interview.newgrad.generation.entity.NewGradKindReport;
+import com.interview.newgrad.generation.entity.NewGradQuestionSet;
+import com.interview.newgrad.generation.entity.NewGradRegenPlan;
+import com.interview.newgrad.generation.repository.NewGradKindReportRepository;
+import com.interview.newgrad.generation.repository.NewGradPreInterviewReportRepository;
+import com.interview.newgrad.generation.repository.NewGradQuestionSetRepository;
+import com.interview.newgrad.generation.service.NewGradBriefFill;
+import com.interview.newgrad.generation.service.NewGradGeneration;
+import com.interview.newgrad.generation.service.NewGradRegenPlanRunner;
+import com.interview.newgrad.season.entity.NewGradRecruitment;
+import com.interview.newgrad.season.repository.NewGradRecruitmentRepository;
+import com.interview.newgrad.season.service.NewGradSeasons;
 import com.interview.support.ApiTestSupport;
 
 /**

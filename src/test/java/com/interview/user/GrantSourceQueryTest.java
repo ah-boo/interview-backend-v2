@@ -19,17 +19,17 @@ import com.interview.experienced.ExpInterviewSchedule;
 import com.interview.experienced.ExpInterviewScheduleInterviewer;
 import com.interview.experienced.ExpInterviewScheduleInterviewerRepository;
 import com.interview.experienced.ExpInterviewScheduleRepository;
-import com.interview.newgrad.NewGradInterviewerGroup;
-import com.interview.newgrad.NewGradInterviewerGroupRepository;
-import com.interview.newgrad.NewGradInterviewerSchedule;
-import com.interview.newgrad.NewGradInterviewerScheduleRepository;
-import com.interview.newgrad.NewGradRecruitment;
-import com.interview.newgrad.NewGradRecruitmentRepository;
+import com.interview.newgrad.schedule.entity.NewGradInterviewerGroup;
+import com.interview.newgrad.schedule.entity.NewGradInterviewerSchedule;
+import com.interview.newgrad.schedule.repository.NewGradInterviewerGroupRepository;
+import com.interview.newgrad.schedule.repository.NewGradInterviewerScheduleRepository;
+import com.interview.newgrad.season.entity.NewGradRecruitment;
+import com.interview.newgrad.season.repository.NewGradRecruitmentRepository;
 import com.interview.support.ApiTestSupport;
 
 /**
  * 면접위원 권한의 근거(사번마다 마지막 면접일)를 읽는 조회 매퍼(2026-12-06. MyBatis 의 첫 매퍼).
- * experienced.ExperiencedGrantQueryMapper · newgrad.NewGradGrantQueryMapper 가 DB 에서 한 번에 묶어 읽는다.
+ * experienced.ExperiencedGrantQueryMapper · newgrad.common.mapper.NewGradGrantQueryMapper 가 DB 에서 한 번에 묶어 읽는다.
  * 전에는 일정 표를 통째로 읽어 서버에서 묶었다: 그 계산을 여기서 다시 해 결과가 같은지 견준다.
  */
 class GrantSourceQueryTest extends ApiTestSupport {

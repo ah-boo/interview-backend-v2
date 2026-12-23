@@ -10,6 +10,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.interview.newgrad.applicant.service.NewGradColumns;
+
 /** 채용차수 → 신입 유형 짝(newgrad-columns.yml 의 round-types. 2026-12-21)을 읽는 규칙. */
 class NewGradRoundTypesTest {
 

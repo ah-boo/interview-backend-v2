@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.interview.newgrad.NewGradQuestionQueryMapper">
+<mapper namespace="com.interview.newgrad.generation.mapper.NewGradQuestionQueryMapper">
 
   <!-- 시즌 전체의 묶음마다 질문 수를 한 번에 센다(2026-12-07).
        전에는 묶음 ID 를 1000개씩 IN 으로 넘겨 여러 번 셌다(NewGradQuestionRepository.countMains. 지원자 6,000명이면 12번) -->
-  <select id="countMainsOfSeason" resultType="com.interview.newgrad.NewGradSetCountRow">
+  <select id="countMainsOfSeason" resultType="com.interview.newgrad.generation.vo.NewGradSetCountRow">
     SELECT s.QST_SET_ID AS question_set_id,
            COUNT(q.QST_ID) AS question_count
       FROM ${tablePrefix}ITV_NEW_QST_MST s
@@ -19,7 +19,7 @@
   </select>
 
   <!-- 시즌 전체의 사전 리포트 줄을 상태 칸만 읽는다(내용 CLOB 은 읽지 않는다). 지원자 탭의 "사전 리포트 생성 상태" 요약(2026-12-16) -->
-  <select id="findReportStatesOfSeason" resultType="com.interview.newgrad.NewGradReportStateRow">
+  <select id="findReportStatesOfSeason" resultType="com.interview.newgrad.generation.vo.NewGradReportStateRow">
     SELECT r.APLCNT_NO AS applicant_number,
            r.PRE_RPT_ID AS pre_interview_report_id,
            r.GEN_STAT AS generation_status,
@@ -32,7 +32,7 @@
 
   <!-- 시즌 전체의 면접 종류별 리포트 줄을 상태 칸만 읽는다(내용 CLOB 은 읽지 않는다).
        면접 종류를 골라 "사전 리포트가 없는 지원자 모두 만들기"의 대상과 그 수(2026-12-18) -->
-  <select id="findKindReportStatesOfSeason" resultType="com.interview.newgrad.NewGradReportStateRow">
+  <select id="findKindReportStatesOfSeason" resultType="com.interview.newgrad.generation.vo.NewGradReportStateRow">
     SELECT r.APLCNT_NO AS applicant_number,
            r.AGENT_ID AS agent_id,
            r.TYPE_RPT_ID AS pre_interview_report_id,

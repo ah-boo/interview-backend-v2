@@ -15,8 +15,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 
 import com.interview.briefing.BriefingNightBatch;
 import com.interview.common.JobConfig;
-import com.interview.newgrad.NewGradBriefFill;
-import com.interview.newgrad.NewGradRegenPlanRunner;
+import com.interview.newgrad.generation.service.NewGradBriefFill;
+import com.interview.newgrad.generation.service.NewGradRegenPlanRunner;
 
 /**
  * 주기 작업은 scheduler 패키지 한 곳에만 적는다(2026-12-22. 사내 기본 레포와 같은 자리). 기능 쪽 클래스에 {@code @Scheduled} 를 붙이면 여기서 걸린다:

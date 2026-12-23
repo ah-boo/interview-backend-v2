@@ -40,9 +40,9 @@ class AccountColumnWriteTest {
         reviewed.put("experienced/ExpRows.java", 1);
         reviewed.put("experienced/ExpStore.java", 1);
         // 신입 물었음 표시: 로그인 토큰의 ID
-        reviewed.put("newgrad/NewGradAskedMarks.java", 1);
+        reviewed.put("newgrad/generation/service/NewGradAskedMarks.java", 1);
         // 신입 면접위원: 파일은 USERS 에서 찾은 값(없으면 400 KNOX_ID_NOT_FOUND), 화면에서 넣기는 USERS 에서 찾은 사람이나 이미 저장된 사람
-        reviewed.put("newgrad/NewGradScheduleStore.java", 1);
+        reviewed.put("newgrad/schedule/service/NewGradScheduleStore.java", 1);
         // 관리자 추가 · 처음 관리자(USERS 에서 찾은 값), 면접위원 권한(면접위원 표에 저장된 값)
         reviewed.put("user/PermissionService.java", 2);
 

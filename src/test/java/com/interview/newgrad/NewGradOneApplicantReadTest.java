@@ -21,6 +21,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.newgrad.applicant.entity.NewGradApplicant;
+import com.interview.newgrad.applicant.entity.NewGradApplicantBasic;
+import com.interview.newgrad.common.service.NewGradKinds;
+import com.interview.newgrad.common.service.NewGradStore;
+import com.interview.newgrad.generation.service.NewGradQuestions;
+import com.interview.newgrad.season.service.NewGradSeasons;
 import com.interview.support.ApiTestSupport;
 import com.interview.support.EntityLoads;
 

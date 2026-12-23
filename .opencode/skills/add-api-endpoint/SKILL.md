@@ -34,7 +34,7 @@ description: interview-backend 에 REST 엔드포인트를 추가하거나 기�
    - 특정 면접에 쓰는 동작 → 서비스 첫 줄에 그 기능의 권한 확인. 예: 경력 면접 방은 `ExpRoomAccess.require(interviewKey, user)`(그 면접의 면접위원만), 내 면접은 `NewGradMyService` · `ExperiencedMyService` 의 "내 것인가" 검사
    - 조회 → 추가 검사 없음(로그인만)
    - 인증 없이 열어야 하는 경로는 `SecurityConfig` 를 고쳐야 한다. 공용 파일이므로 그 변경만 담은 작은 PR 로 먼저 합친다.
-5. **Agent 를 불러야 하면** 요청 스레드에서 부르지 않는다. 그 기능의 표에 상태(PENDING · RUNNING · RETRY · 끝)를 두고, 커밋 뒤 `common.JobConfig` 의 스레드풀(`aiJobExecutor`)에서 트랜잭션 밖으로 부른다. 놓친 것은 주기 작업으로 다시 가져간다(`experienced/ExpReportWork`, `newgrad/NewGradGeneration` 을 본뜬다). 도는 때(`@Scheduled`)는 `scheduler/Schedules` 에만 적는다.
+5. **Agent 를 불러야 하면** 요청 스레드에서 부르지 않는다. 그 기능의 표에 상태(PENDING · RUNNING · RETRY · 끝)를 두고, 커밋 뒤 `common.JobConfig` 의 스레드풀(`aiJobExecutor`)에서 트랜잭션 밖으로 부른다. 놓친 것은 주기 작업으로 다시 가져간다(`experienced/ExpReportWork`, `newgrad/generation/service/NewGradGeneration` 을 본뜬다). 도는 때(`@Scheduled`)는 `scheduler/Schedules` 에만 적는다.
 
 ## 2. 지킬 것
 

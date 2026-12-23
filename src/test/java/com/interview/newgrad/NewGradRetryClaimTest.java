@@ -11,6 +11,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
+import com.interview.newgrad.generation.entity.NewGradPreInterviewReport;
+import com.interview.newgrad.generation.entity.NewGradQuestionSet;
+import com.interview.newgrad.generation.repository.NewGradPreInterviewReportRepository;
+import com.interview.newgrad.generation.repository.NewGradQuestionSetRepository;
 import com.interview.support.ApiTestSupport;
 
 /**

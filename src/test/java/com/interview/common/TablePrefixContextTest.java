@@ -32,9 +32,9 @@ import com.interview.experienced.ExperiencedApplicantQueryMapper;
 import com.interview.experienced.ExperiencedGrantQueryMapper;
 import com.interview.experienced.ExperiencedMyQueryMapper;
 import com.interview.experienced.ExperiencedScheduleQueryMapper;
-import com.interview.newgrad.NewGradGrantQueryMapper;
-import com.interview.newgrad.NewGradMyQueryMapper;
-import com.interview.newgrad.NewGradScheduleQueryMapper;
+import com.interview.newgrad.common.mapper.NewGradGrantQueryMapper;
+import com.interview.newgrad.my.mapper.NewGradMyQueryMapper;
+import com.interview.newgrad.schedule.mapper.NewGradScheduleQueryMapper;
 import com.interview.support.DesignConstraintsOnH2;
 
 /**

@@ -15,8 +15,8 @@ import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
 import com.interview.experienced.ExpQuestionSet;
 import com.interview.experienced.ExpQuestionSetRepository;
-import com.interview.newgrad.NewGradQuestionSet;
-import com.interview.newgrad.NewGradQuestionSetRepository;
+import com.interview.newgrad.generation.entity.NewGradQuestionSet;
+import com.interview.newgrad.generation.repository.NewGradQuestionSetRepository;
 import com.interview.support.ApiTestSupport;
 
 /**

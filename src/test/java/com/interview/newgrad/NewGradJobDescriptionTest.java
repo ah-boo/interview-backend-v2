@@ -10,6 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
+import com.interview.newgrad.applicant.entity.NewGradApplicant;
+import com.interview.newgrad.generation.entity.NewGradJobDescription;
+import com.interview.newgrad.generation.repository.NewGradJobDescriptionRepository;
 import com.interview.support.ApiTestSupport;
 
 /**

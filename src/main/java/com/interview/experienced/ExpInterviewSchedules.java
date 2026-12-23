@@ -452,7 +452,7 @@ class ExpInterviewSchedules {
      * interview_key(우리가 만든 면접 키 EIV…. interview_id 는 채용 면접 시스템의 면접ID 다).
      * 면접위원의 이름 · 부서는 사내 사람 정보에서 찾는다(사내 사람 정보에 없으면 이름은 `-`, 부서는 빈 글자).
      */
-    List<ObjectNode> rows() {
+    public List<ObjectNode> rows() {
         List<ExpInterviewSchedule> schedules = scheduleRepository.findByDeletedFalseOrderByScheduleNumberAsc();
         return rows(schedules, schedules.isEmpty() ? new ArrayList<ExpInterviewScheduleInterviewer>()
                 : interviewerRepository.findByDeletedFalseOrderByInterviewIdAscUserIdAsc());
@@ -468,7 +468,7 @@ class ExpInterviewSchedules {
     }
 
     /** 그 지원자들의 면접 일정의 줄만({@link #rows()} 와 같은 모양 · 같은 순서). 목록의 한 쪽처럼 몇 명만 볼 때 쓴다. */
-    List<ObjectNode> rows(java.util.Collection<String> applicantIds) {
+    public List<ObjectNode> rows(java.util.Collection<String> applicantIds) {
         List<ExpInterviewSchedule> schedules = new ArrayList<ExpInterviewSchedule>();
         for (List<String> chunk : com.interview.common.Chunks.of(applicantIds)) {
             schedules.addAll(scheduleRepository.findByApplicantNumberInAndDeletedFalse(chunk));

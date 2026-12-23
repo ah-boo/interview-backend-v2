@@ -21,12 +21,12 @@ import com.interview.experienced.ExpInterviewSchedule;
 import com.interview.experienced.ExpInterviewScheduleInterviewer;
 import com.interview.experienced.ExpInterviewScheduleInterviewerRepository;
 import com.interview.experienced.ExpInterviewScheduleRepository;
-import com.interview.newgrad.NewGradInterviewerGroup;
-import com.interview.newgrad.NewGradInterviewerGroupRepository;
-import com.interview.newgrad.NewGradInterviewerSchedule;
-import com.interview.newgrad.NewGradInterviewerScheduleRepository;
-import com.interview.newgrad.NewGradRecruitment;
-import com.interview.newgrad.NewGradRecruitmentRepository;
+import com.interview.newgrad.schedule.entity.NewGradInterviewerGroup;
+import com.interview.newgrad.schedule.entity.NewGradInterviewerSchedule;
+import com.interview.newgrad.schedule.repository.NewGradInterviewerGroupRepository;
+import com.interview.newgrad.schedule.repository.NewGradInterviewerScheduleRepository;
+import com.interview.newgrad.season.entity.NewGradRecruitment;
+import com.interview.newgrad.season.repository.NewGradRecruitmentRepository;
 import com.interview.support.ApiTestSupport;
 
 /**

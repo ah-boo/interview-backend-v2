@@ -18,6 +18,14 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.newgrad.applicant.entity.NewGradApplicant;
+import com.interview.newgrad.applicant.entity.NewGradApplicantBasic;
+import com.interview.newgrad.applicant.entity.NewGradApplicantEducation;
+import com.interview.newgrad.applicant.repository.NewGradApplicantBasicRepository;
+import com.interview.newgrad.applicant.repository.NewGradApplicantEducationRepository;
+import com.interview.newgrad.applicant.repository.NewGradApplicantRepository;
+import com.interview.newgrad.common.service.NewGradStore;
+import com.interview.newgrad.season.service.NewGradSeasons;
 import com.interview.support.ApiTestSupport;
 
 /**

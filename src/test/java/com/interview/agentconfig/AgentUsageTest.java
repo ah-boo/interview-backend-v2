@@ -18,8 +18,8 @@ import com.interview.experienced.ExpInterviewSchedule;
 import com.interview.experienced.ExpInterviewScheduleRepository;
 import com.interview.experienced.ExpQuestionSet;
 import com.interview.experienced.ExpQuestionSetRepository;
-import com.interview.newgrad.NewGradQuestionSet;
-import com.interview.newgrad.NewGradQuestionSetRepository;
+import com.interview.newgrad.generation.entity.NewGradQuestionSet;
+import com.interview.newgrad.generation.repository.NewGradQuestionSetRepository;
 import com.interview.support.ApiTestSupport;
 
 /**

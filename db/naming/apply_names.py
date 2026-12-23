@@ -220,7 +220,7 @@ def main():
     for path in sorted(glob.glob('src/main/resources/mapper/*/*.xml')):
         mapper(path.replace('\\', '/'))
     columns_yml('src/main/resources/newgrad-columns.yml')
-    replace_in('src/main/java/com/interview/newgrad/NewGradRowMapper.java', [
+    replace_in('src/main/java/com/interview/newgrad/applicant/service/NewGradRowMapper.java', [
         ('KEY_COLUMN = "applicant_number"', 'KEY_COLUMN = "' + C['applicant_number'] + '"'),
         ('SEQ_COLUMN = "sequence_number"', 'SEQ_COLUMN = "' + C['sequence_number'] + '"')])
     spec = read('db/oracle/gen_db_spec.py')

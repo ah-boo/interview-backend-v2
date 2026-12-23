@@ -9,10 +9,10 @@ import com.interview.experienced.ExpExtractRecovery;
 import com.interview.experienced.ExpGenerationRunner;
 import com.interview.experienced.ExpMailWork;
 import com.interview.experienced.ExpReportWork;
-import com.interview.newgrad.NewGradBriefFill;
-import com.interview.newgrad.NewGradGenerationRunner;
-import com.interview.newgrad.NewGradRegenPlanRunner;
-import com.interview.newgrad.NewGradSeasonCloser;
+import com.interview.newgrad.generation.service.NewGradBriefFill;
+import com.interview.newgrad.generation.service.NewGradGenerationRunner;
+import com.interview.newgrad.generation.service.NewGradRegenPlanRunner;
+import com.interview.newgrad.season.service.NewGradSeasonCloser;
 import com.interview.user.PermissionInitializer;
 
 import lombok.RequiredArgsConstructor;

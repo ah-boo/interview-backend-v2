@@ -5,8 +5,8 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.interview.newgrad.generation.vo.NewGradReportStateRow;
-import com.interview.newgrad.generation.vo.NewGradSetCountRow;
+import com.interview.newgrad.generation.dto.NewGradReportStateRow;
+import com.interview.newgrad.generation.dto.NewGradSetCountRow;
 
 /** 신입 질문의 조회 매퍼(SQL 은 resources/mapper/newgrad/NewGradQuestionQueryMapper.xml). */
 @Mapper

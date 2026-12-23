@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.vo.ApplicantType;
-import com.interview.agentconfig.vo.Track;
+import com.interview.agentconfig.dto.ApplicantType;
+import com.interview.agentconfig.dto.Track;
 import com.interview.newgrad.applicant.service.NewGradRowMapper;
 import com.interview.newgrad.generation.service.NewGradCandidates;
 

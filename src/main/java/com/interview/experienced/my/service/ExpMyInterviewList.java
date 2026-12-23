@@ -10,12 +10,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.auth.vo.CurrentUser;
+import com.interview.auth.dto.CurrentUser;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.experienced.common.service.ExperiencedProperties;
+import com.interview.experienced.my.dto.ExpMyInterviewRow;
 import com.interview.experienced.my.mapper.ExperiencedMyQueryMapper;
-import com.interview.experienced.my.vo.ExpMyInterviewRow;
 import com.interview.experienced.report.service.ExpReportWork;
 import com.interview.experienced.schedule.service.ExpScheduleItems;
 import com.interview.experienced.schedule.service.ExperiencedScheduleService;

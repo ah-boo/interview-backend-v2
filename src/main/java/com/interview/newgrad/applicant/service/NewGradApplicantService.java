@@ -26,9 +26,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.dto.AgentConfigDtos;
+import com.interview.agentconfig.dto.ApplicantType;
 import com.interview.agentconfig.entity.AuditedRow;
-import com.interview.agentconfig.vo.ApplicantType;
-import com.interview.auth.vo.CurrentUser;
+import com.interview.auth.dto.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
@@ -823,7 +823,7 @@ public class NewGradApplicantService {
         Collections.sort(out, new Comparator<String>() {
             @Override
             public int compare(String x, String y) {
-                int c = Integer.compare(com.interview.agentconfig.vo.InterviewType.rank(x), com.interview.agentconfig.vo.InterviewType.rank(y));
+                int c = Integer.compare(com.interview.agentconfig.dto.InterviewType.rank(x), com.interview.agentconfig.dto.InterviewType.rank(y));
                 return c != 0 ? c : x.compareTo(y);
             }
         });
@@ -885,8 +885,8 @@ public class NewGradApplicantService {
             @Override
             public int compare(NewGradRegenPlan x, NewGradRegenPlan y) {
                 int c = byStart ? x.getScheduledAt().compareTo(y.getScheduledAt()) : 0;
-                c = c != 0 ? c : Integer.compare(com.interview.agentconfig.vo.InterviewType.rank(x.getInterviewKindCode()),
-                        com.interview.agentconfig.vo.InterviewType.rank(y.getInterviewKindCode()));
+                c = c != 0 ? c : Integer.compare(com.interview.agentconfig.dto.InterviewType.rank(x.getInterviewKindCode()),
+                        com.interview.agentconfig.dto.InterviewType.rank(y.getInterviewKindCode()));
                 c = c != 0 ? c : x.getInterviewKindCode().compareTo(y.getInterviewKindCode());
                 return c != 0 ? c : x.getRecruitmentId().compareTo(y.getRecruitmentId());
             }

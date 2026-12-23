@@ -7,7 +7,7 @@
        숨기는 지원자 = 유형이 있고(지우지 않은 지원자 줄의 유형이 비지 않음), 그 지원자의 맞춰진(MATCHED) · 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다
        (ExpStore.Snapshot.hidden 과 같은 규칙. 규칙을 바꾸면 둘을 함께 고친다). 맞춰진 일정이 없으면 숨기지 않는다(NULL 을 hideBefore 로 바꿔 견준다).
        유형이 빈 것은 LENGTH 로 본다(Oracle 은 빈 글이 NULL 이라 = '' 로 견줄 수 없다) -->
-  <select id="findMyInterviews" resultType="com.interview.experienced.my.vo.ExpMyInterviewRow">
+  <select id="findMyInterviews" resultType="com.interview.experienced.my.dto.ExpMyInterviewRow">
     SELECT s.INTV_ID AS interview_id,
            s.SCHD_NO AS schedule_number,
            s.APLCNT_NO AS applicant_number,

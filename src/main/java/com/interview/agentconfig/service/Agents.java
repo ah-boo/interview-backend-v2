@@ -9,13 +9,13 @@ import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
+import com.interview.agentconfig.dto.ApplicantType;
+import com.interview.agentconfig.dto.InterviewType;
+import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.Agent;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.agentconfig.repository.AgentRepository;
-import com.interview.agentconfig.vo.ApplicantType;
-import com.interview.agentconfig.vo.InterviewType;
-import com.interview.agentconfig.vo.Track;
-import com.interview.auth.vo.CurrentUser;
+import com.interview.auth.dto.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.user.service.PersonDirectory;
 

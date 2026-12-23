@@ -22,13 +22,13 @@ import com.interview.agentconfig.dto.AgentConfigDtos;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.common.web.PageResponse;
-import com.interview.experienced.applicant.vo.ExpApplicantRefRow;
+import com.interview.experienced.applicant.dto.ExpApplicantRefRow;
 import com.interview.experienced.common.service.ExpStore;
 import com.interview.experienced.common.service.ExpViews;
 import com.interview.experienced.common.service.ExperiencedProperties;
+import com.interview.experienced.schedule.dto.ExpScheduleCountRow;
+import com.interview.experienced.schedule.dto.ExpScheduleRow;
 import com.interview.experienced.schedule.mapper.ExperiencedScheduleQueryMapper;
-import com.interview.experienced.schedule.vo.ExpScheduleCountRow;
-import com.interview.experienced.schedule.vo.ExpScheduleRow;
 
 import lombok.RequiredArgsConstructor;
 

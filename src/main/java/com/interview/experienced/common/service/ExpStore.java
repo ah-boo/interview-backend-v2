@@ -20,6 +20,7 @@ import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
+import com.interview.experienced.applicant.dto.ExpApplicantStateRow;
 import com.interview.experienced.applicant.entity.ExpApplicant;
 import com.interview.experienced.applicant.entity.ExpApplicantActivity;
 import com.interview.experienced.applicant.entity.ExpApplicantCertificate;
@@ -36,7 +37,6 @@ import com.interview.experienced.applicant.repository.ExpApplicantMotivationRepo
 import com.interview.experienced.applicant.repository.ExpApplicantRepository;
 import com.interview.experienced.applicant.repository.ExpApplicantResearchCareerRepository;
 import com.interview.experienced.applicant.repository.ExpApplicantWorkCareerRepository;
-import com.interview.experienced.applicant.vo.ExpApplicantStateRow;
 import com.interview.experienced.attachment.entity.ExpAttachment;
 import com.interview.experienced.attachment.repository.ExpAttachmentRepository;
 import com.interview.experienced.attachment.service.ExpAttachments;

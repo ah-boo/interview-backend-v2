@@ -6,10 +6,10 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.interview.experienced.applicant.vo.ExpApplicantRefRow;
-import com.interview.experienced.schedule.vo.ExpInterviewerRow;
-import com.interview.experienced.schedule.vo.ExpScheduleCountRow;
-import com.interview.experienced.schedule.vo.ExpScheduleRow;
+import com.interview.experienced.applicant.dto.ExpApplicantRefRow;
+import com.interview.experienced.schedule.dto.ExpInterviewerRow;
+import com.interview.experienced.schedule.dto.ExpScheduleCountRow;
+import com.interview.experienced.schedule.dto.ExpScheduleRow;
 
 /**
  * 관리자 > 경력 > 면접 일정의 조회 매퍼(SQL 은 resources/mapper/experienced/ExperiencedScheduleQueryMapper.xml).

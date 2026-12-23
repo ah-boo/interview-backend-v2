@@ -12,8 +12,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.AuditedRow;
-import com.interview.agentconfig.vo.Track;
 import com.interview.common.Times;
 import com.interview.experienced.schedule.entity.ExpInterviewSchedule;
 import com.interview.experienced.schedule.entity.ExpInterviewScheduleInterviewer;

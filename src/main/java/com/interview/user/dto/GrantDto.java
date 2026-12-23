@@ -9,7 +9,6 @@ import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.interview.user.entity.PermissionAssignment;
-import com.interview.user.vo.GrantState;
 
 import lombok.Getter;
 

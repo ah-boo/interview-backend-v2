@@ -41,11 +41,11 @@ import com.interview.experienced.generation.service.ExpQuestions;
 import com.interview.experienced.room.entity.ExpInterviewSession;
 import com.interview.experienced.room.repository.ExpInterviewSessionRepository;
 import com.interview.experienced.schedule.service.ExpInterviewSchedules;
+import com.interview.experienced.sync.dto.ExpImportCountRow;
 import com.interview.experienced.sync.entity.ExpImport;
 import com.interview.experienced.sync.entity.ExpImportResult;
 import com.interview.experienced.sync.repository.ExpImportRepository;
 import com.interview.experienced.sync.repository.ExpImportResultRepository;
-import com.interview.experienced.sync.vo.ExpImportCountRow;
 
 import lombok.RequiredArgsConstructor;
 

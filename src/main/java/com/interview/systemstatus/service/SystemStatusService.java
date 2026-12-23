@@ -15,8 +15,8 @@ import com.interview.agent.AgentClient;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.common.Times;
 import com.interview.experienced.common.service.ExperiencedStatusService;
+import com.interview.systemstatus.dto.ServiceStatus;
 import com.interview.systemstatus.dto.SystemStatusDtos;
-import com.interview.systemstatus.vo.ServiceStatus;
 
 import lombok.RequiredArgsConstructor;
 

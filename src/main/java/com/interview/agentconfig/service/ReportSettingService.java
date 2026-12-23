@@ -25,7 +25,7 @@ import com.interview.agentconfig.entity.ReportItem;
 import com.interview.agentconfig.entity.ReportSetting;
 import com.interview.agentconfig.repository.ReportItemRepository;
 import com.interview.agentconfig.repository.ReportSettingRepository;
-import com.interview.auth.vo.CurrentUser;
+import com.interview.auth.dto.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 

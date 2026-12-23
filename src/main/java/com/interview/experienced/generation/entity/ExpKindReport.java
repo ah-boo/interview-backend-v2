@@ -19,7 +19,7 @@ import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.DatedIdGenerator;
 import com.interview.common.YnConverter;
 import com.interview.common.json.JsonNodeConverter;
-import com.interview.experienced.generation.vo.ExpCheckPoint;
+import com.interview.experienced.generation.dto.ExpCheckPoint;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;

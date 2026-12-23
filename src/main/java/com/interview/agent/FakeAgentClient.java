@@ -11,8 +11,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.FollowUpTestDtos;
-import com.interview.common.json.Json;
 import com.interview.agent.dto.ReportDetail;
+import com.interview.common.json.Json;
 
 /**
  * Agent 없이 도는 가짜 구현(app.agent.mode=fake). 테스트와 백엔드 단독 실행에 쓴다.
@@ -166,7 +166,7 @@ public class FakeAgentClient implements AgentClient {
                 item.put("questionTypeName", name);
                 item.put("summary", name + ": " + (major == null ? "" : major + " 전공이고 ") + "지원서에 관련 경험을 적었다.");
                 // 근거는 「지원자 정보.항목」 이름(ApplicantSources. API 명세 4.1): 신입은 에세이, 경력은 근무경력
-                item.putArray("sources").add(request.getTrack() == com.interview.agentconfig.vo.Track.EXPERIENCED ? "근무경력.담당업무" : "에세이.에세이1");
+                item.putArray("sources").add(request.getTrack() == com.interview.agentconfig.dto.Track.EXPERIENCED ? "근무경력.담당업무" : "에세이.에세이1");
             }
             response.setKindSummary(kind);
         }

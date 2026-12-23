@@ -7,8 +7,8 @@ import java.util.Collections;
 import org.junit.jupiter.api.Test;
 
 import com.interview.agentconfig.dto.AgentConfigDtos;
-import com.interview.agentconfig.vo.InterviewType;
-import com.interview.agentconfig.vo.Track;
+import com.interview.agentconfig.dto.InterviewType;
+import com.interview.agentconfig.dto.Track;
 import com.interview.experienced.schedule.service.ExpSchedule;
 
 /** 경력 면접 종류의 이름(2026-12-17 기술면접 · HR면접): 에이전트가 있으면 그 이름, 없으면 경력의 처음 이름, 모르는 코드면 코드. */

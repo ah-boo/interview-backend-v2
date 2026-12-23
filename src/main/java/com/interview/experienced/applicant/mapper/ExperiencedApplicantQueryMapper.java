@@ -6,10 +6,10 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.interview.experienced.applicant.vo.ExpApplicantStateRow;
-import com.interview.experienced.generation.vo.ExpReportStateRow;
-import com.interview.experienced.generation.vo.ExpSetCountRow;
-import com.interview.experienced.sync.vo.ExpImportCountRow;
+import com.interview.experienced.applicant.dto.ExpApplicantStateRow;
+import com.interview.experienced.generation.dto.ExpReportStateRow;
+import com.interview.experienced.generation.dto.ExpSetCountRow;
+import com.interview.experienced.sync.dto.ExpImportCountRow;
 
 /**
  * 관리자 > 경력 > 지원자 · 질문 목록의 조회 매퍼(SQL 은 resources/mapper/experienced/ExperiencedApplicantQueryMapper.xml).

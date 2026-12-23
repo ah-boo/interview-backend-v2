@@ -13,8 +13,8 @@ import javax.persistence.Table;
 import org.hibernate.annotations.GenericGenerator;
 import org.hibernate.annotations.Parameter;
 
+import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.service.AgentConfigService;
-import com.interview.agentconfig.vo.Track;
 import com.interview.common.DatedIdGenerator;
 import com.interview.common.YnConverter;
 

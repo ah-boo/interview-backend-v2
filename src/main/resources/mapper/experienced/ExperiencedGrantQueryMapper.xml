@@ -4,7 +4,7 @@
 
   <!-- 면접위원(사번)마다 맡은 경력 면접 가운데 가장 늦은 시작 시각. 지운 일정 · 지운 면접위원 줄은 뺀다.
        로그인할 때와 사용자 목록을 읽을 때마다 돈다(user.service.GrantService.sync). 전에는 두 표를 통째로 읽어 서버에서 묶었다 -->
-  <select id="findLastInterviews" resultType="com.interview.experienced.common.vo.ExpLastInterviewRow">
+  <select id="findLastInterviews" resultType="com.interview.experienced.common.dto.ExpLastInterviewRow">
     SELECT m.USR_ID AS user_id,
            MAX(s.STRT_DT) AS last_at
       FROM ${tablePrefix}ITV_EXP_INTV_SCHD_INTVR m

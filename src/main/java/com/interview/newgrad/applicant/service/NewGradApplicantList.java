@@ -18,12 +18,12 @@ import com.interview.common.json.Json;
 import com.interview.common.web.PageResponse;
 import com.interview.newgrad.common.service.NewGradKinds;
 import com.interview.newgrad.common.service.NewGradStore;
+import com.interview.newgrad.generation.dto.NewGradReportStateRow;
 import com.interview.newgrad.generation.entity.NewGradPreInterviewReport;
 import com.interview.newgrad.generation.mapper.NewGradQuestionQueryMapper;
 import com.interview.newgrad.generation.service.NewGradBriefFill;
 import com.interview.newgrad.generation.service.NewGradBriefSummary;
 import com.interview.newgrad.generation.service.NewGradQuestions;
-import com.interview.newgrad.generation.vo.NewGradReportStateRow;
 import com.interview.newgrad.season.entity.NewGradRecruitment;
 
 import lombok.RequiredArgsConstructor;

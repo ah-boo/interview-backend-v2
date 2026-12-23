@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agentconfig.dto.AgentConfigDtos;
+import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.Agent;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.agentconfig.entity.FollowUpSetting;
@@ -30,8 +31,7 @@ import com.interview.agentconfig.repository.FollowUpSettingRepository;
 import com.interview.agentconfig.repository.QuestionGenerationSettingRepository;
 import com.interview.agentconfig.repository.QuestionTypeRepository;
 import com.interview.agentconfig.repository.ReportItemRepository;
-import com.interview.agentconfig.vo.Track;
-import com.interview.auth.vo.CurrentUser;
+import com.interview.auth.dto.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 

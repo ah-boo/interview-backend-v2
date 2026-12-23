@@ -56,7 +56,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 
 - 매퍼 인터페이스는 주인 업무의 `mapper` 폴더에 `…QueryMapper` 로 둔다(`@Mapper`). 예: `newgrad/schedule/mapper/NewGradScheduleQueryMapper`.
 - SQL 은 XML 에만 쓴다: `src/main/resources/mapper/<기능>/<매퍼 이름>.xml`. `namespace` 는 매퍼 인터페이스의 전체 이름.
-- 결과는 그 업무의 `vo` 폴더에 둔 조회 전용 클래스(`…Row`)로 받는다. **엔티티로 받지 않는다**(JPA 영속성 컨텍스트와 어긋난다). `resultType` 에 그 클래스의 전체 이름을 쓴다. **SELECT 의 칸마다 `AS 필드를_밑줄로_쓴_이름` 별칭을 단다**(`a.APLCNT_NO AS applicant_number`. 2026-12-17): DB 칸 이름은 약어라 필드와 저절로 맞지 않고, `map-underscore-to-camel-case` 는 별칭을 필드에 맞춘다. 별칭이 빠지면 그 필드는 오류 없이 null 이 된다. `association` · `collection` 으로 중첩해 받지 않고 평평한 줄로 받아 서비스에서 묶는다.
+- 결과는 그 업무의 `dto` 폴더에 둔 조회 전용 클래스(`…Row`)로 받는다. **엔티티로 받지 않는다**(JPA 영속성 컨텍스트와 어긋난다). `resultType` 에 그 클래스의 전체 이름을 쓴다. **SELECT 의 칸마다 `AS 필드를_밑줄로_쓴_이름` 별칭을 단다**(`a.APLCNT_NO AS applicant_number`. 2026-12-17): DB 칸 이름은 약어라 필드와 저절로 맞지 않고, `map-underscore-to-camel-case` 는 별칭을 필드에 맞춘다. 별칭이 빠지면 그 필드는 오류 없이 null 이 된다. `association` · `collection` 으로 중첩해 받지 않고 평평한 줄로 받아 서비스에서 묶는다.
 - 매퍼는 그 기능의 service 만 부른다. 다른 기능의 데이터가 필요하면 지금처럼 그 기능의 service 를 부른다(다른 기능의 표를 조인하는 것은 된다. 그 매퍼의 주인은 화면의 주인 기능이다).
 
 **Oracle 19c 와 H2(Oracle 호환 모드) 양쪽에서 돌아가는 SQL 만**
@@ -123,8 +123,7 @@ mybatis:
 | `repository` | JPA 저장소 |
 | `mapper` | MyBatis 조회 매퍼(`…QueryMapper`). SQL 은 `src/main/resources/mapper/<기능>/` |
 | `entity` | `@Entity` 와 그 키(`…Key`) |
-| `vo` | 조회 결과를 담는 `…Row`, enum, 화면으로 나가지 않는 값 |
-| `dto` | 요청 · 응답의 모양. **새로 만드는 요청 · 응답은 `ObjectNode` 로 조립하지 않고 여기에 클래스로 만든다**(이미 `ObjectNode` 인 것은 그 화면을 고칠 때 바꾼다) |
+| `dto` | 값을 담는 것: 요청 · 응답의 모양, 조회 결과 `…Row`, enum. `vo` 폴더는 따로 두지 않는다(2026-12-23 사용자 결정). `…Row` 는 백엔드 안에서만 쓰고 응답으로 바로 내보내지 않는다. **새로 만드는 요청 · 응답은 `ObjectNode` 로 조립하지 않고 클래스로 만든다**(이미 `ObjectNode` 인 것은 그 화면을 고칠 때 바꾼다) |
 
 - **빈 폴더를 만들지 않는다.** 계층 폴더는 그 계층의 첫 파일이 생길 때 만든다. `.gitkeep` 이나 `package-info` 로 자리만 잡아 두지 않는다. 마지막 파일을 옮기거나 지웠으면 폴더도 지운다.
 - 어느 업무인지 모호하면 `common` 에 넣기 전에 **그 데이터의 주인 업무**를 먼저 찾는다. `common` 에는 두 업무 이상이 실제로 쓰거나 기능 전체에 걸친 것(설정 · 권한의 근거 · 집계)만 둔다.
@@ -152,7 +151,7 @@ mybatis:
 | `experienced` | 관리자 > 경력: 채용 시스템에서 불러온 지원자 정보 일곱 가지(새 구상의 표 일곱. 없는 지원자는 새로 받고, 받은 내용이 하나라도 다른 지원자는 첨부파일 · 사전 리포트 · 질문을 지우고 새로 만든다(읽는 범위는 처음 1년, 그 뒤 7일. 우리 DB 의 값과 칸마다 직접 비교한다 `ExpCompare`. 받은 값은 자르지 않고, 우리 칸보다 길면 `EXP_VALUE_TOO_LONG` 으로 멈춘다. 2026-12-17). 지원자 정보 받기와 면접 일정 받기는 따로 돈다. 유형은 서버가 학력 · 근무경력으로 정한다 `ExpTypes`)와 불러오기 기록 · 지원자별 결과(표 둘. 불러오기 본문은 `ExpImporter`), 첨부파일(표 하나. 원본은 받아서 파일 저장소에 두고 글자를 뽑는다 `ExpAttachments`), 면접 일정과 면접위원(표 둘. 불러올 때마다 갱신하고 유형 + 면접 종류 코드로 에이전트를 맞춘다 `ExpInterviewSchedules`), 지원자의 사전 리포트와 지원자 × 면접 종류의 면접 종류별 리포트 · 확인할 점 · 질문(질문 만들기의 표 다섯. 기본 묶음과 페르소나 묶음. 만들기 · 다시 시도는 `ExpGeneration` 이 AI 작업 표를 거치지 않고 스스로 한다. 스스로 시작하는 규칙은 `ExpAutoGeneration`: 첨부파일이 모두 끝나면 사전 리포트, 유형에 맞는 면접 종류마다 질문(면접 일정이 없어도 만든다. 2026-12-17), 다시 추출이 끝나면 둘 다 다시. HR면접(PERSONALITY) 것은 그 지원자의 기술면접(JOB)이 끝나 AI 리포트 작업이 끝난 뒤에 그 리포트를 Agent 요청에 실어 만든다(2026-12-21. `app.experienced.hr-after-job`. `ExpPreviousInterviews`)), 첨부파일의 글자 추출, 면접 일정. 면접 중 · 뒤의 표 일곱은 이 패키지가 바로 쓴다(2026-12-06. 면접은 일정 한 줄이고 면접 키 `EIV…` 로 가리킨다 `ExpSchedule`): 면접 방 · 질문 목록 · 물었음 · 꼬리 질문 채택은 `ExpRoomController` · `ExpRoomService`(API 명세 17장. 권한은 `ExpRoomAccess`: 그 면접의 면접위원만. 질문 목록 · 물었음 · 채택은 면접위원마다 따로 `ExpRoomQuestions`, 마이크 입장권을 받은 사람이 메인 면접위원), Agent 콜백(받아 적은 말 · 추천 · 다시 받아 적은 말 · 일)은 `ExpInternalRoomController` · `ExpRoomCallbacks`, 면접 뒤 AI 리포트는 `ExpReportWork`(표의 상태로 다시 시도. `common.JobConfig` 의 스레드풀), 리포트 메일은 `ExpMailWork`. 면접위원 권한의 근거는 `ExperiencedGrantSource`, 시스템 상태의 집계는 `ExperiencedStatusService`. 받기 · 추출이 멈춘 첨부파일을 되돌리는 주기 작업은 `ExpExtractRecovery`, prod 에서 견본 연동(가져오는 곳 · 추출기)으로 뜨지 않게 막는 것은 `ExperiencedSourceGuard`. 관리자 화면은 관리자 전용, 면접 방 · 내 화면은 그 면접의 면접위원 |
 
 - 다른 기능의 데이터가 필요하면 그 기능의 **service** 를 부른다. 읽기 전용 조립(예: `experienced.schedule.service.ExpSchedule`)만 repository 를 직접 쓴다.
-- enum, 오류 코드, 설정(`@ConfigurationProperties`)은 **주인 기능의 패키지**에 둔다. 예: `InterviewType` → `agentconfig/vo`, `app.experienced.*` → `experienced/common/service/ExperiencedProperties`, `app.new-grad.*` → `newgrad/common/service/NewGradProperties`, `app.jobs.*` → `common/JobProperties`.
+- enum, 오류 코드, 설정(`@ConfigurationProperties`)은 **주인 기능의 패키지**에 둔다. 예: `InterviewType` → `agentconfig/dto`, `app.experienced.*` → `experienced/common/service/ExperiencedProperties`, `app.new-grad.*` → `newgrad/common/service/NewGradProperties`, `app.jobs.*` → `common/JobProperties`.
 - 오류는 `ApiException.notFound("X_NOT_FOUND", "한국어 메시지")` 처럼 코드 문자열을 바로 쓴다. 응답 모양은 `{ code, message, details }` 로 고정.
 - 시각: DB 는 `LocalDateTime`(`Times.now()`), 응답은 `OffsetDateTime`(`Times.toOffset`), 요청은 `Times.toLocal`.
 - 목록 응답은 `ListResponse`(`{items}`) 또는 `PageResponse`(`{items,page,size,total}`).

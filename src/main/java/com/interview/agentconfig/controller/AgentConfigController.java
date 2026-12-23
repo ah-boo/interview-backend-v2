@@ -22,7 +22,7 @@ import com.interview.agentconfig.service.FollowUpSettingService;
 import com.interview.agentconfig.service.Inputs;
 import com.interview.agentconfig.service.QuestionPrepService;
 import com.interview.agentconfig.service.ReportSettingService;
-import com.interview.auth.vo.CurrentUser;
+import com.interview.auth.dto.CurrentUser;
 import com.interview.common.web.ListResponse;
 
 import lombok.RequiredArgsConstructor;

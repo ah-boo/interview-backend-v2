@@ -5,8 +5,6 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.interview.systemstatus.vo.ServiceStatus;
-
 import lombok.Getter;
 import lombok.Setter;
 

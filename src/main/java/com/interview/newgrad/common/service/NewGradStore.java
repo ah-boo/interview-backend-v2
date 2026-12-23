@@ -20,6 +20,7 @@ import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
+import com.interview.newgrad.applicant.dto.NewGradApplicantRefRow;
 import com.interview.newgrad.applicant.entity.NewGradApplicant;
 import com.interview.newgrad.applicant.entity.NewGradApplicantBasic;
 import com.interview.newgrad.applicant.entity.NewGradApplicantRow;
@@ -35,7 +36,6 @@ import com.interview.newgrad.applicant.repository.NewGradApplicantEssayRepositor
 import com.interview.newgrad.applicant.repository.NewGradApplicantRepository;
 import com.interview.newgrad.applicant.repository.NewGradRowRepository;
 import com.interview.newgrad.applicant.service.NewGradRowMapper;
-import com.interview.newgrad.applicant.vo.NewGradApplicantRefRow;
 import com.interview.newgrad.schedule.entity.NewGradApplicantSchedule;
 import com.interview.newgrad.schedule.entity.NewGradInterviewerGroup;
 import com.interview.newgrad.schedule.entity.NewGradInterviewerSchedule;

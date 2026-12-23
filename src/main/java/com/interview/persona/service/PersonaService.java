@@ -7,13 +7,13 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.interview.auth.vo.CurrentUser;
+import com.interview.auth.dto.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
+import com.interview.persona.dto.BadgeColor;
 import com.interview.persona.dto.PersonaDtos;
 import com.interview.persona.entity.Persona;
 import com.interview.persona.repository.PersonaRepository;
-import com.interview.persona.vo.BadgeColor;
 
 import lombok.RequiredArgsConstructor;
 

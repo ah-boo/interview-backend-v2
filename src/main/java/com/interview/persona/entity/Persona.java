@@ -14,8 +14,8 @@ import org.hibernate.annotations.Parameter;
 
 import com.interview.common.DatedIdGenerator;
 import com.interview.common.YnConverter;
+import com.interview.persona.dto.BadgeColor;
 import com.interview.persona.service.PersonaService;
-import com.interview.persona.vo.BadgeColor;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;

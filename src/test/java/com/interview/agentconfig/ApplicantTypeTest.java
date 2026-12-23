@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-import com.interview.agentconfig.vo.ApplicantType;
-import com.interview.agentconfig.vo.Track;
+import com.interview.agentconfig.dto.ApplicantType;
+import com.interview.agentconfig.dto.Track;
 
 /** 면접자 유형(API 명세의 ApplicantType)의 이름 읽기. */
 class ApplicantTypeTest {

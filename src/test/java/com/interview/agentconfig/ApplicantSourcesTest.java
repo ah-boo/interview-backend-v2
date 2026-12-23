@@ -18,9 +18,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.dto.AgentConfigDtos;
+import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.service.ApplicantMonths;
 import com.interview.agentconfig.service.ApplicantSources;
-import com.interview.agentconfig.vo.Track;
 
 /** 대상 조건에서 고르는 항목이 같은 이름으로 Agent 에 가는가, 시스템 계산 값이 맞는가(2026-12-16). */
 class ApplicantSourcesTest {

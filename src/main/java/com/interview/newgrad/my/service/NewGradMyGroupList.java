@@ -15,13 +15,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.auth.vo.CurrentUser;
+import com.interview.auth.dto.CurrentUser;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.newgrad.common.service.NewGradKinds;
 import com.interview.newgrad.common.service.NewGradNames;
+import com.interview.newgrad.my.dto.NewGradMyGroupRow;
 import com.interview.newgrad.my.mapper.NewGradMyQueryMapper;
-import com.interview.newgrad.my.vo.NewGradMyGroupRow;
 import com.interview.newgrad.schedule.service.NewGradGroups;
 import com.interview.newgrad.season.entity.NewGradRecruitment;
 import com.interview.newgrad.season.service.NewGradSeasons;

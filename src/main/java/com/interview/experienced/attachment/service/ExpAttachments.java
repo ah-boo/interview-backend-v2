@@ -34,7 +34,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.experienced.applicant.vo.ExpApplicantStateRow;
+import com.interview.experienced.applicant.dto.ExpApplicantStateRow;
 import com.interview.experienced.attachment.entity.ExpAttachment;
 import com.interview.experienced.attachment.repository.ExpAttachmentRepository;
 import com.interview.experienced.common.service.ExpKinds;

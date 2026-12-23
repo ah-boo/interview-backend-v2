@@ -7,8 +7,8 @@ import javax.crypto.SecretKey;
 
 import org.springframework.stereotype.Service;
 
-import com.interview.auth.vo.CurrentUser;
-import com.interview.user.vo.UserRole;
+import com.interview.auth.dto.CurrentUser;
+import com.interview.user.dto.UserRole;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;

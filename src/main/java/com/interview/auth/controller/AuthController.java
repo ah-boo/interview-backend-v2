@@ -10,9 +10,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.interview.auth.dto.CurrentUser;
 import com.interview.auth.dto.TokenResponse;
 import com.interview.auth.service.AuthService;
-import com.interview.auth.vo.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.user.dto.UserView;
 import com.interview.user.service.GrantService;

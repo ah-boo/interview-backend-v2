@@ -15,12 +15,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.interview.auth.vo.CurrentUser;
+import com.interview.auth.dto.CurrentUser;
 import com.interview.common.web.ListResponse;
+import com.interview.persona.dto.BadgeColor;
 import com.interview.persona.dto.PersonaDtos;
 import com.interview.persona.entity.Persona;
 import com.interview.persona.service.PersonaService;
-import com.interview.persona.vo.BadgeColor;
 
 import lombok.RequiredArgsConstructor;
 

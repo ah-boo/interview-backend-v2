@@ -17,7 +17,7 @@
                          AND s2.MATCH_STAT = 'MATCHED'), #{hideBefore}) &gt;= #{hideBefore})
   </sql>
 
-  <select id="findApplicants" resultType="com.interview.experienced.applicant.vo.ExpApplicantStateRow">
+  <select id="findApplicants" resultType="com.interview.experienced.applicant.dto.ExpApplicantStateRow">
     SELECT a.APLCNT_NO AS applicant_number,
            a.NM AS name,
            a.APLCNT_TYPE AS applicant_type,
@@ -28,7 +28,7 @@
      ORDER BY a.APLCNT_NO
   </select>
 
-  <select id="findSchedules" resultType="com.interview.experienced.applicant.vo.ExpApplicantStateRow">
+  <select id="findSchedules" resultType="com.interview.experienced.applicant.dto.ExpApplicantStateRow">
     SELECT s.SCHD_NO AS schedule_number,
            s.INTV_ID AS interview_id,
            s.APLCNT_NO AS applicant_number,
@@ -44,7 +44,7 @@
      ORDER BY s.SCHD_NO
   </select>
 
-  <select id="findAttachments" resultType="com.interview.experienced.applicant.vo.ExpApplicantStateRow">
+  <select id="findAttachments" resultType="com.interview.experienced.applicant.dto.ExpApplicantStateRow">
     SELECT f.APLCNT_NO AS applicant_number,
            f.SEQ AS sequence_number,
            f.EXTR_STAT AS extraction_status,
@@ -60,7 +60,7 @@
 
   <!-- 사전 리포트 줄을 상태 칸만 읽는다(내용 CLOB 은 읽지 않는다). 지원자 탭의 "사전 리포트 생성 상태" 요약(2026-12-16).
        숨기는 지원자의 줄도 함께 읽힌다: 세는 쪽(ExpBriefSummary)이 목록의 지원자만 센다 -->
-  <select id="findReportStates" resultType="com.interview.experienced.generation.vo.ExpReportStateRow">
+  <select id="findReportStates" resultType="com.interview.experienced.generation.dto.ExpReportStateRow">
     SELECT r.APLCNT_NO AS applicant_number,
            r.PRE_RPT_ID AS pre_interview_report_id,
            r.GEN_STAT AS generation_status,
@@ -83,7 +83,7 @@
   </sql>
 
   <!-- 불러오기 카드의 수(2026-12-07). 줄을 읽지 않고 센다. 표마다의 줄 수는 숨기는 지원자의 줄을 뺀다 -->
-  <select id="countImportView" resultType="com.interview.experienced.sync.vo.ExpImportCountRow">
+  <select id="countImportView" resultType="com.interview.experienced.sync.dto.ExpImportCountRow">
     SELECT (SELECT COUNT(*) FROM ${tablePrefix}ITV_EXP_APLCNT_MST a WHERE <include refid="visibleApplicant"/>) AS applicant_count,
            (SELECT COUNT(*) FROM ${tablePrefix}ITV_EXP_APLCNT_MST a
              WHERE a.DEL_YN = 'N' AND COALESCE(LENGTH(TRIM(a.APLCNT_TYPE)), 0) = 0)                    AS untyped_count,
@@ -114,7 +114,7 @@
       FROM DUAL
   </select>
   <!-- 지금 쓰는 기본 묶음마다 질문 수를 한 번에 센다(2026-12-07. ExpQuestions 가 지원자가 많을 때 쓴다) -->
-  <select id="countMainsOfCurrentSets" resultType="com.interview.experienced.generation.vo.ExpSetCountRow">
+  <select id="countMainsOfCurrentSets" resultType="com.interview.experienced.generation.dto.ExpSetCountRow">
     SELECT s.QST_SET_ID AS question_set_id,
            COUNT(q.QST_ID) AS question_count
       FROM ${tablePrefix}ITV_EXP_QST_MST s

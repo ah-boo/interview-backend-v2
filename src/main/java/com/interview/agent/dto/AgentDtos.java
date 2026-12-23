@@ -8,8 +8,8 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.agentconfig.vo.InterviewType;
-import com.interview.agentconfig.vo.Track;
+import com.interview.agentconfig.dto.InterviewType;
+import com.interview.agentconfig.dto.Track;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

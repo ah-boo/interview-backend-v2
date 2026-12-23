@@ -22,7 +22,7 @@ import com.interview.agent.AgentException;
 import com.interview.agent.AgentProperties;
 import com.interview.agent.HttpAgentClient;
 import com.interview.agent.dto.FollowUpTestDtos;
-import com.interview.agentconfig.vo.Track;
+import com.interview.agentconfig.dto.Track;
 import com.interview.auth.service.AppSecurityProperties;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;

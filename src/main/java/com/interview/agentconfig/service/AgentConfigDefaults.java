@@ -3,9 +3,9 @@ package com.interview.agentconfig.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.interview.agentconfig.dto.InterviewType;
+import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.Agent;
-import com.interview.agentconfig.vo.InterviewType;
-import com.interview.agentconfig.vo.Track;
 
 
 /**

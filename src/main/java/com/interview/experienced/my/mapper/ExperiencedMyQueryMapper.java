@@ -6,7 +6,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.interview.experienced.my.vo.ExpMyInterviewRow;
+import com.interview.experienced.my.dto.ExpMyInterviewRow;
 
 /** 면접위원 화면(내 경력 면접)의 조회 매퍼(SQL 은 resources/mapper/experienced/ExperiencedMyQueryMapper.xml). */
 @Mapper

@@ -5,7 +5,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.interview.newgrad.applicant.vo.NewGradApplicantRefRow;
+import com.interview.newgrad.applicant.dto.NewGradApplicantRefRow;
 
 /** 관리자 > 신입 > 면접 일정의 조회 매퍼(SQL 은 resources/mapper/newgrad/NewGradScheduleQueryMapper.xml). */
 @Mapper

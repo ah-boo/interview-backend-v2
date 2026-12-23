@@ -14,16 +14,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.AuditedRow;
-import com.interview.agentconfig.vo.Track;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.user.dto.GrantDto;
+import com.interview.user.dto.GrantState;
+import com.interview.user.dto.UserRole;
 import com.interview.user.dto.UserView;
 import com.interview.user.entity.Permission;
 import com.interview.user.entity.PermissionAssignment;
-import com.interview.user.vo.GrantState;
-import com.interview.user.vo.UserRole;
 
 import lombok.RequiredArgsConstructor;
 

@@ -5,7 +5,7 @@
   <!-- 면접 일정 화면이 지원자에서 쓰는 칸만 읽는다(조의 지원자 이름 · 부문 · 직군 · 전공계열 · 유형, 조가 없는 지원자 목록).
        유형은 지원자마다 채용차수로 정해 둔 값이다(2026-12-21. 지원자 목록의 유형 거르기 · 시즌 목록의 유형들이 쓴다).
        전에는 신입 지원자 표와 기본사항 표(80여 칸)를 통째로 읽었다(NewGradStore.readRows) -->
-  <select id="findApplicants" resultType="com.interview.newgrad.applicant.vo.NewGradApplicantRefRow">
+  <select id="findApplicants" resultType="com.interview.newgrad.applicant.dto.NewGradApplicantRefRow">
     SELECT a.APLCNT_NO AS applicant_number,
            a.NM AS name,
            a.APLY_DIV AS apply_division,

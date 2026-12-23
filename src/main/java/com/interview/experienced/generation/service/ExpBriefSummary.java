@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.experienced.generation.vo.ExpReportStateRow;
+import com.interview.experienced.generation.dto.ExpReportStateRow;
 
 /**
  * 지원자 탭의 "사전 리포트 생성 상태" 요약(API 명세의 briefSummary. 2026-12-16).

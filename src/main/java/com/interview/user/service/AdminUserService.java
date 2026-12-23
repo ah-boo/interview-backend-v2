@@ -15,13 +15,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.auth.vo.CurrentUser;
+import com.interview.auth.dto.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
+import com.interview.user.dto.UserRole;
 import com.interview.user.dto.UserView;
 import com.interview.user.entity.Permission;
 import com.interview.user.entity.PermissionAssignment;
-import com.interview.user.vo.UserRole;
 
 import lombok.RequiredArgsConstructor;
 

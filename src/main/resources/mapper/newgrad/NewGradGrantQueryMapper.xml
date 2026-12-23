@@ -5,7 +5,7 @@
   <!-- 면접위원(사번)마다 맡은 신입 평가위원조 가운데 가장 늦은 면접 시각.
        마감(CLOSED)했거나 지운 채용 시즌, 지운 조 · 지운 면접위원 줄, 면접 날짜가 없는 조는 뺀다(두 면접 종류 모두 본다).
        로그인할 때와 사용자 목록을 읽을 때마다 돈다(user.service.GrantService.sync). 전에는 진행 중인 시즌의 일정 표 셋을 통째로 읽어 서버에서 묶었다 -->
-  <select id="findLastInterviews" resultType="com.interview.newgrad.common.vo.NewGradLastInterviewRow">
+  <select id="findLastInterviews" resultType="com.interview.newgrad.common.dto.NewGradLastInterviewRow">
     SELECT m.USR_ID AS user_id,
            MAX(g.INTV_DT) AS last_at
       FROM ${tablePrefix}ITV_NEW_INTVR_SCHD m

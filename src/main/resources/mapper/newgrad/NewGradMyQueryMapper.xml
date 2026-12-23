@@ -19,7 +19,7 @@
                       AND mine.DEL_YN = 'N')
   </sql>
 
-  <select id="findMyGroups" resultType="com.interview.newgrad.my.vo.NewGradMyGroupRow">
+  <select id="findMyGroups" resultType="com.interview.newgrad.my.dto.NewGradMyGroupRow">
     SELECT g.RECRT_ID AS recruitment_id,
            g.INTV_TYPE_CD AS interview_kind_code,
            g.GRP_CD AS group_code,
@@ -29,7 +29,7 @@
   </select>
 
   <!-- 이름 · 부문 · 직군은 신입 지원자 표, 전공계열은 기본사항 표에 있다(둘 다 지우지 않은 줄. 없을 수 있다) -->
-  <select id="findSeats" resultType="com.interview.newgrad.my.vo.NewGradMyGroupRow">
+  <select id="findSeats" resultType="com.interview.newgrad.my.dto.NewGradMyGroupRow">
     SELECT s.RECRT_ID AS recruitment_id,
            s.INTV_TYPE_CD AS interview_kind_code,
            s.GRP_CD AS group_code,
@@ -57,7 +57,7 @@
      ORDER BY s.RECRT_ID, s.INTV_TYPE_CD, s.GRP_CD, s.INTV_SEQ
   </select>
 
-  <select id="findMembers" resultType="com.interview.newgrad.my.vo.NewGradMyGroupRow">
+  <select id="findMembers" resultType="com.interview.newgrad.my.dto.NewGradMyGroupRow">
     SELECT m.RECRT_ID AS recruitment_id,
            m.INTV_TYPE_CD AS interview_kind_code,
            m.GRP_CD AS group_code,

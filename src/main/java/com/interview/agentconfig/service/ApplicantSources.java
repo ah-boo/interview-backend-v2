@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.dto.AgentConfigDtos;
-import com.interview.agentconfig.vo.Track;
+import com.interview.agentconfig.dto.Track;
 
 /**
  * 질문 유형의 대상 조건에서 고를 수 있는 "지원자 정보"와 그 항목. 표로 두지 않고 서버 코드가 준다(`agent-db.md` 2절 7번).

@@ -6,7 +6,7 @@ import com.interview.agent.AgentClient;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.common.Times;
 import com.interview.systemstatus.dto.AiModelDtos;
-import com.interview.systemstatus.vo.ServiceStatus;
+import com.interview.systemstatus.dto.ServiceStatus;
 
 import lombok.RequiredArgsConstructor;
 

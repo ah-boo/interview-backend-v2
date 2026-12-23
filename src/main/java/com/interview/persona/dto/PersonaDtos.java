@@ -5,7 +5,6 @@ import java.util.List;
 
 import com.interview.common.Times;
 import com.interview.persona.entity.Persona;
-import com.interview.persona.vo.BadgeColor;
 
 import lombok.Getter;
 import lombok.Setter;

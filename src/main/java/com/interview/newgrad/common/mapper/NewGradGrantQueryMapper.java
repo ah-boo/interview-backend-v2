@@ -4,7 +4,7 @@ import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
 
-import com.interview.newgrad.common.vo.NewGradLastInterviewRow;
+import com.interview.newgrad.common.dto.NewGradLastInterviewRow;
 
 /** 면접위원 권한의 근거를 읽는 조회 매퍼(SQL 은 resources/mapper/newgrad/NewGradGrantQueryMapper.xml). */
 @Mapper

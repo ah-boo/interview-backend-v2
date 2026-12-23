@@ -25,7 +25,7 @@ class PackageStructureTest {
     private static final List<String> FEATURES = Arrays.asList("agentconfig", "auth", "persona", "systemstatus", "user");
     /** 공통 성격이라 나누지 않는 패키지. 새 업무 패키지는 여기가 아니라 위의 둘 가운데 하나에 넣는다. */
     private static final List<String> FLAT = Arrays.asList("agent", "apidocs", "briefing", "common", "internal", "mail", "scheduler", "seed");
-    private static final List<String> LAYERS = Arrays.asList("controller", "service", "repository", "mapper", "entity", "vo", "dto");
+    private static final List<String> LAYERS = Arrays.asList("controller", "service", "repository", "mapper", "entity", "dto");
 
     private static final Pattern COMMENT = Pattern.compile("/\\*.*?\\*/|//[^\\n]*", Pattern.DOTALL);
     private static final Pattern ENTITY = Pattern.compile("^@(Entity|Embeddable|MappedSuperclass)\\b", Pattern.MULTILINE);
@@ -77,13 +77,13 @@ class PackageStructureTest {
                 String must = layerOf(f);
                 boolean strict = Arrays.asList("controller", "repository", "mapper", "entity").contains(layer.getName());
                 if (must == null ? strict : !must.equals(layer.getName())) {
-                    wrong.add(path(f) + "  → " + (must == null ? "service · vo · dto 가운데 맞는 곳" : path(feature) + "/" + must) + "/ 로");
+                    wrong.add(path(f) + "  → " + (must == null ? "service · dto 가운데 맞는 곳" : path(feature) + "/" + must) + "/ 로");
                 }
             }
         }
     }
 
-    /** 어노테이션과 이름으로 알 수 있는 계층. 모르면 null(service · vo · dto 는 사람이 고른다). */
+    /** 어노테이션과 이름으로 알 수 있는 계층. 모르면 null(service · dto 는 사람이 고른다). */
     private static String layerOf(File f) throws Exception {
         String name = f.getName().replace(".java", "");
         String code = COMMENT.matcher(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)).replaceAll("");
@@ -99,7 +99,7 @@ class PackageStructureTest {
         if (code.contains("@Mapper") || name.endsWith("QueryMapper")) { // 채용 시스템 뷰의 매퍼는 @Mapper 없이 따로 연결한다
             return "mapper";
         }
-        return name.endsWith("Row") ? "vo" : null;
+        return name.endsWith("Row") ? "dto" : null;
     }
 
     /** 돌려주는 값: 이 폴더 아래에 자바 클래스가 있는지. */

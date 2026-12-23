@@ -8,6 +8,8 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.support.ApiTestSupport;
+import com.interview.user.entity.HrDepartment;
+import com.interview.user.repository.HrDepartmentRepository;
 
 /** 부서에 관리자 권한 주기(API 명세 8장. 2026-12-06). 부서는 견본(FakePersonDirectory, resources/people)이다. 시드의 이하린(E1003)은 HW설계팀(D3001)이다. */
 class AdminDepartmentApiTest extends ApiTestSupport {

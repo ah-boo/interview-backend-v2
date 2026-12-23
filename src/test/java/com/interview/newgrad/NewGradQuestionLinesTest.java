@@ -6,6 +6,8 @@ import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
 
+import com.interview.newgrad.generation.service.NewGradQuestions;
+
 /** 예상 답변 유형 · 평가 가이드를 줄바꿈 글 한 칸으로 잇는 규칙(2026-12-15. ITV_NEW_QST_DTL 의 VARCHAR2(400 CHAR)). */
 class NewGradQuestionLinesTest {
 

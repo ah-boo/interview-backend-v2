@@ -1,17 +1,17 @@
-# 신입 지원자 파일 8종과 면접 일정 파일 2종의 열 표(newgrad/ExcelNewGradFileReader 가 읽는다).
+# 신입 지원자 파일 8종과 면접 일정 파일 2종의 열 표(newgrad/applicant/service/ExcelNewGradFileReader 가 읽는다).
 # 고객 엑셀 양식이 정해지면 코드가 아니라 이 파일을 고친다. 위치는 app.new-grad.columns-location.
 #
 # - 첫 행이 열 이름이다. 열 순서는 상관없다. 열 이름(공백 무시)이 key 또는 names 가운데 하나와 같으면 그 열로 읽는다.
 # - 여기에 없는 열은 읽지 않고 버린다(허용 목록 방식).
 # - blind 가 있는 열은 값을 읽지 않는다. 파일에 그 열이 있었다는 사실만 blind 의 이름으로 남긴다.
 #   (생년월일, 국적, 학교 지역. 기준이 바뀌면 여기에서 고친다. 병역은 2026-12-15 사용자 결정으로 블라인드에서 뺐다:
-#   DB 에 저장만 하고 화면 · AI 에는 주지 않는다(AI 로 가는 값은 newgrad/NewGradCandidates, 화면 값은 NewGradApplicantService 가 고른다))
+#   DB 에 저장만 하고 화면 · AI 에는 주지 않는다(AI 로 가는 값은 newgrad/generation/service/NewGradCandidates, 화면 값은 NewGradApplicantService 가 고른다))
 # - kind: text(기본. 글자 그대로) | int(정수) | number(소수) | date(YYYY-MM-DD 로 맞춘다)
 #         | ym(년월. 저장은 YYYYMM, 읽을 때 YYYY-MM) | yn(여부. Y · N 으로 맞춘다)
 # - column: 지원자 정보 8종에서 그 값을 넣는 DB 칸(명명 규칙을 적용한 이름. docs/db-naming-rule.md 부록 B, 2026-12-17). 지원자 정보 8종은 열마다 적는다
 #   (적지 않으면 key 와 같은 이름의 칸을 찾는데, 지금은 그런 칸이 없다). 엔티티의 @Column 이름과 같아야 한다.
 #   기본사항은 신입 지원자 표(ITV_NEW_APLCNT_MST)와 기본사항 표(ITV_NEW_APLCNT_INFO) 가운데 그 칸이 있는 표에 들어간다.
-#   blind 가 아닌 열의 칸이 표에 없으면 서버가 뜨지 않는다(newgrad/NewGradRowMapper).
+#   blind 가 아닌 열의 칸이 표에 없으면 서버가 뜨지 않는다(newgrad/applicant/service/NewGradRowMapper).
 # - required: true 인 열이 없으면 파일을 받지 않는다(400 HEADER_MISSING). 그 값이 빈 줄은 건너뛴다.
 # - 지원자 정보 8종의 key 는 코드가 줄에서 값을 꺼내는 이름이다(처음에 고객이 준 신입 지원자 DB 구조의 칸 이름이었다). 일정 2종의 names 는 일정 엑셀의 열 이름이다.
 files:

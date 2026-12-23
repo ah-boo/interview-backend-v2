@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.experienced.common.service.ExpKinds;
+import com.interview.experienced.common.service.ExpStore;
 
 /**
  * 관리자 > 경력의 불러오기 카드(GET /experienced/applicant-sync)의 수를 SQL 로 센 것이(2026-12-07. ExperiencedApplicantQueryMapper.countImportView)

@@ -15,6 +15,24 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
+import com.interview.experienced.applicant.entity.ExpApplicant;
+import com.interview.experienced.applicant.entity.ExpApplicantEducation;
+import com.interview.experienced.applicant.entity.ExpApplicantSeqKey;
+import com.interview.experienced.applicant.repository.ExpApplicantCertificateRepository;
+import com.interview.experienced.applicant.repository.ExpApplicantEducationRepository;
+import com.interview.experienced.applicant.repository.ExpApplicantMotivationRepository;
+import com.interview.experienced.applicant.repository.ExpApplicantRepository;
+import com.interview.experienced.attachment.entity.ExpAttachment;
+import com.interview.experienced.attachment.repository.ExpAttachmentRepository;
+import com.interview.experienced.common.service.ExpKinds;
+import com.interview.experienced.sync.entity.ExpImport;
+import com.interview.experienced.sync.entity.ExpImportResult;
+import com.interview.experienced.sync.entity.ExpImportResultKey;
+import com.interview.experienced.sync.repository.ExpImportRepository;
+import com.interview.experienced.sync.repository.ExpImportResultRepository;
+import com.interview.experienced.sync.service.ExpImporter;
+import com.interview.experienced.sync.service.ExpImports;
+import com.interview.experienced.sync.service.ExperiencedSource;
 import com.interview.support.ApiTestSupport;
 
 /**

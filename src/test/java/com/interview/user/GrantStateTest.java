@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.interview.user.dto.GrantDto;
+import com.interview.user.dto.GrantState;
 
 /** 면접위원 권한의 상태 계산: 쓸 수 있는 권한 줄에서 센 마지막 면접일 · 만료일과 "오늘"을 바꿔 가며 본다(Spring 없이). */
 class GrantStateTest {

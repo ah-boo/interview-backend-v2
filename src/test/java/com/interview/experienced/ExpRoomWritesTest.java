@@ -14,6 +14,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.experienced.room.entity.ExpInterviewUtterance;
+import com.interview.experienced.room.repository.ExpFollowUpRecommendationRepository;
+import com.interview.experienced.room.repository.ExpInterviewSessionRepository;
+import com.interview.experienced.room.repository.ExpInterviewUtteranceRepository;
+import com.interview.experienced.room.repository.ExpQuestionAskedMarkRepository;
+import com.interview.experienced.room.service.ExpRoomCallbacks;
 import com.interview.support.ApiTestSupport;
 
 /**

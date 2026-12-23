@@ -31,6 +31,14 @@ import org.springframework.web.client.RestTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.experienced.common.service.ExpKinds;
+import com.interview.experienced.common.service.ExpRows;
+import com.interview.experienced.common.service.ExpStore;
+import com.interview.experienced.common.service.ExperiencedProperties;
+import com.interview.experienced.sync.service.ExperiencedFileApiClient;
+import com.interview.experienced.sync.service.ExperiencedSource;
+import com.interview.experienced.sync.service.ExperiencedViewDb;
+import com.interview.experienced.sync.service.ViewExperiencedSource;
 
 /**
  * 채용 시스템의 뷰를 읽는 구현(app.experienced.source=view. 2026-12-09)이 견본(FakeExperiencedSource)과 같은 줄을 주는지 본다.

@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.interview.common.JobConfig;
+import com.interview.newgrad.season.service.NewGradSeasonCloser;
 import com.interview.scheduler.Schedules;
 import com.interview.support.ApiTestSupport;
 import com.interview.support.JobLockRows;

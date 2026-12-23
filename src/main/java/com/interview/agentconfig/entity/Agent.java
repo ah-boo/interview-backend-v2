@@ -1,0 +1,82 @@
+package com.interview.agentconfig.entity;
+
+import javax.persistence.Column;
+import javax.persistence.Convert;
+import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
+import javax.persistence.GeneratedValue;
+import javax.persistence.Id;
+import javax.persistence.Index;
+import javax.persistence.Table;
+
+import org.hibernate.annotations.GenericGenerator;
+import org.hibernate.annotations.Parameter;
+
+import com.interview.agentconfig.dto.Track;
+import com.interview.agentconfig.service.AgentConfigService;
+import com.interview.common.DatedIdGenerator;
+import com.interview.common.YnConverter;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/**
+ * 에이전트(= 면접 종류 하나). 새 DB 구상의 표 `agent` 를 따른다(`docs/db-v2/20261204/agent-db.md` 3.1. 2026-12-05 옮김).
+ * 구분 → 유형 → 면접 종류 여러 개. 질문 준비 · 꼬리 질문 추천 · 리포트 작성 설정을 한 줄씩 가진다(같은 `AGENT_ID`).
+ *
+ * <p>- ID 는 글자다: AGT + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리({@link DatedIdGenerator}).
+ * <br>- 유형은 표가 아니라 코드다(enum `ApplicantType`). 유형이 구분을 정하므로 `track` 은 겹친 값이고 목록을 나누는 데 쓴다.
+ * <br>- 같은 유형의 지우지 않은 면접 종류끼리 코드와 이름이 겹치지 않는다. 설계는 함수 유니크 인덱스로 막는데 JPA 와 H2 로는 적을 수 없어
+ * 서버 검사({@link AgentConfigService})만 있다.
+ */
+@Entity
+@Table(name = "ITV_AGENT_MST", indexes = @Index(name = "IX_ITV_AGENT_MST_01", columnList = "APLCNT_TYPE"))
+@Getter
+@Setter
+@NoArgsConstructor
+public class Agent extends AuditedRow {
+
+    @Id
+    @GeneratedValue(generator = "agentId")
+    @GenericGenerator(name = "agentId", strategy = DatedIdGenerator.STRATEGY, parameters = {
+            @Parameter(name = "sequence_name", value = "ITV_CMN_SEQ"),
+            @Parameter(name = "increment_size", value = "1"),
+            @Parameter(name = DatedIdGenerator.PREFIX, value = "AGT") })
+    @Column(name = "AGENT_ID", length = 20)
+    private String id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "TRACK", nullable = false, length = 20)
+    private Track track;
+
+    /** 유형 코드(OPEN, INTERN, CAREER ...). */
+    @Column(name = "APLCNT_TYPE", nullable = false, length = 30)
+    private String applicantType;
+
+    /** 면접 종류 코드. 경력은 관리자가 적고(채용 시스템이 면접 일정에 주는 값), 신입은 시스템이 KIND_ + ID 의 날짜 · 번호 16자리로 붙인다. */
+    @Column(name = "INTV_TYPE_CD", nullable = false, length = 30)
+    private String code;
+
+    @Column(name = "INTV_TYPE_NM", nullable = false, length = 100)
+    private String name;
+
+    /** 면접 AI 사용 여부(녹음 · 실시간 꼬리 질문 · AI 리포트). */
+    @Convert(converter = YnConverter.class)
+    @Column(name = "AI_USE_YN", nullable = false, length = 1)
+    private Boolean liveEnabled = Boolean.FALSE;
+
+    /** 사용 여부. 켜져 있는 면접 종류마다 지원자의 질문을 만든다. 새로 더하면 N. */
+    @Convert(converter = YnConverter.class)
+    @Column(name = "USE_YN", nullable = false, length = 1)
+    private Boolean enabled = Boolean.FALSE;
+
+    public boolean isLiveEnabled() {
+        return Boolean.TRUE.equals(liveEnabled);
+    }
+
+    public boolean isEnabled() {
+        return Boolean.TRUE.equals(enabled);
+    }
+}

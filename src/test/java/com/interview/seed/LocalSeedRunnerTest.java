@@ -10,8 +10,8 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.interview.agentconfig.QuestionType;
-import com.interview.agentconfig.QuestionTypeRepository;
+import com.interview.agentconfig.entity.QuestionType;
+import com.interview.agentconfig.repository.QuestionTypeRepository;
 import com.interview.support.ApiTestSupport;
 
 /** 로컬 견본 질문 유형(2026-12-14)은 화면과 같은 검사를 거쳐 들어간다. 검사에 걸린 에이전트는 통째로 넣지 않는다. */

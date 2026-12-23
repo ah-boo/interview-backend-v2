@@ -12,6 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.interview.common.JobConfig;
+import com.interview.experienced.common.service.ExperiencedProperties;
+import com.interview.experienced.sync.repository.ExpImportRepository;
+import com.interview.experienced.sync.service.ExpAutoSync;
 import com.interview.scheduler.Schedules;
 import com.interview.support.ApiTestSupport;
 import com.interview.support.JobLockRows;

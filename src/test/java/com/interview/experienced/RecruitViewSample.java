@@ -17,6 +17,9 @@ import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.experienced.common.service.ExpKinds;
+import com.interview.experienced.common.service.ExperiencedProperties;
+import com.interview.experienced.sync.service.FakeExperiencedSource;
 
 /**
  * 채용 시스템의 DB 를 흉내 낸 것: 견본(FakeExperiencedSource)의 줄을 표(T_EXP_…)에 넣고 그 위에 지어낸 뷰(V_EXP_…)를 둔다.

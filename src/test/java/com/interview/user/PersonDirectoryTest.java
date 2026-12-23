@@ -7,6 +7,9 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.interview.user.service.FakePersonDirectory;
+import com.interview.user.service.PersonDirectory;
+
 /** 견본 사람 정보(FakePersonDirectory): 사내 USERS · DEPARTMENT 를 흉내 낸 리소스 people/*.tsv 를 읽는다. */
 class PersonDirectoryTest {
 

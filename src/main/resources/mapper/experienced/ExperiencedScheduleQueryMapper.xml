@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.interview.experienced.ExperiencedScheduleQueryMapper">
+<mapper namespace="com.interview.experienced.schedule.mapper.ExperiencedScheduleQueryMapper">
 
   <!-- 숨기는 지원자의 면접이 아니다(일정 s, 그 지원자 a 를 조인한 자리에서 쓴다).
        숨기는 지원자 = 유형이 있고(지우지 않은 지원자 줄의 유형이 비지 않음), 그 지원자의 맞춰진(MATCHED) · 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다
@@ -49,7 +49,7 @@
            r.END_DT              AS session_ended_at
   </sql>
 
-  <select id="findSchedule" resultType="com.interview.experienced.ExpScheduleRow">
+  <select id="findSchedule" resultType="com.interview.experienced.schedule.dto.ExpScheduleRow">
     <include refid="scheduleColumns"/>
     <include refid="scheduleWithApplicant"/>
       LEFT JOIN ${tablePrefix}ITV_EXP_INTV_SESS r ON r.INTV_ID = s.INTV_ID
@@ -69,7 +69,7 @@
   </select>
 
   <!-- 끝난 면접(지우지 않은 방이 ENDED). 옛 구현이 "일정의 상태가 DONE 인 줄"을 고르던 것과 같다 -->
-  <select id="findEnded" resultType="com.interview.experienced.ExpScheduleRow">
+  <select id="findEnded" resultType="com.interview.experienced.schedule.dto.ExpScheduleRow">
     <include refid="scheduleColumns"/>
     <include refid="scheduleWithApplicant"/>
       JOIN ${tablePrefix}ITV_EXP_INTV_SESS r ON r.INTV_ID = s.INTV_ID
@@ -80,7 +80,7 @@
      ORDER BY s.SCHD_NO
   </select>
 
-  <select id="findInterviewers" resultType="com.interview.experienced.ExpInterviewerRow">
+  <select id="findInterviewers" resultType="com.interview.experienced.schedule.dto.ExpInterviewerRow">
     SELECT m.INTV_ID AS interview_id,
            m.USR_ID AS user_id,
            m.ATND_YN AS attended
@@ -91,7 +91,7 @@
      ORDER BY m.INTV_ID, m.USR_ID
   </select>
 
-  <select id="countByDay" resultType="com.interview.experienced.ExpScheduleCountRow">
+  <select id="countByDay" resultType="com.interview.experienced.schedule.dto.ExpScheduleCountRow">
     SELECT TRUNC(s.STRT_DT) AS day_start,
            COUNT(*)          AS row_count
     <include refid="scheduleWithApplicant"/>
@@ -103,7 +103,7 @@
      GROUP BY TRUNC(s.STRT_DT)
   </select>
 
-  <select id="countByKindAndType" resultType="com.interview.experienced.ExpScheduleCountRow">
+  <select id="countByKindAndType" resultType="com.interview.experienced.schedule.dto.ExpScheduleCountRow">
     SELECT s.INTV_TYPE_CD AS interview_kind_code,
            a.APLCNT_TYPE AS applicant_type,
            COUNT(*)               AS row_count,
@@ -114,7 +114,7 @@
      GROUP BY s.INTV_TYPE_CD, a.APLCNT_TYPE
   </select>
 
-  <select id="countAll" resultType="com.interview.experienced.ExpScheduleCountRow">
+  <select id="countAll" resultType="com.interview.experienced.schedule.dto.ExpScheduleCountRow">
     SELECT COUNT(*)                          AS row_count,
            COUNT(DISTINCT TRUNC(s.STRT_DT)) AS day_count
     <include refid="scheduleWithApplicant"/>
@@ -135,7 +135,7 @@
        last_at: 그 지원자의 맞춰진(MATCHED) · 지우지 않은 일정 가운데 가장 늦은 시작(맞춰진 일정이 없으면 NULL).
        숨기지 않는 지원자 = 유형이 없거나, 맞춰진 일정이 없거나, 마지막 면접이 hideBefore 보다 앞이 아니다.
        "NOT (유형 있음 AND last_at < hideBefore)" 로 쓰면 일정이 없는 지원자(last_at 이 NULL)가 조건이 NULL 이 되어 빠진다(견주기 테스트가 잡았다) -->
-  <select id="countApplicants" resultType="com.interview.experienced.ExpScheduleCountRow">
+  <select id="countApplicants" resultType="com.interview.experienced.schedule.dto.ExpScheduleCountRow">
     SELECT COUNT(*)                                                  AS applicant_count,
            COUNT(CASE WHEN t.last_at &lt; #{todayStart} THEN 1 END) AS kept_count
       FROM (SELECT a.APLCNT_NO,
@@ -153,7 +153,7 @@
   </select>
 
   <!-- 면접 일정이 없는 지원자. 숨기는 지원자는 맞춰진 일정이 있는 지원자뿐이라 여기에는 들지 않는다 -->
-  <select id="findUnscheduled" resultType="com.interview.experienced.ExpApplicantRefRow">
+  <select id="findUnscheduled" resultType="com.interview.experienced.applicant.dto.ExpApplicantRefRow">
     SELECT a.APLCNT_NO AS applicant_number,
            a.NM AS name,
            a.APLCNT_TYPE AS applicant_type,

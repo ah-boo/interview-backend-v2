@@ -1,5 +1,5 @@
 # 운영: Oracle + Redis Sentinel. 기본값을 두지 않는다(환경변수가 없으면 뜨지 않는다).
-# INTERNAL_API_KEY, ROOM_TICKET_SECRET 이 개발용 기본값이면 시작할 때 거부한다(auth.SecretsGuard).
+# INTERNAL_API_KEY, ROOM_TICKET_SECRET 이 개발용 기본값이면 시작할 때 거부한다(auth.service.SecretsGuard).
 spring:
   datasource:
     url: ${DB_URL}

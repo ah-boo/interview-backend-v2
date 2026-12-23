@@ -1,7 +1,5 @@
 package com.interview.common;
 
-import com.interview.common.JobConfig;
-
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import lombok.Getter;

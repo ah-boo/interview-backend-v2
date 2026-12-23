@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.json.Json;
+import com.interview.experienced.common.service.ExpTypes;
 
 /** 경력 지원자의 유형 판정(`docs/db-v2/20261204/experienced-db.md` 2절 3번). 학력의 졸업과 근무경력으로 서버가 정한다. */
 class ExpTypesTest {

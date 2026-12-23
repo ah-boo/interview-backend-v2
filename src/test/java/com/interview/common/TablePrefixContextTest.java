@@ -28,13 +28,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
-import com.interview.experienced.ExperiencedApplicantQueryMapper;
-import com.interview.experienced.ExperiencedGrantQueryMapper;
-import com.interview.experienced.ExperiencedMyQueryMapper;
-import com.interview.experienced.ExperiencedScheduleQueryMapper;
-import com.interview.newgrad.NewGradGrantQueryMapper;
-import com.interview.newgrad.NewGradMyQueryMapper;
-import com.interview.newgrad.NewGradScheduleQueryMapper;
+import com.interview.experienced.applicant.mapper.ExperiencedApplicantQueryMapper;
+import com.interview.experienced.common.mapper.ExperiencedGrantQueryMapper;
+import com.interview.experienced.my.mapper.ExperiencedMyQueryMapper;
+import com.interview.experienced.schedule.mapper.ExperiencedScheduleQueryMapper;
+import com.interview.newgrad.common.mapper.NewGradGrantQueryMapper;
+import com.interview.newgrad.my.mapper.NewGradMyQueryMapper;
+import com.interview.newgrad.schedule.mapper.NewGradScheduleQueryMapper;
 import com.interview.support.DesignConstraintsOnH2;
 
 /**

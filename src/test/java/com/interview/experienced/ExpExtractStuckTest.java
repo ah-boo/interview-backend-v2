@@ -11,6 +11,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.interview.common.Times;
+import com.interview.experienced.attachment.entity.ExpAttachment;
+import com.interview.experienced.attachment.repository.ExpAttachmentRepository;
+import com.interview.experienced.attachment.service.AttachmentStore;
+import com.interview.experienced.attachment.service.ExpAttachments;
+import com.interview.experienced.common.service.ExperiencedProperties;
+import com.interview.experienced.sync.service.FakeExperiencedSource;
 import com.interview.support.ApiTestSupport;
 
 /**

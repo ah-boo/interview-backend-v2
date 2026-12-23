@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.interview.experienced.ExperiencedMyQueryMapper">
+<mapper namespace="com.interview.experienced.my.mapper.ExperiencedMyQueryMapper">
 
   <!-- 내가 면접위원인 경력 면접(일정 번호 순). 전에는 일정 · 지원자 · 방 · 질문 묶음을 통째로 읽은 뒤 내 것을 골랐다.
        빼는 것: 지운 일정, 지운 면접위원 줄, 숨기는 지원자의 면접.
        숨기는 지원자 = 유형이 있고(지우지 않은 지원자 줄의 유형이 비지 않음), 그 지원자의 맞춰진(MATCHED) · 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다
        (ExpStore.Snapshot.hidden 과 같은 규칙. 규칙을 바꾸면 둘을 함께 고친다). 맞춰진 일정이 없으면 숨기지 않는다(NULL 을 hideBefore 로 바꿔 견준다).
        유형이 빈 것은 LENGTH 로 본다(Oracle 은 빈 글이 NULL 이라 = '' 로 견줄 수 없다) -->
-  <select id="findMyInterviews" resultType="com.interview.experienced.ExpMyInterviewRow">
+  <select id="findMyInterviews" resultType="com.interview.experienced.my.dto.ExpMyInterviewRow">
     SELECT s.INTV_ID AS interview_id,
            s.SCHD_NO AS schedule_number,
            s.APLCNT_NO AS applicant_number,

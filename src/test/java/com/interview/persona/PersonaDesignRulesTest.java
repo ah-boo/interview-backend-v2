@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.persona.entity.Persona;
+import com.interview.persona.repository.PersonaRepository;
 import com.interview.support.ApiTestSupport;
 
 /**

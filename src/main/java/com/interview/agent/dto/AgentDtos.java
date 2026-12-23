@@ -8,8 +8,8 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.agentconfig.InterviewType;
-import com.interview.agentconfig.Track;
+import com.interview.agentconfig.dto.InterviewType;
+import com.interview.agentconfig.dto.Track;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -35,7 +35,7 @@ public final class AgentDtos {
         private String jobTitle;
         /**
          * 직무 기술서. 신입은 싣지 않는다. 경력은 사전 리포트 · 면접 종류별 리포트(확인할 점) · 질문 만들기에 지원자의 코드 넷
-         * (사업부 · 대 · 중 · 소직무)이 모두 맞는 JD 를 싣는다(2026-12-18. experienced.ExpJobDescriptions). 없으면 보내지 않는다.
+         * (사업부 · 대 · 중 · 소직무)이 모두 맞는 JD 를 싣는다(2026-12-18. experienced.generation.service.ExpJobDescriptions). 없으면 보내지 않는다.
          */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String jdText;
@@ -168,7 +168,7 @@ public final class AgentDtos {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class CandidatePart {
-        /** 지원자 정보 이름 → 항목 이름 → 값(API 명세 4.1. 대상 조건의 「지원자 정보.항목」과 같은 이름). 만드는 곳은 agentconfig.ApplicantSources.profile. */
+        /** 지원자 정보 이름 → 항목 이름 → 값(API 명세 4.1. 대상 조건의 「지원자 정보.항목」과 같은 이름). 만드는 곳은 agentconfig.service.ApplicantSources.profile. */
         private java.util.Map<String, Object> profile;
     }
 

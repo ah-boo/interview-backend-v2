@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
 
 import com.interview.common.InhouseTable;
 import com.interview.common.SchedulerLockRow;
-import com.interview.user.HrDepartment;
-import com.interview.user.HrUser;
+import com.interview.user.entity.HrDepartment;
+import com.interview.user.entity.HrUser;
 
 /**
  * 사내에 이미 있는 표를 흉내 낸 엔티티(@InhouseTable. 2026-12-18 USERS · DEPARTMENT)와 개발 DB 용 스크립트(db/oracle/inhouse/hr-tables.sql)가 맞는지 본다.

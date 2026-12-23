@@ -15,19 +15,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
-import com.interview.experienced.ExpInterviewSchedule;
-import com.interview.experienced.ExpInterviewScheduleInterviewer;
-import com.interview.experienced.ExpInterviewScheduleInterviewerRepository;
-import com.interview.experienced.ExpInterviewScheduleRepository;
-import com.interview.newgrad.NewGradInterviewerGroup;
-import com.interview.newgrad.NewGradInterviewerGroupRepository;
-import com.interview.newgrad.NewGradInterviewerSchedule;
-import com.interview.newgrad.NewGradInterviewerScheduleRepository;
-import com.interview.newgrad.NewGradRecruitment;
-import com.interview.newgrad.NewGradRecruitmentRepository;
+import com.interview.experienced.schedule.entity.ExpInterviewSchedule;
+import com.interview.experienced.schedule.entity.ExpInterviewScheduleInterviewer;
+import com.interview.experienced.schedule.repository.ExpInterviewScheduleInterviewerRepository;
+import com.interview.experienced.schedule.repository.ExpInterviewScheduleRepository;
+import com.interview.newgrad.schedule.entity.NewGradInterviewerGroup;
+import com.interview.newgrad.schedule.entity.NewGradInterviewerSchedule;
+import com.interview.newgrad.schedule.repository.NewGradInterviewerGroupRepository;
+import com.interview.newgrad.schedule.repository.NewGradInterviewerScheduleRepository;
+import com.interview.newgrad.season.entity.NewGradRecruitment;
+import com.interview.newgrad.season.repository.NewGradRecruitmentRepository;
 import com.interview.support.ApiTestSupport;
+import com.interview.user.entity.PermissionAssignment;
+import com.interview.user.repository.PermissionAssignmentRepository;
+import com.interview.user.service.PermissionService;
 
 /**
  * 사용자와 권한(API 명세의 "사용자와 권한 · 내 메모" 절): 사용자 목록, 인사 정보 찾기, 관리자 추가, 역할 바꾸기, 면접위원 권한과 로그인 막기.

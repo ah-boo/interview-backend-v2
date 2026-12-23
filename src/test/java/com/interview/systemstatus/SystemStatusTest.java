@@ -15,13 +15,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.FakeAgentClient;
 import com.interview.agent.dto.AgentDtos;
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
-import com.interview.experienced.ExpInterviewReport;
-import com.interview.experienced.ExpInterviewReportRepository;
-import com.interview.experienced.ExpInterviewSession;
-import com.interview.experienced.ExpInterviewSessionRepository;
+import com.interview.experienced.report.entity.ExpInterviewReport;
+import com.interview.experienced.report.repository.ExpInterviewReportRepository;
+import com.interview.experienced.room.entity.ExpInterviewSession;
+import com.interview.experienced.room.repository.ExpInterviewSessionRepository;
 import com.interview.support.ApiTestSupport;
+import com.interview.systemstatus.service.SystemStatusService;
 
 /**
  * 시스템 상태(API 명세 2.13)의 모양과 서비스 상태 규칙.

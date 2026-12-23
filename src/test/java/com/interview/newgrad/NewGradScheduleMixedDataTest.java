@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.newgrad.schedule.service.NewGradScheduleService;
 import com.interview.support.ListParity;
 
 /**

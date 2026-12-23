@@ -49,7 +49,7 @@
 - 날짜(`…_date`)는 DATE 형이어도 되고 `YYYY-MM-DD` 글자여도 된다. 다른 모양의 글자면 조회 XML 에서 바꿔 준다.
 - 시각(`start_time` · `end_time`)은 `HH:mm`, 면접 종류(`interview_type`)는 코드 `JOB` · `PERSONALITY`.
 - 예 · 아니오(`is_…`)는 `Y` · `N`. 다른 값이면 조회 XML 에서 `CASE` 로 바꿔 준다.
-- 학력 구분(`edu_level`)의 글자("학사" · "석사" · "박사" …)는 유형 판정이 읽는다. 실제 글자가 다르면 `experienced/ExpTypes` 를 고친다(`docs/open-questions.md` 55번).
+- 학력 구분(`edu_level`)의 글자("학사" · "석사" · "박사" …)는 유형 판정이 읽는다. 실제 글자가 다르면 `experienced/common/service/ExpTypes` 를 고친다(`docs/open-questions.md` 55번).
 - 실제 뷰에 없는 칸은 조회 XML 에서 그 줄을 지운다(빈 값으로 저장된다). 있어야 하는 칸: `applicant_id`, 각 뷰의 `seq`, 첨부파일의 `file_key` · `file_name`, 면접 일정의 `interview_id` · `interview_date` · `start_time`.
 - **블라인드 칸(성별 · 국적)은 읽지 않는다.** 병역(`military_status` · `military_period`)은 2026-12-15 부터 읽어 저장만 한다(화면 · AI 에는 주지 않는다. 실제 뷰에 없으면 조회 XML 에서 그 줄을 지운다). 실제 뷰에 있어도 조회 XML 에 적지 않는다(혹시 읽어 와도 `ExpImporter` 가 저장하기 전에 버린다. `app.experienced.blind-columns`).
 - 뷰에 파일 내용이나 뽑아 둔 글이 있어도 읽지 않는다(우리가 뽑은 글만 쓴다).
@@ -86,10 +86,10 @@ jdbc:oracle:thin:@(DESCRIPTION=
 | 실제 API 가 다른 점 | 바꿀 곳 |
 | --- | --- |
 | 주소, 경로의 모양(예: `/download?key={fileKey}`), 헤더 이름, 인증 키, 제한 시간, 크기 제한 | 설정 `app.experienced.attachment-api.*`(`base-url`, `path`, `auth-header`, `auth-key`, `connect-timeout-seconds`, `read-timeout-seconds`, `max-bytes`) |
-| 응답의 모양(예: JSON 안에 파일), 인증 방식(예: 토큰을 먼저 받는다) | `experienced/ExperiencedFileApiClient` 의 `download` |
+| 응답의 모양(예: JSON 안에 파일), 인증 방식(예: 토큰을 먼저 받는다) | `experienced/sync/service/ExperiencedFileApiClient` 의 `download` |
 | API 가 아니라 공유 폴더 · 뷰에서 받는다 | 같은 `download` 를 그 방식으로 바꾼다 |
 
-받은 뒤의 일은 바뀌지 않는다(`experienced/ExpAttachments`): 원본을 파일 저장소에 두고, 글자를 뽑고, 받지 못하면 "받기 실패"로 남기고, 화면의 "다시 추출"로 다시 받는다.
+받은 뒤의 일은 바뀌지 않는다(`experienced/attachment/service/ExpAttachments`): 원본을 파일 저장소에 두고, 글자를 뽑고, 받지 못하면 "받기 실패"로 남기고, 화면의 "다시 추출"로 다시 받는다.
 크기 제한(기본 20MB)을 넘거나 제한 시간 안에 오지 않은 파일도 받기 실패다.
 
 따로 사내에서 정할 것:

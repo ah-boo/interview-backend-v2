@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
+import com.interview.user.service.PersonDirectoryGuard;
+
 /** 지어낸 견본 사람 정보는 prod 에서 뜨지 않고, dev 는 경고만, local 은 그대로다(2026-12-06 점검 M5). */
 class PersonDirectoryGuardTest {
 

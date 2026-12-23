@@ -12,6 +12,17 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
+import com.interview.experienced.applicant.repository.ExpApplicantRepository;
+import com.interview.experienced.attachment.entity.ExpAttachment;
+import com.interview.experienced.attachment.repository.ExpAttachmentRepository;
+import com.interview.experienced.attachment.service.AttachmentStore;
+import com.interview.experienced.attachment.service.ExpAttachments;
+import com.interview.experienced.common.service.ExpKinds;
+import com.interview.experienced.common.service.ExpStore;
+import com.interview.experienced.common.service.ExperiencedProperties;
+import com.interview.experienced.generation.service.ExpCandidates;
+import com.interview.experienced.report.service.ExpReportWork;
+import com.interview.experienced.sync.service.ExpAutoSync;
 import com.interview.support.ApiTestSupport;
 
 /**

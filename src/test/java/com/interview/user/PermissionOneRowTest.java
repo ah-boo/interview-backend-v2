@@ -20,6 +20,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import com.interview.common.Times;
 import com.interview.support.ApiTestSupport;
+import com.interview.user.entity.Permission;
+import com.interview.user.entity.PermissionAssignment;
+import com.interview.user.repository.PermissionAssignmentRepository;
+import com.interview.user.service.GrantService;
+import com.interview.user.service.PermissionService;
 
 /**
  * 같은 (권한, 사람, 받은 곳)은 한 줄뿐이다(2026-12-06 점검 M1). DB 에는 유니크를 두지 않고(2026-12-17 결정) 서버가 지킨다.

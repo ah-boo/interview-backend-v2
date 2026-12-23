@@ -23,6 +23,9 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
+import com.interview.experienced.common.service.ExperiencedProperties;
+import com.interview.experienced.sync.service.ExperiencedFileApiClient;
+
 /**
  * 첨부파일의 원본을 받는 API(지어낸 모양. 2026-12-09): 파일 키로 하나를 받고, 없으면 null, 그 밖의 실패 · 크기 제한을 넘으면 예외다.
  * 실제 API 는 부르지 않는다(가짜 응답).

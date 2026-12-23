@@ -98,6 +98,8 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 
 ## 폴더 구조
 
+업무로 나누고 그 아래를 계층(`controller` · `service` · `repository` · `mapper` · `entity` · `dto`)으로 나눈다. 규칙과 업무 폴더의 목록은 [AGENTS.md](AGENTS.md) 3장에 있고, `PackageStructureTest` 가 검사한다.
+
 ```
 src/main/java/com/interview/
   common/         오류 응답, 페이지 응답, 시각 변환, JSON 컬럼 변환기, 글자 ID, AI 호출 스레드풀(JobConfig), health
@@ -107,7 +109,9 @@ src/main/java/com/interview/
   agentconfig/    에이전트 관리(질문 유형, 질문 생성 · 꼬리 질문 · 리포트 설정)
   briefing/       신입 질문 · 사전 리포트의 저녁 자동 생성
   newgrad/        관리자 > 신입(시즌, 지원자 · 일정 파일, 사전 리포트 · 질문), 면접위원의 신입 조 면접
+    applicant/ season/ schedule/ generation/ my/ common/
   experienced/    관리자 > 경력(가져오기, 첨부파일, 일정, 사전 리포트 · 질문), 면접 방 · Agent 콜백, 면접 뒤 리포트 · 메일
+    applicant/ attachment/ sync/ schedule/ generation/ room/ report/ my/ common/
   mail/           메일을 보내는 곳(MailSender)
   agent/          Agent 클라이언트(HTTP / Fake)
   internal/       X-Internal-Key 필터

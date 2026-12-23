@@ -15,7 +15,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.interview.auth.SecurityErrorWriter;
+import com.interview.auth.service.SecurityErrorWriter;
 
 /** /internal/v1/** 는 X-Internal-Key 헤더로만 들어온다(Agent 콜백). */
 public class InternalKeyFilter extends OncePerRequestFilter {

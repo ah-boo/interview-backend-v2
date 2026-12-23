@@ -15,12 +15,13 @@ import org.springframework.web.bind.annotation.RestController;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.auth.CurrentUser;
-import com.interview.newgrad.common.controller.NewGradController;
+import com.interview.newgrad.applicant.controller.NewGradApplicantController;
+import com.interview.newgrad.schedule.controller.NewGradScheduleController;
 import com.interview.newgrad.season.service.NewGradSeasonService;
 
 import lombok.RequiredArgsConstructor;
 
-/** 관리자 > 신입 > 채용 시즌(API 명세 10.4). 관리자만 쓴다. 시즌 안의 지원자 · 일정 경로는 {@link NewGradController} 에 있다. */
+/** 관리자 > 신입 > 채용 시즌(API 명세 10.4). 관리자만 쓴다. 시즌 안의 지원자 · 일정 경로는 {@link NewGradApplicantController} · {@link NewGradScheduleController} 에 있다. */
 @RestController
 @RequestMapping("/api/v1/new-grad/seasons")
 @PreAuthorize("hasRole('ADMIN')")

@@ -9,12 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import javax.validation.Valid;
-import javax.validation.constraints.Min;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -42,12 +36,11 @@ import com.interview.experienced.room.entity.ExpInterviewUtterance;
 import com.interview.experienced.room.repository.ExpFollowUpRecommendationRepository;
 import com.interview.experienced.room.repository.ExpInterviewSessionRepository;
 import com.interview.experienced.room.repository.ExpInterviewUtteranceRepository;
+import com.interview.experienced.room.dto.ExpRoomDtos.FollowUpInput;
+import com.interview.experienced.room.dto.ExpRoomDtos.UtteranceInput;
 import com.interview.persona.Persona;
 import com.interview.persona.PersonaParts;
 import com.interview.persona.PersonaService;
-
-import lombok.Getter;
-import lombok.Setter;
 
 /**
  * Agent → 백엔드 콜백(API 명세 5장. 2026-12-06 부터 방 ID 는 `ERM…`, 질문 ID 는 `EQI…`/`EFR…`).
@@ -402,71 +395,5 @@ public class ExpRoomCallbacks {
 
     private static String cut(String s, int max) {
         return s == null || s.isEmpty() ? null : s.length() <= max ? s : s.substring(0, max);
-    }
-
-    /** Agent 가 보내는 전사 한 줄(5장의 utterances / refined-transcript 의 items[]). */
-    @Getter
-    @Setter
-    public static class UtteranceInput {
-        @NotNull
-        @Min(1)
-        private Integer seq;
-        private String speaker;
-        private String speakerMethod;
-        private String rawText;
-        private String refinedText;
-        private Long startMs;
-        private Long endMs;
-        /** 맞춘 질문의 ID(`EQI…` 또는 `EFR…`). */
-        private String matchedQuestionId;
-    }
-
-    /** Agent 가 보내는 꼬리 질문 후보 한 건. */
-    @Getter
-    @Setter
-    public static class FollowUpInput {
-        private String clientId;
-        @NotBlank
-        private String text;
-        private String rationale;
-        /** ANSWER · PREPARED(선택. 없으면 ANSWER). */
-        private String origin;
-    }
-
-    @Getter
-    @Setter
-    public static class UtterancesRequest {
-        @NotNull
-        @Valid
-        private List<UtteranceInput> items;
-    }
-
-    @Getter
-    @Setter
-    public static class FollowUpsRequest {
-        private Integer basedOnSeq;
-        /** 추천을 만든 AI 모델 이름(선택. 2026-12-15) */
-        private String model;
-        @NotEmpty
-        @Valid
-        private List<FollowUpInput> items;
-    }
-
-    @Getter
-    @Setter
-    public static class RefinedTranscriptRequest {
-        private String sttModel;
-        @NotEmpty(message = "보정 전사가 비어 있습니다.")
-        @Valid
-        private List<UtteranceInput> items;
-    }
-
-    @Getter
-    @Setter
-    public static class EventRequest {
-        @NotBlank
-        private String type;
-        private String message;
-        private JsonNode data;
     }
 }

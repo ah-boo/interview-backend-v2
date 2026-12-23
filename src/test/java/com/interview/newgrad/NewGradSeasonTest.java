@@ -25,6 +25,9 @@ import com.interview.newgrad.applicant.repository.NewGradApplicantBasicRepositor
 import com.interview.newgrad.applicant.repository.NewGradApplicantEducationRepository;
 import com.interview.newgrad.applicant.repository.NewGradApplicantRepository;
 import com.interview.newgrad.common.service.NewGradStore;
+import com.interview.newgrad.season.entity.NewGradRecruitment;
+import com.interview.newgrad.season.repository.NewGradRecruitmentRepository;
+import com.interview.newgrad.season.service.NewGradSeasonInitializer;
 import com.interview.newgrad.season.service.NewGradSeasons;
 import com.interview.support.ApiTestSupport;
 
@@ -43,6 +46,10 @@ class NewGradSeasonTest extends ApiTestSupport {
     private NewGradStore rowStore;
     @Autowired
     private NewGradSeasons rowSeasons;
+    @Autowired
+    private NewGradSeasonInitializer initializer;
+    @Autowired
+    private NewGradRecruitmentRepository recruitmentRepository;
     @Autowired
     private NewGradApplicantBasicRepository basicRepository;
     @Autowired
@@ -79,6 +86,28 @@ class NewGradSeasonTest extends ApiTestSupport {
         made.add(sent.get("id").asText());
         assertThat(sent.has("applicantType")).as("보낸 유형은 읽지 않는다").isFalse();
         assertThat(apiGet(admin, SEASONS + "/" + sent.get("id").asText()).expect(200).json.has("applicantType")).isFalse();
+    }
+
+    /** 이름을 바꾸거나 지운 기본 시즌은 서버가 다시 떠도 되살아나지 않는다(2026-12-23). */
+    @Test
+    void renamedOrDeletedDefaultSeasonDoesNotComeBack() throws Exception {
+        NewGradRecruitment season = rowSeasons.defaultSeason();
+        String name = season.getName();
+        try {
+            season.setName("시즌검증 이름 바꿈");
+            season = recruitmentRepository.saveAndFlush(season);
+            initializer.run(null);
+            assertThat(rowSeasons.findDefault()).as("이름을 바꾼 뒤").isNull();
+            season.setName(name);
+            season.setDeleted(true);
+            season = recruitmentRepository.saveAndFlush(season);
+            initializer.run(null);
+            assertThat(rowSeasons.findDefault()).as("지운 뒤").isNull();
+        } finally {
+            season.setName(name);
+            season.setDeleted(false);
+            recruitmentRepository.saveAndFlush(season);
+        }
     }
 
     @Test

@@ -36,11 +36,17 @@ public class ExpImports {
     /** 이 서버가 지금 돌리고 있는 불러오기 기록의 ID(시작할 때 넣고 {@link #finished} 가 뺀다). */
     private final Set<String> working = ConcurrentHashMap.newKeySet();
 
+    /** 지금 정말 불러오는 중인가. 불러오던 서버가 멈춰 "불러오는 중"으로 남은 줄이면 false(다시 불러올 수 있다). */
+    public boolean isRunning(ExpImport i, LocalDateTime now) {
+        return ExpImport.RUNNING.equals(i.getStatus())
+                && (working.contains(i.getId()) || i.getCreatedAt().isAfter(now.minusMinutes(STALE_MINUTES)));
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public ExpImport begin(String who, String kind) {
         LocalDateTime now = Times.now();
         for (ExpImport running : importRepository.findByStatus(ExpImport.RUNNING)) {
-            if (working.contains(running.getId()) || running.getCreatedAt().isAfter(now.minusMinutes(STALE_MINUTES))) {
+            if (isRunning(running, now)) {
                 throw new ApiException(HttpStatus.CONFLICT, "IMPORT_RUNNING", "지원자 정보를 불러오는 중입니다. 끝난 뒤에 다시 해 주세요.");
             }
             running.setStatus(ExpImport.FAILED);

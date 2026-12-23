@@ -40,6 +40,7 @@ public class ExpAutoSync {
     private final ExperiencedSyncService syncService;
     private final ExperiencedProperties props;
     private final ExpImportRepository importRepository;
+    private final ExpImports imports;
 
     /** 잠금 이름. 서버가 여러 대여도 한 대만 가져온다(잠금 표 SHEDLOCK. JobConfig). */
     public static final String LOCK = "exp-auto-sync";
@@ -81,7 +82,9 @@ public class ExpAutoSync {
         // 지원자 정보 · 면접 일정 받기 가운데 하나라도 놓쳤으면(없거나, 그때보다 앞이거나, 실패했다) 채운다(둘 다 다시 돈다)
         for (String kind : new String[] { ExpImport.KIND_APPLICANT, ExpImport.KIND_SCHEDULE }) {
             ExpImport latest = importRepository.findFirstByKindAndDeletedFalseOrderByCreatedAtDescIdDesc(kind).orElse(null);
-            if (latest == null || latest.getCreatedAt().isBefore(due) || ExpImport.FAILED.equals(latest.getStatus())) {
+            // 불러오던 서버가 멈춰 "불러오는 중"으로 남은 것도 놓친 것이다(2026-12-23)
+            if (latest == null || latest.getCreatedAt().isBefore(due) || ExpImport.FAILED.equals(latest.getStatus())
+                    || (ExpImport.RUNNING.equals(latest.getStatus()) && !imports.isRunning(latest, now))) {
                 return true;
             }
         }

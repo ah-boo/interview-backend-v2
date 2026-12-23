@@ -69,6 +69,7 @@ public class ExpImporter {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ExpImporter.class);
 
     private final ExpStore store;
+    private final ExpImports imports;
     private final ExpImportRepository importRepository;
     private final ExpImportResultRepository resultRepository;
     private final ExpQuestions questions;
@@ -143,7 +144,7 @@ public class ExpImporter {
             if (latest == null) {
                 continue;
             }
-            running = running || ExpImport.RUNNING.equals(latest.getStatus());
+            running = running || imports.isRunning(latest, Times.now());
             if (ExpImport.FAILED.equals(latest.getStatus()) && (failed == null || latest.getCreatedAt().isAfter(failed.getCreatedAt()))) {
                 failed = latest;
             }

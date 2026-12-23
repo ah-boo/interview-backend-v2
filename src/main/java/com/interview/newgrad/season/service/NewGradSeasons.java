@@ -60,7 +60,7 @@ public class NewGradSeasons {
         return season != null && props.getDefaultSeasonName().equals(season.getName());
     }
 
-    /** 기본 시즌. 없으면(지웠으면) 404 SEASON_NOT_FOUND. 서버가 다시 뜰 때 새로 만들어진다. */
+    /** 기본 시즌. 없으면(지웠으면) 404 SEASON_NOT_FOUND. */
     public NewGradRecruitment defaultSeason() {
         NewGradRecruitment season = findDefault();
         if (season == null) {
@@ -75,7 +75,7 @@ public class NewGradSeasons {
         return found.isEmpty() ? null : found.get(0);
     }
 
-    /** 기본 시즌이 없으면 만든다(서버가 뜰 때. 등록아이디 SYSTEM). */
+    /** 기본 시즌이 없으면 만든다(시즌이 하나도 없는 서버가 처음 뜰 때 · 견본. 등록아이디 SYSTEM). */
     public NewGradRecruitment ensureDefault() {
         NewGradRecruitment season = findDefault();
         if (season != null) {

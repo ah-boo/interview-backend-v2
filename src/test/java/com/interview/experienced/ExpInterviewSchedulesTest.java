@@ -775,6 +775,18 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         refresh(base, new HashSet<String>());
     }
 
+    /** 채용 쪽이 오류 없이 0건을 주면(쓸 수 있는 줄이 하나도 없어도) 있던 일정을 지우지 않고 멈춘다(2026-12-23). */
+    @Test
+    void emptyAnswerDoesNotRemoveSchedules() throws Exception {
+        api(HttpMethod.POST, login(WHO), BASE + "/applicant-sync", null).expect(200);
+        int before = schedules.rows().size();
+        ObjectNode bad = row("T3-BAD", NEXT, "JOB", "", "10:00", "11:00", "");
+        for (List<ObjectNode> none : Arrays.asList(new ArrayList<ObjectNode>(), new ArrayList<ObjectNode>(Arrays.asList(bad)))) {
+            assertThatThrownBy(() -> refresh(none, new HashSet<String>())).isInstanceOf(ApiException.class).hasMessageContaining("0건");
+            assertThat(schedules.rows()).hasSize(before);
+        }
+    }
+
     private ExpInterviewSchedules.Result refresh(final List<ObjectNode> rows, final Set<String> started) {
         return refresh(rows, started, Times.now());
     }

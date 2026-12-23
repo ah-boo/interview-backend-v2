@@ -207,6 +207,99 @@ class NewGradUploadCheckTest extends ApiTestSupport {
     // ---- 도우미 ----
 
     /** 리더가 거절하면 그 예외, 받아들이면 null. */
+    /** 년월 열의 날짜 칸은 표시 서식이 무엇이든 그 날짜의 년월로 읽는다(2026-12-23). */
+    @Test
+    void yearMonthDateCellIsReadFromItsDate() throws Exception {
+        double march = org.apache.poi.ss.usermodel.DateUtil.getExcelDate(java.sql.Date.valueOf("2020-03-01"));
+        List<ObjectNode> rows = reader.read(NewGradKinds.EDUCATION, new ByteArrayInputStream(sheet(new String[] { "접수번호", "학력", "입학년월" },
+                new Object[][] { { "YM-1", "학사", new Formatted(march, "mmm-yy") }, { "YM-2", "학사", new Formatted(march, "yyyy-mm-dd") },
+                        { "YM-3", "학사", "2020-03" }, { "YM-4", "학사", Double.valueOf(202003d) }, { "YM-5", "학사", "" } }))).getRows();
+        for (int i = 0; i < 3; i++) {
+            assertThat(rows.get(i).get("admission_ym").asText()).as("%d번째 줄", i + 1).isEqualTo("2020-03");
+        }
+        assertThat(rows.get(3).get("admission_ym").asText()).isEqualTo("202003");
+        assertThat(rows.get(4).get("admission_ym").asText()).isEmpty();
+    }
+
+    /** 한국어 날짜 서식도 날짜 칸이다. 숫자에 년 · 월을 붙인 서식은 숫자 그대로 읽는다(2026-12-23). */
+    @Test
+    void koreanDateFormatsAreReadAsDates() throws Exception {
+        double march = org.apache.poi.ss.usermodel.DateUtil.getExcelDate(java.sql.Date.valueOf("2020-03-05"));
+        String[] formats = { "yyyy\"년\" m\"월\"", "[$-412]yyyy\"년\"\\ m\"월\";@", "yyyy\"년\" m\"월\" d\"일\"" };
+        Object[][] cells = new Object[formats.length + 1][];
+        for (int i = 0; i < formats.length; i++) {
+            cells[i] = new Object[] { "KD-" + i, "학사", new Formatted(march, formats[i]) };
+        }
+        cells[formats.length] = new Object[] { "KD-N", "학사", new Formatted(202003d, "0000\"년\"00\"월\"") };
+        List<ObjectNode> rows = reader.read(NewGradKinds.EDUCATION,
+                new ByteArrayInputStream(sheet(new String[] { "접수번호", "학력", "입학년월" }, cells))).getRows();
+        for (int i = 0; i < formats.length; i++) {
+            assertThat(rows.get(i).get("admission_ym").asText()).as(formats[i]).isEqualTo("2020-03");
+        }
+        assertThat(rows.get(formats.length).get("admission_ym").asText()).isEqualTo("202003");
+        // 년월일 열도 같다
+        List<ObjectNode> dates = reader.read(NewGradKinds.CERTIFICATE, new ByteArrayInputStream(sheet(
+                new String[] { "접수번호", "자격종류", "취득일자" }, new Object[][] { { "KD-D", "정보처리기사", new Formatted(march, formats[2]) } }))).getRows();
+        assertThat(dates.get(0).get("acquired_date").asText()).isEqualTo("2020-03-05");
+    }
+
+    /** 서식 글자 없이 번호만 있는 한국 엑셀의 날짜 칸(값 · 수식), 빈칸을 가리키는 수식(2026-12-23). */
+    @Test
+    void koreanBuiltInDateFormatsAndEmptyFormulasAreRead() throws Exception {
+        double march = org.apache.poi.ss.usermodel.DateUtil.getExcelDate(java.sql.Date.valueOf("2020-03-05"));
+        int[] ids = { 27, 31, 34, 35, 36, 50, 57, 58 };
+        byte[] file;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = wb.createSheet("Sheet1");
+            String[] headers = { "접수번호", "학력", "입학년월", "졸업년월" };
+            for (int r = 0; r <= ids.length + 1; r++) {
+                Row row = sheet.createRow(r);
+                for (int i = 0; i < 2; i++) {
+                    row.createCell(i).setCellValue(r == 0 ? headers[i] : i == 0 ? "KB-" + r : "학사");
+                }
+                if (r == 0) {
+                    row.createCell(2).setCellValue(headers[2]);
+                    row.createCell(3).setCellValue(headers[3]);
+                    continue;
+                }
+                CellStyle style = wb.createCellStyle();
+                style.setDataFormat((short) (r <= ids.length ? ids[r - 1] : 31));
+                if (r <= ids.length) {
+                    row.createCell(2).setCellValue(march);
+                    row.createCell(3).setCellFormula("C" + (r + 1));
+                } else {
+                    row.createCell(2).setCellFormula("Z99");
+                    row.createCell(3).setCellFormula("Z99");
+                }
+                row.getCell(2).setCellStyle(style);
+                row.getCell(3).setCellStyle(style);
+            }
+            wb.getCreationHelper().createFormulaEvaluator().evaluateAll();
+            wb.write(out);
+            file = out.toByteArray();
+        }
+        List<ObjectNode> rows = reader.read(NewGradKinds.EDUCATION, new ByteArrayInputStream(file)).getRows();
+        for (int i = 0; i < ids.length; i++) {
+            assertThat(rows.get(i).get("admission_ym").asText()).as("서식 %d", ids[i]).isEqualTo("2020-03");
+            assertThat(rows.get(i).get("graduation_ym").asText()).as("서식 %d 수식", ids[i]).isEqualTo("2020-03");
+        }
+        assertThat(rows.get(ids.length).get("admission_ym").asText()).isEmpty();
+        assertThat(rows.get(ids.length).get("graduation_ym").asText()).isEmpty();
+    }
+
+    /** 자릿수를 넘는 수강년도 · 학년은 DB 까지 가지 않고 줄 번호와 함께 거절한다(2026-12-23). */
+    @Test
+    void tooLongCourseYearIsRejectedWithRowAndValue() throws Exception {
+        String url = BASE + "/seasons/" + rowSeasons.defaultSeason().getId() + "/applicant-files";
+        String[] headers = { "접수번호", "학년", "수강년도" };
+        for (Object[] bad : new Object[][] { { "DG-1", Double.valueOf(1d), Double.valueOf(202303d) }, { "DG-1", Double.valueOf(100d), Double.valueOf(2023d) } }) {
+            JsonNode e = uploadTo(login("E1001"), url, "입력과목.xlsx", sheet(headers, new Object[][] { { "DG-0", Double.valueOf(1d), Double.valueOf(2023d) }, bad }), "table", NewGradKinds.COURSE)
+                    .expect(400).json;
+            assertThat(e.get("code").asText()).isEqualTo("VALUE_OUT_OF_RANGE");
+            assertThat(e.get("message").asText()).contains("3행");
+        }
+    }
+
     private ApiException rejected(String kind, byte[] content) {
         try {
             reader.read(kind, new ByteArrayInputStream(content));

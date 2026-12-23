@@ -9,7 +9,7 @@ import com.interview.newgrad.my.dto.NewGradMyGroupRow;
 
 /**
  * 면접위원 > 내 신입 조 목록의 조회 매퍼(SQL 은 resources/mapper/newgrad/NewGradMyQueryMapper.xml).
- * 셋 모두 "진행 중(OPEN)이고 지우지 않은 채용 시즌에서 그 사번이 면접위원으로 들어 있는 조"의 것만 읽는다.
+ * 셋 모두 "지우지 않은 채용 시즌(마감한 것도)에서 그 사번이 면접위원으로 들어 있는 조"의 것만 읽는다.
  */
 @Mapper
 public interface NewGradMyQueryMapper {

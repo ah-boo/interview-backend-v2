@@ -46,8 +46,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 면접위원 > 신입(API 명세의 "면접위원" 장. 제안): 내가 평가위원으로 들어 있는 조, 조의 지원자마다 사전 리포트와 질문.
- * - 진행 중(OPEN)인 채용 시즌의 조만 본다. 목록은 그런 시즌을 모두 훑고, 조 하나는 시즌 · 면접 종류 · 조 코드로 가린다
- *   (인성 A1 과 직무 A1 은 다른 조다). 준비 중 · 마감 · 지운 시즌이면 404 SEASON_NOT_OPEN.
+ * - 마감하지 않은 채용 시즌의 조를 본다. 마감했어도 내 신입 면접위원 권한이 남아 있는 동안은 본다(2026-12-23). 목록은 그런 시즌을 모두 훑고, 조 하나는 시즌 · 면접 종류 · 조 코드로 가린다
+ *   (인성 A1 과 직무 A1 은 다른 조다). 지웠거나, 권한이 끝난 뒤의 마감한 시즌이면 404 SEASON_NOT_OPEN.
  * - 조 면접에서는 그 조의 면접 종류의 질문만 준다(인성 조에서는 임원면접, 직무 조에서는 기술면접).
  * - 로그인한 사람의 사번이 그 조의 면접위원 줄에 있어야 한다. 아니면 404 GROUP_NOT_FOUND(관리자도 같다).
  * - 질문은 관리자 화면(신입 > 지원자 · 질문)의 생성 결과와 같은 것이다(기본 질문 묶음). personaId 를 주면 그 페르소나의 질문(페르소나 묶음)이다
@@ -72,22 +72,23 @@ public class NewGradMyService {
     private final NewGradInterviewerGroupRepository groupRepository;
     private final com.interview.user.service.PersonDirectory people;
     private final com.interview.common.Presence presence;
+    private final com.interview.user.service.GrantService grants;
 
-    /** 내가 들어가는 조: 진행 중인 시즌 모두에서(날짜 → 시즌 → 면접 종류 → 조 코드 순. 날짜 없는 조는 맨 뒤). 조회 매퍼로 내 조만 읽는다. */
+    /** 내가 들어가는 조: 볼 수 있는 시즌 모두에서(날짜 → 시즌 → 면접 종류 → 조 코드 순. 날짜 없는 조는 맨 뒤). 조회 매퍼로 내 조만 읽는다. */
     public ObjectNode groups(CurrentUser user) {
         return myGroupList.groups(user);
     }
 
     /** 조 하나(내가 들어가는 조만). */
     public ObjectNode group(String seasonId, String type, String code, CurrentUser user) {
-        NewGradRecruitment season = season(seasonId);
+        NewGradRecruitment season = season(seasonId, user);
         // 조의 지원자 이름 · 지원부문만 쓰므로 좁은 칸만 읽는다(2026-12-07)
         return groupView(season, myGroup(store.scheduleSnapshot(season), type, code, user), true);
     }
 
     /** 조 면접 화면에 들어왔다(2026-12-17. API 명세 12.1). 면접일이면 내 참석을 남기고, 아니면 아무것도 하지 않는다. */
     public void enter(String seasonId, String type, String code, CurrentUser user) {
-        NewGradRecruitment season = season(seasonId);
+        NewGradRecruitment season = season(seasonId, user);
         NewGradGroups.Group g = myGroup(store.scheduleSnapshot(season), type, code, user);
         if (Times.today().toString().equals(g.date)) { // 다른 날은 시즌을 잠그지 않는다. 날짜는 잠근 뒤에 다시 본다
             scheduleStore.attendToday(season.getId(), g.kind, g.code, user.getEmployeeNo());
@@ -98,12 +99,12 @@ public class NewGradMyService {
      * 조 면접 화면에 "지금 있다"고 알리고, 그 조의 면접위원이 누가 참석했고 누가 접속 중인지 받는다(2026-12-18. API 명세 12.1).
      * 응답 { onlineSeconds, interviewers[{ employeeNo, name, attended, online, me }] }(녹스아이디 순). 조(시즌 × 면접 종류 × 조)마다 따로다:
      * 신입은 한 조가 지원자 여럿을 잇달아 보므로 지원자마다가 아니라 조마다 본다.
-     * 볼 수 있는 사람은 조 면접 화면과 같다: 진행 중이 아닌 시즌은 404 SEASON_NOT_OPEN, 내가 들어가는 조가 아니면 404 GROUP_NOT_FOUND.
+     * 볼 수 있는 사람은 조 면접 화면과 같다: 볼 수 없는 시즌은 404 SEASON_NOT_OPEN, 내가 들어가는 조가 아니면 404 GROUP_NOT_FOUND.
      * 면접일이면 내 참석을 남기고(enter 와 같다. 이미 참석이면 그대로) 내 줄의 마지막 참석 일시를 지금으로 바꾼다. 다른 날이면 읽기만 한다.
      * 화면이 20초쯤마다 부르므로 시즌 전체(지원자 · 일정)를 읽지 않는다(그 조의 면접위원 줄과 조의 면접 날짜만).
      */
     public ObjectNode presence(String seasonId, String type, String code, CurrentUser user) {
-        NewGradRecruitment season = season(seasonId);
+        NewGradRecruitment season = season(seasonId, user);
         List<NewGradInterviewerSchedule> members = type == null || code == null ? new ArrayList<NewGradInterviewerSchedule>()
                 : memberRepository.findByRecruitmentIdAndInterviewKindCodeAndGroupCodeAndDeletedFalseOrderByUserIdAsc(season.getId(), type, code);
         String me = user.getEmployeeNo();
@@ -149,13 +150,13 @@ public class NewGradMyService {
         return store.snapshot(season, Collections.singletonList(applicantNo));
     }
 
-    /** 면접위원이 볼 수 있는 시즌: 마감하지 않은 것(면접 준비 · 면접 진행. 2026-12-15). 시즌 없는 앞 판의 경로(null)는 기본 시즌. */
-    private NewGradRecruitment season(String seasonId) {
+    /** 면접위원이 볼 수 있는 시즌: 마감하지 않은 것(면접 준비 · 면접 진행. 2026-12-15)과, 내 신입 권한이 남아 있으면 마감한 것도(2026-12-23). 시즌 없는 앞 판의 경로(null)는 기본 시즌. */
+    private NewGradRecruitment season(String seasonId, CurrentUser user) {
         if (seasonId == null) {
             return seasons.defaultSeason();
         }
         NewGradRecruitment season = seasons.find(seasonId);
-        if (season == null || season.isClosed()) {
+        if (season == null || (season.isClosed() && !grants.hasNewGradGrant(user.getEmployeeNo()))) {
             throw ApiException.notFound("SEASON_NOT_OPEN", "진행 중인 채용 시즌의 조가 아닙니다. 신입 면접 목록으로 돌아가 주세요.");
         }
         return season;
@@ -222,7 +223,7 @@ public class NewGradMyService {
             personaService.requireAvailable(pid);
         }
         // 이 지원자의 것만 읽는다(2026-12-07. 지원자 정보는 그 지원자의 줄만, 조를 찾는 면접 일정은 시즌 전체)
-        NewGradStore.Snapshot data = one(season(seasonId), applicantNo);
+        NewGradStore.Snapshot data = one(season(seasonId, user), applicantNo);
         return view(data, questions.context(data, Collections.singletonList(applicantNo)), myGroup(data, type, code, user), type != null,
                 applicantNo, pid);
     }
@@ -296,7 +297,7 @@ public class NewGradMyService {
     /** 그 조에서 내가 해 둔 표시: { items: { 접수번호: ["질문 id", "질문 id#꼬리 순번"] } }. 표시가 없는 지원자는 뺀다. */
     public ObjectNode asked(String seasonId, String type, String code, CurrentUser user) {
         // 지원자는 좁은 칸만 읽는다(2026-12-07. 유형 · 접수번호만 쓴다)
-        NewGradStore.Snapshot data = store.scheduleSnapshot(season(seasonId));
+        NewGradStore.Snapshot data = store.scheduleSnapshot(season(seasonId, user));
         return askedView(data, myGroup(data, type, code, user), user);
     }
 
@@ -306,7 +307,7 @@ public class NewGradMyService {
      * 면접일이 지난 조에서도 된다(질문을 바꾸는 것만 막는다).
      */
     public ObjectNode markAsked(String seasonId, String type, String code, String applicantNo, JsonNode body, CurrentUser user) {
-        NewGradStore.Snapshot data = one(season(seasonId), applicantNo);
+        NewGradStore.Snapshot data = one(season(seasonId, user), applicantNo);
         NewGradGroups.Group g = myGroup(data, type, code, user);
         scheduleRow(g, applicantNo);
         String kind = body == null ? "" : body.path("interviewType").asText("");

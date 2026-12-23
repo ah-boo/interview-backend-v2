@@ -119,7 +119,7 @@ public final class AgentConfigDtos {
         private final String name;
         /** one(지원자 한 명에 한 줄) · many(여러 줄) · calc(시스템 계산). */
         private final String rows;
-        /** Agent 로 가는가. false 면 조건에 적을 수는 있지만 AI 가 아직 보지 못한다(경력 첨부파일). */
+        /** Agent 로 가는가. false 면 조건에 적을 수는 있지만 AI 가 아직 보지 못한다. 2026-12-23 부터 모두 true(경력 첨부파일도 간다). */
         private final boolean toAgent;
         private final List<ApplicantFieldDto> fields;
     }

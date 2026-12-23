@@ -7,11 +7,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.service.ApplicantMonths;
 import com.interview.agentconfig.service.ApplicantSources;
+import com.interview.agentconfig.service.ProfileMask;
 import com.interview.common.Times;
 import com.interview.experienced.common.service.ExpKinds;
 import com.interview.experienced.common.service.ExpStore;
@@ -27,7 +29,7 @@ public final class ExpCandidates {
         return new ArrayList<String>(data.blinded());
     }
 
-    /** 가져온 줄로 만든 프로필(Agent 로 가는 값. 대상 조건과 같은 이름. API 명세 4.1). 이름 · 지원자 ID · 병역은 목록에 없어 가지 않는다. */
+    /** 가져온 줄로 만든 프로필(Agent 로 가는 값. 대상 조건과 같은 이름. API 명세 4.1). 이름 · 지원자 ID · 학교명 · 병역은 목록에 없어 가지 않고, 글(첨부파일 등) 속의 이름 · 학교명은 가린다. */
     public static Map<String, Object> profile(ExpStore.Snapshot data, ObjectNode a) {
         final String id = s(a, "applicant_id");
         List<ObjectNode> works = data.of(ExpKinds.WORK, id);
@@ -47,7 +49,9 @@ public final class ExpCandidates {
         calc.put(ApplicantSources.CALC_CAREER, ExpBrief.careerMonths(works, Times.today()));
         calc.put(ApplicantSources.CALC_GAP, months.maxGap());
         calc.put(ApplicantSources.CALC_SINCE_GRADUATION, months.sinceGraduation());
-        return ApplicantSources.profile(Track.EXPERIENCED,
+        Map<String, Object> profile = ApplicantSources.profile(Track.EXPERIENCED,
                 kind -> ExpKinds.APPLICANT.equals(kind) ? Collections.singletonList(a) : data.of(kind, id), calc);
+        return ProfileMask.mask(profile, s(a, "name"),
+                data.of(ExpKinds.EDUCATION, id).stream().map(e -> s(e, "school_name")).collect(Collectors.toSet()));
     }
 }

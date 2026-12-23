@@ -25,6 +25,7 @@ import com.interview.newgrad.my.mapper.NewGradMyQueryMapper;
 import com.interview.newgrad.schedule.service.NewGradGroups;
 import com.interview.newgrad.season.entity.NewGradRecruitment;
 import com.interview.newgrad.season.service.NewGradSeasons;
+import com.interview.user.service.GrantService;
 import com.interview.user.service.PersonDirectory;
 
 import lombok.RequiredArgsConstructor;
@@ -41,15 +42,16 @@ public class NewGradMyGroupList {
     private final NewGradMyQueryMapper queryMapper;
     private final NewGradSeasons seasons;
     private final PersonDirectory people;
+    private final GrantService grants;
 
-    /** 내가 들어가는 조: 진행 중인 시즌 모두에서(날짜 → 시즌 → 면접 종류 → 조 코드 순. 날짜 없는 조는 맨 뒤). */
+    /** 내가 들어가는 조: 마감하지 않은 시즌과, 내 신입 권한이 남아 있으면 마감한 시즌에서도(날짜 → 시즌 → 면접 종류 → 조 코드 순. 날짜 없는 조는 맨 뒤). */
     @Transactional(readOnly = true)
     public ObjectNode groups(CurrentUser user) {
         String me = user.getEmployeeNo();
-        // 진행 중인 시즌(시즌 ID 순)
+        // 조를 볼 수 있는 시즌(시즌 ID 순). 조회 매퍼는 마감한 시즌의 조도 읽어 오고 여기서 거른다
         final Map<String, NewGradRecruitment> seasonOf = new LinkedHashMap<String, NewGradRecruitment>();
         final Map<String, Integer> seasonOrder = new HashMap<String, Integer>();
-        for (NewGradRecruitment season : seasons.inProgress()) {
+        for (NewGradRecruitment season : seasons.forInterviewer(grants.hasNewGradGrant(me))) {
             seasonOrder.put(season.getId(), Integer.valueOf(seasonOf.size()));
             seasonOf.put(season.getId(), season);
         }

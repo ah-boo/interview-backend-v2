@@ -74,7 +74,7 @@ import com.interview.persona.service.PersonaService;
  * (성공 · 실패) 돈다. ②가 끝내 실패하면 질문은 확인할 점 없이 앞의 방식으로 만든다.
  * 2026-12-21(사용자 결정: HR면접은 기술면접 뒤에): HR면접(PERSONALITY)의 ② · ③ 요청에는 그 지원자의 끝난 기술면접(JOB)의 AI 리포트를
  * previousInterviews 로 싣는다({@link ExpPreviousInterviews}). 언제 만들기 시작하는지(기다림)는 {@link ExpAutoGeneration} 이 정한다.
- * 첨부파일에서 뽑은 글은 아직 Agent 로 보내지 않는다(글 안의 이름 · 블라인드 항목을 가리는 일이 정해지지 않았다. `docs/open-questions.md`).
+ * 첨부파일에서 제대로 뽑은 글(OK)은 프로필의 「첨부파일.내용」으로 Agent 에 간다(2026-12-23 사용자 결정). 글 속의 이름 · 학교명 · 연락처는 가린다({@link com.interview.agentconfig.service.ProfileMask}).
  */
 @Component
 public class ExpGeneration {

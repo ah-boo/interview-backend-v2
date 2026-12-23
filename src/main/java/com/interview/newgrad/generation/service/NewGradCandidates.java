@@ -6,11 +6,14 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.service.ApplicantMonths;
 import com.interview.agentconfig.service.ApplicantSources;
+import com.interview.agentconfig.service.ProfileMask;
 import com.interview.common.Times;
 import com.interview.newgrad.common.service.NewGradKinds;
 import com.interview.newgrad.common.service.NewGradStore;
@@ -33,7 +36,7 @@ public final class NewGradCandidates {
         return t.isEmpty() ? DEFAULT_TYPE : t;
     }
 
-    /** 8종의 줄로 만든 프로필(Agent 로 가는 값. 대상 조건과 같은 이름. API 명세 4.1). 이름 · 접수번호 · 병역은 목록에 없어 가지 않는다. */
+    /** 8종의 줄로 만든 프로필(Agent 로 가는 값. 대상 조건과 같은 이름. API 명세 4.1). 이름 · 접수번호 · 학교명 · 병역은 목록에 없어 가지 않고, 글(에세이 등) 속의 이름 · 학교명은 가린다. */
     public static Map<String, Object> profile(NewGradStore.Snapshot data, ObjectNode a) {
         final String no = s(a, "applicant_no");
         ApplicantMonths months = new ApplicantMonths(Times.today());
@@ -48,8 +51,11 @@ public final class NewGradCandidates {
         Map<String, Integer> calc = new HashMap<String, Integer>();
         calc.put(ApplicantSources.CALC_GAP, months.maxGap());
         calc.put(ApplicantSources.CALC_SINCE_GRADUATION, months.sinceGraduation());
-        return ApplicantSources.profile(Track.NEW_GRAD,
+        Map<String, Object> profile = ApplicantSources.profile(Track.NEW_GRAD,
                 kind -> NewGradKinds.APPLICANT.equals(kind) ? Collections.singletonList(a) : data.of(kind, no), calc);
+        return ProfileMask.mask(profile, s(a, "name"),
+                Stream.of(NewGradKinds.EDUCATION, NewGradKinds.COURSE).flatMap(kind -> data.of(kind, no).stream())
+                        .map(r -> s(r, "school_name")).collect(Collectors.toSet()));
     }
 
     public static String join(String sep, String... parts) {

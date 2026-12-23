@@ -27,7 +27,7 @@ class ApplicantSourcesTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 16);
 
-    /** 고를 수 있는 항목은 모두 프로필에 실린다(아직 보내지 않는 지원자 정보만 빼고). */
+    /** 고를 수 있는 항목은 모두 프로필에 실린다. 이름 · 병역 · 학교명은 줄에 있어도 가지 않는다. */
     @Test
     void everySelectableFieldIsSentUnderTheSameName() {
         for (Track track : Track.values()) {
@@ -47,13 +47,11 @@ class ApplicantSourcesTest {
                 }
                 row.put("name", "홍길동");
                 row.put("military_status", "군필");
+                row.put("school_name", "가상대학교");
                 return Collections.singletonList(row);
             }, calc);
             for (AgentConfigDtos.ApplicantSourceDto s : sources) {
-                if (!s.isToAgent()) {
-                    assertThat(profile).doesNotContainKey(s.getName());
-                    continue;
-                }
+                assertThat(s.isToAgent()).isTrue();
                 Object value = profile.get(s.getName());
                 Map<?, ?> row = (Map<?, ?>) (value instanceof List ? ((List<?>) value).get(0) : value);
                 for (AgentConfigDtos.ApplicantFieldDto f : s.getFields()) {
@@ -61,7 +59,7 @@ class ApplicantSourcesTest {
                 }
                 assertThat(row).hasSameSizeAs(s.getFields());
             }
-            assertThat(profile.toString()).doesNotContain("홍길동").doesNotContain("군필");
+            assertThat(profile.toString()).doesNotContain("홍길동").doesNotContain("군필").doesNotContain("가상대학교");
         }
     }
 

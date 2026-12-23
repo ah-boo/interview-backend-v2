@@ -136,6 +136,16 @@ public class GrantService {
         return GrantDto.of(newGrad, experienced, newGradEnd, experiencedEnd, Times.today(), props.getSoonDays());
     }
 
+    /** 신입 일정으로 받은 면접위원 권한이 아직 남아 있는가(역할과 상관없이). 신입 면접위원 화면이 마감한 시즌의 조를 보일지 정한다. */
+    public boolean hasNewGradGrant(String employeeNo) {
+        for (PermissionAssignment a : permissions.usableOf(employeeNo)) {
+            if (Permission.INTERVIEWER.equals(a.getPermissionCode()) && PermissionAssignment.NEW_GRAD_SCHEDULE.equals(a.getGrantSource())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** 응답의 grant: 관리자(부서로 받은 관리자 포함)는 null. */
     public GrantDto grantOf(String employeeNo) {
         return roleOf(employeeNo) == UserRole.ADMIN ? null : interviewerGrant(employeeNo);

@@ -87,7 +87,7 @@ public class NewGradSeasons {
         return repository.save(season);
     }
 
-    /** 마감하지 않은(면접 준비 · 면접 진행) 시즌들. 면접위원 권한의 근거는 이 시즌들의 일정에서만 읽는다. */
+    /** 마감하지 않은(면접 준비 · 면접 진행) 시즌들. */
     public List<NewGradRecruitment> open() {
         List<NewGradRecruitment> open = new java.util.ArrayList<NewGradRecruitment>();
         for (NewGradRecruitment season : repository.findByDeletedFalse()) {
@@ -99,13 +99,13 @@ public class NewGradSeasons {
     }
 
     /**
-     * 마감하지 않은(면접 준비 · 면접 진행) 시즌들, 만든 순서(ID 순). 면접위원 화면은 이 시즌들의 조만 본다
-     * (2026-12-15: 상태가 면접 날짜로 바뀌어, 면접 시작일 전에도 조를 미리 볼 수 있게 면접 준비도 넣었다).
+     * 면접위원 화면이 조를 보이는 시즌들, 만든 순서(ID 순): 마감하지 않은(면접 준비 · 면접 진행) 시즌.
+     * granted: 신입 면접위원 권한이 남아 있으면 마감한 시즌도 보인다(2026-12-23 사용자 결정 "마감과는 별개로 권한에 저장된 것을 기준으로").
      */
-    public List<NewGradRecruitment> inProgress() {
+    public List<NewGradRecruitment> forInterviewer(boolean granted) {
         List<NewGradRecruitment> found = new java.util.ArrayList<NewGradRecruitment>();
         for (NewGradRecruitment season : repository.findByDeletedFalse()) {
-            if (!season.isClosed()) {
+            if (granted || !season.isClosed()) {
                 found.add(season);
             }
         }

@@ -629,7 +629,7 @@ class AgentConfigApiTest extends ApiTestSupport {
             names.add(s.get("name").asText());
             for (JsonNode f : s.get("fields")) {
                 assertThat(f.get("type").asText()).isIn("date", "num", "code", "text", "calc");
-                assertThat(f.get("name").asText()).doesNotContain("성별", "생년월일", "주소", "가족", "소재지", "응시장소", "취득번호");
+                assertThat(f.get("name").asText()).doesNotContain("성별", "생년월일", "주소", "가족", "소재지", "응시장소", "취득번호", "학교");
             }
         }
         assertThat(names).contains("경력사항");
@@ -637,10 +637,10 @@ class AgentConfigApiTest extends ApiTestSupport {
         for (JsonNode s : apiGet(admin, AGENTS + "/" + seededId("EXPERIENCED", "CAREER", "JOB") + "/applicant-sources").expect(200).json
                 .get("items")) {
             expNames.add(s.get("name").asText());
-            // 첨부파일의 글은 아직 Agent 로 보내지 않는다(화면이 그렇게 알린다)
-            assertThat(s.get("toAgent").asBoolean()).isEqualTo(!"첨부파일".equals(s.get("name").asText()));
+            // 첨부파일의 글도 Agent 로 간다(2026-12-23)
+            assertThat(s.get("toAgent").asBoolean()).isTrue();
         }
-        assertThat(expNames).contains("근무경력", "연구경력").doesNotContain("경력사항");
+        assertThat(expNames).contains("근무경력", "연구경력", "첨부파일").doesNotContain("경력사항");
 
         // 대상 조건 테스트(POST question-types/test)는 2026-12-15 에 없앴다
         assertThat(api(HttpMethod.POST, admin, AGENTS + "/" + newGrad + "/question-types/test", "{\"rule\":\"x\"}").status).isIn(404, 405);

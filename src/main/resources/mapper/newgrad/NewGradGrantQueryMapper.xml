@@ -3,7 +3,7 @@
 <mapper namespace="com.interview.newgrad.common.mapper.NewGradGrantQueryMapper">
 
   <!-- 면접위원(사번)마다 맡은 신입 평가위원조 가운데 가장 늦은 면접 시각.
-       마감(CLOSED)했거나 지운 채용 시즌, 지운 조 · 지운 면접위원 줄, 면접 날짜가 없는 조는 뺀다(두 면접 종류 모두 본다).
+       시즌을 마감했는지는 보지 않는다(2026-12-23. 권한은 마지막 면접일로만 정한다). 지운 채용 시즌, 지운 조 · 지운 면접위원 줄, 면접 날짜가 없는 조는 뺀다(두 면접 종류 모두 본다).
        로그인할 때와 사용자 목록을 읽을 때마다 돈다(user.service.GrantService.sync). 전에는 진행 중인 시즌의 일정 표 셋을 통째로 읽어 서버에서 묶었다 -->
   <select id="findLastInterviews" resultType="com.interview.newgrad.common.dto.NewGradLastInterviewRow">
     SELECT m.USR_ID AS user_id,
@@ -11,7 +11,6 @@
       FROM ${tablePrefix}ITV_NEW_INTVR_SCHD m
       JOIN ${tablePrefix}ITV_NEW_RECRT_MST r ON r.RECRT_ID = m.RECRT_ID
                                  AND r.DEL_YN = 'N'
-                                 AND r.STAT &lt;&gt; 'CLOSED'
       JOIN ${tablePrefix}ITV_NEW_INTVR_GRP g ON g.RECRT_ID = m.RECRT_ID
                                        AND g.INTV_TYPE_CD = m.INTV_TYPE_CD
                                        AND g.GRP_CD = m.GRP_CD

@@ -568,7 +568,7 @@ public class ExpStore {
                     list.add(ExpRows.row(e));
                 }
             } else if (ExpKinds.ATTACHMENT.equals(kind)) {
-                // 첨부파일 목록의 줄(원본 정보). 받기 · 추출의 상태와 뽑은 글은 ExpAttachments 가 준다
+                // 첨부파일 목록의 줄(원본 정보와, 제대로 뽑힌 글). 받기 · 추출의 상태는 ExpAttachments 가 준다
                 for (ExpAttachment e : attachmentRepository.findByDeletedFalseOrderByApplicantNumberAscSequenceNumberAsc()) {
                     list.add(attachmentRow(e));
                 }
@@ -589,6 +589,8 @@ public class ExpStore {
             r.put("doc_type", e.getDocumentType());
             r.put("file_name", e.getFileName());
             r.put("file_size", e.getFileSize());
+            // Agent 로 가는 「첨부파일.내용」(2026-12-23). 제대로 뽑힌 글만: 사전 리포트의 쓰임 USED 와 같다(ExpGeneration.usageOf)
+            r.put("content", ExpAttachment.OK.equals(e.getStatus()) ? e.getText() : null);
             return r;
         }
 

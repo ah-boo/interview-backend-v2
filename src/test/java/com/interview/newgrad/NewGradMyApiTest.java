@@ -33,6 +33,10 @@ class NewGradMyApiTest extends ApiTestSupport {
     private NewGradStore rowStore;
     @Autowired
     private NewGradSeasons rowSeasons;
+    @Autowired
+    private com.interview.newgrad.common.service.NewGradGrantSource grantSource;
+    @Autowired
+    private com.interview.user.repository.PermissionAssignmentRepository permissionRows;
     private Map<String, List<ObjectNode>> rowsBefore;
 
     @BeforeEach
@@ -217,6 +221,7 @@ class NewGradMyApiTest extends ApiTestSupport {
     void groupsAreToldApartBySeasonAndInterviewKind() throws Exception {
         final String admin = login("E1001");
         String future = Times.today().plusDays(6).toString();
+        com.interview.user.entity.PermissionAssignment newGradGrantRow = null;
         ObjectNode body = objectMapper.createObjectNode();
         body.put("name", "면접위원 화면 시험 시즌 " + System.nanoTime());
         final String season = api(HttpMethod.POST, admin, ADMIN_BASE + "/seasons", body.toString()).expect(201).json.get("id").asText();
@@ -282,12 +287,25 @@ class NewGradMyApiTest extends ApiTestSupport {
             assertThat(other.get("interviews").get(0).get("interviewType").asText()).isEqualTo("PERSONALITY");
             assertThat(other.get("interviews").get(0).get("regen").isNull()).isTrue();
 
-            // 마감한 시즌의 조는 보이지 않는다
+            // 마감해도 내 신입 권한이 남아 있으면 보인다(2026-12-23)
             api(HttpMethod.POST, admin, adminSeason + "/close", null).expect(200);
+            assertThat(find(apiGet(me, BASE + "/groups").expect(200).json.get("items"), "seasonId", season)).isNotNull();
+            apiGet(me, url).expect(200);
+            // 마감해도 권한의 마지막 면접일은 줄지 않는다
+            assertThat(grantSource.lastInterviews().stream().filter(x -> "E1003".equals(x.getEmployeeNo()))
+                    .map(x -> x.getLastDate().toString())).contains(future);
+
+            // 권한이 끝나면 마감한 시즌의 조는 보이지 않는다
+            newGradGrantRow = permissionRows.findByUserId("E1003").stream()
+                    .filter(x -> com.interview.user.entity.PermissionAssignment.NEW_GRAD_SCHEDULE.equals(x.getGrantSource())).findFirst().get();
+            permissionRows.delete(newGradGrantRow);
             assertThat(find(apiGet(me, BASE + "/groups").expect(200).json.get("items"), "seasonId", season)).isNull();
             assertThat(apiGet(me, url).expect(404).json.get("code").asText()).isEqualTo("SEASON_NOT_OPEN");
             assertThat(apiGet(me, mine + "/asked").expect(404).json.get("code").asText()).isEqualTo("SEASON_NOT_OPEN");
         } finally {
+            if (newGradGrantRow != null) {
+                permissionRows.save(newGradGrantRow);
+            }
             api(HttpMethod.DELETE, admin, ADMIN_BASE + "/seasons/" + season, null);
         }
     }

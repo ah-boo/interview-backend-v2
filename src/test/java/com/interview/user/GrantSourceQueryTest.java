@@ -96,23 +96,23 @@ class GrantSourceQueryTest extends ApiTestSupport {
     }
 
     @Test
-    void newGradTakesLatestDatedGroupOfOpenSeasonsPerInterviewer() {
+    void newGradTakesLatestDatedGroupOfUndeletedSeasonsPerInterviewer() {
         LocalDate today = Times.today();
         String open = season("권한근거 진행", NewGradRecruitment.OPEN, false);
         String closed = season("권한근거 마감", NewGradRecruitment.CLOSED, false);
         String deleted = season("권한근거 지움", NewGradRecruitment.OPEN, true);
         member(group(open, "JOB", "Q1", today.plusDays(3), false), WHO, false);
-        member(group(open, "PERSONALITY", "Q2", today.plusDays(6), false), WHO, false); // 가장 늦은 날(다른 면접 종류)
+        member(group(open, "PERSONALITY", "Q2", today.plusDays(6), false), WHO, false); // 다른 면접 종류
         member(group(open, "JOB", "Q3", null, false), WHO, false); // 날짜가 없는 조는 세지 않는다
         member(group(open, "JOB", "Q4", today.plusDays(20), true), WHO, false); // 지운 조
         member(group(open, "JOB", "Q5", today.plusDays(25), false), WHO, true); // 지운 면접위원 줄
-        member(group(closed, "JOB", "Q6", today.plusDays(50), false), WHO, false); // 마감한 시즌
+        member(group(closed, "JOB", "Q6", today.plusDays(10), false), WHO, false); // 마감한 시즌도 센다(2026-12-23). 가장 늦은 날
         member(group(deleted, "JOB", "Q7", today.plusDays(60), false), WHO, false); // 지운 시즌
-        member(group(closed, "JOB", "Q8", today.plusDays(4), false), OTHER, false); // 마감한 시즌에만 있는 사람은 나오지 않는다
+        member(group(closed, "JOB", "Q8", today.plusDays(4), false), OTHER, false); // 마감한 시즌에만 있는 사람도 나온다
 
         Map<String, LocalDate> read = read(Track.NEW_GRAD);
-        assertThat(read.get(WHO)).isEqualTo(today.plusDays(6));
-        assertThat(read).doesNotContainKey(OTHER);
+        assertThat(read.get(WHO)).isEqualTo(today.plusDays(10));
+        assertThat(read.get(OTHER)).isEqualTo(today.plusDays(4));
         assertThat(read).isEqualTo(newGradByOldWay());
     }
 
@@ -148,20 +148,18 @@ class GrantSourceQueryTest extends ApiTestSupport {
     }
 
     private Map<String, LocalDate> newGradByOldWay() {
-        List<String> open = new ArrayList<String>();
+        List<String> seasonIds = new ArrayList<String>();
         for (NewGradRecruitment season : seasonRepository.findByDeletedFalse()) {
-            if (!season.isClosed()) {
-                open.add(season.getId());
-            }
+            seasonIds.add(season.getId());
         }
         Map<String, LocalDate> dateOf = new HashMap<String, LocalDate>();
-        for (NewGradInterviewerGroup g : groupRepository.findByRecruitmentIdInAndDeletedFalse(open)) {
+        for (NewGradInterviewerGroup g : groupRepository.findByRecruitmentIdInAndDeletedFalse(seasonIds)) {
             if (g.getInterviewAt() != null) {
                 dateOf.put(g.getRecruitmentId() + ":" + g.getInterviewKindCode() + ":" + g.getGroupCode(), g.getInterviewAt().toLocalDate());
             }
         }
         Map<String, LocalDate> last = new HashMap<String, LocalDate>();
-        for (NewGradInterviewerSchedule m : memberRepository.findByRecruitmentIdInAndDeletedFalse(open)) {
+        for (NewGradInterviewerSchedule m : memberRepository.findByRecruitmentIdInAndDeletedFalse(seasonIds)) {
             keepLater(last, m.getUserId(), dateOf.get(m.getRecruitmentId() + ":" + m.getInterviewKindCode() + ":" + m.getGroupCode()));
         }
         return last;

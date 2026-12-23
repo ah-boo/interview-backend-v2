@@ -18,7 +18,7 @@ import com.interview.agentconfig.dto.Track;
  * 지원자 정보 = 올린(가져온) 표, 항목 = 그 표의 칸이다. key 는 표 · 칸의 이름, name 은 화면에 보이는 한글 이름.
  * 목록에 없는 것(고를 수 없다): 연결용 키(접수번호 · 지원자ID · 순서), 사람을 가리는 값(이름 · 생년월일 · 성별), 유형(에이전트가 유형마다 따로 있다),
  * 관리용 값, 블라인드 항목(국적 · 학교 지역 등. 저장하지도 AI 에 주지도 않는다), 병역(2026-12-15 부터 저장만 하고 AI 에는 주지 않는다),
- * 지역이 드러나는 값(경력의 학교 소재지, 신입의 근무처 소재지 · 자격 응시장소)과 자격 취득번호(2026-12-16).
+ * 지역이 드러나는 값(경력의 학교 소재지, 신입의 근무처 소재지 · 자격 응시장소)과 자격 취득번호(2026-12-16), 학교명(2026-12-23).
  * Agent 로 가는 지원자 프로필도 이 목록으로 만든다({@link #profile}): 여기에 있는 항목은 같은 이름으로 간다. 목록만 더하고 값을 빠뜨리는 일이 없게 한 곳에 둔다.
  * 글은 프런트엔드 모의 서버(src/mocks/applicant-sources.js)와 같다.
  */
@@ -38,19 +38,16 @@ public final class ApplicantSources {
     public static final String CALC_SINCE_GRADUATION = "졸업 후 경과(개월)";
     public static final String CALC_CAREER = "총 경력(개월)";
 
-    /** 아직 Agent 로 보내지 않는 지원자 정보: 경력 첨부파일(글 안의 이름 · 블라인드 항목을 가리는 일이 정해지지 않았다). */
-    private static final String NOT_SENT = "exp_attachment";
-
     private static final String[][] NEW_GRAD = {
             { "applicant", "기본사항", "one", "apply_division:지원부문", "job_group:그룹직군", "job_category:지원직군", "major_field:전공계열",
                     "hobby_skill:취미및특기", "respected_person:존경인물", "respected_reason:존경이유", "test_type:검사유형",
                     "final_education:최종학력", "apply_education:지원학력", "main_activities:주요활동사항" },
             { "applicant_education", "학력사항", "many", "edu_level:학력", "admission_ym:입학년월", "graduation_ym:졸업년월",
-                    "graduation_status:졸업여부", "school_name:학교명", "is_apply_education:지원학력여부", "major_field:전공계열",
+                    "graduation_status:졸업여부", "is_apply_education:지원학력여부", "major_field:전공계열",
                     "major_name:전공명", "college_name:단과대학", "gpa_max:만점학점", "gpa_earned:취득학점", "gpa_converted:환산학점",
                     "academic_note:학업과정중특이사항", "grad_detail_major:석사이상세부전공", "grad_thesis_title:석사이상논문명", "advisor:지도교수" },
             { "applicant_course", "입력과목", "many", "grade_year:학년", "course_year:수강년도", "semester:학기", "course_type:구분",
-                    "course_name:전공과목명", "credit:이수학점", "grade:성적", "remark:비고", "school_name:학교", "major_field:전공계열",
+                    "course_name:전공과목명", "credit:이수학점", "grade:성적", "remark:비고", "major_field:전공계열",
                     "major_name:전공" },
             { "applicant_certificate", "어학및자격사항", "many", "category:구분값", "cert_name:자격종류", "cert_grade:자격등급",
                     "score:자격취득점수", "max_score:자격만점", "acquired_date:취득일자" },
@@ -66,7 +63,7 @@ public final class ApplicantSources {
     private static final String[][] EXPERIENCED = {
             { "exp_applicant", "지원자 기본", "one", "sourcing_channel:발굴경로", "apply_dept_name:지원부서명" },
             { "exp_education", "학력", "many", "edu_level:구분", "is_final_education:최종학력", "is_integrated_phd:석박사통합",
-                    "school_name:학교명", "major_field:전공계열", "major_name:전공", "admission_date:입학일",
+                    "major_field:전공계열", "major_name:전공", "admission_date:입학일",
                     "graduation_date:졸업일", "graduation_status:졸업여부", "advisor:지도교수", "lab_name:연구실" },
             { "exp_work_career", "근무경력", "many", "company_name:기업명", "is_employed:재직여부", "join_date:입사일", "leave_date:퇴사일",
                     "is_main_career:대표경력", "job_title:직책", "job_duty:직무", "work_country:근무국가", "responsibilities:담당업무" },
@@ -99,7 +96,7 @@ public final class ApplicantSources {
                 String name = source[i].substring(colon + 1);
                 fields.add(new AgentConfigDtos.ApplicantFieldDto(source[i].substring(0, colon), name, typeOf(name), ""));
             }
-            list.add(new AgentConfigDtos.ApplicantSourceDto(source[0], source[1], source[2], !NOT_SENT.equals(source[0]), fields));
+            list.add(new AgentConfigDtos.ApplicantSourceDto(source[0], source[1], source[2], true, fields));
         }
         List<AgentConfigDtos.ApplicantFieldDto> calc = new ArrayList<AgentConfigDtos.ApplicantFieldDto>();
         for (String[] c : track == Track.EXPERIENCED ? CALC_EXPERIENCED : CALC_NEW_GRAD) {
@@ -111,15 +108,12 @@ public final class ApplicantSources {
 
     /**
      * Agent 로 가는 지원자 프로필(API 명세 4.1 의 candidate.profile). 대상 조건의 「지원자 정보.항목」과 같은 이름으로 싣는다.
-     * 이 목록에 있는 항목만 가므로 이름 · 번호 · 블라인드 · 병역은 줄에 있어도 가지 않는다. 비어 있는 항목과 줄이 없는 지원자 정보는 싣지 않는다.
+     * 이 목록에 있는 항목만 가므로 이름 · 번호 · 학교명 · 블라인드 · 병역은 줄에 있어도 가지 않는다. 비어 있는 항목과 줄이 없는 지원자 정보는 싣지 않는다.
      * rowsOf: 지원자 정보의 키 → 그 지원자의 줄, calc: 시스템 계산 이름 → 값(null 이면 계산할 수 없는 것이라 싣지 않는다).
      */
     public static Map<String, Object> profile(Track track, Function<String, List<ObjectNode>> rowsOf, Map<String, Integer> calc) {
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         for (AgentConfigDtos.ApplicantSourceDto source : of(track)) {
-            if (!source.isToAgent()) {
-                continue;
-            }
             if (CALC_KEY.equals(source.getKey())) {
                 Map<String, Object> values = new LinkedHashMap<String, Object>();
                 for (AgentConfigDtos.ApplicantFieldDto field : source.getFields()) {

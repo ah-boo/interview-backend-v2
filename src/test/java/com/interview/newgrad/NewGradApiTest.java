@@ -163,6 +163,10 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(sent.get("학력사항").get(0).get("지원학력여부").asText()).isEqualTo("Y");
         assertThat(sent.get("기본사항").get("주요활동사항").asText()).isEqualTo("캡스톤 팀장");
         assertThat(Json.write(profile)).doesNotContain("BL-0001").doesNotContain("병역").doesNotContain("블라인드");
+        // 학력 파일 없이 기본사항에만 있는 학교명도 글에서 가린다(2026-12-23)
+        ObjectNode basicOnly = stored.of(NewGradKinds.APPLICANT, "BL-0001").get(0).deepCopy();
+        basicOnly.put("applicant_no", "BL-9999").put("school_name", "가상과학기술원").put("main_activities", "가상과학기술원 동아리");
+        assertThat(Json.write(NewGradCandidates.profile(stored, basicOnly))).contains("[학교] 동아리").doesNotContain("가상과학기술원");
         // 입학 · 졸업년월이 없는 학력이라 계산할 수 없다: 틀린 값 대신 싣지 않는다
         assertThat(sent.has("시스템 계산")).isFalse();
 

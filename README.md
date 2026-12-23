@@ -48,6 +48,7 @@ curl -H "Authorization: Bearer <토큰>" http://localhost:8080/api/v1/experience
 | `./gradlew generateDesignConstraints` | 설계 SQL 에만 있는 기본값 · CHECK · 인덱스를 `db/oracle/design-constraints.sql` 로, 부모 없는 줄을 찾는 점검 SQL 을 `db/oracle/check-references.sql` 로 다시 만든다 |
 | `./gradlew generatePrefixedSchema` | 개발 DB 용: `db/oracle` 의 스크립트에 표 접두사 `DEV_` 를 붙여 `build/db/oracle-prefixed/` 에 만든다(다른 접두사는 `-PtablePrefix=QA_`) |
 | `python db/newgrad-jd/make_sql.py` | 신입 JD 의 INSERT 문 `db/newgrad-jd/newgrad-jd.sql` 을 md 에서 다시 만든다(개발 DB 용은 뒤에 `DEV_`) |
+| `python db/prompt/make_sql.py` | 프롬프트의 INSERT 문 `db/prompt/prompt.sql` 을 json 에서 다시 만든다(개발 DB 용은 뒤에 `DEV_`) |
 
 ## 프로파일
 
@@ -131,6 +132,7 @@ src/test/java/com/interview/
   tools/OracleSchemaGenerator  Oracle DDL 생성기
 db/oracle/schema.sql    Oracle DDL (자동 생성)
 db/newgrad-jd/           신입 JD 데이터(공채 JD 자료에서 뽑은 md → INSERT 문. make_sql.py)
+db/prompt/               프롬프트 데이터(새 Agent 의 기본 프롬프트 16건 json → INSERT 문. make_sql.py)
 docs/                   설계·설정 문서, API 명세 복사본
 .opencode/skills/       OpenCode 작업 절차
 ```

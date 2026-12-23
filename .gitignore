@@ -11,3 +11,5 @@ data.bak-*/
 
 # 신입 JD 의 개발 DB 용 판(python db/newgrad-jd/make_sql.py DEV_). 만들어 쓰고 넣지 않는다
 db/newgrad-jd/newgrad-jd-*.sql
+# 프롬프트의 개발 DB 용 판(python db/prompt/make_sql.py DEV_). 만들어 쓰고 넣지 않는다
+db/prompt/prompt-*.sql

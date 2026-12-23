@@ -243,6 +243,50 @@ class NewGradUploadCheckTest extends ApiTestSupport {
         assertThat(dates.get(0).get("acquired_date").asText()).isEqualTo("2020-03-05");
     }
 
+    /** 서식 글자 없이 번호만 있는 한국 엑셀의 날짜 칸(값 · 수식), 빈칸을 가리키는 수식(2026-12-23). */
+    @Test
+    void koreanBuiltInDateFormatsAndEmptyFormulasAreRead() throws Exception {
+        double march = org.apache.poi.ss.usermodel.DateUtil.getExcelDate(java.sql.Date.valueOf("2020-03-05"));
+        int[] ids = { 27, 31, 34, 35, 36, 50, 57, 58 };
+        byte[] file;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = wb.createSheet("Sheet1");
+            String[] headers = { "접수번호", "학력", "입학년월", "졸업년월" };
+            for (int r = 0; r <= ids.length + 1; r++) {
+                Row row = sheet.createRow(r);
+                for (int i = 0; i < 2; i++) {
+                    row.createCell(i).setCellValue(r == 0 ? headers[i] : i == 0 ? "KB-" + r : "학사");
+                }
+                if (r == 0) {
+                    row.createCell(2).setCellValue(headers[2]);
+                    row.createCell(3).setCellValue(headers[3]);
+                    continue;
+                }
+                CellStyle style = wb.createCellStyle();
+                style.setDataFormat((short) (r <= ids.length ? ids[r - 1] : 31));
+                if (r <= ids.length) {
+                    row.createCell(2).setCellValue(march);
+                    row.createCell(3).setCellFormula("C" + (r + 1));
+                } else {
+                    row.createCell(2).setCellFormula("Z99");
+                    row.createCell(3).setCellFormula("Z99");
+                }
+                row.getCell(2).setCellStyle(style);
+                row.getCell(3).setCellStyle(style);
+            }
+            wb.getCreationHelper().createFormulaEvaluator().evaluateAll();
+            wb.write(out);
+            file = out.toByteArray();
+        }
+        List<ObjectNode> rows = reader.read(NewGradKinds.EDUCATION, new ByteArrayInputStream(file)).getRows();
+        for (int i = 0; i < ids.length; i++) {
+            assertThat(rows.get(i).get("admission_ym").asText()).as("서식 %d", ids[i]).isEqualTo("2020-03");
+            assertThat(rows.get(i).get("graduation_ym").asText()).as("서식 %d 수식", ids[i]).isEqualTo("2020-03");
+        }
+        assertThat(rows.get(ids.length).get("admission_ym").asText()).isEmpty();
+        assertThat(rows.get(ids.length).get("graduation_ym").asText()).isEmpty();
+    }
+
     /** 자릿수를 넘는 수강년도 · 학년은 DB 까지 가지 않고 줄 번호와 함께 거절한다(2026-12-23). */
     @Test
     void tooLongCourseYearIsRejectedWithRowAndValue() throws Exception {

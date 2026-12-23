@@ -216,8 +216,14 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
         String text = display(cell, formatter).trim();
         boolean numeric = cell != null && (cell.getCellType() == CellType.NUMERIC
                 || (cell.getCellType() == CellType.FORMULA && cell.getCachedFormulaResultType() == CellType.NUMERIC));
+        boolean dateCell = numeric && ("date".equals(kind) || "ym".equals(kind)) && isDateCell(cell);
+        if (dateCell && cell.getNumericCellValue() < 1) {
+            // 빈칸을 가리키는 수식은 0 이다. 1899년이 아니라 빈칸으로 둔다
+            out.put(def.getKey(), "");
+            return false;
+        }
         if ("date".equals(kind)) {
-            if (numeric && isDateCell(cell)) {
+            if (dateCell) {
                 text = new SimpleDateFormat("yyyy-MM-dd").format(cell.getDateCellValue());
             } else {
                 text = normalizeDate(text);
@@ -250,7 +256,7 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
             return true;
         }
         // 년월 열의 날짜 칸은 보이는 글자(3월-20 · Mar-20)가 아니라 날짜에서 읽는다(2026-12-23. 글자로 읽으면 년월로 알아보지 못해 빈칸이 됐다)
-        if ("ym".equals(kind) && numeric && isDateCell(cell)) {
+        if (dateCell) {
             out.put(def.getKey(), new SimpleDateFormat("yyyy-MM").format(cell.getDateCellValue()));
             return true;
         }
@@ -271,7 +277,7 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
         return !text.isEmpty();
     }
 
-    /** 날짜 칸인지. POI 는 한국어 날짜 서식(2020년 3월, 한국 엑셀의 기본 번호 27 ~ 31 · 36 · 50 ~ 58)을 날짜로 보지 않아 따로 본다. */
+    /** 날짜 칸인지. POI 는 한국어 날짜 서식(2020년 3월, 한국 엑셀의 기본 번호 27 ~ 31 · 34 ~ 36 · 50 ~ 58)을 날짜로 보지 않아 따로 본다. */
     private static boolean isDateCell(Cell cell) {
         if (DateUtil.isCellDateFormatted(cell)) {
             return true;
@@ -279,7 +285,7 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
         int id = cell.getCellStyle().getDataFormat();
         String format = cell.getCellStyle().getDataFormatString();
         return DateUtil.isValidExcelDate(cell.getNumericCellValue())
-                && ((id >= 27 && id <= 31) || id == 36 || (id >= 50 && id <= 58) || (format != null && KOREAN_DATE.matcher(format).find()));
+                && ((id >= 27 && id <= 31) || (id >= 34 && id <= 36) || (id >= 50 && id <= 58) || (format != null && KOREAN_DATE.matcher(format).find()));
     }
 
     /**
@@ -299,7 +305,8 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
         }
         if (cached == CellType.NUMERIC) {
             CellStyle style = cell.getCellStyle();
-            return formatter.formatRawCellContents(cell.getNumericCellValue(), style.getDataFormat(), style.getDataFormatString());
+            String format = style.getDataFormatString(); // 한국 엑셀의 기본 번호(50 ~ 58)는 서식 글자가 없다
+            return formatter.formatRawCellContents(cell.getNumericCellValue(), style.getDataFormat(), format == null ? "General" : format);
         }
         if (cached == CellType.BOOLEAN) {
             return cell.getBooleanCellValue() ? "TRUE" : "FALSE";

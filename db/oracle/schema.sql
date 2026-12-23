@@ -1021,6 +1021,22 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         constraint PK_ITV_PERSONA_MST primary key (PERSONA_ID)
     );
 
+    create table ITV_PROMPT_MST (
+        PROMPT_ID varchar2(20 char) not null,
+        TASK_ID varchar2(50 char) not null,
+        APLCNT_TYPE varchar2(50 char),
+        DTL_TYPE varchar2(50 char),
+        INTV_TYPE varchar2(50 char),
+        SYSTEM_PROMPT clob,
+        USR_PROMPT clob,
+        REG_ID varchar2(75 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(75 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_PROMPT_MST primary key (PROMPT_ID)
+    );
+
     create table ITV_QST_GEN_SET (
         AGENT_ID varchar2(20 char) not null,
         MAX_QST_CNT number(2) not null,

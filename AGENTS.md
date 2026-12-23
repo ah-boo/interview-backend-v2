@@ -8,7 +8,7 @@
 Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernate 5.6) · MyBatis(조회 전용, `mybatis-spring-boot-starter` 2.3.2) · Oracle(운영) / H2 Oracle 호환 모드(local·test)
 · Redis Sentinel · JWT(jjwt 0.11.5) · Apache POI 5.2.3 · springdoc-openapi-ui 1.7.0(API 문서 화면) · ShedLock 4.48.0(주기 작업의 잠금) · Lombok · JUnit 5
 
-- **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 로 나눈다(2026-12-04 결정. 새 DB 설계가 표 51개(2026-12-18 에 경력 JD 와 신입 다시 만들기 예약, 2026-12-23 에 신입 JD 를 더해 54개) · 표 사이 참조 66개로 정규화되어 조인이 많은 목록 · 검색 · 집계를 JPQL 만으로 쓰기 어렵다). 어느 쪽에 무엇을 쓰는지와 지킬 것은 2.1절. MyBatis 는 사내 다른 프로젝트가 이미 쓰고 있어 사내 미러에 있다. 의존성과 설정은 첫 매퍼(면접위원 권한의 근거. `experienced.common.mapper.ExperiencedGrantQueryMapper` · `newgrad.common.mapper.NewGradGrantQueryMapper`)를 만들 때 더했다(2026-12-06).
+- **쓰기는 JPA, 여러 표를 묶는 조회는 MyBatis** 로 나눈다(2026-12-04 결정. 새 DB 설계가 표 51개(2026-12-18 에 경력 JD 와 신입 다시 만들기 예약, 2026-12-23 에 신입 JD 와 프롬프트를 더해 55개) · 표 사이 참조 66개로 정규화되어 조인이 많은 목록 · 검색 · 집계를 JPQL 만으로 쓰기 어렵다). 어느 쪽에 무엇을 쓰는지와 지킬 것은 2.1절. MyBatis 는 사내 다른 프로젝트가 이미 쓰고 있어 사내 미러에 있다. 의존성과 설정은 첫 매퍼(면접위원 권한의 근거. `experienced.common.mapper.ExperiencedGrantQueryMapper` · `newgrad.common.mapper.NewGradGrantQueryMapper`)를 만들 때 더했다(2026-12-06).
 
 ## 2. 금지 사항
 

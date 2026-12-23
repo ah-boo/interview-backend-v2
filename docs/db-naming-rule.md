@@ -1,7 +1,7 @@
 # DB 명명 규칙
 
 > 2026-12-16 초안, **2026-12-17 확정 · 적용**(초안의 선택을 그대로 확정했다. 4장).
-> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 54개, 칸 약 575개(이름 326가지).
+> 대상: 면접 지원 서비스 백엔드(interview-backend-v2)의 Oracle 표 55개, 칸 약 600개(공통 다섯 칸 빼고. 이름 332가지).
 > **이름의 정본은 이 문서의 표다.** 3장과 부록 A · B 를 고친 뒤 `python db/naming/build_names.py` 를 돌리면 `db/naming/abbreviations.tsv` · `names.tsv` 가 다시 만들어지고, 빌드(`OracleSchemaTest`)가 엔티티의 이름을 이 파일로 검사한다.
 > "지금" 열은 2026-12-17 까지 쓰던 옛 이름이다(옛 문서 · 옛 DB 를 읽을 때 찾아보는 용도).
 
@@ -102,7 +102,7 @@
 
 ## 3. 약어 사전
 
-낱말 251개다(`user` 는 2026-12-19 에 더했다). **약어는 이번에 지은 것이다. 사내 표준 용어 사전이 있으면 그쪽 약어로 바꾼다.** 한글은 그 낱말이 우리 칸 이름에서 쓰이는 뜻이다.
+낱말 253개다(`user` 는 2026-12-19, `task` · `system` 은 2026-12-23 에 더했다). **약어는 이번에 지은 것이다. 사내 표준 용어 사전이 있으면 그쪽 약어로 바꾼다.** 한글은 그 낱말이 우리 칸 이름에서 쓰이는 뜻이다.
 
 
 | 낱말 | 한글 | 약어 | 낱말 | 한글 | 약어 |
@@ -232,7 +232,8 @@
 | level | 수준 | `LVL` | work | 근무 | `WORK` |
 | liberal | 교양 | `LBRL` | writing | 작성 | `WRT` |
 | location | 소재지 | `LOC` | year | 연도 | `YYYY` |
-| user | 사용자 | `USR` |  |  |  |
+| user | 사용자 | `USR` | task | 작업 | `TASK` |
+| system | 시스템 | `SYSTEM` |  |  |  |
 
 낱말 묶음과 따로 정한 것:
 
@@ -286,13 +287,13 @@
 | 장치 | 역할 |
 |---|---|
 | 약어 사전 파일 `db/naming/abbreviations.tsv` | 낱말 → 약어. 이 문서 3장에서 `build_names.py` 가 뽑는다(정본은 이 문서). 새 이름은 여기서만 찾는다 |
-| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 54개, 칸 326가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
+| 이름 목록 `db/naming/names.tsv` | 옛 이름 → 새 이름(표 55개, 칸 332가지). 부록 A · B 에서 뽑는다. 새 표 · 칸은 부록에 먼저 올린다 |
 | 자동 검사 | `OracleSchemaTest`: 사전에 없는 낱말, 부록에 없는 이름, 소문자, 길이(표 26 · 칸 30), `ITV_` 없는 표, 모양이 다른 인덱스 · 시퀀스 이름, 유니크가 있으면 빌드가 실패한다. `PersonalColumnTest`: 개인정보 칸에 `_ENC` · `_HASH` 가 없으면 실패한다(2.6절). `TablePrefixTest`: 매퍼 XML 의 표 이름이 `schema.sql` 에 있는지 본다 |
 | 작업 지침 | `AGENTS.md` 2장과 엔티티 추가 절차(skill `add-entity-and-migration`)에 "이름을 지어내지 않는다. 사전을 먼저 본다"를 적었다 |
 | 칸 설명 | 모든 칸의 한글 설명(COMMENT)과 DB 명세서는 그대로 둔다. 약어 옆에 뜻이 늘 있다 |
 | Java 이름 | 엔티티의 필드 이름은 풀어 쓴 영어로 둔다. LLM 이 주로 읽는 코드는 지금과 같다 |
 
-## 부록 A. 표 이름 (54개)
+## 부록 A. 표 이름 (55개)
 
 | 영역 | 지금 | 바꾼 이름 | 내용 |
 |---|---|---|---|
@@ -305,6 +306,7 @@
 | 공통 | `follow_up_setting` | `ITV_FLW_SET` | 꼬리 질문 추천 설정 |
 | 공통 | `report_setting` | `ITV_RPT_SET` | 리포트 작성 설정 |
 | 공통 | `report_item` | `ITV_RPT_ITM` | 리포트 항목 |
+| 공통 | `prompt` | `ITV_PROMPT_MST` | 프롬프트 |
 | 신입 | `new_grad_recruitment` | `ITV_NEW_RECRT_MST` | 채용 시즌 |
 | 신입 | `new_grad_applicant` | `ITV_NEW_APLCNT_MST` | 신입 지원자 |
 | 신입 | `new_grad_applicant_basic` | `ITV_NEW_APLCNT_INFO` | 신입 기본사항 |
@@ -351,7 +353,7 @@
 | 경력 | `experienced_mail_delivery` | `ITV_EXP_MAIL_SEND` | 경력 메일 발송 |
 | 경력 | `experienced_job_description` | `ITV_EXP_JD_MST` | 경력 JD |
 
-## 부록 B. 칸 이름 (326가지)
+## 부록 B. 칸 이름 (332가지)
 
 같은 이름의 칸은 어느 표에서나 같은 새 이름을 쓴다. 한글 이름은 설계의 칸 설명에서 가져왔고, 설명이 길면 약어 사전의 한글 뜻을 이어 적었다. 자세한 뜻은 DB 명세서에 있다.
 
@@ -375,7 +377,7 @@
 | `applicant_name_encrypted` | `APLCNT_NM_ENC` | 지원자 이름 암호문 | 1 |
 | `applicant_name_hash` | `APLCNT_NM_HASH` | 지원자 이름 해시 | 1 |
 | `applicant_number` | `APLCNT_NO` | 지원자 번호(접수번호) | 26 |
-| `applicant_type` | `APLCNT_TYPE` | 지원자 유형 | 4 |
+| `applicant_type` | `APLCNT_TYPE` | 지원자 유형 | 5 |
 | `apply_department_code` | `APLY_DEPT_CD` | 지원부서코드 | 1 |
 | `apply_department_name` | `APLY_DEPT_NM` | 지원부서명 | 1 |
 | `apply_division` | `APLY_DIV` | 지원부문 | 2 |
@@ -683,3 +685,9 @@
 | `preferred_competency_text` | `PREF_CMPTNC_TXT` | 우대역량 | 2 |
 | `job_description_text` | `JOB_DSCR_TXT` | 직무 소개 | 1 |
 | `recommended_course_text` | `RCMD_CRS_TXT` | 추천 과목 | 1 |
+| `prompt_id` | `PROMPT_ID` | 프롬프트 ID | 1 |
+| `task_id` | `TASK_ID` | 작업 ID | 1 |
+| `detail_type` | `DTL_TYPE` | 상세 구분 | 1 |
+| `interview_type` | `INTV_TYPE` | 면접 종류 | 1 |
+| `system_prompt` | `SYSTEM_PROMPT` | 시스템 프롬프트 | 1 |
+| `user_prompt` | `USR_PROMPT` | 사용자 프롬프트 | 1 |

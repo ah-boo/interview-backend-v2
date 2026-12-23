@@ -234,7 +234,9 @@ status	STAT	상태
 storage	STRG	저장
 style	STYLE	스타일
 summary	SUMM	요약
+system	SYSTEM	시스템
 target	TRGT	대상
+task	TASK	작업
 test	TEST	시험
 text	TXT	글
 thesis	THESIS	논문

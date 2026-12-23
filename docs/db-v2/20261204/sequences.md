@@ -12,10 +12,10 @@
 
 | 시퀀스 | 쓰는 곳 | 쓰는 표(ID 머리글자) |
 |---|---|---|
-| `ITV_NEW_SEQ` | 신입용 | 채용 시즌 `ITV_NEW_RECRT_MST`(`NGR`), 사전 리포트 `ITV_NEW_PRE_RPT`(`NGP`) |
+| `ITV_NEW_SEQ` | 신입용 | 채용 시즌 `ITV_NEW_RECRT_MST`(`NGR`), 사전 리포트 `ITV_NEW_PRE_RPT`(`NGP`), 신입 JD `ITV_NEW_JD_MST`(`NJD`. 2026-12-23) |
 | `ITV_EXP_SEQ` | 경력용 | 경력 첨부파일(`EXA`), 불러오기 기록(`EXI`), 면접(`EIV`), 사전 리포트(`EPR`), 면접 방(`ERM`), 받아 적은 말(`EUT`), 꼬리 질문 추천(`EFR`), 물었음 표시(`EAM`)(`experienced-db.md`). 경력 지원자 · 면접 일정은 뷰의 ID를 키로 쓴다 |
 | `ITV_QST_SEQ` | 질문용 | 질문 묶음 `ITV_NEW_QST_MST`(`NGQ`), 면접 질문 `ITV_NEW_QST_DTL`(`NGI`), 경력 질문 묶음 `ITV_EXP_QST_MST`(`EQS`), 경력 면접 질문 `ITV_EXP_QST_DTL`(`EQI`). 경력의 질문 표도 여기를 쓴다 **(권장)** |
-| `ITV_CMN_SEQ` | 공용 | 페르소나 `ITV_PERSONA_MST`(`PSN`), 에이전트 `ITV_AGENT_MST`(`AGT`), 질문 유형 `ITV_QST_TYPE`(`QTP`), 리포트 항목 `ITV_RPT_ITM`(`RPI`), 권한 연결 `ITV_PERM_ASGN`(`PMA`). 질문 은행 `question_bank`(`QBK`)은 2026-12-15 에 없앴다 |
+| `ITV_CMN_SEQ` | 공용 | 페르소나 `ITV_PERSONA_MST`(`PSN`), 에이전트 `ITV_AGENT_MST`(`AGT`), 질문 유형 `ITV_QST_TYPE`(`QTP`), 리포트 항목 `ITV_RPT_ITM`(`RPI`), 권한 연결 `ITV_PERM_ASGN`(`PMA`), 프롬프트 `ITV_PROMPT_MST`(`PMT`. 2026-12-23). 질문 은행 `question_bank`(`QBK`)은 2026-12-15 에 없앴다 |
 
 - 어느 표가 어느 시퀀스를 쓰는지는 **(권장)** 이다. 사전 리포트는 신입 전용 표라 신입용에, 질문 묶음은 "질문"이라 질문용에 두었다.
 - 시퀀스 이름은 **(임시)** 다.

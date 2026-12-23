@@ -150,7 +150,7 @@ def short_table_doc(t):
 AREAS = [
     ('공통 · 시스템', 'common', lambda t: t.startswith('ITV_PERM_')),
     ('에이전트 · 질문 설정 · 페르소나', 'agent', lambda t: t in ('ITV_AGENT_MST', 'ITV_QST_TYPE', 'ITV_QST_GEN_SET',
-                                                       'ITV_RPT_SET', 'ITV_RPT_ITM', 'ITV_FLW_SET', 'ITV_PERSONA_MST')),
+                                                       'ITV_RPT_SET', 'ITV_RPT_ITM', 'ITV_FLW_SET', 'ITV_PERSONA_MST', 'ITV_PROMPT_MST')),
     ('신입 채용 시즌 · 지원자 · 일정 · JD', 'newgrad-applicant', lambda t: t.startswith('ITV_NEW_RECRT') or t.startswith('ITV_NEW_APLCNT')
                                                       or t.startswith('ITV_NEW_INTVR') or t == 'ITV_NEW_JD_MST'),
     ('신입 리포트 · 질문', 'newgrad-generation', lambda t: t.startswith('ITV_NEW_')),
@@ -275,8 +275,8 @@ w('### 시퀀스')
 w('')
 w('| 시퀀스 | 설정 | 쓰는 ID 접두사 |')
 w('|---|---|---|')
-use = {'ITV_CMN_SEQ': 'AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여)',
-       'ITV_NEW_SEQ': 'NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트)',
+use = {'ITV_CMN_SEQ': 'AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여) · PMT(프롬프트)',
+       'ITV_NEW_SEQ': 'NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트) · NJD(JD)',
        'ITV_EXP_SEQ': 'EXI(불러오기) · EXA(첨부) · EPR(사전 리포트) · EKR(면접 종류별 리포트) · EIV(면접 일정) · ERM(면접 방) · EUT(발화) · EFR(꼬리 질문 추천) · EAM(물었음) · EJD(JD)',
        'ITV_QST_SEQ': 'NGQ · NGI(신입 묶음 · 질문), EQS · EQI(경력 묶음 · 질문)'}
 alt = dict(seq_alter)

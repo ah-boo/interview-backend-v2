@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.auth.CurrentUser;
+import com.interview.auth.vo.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.json.Json;
 import com.interview.experienced.attachment.service.ExpAttachments;
@@ -29,9 +29,9 @@ import com.interview.experienced.schedule.repository.ExpInterviewScheduleIntervi
 import com.interview.experienced.schedule.repository.ExpInterviewScheduleRepository;
 import com.interview.experienced.schedule.service.ExpSchedule;
 import com.interview.experienced.schedule.service.ExperiencedScheduleService;
-import com.interview.persona.Persona;
-import com.interview.persona.PersonaParts;
-import com.interview.persona.PersonaService;
+import com.interview.persona.entity.Persona;
+import com.interview.persona.service.PersonaParts;
+import com.interview.persona.service.PersonaService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -59,7 +59,7 @@ public class ExperiencedMyService {
     private final ExpInterviewScheduleInterviewerRepository interviewerRepository;
     private final ExpMyInterviewList myInterviewList;
     private final PersonaService personaService;
-    private final com.interview.user.PersonDirectory people;
+    private final com.interview.user.service.PersonDirectory people;
     private final com.interview.common.Presence presence;
 
     /**
@@ -91,13 +91,13 @@ public class ExperiencedMyService {
         for (ExpInterviewScheduleInterviewer m : members) {
             numbers.add(m.getUserId());
         }
-        java.util.Map<String, com.interview.user.PersonDirectory.Person> persons = people.findAll(numbers);
+        java.util.Map<String, com.interview.user.service.PersonDirectory.Person> persons = people.findAll(numbers);
         ObjectNode out = Json.object();
         out.put("onlineSeconds", presence.onlineSeconds());
         com.fasterxml.jackson.databind.node.ArrayNode list = out.putArray("interviewers");
         for (ExpInterviewScheduleInterviewer m : members) {
             boolean isMe = m.getUserId().equals(me);
-            com.interview.user.PersonDirectory.Person p = persons.get(m.getUserId());
+            com.interview.user.service.PersonDirectory.Person p = persons.get(m.getUserId());
             // 방금 바꾼 내 줄은 다시 읽지 않고 지금으로 본다
             presence.add(list, m.getUserId(), p == null || p.getName() == null || p.getName().isEmpty() ? "-" : p.getName(),
                     Boolean.TRUE.equals(m.getAttended()) || (isMe && seen), isMe && seen ? now : m.getLastAttendedAt(), isMe, now);

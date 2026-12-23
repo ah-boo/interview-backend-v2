@@ -17,10 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.AgentConfigDtos;
-import com.interview.agentconfig.AuditedRow;
-import com.interview.agentconfig.FollowUpSettingService;
-import com.interview.agentconfig.Track;
+import com.interview.agentconfig.dto.AgentConfigDtos;
+import com.interview.agentconfig.entity.AuditedRow;
+import com.interview.agentconfig.service.FollowUpSettingService;
+import com.interview.agentconfig.vo.Track;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
@@ -30,17 +30,17 @@ import com.interview.experienced.generation.entity.ExpQuestionSet;
 import com.interview.experienced.generation.repository.ExpPreInterviewReportRepository;
 import com.interview.experienced.generation.service.ExpQuestions;
 import com.interview.experienced.report.service.ExpReportWork;
+import com.interview.experienced.room.dto.ExpRoomDtos.FollowUpInput;
+import com.interview.experienced.room.dto.ExpRoomDtos.UtteranceInput;
 import com.interview.experienced.room.entity.ExpFollowUpRecommendation;
 import com.interview.experienced.room.entity.ExpInterviewSession;
 import com.interview.experienced.room.entity.ExpInterviewUtterance;
 import com.interview.experienced.room.repository.ExpFollowUpRecommendationRepository;
 import com.interview.experienced.room.repository.ExpInterviewSessionRepository;
 import com.interview.experienced.room.repository.ExpInterviewUtteranceRepository;
-import com.interview.experienced.room.dto.ExpRoomDtos.FollowUpInput;
-import com.interview.experienced.room.dto.ExpRoomDtos.UtteranceInput;
-import com.interview.persona.Persona;
-import com.interview.persona.PersonaParts;
-import com.interview.persona.PersonaService;
+import com.interview.persona.entity.Persona;
+import com.interview.persona.service.PersonaParts;
+import com.interview.persona.service.PersonaService;
 
 /**
  * Agent → 백엔드 콜백(API 명세 5장. 2026-12-06 부터 방 ID 는 `ERM…`, 질문 ID 는 `EQI…`/`EFR…`).

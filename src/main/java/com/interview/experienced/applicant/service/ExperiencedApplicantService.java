@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.auth.CurrentUser;
+import com.interview.auth.vo.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.json.Json;
 import com.interview.experienced.attachment.entity.ExpAttachment;
@@ -49,7 +49,7 @@ public class ExperiencedApplicantService {
     private final ExperiencedProperties props;
     private final ExpAttachments attachments;
     private final ExpApplicantList applicantList;
-    private final com.interview.persona.PersonaService personaService;
+    private final com.interview.persona.service.PersonaService personaService;
 
     /**
      * 지원자 목록. q(이름 · 지원자 ID), applicantType(경력유형 코드), questionState=CHECK(질문에 확인이 필요한 지원자만),
@@ -94,8 +94,8 @@ public class ExperiencedApplicantService {
         ExpQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantId));
         ObjectNode row = requireApplicant(data, applicantId);
         ObjectNode out = detail(data, ctx, row);
-        List<com.interview.persona.Persona> enabled = new java.util.ArrayList<com.interview.persona.Persona>();
-        for (com.interview.persona.Persona p : personaService.list()) {
+        List<com.interview.persona.entity.Persona> enabled = new java.util.ArrayList<com.interview.persona.entity.Persona>();
+        for (com.interview.persona.entity.Persona p : personaService.list()) {
             if (p.isEnabled()) {
                 enabled.add(p);
             }
@@ -120,7 +120,7 @@ public class ExperiencedApplicantService {
         ExpPreInterviewReport current = reports.current;
         ExpPreInterviewReport latest = reports.latest;
         // 사전 리포트만 다시 만든 것도 다시 만든 기록이다(면접 종류별 리포트도. 2026-12-15)
-        List<com.interview.agentconfig.AuditedRow> manuals = new ArrayList<com.interview.agentconfig.AuditedRow>();
+        List<com.interview.agentconfig.entity.AuditedRow> manuals = new ArrayList<com.interview.agentconfig.entity.AuditedRow>();
         List<java.time.LocalDateTime> manualTimes = new ArrayList<java.time.LocalDateTime>();
         if (reports.lastManual != null) {
             manuals.add(reports.lastManual);
@@ -373,7 +373,7 @@ public class ExperiencedApplicantService {
             kind = null;
         } else {
             boolean known = false;
-            for (com.interview.agentconfig.AgentConfigDtos.AgentDto a : ctx.experienced()) {
+            for (com.interview.agentconfig.dto.AgentConfigDtos.AgentDto a : ctx.experienced()) {
                 known = known || kind.equals(a.getInterviewType());
             }
             if (!known) {

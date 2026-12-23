@@ -13,7 +13,7 @@ import com.interview.newgrad.generation.service.NewGradBriefFill;
 import com.interview.newgrad.generation.service.NewGradGenerationRunner;
 import com.interview.newgrad.generation.service.NewGradRegenPlanRunner;
 import com.interview.newgrad.season.service.NewGradSeasonCloser;
-import com.interview.user.PermissionInitializer;
+import com.interview.user.service.PermissionInitializer;
 
 import lombok.RequiredArgsConstructor;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;

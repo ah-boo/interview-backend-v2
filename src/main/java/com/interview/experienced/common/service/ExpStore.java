@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
@@ -46,7 +46,7 @@ import com.interview.experienced.schedule.service.ExpInterviewSchedules;
 import com.interview.experienced.sync.entity.ExpImport;
 import com.interview.experienced.sync.repository.ExpImportRepository;
 import com.interview.experienced.sync.service.ExpCompare;
-import com.interview.user.PersonDirectory;
+import com.interview.user.service.PersonDirectory;
 
 import lombok.RequiredArgsConstructor;
 
@@ -529,7 +529,7 @@ public class ExpStore {
         }
 
         /** 그 지원자의 군 복무 기간을 공백 계산에 넣는다. 병역 값은 줄({@link #rows})에 넣지 않는다: 줄은 화면과 AI 로 간다. */
-        public void countMilitary(String applicantNumber, com.interview.agentconfig.ApplicantMonths months) {
+        public void countMilitary(String applicantNumber, com.interview.agentconfig.service.ApplicantMonths months) {
             applicantRepository.findById(applicantNumber)
                     .ifPresent(a -> months.military(a.getMilitaryServiceStatus(), a.getMilitaryPeriod()));
         }

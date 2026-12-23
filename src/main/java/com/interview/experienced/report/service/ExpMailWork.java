@@ -13,7 +13,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
 import com.interview.experienced.applicant.entity.ExpApplicant;
 import com.interview.experienced.applicant.repository.ExpApplicantRepository;
@@ -32,7 +32,7 @@ import com.interview.mail.MailMessage;
 import com.interview.mail.MailProperties;
 import com.interview.mail.MailSendException;
 import com.interview.mail.MailSender;
-import com.interview.user.PersonDirectory;
+import com.interview.user.service.PersonDirectory;
 
 /**
  * 경력 면접의 AI 리포트를 면접위원에게 메일로 보낸다(2026-11-28 사용자 결정. 2026-12-06 부터 새 표 `ITV_EXP_MAIL_SEND` 가 원본이다).

@@ -7,10 +7,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.interview.agentconfig.Track;
+import com.interview.agentconfig.vo.Track;
 import com.interview.newgrad.common.mapper.NewGradGrantQueryMapper;
 import com.interview.newgrad.common.vo.NewGradLastInterviewRow;
-import com.interview.user.GrantSource;
+import com.interview.user.service.GrantSource;
 
 import lombok.RequiredArgsConstructor;
 

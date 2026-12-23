@@ -18,7 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.auth.CurrentUser;
+import com.interview.auth.vo.CurrentUser;
 import com.interview.newgrad.schedule.service.NewGradScheduleService;
 
 import lombok.RequiredArgsConstructor;

@@ -5,8 +5,8 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.interview.agentconfig.InterviewType;
-import com.interview.agentconfig.Track;
+import com.interview.agentconfig.vo.InterviewType;
+import com.interview.agentconfig.vo.Track;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;

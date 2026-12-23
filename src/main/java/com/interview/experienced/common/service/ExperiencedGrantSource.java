@@ -7,10 +7,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.interview.agentconfig.Track;
+import com.interview.agentconfig.vo.Track;
 import com.interview.experienced.common.mapper.ExperiencedGrantQueryMapper;
 import com.interview.experienced.common.vo.ExpLastInterviewRow;
-import com.interview.user.GrantSource;
+import com.interview.user.service.GrantSource;
 
 /**
  * 경력 면접 일정에서 읽는 권한의 근거: 면접 일정의 면접위원(사번)과 그 면접의 날짜. 구분은 경력이다(2026-12-06. 옛 면접 배정 표 대신).

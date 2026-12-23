@@ -12,7 +12,7 @@ import javax.persistence.Transient;
 import org.hibernate.annotations.DynamicUpdate;
 import org.springframework.data.domain.Persistable;
 
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.YnConverter;
 
 import lombok.Getter;

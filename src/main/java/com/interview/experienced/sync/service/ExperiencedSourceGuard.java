@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 시작할 때 경력의 지원자 정보 · 면접 일정(app.experienced.source)과 첨부파일 글자 추출(app.experienced.extractor)이
- * 지어낸 견본(fake. 설정이 없어도 fake)인지 본다(2026-12-06. 사람 정보의 user.PersonDirectoryGuard 와 같은 기준).
+ * 지어낸 견본(fake. 설정이 없어도 fake)인지 본다(2026-12-06. 사람 정보의 user.service.PersonDirectoryGuard 와 같은 기준).
  * 견본으로 뜨면 지어낸 지원자 · 면접 일정이 운영 DB 에 들어가고, 첨부파일의 글이 견본의 글로 바뀐다.
  * <ul>
  * <li>prod: 뜨지 않는다. 가져오는 곳을 채용 시스템의 뷰(app.experienced.source=view. {@link ViewExperiencedSource})로, 추출기를 실제 것으로 바꾼다.</li>

@@ -8,10 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.auth.CurrentUser;
+import com.interview.auth.vo.CurrentUser;
 import com.interview.newgrad.my.service.NewGradMyGroupList;
 import com.interview.support.ListParity;
-import com.interview.user.UserRole;
+import com.interview.user.vo.UserRole;
 
 /**
  * 면접위원의 내 신입 조 목록(조회 매퍼로 읽는다. NewGradMyGroupList)을 섞은 데이터에서 돌려 본다: 매퍼의 SQL 이 조건마다 실제로 돈다.

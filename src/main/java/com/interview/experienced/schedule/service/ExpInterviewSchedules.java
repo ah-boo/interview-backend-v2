@@ -22,9 +22,9 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.AgentConfigDtos;
-import com.interview.agentconfig.AgentConfigService;
-import com.interview.agentconfig.Track;
+import com.interview.agentconfig.dto.AgentConfigDtos;
+import com.interview.agentconfig.service.AgentConfigService;
+import com.interview.agentconfig.vo.Track;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
@@ -37,7 +37,7 @@ import com.interview.experienced.schedule.entity.ExpInterviewScheduleInterviewer
 import com.interview.experienced.schedule.repository.ExpInterviewScheduleInterviewerRepository;
 import com.interview.experienced.schedule.repository.ExpInterviewScheduleRepository;
 import com.interview.experienced.sync.service.ExpImporter;
-import com.interview.user.PersonDirectory;
+import com.interview.user.service.PersonDirectory;
 
 import lombok.RequiredArgsConstructor;
 

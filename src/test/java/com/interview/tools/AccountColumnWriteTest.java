@@ -44,13 +44,13 @@ class AccountColumnWriteTest {
         // 신입 면접위원: 파일은 USERS 에서 찾은 값(없으면 400 KNOX_ID_NOT_FOUND), 화면에서 넣기는 USERS 에서 찾은 사람이나 이미 저장된 사람
         reviewed.put("newgrad/schedule/service/NewGradScheduleStore.java", 1);
         // 관리자 추가 · 처음 관리자(USERS 에서 찾은 값), 면접위원 권한(면접위원 표에 저장된 값)
-        reviewed.put("user/PermissionService.java", 2);
+        reviewed.put("user/service/PermissionService.java", 2);
 
         Map<String, Integer> found = new TreeMap<String, Integer>();
         File root = new File("src/main/java/com/interview");
         scan(root, root, found);
         // 사내 USERS 표의 견본을 넣는 곳(HrUser 의 USER_ID 칸. 우리 계정 칸이 아니다)
-        found.remove("user/HrSampleSeed.java");
+        found.remove("user/service/HrSampleSeed.java");
         assertThat(found).as("계정 칸을 채우는 곳이 바뀌었다. 넣는 값이 로그인 토큰의 ID 이거나 사내 USERS 에서 찾은 녹스아이디인지 확인하고 목록을 고친다")
                 .isEqualTo(reviewed);
     }

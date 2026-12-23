@@ -54,7 +54,7 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
     @Autowired
     private ExpRoomAccess roomAccess;
     @Autowired
-    private com.interview.agentconfig.AgentConfigService agentConfigService;
+    private com.interview.agentconfig.service.AgentConfigService agentConfigService;
     @Autowired
     private ExpInterviewScheduleInterviewerRepository interviewerRepository;
     @Autowired
@@ -221,7 +221,7 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
             kindReportRepository.save(k);
         }
         kindReport(applicantId, interview.agent.getId(), false, "앞의 리포트");
-        for (com.interview.agentconfig.AgentConfigDtos.AgentDto a : agentConfigService.list()) {
+        for (com.interview.agentconfig.dto.AgentConfigDtos.AgentDto a : agentConfigService.list()) {
             if (!a.getId().equals(interview.agent.getId())) {
                 kindReport(applicantId, a.getId(), true, "다른 면접 종류");
                 break;
@@ -317,7 +317,7 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
             }
         };
         final ExpMailWork work = new ExpMailWork(mailRepository, reportRepository, interviewerRepository, scheduleRepository, applicantRepository,
-                new com.interview.user.FakePersonDirectory() {
+                new com.interview.user.service.FakePersonDirectory() {
                     @Override
                     public java.util.Optional<Person> findStored(String no) {
                         // 메일 보내기는 저장된 ID 로 사람을 읽는다(findStored. 2026-12-19)

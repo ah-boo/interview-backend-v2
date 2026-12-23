@@ -166,7 +166,7 @@ public class FakeAgentClient implements AgentClient {
                 item.put("questionTypeName", name);
                 item.put("summary", name + ": " + (major == null ? "" : major + " 전공이고 ") + "지원서에 관련 경험을 적었다.");
                 // 근거는 「지원자 정보.항목」 이름(ApplicantSources. API 명세 4.1): 신입은 에세이, 경력은 근무경력
-                item.putArray("sources").add(request.getTrack() == com.interview.agentconfig.Track.EXPERIENCED ? "근무경력.담당업무" : "에세이.에세이1");
+                item.putArray("sources").add(request.getTrack() == com.interview.agentconfig.vo.Track.EXPERIENCED ? "근무경력.담당업무" : "에세이.에세이1");
             }
             response.setKindSummary(kind);
         }

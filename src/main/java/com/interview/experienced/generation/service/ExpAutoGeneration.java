@@ -13,7 +13,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
 import com.interview.experienced.applicant.service.ExperiencedApplicantService;
 import com.interview.experienced.attachment.entity.ExpAttachment;

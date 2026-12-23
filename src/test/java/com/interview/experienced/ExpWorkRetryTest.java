@@ -15,7 +15,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.AgentClient;
 import com.interview.agent.FakeAgentClient;
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
 import com.interview.experienced.applicant.repository.ExpApplicantRepository;
 import com.interview.experienced.report.entity.ExpInterviewReport;
@@ -31,7 +31,7 @@ import com.interview.mail.MailMessage;
 import com.interview.mail.MailProperties;
 import com.interview.mail.MailSender;
 import com.interview.support.ApiTestSupport;
-import com.interview.user.FakePersonDirectory;
+import com.interview.user.service.FakePersonDirectory;
 
 /**
  * 면접 뒤 AI 리포트(ExpReportWork)와 리포트 메일(ExpMailWork)의 다시 시도 · 실패 · 멈춘 줄(2차 테스트 N4).

@@ -5,7 +5,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.newgrad.common.service.NewGradProperties;

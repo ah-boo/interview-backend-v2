@@ -6,6 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
+import com.interview.auth.service.AppSecurityProperties;
+import com.interview.auth.service.SecretsGuard;
+
 /**
  * 시작할 때의 설정 검사. local 프로파일은 가짜 데이터 넣기와 개발용 로그인을 켜므로 dev · prod 와 함께 켜면 시작하지 않는다(2026-11-29 검토).
  */

@@ -17,9 +17,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.AgentProperties;
-import com.interview.agentconfig.AuditedRow;
-import com.interview.auth.AppSecurityProperties;
-import com.interview.auth.CurrentUser;
+import com.interview.agentconfig.entity.AuditedRow;
+import com.interview.auth.service.AppSecurityProperties;
+import com.interview.auth.vo.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
@@ -38,7 +38,7 @@ import com.interview.experienced.room.repository.ExpFollowUpRecommendationReposi
 import com.interview.experienced.room.repository.ExpInterviewSessionRepository;
 import com.interview.experienced.room.repository.ExpInterviewUtteranceRepository;
 import com.interview.experienced.room.repository.ExpQuestionAskedMarkRepository;
-import com.interview.user.PersonDirectory;
+import com.interview.user.service.PersonDirectory;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;

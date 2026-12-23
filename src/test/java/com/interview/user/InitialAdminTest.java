@@ -11,6 +11,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.interview.support.ApiTestSupport;
+import com.interview.user.entity.Permission;
+import com.interview.user.entity.PermissionAssignment;
+import com.interview.user.repository.PermissionAssignmentRepository;
+import com.interview.user.service.PermissionInitializer;
+import com.interview.user.service.PermissionProperties;
 
 /**
  * 처음 관리자(app.permission.initial-admins)도 사내 USERS 에서 찾은 녹스아이디만 넣는다(2026-12-19 사용자 규칙).

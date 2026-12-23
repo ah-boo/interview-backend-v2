@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.auth.CurrentUser;
+import com.interview.auth.vo.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
@@ -39,8 +39,8 @@ import com.interview.newgrad.schedule.service.NewGradGroups;
 import com.interview.newgrad.schedule.service.NewGradScheduleStore;
 import com.interview.newgrad.season.entity.NewGradRecruitment;
 import com.interview.newgrad.season.service.NewGradSeasons;
-import com.interview.persona.Persona;
-import com.interview.persona.PersonaService;
+import com.interview.persona.entity.Persona;
+import com.interview.persona.service.PersonaService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -70,7 +70,7 @@ public class NewGradMyService {
     private final NewGradScheduleStore scheduleStore;
     private final NewGradInterviewerScheduleRepository memberRepository;
     private final NewGradInterviewerGroupRepository groupRepository;
-    private final com.interview.user.PersonDirectory people;
+    private final com.interview.user.service.PersonDirectory people;
     private final com.interview.common.Presence presence;
 
     /** 내가 들어가는 조: 진행 중인 시즌 모두에서(날짜 → 시즌 → 면접 종류 → 조 코드 순. 날짜 없는 조는 맨 뒤). 조회 매퍼로 내 조만 읽는다. */
@@ -130,13 +130,13 @@ public class NewGradMyService {
         for (NewGradInterviewerSchedule m : members) {
             numbers.add(m.getUserId());
         }
-        Map<String, com.interview.user.PersonDirectory.Person> persons = people.findAll(numbers);
+        Map<String, com.interview.user.service.PersonDirectory.Person> persons = people.findAll(numbers);
         ObjectNode out = Json.object();
         out.put("onlineSeconds", presence.onlineSeconds());
         ArrayNode list = out.putArray("interviewers");
         for (NewGradInterviewerSchedule m : members) {
             boolean isMe = m.getUserId().equals(me);
-            com.interview.user.PersonDirectory.Person p = persons.get(m.getUserId());
+            com.interview.user.service.PersonDirectory.Person p = persons.get(m.getUserId());
             // 방금 바꾼 내 줄은 다시 읽지 않고 지금으로 본다
             presence.add(list, m.getUserId(), p == null || p.getName() == null ? NewGradNames.UNKNOWN : p.getName(),
                     Boolean.TRUE.equals(m.getAttended()) || (isMe && seen), isMe && seen ? now : m.getLastAttendedAt(), isMe, now);

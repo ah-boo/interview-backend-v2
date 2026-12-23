@@ -11,6 +11,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.interview.support.ApiTestSupport;
+import com.interview.user.entity.HrUser;
+import com.interview.user.repository.HrDepartmentRepository;
+import com.interview.user.repository.HrUserRepository;
+import com.interview.user.service.DbPersonDirectory;
+import com.interview.user.service.FakePersonDirectory;
+import com.interview.user.service.HrSampleSeed;
+import com.interview.user.service.PersonDirectory;
 
 /**
  * 사내 USERS · DEPARTMENT 표를 읽는 사람 정보(app.hr.mode=db. 2026-12-18). 테스트 DB(H2)의 두 표에는 HrSampleSeed 가 견본(resources/people)을 넣었다.

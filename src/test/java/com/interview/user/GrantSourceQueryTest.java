@@ -12,8 +12,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import com.interview.agentconfig.AuditedRow;
-import com.interview.agentconfig.Track;
+import com.interview.agentconfig.entity.AuditedRow;
+import com.interview.agentconfig.vo.Track;
 import com.interview.common.Times;
 import com.interview.experienced.schedule.entity.ExpInterviewSchedule;
 import com.interview.experienced.schedule.entity.ExpInterviewScheduleInterviewer;
@@ -26,6 +26,7 @@ import com.interview.newgrad.schedule.repository.NewGradInterviewerScheduleRepos
 import com.interview.newgrad.season.entity.NewGradRecruitment;
 import com.interview.newgrad.season.repository.NewGradRecruitmentRepository;
 import com.interview.support.ApiTestSupport;
+import com.interview.user.service.GrantSource;
 
 /**
  * 면접위원 권한의 근거(사번마다 마지막 면접일)를 읽는 조회 매퍼(2026-12-06. MyBatis 의 첫 매퍼).

@@ -19,7 +19,7 @@ import org.springframework.http.HttpMethod;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.FakeAgentClient;
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.newgrad.applicant.service.NewGradApplicantService;

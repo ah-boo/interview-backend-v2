@@ -25,7 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.auth.CurrentUser;
+import com.interview.auth.vo.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
@@ -39,9 +39,9 @@ import com.interview.newgrad.common.service.NewGradViews;
 import com.interview.newgrad.schedule.entity.NewGradApplicantSchedule;
 import com.interview.newgrad.schedule.entity.NewGradInterviewerSchedule;
 import com.interview.newgrad.season.service.NewGradSeasons;
-import com.interview.user.Permission;
-import com.interview.user.PermissionService;
-import com.interview.user.PersonDirectory;
+import com.interview.user.entity.Permission;
+import com.interview.user.service.PermissionService;
+import com.interview.user.service.PersonDirectory;
 
 import lombok.RequiredArgsConstructor;
 
@@ -110,8 +110,8 @@ public class NewGradScheduleService {
     private static NewGradStore.Upload card(NewGradScheduleStore.Data data, String kind, boolean applicantFile) {
         LocalDateTime at = null;
         String by = null;
-        List<? extends com.interview.agentconfig.AuditedRow> list = applicantFile ? data.applicants : data.members;
-        for (com.interview.agentconfig.AuditedRow row : list) {
+        List<? extends com.interview.agentconfig.entity.AuditedRow> list = applicantFile ? data.applicants : data.members;
+        for (com.interview.agentconfig.entity.AuditedRow row : list) {
             String rowKind = applicantFile ? ((NewGradApplicantSchedule) row).getInterviewKindCode()
                     : ((NewGradInterviewerSchedule) row).getInterviewKindCode();
             if (!kind.equals(rowKind)) {

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
 import com.interview.newgrad.common.service.NewGradKinds;
 import com.interview.newgrad.common.service.NewGradStore;

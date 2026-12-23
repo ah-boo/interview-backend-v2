@@ -22,11 +22,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
-import com.interview.agentconfig.AuditedRow;
-import com.interview.user.Permission;
-import com.interview.user.PermissionAssignment;
-import com.interview.user.PermissionAssignmentRepository;
+import com.interview.user.entity.Permission;
+import com.interview.user.entity.PermissionAssignment;
+import com.interview.user.repository.PermissionAssignmentRepository;
 
 /**
  * 통합 테스트의 공통 바탕: local + test 프로파일(메모리 H2, Fake Agent, 시드 데이터)로 앱 전체를 띄우고 MockMvc 로 부른다.

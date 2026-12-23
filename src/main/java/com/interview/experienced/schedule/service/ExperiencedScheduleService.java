@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.AgentConfigDtos;
+import com.interview.agentconfig.dto.AgentConfigDtos;
 import com.interview.common.ApiException;
 import com.interview.common.json.Json;
 import com.interview.common.web.PageResponse;

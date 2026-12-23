@@ -25,7 +25,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.FollowUpTestDtos;
-import com.interview.auth.AppSecurityProperties;
+import com.interview.auth.service.AppSecurityProperties;
 import com.interview.internal.InternalKeyFilter;
 
 /** Agent 를 HTTP 로 부르는 구현(API 명세 4장). 제한 시간별로 RestTemplate 을 하나씩 만들어 재사용한다. */
@@ -45,7 +45,7 @@ public class HttpAgentClient implements AgentClient {
     private volatile long healthCheckedAt;
     private volatile AgentDtos.Health lastHealth = new AgentDtos.Health("DOWN", null, null);
 
-    /** 꼬리 질문 테스트의 제한 시간(초). 화면에서 기다리는 호출이라 짧게 둔다. 설정의 주인은 agentconfig/AgentConfigProperties 다. */
+    /** 꼬리 질문 테스트의 제한 시간(초). 화면에서 기다리는 호출이라 짧게 둔다. 설정의 주인은 agentconfig/service/AgentConfigProperties 다. */
     @Value("${app.agent-config.follow-up-test-timeout-seconds:30}")
     private int followUpTestTimeoutSeconds = 30;
 

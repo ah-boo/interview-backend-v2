@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.auth.CurrentUser;
+import com.interview.auth.vo.CurrentUser;
 import com.interview.newgrad.applicant.controller.NewGradApplicantController;
 import com.interview.newgrad.schedule.controller.NewGradScheduleController;
 import com.interview.newgrad.season.service.NewGradSeasonService;

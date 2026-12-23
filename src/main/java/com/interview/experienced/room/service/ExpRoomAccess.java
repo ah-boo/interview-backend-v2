@@ -6,9 +6,9 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
-import com.interview.agentconfig.AgentConfigDtos;
-import com.interview.agentconfig.AgentConfigService;
-import com.interview.auth.CurrentUser;
+import com.interview.agentconfig.dto.AgentConfigDtos;
+import com.interview.agentconfig.service.AgentConfigService;
+import com.interview.auth.vo.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.experienced.room.entity.ExpInterviewSession;

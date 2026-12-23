@@ -18,8 +18,12 @@ import org.springframework.http.HttpMethod;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.support.ApiTestSupport;
+import com.interview.user.entity.HrUser;
+import com.interview.user.repository.HrUserRepository;
+import com.interview.user.service.DepartmentAdmins;
+import com.interview.user.service.PermissionService;
 
 /**
  * 관리자는 한 명 이상 남는다(409 LAST_ADMIN. 2026-12-06 점검 M2).

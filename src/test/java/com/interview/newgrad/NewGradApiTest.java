@@ -565,7 +565,7 @@ class NewGradApiTest extends ApiTestSupport {
     @Test
     void uploadedByIsDashWhenTheUploaderHasNoName() throws Exception {
         // 올린 사람의 이름이 없으면(이름 없이 들어온 로그인) 올리기 응답의 uploadedBy 는 목록(GET)과 같이 "-"
-        com.interview.auth.CurrentUser nameless = new com.interview.auth.CurrentUser("E1001", null, com.interview.user.UserRole.ADMIN);
+        com.interview.auth.vo.CurrentUser nameless = new com.interview.auth.vo.CurrentUser("E1001", null, com.interview.user.vo.UserRole.ADMIN);
         byte[] basic = sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category", "final_education" },
                 new String[][] { { "KN-0001", "이름없음", "OPEN", "회로설계", "학사" } });
         ObjectNode up = applicantService.upload(null, "applicant", new org.springframework.mock.web.MockMultipartFile("file", "기본사항.xlsx", XLSX, basic),

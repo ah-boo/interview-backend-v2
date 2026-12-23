@@ -9,7 +9,7 @@ local 은 H2(Oracle 호환 모드)라 Oracle 에서만 나는 문제가 로컬�
 
 ## 1. 엔티티 틀
 
-모든 표가 새 DB 설계(글자 ID, `DEL_YN`, 등록 · 수정 네 칸)와 **명명 규칙(`docs/db-naming-rule.md`. 2026-12-17)**을 따른다. 이름은 짓지 않고 찾는다: 표 · 칸 이름은 규칙 문서의 부록 A · B 에 먼저 올리고(약어는 3장의 사전에서 고른다. 사전에 없는 낱말이면 사람에게 묻는다), `python db/naming/build_names.py` 로 `db/naming/*.tsv` 를 다시 만든 뒤 엔티티에 적는다. 실제 예는 `agentconfig/Agent.java`, `user/PermissionAssignment.java` 다(2026-12-06 에 마지막 `IV_` 표를 걷어냈다).
+모든 표가 새 DB 설계(글자 ID, `DEL_YN`, 등록 · 수정 네 칸)와 **명명 규칙(`docs/db-naming-rule.md`. 2026-12-17)**을 따른다. 이름은 짓지 않고 찾는다: 표 · 칸 이름은 규칙 문서의 부록 A · B 에 먼저 올리고(약어는 3장의 사전에서 고른다. 사전에 없는 낱말이면 사람에게 묻는다), `python db/naming/build_names.py` 로 `db/naming/*.tsv` 를 다시 만든 뒤 엔티티에 적는다. 실제 예는 `agentconfig/entity/Agent.java`, `user/entity/PermissionAssignment.java` 다(2026-12-06 에 마지막 `IV_` 표를 걷어냈다).
 
 ```java
 @Entity
@@ -58,10 +58,10 @@ public class Something extends AuditedRow {         // DEL_YN 와 등록 · 수�
 | 이름의 낱말은 모두 약어 사전(`db/naming/abbreviations.tsv`)에 있어야 한다. 새 약어를 짓지 않는다 | 같은 낱말이 표마다 다른 약어가 되지 않게 한다. `OracleSchemaTest` 가 사전에 없는 낱말을 잡는다 |
 | 칸 이름의 끝말: `_ID` · `_NO` · `_NM` · `_CD` · `_TYPE` · `_STAT` · `_DT`(날짜 · 시각 모두) · `_YN` · `_CNT` · `_SEQ` · `_TXT` | 규칙 2.3절. 한 낱말 칸(`TRACK` 등)은 끝말 없이 쓴다 |
 | **사람 이름 · 메일 · 전화번호 · 주민번호 · 계좌번호 · 생일 칸은 `…_ENC` · `…_HASH` 칸(둘 다 `length = 300`)과 함께 만든다.** 원래 칸 바로 아래에 둔다. NULL 을 허용하고 비워 둔다. 저장 · 조회 코드는 평문 칸만 쓴다. 예: `newgrad/applicant/entity/NewGradApplicant.java` 의 `name` · `nameEncrypted` · `nameHash` | 2026-12-17 결정(규칙 문서 2.6절). 암호화는 사내에서 붙인다. `PersonalColumnTest` 가 빠진 칸을 잡는다 |
-| **유니크(UK)를 쓰지 않는다**: `unique = true`, `@UniqueConstraint`, 설계 SQL 의 `UNIQUE` 모두 금지 | 2026-12-17 결정. 겹치면 안 되는 값은 서버가 저장 전에 조회로 확인한다(예: `persona/PersonaService`, `user/GrantService`). 빨리 찾아야 하면 일반 인덱스를 둔다 |
+| **유니크(UK)를 쓰지 않는다**: `unique = true`, `@UniqueConstraint`, 설계 SQL 의 `UNIQUE` 모두 금지 | 2026-12-17 결정. 겹치면 안 되는 값은 서버가 저장 전에 조회로 확인한다(예: `persona/service/PersonaService`, `user/service/GrantService`). 빨리 찾아야 하면 일반 인덱스를 둔다 |
 | 제약 · 인덱스 이름: `PK_표`, `CK_표_번호`, `IX_표_번호`(번호 두 자리) | 규칙 2.5절. 번호는 설계 SQL 에 적힌 순서다 |
 | 예약어를 이름으로 쓰지 않는다: USER, COMMENT, SIZE, LEVEL, DATE, NUMBER, ROW, MODE, TYPE, FILE, ORDER, VALUE, KEY, TEXT, START, SESSION, RESOURCE, ACCESS ... | DDL·쿼리가 깨진다. `INTV_TYPE_CD`, `SORT_SEQ`, `ORGN_TYPE`, `QST_TXT` 처럼 끝말을 붙인 이름을 쓴다 |
-| PK 는 새 DB 설계의 글자 ID(`common.DatedIdGenerator` 와 공유 시퀀스. `agentconfig/Agent.java` 를 본뜬다). `GenerationType.IDENTITY`, `AUTO` 금지 | Oracle·H2 모두에서 같은 동작 |
+| PK 는 새 DB 설계의 글자 ID(`common.DatedIdGenerator` 와 공유 시퀀스. `agentconfig/entity/Agent.java` 를 본뜬다). `GenerationType.IDENTITY`, `AUTO` 금지 | Oracle·H2 모두에서 같은 동작 |
 | 문자열 `length` 는 **1000 이하**. 더 길면 `@Lob` | VARCHAR2 한도는 4000바이트, 한글은 3바이트 |
 | 자유 입력 문자열 컬럼에 `nullable = false` 를 걸지 않는다 | Oracle 에서 빈 문자열은 NULL 이라 `""` 저장이 실패한다 |
 | enum 은 `@Enumerated(EnumType.STRING)`, `length = 20` 정도 | 순서(ORDINAL)로 저장하면 값 추가 때 깨진다 |

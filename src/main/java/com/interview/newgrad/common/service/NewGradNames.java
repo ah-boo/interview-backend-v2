@@ -5,9 +5,9 @@ import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
-import com.interview.agentconfig.AuditedRow;
-import com.interview.auth.CurrentUser;
-import com.interview.user.PersonDirectory;
+import com.interview.agentconfig.entity.AuditedRow;
+import com.interview.auth.vo.CurrentUser;
+import com.interview.user.service.PersonDirectory;
 
 import lombok.RequiredArgsConstructor;
 

@@ -20,10 +20,10 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.AgentConfigDtos;
-import com.interview.agentconfig.AgentConfigService;
-import com.interview.agentconfig.InterviewType;
-import com.interview.agentconfig.Track;
+import com.interview.agentconfig.dto.AgentConfigDtos;
+import com.interview.agentconfig.service.AgentConfigService;
+import com.interview.agentconfig.vo.InterviewType;
+import com.interview.agentconfig.vo.Track;
 import com.interview.common.Chunks;
 import com.interview.common.TextLines;
 import com.interview.common.Times;
@@ -901,7 +901,7 @@ public class ExpQuestions {
      * 지원자 팝업의 면접 종류마다 페르소나 칩(2026-12-15. API 명세 11.2 "페르소나 질문". 신입 10.2 와 같다): personas[{ id, name, tone, state }],
      * personaId 를 주면 questions 를 그 페르소나의 지금 쓰는 묶음으로 바꾼다(없으면 빈 배열과 note). personaStale: 지금 기본 질문이 아닌 앞 기본 질문으로 만든 것.
      */
-    public void putPersonas(ObjectNode detail, String applicantId, List<QSet> sets, List<com.interview.persona.Persona> enabled, String personaId) {
+    public void putPersonas(ObjectNode detail, String applicantId, List<QSet> sets, List<com.interview.persona.entity.Persona> enabled, String personaId) {
         JsonNode interviews = detail.path("interviews");
         if (!interviews.isArray()) {
             return;
@@ -928,7 +928,7 @@ public class ExpQuestions {
             Map<String, String> states = new HashMap<String, String>();
             Map<String, ExpQuestionSet> currents = new HashMap<String, ExpQuestionSet>();
             if (base != null) {
-                for (com.interview.persona.Persona p : enabled) {
+                for (com.interview.persona.entity.Persona p : enabled) {
                     ExpQuestionSet latest = null;
                     for (ExpQuestionSet s : personaSets) {
                         if (!s.getAgentId().equals(base.getAgentId()) || !s.getPersonaId().equals(p.getId())) {
@@ -945,7 +945,7 @@ public class ExpQuestions {
                     String state = latest == null ? "NONE" : latest.isInFlight() ? "RUNNING"
                             : ExpQuestionSet.FAILED.equals(latest.getGenerationResult()) ? "FAILED" : latest.isCurrent() ? "READY" : "NONE";
                     states.put(p.getId(), state);
-                    ObjectNode chip = com.interview.persona.PersonaParts.brief(p);
+                    ObjectNode chip = com.interview.persona.service.PersonaParts.brief(p);
                     chip.put("state", state);
                     chips.add(chip);
                 }

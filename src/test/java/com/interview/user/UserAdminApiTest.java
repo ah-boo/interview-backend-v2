@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
 import com.interview.experienced.schedule.entity.ExpInterviewSchedule;
 import com.interview.experienced.schedule.entity.ExpInterviewScheduleInterviewer;
@@ -28,6 +28,9 @@ import com.interview.newgrad.schedule.repository.NewGradInterviewerScheduleRepos
 import com.interview.newgrad.season.entity.NewGradRecruitment;
 import com.interview.newgrad.season.repository.NewGradRecruitmentRepository;
 import com.interview.support.ApiTestSupport;
+import com.interview.user.entity.PermissionAssignment;
+import com.interview.user.repository.PermissionAssignmentRepository;
+import com.interview.user.service.PermissionService;
 
 /**
  * 사용자와 권한(API 명세의 "사용자와 권한 · 내 메모" 절): 사용자 목록, 인사 정보 찾기, 관리자 추가, 역할 바꾸기, 면접위원 권한과 로그인 막기.

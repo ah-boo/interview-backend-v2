@@ -29,12 +29,12 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.AgentClient;
 import com.interview.agent.dto.AgentDtos;
-import com.interview.agentconfig.AgentConfigDtos;
-import com.interview.agentconfig.AgentConfigService;
-import com.interview.agentconfig.AuditedRow;
-import com.interview.agentconfig.InterviewType;
-import com.interview.agentconfig.QuestionPrepService;
-import com.interview.agentconfig.Track;
+import com.interview.agentconfig.dto.AgentConfigDtos;
+import com.interview.agentconfig.entity.AuditedRow;
+import com.interview.agentconfig.service.AgentConfigService;
+import com.interview.agentconfig.service.QuestionPrepService;
+import com.interview.agentconfig.vo.InterviewType;
+import com.interview.agentconfig.vo.Track;
 import com.interview.briefing.BriefingProperties;
 import com.interview.common.Chunks;
 import com.interview.common.TextLines;
@@ -56,9 +56,9 @@ import com.interview.experienced.generation.repository.ExpQuestionRepository;
 import com.interview.experienced.generation.repository.ExpQuestionSetRepository;
 import com.interview.experienced.generation.vo.ExpCheckPoint;
 import com.interview.experienced.schedule.repository.ExpInterviewScheduleRepository;
-import com.interview.persona.Persona;
-import com.interview.persona.PersonaParts;
-import com.interview.persona.PersonaService;
+import com.interview.persona.entity.Persona;
+import com.interview.persona.service.PersonaParts;
+import com.interview.persona.service.PersonaService;
 
 /**
  * 경력 지원자의 사전 리포트와 질문을 만든다(`docs/db-v2/20261204/experienced-db.md` 2절 9번 · 3.13 ~ 3.16절. 신입의 NewGradGeneration 과 같은 방식).

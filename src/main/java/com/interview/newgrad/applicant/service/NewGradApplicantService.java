@@ -25,10 +25,10 @@ import org.springframework.web.multipart.MultipartFile;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.AgentConfigDtos;
-import com.interview.agentconfig.ApplicantType;
-import com.interview.agentconfig.AuditedRow;
-import com.interview.auth.CurrentUser;
+import com.interview.agentconfig.dto.AgentConfigDtos;
+import com.interview.agentconfig.entity.AuditedRow;
+import com.interview.agentconfig.vo.ApplicantType;
+import com.interview.auth.vo.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
@@ -80,7 +80,7 @@ public class NewGradApplicantService {
     private final NewGradRegenPlanRepository planRepository;
     private final NewGradApplicantList applicantList;
     private final NewGradRowMapper rowMapper;
-    private final com.interview.persona.PersonaService personaService;
+    private final com.interview.persona.service.PersonaService personaService;
 
     // ---- 파일 ----
 
@@ -468,8 +468,8 @@ public class NewGradApplicantService {
         NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
         ObjectNode row = requireApplicant(data, applicantNo);
         ObjectNode out = detail(data, ctx, row);
-        List<com.interview.persona.Persona> enabled = new ArrayList<com.interview.persona.Persona>();
-        for (com.interview.persona.Persona p : personaService.list()) {
+        List<com.interview.persona.entity.Persona> enabled = new ArrayList<com.interview.persona.entity.Persona>();
+        for (com.interview.persona.entity.Persona p : personaService.list()) {
             if (p.isEnabled()) {
                 enabled.add(p);
             }
@@ -494,7 +494,7 @@ public class NewGradApplicantService {
         NewGradPreInterviewReport latest = reports.latest;
         NewGradPreInterviewReport current = reports.current;
         // 사전 리포트만 다시 만든 것(2026-12-09)도 다시 만든 기록이다. 질문을 다시 만든 것과 견줘 늦은 쪽(면접 종류별 리포트도. 2026-12-14)
-        List<com.interview.agentconfig.AuditedRow> manuals = new ArrayList<com.interview.agentconfig.AuditedRow>();
+        List<com.interview.agentconfig.entity.AuditedRow> manuals = new ArrayList<com.interview.agentconfig.entity.AuditedRow>();
         List<java.time.LocalDateTime> manualTimes = new ArrayList<java.time.LocalDateTime>();
         if (reports.lastManual != null) {
             manuals.add(reports.lastManual);
@@ -823,7 +823,7 @@ public class NewGradApplicantService {
         Collections.sort(out, new Comparator<String>() {
             @Override
             public int compare(String x, String y) {
-                int c = Integer.compare(com.interview.agentconfig.InterviewType.rank(x), com.interview.agentconfig.InterviewType.rank(y));
+                int c = Integer.compare(com.interview.agentconfig.vo.InterviewType.rank(x), com.interview.agentconfig.vo.InterviewType.rank(y));
                 return c != 0 ? c : x.compareTo(y);
             }
         });
@@ -885,8 +885,8 @@ public class NewGradApplicantService {
             @Override
             public int compare(NewGradRegenPlan x, NewGradRegenPlan y) {
                 int c = byStart ? x.getScheduledAt().compareTo(y.getScheduledAt()) : 0;
-                c = c != 0 ? c : Integer.compare(com.interview.agentconfig.InterviewType.rank(x.getInterviewKindCode()),
-                        com.interview.agentconfig.InterviewType.rank(y.getInterviewKindCode()));
+                c = c != 0 ? c : Integer.compare(com.interview.agentconfig.vo.InterviewType.rank(x.getInterviewKindCode()),
+                        com.interview.agentconfig.vo.InterviewType.rank(y.getInterviewKindCode()));
                 c = c != 0 ? c : x.getInterviewKindCode().compareTo(y.getInterviewKindCode());
                 return c != 0 ? c : x.getRecruitmentId().compareTo(y.getRecruitmentId());
             }

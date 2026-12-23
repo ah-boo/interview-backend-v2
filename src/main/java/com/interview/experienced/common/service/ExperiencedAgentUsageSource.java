@@ -7,7 +7,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.interview.agentconfig.AgentUsageSource;
+import com.interview.agentconfig.service.AgentUsageSource;
 import com.interview.experienced.generation.repository.ExpQuestionSetRepository;
 import com.interview.experienced.schedule.repository.ExpInterviewScheduleRepository;
 

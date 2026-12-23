@@ -8,8 +8,8 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.agentconfig.InterviewType;
-import com.interview.agentconfig.Track;
+import com.interview.agentconfig.vo.InterviewType;
+import com.interview.agentconfig.vo.Track;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -168,7 +168,7 @@ public final class AgentDtos {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class CandidatePart {
-        /** 지원자 정보 이름 → 항목 이름 → 값(API 명세 4.1. 대상 조건의 「지원자 정보.항목」과 같은 이름). 만드는 곳은 agentconfig.ApplicantSources.profile. */
+        /** 지원자 정보 이름 → 항목 이름 → 값(API 명세 4.1. 대상 조건의 「지원자 정보.항목」과 같은 이름). 만드는 곳은 agentconfig.service.ApplicantSources.profile. */
         private java.util.Map<String, Object> profile;
     }
 

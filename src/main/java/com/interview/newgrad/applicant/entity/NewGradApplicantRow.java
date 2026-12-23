@@ -8,7 +8,7 @@ import javax.persistence.Transient;
 
 import org.springframework.data.domain.Persistable;
 
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 
 import lombok.Getter;
 import lombok.Setter;

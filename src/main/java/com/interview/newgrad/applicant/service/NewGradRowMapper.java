@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.AuditedRow;
+import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.ApiException;
 import com.interview.common.json.Json;
 import com.interview.newgrad.applicant.entity.NewGradApplicant;

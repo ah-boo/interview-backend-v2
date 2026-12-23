@@ -138,10 +138,10 @@ app:
     # 꼬리 질문 테스트(Agent 호출)의 제한 시간(초)
     follow-up-test-timeout-seconds: 30
 
-  # 사내 사람 정보(USERS · DEPARTMENT: 이름 · 부서 · 녹스아이디 · 메일) 읽기(user/PersonDirectory. 2026-12-18):
-  #   db   = 같은 DB 계정의 USERS · DEPARTMENT 표를 읽는다(user/DbPersonDirectory. 표 이름에 환경 접두사가 붙는다: 개발 DEV_USERS). 재직(STATUS 0) · 휴직(3)만 사람으로 본다(2026-12-19).
-  #          로컬 · 테스트는 H2 에 표를 만들고 지어낸 견본(resources/people/*.tsv)을 넣는다(user/HrSampleSeed)
-  #   fake = 같은 견본을 DB 없이 메모리에서 읽는다. prod 에서 fake 면 서버가 뜨지 않는다(dev 는 경고만. user/PersonDirectoryGuard)
+  # 사내 사람 정보(USERS · DEPARTMENT: 이름 · 부서 · 녹스아이디 · 메일) 읽기(user/service/PersonDirectory. 2026-12-18):
+  #   db   = 같은 DB 계정의 USERS · DEPARTMENT 표를 읽는다(user/service/DbPersonDirectory. 표 이름에 환경 접두사가 붙는다: 개발 DEV_USERS). 재직(STATUS 0) · 휴직(3)만 사람으로 본다(2026-12-19).
+  #          로컬 · 테스트는 H2 에 표를 만들고 지어낸 견본(resources/people/*.tsv)을 넣는다(user/service/HrSampleSeed)
+  #   fake = 같은 견본을 DB 없이 메모리에서 읽는다. prod 에서 fake 면 서버가 뜨지 않는다(dev 는 경고만. user/service/PersonDirectoryGuard)
   hr:
     mode: ${HR_MODE:db}
 

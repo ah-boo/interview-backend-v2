@@ -4,6 +4,7 @@
 -- 채용 시즌의 연도 RECRT_YYYY · 반기 recruitment_half 칸과 그 CHECK(check_3 · check_4)는 2026-12-15 에 없앴다(등록 팝업에서 뺐다. 제약 이름은 다시 매기지 않았다).
 -- 같은 날 마감일 closed_at 을 면접 시작일 INTV_STRT_DT · 면접 종료일 INTV_END_DT 로 바꿨다(상태를 면접 날짜로 정한다).
 -- 블라인드라 늘 비어 있던 칸 셋(기본사항의 학교지역, 학력사항의 학교지역 · 학교지역코드)은 2026-12-16 에 없앴다.
+-- 2026-12-23 손으로 더함(사용자 결정): 신입 JD 표 ITV_NEW_JD_MST. 지원자와는 지원부문(사업부) · 지원직군(직무)으로만 맞춘다(시즌마다 두지 않고 최신 것만 둔다).
 -- 채용 시즌의 유형 APLCNT_TYPE 은 2026-12-21 에 없앴다(등록 팝업에서 뺐다). 유형은 신입 지원자 표의 APLCNT_TYPE 으로 옮겼다(채용차수로 지원자마다 정한다).
 
 -- 채용 시즌
@@ -65,6 +66,40 @@ COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y
 CREATE INDEX IX_ITV_NEW_RECRT_MST_01 ON ITV_NEW_RECRT_MST (STAT, INTV_END_DT);
 -- ID: 'NGR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_NEW_SEQ.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
 
+-- 신입 JD(2026-12-23 사용자 결정. 공채 JD 자료의 직무 하나가 한 줄. 최신 것만 둔다. 지원자와는 지원부문 · 지원직군으로 맞춘다)
+CREATE TABLE ITV_NEW_JD_MST (
+  JD_ID           VARCHAR2(20 CHAR) NOT NULL,
+  APLY_DIV        VARCHAR2(50 CHAR),
+  JOB_CTGR        VARCHAR2(50 CHAR),
+  JOB_DSCR_TXT    VARCHAR2(1000 CHAR),
+  RESP_TXT        CLOB,
+  RCMD_CRS_TXT    CLOB,
+  NEED_CMPTNC_TXT CLOB,
+  PREF_CMPTNC_TXT CLOB,
+  REG_ID          VARCHAR2(75 CHAR) NOT NULL,
+  REG_DT          TIMESTAMP NOT NULL,
+  UPD_ID          VARCHAR2(75 CHAR) NOT NULL,
+  UPD_DT          TIMESTAMP NOT NULL,
+  DEL_YN          VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
+  CONSTRAINT PK_ITV_NEW_JD_MST PRIMARY KEY (JD_ID),
+  CONSTRAINT CK_ITV_NEW_JD_MST_01 CHECK (DEL_YN IN ('Y', 'N'))
+);
+COMMENT ON TABLE ITV_NEW_JD_MST IS '신입 JD. 사업부 × 직무 하나가 한 줄(공채 JD 자료의 직무 한 개). 채용 시즌마다 두지 않고 최신 것만 둔다. 직무 소개 · 담당업무 · 추천 과목 · 필요역량 · 우대역량을 담는다. 지원자와는 지원부문 · 지원직군이 모두 같을 때 맞는다. 경력 JD(ITV_EXP_JD_MST)는 코드 넷으로 맞춘다. 넣는 길(화면 · 파일)은 아직 정하지 않았다(2026-12-23)';
+COMMENT ON COLUMN ITV_NEW_JD_MST.JD_ID IS 'JD ID. 우리가 붙인 ID(NJD + 날짜 8 + 번호 8)';
+COMMENT ON COLUMN ITV_NEW_JD_MST.APLY_DIV IS '지원부문. JD 의 사업부(예 메모리사업부). 지원자의 지원부문(ITV_NEW_APLCNT_MST.APLY_DIV)과 글자가 정확히 같아야 맞는다. 유니크 제약이 없어 같은 지원부문 · 지원직군이 겹치지 않게 넣기 전에 확인한다(있으면 그 줄을 고친다)';
+COMMENT ON COLUMN ITV_NEW_JD_MST.JOB_CTGR IS '지원직군. JD 의 직무(예 반도체공정설계). 지원자의 지원직군(ITV_NEW_APLCNT_MST.JOB_CTGR)과 글자가 정확히 같아야 맞는다';
+COMMENT ON COLUMN ITV_NEW_JD_MST.JOB_DSCR_TXT IS '직무 소개. 그 직무가 하는 일을 한두 문장으로 적은 글';
+COMMENT ON COLUMN ITV_NEW_JD_MST.RESP_TXT IS '담당업무. 자료의 Role. 소제목과 항목을 글 그대로 담는다(자르지 않는다)';
+COMMENT ON COLUMN ITV_NEW_JD_MST.RCMD_CRS_TXT IS '추천 과목. 자료의 Recommended Subject. 전공마다 과목을 글 그대로 담는다';
+COMMENT ON COLUMN ITV_NEW_JD_MST.NEED_CMPTNC_TXT IS '필요역량. 자료의 Requirements';
+COMMENT ON COLUMN ITV_NEW_JD_MST.PREF_CMPTNC_TXT IS '우대역량. 자료의 Pluses';
+COMMENT ON COLUMN ITV_NEW_JD_MST.REG_ID IS '등록아이디. 넣은 사람의 녹스아이디. 서버가 넣었으면 SYSTEM';
+COMMENT ON COLUMN ITV_NEW_JD_MST.REG_DT IS '등록일. 넣은 때';
+COMMENT ON COLUMN ITV_NEW_JD_MST.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다';
+COMMENT ON COLUMN ITV_NEW_JD_MST.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
+COMMENT ON COLUMN ITV_NEW_JD_MST.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
+CREATE INDEX IX_ITV_NEW_JD_MST_01 ON ITV_NEW_JD_MST (APLY_DIV, JOB_CTGR);
+
 -- 신입 지원자
 CREATE TABLE ITV_NEW_APLCNT_MST (
   RECRT_ID   VARCHAR2(20 CHAR) NOT NULL,
@@ -101,9 +136,9 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_MST.CMPNY_NM IS '지원회사명. 엑셀 파일
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_YYYY IS '채용년도. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_CTGR IS '채용구분. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.RECRT_RND IS '채용차수. 엑셀 파일의 값 그대로. 서버가 이 값으로 유형 APLCNT_TYPE 을 정한다(2026-12-21). 화면 · AI 에 그대로 보내지는 않는다';
-COMMENT ON COLUMN ITV_NEW_APLCNT_MST.APLY_DIV IS '지원부문';
+COMMENT ON COLUMN ITV_NEW_APLCNT_MST.APLY_DIV IS '지원부문. 지원한 사업부. 신입 JD(ITV_NEW_JD_MST)의 같은 칸과 맞춰 JD 를 찾는다(2026-12-23)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.JOB_GRP IS '그룹직군';
-COMMENT ON COLUMN ITV_NEW_APLCNT_MST.JOB_CTGR IS '지원직군';
+COMMENT ON COLUMN ITV_NEW_APLCNT_MST.JOB_CTGR IS '지원직군. 지원한 직무. 신입 JD(ITV_NEW_JD_MST)의 같은 칸과 맞춰 JD 를 찾는다(2026-12-23)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.REG_ID IS '등록아이디. 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.REG_DT IS '등록일. 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_MST.UPD_ID IS '수정아이디. 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다)';

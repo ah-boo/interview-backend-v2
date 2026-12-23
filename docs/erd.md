@@ -300,6 +300,8 @@ erDiagram
     }
 ```
 
+신입 JD(`ITV_NEW_JD_MST`. 2026-12-23)는 위 그림에 선이 없다. 채용 시즌에 매이지 않고 사업부 × 직무마다 최신 한 줄만 두며, 지원자와는 지원부문 · 지원직군의 글자로 이어진다(5장). 칸: `JD_ID`, `APLY_DIV`, `JOB_CTGR`, 직무 소개 `JOB_DSCR_TXT`, 담당업무 `RESP_TXT` · 추천 과목 `RCMD_CRS_TXT` · 필요역량 `NEED_CMPTNC_TXT` · 우대역량 `PREF_CMPTNC_TXT`(넷은 CLOB), 공통 다섯 칸. 데이터는 `db/newgrad-jd/` 의 INSERT 문으로 넣는다.
+
 면접 일정도 새 구상(`docs/db-v2/20261204/new-grad-schedule-db.md`)의 표 셋이다(2026-12-05): 평가위원조 → 지원자 일정 · 면접위원 일정.
 일정은 채용 시즌 · 면접 종류(`JOB` 직무 · `PERSONALITY` 인성. 보여 주는 순서도 직무 → 인성. 2026-12-18)마다 따로다. 같은 조 코드라도 직무 A1 과 인성 A1 은 다른 조다. 조의 면접일은 조 표에 하나만 둔다.
 다시 올리거나 화면에서 조를 고치면 달라진 줄만 실제로 지우고 새로 넣는다. 조의 내용이 바뀌면 조의 수정일이 바뀐다(화면이 읽은 뒤에 다른 사람이 고쳤는지 이 값으로 안다).
@@ -727,6 +729,8 @@ erDiagram
 | --- | --- |
 | `ITV_NEW_APLCNT_SCHD.APLCNT_NO`, `ITV_NEW_INTVR_SCHD.USR_ID` | 일정의 지원자는 같은 시즌의 신입 지원자(접수번호), 면접위원은 사내 `USERS.KNOX_ID`(녹스아이디)와 글자로 이어진다. 지원자 표에 없는 접수번호도 받아 둔다 |
 | `ITV_NEW_APLCNT_*.APLCNT_NO` | 신입 지원자 표 아홉이 (채용 시즌, 접수번호)로 이어진다. 설계의 참조는 채용 시즌으로만 적고 지원자 표끼리는 글자로 잇는다 |
+| `ITV_NEW_JD_MST.APLY_DIV` · `JOB_CTGR` | 신입 지원자(`ITV_NEW_APLCNT_MST`)의 지원부문 · 지원직군과 글자로 이어진다(2026-12-23). 둘 다 정확히 같은 JD 가 그 지원자의 JD 다. 채용 시즌은 보지 않는다 |
+| `ITV_EXP_JD_MST` 의 코드 넷(`DEPT_CD` · `LRG_JOB_CD` · `MID_JOB_CD` · `SML_JOB_CD`) | 경력 지원자(`ITV_EXP_APLCNT_MST`)의 같은 칸 넷과 이어진다(2026-12-18). 넷이 모두 같은 JD 가 그 지원자의 JD 다 |
 | `ITV_NEW_APLCNT_SCHD.GRP_CD`, `ITV_NEW_INTVR_SCHD.GRP_CD` | 같은 시즌 · 같은 면접 종류의 평가위원조(`ITV_NEW_INTVR_GRP`) |
 | `ITV_EXP_INTV_SCHD_INTVR.USR_ID`, `ITV_EXP_FLW_ADPT.USR_ID`, `ITV_EXP_QST_ASK.USR_ID`, `ITV_EXP_MAIL_SEND.USR_ID` | 사내 `USERS.KNOX_ID`(녹스아이디)와 글자로 이어진다 |
 | `ITV_AGENT_MST.APLCNT_TYPE`, `ITV_AGENT_MST.INTV_TYPE_CD` | 지원자의 유형(enum `ApplicantType` 의 이름. 코드 그룹은 2026-12-15 에 없앴다)과 면접 종류 코드. 그 면접에 맞는 에이전트를 이 값으로 찾는다 |
@@ -736,16 +740,17 @@ erDiagram
 
 | 표 | 칸 수 | 번호로 가리키는 표 |
 | --- | --- | --- |
-| `ITV_EXP_APLCNT_MST` | 18 | - |
+| `ITV_EXP_APLCNT_MST` | 22 | - |
 | `ITV_EXP_APLCNT_EDU` | 21 | - |
 | `ITV_EXP_APLCNT_WORK_CARR` | 16 | - |
 | `ITV_EXP_APLCNT_RSCH_CARR` | 12 | - |
 | `ITV_EXP_APLCNT_LANG_CERT` | 11 | - |
 | `ITV_EXP_APLCNT_ACT` | 12 | - |
 | `ITV_EXP_APLCNT_MOTV` | 9 | - |
+| `ITV_EXP_JD_MST` | 18 | - |
 | `ITV_EXP_APLCNT_ATCH` | 22 | - |
 | `ITV_EXP_INTV_SCHD` | 14 | `ITV_AGENT_MST` |
-| `ITV_EXP_INTV_SCHD_INTVR` | 10 | `ITV_EXP_INTV_SCHD` |
+| `ITV_EXP_INTV_SCHD_INTVR` | 9 | `ITV_EXP_INTV_SCHD` |
 | `ITV_EXP_PRE_RPT` | 18 | - |
 | `ITV_EXP_PRE_RPT_ATCH` | 10 | `ITV_EXP_PRE_RPT`, `ITV_EXP_APLCNT_ATCH` |
 | `ITV_EXP_TYPE_RPT` | 22 | `ITV_AGENT_MST`, `ITV_EXP_PRE_RPT` |
@@ -767,8 +772,8 @@ erDiagram
 | `ITV_FLW_SET` | 9 | `ITV_AGENT_MST` |
 | `ITV_RPT_SET` | 11 | `ITV_AGENT_MST` |
 | `ITV_RPT_ITM` | 10 | `ITV_AGENT_MST` |
-| `ITV_NEW_RECRT_MST` | 11 | - |
-| `ITV_NEW_APLCNT_MST` | 17 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_RECRT_MST` | 10 | - |
+| `ITV_NEW_APLCNT_MST` | 18 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_INFO` | 66 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_EDU` | 27 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_CRS` | 19 | `ITV_NEW_RECRT_MST` |
@@ -779,8 +784,9 @@ erDiagram
 | `ITV_NEW_APLCNT_ESSAY` | 15 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_INTVR_GRP` | 9 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_REGEN_SCHD` | 10 | `ITV_NEW_RECRT_MST` |
+| `ITV_NEW_JD_MST` | 13 | - |
 | `ITV_NEW_APLCNT_SCHD` | 14 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
-| `ITV_NEW_INTVR_SCHD` | 12 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
+| `ITV_NEW_INTVR_SCHD` | 11 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
 | `ITV_NEW_PRE_RPT` | 20 | `ITV_NEW_RECRT_MST`, `ITV_NEW_APLCNT_MST` |
 | `ITV_NEW_TYPE_RPT` | 24 | `ITV_NEW_RECRT_MST`, `ITV_AGENT_MST`, `ITV_NEW_PRE_RPT` |
 | `ITV_NEW_QST_MST` | 27 | `ITV_NEW_RECRT_MST`, `ITV_AGENT_MST`, `ITV_NEW_APLCNT_MST`, `ITV_PERSONA_MST`, `ITV_NEW_PRE_RPT`, `ITV_NEW_TYPE_RPT`, `ITV_NEW_QST_MST` |

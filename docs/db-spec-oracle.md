@@ -21,14 +21,14 @@
 
 | 항목 | 수 |
 |---|---|
-| 표 | 53 |
-| 칸 | 853 |
-| 기본 키 | 53 |
+| 표 | 54 |
+| 칸 | 866 |
+| 기본 키 | 54 |
 | 외래 키 제약(걸지 않는다. 2026-12-22) | 0 |
 | 다른 표를 가리키는 칸(참조. 제약 없음) | 66 |
 | 유니크 제약(쓰지 않는다. 2026-12-17) | 0 |
-| CHECK 제약 | 209 |
-| 인덱스(기본 키의 인덱스 제외) | 83 |
+| CHECK 제약 | 210 |
+| 인덱스(기본 키의 인덱스 제외) | 84 |
 | 시퀀스 | 4 |
 
 ## 2. 공통 규칙
@@ -116,9 +116,9 @@ erDiagram
     ITV_AGENT_MST ||--o{ ITV_RPT_SET : "AGENT_ID"
 ```
 
-### 3.3 신입 채용 시즌 · 지원자 · 일정
+### 3.3 신입 채용 시즌 · 지원자 · 일정 · JD
 
-표 13개: `ITV_NEW_APLCNT_ACT`, `ITV_NEW_APLCNT_AWD`, `ITV_NEW_APLCNT_CARR`, `ITV_NEW_APLCNT_CERT`, `ITV_NEW_APLCNT_CRS`, `ITV_NEW_APLCNT_EDU`, `ITV_NEW_APLCNT_ESSAY`, `ITV_NEW_APLCNT_INFO`, `ITV_NEW_APLCNT_MST`, `ITV_NEW_APLCNT_SCHD`, `ITV_NEW_INTVR_GRP`, `ITV_NEW_INTVR_SCHD`, `ITV_NEW_RECRT_MST`
+표 14개: `ITV_NEW_APLCNT_ACT`, `ITV_NEW_APLCNT_AWD`, `ITV_NEW_APLCNT_CARR`, `ITV_NEW_APLCNT_CERT`, `ITV_NEW_APLCNT_CRS`, `ITV_NEW_APLCNT_EDU`, `ITV_NEW_APLCNT_ESSAY`, `ITV_NEW_APLCNT_INFO`, `ITV_NEW_APLCNT_MST`, `ITV_NEW_APLCNT_SCHD`, `ITV_NEW_INTVR_GRP`, `ITV_NEW_INTVR_SCHD`, `ITV_NEW_JD_MST`, `ITV_NEW_RECRT_MST`
 
 ```mermaid
 erDiagram
@@ -191,6 +191,10 @@ erDiagram
         VARCHAR2 GRP_CD PK
         VARCHAR2 USR_ID PK
         _ etc "그 밖의 칸 7개"
+    }
+    ITV_NEW_JD_MST {
+        VARCHAR2 JD_ID PK
+        _ etc "그 밖의 칸 12개"
     }
     ITV_NEW_RECRT_MST {
         VARCHAR2 RECRT_ID PK
@@ -527,23 +531,24 @@ erDiagram
 | 경력 리포트 · 질문 | [`ITV_EXP_QST_MST`](#ITV_EXP_QST_MST) | 경력 질문 묶음 | 25 | QST_SET_ID | 6 | 3 |
 | 경력 리포트 · 질문 | [`ITV_EXP_TYPE_RPT`](#ITV_EXP_TYPE_RPT) | 경력 면접 종류별 리포트 | 22 | TYPE_RPT_ID | 2 | 1 |
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_FLW_SET`](#ITV_FLW_SET) | 꼬리 질문 추천 설정 | 9 | AGENT_ID | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_ACT`](#ITV_NEW_APLCNT_ACT) | 신입 대내외활동 | 15 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_AWD`](#ITV_NEW_APLCNT_AWD) | 신입 수상경력 | 13 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CARR`](#ITV_NEW_APLCNT_CARR) | 신입 경력사항 | 18 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CERT`](#ITV_NEW_APLCNT_CERT) | 신입 어학및자격사항 | 16 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_CRS`](#ITV_NEW_APLCNT_CRS) | 신입 입력과목 | 19 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_EDU`](#ITV_NEW_APLCNT_EDU) | 신입 학력사항 | 27 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_ESSAY`](#ITV_NEW_APLCNT_ESSAY) | 신입 에세이 | 15 | RECRT_ID, APLCNT_NO | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_INFO`](#ITV_NEW_APLCNT_INFO) | 신입 기본사항 | 66 | RECRT_ID, APLCNT_NO | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_MST`](#ITV_NEW_APLCNT_MST) | 신입 지원자 | 18 | RECRT_ID, APLCNT_NO | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_APLCNT_SCHD`](#ITV_NEW_APLCNT_SCHD) | 신입 지원자 일정 | 14 | RECRT_ID, INTV_TYPE_CD, APLCNT_NO | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_GRP`](#ITV_NEW_INTVR_GRP) | 평가위원조 | 9 | RECRT_ID, INTV_TYPE_CD, GRP_CD | 1 | 0 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_INTVR_SCHD`](#ITV_NEW_INTVR_SCHD) | 신입 면접위원 일정 | 11 | RECRT_ID, INTV_TYPE_CD, GRP_CD, USR_ID | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_ACT`](#ITV_NEW_APLCNT_ACT) | 신입 대내외활동 | 15 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_AWD`](#ITV_NEW_APLCNT_AWD) | 신입 수상경력 | 13 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_CARR`](#ITV_NEW_APLCNT_CARR) | 신입 경력사항 | 18 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_CERT`](#ITV_NEW_APLCNT_CERT) | 신입 어학및자격사항 | 16 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_CRS`](#ITV_NEW_APLCNT_CRS) | 신입 입력과목 | 19 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_EDU`](#ITV_NEW_APLCNT_EDU) | 신입 학력사항 | 27 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_ESSAY`](#ITV_NEW_APLCNT_ESSAY) | 신입 에세이 | 15 | RECRT_ID, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_INFO`](#ITV_NEW_APLCNT_INFO) | 신입 기본사항 | 66 | RECRT_ID, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_MST`](#ITV_NEW_APLCNT_MST) | 신입 지원자 | 18 | RECRT_ID, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_SCHD`](#ITV_NEW_APLCNT_SCHD) | 신입 지원자 일정 | 14 | RECRT_ID, INTV_TYPE_CD, APLCNT_NO | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_INTVR_GRP`](#ITV_NEW_INTVR_GRP) | 평가위원조 | 9 | RECRT_ID, INTV_TYPE_CD, GRP_CD | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_INTVR_SCHD`](#ITV_NEW_INTVR_SCHD) | 신입 면접위원 일정 | 11 | RECRT_ID, INTV_TYPE_CD, GRP_CD, USR_ID | 1 | 0 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_JD_MST`](#ITV_NEW_JD_MST) | 신입 JD | 13 | JD_ID | 0 | 0 |
 | 신입 리포트 · 질문 | [`ITV_NEW_PRE_RPT`](#ITV_NEW_PRE_RPT) | 신입 사전 리포트 | 20 | PRE_RPT_ID | 1 | 2 |
 | 신입 리포트 · 질문 | [`ITV_NEW_QST_ASK`](#ITV_NEW_QST_ASK) | 신입 물었음 표시 | 7 | QST_ID, USR_ID | 1 | 0 |
 | 신입 리포트 · 질문 | [`ITV_NEW_QST_DTL`](#ITV_NEW_QST_DTL) | 신입 면접 질문 | 19 | QST_ID | 5 | 4 |
 | 신입 리포트 · 질문 | [`ITV_NEW_QST_MST`](#ITV_NEW_QST_MST) | 신입 질문 묶음 | 27 | QST_SET_ID | 7 | 3 |
-| 신입 채용 시즌 · 지원자 · 일정 | [`ITV_NEW_RECRT_MST`](#ITV_NEW_RECRT_MST) | 채용 시즌 | 10 | RECRT_ID | 0 | 16 |
+| 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_RECRT_MST`](#ITV_NEW_RECRT_MST) | 채용 시즌 | 10 | RECRT_ID | 0 | 16 |
 | 신입 리포트 · 질문 | [`ITV_NEW_REGEN_SCHD`](#ITV_NEW_REGEN_SCHD) | 신입 다시 만들기 예약 | 10 | RECRT_ID, INTV_TYPE_CD | 1 | 0 |
 | 신입 리포트 · 질문 | [`ITV_NEW_TYPE_RPT`](#ITV_NEW_TYPE_RPT) | 신입 면접 종류별 리포트 | 24 | TYPE_RPT_ID | 3 | 1 |
 | 공통 · 시스템 | [`ITV_PERM_ASGN`](#ITV_PERM_ASGN) | 권한 연결 | 12 | PERM_ASGN_ID | 1 | 0 |
@@ -822,7 +827,7 @@ erDiagram
 - CHECK `CK_ITV_RPT_SET_05`: `(QUOTE_INCL_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_RPT_SET_06`: `(GOOD_INCL_YN = 'Y' OR WEAK_INCL_YN = 'Y' OR UNKN_INCL_YN = 'Y' OR QUOTE_INCL_YN = 'Y')`
 
-### 5.3 신입 채용 시즌 · 지원자 · 일정
+### 5.3 신입 채용 시즌 · 지원자 · 일정 · JD
 
 <a id="ITV_NEW_APLCNT_ACT"></a>
 
@@ -1146,9 +1151,9 @@ erDiagram
 | 8 | `RECRT_YYYY` | 채용년도 | NUMBER(4) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 9 | `RECRT_CTGR` | 채용구분 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 10 | `RECRT_RND` | 채용차수 | VARCHAR2(20 CHAR) | Y |  | 엑셀 파일의 값 그대로. 서버가 이 값으로 유형 APLCNT_TYPE 을 정한다(2026-12-21). 화면 · AI 에 그대로 보내지는 않는다 |
-| 11 | `APLY_DIV` | 지원부문 | VARCHAR2(50 CHAR) | Y |  |  |
+| 11 | `APLY_DIV` | 지원부문 | VARCHAR2(50 CHAR) | Y |  | 지원한 사업부. 신입 JD(ITV_NEW_JD_MST)의 같은 칸과 맞춰 JD 를 찾는다(2026-12-23) |
 | 12 | `JOB_GRP` | 그룹직군 | VARCHAR2(50 CHAR) | Y |  |  |
-| 13 | `JOB_CTGR` | 지원직군 | VARCHAR2(50 CHAR) | Y |  |  |
+| 13 | `JOB_CTGR` | 지원직군 | VARCHAR2(50 CHAR) | Y |  | 지원한 직무. 신입 JD(ITV_NEW_JD_MST)의 같은 칸과 맞춰 JD 를 찾는다(2026-12-23) |
 | 14 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 이 줄을 올린 관리자의 녹스아이디. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다). 견본은 SYSTEM |
 | 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 이 줄을 올린 때. 다시 올리면 지우고 새로 넣으므로 바뀐다(면접일이 지난 지원자의 줄은 그대로 둔다) |
 | 16 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 지금은 늘 등록아이디와 같다(줄을 고치지 않고 지우고 새로 넣는다) |
@@ -1239,6 +1244,32 @@ erDiagram
 - CHECK `CK_ITV_NEW_INTVR_SCHD_01`: `(DEL_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_NEW_INTVR_SCHD_02`: `(INTV_TYPE_CD IN ('PERSONALITY', 'JOB'))`
 - CHECK `CK_ITV_NEW_INTVR_SCHD_03`: `(ATND_YN = 'Y')`
+
+<a id="ITV_NEW_JD_MST"></a>
+
+#### `ITV_NEW_JD_MST`
+
+**신입 JD** · 사업부 × 직무 하나가 한 줄(공채 JD 자료의 직무 한 개). 채용 시즌마다 두지 않고 최신 것만 둔다. 직무 소개 · 담당업무 · 추천 과목 · 필요역량 · 우대역량을 담는다. 지원자와는 지원부문 · 지원직군이 모두 같을 때 맞는다. 경력 JD(ITV_EXP_JD_MST)는 코드 넷으로 맞춘다. 넣는 길(화면 · 파일)은 아직 정하지 않았다(2026-12-23)
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `JD_ID` | JD ID | VARCHAR2(20 CHAR) | N | PK | 우리가 붙인 ID(NJD + 날짜 8 + 번호 8) |
+| 2 | `APLY_DIV` | 지원부문 | VARCHAR2(50 CHAR) | Y |  | JD 의 사업부(예 메모리사업부). 지원자의 지원부문(ITV_NEW_APLCNT_MST.APLY_DIV)과 글자가 정확히 같아야 맞는다. 유니크 제약이 없어 같은 지원부문 · 지원직군이 겹치지 않게 넣기 전에 확인한다(있으면 그 줄을 고친다) |
+| 3 | `JOB_CTGR` | 지원직군 | VARCHAR2(50 CHAR) | Y |  | JD 의 직무(예 반도체공정설계). 지원자의 지원직군(ITV_NEW_APLCNT_MST.JOB_CTGR)과 글자가 정확히 같아야 맞는다 |
+| 4 | `JOB_DSCR_TXT` | 직무 소개 | VARCHAR2(1000 CHAR) | Y |  | 그 직무가 하는 일을 한두 문장으로 적은 글 |
+| 5 | `RESP_TXT` | 담당업무 | CLOB | Y |  | 자료의 Role. 소제목과 항목을 글 그대로 담는다(자르지 않는다) |
+| 6 | `RCMD_CRS_TXT` | 추천 과목 | CLOB | Y |  | 자료의 Recommended Subject. 전공마다 과목을 글 그대로 담는다 |
+| 7 | `NEED_CMPTNC_TXT` | 필요역량 | CLOB | Y |  | 자료의 Requirements |
+| 8 | `PREF_CMPTNC_TXT` | 우대역량 | CLOB | Y |  | 자료의 Pluses |
+| 9 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 사람의 녹스아이디. 서버가 넣었으면 SYSTEM |
+| 10 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 11 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 녹스아이디. 처음 넣을 때는 등록아이디와 같다 |
+| 12 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 13 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_NEW_JD_MST`: (`JD_ID`)
+- 인덱스 `IX_ITV_NEW_JD_MST_01`: (APLY_DIV, JOB_CTGR)
+- CHECK `CK_ITV_NEW_JD_MST_01`: `(DEL_YN IN ('Y', 'N'))`
 
 <a id="ITV_NEW_RECRT_MST"></a>
 

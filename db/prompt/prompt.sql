@@ -2,8 +2,8 @@
 -- 표의 줄을 모두 지우고 새로 넣는다. 화면에서 프롬프트를 고치기 시작한 뒤에는 돌리지 않는다(고친 것이 사라진다).
 -- SQL*Plus 는 NLS_LANG=.AL32UTF8 로 돌린다. 글 안의 & 를 묻지 않게 SET DEFINE OFF 를 둔다.
 -- 중간에 오류가 나면 되돌리고 멈춘다(지운 채로 COMMIT 되지 않게).
-SET DEFINE OFF
-WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+SET DEFINE OFF;
+WHENEVER SQLERROR EXIT FAILURE ROLLBACK;
 DELETE FROM ITV_PROMPT_MST;
 -- key_career / 모두 / 모두 / 모두
 INSERT INTO ITV_PROMPT_MST (PROMPT_ID, TASK_ID, APLCNT_TYPE, DTL_TYPE, INTV_TYPE, SYSTEM_PROMPT, USR_PROMPT, REG_ID, REG_DT, UPD_ID, UPD_DT, DEL_YN) VALUES (

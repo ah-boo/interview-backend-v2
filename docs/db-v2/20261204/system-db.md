@@ -56,7 +56,7 @@
 | | `UPPER_DEPT_ID` · `UPPER_DEPT_NAME` | 상위 조직 아이디 · 상위 조직명 |
 
 - **어디에 있나**(2026-12-18 사용자): 우리 표와 같은 스키마(DB 계정)에 있다. 운영은 사내 실제 표 `USERS` · `DEPARTMENT` 를 그대로 읽는다. 표 이름에는 우리 표처럼 환경 접두사가 붙으므로 개발 DB 는 `DEV_USERS` · `DEV_DEPARTMENT` 를 읽고, 이 둘은 사용자가 `db/oracle/inhouse/hr-tables.sql` 의 접두사 판으로 만든다 **(결정)**.
-- **우리 스크립트와 따로**: `schema.sql` · `design-constraints.sql` · `reset-app-tables.sql` 은 이 두 표를 만들거나 지우지 않는다. 엔티티(`user.HrUser` · `HrDepartment`)에는 `@InhouseTable` 을 붙여 스키마 만들기 · 이름 규칙 검사에서 뺀다. 표 · 칸 이름은 사내 그대로라 명명 규칙(`ITV_` …)을 따르지 않는다.
+- **우리 스크립트와 따로**: `schema.sql` · `design-constraints.sql` · `reset-app-tables.sql` 은 이 두 표를 만들거나 지우지 않는다. 엔티티(`user.entity.HrUser` · `HrDepartment`)에는 `@InhouseTable` 을 붙여 스키마 만들기 · 이름 규칙 검사에서 뺀다. 표 · 칸 이름은 사내 그대로라 명명 규칙(`ITV_` …)을 따르지 않는다.
 - **우리 표가 가리키는 칸**(2026-12-18 사용자: 사내 시스템이 계정을 녹스아이디로 넘긴다): 직원 칸(`REG_ID` · `UPD_ID` · `USR_ID` · `STRT_ID` 등. 2026-12-19 에 `EMP_NO` · `…_EMP_NO` 를 `USR_ID` · `…_ID` 로 바꿨다)에는 **녹스아이디**를 넣고 `USERS.KNOX_ID` 로 찾는다(대소문자를 가리지 않고, 저장은 USERS 의 값). 칸 길이는 75자(`USERS.KNOX_ID` 75바이트). `USERS.EMP_NO` 는 쓰지 않는다. 채용담당자 `RECRTR_ID` 도 녹스아이디다(2026-12-19 확인). 계정을 넣을 때는 USERS 에서 찾은 값만 넣는다(2026-12-19 사용자 규칙). 재직 · 휴직자 가운데 같은 녹스아이디가 둘이면 찾지 못한 것으로 본다. 부서 칸(`DEPT_CD`)은 `DEPARTMENT.DEPT_CODE`(칸 길이 120자. `DEPARTMENT.DEPT_CODE` 120바이트). 사내 표로는 외래 키를 걸지 않는다.
 - **재직 · 휴직만 사람**(2026-12-18 사용자 "재직만 보자" → 2026-12-19 "휴직자는 재직처럼"): `STATUS` 가 `'0'`(재직) · `'3'`(휴직)인 줄만 사람으로 본다. 퇴직(`'DA'`)은 표에 있어도 없는 사람과 같다(로그인하지 못하고 이름 자리에 `-`). 부서의 사람 수도 재직 · 휴직자만 센다.
 - **이름 · 부서 보이기**: 읽을 때 `USERS` 에서 찾는다(부서명도 `USERS.DEPT_NAME`). 없으면(퇴직 등) 이름 자리에 `-`(`new-grad-db.md` 2절 8번). `SYSTEM` 은 "저장한 적 없음" 등 그 자리의 뜻으로 보인다.
@@ -64,7 +64,7 @@
 - **메일 주소**: 메일을 보낼 때 `USERS.EMAIL` 을 읽어 메일 발송 줄(`ITV_EXP_MAIL_SEND.RCPT_EMAIL`)에 남긴다.
 - **로그인**: 사내 인증으로 들어온 녹스아이디가 `USERS` 에 재직 · 휴직으로 있고 쓸 수 있는 권한 줄(2절 1번)이 있어야 들어온다.
 - **개인정보 칸**: `NAME` · `EMAIL` · `MANAGER_NAME` 은 사내 표라 우리 규칙의 `_ENC` · `_HASH` 칸을 두지 않는다.
-- **로컬 · 테스트**: H2 에 같은 이름의 표를 Hibernate 가 만들고 지어낸 견본(`resources/people/*.tsv`)을 넣는다(`user.HrSampleSeed`).
+- **로컬 · 테스트**: H2 에 같은 이름의 표를 Hibernate 가 만들고 지어낸 견본(`resources/people/*.tsv`)을 넣는다(`user.service.HrSampleSeed`).
 
 ## 2. 권한 규칙
 

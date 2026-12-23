@@ -60,7 +60,7 @@
 
 ## 3. 어떻게 읽나
 
-모든 읽기는 `user.PersonDirectory` 한 곳을 거친다(구현 `user.DbPersonDirectory`, 설정 `app.hr.mode=db`. 설정이 없어도 db).
+모든 읽기는 `user.service.PersonDirectory` 한 곳을 거친다(구현 `user.service.DbPersonDirectory`, 설정 `app.hr.mode=db`. 설정이 없어도 db).
 
 | 하는 일 | 읽는 방법 |
 |---|---|
@@ -71,7 +71,7 @@
 | 부서 찾기(관리자 > 사용자 > 부서에 권한 주기) | `DEPT_NAME` 또는 `DEPT_CODE` 에 찾는 말이 든 부서(대소문자 무시). `DEPT_BLD_NO`, `DEPT_CODE` 순 |
 | 부서의 사람 수 | `USERS.DEPT_CODE` = 그 부서이고 `STATUS` 가 `'0'` · `'3'` 인 줄 수 |
 | 부서에 로그인할 수 있는 사람이 있는가("관리자는 한 명 이상" 검사. `hasLoginMember`. 2026-12-19 코드 검토) | 그 부서 사람의 `KNOX_ID` 를 읽어 위의 "여러 ID 바꾸기"로 찾는다. 녹스아이디가 비었거나 다른 사람과 겹친 사람은 세지 않는다 |
-| 권한 확인 | 그 사람의 녹스아이디로 받은 권한 줄 + 그 사람의 `USERS.DEPT_CODE` 로 받은 권한 줄을 합친다. 부서는 코드가 **정확히 같을 때만** 맞는다(`user.DepartmentAdmins`). 상위 부서(`UPPER_DEPT_ID`)에 준 권한은 하위 부서 사람에게 미치지 않고, 세부 파트(`SUB_DEPT_CODE`)는 보지 않는다 |
+| 권한 확인 | 그 사람의 녹스아이디로 받은 권한 줄 + 그 사람의 `USERS.DEPT_CODE` 로 받은 권한 줄을 합친다. 부서는 코드가 **정확히 같을 때만** 맞는다(`user.service.DepartmentAdmins`). 상위 부서(`UPPER_DEPT_ID`)에 준 권한은 하위 부서 사람에게 미치지 않고, 세부 파트(`SUB_DEPT_CODE`)는 보지 않는다 |
 | 사람의 부서 이름 | `USERS.DEPT_NAME` 을 그대로 쓴다(`DEPARTMENT` 와 묶어 읽지 않는다). `DEPARTMENT` 는 부서 찾기 · 부서에 권한 주기 · 그 줄의 부서 이름에만 쓴다 |
 | 메일 주소 | `USERS.EMAIL`. 퇴직자는 사람을 찾지 못해 주소가 없다 |
 
@@ -108,11 +108,11 @@
 |---|---|---|---|
 | 운영(prod) | `USERS` · `DEPARTMENT` | 이미 있다. **스크립트를 돌리지 않는다** | 사내 인사 데이터 |
 | 개발 DB(dev) | `DEV_USERS` · `DEV_DEPARTMENT` | 사람이 `./gradlew generatePrefixedSchema` 로 만든 접두사 판(`build/db/oracle-prefixed` 의 `inhouse` 폴더)을 돌린다 | 사내에서 넣는다 |
-| 로컬 · 테스트(H2) | 로컬 `DEV_`, 테스트는 접두사 없음 | Hibernate 가 엔티티(`user.HrUser` · `HrDepartment`)로 만든다 | 표가 비었으면 `user.HrSampleSeed` 가 지어낸 견본(`src/main/resources/people/sample-people.tsv` · `sample-departments.tsv`)을 넣는다. 견본은 `E1001` 같은 값이 `KNOX_ID` 이고 `EMP_NO` 는 지어낸 숫자다 |
+| 로컬 · 테스트(H2) | 로컬 `DEV_`, 테스트는 접두사 없음 | Hibernate 가 엔티티(`user.entity.HrUser` · `HrDepartment`)로 만든다 | 표가 비었으면 `user.service.HrSampleSeed` 가 지어낸 견본(`src/main/resources/people/sample-people.tsv` · `sample-departments.tsv`)을 넣는다. 견본은 `E1001` 같은 값이 `KNOX_ID` 이고 `EMP_NO` 는 지어낸 숫자다 |
 
 - 개발 · 운영 서버는 뜰 때 엔티티와 표를 비교한다(`validate`). 표가 없거나 칸이 다르면 뜨지 않는다.
 - 우리 스크립트(`schema.sql` · `design-constraints.sql` · `reset-app-tables.sql`)는 이 두 표를 **만들거나 지우지 않는다**. 엔티티에 `@InhouseTable` 을 붙여 스키마 만들기에서 뺐다. 실수로 들어가지 않았는지, 칸 이름 · 길이가 스크립트와 같은지는 `InhouseTableTest` 가 본다.
-- 운영에서 `app.hr.mode=fake`(견본 읽기)이면 서버가 뜨지 않는다(`user.PersonDirectoryGuard`).
+- 운영에서 `app.hr.mode=fake`(견본 읽기)이면 서버가 뜨지 않는다(`user.service.PersonDirectoryGuard`).
 
 ## 6. 사내에서 확인할 것
 

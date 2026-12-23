@@ -1,8 +1,11 @@
 package com.interview.agent;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
@@ -101,8 +104,61 @@ public class HttpAgentClient implements AgentClient {
 
     @Override
     public AgentDtos.BriefingResponse createBriefing(AgentDtos.BriefingRequest request) {
-        return post("/internal/v1/briefings", request, AgentDtos.BriefingResponse.class,
+        AgentDtos.BriefingResponse response = post("/internal/v1/briefings", request, AgentDtos.BriefingResponse.class,
                 props.timeouts(request.getTrack()).getBriefingSeconds());
+        List<String> parts = request.getParts() == null ? Collections.<String>emptyList() : request.getParts();
+        if (parts.contains("SUMMARY") && !hasText(response.getSummary(), "headline", "keyPoints", "strengths", "checkPoints", "timeline")) {
+            throw new AgentException(AgentException.MODEL_FAILED, "AI가 보낸 사전 리포트에 내용이 없습니다.", null);
+        }
+        if (parts.contains("KIND_SUMMARY") && !hasKnownTypes(request, response.getKindSummary())) {
+            throw new AgentException(AgentException.MODEL_FAILED, "AI가 보낸 면접 종류별 요약에 맞는 질문 유형이 없습니다.", null);
+        }
+        return response;
+    }
+
+    /**
+     * 받은 내용에 아는 칸의 글이 하나라도 있는가. 모르는 칸은 읽을 때 버리므로, 칸 이름이 다르게 오면 오류 없이 빈 내용이 된다.
+     * 그대로 저장하면 있던 결과를 빈 것이 밀어내므로 실패로 본다(2026-12-24).
+     */
+    private static boolean hasText(JsonNode content, String... fields) {
+        for (String field : fields) {
+            if (content != null && anyText(content.path(field))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean anyText(JsonNode node) {
+        if (node.isTextual()) {
+            return !node.asText().trim().isEmpty();
+        }
+        for (JsonNode child : node) {
+            if (anyText(child)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 요약의 칸 가운데 보낸 질문 유형과 이름이 맞는 것이 있는가. 칸이 하나도 없는 것(적을 사실이 없음)은 정상이다. */
+    private static boolean hasKnownTypes(AgentDtos.BriefingRequest request, JsonNode kindSummary) {
+        JsonNode items = kindSummary == null ? null : kindSummary.get("items");
+        if (items == null || !items.isArray()) {
+            return false;
+        }
+        Set<String> names = new HashSet<String>();
+        if (request.getQuestionSetting() != null) {
+            for (AgentDtos.QuestionTypePart type : request.getQuestionSetting().getTypes()) {
+                names.add(type.getName() == null ? "" : type.getName().trim());
+            }
+        }
+        for (JsonNode item : items) {
+            if (names.contains(item.path("questionTypeName").asText("").trim()) && anyText(item.path("summary"))) {
+                return true;
+            }
+        }
+        return items.size() == 0;
     }
 
     @Override
@@ -127,8 +183,12 @@ public class HttpAgentClient implements AgentClient {
 
     @Override
     public AgentDtos.ReportResponse createReport(AgentDtos.ReportRequest request) {
-        return post("/internal/v1/reports", request, AgentDtos.ReportResponse.class,
+        AgentDtos.ReportResponse response = post("/internal/v1/reports", request, AgentDtos.ReportResponse.class,
                 props.timeouts(request.getTrack()).getReportSeconds());
+        if (!hasText(response.getContent(), "headline", "overallComment", "competencies")) {
+            throw new AgentException(AgentException.MODEL_FAILED, "AI가 보낸 면접 리포트에 내용이 없습니다.", null);
+        }
+        return response;
     }
 
     @Override

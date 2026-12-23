@@ -208,10 +208,16 @@ public class ExpRoomCallbacks {
         return saved;
     }
 
-    /** 사후 STT 보정 전사로 전체를 바꾼다(POST). 받으면 그 말로 리포트를 다시 만든다. 말이 빈 줄은 저장하지 않는다. 돌려주는 값: 저장한 줄 수. */
+    /**
+     * 사후 STT 보정 전사로 전체를 바꾼다(POST). 받으면 그 말로 리포트를 다시 만든다. 말이 빈 줄은 저장하지 않는다. 돌려주는 값: 저장한 줄 수.
+     * 말이 있는 줄이 하나도 없으면 400 으로 거절하고 있던 것을 그대로 둔다(2026-12-24).
+     */
     @Transactional
     public int replaceRefined(String roomId, String sttModel, List<UtteranceInput> items) {
         ExpInterviewSession room = access.requireRoom(roomId);
+        if (items.stream().allMatch(in -> textOf(in) == null)) {
+            throw ApiException.validation("보정 전사에 말이 있는 줄이 없습니다.");
+        }
         // 통째로 바꾸기가 겹치면 둘 다 지우고 둘 다 넣어 두 벌이 된다. 한 줄로 세운다(2026-12-17. 유니크가 없다)
         access.lock(room.getInterviewId());
         // 꼬리 질문 추천의 UTTR_ID 는 LIVE 줄만 가리킨다(saveFollowUps). 외래 키가 없으니 추천을 POST 에도 붙이려면 여기를 함께 고친다

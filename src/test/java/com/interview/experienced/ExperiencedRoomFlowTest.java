@@ -130,6 +130,9 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         JsonNode ticket = api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/ticket", "{\"audio\":true}").expect(200).json;
         assertThat(ticket.get("agentWsUrl").asText()).endsWith("/ws/v1/rooms/" + roomId);
         assertThat(ticket.get("ticket").asText()).isNotEmpty();
+        // 발급 시각(iat)이 있으면 두 서버의 시계가 조금만 달라도 Agent 가 입장권을 거절한다(2026-12-24)
+        assertThat(new String(java.util.Base64.getUrlDecoder().decode(ticket.get("ticket").asText().split("\\.")[1]),
+                java.nio.charset.StandardCharsets.UTF_8)).contains("\"exp\"").doesNotContain("\"iat\"");
 
         // Agent 가 읽는 방 정보
         JsonNode context = internal(HttpMethod.GET, "/internal/v1/rooms/" + roomId + "/context", null).expect(200).json;

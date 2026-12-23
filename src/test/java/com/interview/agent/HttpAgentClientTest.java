@@ -193,6 +193,54 @@ class HttpAgentClientTest {
         assertThat(thrown.getMessage()).isEqualTo("모델이 응답하지 않습니다.");
     }
 
+    /** 칸 이름이 다르거나 내용이 빈 답은 실패다: 그대로 저장하면 있던 결과를 빈 것이 밀어낸다(2026-12-24). */
+    @Test
+    void emptyOrUnknownShapedAnswersAreFailures() {
+        AgentDtos.BriefingRequest summary = new AgentDtos.BriefingRequest();
+        summary.setTrack(Track.NEW_GRAD);
+        summary.setParts(java.util.Collections.singletonList("SUMMARY"));
+        for (String bad : new String[] { "{}", "{\"title\":\"다른 칸 이름\"}", "{\"headline\":\" \",\"keyPoints\":[\"\"]}", "\"글\"", "null" }) {
+            respond("/internal/v1/briefings", 200, "{\"summary\":" + bad + ",\"model\":\"m1\"}");
+            assertModelFailed(() -> client.createBriefing(summary));
+        }
+        respond("/internal/v1/briefings", 200, "{\"summary\":{\"headline\":\"\",\"keyPoints\":[\"사실 하나\"]}}");
+        assertThat(client.createBriefing(summary).getSummary().get("keyPoints")).hasSize(1);
+
+        AgentDtos.BriefingRequest kind = new AgentDtos.BriefingRequest();
+        kind.setTrack(Track.EXPERIENCED);
+        kind.setParts(java.util.Arrays.asList("KIND_SUMMARY", "CHECK_POINTS"));
+        AgentDtos.QuestionTypePart type = new AgentDtos.QuestionTypePart();
+        type.setName("직무 역량");
+        AgentDtos.QuestionSettingPart setting = new AgentDtos.QuestionSettingPart();
+        setting.getTypes().add(type);
+        kind.setQuestionSetting(setting);
+        for (String bad : new String[] { "{}", "{\"items\":[{\"questionTypeName\":\"모르는 유형\",\"summary\":\"글\"}]}",
+                "{\"items\":[{\"questionTypeName\":\"직무 역량\",\"text\":\"다른 칸 이름\"}]}" }) {
+            respond("/internal/v1/briefings", 200, "{\"kindSummary\":" + bad + "}");
+            assertModelFailed(() -> client.createBriefing(kind));
+        }
+        // 적을 사실이 없어 칸이 없는 것은 정상이다
+        for (String good : new String[] { "{\"items\":[]}", "{\"items\":[{\"questionTypeName\":\"직무 역량\",\"summary\":\"글\"}]}" }) {
+            respond("/internal/v1/briefings", 200, "{\"kindSummary\":" + good + "}");
+            assertThat(client.createBriefing(kind).getKindSummary().has("items")).isTrue();
+        }
+
+        AgentDtos.ReportRequest report = new AgentDtos.ReportRequest();
+        report.setTrack(Track.EXPERIENCED);
+        for (String bad : new String[] { "{\"model\":\"m1\"}", "{\"content\":{}}", "{\"content\":{\"summary\":\"다른 칸 이름\"}}" }) {
+            respond("/internal/v1/reports", 200, bad);
+            assertModelFailed(() -> client.createReport(report));
+        }
+        respond("/internal/v1/reports", 200, "{\"content\":{\"headline\":\"총평\"}}");
+        assertThat(client.createReport(report).getContent().get("headline").asText()).isEqualTo("총평");
+    }
+
+    private static void assertModelFailed(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+        Throwable thrown = catchThrowable(call);
+        assertThat(thrown).isInstanceOf(AgentException.class);
+        assertThat(((AgentException) thrown).getCode()).isEqualTo("MODEL_FAILED");
+    }
+
     @Test
     void deadAgentIsUnavailableNotACrash() {
         int port = server.getAddress().getPort();

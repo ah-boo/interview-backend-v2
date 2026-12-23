@@ -71,7 +71,7 @@ POST /follow-ups/{EFR}/use        나의 채택. PATCH /questions/{id} 나의 �
 
 ```
 POST /rooms/{ERM}/end             LIVE → ENDED. ITV_EXP_INTV_RPT 에 PENDING(실시간 기능을 쓰지 않으면 SKIPPED)
-  ExpReportWork                   커밋 뒤 aiJobExecutor 에서, 또는 @Scheduled 주기(app.experienced.report.poll-millis)로
+  ExpReportWork                   커밋 뒤 aiJobExecutor 에서, 또는 scheduler/Schedules 의 주기(app.experienced.report.poll-millis)로
                                   조건을 단 JPQL 고치기로 줄을 가져간다(PENDING · 때가 된 RETRY → RUNNING)
     AgentClient.finalizeRoom()      처음 시도에서. 실패해도 지금까지의 전사로 진행
     AgentClient.createReport()      detail DETAILED, basis LIVE. 사전 리포트의 확인할 점(ITV_EXP_TYPE_RPT.CHK_PNT)도 싣는다. 실패하면 RETRY(app.experienced.report.max-attempts · retry-seconds), 다 실패하면 FAILED

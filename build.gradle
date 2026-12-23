@@ -59,6 +59,8 @@ tasks.withType(JavaCompile) {
 test {
     useJUnitPlatform()
     jvmArgs '-Dfile.encoding=UTF-8'
+    // 실패한 까닭(예: PackageStructureTest 가 알려 주는 옮길 폴더)을 콘솔에도 보인다
+    testLogging { exceptionFormat 'full' }
     // 재는 도구(tools.ListScaleProbe)는 메모리 DB 에 견본을 수만 줄로 불린다. LIST_SCALE 로 켰을 때만 힙을 넉넉히 준다
     if (System.getenv('LIST_SCALE')) {
         maxHeapSize = '6g'

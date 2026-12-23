@@ -29,6 +29,7 @@ class PackageStructureTest {
 
     private static final Pattern COMMENT = Pattern.compile("/\\*.*?\\*/|//[^\\n]*", Pattern.DOTALL);
     private static final Pattern ENTITY = Pattern.compile("^@(Entity|Embeddable|MappedSuperclass)\\b", Pattern.MULTILINE);
+    private static final Pattern SERVICE = Pattern.compile("^@(Service|Component|Configuration|ConfigurationProperties)\\b", Pattern.MULTILINE);
     private static final Pattern REPOSITORY = Pattern.compile("\\binterface \\w+(<[^{]*>)?\\s+extends[^{]*Repository\\b");
 
     @Test
@@ -98,6 +99,9 @@ class PackageStructureTest {
         }
         if (code.contains("@Mapper") || name.endsWith("QueryMapper")) { // 채용 시스템 뷰의 매퍼는 @Mapper 없이 따로 연결한다
             return "mapper";
+        }
+        if (SERVICE.matcher(code).find()) {
+            return "service";
         }
         return name.endsWith("Row") ? "dto" : null;
     }

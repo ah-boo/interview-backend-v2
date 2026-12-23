@@ -54,9 +54,9 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
 
 **파일과 이름**
 
-- 매퍼 인터페이스는 주인 기능 패키지에 `…QueryMapper` 로 둔다(`@Mapper`). 예: `newgrad` 의 `NewGradScheduleQueryMapper`.
+- 매퍼 인터페이스는 주인 업무의 `mapper` 폴더에 `…QueryMapper` 로 둔다(`@Mapper`). 예: `newgrad/schedule/mapper/NewGradScheduleQueryMapper`.
 - SQL 은 XML 에만 쓴다: `src/main/resources/mapper/<기능>/<매퍼 이름>.xml`. `namespace` 는 매퍼 인터페이스의 전체 이름.
-- 결과는 그 패키지의 조회 전용 DTO(`…Row`)로 받는다. **엔티티로 받지 않는다**(JPA 영속성 컨텍스트와 어긋난다). `resultType` 에 DTO 를 쓴다. **SELECT 의 칸마다 `AS 필드를_밑줄로_쓴_이름` 별칭을 단다**(`a.APLCNT_NO AS applicant_number`. 2026-12-17): DB 칸 이름은 약어라 필드와 저절로 맞지 않고, `map-underscore-to-camel-case` 는 별칭을 필드에 맞춘다. 별칭이 빠지면 그 필드는 오류 없이 null 이 된다. `association` · `collection` 으로 중첩해 받지 않고 평평한 줄로 받아 서비스에서 묶는다.
+- 결과는 그 업무의 `vo` 폴더에 둔 조회 전용 클래스(`…Row`)로 받는다. **엔티티로 받지 않는다**(JPA 영속성 컨텍스트와 어긋난다). `resultType` 에 그 클래스의 전체 이름을 쓴다. **SELECT 의 칸마다 `AS 필드를_밑줄로_쓴_이름` 별칭을 단다**(`a.APLCNT_NO AS applicant_number`. 2026-12-17): DB 칸 이름은 약어라 필드와 저절로 맞지 않고, `map-underscore-to-camel-case` 는 별칭을 필드에 맞춘다. 별칭이 빠지면 그 필드는 오류 없이 null 이 된다. `association` · `collection` 으로 중첩해 받지 않고 평평한 줄로 받아 서비스에서 묶는다.
 - 매퍼는 그 기능의 service 만 부른다. 다른 기능의 데이터가 필요하면 지금처럼 그 기능의 service 를 부른다(다른 기능의 표를 조인하는 것은 된다. 그 매퍼의 주인은 화면의 주인 기능이다).
 
 **Oracle 19c 와 H2(Oracle 호환 모드) 양쪽에서 돌아가는 SQL 만**
@@ -107,7 +107,32 @@ mybatis:
 
 ## 3. 패키지 규칙
 
-`com.interview.<feature>` 한 패키지 안에 그 기능의 controller / service / repository / entity / dto 를 **모두** 둔다(계층별 패키지 없음).
+**업무로 먼저 나누고, 그 아래를 계층으로 나눈다**(2026-12-23 사용자 결정. 사내와 같은 방식). 새 파일도 이 규칙대로 둔다. 어기면 `tools/PackageStructureTest` 가 빌드를 실패시키고 옮길 폴더를 알려 준다.
+
+| 패키지 | 폴더 모양 | 업무 폴더 |
+| --- | --- | --- |
+| `experienced` | `experienced/<업무>/<계층>/` | `applicant`(지원자) · `attachment`(첨부파일) · `sync`(채용 시스템에서 가져오기) · `schedule`(면접 일정) · `generation`(사전 리포트 · 질문 만들기) · `room`(면접 방) · `report`(면접 뒤 리포트 · 메일) · `my`(면접위원 화면) · `common`(여러 업무가 함께 쓰는 것) |
+| `newgrad` | `newgrad/<업무>/<계층>/` | `applicant`(지원자 · 엑셀 올리기) · `season`(채용 시즌) · `schedule`(면접 일정 · 평가위원조) · `generation` · `my` · `common` |
+| `agentconfig` `auth` `persona` `systemstatus` `user` | `<패키지>/<계층>/` | 업무가 하나라 두지 않는다 |
+| `agent` `apidocs` `briefing` `common` `internal` `mail` `scheduler` `seed` | 나누지 않는다 | - |
+
+| 계층 폴더 | 넣는 것 |
+| --- | --- |
+| `controller` | `@RestController` 만. 업무마다 따로 둔다(여러 업무의 주소를 한 컨트롤러에 모으지 않는다) |
+| `service` | 업무 로직, 주기 작업의 본문, 도우미, 바꿔 끼우는 인터페이스와 구현, 설정(`…Properties`) |
+| `repository` | JPA 저장소 |
+| `mapper` | MyBatis 조회 매퍼(`…QueryMapper`). SQL 은 `src/main/resources/mapper/<기능>/` |
+| `entity` | `@Entity` 와 그 키(`…Key`) |
+| `vo` | 조회 결과를 담는 `…Row`, enum, 화면으로 나가지 않는 값 |
+| `dto` | 요청 · 응답의 모양. **새로 만드는 요청 · 응답은 `ObjectNode` 로 조립하지 않고 여기에 클래스로 만든다**(이미 `ObjectNode` 인 것은 그 화면을 고칠 때 바꾼다) |
+
+- **빈 폴더를 만들지 않는다.** 계층 폴더는 그 계층의 첫 파일이 생길 때 만든다. `.gitkeep` 이나 `package-info` 로 자리만 잡아 두지 않는다. 마지막 파일을 옮기거나 지웠으면 폴더도 지운다.
+- 어느 업무인지 모호하면 `common` 에 넣기 전에 **그 데이터의 주인 업무**를 먼저 찾는다. `common` 에는 두 업무 이상이 실제로 쓰거나 기능 전체에 걸친 것(설정 · 권한의 근거 · 집계)만 둔다.
+- 다른 폴더에서 부르는 것만 `public` 으로 한다. 이름이 같은 메서드가 여럿이면 함께 맞춘다(일부만 `public` 이면 다른 것이 조용히 불릴 수 있다).
+- 새 패키지나 업무 폴더를 더하면 위 표를 고친다. 새 패키지는 `PackageStructureTest` 의 목록에도 넣는다.
+- 테스트는 업무로 나누지 않고 `src/test/java/com/interview/<패키지>/` 에 둔다.
+
+패키지마다 하는 일:
 
 | 패키지 | 내용 |
 | --- | --- |
@@ -127,7 +152,7 @@ mybatis:
 | `experienced` | 관리자 > 경력: 채용 시스템에서 불러온 지원자 정보 일곱 가지(새 구상의 표 일곱. 없는 지원자는 새로 받고, 받은 내용이 하나라도 다른 지원자는 첨부파일 · 사전 리포트 · 질문을 지우고 새로 만든다(읽는 범위는 처음 1년, 그 뒤 7일. 우리 DB 의 값과 칸마다 직접 비교한다 `ExpCompare`. 받은 값은 자르지 않고, 우리 칸보다 길면 `EXP_VALUE_TOO_LONG` 으로 멈춘다. 2026-12-17). 지원자 정보 받기와 면접 일정 받기는 따로 돈다. 유형은 서버가 학력 · 근무경력으로 정한다 `ExpTypes`)와 불러오기 기록 · 지원자별 결과(표 둘. 불러오기 본문은 `ExpImporter`), 첨부파일(표 하나. 원본은 받아서 파일 저장소에 두고 글자를 뽑는다 `ExpAttachments`), 면접 일정과 면접위원(표 둘. 불러올 때마다 갱신하고 유형 + 면접 종류 코드로 에이전트를 맞춘다 `ExpInterviewSchedules`), 지원자의 사전 리포트와 지원자 × 면접 종류의 면접 종류별 리포트 · 확인할 점 · 질문(질문 만들기의 표 다섯. 기본 묶음과 페르소나 묶음. 만들기 · 다시 시도는 `ExpGeneration` 이 AI 작업 표를 거치지 않고 스스로 한다. 스스로 시작하는 규칙은 `ExpAutoGeneration`: 첨부파일이 모두 끝나면 사전 리포트, 유형에 맞는 면접 종류마다 질문(면접 일정이 없어도 만든다. 2026-12-17), 다시 추출이 끝나면 둘 다 다시. HR면접(PERSONALITY) 것은 그 지원자의 기술면접(JOB)이 끝나 AI 리포트 작업이 끝난 뒤에 그 리포트를 Agent 요청에 실어 만든다(2026-12-21. `app.experienced.hr-after-job`. `ExpPreviousInterviews`)), 첨부파일의 글자 추출, 면접 일정. 면접 중 · 뒤의 표 일곱은 이 패키지가 바로 쓴다(2026-12-06. 면접은 일정 한 줄이고 면접 키 `EIV…` 로 가리킨다 `ExpSchedule`): 면접 방 · 질문 목록 · 물었음 · 꼬리 질문 채택은 `ExpRoomController` · `ExpRoomService`(API 명세 17장. 권한은 `ExpRoomAccess`: 그 면접의 면접위원만. 질문 목록 · 물었음 · 채택은 면접위원마다 따로 `ExpRoomQuestions`, 마이크 입장권을 받은 사람이 메인 면접위원), Agent 콜백(받아 적은 말 · 추천 · 다시 받아 적은 말 · 일)은 `ExpInternalRoomController` · `ExpRoomCallbacks`, 면접 뒤 AI 리포트는 `ExpReportWork`(표의 상태로 다시 시도. `common.JobConfig` 의 스레드풀), 리포트 메일은 `ExpMailWork`. 면접위원 권한의 근거는 `ExperiencedGrantSource`, 시스템 상태의 집계는 `ExperiencedStatusService`. 받기 · 추출이 멈춘 첨부파일을 되돌리는 주기 작업은 `ExpExtractRecovery`, prod 에서 견본 연동(가져오는 곳 · 추출기)으로 뜨지 않게 막는 것은 `ExperiencedSourceGuard`. 관리자 화면은 관리자 전용, 면접 방 · 내 화면은 그 면접의 면접위원 |
 
 - 다른 기능의 데이터가 필요하면 그 기능의 **service** 를 부른다. 읽기 전용 조립(예: `experienced.schedule.service.ExpSchedule`)만 repository 를 직접 쓴다.
-- enum, 오류 코드, 설정(`@ConfigurationProperties`)은 **주인 기능의 패키지**에 둔다. 예: `InterviewType` → `agentconfig`, `app.experienced.*` → `experienced/common/service/ExperiencedProperties`, `app.new-grad.*` → `newgrad/common/service/NewGradProperties`, `app.jobs.*` → `common/JobProperties`.
+- enum, 오류 코드, 설정(`@ConfigurationProperties`)은 **주인 기능의 패키지**에 둔다. 예: `InterviewType` → `agentconfig/vo`, `app.experienced.*` → `experienced/common/service/ExperiencedProperties`, `app.new-grad.*` → `newgrad/common/service/NewGradProperties`, `app.jobs.*` → `common/JobProperties`.
 - 오류는 `ApiException.notFound("X_NOT_FOUND", "한국어 메시지")` 처럼 코드 문자열을 바로 쓴다. 응답 모양은 `{ code, message, details }` 로 고정.
 - 시각: DB 는 `LocalDateTime`(`Times.now()`), 응답은 `OffsetDateTime`(`Times.toOffset`), 요청은 `Times.toLocal`.
 - 목록 응답은 `ListResponse`(`{items}`) 또는 `PageResponse`(`{items,page,size,total}`).
@@ -152,7 +177,7 @@ mybatis:
 ## 5. 기능을 추가하는 순서
 
 1. API 명세를 확인한다. API 명세에 없는 API 면 먼저 6장 절차.
-2. 주인 패키지를 정한다(없으면 새 패키지). 엔티티 → repository → service → dto → controller 순으로 만든다. 여러 표를 묶는 조회면 repository 대신(또는 함께) 조회 매퍼를 만든다(2.1절).
+2. 주인 패키지와 업무 폴더를 정한다(3장의 표. 없으면 새로 만들고 표를 고친다). 엔티티 → repository → service → dto → controller 순으로 각 계층 폴더에 만든다. 여러 표를 묶는 조회면 repository 대신(또는 함께) 조회 매퍼를 만든다(2.1절).
 3. 엔티티를 만들거나 바꿨으면 `./gradlew generateOracleSchema` 로 `db/oracle/schema.sql` 을 다시 만든다. 설계의 제약 · 인덱스가 달라졌으면 `./gradlew generateDesignConstraints` 도 돌린다(`DesignConstraintsTest` 가 알려 준다. 두 파일에는 접두사를 적지 않는다. 개발 DB 에 돌릴 판은 `./gradlew generatePrefixedSchema` 가 만든다. 테스트 DB 에는 설계의 CHECK 가 걸려 있고, 운영에는 없는 외래 키도 참조 주석대로 테스트에만 건다: `docs/database.md` 3장).
 4. 권한을 건다: ADMIN 전용은 컨트롤러에 `@PreAuthorize("hasRole('ADMIN')")`, 면접 단위 쓰기는 서비스 첫 줄에 그 기능의 권한 확인(예: `ExpRoomAccess.require(interviewKey, user)`).
 5. 오래 걸리는 Agent 호출은 요청 스레드에서 하지 않는다. 그 기능의 표에 상태를 두고 `common.JobConfig` 의 스레드풀에서 트랜잭션 밖으로 부른다(예: `experienced.report.service.ExpReportWork`, `newgrad.generation.service.NewGradGeneration`). Agent 호출은 트랜잭션 밖, 저장만 `@Transactional`. (신입 · 경력의 사전 리포트 · 질문 만들기는 자기 표에 상태 · 다시 시도를 두므로 `newgrad.generation.service.NewGradGeneration` · `experienced.generation.service.ExpGeneration` 이 같은 스레드풀에서 스스로 돌린다.) **주기 작업의 도는 때(`@Scheduled`)는 `scheduler.Schedules` 한 곳에만 적는다**(2026-12-22. 사내 기본 레포와 같은 자리. `SchedulesTest` 가 본다): 하는 일은 기능 쪽의 public 메서드에 두고, `Schedules` 에는 때가 되면 그 메서드를 부르는 한 줄만 더한다. 켜고 끄는 설정과 오류 처리는 기능 쪽 메서드에 둔다. 서버가 여러 대여도 한 대만 돌아야 하면 `Schedules` 의 그 메서드에 `@SchedulerLock(name, lockAtMostFor, lockAtLeastFor)` 을 붙인다(ShedLock. 지금은 하루 한 번 도는 경력 가져오기 · 신입 시즌 마감 둘과, 잠금 하나를 같이 쓰는 신입 접수 셋). **"세고 나서 새 줄을 만드는" 주기 작업은 잠금이 있어야 한다**(유니크가 없어 겹침을 DB 가 막지 못한다). 이미 있는 줄을 조건부 UPDATE 로 가져가는 작업은 잠금이 없어도 된다. 잠겨 있으면 기다리지 않고 그 차례를 건너뛴다. 붙이는 메서드는 public 이어야 하고 같은 클래스 안에서 부르면 잠기지 않는다. `lockAtMostFor` 는 평소 걸리는 시간보다 훨씬 길게 잡는다(`docs/architecture.md` 5장).

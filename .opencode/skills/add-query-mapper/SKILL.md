@@ -29,8 +29,8 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
 ## 2. 만드는 순서
 
 1. **화면이 받는 모양을 확인한다**: API 명세(`docs/contract/api-contract.md`)의 응답 필드. 응답 DTO 는 바꾸지 않는다. 필요한 값이 명세에 없으면 멈추고 skill `change-api-contract`.
-2. **조회 DTO 를 만든다**: 주인 기능 패키지에 `…Row`(DB 한 줄의 모양). 필드는 뜻을 풀어 쓴 camelCase(`applicantNumber`). DB 칸 이름은 약어(`APLCNT_NO`)라 필드와 저절로 맞지 않으므로 **SELECT 의 칸마다 `AS 필드를_밑줄로_쓴_이름` 별칭을 단다**(`a.APLCNT_NO AS applicant_number`. `map-underscore-to-camel-case` 가 별칭을 필드에 맞춘다. 2026-12-17). 별칭이 빠지면 그 필드는 오류 없이 null 이 된다. `@Getter @Setter` + 기본 생성자.
-3. **매퍼 인터페이스를 만든다**: 같은 패키지에 `@Mapper` 를 단 `…QueryMapper`. 메서드 인자는 `@Param` 으로 이름을 단다. 조건이 많으면 조건 객체 하나(`…Condition`)를 넘긴다.
+2. **조회 결과 클래스를 만든다**: 주인 업무의 `vo` 폴더에 `…Row`(DB 한 줄의 모양). 필드는 뜻을 풀어 쓴 camelCase(`applicantNumber`). DB 칸 이름은 약어(`APLCNT_NO`)라 필드와 저절로 맞지 않으므로 **SELECT 의 칸마다 `AS 필드를_밑줄로_쓴_이름` 별칭을 단다**(`a.APLCNT_NO AS applicant_number`. `map-underscore-to-camel-case` 가 별칭을 필드에 맞춘다. 2026-12-17). 별칭이 빠지면 그 필드는 오류 없이 null 이 된다. `@Getter @Setter` + 기본 생성자.
+3. **매퍼 인터페이스를 만든다**: 주인 업무의 `mapper` 폴더에 `@Mapper` 를 단 `…QueryMapper`. 메서드 인자는 `@Param` 으로 이름을 단다. 조건이 많으면 조건 객체 하나(`…Condition`)를 넘긴다.
 4. **XML 을 만든다**: `src/main/resources/mapper/<기능>/<매퍼 이름>.xml`.
 5. **서비스에서 부른다**: `@Transactional(readOnly = true)`. `Row` 를 응답 DTO 로 바꾸고, 여러 줄을 묶는 일(한 지원자의 면접 둘 등)은 여기서 한다. `IN` 목록은 `Chunks.of(ids)` 로 나눠 부른다.
 6. **테스트를 쓴다**(4절).

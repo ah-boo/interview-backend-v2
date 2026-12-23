@@ -81,7 +81,7 @@ public class Something extends AuditedRow {         // DEL_YN 와 등록 · 수�
 
 ## 3. 리포지토리
 
-- 엔티티와 같은 패키지에 **최상위 인터페이스**로 만든다(다른 클래스 안의 중첩 인터페이스는 Spring Data 가 찾지 못한다).
+- 엔티티는 그 업무의 `entity` 폴더(키 `…Key` 도), 리포지토리는 `repository` 폴더에 **최상위 인터페이스**로 만든다(다른 클래스 안의 중첩 인터페이스는 Spring Data 가 찾지 못한다).
 - `extends JpaRepository<Something, String>`, 조건 조합이 필요하면 `JpaSpecificationExecutor<Something>` 도.
 
 ## 4. 스키마 반영

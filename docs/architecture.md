@@ -8,7 +8,7 @@
 
 ## 2. 패키지
 
-기능 단위 패키지다. 한 패키지에 그 기능의 controller / service / repository / entity / dto 가 모두 있다.
+업무로 먼저 나누고 그 아래를 계층(controller · service · repository · mapper · entity · vo · dto)으로 나눈다(2026-12-23). 예: 경력 면접 일정은 `experienced/schedule/` 아래 controller → service → mapper → vo 순으로 따라간다. 빈 폴더는 두지 않는다. 폴더 규칙과 업무 폴더의 목록은 `AGENTS.md` 3장, 지켜지는지는 `tools/PackageStructureTest` 가 본다.
 
 | 패키지 | 주요 클래스 | API 명세 |
 | --- | --- | --- |

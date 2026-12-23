@@ -86,7 +86,8 @@ def main():
     out = [u'-- 신입 JD %d건(%s 에서 make_sql.py 가 만들었다. 손으로 고치지 않는다).' % (len(jobs), os.path.basename(sources[0])),
            u'-- 최신 것만 둔다: 표의 줄을 모두 지우고 새로 넣는다. 다시 돌려도 된다. 끝에서 COMMIT 한다.',
            u'-- SQL*Plus 는 NLS_LANG=.AL32UTF8 로 돌린다. 글 안의 & 를 묻지 않게 SET DEFINE OFF 를 둔다.',
-           'SET DEFINE OFF', 'DELETE FROM %s;' % table]
+           u'-- 중간에 오류가 나면 되돌리고 멈춘다(지운 채로 COMMIT 되지 않게).',
+           'SET DEFINE OFF', 'WHENEVER SQLERROR EXIT FAILURE ROLLBACK', 'DELETE FROM %s;' % table]
     report = []
     for (division, job), parts in jobs.items():
         row = collections.OrderedDict([('APLY_DIV', division), ('JOB_CTGR', job), ('JOB_DSCR_TXT', intro(parts.get('intro', [])))])

@@ -1,7 +1,9 @@
 -- 신입 JD 11건(jd-2026-2h.md 에서 make_sql.py 가 만들었다. 손으로 고치지 않는다).
 -- 최신 것만 둔다: 표의 줄을 모두 지우고 새로 넣는다. 다시 돌려도 된다. 끝에서 COMMIT 한다.
 -- SQL*Plus 는 NLS_LANG=.AL32UTF8 로 돌린다. 글 안의 & 를 묻지 않게 SET DEFINE OFF 를 둔다.
+-- 중간에 오류가 나면 되돌리고 멈춘다(지운 채로 COMMIT 되지 않게).
 SET DEFINE OFF
+WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 DELETE FROM ITV_NEW_JD_MST;
 -- 메모리사업부 > 반도체공정설계
 INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, RCMD_CRS_TXT, NEED_CMPTNC_TXT, PREF_CMPTNC_TXT, REG_ID, REG_DT, UPD_ID, UPD_DT, DEL_YN) VALUES (
@@ -50,8 +52,7 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     TO_CLOB('- 반도체 기본 동작원리, 공정개발 등 반도체 개발의 공정프로세스 개선에 필요한 역량 보유자')
     || CHR(10) || '- 반도체 단위 공정, Device physics 등 반도체 소자 및 공정 관련 전공지식 보유자'
     || CHR(10) || '- 반도체 소자의 물리적/재료화학적 분석에 필요한 역량 보유자'
-    || CHR(10) || '- 메모리 제품(DRAM, Flash memory 등)의 동작 원리와 구조를 이해하고'
-    || CHR(10) || '- 제품의 성능, 품질 개선에 필요한 직무 지식 보유자'
+    || CHR(10) || '- 메모리 제품(DRAM, Flash memory 등)의 동작 원리와 구조를 이해하고 제품의 성능, 품질 개선에 필요한 직무 지식 보유자'
     || CHR(10) || '- 빅데이터 분석 역량 및 통계학 관련 전공지식 보유자',
     TO_CLOB('- 직무와 연관된 경험 보유자(프로젝트, 논문, 특허, 경진대회)')
     || CHR(10) || '- Transistor 관련(물리전자, 고체전자물리) 분석 유경험자'
@@ -118,13 +119,12 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     '회로설계',
     '시스템 반도체 (AP, Modem, Image/Automotive Sensor, PMIC, DDI, Security, RFIC 등)를 개발하기 위한 Analog/Digital 회로를 설계, 검증하고, 고객에게 솔루션을 제공하는 직무',
     TO_CLOB('[Analog 회로설계]')
-    || CHR(10) || '- 시스템 반도체 제품 (SoC, RFIC, DDI, PMIC, Security, Sensor 등) 특성에 맞는'
-    || CHR(10) || '- Analog IP 개발 및 제품 적용'
+    || CHR(10) || '- 시스템 반도체 제품 (SoC, RFIC, DDI, PMIC, Security, Sensor 등) 특성에 맞는 Analog IP 개발 및 제품 적용'
     || CHR(10) || '- ADC, Amplifier, Regulator, DC-DC, Antenna 등 저전력/초고속 Analog 회로설계'
     || CHR(10) || '- 고속 신호 전송을 위한 I/O회로, Physical Layer, SI/PI 연구 개발'
     || CHR(10) || ''
     || CHR(10) || '[Digital 회로설계]'
-    || CHR(10) || '- 제품별 특화 Digital IP 설계 (CPU, GPU, 5G Modem, Wi-Fi, BT, GNSS, Video, Audio,    ISP, Security 등)'
+    || CHR(10) || '- 제품별 특화 Digital IP 설계 (CPU, GPU, 5G Modem, Wi-Fi, BT, GNSS, Video, Audio, ISP, Security 등)'
     || CHR(10) || '- AI 전용 NPU 설계 (고성능 저전력 NPU Core 설계 및 Modeling)'
     || CHR(10) || '- Mobile, Automotive SoC 회로 설계 (RTL Design, Integration, and Simulation)'
     || CHR(10) || '- Image Sensor, DDI, PMIC Logic 설계'
@@ -143,12 +143,10 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || '- H/W Security Attack / Defense 기술 개발 및 보안 인증'
     || CHR(10) || '- 고객 사용 Tool 개발 및 기술 지원',
     TO_CLOB('[전기전자(HW)]')
-    || CHR(10) || '- 전자기학, 회로이론, 논리설계, 컴퓨터 구조, 디지털 전자회로, 아날로그 전자회로,'
-    || CHR(10) || '- 디지털 시스템 설계 및 실험, 디지털 신호처리, 프로그래밍, 확률 및 랜덤프로세스 등',
+    || CHR(10) || '- 전자기학, 회로이론, 논리설계, 컴퓨터 구조, 디지털 전자회로, 아날로그 전자회로, 디지털 시스템 설계 및 실험, 디지털 신호처리, 프로그래밍, 확률 및 랜덤프로세스 등',
     TO_CLOB('- Analog 및 Digital 회로설계를 이해하고 분석 가능한 자')
     || CHR(10) || '- 프로그래밍 언어 (Verilog/C 등) 구현 가능한 자'
-    || CHR(10) || '- 회로 개발 Tool (Oscilloscope, Spectrum Analyzer, Signal Generator, Cadence, Ansys 등)'
-    || CHR(10) || '- 역량 보유자',
+    || CHR(10) || '- 회로 개발 Tool (Oscilloscope, Spectrum Analyzer, Signal Generator, Cadence, Ansys 등) 역량 보유자',
     TO_CLOB('- 전자회로의 구성 및 동작원리를 이해하고, 관련 프로젝트 수행 경험 보유자')
     || CHR(10) || '- Verilog를 사용한 H/W Design 프로젝트 수행 경험 보유자'
     || CHR(10) || '- 해외 고객 지원을 위한 외국어(영어, 중국어) 회화 역량 보유자',
@@ -160,18 +158,13 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     '회로설계',
     '시스템 반도체에 필요한 다양한 Analog/Digital IP를 개발하고, 최고 수준의 반도체 회로 설계, 검증 역량을 통해 Foundry 고객에게 최적의 설계 솔루션을 제공하는 직무',
     TO_CLOB('[Foundation Library IP 개발]')
-    || CHR(10) || '- TR/Bitcell 기반의 Standard Cell, SRAM, NVM, GPIO 등'
-    || CHR(10) || '- 핵심 Foundation IP 게이트 레벨 회로 설계 및 최적화'
+    || CHR(10) || '- TR/Bitcell 기반의 Standard Cell, SRAM, NVM, GPIO 등 핵심 Foundation IP 게이트 레벨 회로 설계 및 최적화'
     || CHR(10) || '- DTCO 및 ESD 솔루션을 통한 공정 한계 극복 및 칩의 PPA 극대화 구현'
-    || CHR(10) || '- HPC, Mobile, Auto 등 애플리케이션별 최적화 Cell Library와'
-    || CHR(10) || '- Seamless Design Kit 및 맞춤형 솔루션 개발'
-    || CHR(10) || '- 고속, 저전력 Custom SRAM 및 차세대 NVM 설계, ESD Device/PDK 개발을 통한'
-    || CHR(10) || '- 글로벌 표준 Library 생태계 구축'
+    || CHR(10) || '- HPC, Mobile, Auto 등 애플리케이션별 최적화 Cell Library와 Seamless Design Kit 및 맞춤형 솔루션 개발'
+    || CHR(10) || '- 고속, 저전력 Custom SRAM 및 차세대 NVM 설계, ESD Device/PDK 개발을 통한 글로벌 표준 Library 생태계 구축'
     || CHR(10) || ''
     || CHR(10) || '[반도체 Analog IP 개발]'
-    || CHR(10) || '- HPC, AI, 5G, Automotive 등 차세대 제품향 초미세 공정 Analog IP 설계'
-    || CHR(10) || '- (Data Converter(ADC/DAC), Ultra-low jitter PLL, High-efficiency Power Management IP,'
-    || CHR(10) || '- High-Accuracy Temperature Sensor, Droop Detector, Analog Front End)'
+    || CHR(10) || '- HPC, AI, 5G, Automotive 등 차세대 제품향 초미세 공정 Analog IP 설계 (Data Converter(ADC/DAC), Ultra-low jitter PLL, High-efficiency Power Management IP, High-Accuracy Temperature Sensor, Droop Detector, Analog Front End)'
     || CHR(10) || '- 고객 제품 특화된 Custom Analog IP 설계'
     || CHR(10) || '- 고성능 SerDes를 위한 Key Analog IP 설계'
     || CHR(10) || '- 신 공정 선행 개발 및 분석을 통한 Analog/RF Design Infra 개발'
@@ -204,8 +197,7 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || ''
     || CHR(10) || '[Foundry ECO 협업 및 인프라 개선 업무 (SAFE IP)]'
     || CHR(10) || '- IP Portfolio 중장기 전략 수립 및 Market Trend 분석 업무'
-    || CHR(10) || '- Foundry promotion을 위한 해외홍보 및 IP vendor사와 Partnership 강화를 위한'
-    || CHR(10) || '- Technical/Business workshop 운영'
+    || CHR(10) || '- Foundry promotion을 위한 해외홍보 및 IP vendor사와 Partnership 강화를 위한 Technical/Business workshop 운영'
     || CHR(10) || '- 도입 IP 관련 일정 관리, sign-off 조건 가이드 및 당사 설계 인프라 사용 관련 Technical support'
     || CHR(10) || '- IP Design Quality 이슈 분석, 해결 및 재발 방지 방법론 구축'
     || CHR(10) || '- AI 활용한 Design Automation 및 Design 검증 Flow 혁신'
@@ -238,18 +230,14 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || '- Chip Architecture, RTL design, and SOC integration'
     || CHR(10) || '- Clock/Power/System/Peri./High-speed IP subsystem Design'
     || CHR(10) || '- SOC Design Function 검증 및 성능 검증'
-    || CHR(10) || '- DFT Architecture and Design (Scan, Memory BIST, JTAG and the advanced DFT schemes)'
-    || CHR(10) || '- 및 Si. Test bring-up (Wafer/Package Test)'
-    || CHR(10) || '- Physical Implementation & Design including SDC, Synthesis, Low power, Floorplan,'
-    || CHR(10) || '- Auto PnR(Place, Clock Tree Synthesis, Route), Timing sign-off, and Physical verification.'
+    || CHR(10) || '- DFT Architecture and Design (Scan, Memory BIST, JTAG and the advanced DFT schemes) 및 Si. Test bring-up (Wafer/Package Test)'
+    || CHR(10) || '- Physical Implementation & Design including SDC, Synthesis, Low power, Floorplan, Auto PnR(Place, Clock Tree Synthesis, Route), Timing sign-off, and Physical verification.'
     || CHR(10) || '- ML Based Physical Design, PPA(Power Performance Area) 최적화, 2.5D/3D Design Platform,'
-    || CHR(10) || '- On/Off-chip Power Integrity(PI), Signal Integrity(SI),'
-    || CHR(10) || '- System-level (chip/package/board) PI/SI 솔루션. HPC/AI향 고성능/대면적 PSI 솔루션'
+    || CHR(10) || '- On/Off-chip Power Integrity(PI), Signal Integrity(SI), System-level (chip/package/board) PI/SI 솔루션. HPC/AI향 고성능/대면적 PSI 솔루션'
     || CHR(10) || '- BootROM, Embedded OS 지원, Device driver/firmware 개발 및 Silicon function validation'
     || CHR(10) || '- 양산용 System level hardware platform 개발 및 System Level Test 지원',
     TO_CLOB('[전기전자(HW)]')
-    || CHR(10) || '- 전자기학, 회로이론, 논리설계, 논리회로, 디지털 전자회로, 아날로그 집적회로, 반도체공학전자기학,'
-    || CHR(10) || '- 전자기학, 물리전자, 신호 및 시스템, 공학수학, 디지털 시스템 설계 및 실험, 디지털 신호처리의 기초, 멀티미디어 공학개론, 확률 및 랜덤프로세스 등'
+    || CHR(10) || '- 전자기학, 회로이론, 논리설계, 논리회로, 디지털 전자회로, 아날로그 집적회로, 반도체공학전자기학, 전자기학, 물리전자, 신호 및 시스템, 공학수학, 디지털 시스템 설계 및 실험, 디지털 신호처리의 기초, 멀티미디어 공학개론, 확률 및 랜덤프로세스 등'
     || CHR(10) || ''
     || CHR(10) || '[재료/금속]'
     || CHR(10) || '- 고체물리학, 광학, 전자재료공정 및 설계, 광전자공학, 전자재료물성 및 설계'
@@ -258,8 +246,7 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || '- 컴퓨터공학개론, 기초프로그래밍, 객체지향 프로그래밍, 자료구조, 디지털논리회로 및 실습, 소프트웨어 검증, 기계학습, 인공지능',
     TO_CLOB('- 회로설계 관련 지식을 보유하고 이해/분석할 수 있는 역량을 갖춘 자')
     || CHR(10) || '- 프로그래밍 언어 (Verilog, C, C++,  Python, Perl, Tcl 등) 구현 가능한 자'
-    || CHR(10) || '- 반도체 설계/분석을 위한 EDA(Electronic Design Automation) 환경 역량 보유자'
-    || CHR(10) || '- (Synopsys/ Siemens/ Cadence/ CST 등)'
+    || CHR(10) || '- 반도체 설계/분석을 위한 EDA(Electronic Design Automation) 환경 역량 보유자 (Synopsys/ Siemens/ Cadence/ CST 등)'
     || CHR(10) || '- 원인 분석 및 해결 능력 보유자'
     || CHR(10) || '- 반도체 소자 및 공정에 대한 이해 가능한 자'
     || CHR(10) || '- 해외 파트너와 협업을 위한 어학 능력 보유자',
@@ -295,8 +282,7 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || '- 성능 개선 item 도출 및 평가 검증'
     || CHR(10) || ''
     || CHR(10) || '[Logic제품을 위한 최신 공정 설계]'
-    || CHR(10) || '- Mobile AP(Application Processor), AI향 Server용 CPU, GPU 등의 제품 개발을 위한'
-    || CHR(10) || '- 최첨단 선단 노드 공정 개발 (EUV기반 3nm이하 GAA 공정)'
+    || CHR(10) || '- Mobile AP(Application Processor), AI향 Server용 CPU, GPU 등의 제품 개발을 위한 최첨단 선단 노드 공정 개발 (EUV기반 3nm이하 GAA 공정)'
     || CHR(10) || '- Automotive향  제품을 위한 공정 개발 및 양산성 확보'
     || CHR(10) || '- 차세대 HBM(High Bandwidth Memory) 구현을 위한 Base Die 공정 개발'
     || CHR(10) || '- IoT, Connectivity, Network Router용 RF(Radio Frequency) 제품을 위한 공정 개발'
@@ -337,8 +323,7 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || '- 공학계열(전기전자, 재료/금속, 화공, 기계 등), 물리, 화학계열 전공자 또는 이에 상응하는 전공지식 보유자'
     || CHR(10) || '- 반도체 기본 동작원리, 공정개발 등 반도체 개발의 공정프로세스 개선에 필요한 역량 보유자'
     || CHR(10) || '- 반도체 소자의 물리적/재료 화학적 분석에 필요한 역량 보유자'
-    || CHR(10) || '- Foundry 제품(AP, modem, Auto/HPC 등)의 동작 원리와 구조를 이해하고,'
-    || CHR(10) || '- 제품의 성능, 품질 개선에 필요한 직무 지식 보유자',
+    || CHR(10) || '- Foundry 제품(AP, modem, Auto/HPC 등)의 동작 원리와 구조를 이해하고, 제품의 성능, 품질 개선에 필요한 직무 지식 보유자',
     TO_CLOB('- 직무와 연관된 경험 보유자 (프로젝트ㆍ논문ㆍ특허ㆍ경진대회)')
     || CHR(10) || '- Data Science 관련 Machine LearningㆍBig Dataㆍ컴퓨터공학ㆍ통계 등 경험 및 지식 보유자'
     || CHR(10) || '- Python/C#/C/C++/Visual Basic/Java Script 등 프로그래밍 경험 보유자'
@@ -378,8 +363,7 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || '[물리]'
     || CHR(10) || '- 전자기학, 양자역학, 광학, 고체물리학, 반도체물리, 플라즈마물리학 등',
     TO_CLOB('- 전기전자, 재료, 물성, 화학, 회로, 소자 및 물리 등 계열 전공자 또는 이에 상응하는 전공지식 보유자')
-    || CHR(10) || '- 반도체 단위 공정 이해, 회로 및 소자 특성, 물성 및 화학 분석 원리, 전기전자 재료 특성 및 물성 등'
-    || CHR(10) || '- 반도체 공정 관련 경험자, 빅데이터 활용 역량 보유자',
+    || CHR(10) || '- 반도체 단위 공정 이해, 회로 및 소자 특성, 물성 및 화학 분석 원리, 전기전자 재료 특성 및 물성 등 반도체 공정 관련 경험자, 빅데이터 활용 역량 보유자',
     TO_CLOB('- 컴퓨터 프로그래밍 언어를 통한 개발, 데이터 분석 및 시뮬레이션 역량/경험 보유자')
     || CHR(10) || '- 직무와 연관된 논문 작성 및 특허 출원 이력 보유자'
     || CHR(10) || '- 해외 연구소/설비, 소재 협력사와 커뮤니케이션 가능한 수준의 외국어 회화 역량 보유자',
@@ -424,8 +408,7 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || '[물리]'
     || CHR(10) || '- 전자기학, 양자역학, 광학, 고체물리학, 반도체물리, 플라즈마물리학 등',
     TO_CLOB('- 전기전자, 재료, 물성, 화학, 회로, 소자 및 물리 등 계열 전공자 또는 이에 상응하는 전공지식 보유자')
-    || CHR(10) || '- 반도체 단위 공정 이해, 회로 및 소자 특성, 물성 및 화학 분석 원리, 전기전자 재료 특성 및 물성 등'
-    || CHR(10) || '- 반도체 공정 관련 경험자, 빅데이터 활용 역량 보유자',
+    || CHR(10) || '- 반도체 단위 공정 이해, 회로 및 소자 특성, 물성 및 화학 분석 원리, 전기전자 재료 특성 및 물성 등 반도체 공정 관련 경험자, 빅데이터 활용 역량 보유자',
     TO_CLOB('- 컴퓨터 프로그래밍 언어를 통한 개발, 데이터 분석 및 시뮬레이션 역량/경험 보유자')
     || CHR(10) || '- 직무와 연관된 논문 작성 및 특허 출원 이력 보유자'
     || CHR(10) || '- 해외 연구소/설비, 소재 협력사와 커뮤니케이션 가능한 수준의 외국어 회화 역량 보유자',
@@ -459,16 +442,12 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || '- 자동화 공정 계측(Measurement)&검사(Inspection) 기술 개발 및 개선 연구'
     || CHR(10) || ''
     || CHR(10) || '[Package 소재 입고 품질 관리]'
-    || CHR(10) || '- 반도체 Package용 유기/무기/고분자 소재 개발 및 양산 소재의 품질 관리'
-    || CHR(10) || '- (Film, EMC, Metal, Substrate, Capacitor 등)'
+    || CHR(10) || '- 반도체 Package용 유기/무기/고분자 소재 개발 및 양산 소재의 품질 관리 (Film, EMC, Metal, Substrate, Capacitor 등)'
     || CHR(10) || '- 소재사 CoA(Certificate of Analysis) data 분석 및 항목 최적화'
     || CHR(10) || '- 소재사 변경점 및 CoA 산포 관리를 통한 위험요소 관리/개선'
-    || CHR(10) || '- 불량 원인 및 소재사 R/M/F Parameter에 대한 동질성 분석'
-    || CHR(10) || '- (R : Raw Material, M : Process Monitoring, F : Final Product)',
+    || CHR(10) || '- 불량 원인 및 소재사 R/M/F Parameter에 대한 동질성 분석 (R : Raw Material, M : Process Monitoring, F : Final Product)',
     TO_CLOB('[전기전자(HW)]')
-    || CHR(10) || '- 전자회로, 회로이론, 전기전자회로, 디지털시스템설계 및 실험, 논리회로,'
-    || CHR(10) || '- 컴퓨터프로그래밍, 컴퓨터구조, 데이터 구조 및 알고리즘, 신호 및 시스템,'
-    || CHR(10) || '- 디지털 신호처리, Microwave/RF Engineering, 데이터구조 등'
+    || CHR(10) || '- 전자회로, 회로이론, 전기전자회로, 디지털시스템설계 및 실험, 논리회로, 컴퓨터프로그래밍, 컴퓨터구조, 데이터 구조 및 알고리즘, 신호 및 시스템, 디지털 신호처리, Microwave/RF Engineering, 데이터구조 등'
     || CHR(10) || ''
     || CHR(10) || '[재료/금속]'
     || CHR(10) || '- 금속재료, 반도체공정, 재료공학, 재료과학, 결정학, 고분자재료분석, 반도체소자, 신소재종합설계, 철강재료 등'
@@ -487,14 +466,12 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || ''
     || CHR(10) || '[수학/통계]'
     || CHR(10) || '- 확률개념 및 응용, 수리통계, 수치해석, 선형대수학, 데이터분석, 이산자료분석 등',
-    TO_CLOB('- 공학계열(전기전자, 재료/금속, 화공, 기계, 산업공학 등), 물리, 화학, 수학/통계 계열 전공자')
-    || CHR(10) || '- 또는 이에 상응하는 전공지식 보유자'
+    TO_CLOB('- 공학계열(전기전자, 재료/금속, 화공, 기계, 산업공학 등), 물리, 화학, 수학/통계 계열 전공자 또는 이에 상응하는 전공지식 보유자')
     || CHR(10) || '- 반도체 FAB공정, PKG 조립공정, Test공정 등 반도체 공정기술 지식 보유자'
     || CHR(10) || '- 다양한 분석장비(SEM, FTIR, RAMAN, IC, XPS 등)의 사용 경험 및 활용이 가능한 자'
     || CHR(10) || '- 소재개발/품질관리 경험 및 지식 보유자'
     || CHR(10) || '- 프로그래밍 언어(C/C++/Verilog, Java, R, Python 등) 및 알고리즘 문제 해결 역량 보유자',
-    TO_CLOB('- 품질 직무에 대한 기본적인 지식 보유자')
-    || CHR(10) || '- (품질 공학, 환경안전, PL(Product Liability), SPC, 생산관리, Test Engineering, Big Data 해석)'
+    TO_CLOB('- 품질 직무에 대한 기본적인 지식 보유자 (품질 공학, 환경안전, PL(Product Liability), SPC, 생산관리, Test Engineering, Big Data 해석)')
     || CHR(10) || '- 반도체 Package 및 품질 직무와 연관된 대내외 활동 경험 보유자'
     || CHR(10) || '- 반도체 Package공정 및 품질 관련 졸업논문 및 국내/외 저널 논문 보유자'
     || CHR(10) || '- 기계적/열특성 분석, 성분 분석 등 다양한 분야의 분석 지식/경험 보유자'
@@ -509,9 +486,7 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     '반도체공정기술',
     '반도체 관련 지식을 바탕으로 Package조립 공정, Test공정의 연구/개발을 통해 Package 제품 양산 과정의 불량률을 개선하고 생산성을 높이는 직무(공정) [주요 제품] Conventional Package 제품: Mobile/Graphic DRAM, NAND Flash, SSD 등 Advanced Package 제품: HBM, FoWLP, 2.xD 등',
     TO_CLOB('[Package 양산 공정 개선 및 생산성 향상]')
-    || CHR(10) || '- PKG 조립 공정(Back-Lap, Saw, Die Attach, Wire Bonding, Flip Chip Mount,'
-    || CHR(10) || '- CoW Bonding, Mold, Marking, Solder Ball Attach, Saw&Sorter, SSD/Module SMT)별'
-    || CHR(10) || '- 불량률 개선 및 생산성 향상 기술/설비 개발'
+    || CHR(10) || '- PKG 조립 공정(Back-Lap, Saw, Die Attach, Wire Bonding, Flip Chip Mount, CoW Bonding, Mold, Marking, Solder Ball Attach, Saw&Sorter, SSD/Module SMT)별 불량률 개선 및 생산성 향상 기술/설비 개발'
     || CHR(10) || '- 양산 제품의 품질/수율 향상을 위한 불량 분석/개선 및 공정 조건 표준화'
     || CHR(10) || '- 공정별 데이터 분석을 통한 양산 Process 최적화 및 품질 관리/개선'
     || CHR(10) || ''
@@ -551,8 +526,7 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || ''
     || CHR(10) || '[물리]'
     || CHR(10) || '- 고체물리, 반도체물리, 전자기학, 열물리, 양자역학, 플라즈마 기초, 물리화학 등',
-    TO_CLOB('- 공학계열(전기전자, 재료/금속, 화공, 기계 등), 물리, 화학 계열 전공자 또는')
-    || CHR(10) || '- 이에 상응하는 전공지식 보유자'
+    TO_CLOB('- 공학계열(전기전자, 재료/금속, 화공, 기계 등), 물리, 화학 계열 전공자 또는 이에 상응하는 전공지식 보유자')
     || CHR(10) || '- 반도체 PKG조립 공정, 계측공정, Test공정 등 반도체 공정과 기술 관련 지식 보유자',
     TO_CLOB('- 반도체 Package 공정 및 품질 관련 경험 보유자(프로젝트, 논문, 특허, 경진대회)')
     || CHR(10) || '- 반도체 개발 관련 Tool 역량 보유자'
@@ -594,8 +568,7 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     TO_CLOB('- 환경, 에너지, 지속경영, 안전보건, 소방 관련 전공자 또는 이에 상응하는 전공지식 보유자')
     || CHR(10) || '- 설비, 공정 안전 관련 지식 및 예측 기술 보유자(Simulation, 평가 Tool 활용)'
     || CHR(10) || '- 기술력 기반 법규 해석 능력 보유자'
-    || CHR(10) || '- 반도체 사업장의 특성과 환경안전의 중요성을 이해하고 생명존중과 책임감을 가진 자로서'
-    || CHR(10) || '- 환경안전 분야 전공자 및 역량 보유자',
+    || CHR(10) || '- 반도체 사업장의 특성과 환경안전의 중요성을 이해하고 생명존중과 책임감을 가진 자로서 환경안전 분야 전공자 및 역량 보유자',
     TO_CLOB('- 안전보건 직무 관련 국가기술자격 보유자 (기사 이상)')
     || CHR(10) || '- 안전보건 직무 관련 대내외 경험 보유자 (프로젝트, 논문, 특허, 경진대회 등)'
     || CHR(10) || '- AI 및 Machine Learning에 대한 이해와 활용 경험 보유자'
@@ -656,10 +629,8 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || '[MIS(Management Information System) 기획/구축/운영]'
     || CHR(10) || '- DS부문의 엔지니어링 업무 혁신을 위한 시스템 기획/구축/운영 (Business Intelligence)'
     || CHR(10) || '- R&D, 건설/인프라, 제조지원(설비 관리 등) 등 핵심 비즈니스 도메인 별 시스템 기획 및 IT 전략 수립'
-    || CHR(10) || '- 업무 프로세스 취약점 진단, 컨설팅 (PI. Process Innovation) 및'
-    || CHR(10) || '- 프로젝트 (SI. System Integration) 추진/관리 (PMO)'
-    || CHR(10) || '- IT Solution 및 Platform 활용한 MIS 영역 EA (Enterprise Architecture, BA/DA/AA/TA)'
-    || CHR(10) || '- 분석/설계 및 구축'
+    || CHR(10) || '- 업무 프로세스 취약점 진단, 컨설팅 (PI. Process Innovation) 및 프로젝트 (SI. System Integration) 추진/관리 (PMO)'
+    || CHR(10) || '- IT Solution 및 Platform 활용한 MIS 영역 EA (Enterprise Architecture, BA/DA/AA/TA) 분석/설계 및 구축'
     || CHR(10) || '- MIS Application/Architecture 및 HW/SW 관리/운영/개선/최적화 (SM. System Management)'
     || CHR(10) || '- AI/LLM, Web/Mobile 등의 IT 기술을 활용한 Digital Transformation 및 업무 자동화',
     TO_CLOB('[산업공학]')
@@ -672,8 +643,7 @@ INSERT INTO ITV_NEW_JD_MST (JD_ID, APLY_DIV, JOB_CTGR, JOB_DSCR_TXT, RESP_TXT, R
     || CHR(10) || '- 통신이론, 네트워크 설계, 데이터구조, 프로그래밍 등'
     || CHR(10) || ''
     || CHR(10) || '[기계]'
-    || CHR(10) || '- 진동학, 동역학, 기계제품설계, 시스템제어이론, 기계설계학, 기계시스템 설계,'
-    || CHR(10) || '- 열역학, 열전달, 유체역학, 공조/냉동 등'
+    || CHR(10) || '- 진동학, 동역학, 기계제품설계, 시스템제어이론, 기계설계학, 기계시스템 설계, 열역학, 열전달, 유체역학, 공조/냉동 등'
     || CHR(10) || ''
     || CHR(10) || '[물리]'
     || CHR(10) || '- 전자계측 및 실습, 전산물리 등'

@@ -130,6 +130,15 @@ public class ExpInterviewSchedules {
                 incoming.put(id, r);
             }
         }
+        // 받은 일정이 하나도 없는데 지울 일정이 있으면 채용 쪽의 문제로 보고 멈춘다(2026-12-23): 그대로 가면 앞으로의 면접 일정이 모두 지워진다
+        if (incoming.isEmpty()) {
+            for (ExpInterviewSchedule e : all.values()) {
+                if (!e.isDeleted() && !locked.contains(e.getScheduleNumber())) {
+                    throw new ApiException(HttpStatus.BAD_GATEWAY, "EXP_SOURCE_FAILED",
+                            "채용 시스템에서 받은 면접 일정이 0건이라 있던 일정을 지우지 않고 그대로 두었습니다. 채용 시스템의 면접 일정을 확인해 주세요.");
+                }
+            }
+        }
 
         // 0. 다시 등록된 면접(2026-12-18 사용자 결정)
         //    - 같은 면접ID 로 면접 날짜만 바뀌어 왔다: 진행하지 않은 일정이면 면접일이 지났어도 그 날짜로 고친다(잠금을 푼다)

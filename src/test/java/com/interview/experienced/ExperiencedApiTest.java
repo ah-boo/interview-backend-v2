@@ -2,6 +2,7 @@ package com.interview.experienced;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDateTime;
 import java.util.concurrent.Callable;
 
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,8 @@ import com.interview.experienced.common.service.ExpStore;
 import com.interview.experienced.common.service.ExperiencedProperties;
 import com.interview.experienced.generation.service.ExpCandidates;
 import com.interview.experienced.report.service.ExpReportWork;
+import com.interview.experienced.sync.entity.ExpImport;
+import com.interview.experienced.sync.repository.ExpImportRepository;
 import com.interview.experienced.sync.service.ExpAutoSync;
 import com.interview.support.ApiTestSupport;
 
@@ -45,6 +48,8 @@ class ExperiencedApiTest extends ApiTestSupport {
     private ExpStore store;
     @Autowired
     private ExpAutoSync autoSync;
+    @Autowired
+    private ExpImportRepository importRepository;
     @Autowired
     private ExpAttachmentRepository attachmentRepository;
     @Autowired
@@ -101,6 +106,32 @@ class ExperiencedApiTest extends ApiTestSupport {
         // 단추로 다시 가져와도 새 지원자는 없다(이미 받았다)
         JsonNode again = api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200).json;
         assertThat(again.get("lastSync").get("existing").asInt()).isEqualTo(24);
+    }
+
+    /** 불러오던 서버가 멈춰 "불러오는 중"으로 남은 기록: 30분이 지나면 화면의 단추가 풀리고, 서버를 켤 때 놓친 것으로 본다(2026-12-23). */
+    @Test
+    void importLeftRunningByAStoppedServerDoesNotLockTheButton() throws Exception {
+        String admin = login("E1001");
+        assertThat(autoSync.runOnce()).isTrue();
+        LocalDateTime now = Times.now();
+        ExpImport left = new ExpImport();
+        left.setKind(ExpImport.KIND_SCHEDULE);
+        left.setStatus(ExpImport.RUNNING);
+        left.stamp("SYSTEM", now.plusSeconds(1));
+        left = importRepository.saveAndFlush(left);
+        try {
+            assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("running").asBoolean()).as("30분 안이면 불러오는 중이다").isTrue();
+            assertThat(autoSync.missed(now)).isFalse();
+            assertThat(autoSync.missed(now.plusMinutes(32))).as("30분이 지났으면 놓친 것이다").isTrue();
+            // 가장 최근 기록이 31분 전에 시작한 채 남은 모습
+            for (ExpImport i : importRepository.findAll()) {
+                i.stamp(i.getCreatedBy(), i.getId().equals(left.getId()) ? now.minusMinutes(31) : i.getCreatedAt().minusHours(1));
+                importRepository.saveAndFlush(i);
+            }
+            assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("running").asBoolean()).isFalse();
+        } finally {
+            importRepository.deleteById(left.getId());
+        }
     }
 
     @Test

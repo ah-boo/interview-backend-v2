@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -60,6 +61,8 @@ public class ExpAutoGeneration {
     private final ExpInterviewScheduleRepository scheduleRepository;
     private final ExpPreviousInterviews previousInterviews;
     private final TransactionTemplate tx;
+    /** 면접을 끝낸 저장의 afterCommit 안에서 쓴다: 새로 열지 않으면 끝난 트랜잭션에 얹혀 저장되지 않는다. */
+    private final TransactionTemplate newTx;
     /** 지원자 정보는 받았지만 면접 일정 받기가 아직 끝나지 않은 불러오기의 수. 0보다 크면 HR면접 것을 시작하지 않는다(일정을 모르면 기다릴지 가를 수 없다). */
     private final AtomicInteger schedulesPending = new AtomicInteger();
 
@@ -73,6 +76,8 @@ public class ExpAutoGeneration {
         this.scheduleRepository = scheduleRepository;
         this.previousInterviews = previousInterviews;
         this.tx = new TransactionTemplate(transactionManager);
+        this.newTx = new TransactionTemplate(transactionManager);
+        this.newTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /**
@@ -111,7 +116,7 @@ public class ExpAutoGeneration {
         if (!props.isGenerateOnSync() || !props.isHrAfterJob()) {
             return;
         }
-        tx.execute(status -> {
+        newTx.execute(status -> {
             ExpInterviewSchedule schedule = scheduleRepository.findById(interviewKey).orElse(null);
             if (schedule == null || schedule.isDeleted() || !ExpPreviousInterviews.PREVIOUS_KIND.equals(schedule.getInterviewKindCode())
                     || !ExpInterviewSchedule.MATCHED.equals(schedule.getMatchStatus())) {

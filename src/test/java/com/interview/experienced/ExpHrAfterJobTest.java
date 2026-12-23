@@ -11,6 +11,7 @@ import java.util.concurrent.Callable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -458,6 +459,41 @@ class ExpHrAfterJobTest extends ApiTestSupport {
             assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS")).hasSize(1);
             assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS").get(0).getPreviousInterviews()).as("앞 면접의 결과가 없으면 보내지 않는다").isNull();
         }
+    }
+
+    /** 실시간 기능을 끈 기술면접은 AI 리포트를 만들지 않는다(SKIPPED LIVE_OFF): 면접을 끝내면 바로 HR면접 것을 만든다(실제 API 로 끝낸다: 저장된 뒤에 이어지는 자리라서). */
+    @Test
+    void hrIsMadeWhenJobWithoutLiveEnds() throws Exception {
+        final String admin = login("E1001");
+        final String id = applicant();
+        LocalDateTime now = Times.now();
+        final String jobKey = schedule(id, "JOB", now, now.plusHours(1));
+        LocalDateTime hrStart = Times.today().plusDays(2).atTime(10, 0);
+        schedule(id, "PERSONALITY", hrStart, hrStart.plusHours(1));
+        ExpInterviewScheduleInterviewer member = new ExpInterviewScheduleInterviewer();
+        member.setInterviewId(jobKey);
+        member.setUserId("E1002");
+        member.stamp(AuditedRow.SYSTEM, Times.now());
+        member.setFresh(true);
+        interviewerRepository.save(member);
+        autoGeneration.attachmentsSettled(id, AuditedRow.SYSTEM);
+        awaitQuestions(admin, id, "JOB");
+        assertThat(set(detail(admin, id), "PERSONALITY").get("waitingFor").asText()).isEqualTo("JOB");
+
+        String agentUrl = "/api/v1/agents/" + agent("JOB").getId();
+        api(HttpMethod.PATCH, admin, agentUrl, "{\"liveEnabled\":false}").expect(200);
+        try {
+            String interviewer = login("E1002");
+            String room = "/api/v1/rooms/"
+                    + api(HttpMethod.POST, interviewer, "/api/v1/interviews/" + jobKey + "/room", null).expect(200).json.get("id").asText();
+            api(HttpMethod.POST, interviewer, room + "/start", null).expect(200);
+            api(HttpMethod.POST, interviewer, room + "/end", null).expect(200);
+        } finally {
+            api(HttpMethod.PATCH, admin, agentUrl, "{\"liveEnabled\":true}").expect(200);
+        }
+        assertThat(interviewReportRepository.findById(jobKey).get().getSkipReason()).isEqualTo("LIVE_OFF");
+        awaitQuestions(admin, id, "PERSONALITY");
+        assertThat(currentSet(id, "PERSONALITY").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_FIRST);
     }
 
     @Test

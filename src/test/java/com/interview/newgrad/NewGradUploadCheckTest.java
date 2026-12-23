@@ -207,6 +207,55 @@ class NewGradUploadCheckTest extends ApiTestSupport {
     // ---- 도우미 ----
 
     /** 리더가 거절하면 그 예외, 받아들이면 null. */
+    /** 년월 열의 날짜 칸은 표시 서식이 무엇이든 그 날짜의 년월로 읽는다(2026-12-23). */
+    @Test
+    void yearMonthDateCellIsReadFromItsDate() throws Exception {
+        double march = org.apache.poi.ss.usermodel.DateUtil.getExcelDate(java.sql.Date.valueOf("2020-03-01"));
+        List<ObjectNode> rows = reader.read(NewGradKinds.EDUCATION, new ByteArrayInputStream(sheet(new String[] { "접수번호", "학력", "입학년월" },
+                new Object[][] { { "YM-1", "학사", new Formatted(march, "mmm-yy") }, { "YM-2", "학사", new Formatted(march, "yyyy-mm-dd") },
+                        { "YM-3", "학사", "2020-03" }, { "YM-4", "학사", Double.valueOf(202003d) }, { "YM-5", "학사", "" } }))).getRows();
+        for (int i = 0; i < 3; i++) {
+            assertThat(rows.get(i).get("admission_ym").asText()).as("%d번째 줄", i + 1).isEqualTo("2020-03");
+        }
+        assertThat(rows.get(3).get("admission_ym").asText()).isEqualTo("202003");
+        assertThat(rows.get(4).get("admission_ym").asText()).isEmpty();
+    }
+
+    /** 한국어 날짜 서식도 날짜 칸이다. 숫자에 년 · 월을 붙인 서식은 숫자 그대로 읽는다(2026-12-23). */
+    @Test
+    void koreanDateFormatsAreReadAsDates() throws Exception {
+        double march = org.apache.poi.ss.usermodel.DateUtil.getExcelDate(java.sql.Date.valueOf("2020-03-05"));
+        String[] formats = { "yyyy\"년\" m\"월\"", "[$-412]yyyy\"년\"\\ m\"월\";@", "yyyy\"년\" m\"월\" d\"일\"" };
+        Object[][] cells = new Object[formats.length + 1][];
+        for (int i = 0; i < formats.length; i++) {
+            cells[i] = new Object[] { "KD-" + i, "학사", new Formatted(march, formats[i]) };
+        }
+        cells[formats.length] = new Object[] { "KD-N", "학사", new Formatted(202003d, "0000\"년\"00\"월\"") };
+        List<ObjectNode> rows = reader.read(NewGradKinds.EDUCATION,
+                new ByteArrayInputStream(sheet(new String[] { "접수번호", "학력", "입학년월" }, cells))).getRows();
+        for (int i = 0; i < formats.length; i++) {
+            assertThat(rows.get(i).get("admission_ym").asText()).as(formats[i]).isEqualTo("2020-03");
+        }
+        assertThat(rows.get(formats.length).get("admission_ym").asText()).isEqualTo("202003");
+        // 년월일 열도 같다
+        List<ObjectNode> dates = reader.read(NewGradKinds.CERTIFICATE, new ByteArrayInputStream(sheet(
+                new String[] { "접수번호", "자격종류", "취득일자" }, new Object[][] { { "KD-D", "정보처리기사", new Formatted(march, formats[2]) } }))).getRows();
+        assertThat(dates.get(0).get("acquired_date").asText()).isEqualTo("2020-03-05");
+    }
+
+    /** 자릿수를 넘는 수강년도 · 학년은 DB 까지 가지 않고 줄 번호와 함께 거절한다(2026-12-23). */
+    @Test
+    void tooLongCourseYearIsRejectedWithRowAndValue() throws Exception {
+        String url = BASE + "/seasons/" + rowSeasons.defaultSeason().getId() + "/applicant-files";
+        String[] headers = { "접수번호", "학년", "수강년도" };
+        for (Object[] bad : new Object[][] { { "DG-1", Double.valueOf(1d), Double.valueOf(202303d) }, { "DG-1", Double.valueOf(100d), Double.valueOf(2023d) } }) {
+            JsonNode e = uploadTo(login("E1001"), url, "입력과목.xlsx", sheet(headers, new Object[][] { { "DG-0", Double.valueOf(1d), Double.valueOf(2023d) }, bad }), "table", NewGradKinds.COURSE)
+                    .expect(400).json;
+            assertThat(e.get("code").asText()).isEqualTo("VALUE_OUT_OF_RANGE");
+            assertThat(e.get("message").asText()).contains("3행");
+        }
+    }
+
     private ApiException rejected(String kind, byte[] content) {
         try {
             reader.read(kind, new ByteArrayInputStream(content));

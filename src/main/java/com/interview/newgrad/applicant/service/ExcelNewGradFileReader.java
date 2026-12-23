@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -39,6 +40,9 @@ import lombok.RequiredArgsConstructor;
 @Component
 @RequiredArgsConstructor
 public class ExcelNewGradFileReader implements NewGradFileReader {
+
+    /** yyyy"년" m"월" 처럼 연 · 월 · 일 자리 뒤에 한글이 붙은 서식. 0000"년"00"월" 같은 숫자 서식은 아니다 */
+    private static final Pattern KOREAN_DATE = Pattern.compile("[yYmMdD][\\\\\" ]*[년월일]");
 
     /** 오류 글에 늘어놓는 건수. 넘는 것은 "외 N건"으로 줄인다. */
     private static final int MESSAGE_ITEMS = 5;
@@ -213,7 +217,7 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
         boolean numeric = cell != null && (cell.getCellType() == CellType.NUMERIC
                 || (cell.getCellType() == CellType.FORMULA && cell.getCachedFormulaResultType() == CellType.NUMERIC));
         if ("date".equals(kind)) {
-            if (numeric && DateUtil.isCellDateFormatted(cell)) {
+            if (numeric && isDateCell(cell)) {
                 text = new SimpleDateFormat("yyyy-MM-dd").format(cell.getDateCellValue());
             } else {
                 text = normalizeDate(text);
@@ -245,6 +249,11 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
             }
             return true;
         }
+        // 년월 열의 날짜 칸은 보이는 글자(3월-20 · Mar-20)가 아니라 날짜에서 읽는다(2026-12-23. 글자로 읽으면 년월로 알아보지 못해 빈칸이 됐다)
+        if ("ym".equals(kind) && numeric && isDateCell(cell)) {
+            out.put(def.getKey(), new SimpleDateFormat("yyyy-MM").format(cell.getDateCellValue()));
+            return true;
+        }
         // text: 숫자로 적힌 칸(접수번호 1001 등)도 글자로 둔다. 1001.0 이 되지 않게 정수는 소수점을 뗀다
         if (numeric && !DateUtil.isCellDateFormatted(cell)) {
             double v = cell.getNumericCellValue();
@@ -260,6 +269,17 @@ public class ExcelNewGradFileReader implements NewGradFileReader {
         }
         out.put(def.getKey(), text);
         return !text.isEmpty();
+    }
+
+    /** 날짜 칸인지. POI 는 한국어 날짜 서식(2020년 3월, 한국 엑셀의 기본 번호 27 ~ 31 · 36 · 50 ~ 58)을 날짜로 보지 않아 따로 본다. */
+    private static boolean isDateCell(Cell cell) {
+        if (DateUtil.isCellDateFormatted(cell)) {
+            return true;
+        }
+        int id = cell.getCellStyle().getDataFormat();
+        String format = cell.getCellStyle().getDataFormatString();
+        return DateUtil.isValidExcelDate(cell.getNumericCellValue())
+                && ((id >= 27 && id <= 31) || id == 36 || (id >= 50 && id <= 58) || (format != null && KOREAN_DATE.matcher(format).find()));
     }
 
     /**

@@ -48,7 +48,7 @@ public class NewGradApplicant extends NewGradApplicantRow {
     private String companyName;
 
     /** 채용년도 */
-    @Column(name = "RECRT_YYYY", columnDefinition = "number(4)")
+    @Column(name = "RECRT_YYYY", precision = 4, columnDefinition = "number(4)")
     private Integer recruitmentYear;
 
     /** 채용구분 */

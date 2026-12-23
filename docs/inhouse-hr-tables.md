@@ -81,7 +81,7 @@
 
 | 우리 표 | 칸 | 들어가는 값 |
 |---|---|---|
-| 우리 표 53개 모두 | `REG_ID` · `UPD_ID` | 넣은 · 고친 사람의 녹스아이디. 서버가 넣은 줄은 `SYSTEM` |
+| 우리 표 54개 모두 | `REG_ID` · `UPD_ID` | 넣은 · 고친 사람의 녹스아이디. 서버가 넣은 줄은 `SYSTEM` |
 | `ITV_PERM_ASGN` | `USR_ID` | 개인에게 준 권한의 녹스아이디. 관리자 추가 · 처음 관리자 설정 모두 USERS 에서 찾은 값(처음 관리자는 못 찾으면 넣지 않고 로그에 남긴다) |
 | `ITV_PERM_ASGN` | `DEPT_CD` | 부서에 준 권한의 **부서코드** → `DEPARTMENT.DEPT_CODE`. `DEPARTMENT` 에 있는 코드만 받는다. 길이 120자(`DEPARTMENT.DEPT_CODE` 120바이트에 맞춤. 2026-12-19 30자에서 늘림) |
 | `ITV_NEW_INTVR_SCHD` | `USR_ID` | 신입 면접위원. 엑셀의 녹스아이디 열을 USERS 에서 찾은 값(못 찾으면 파일을 받지 않는다) |

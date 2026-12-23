@@ -811,6 +811,23 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         constraint PK_ITV_NEW_INTVR_SCHD primary key (RECRT_ID, INTV_TYPE_CD, GRP_CD, USR_ID)
     );
 
+    create table ITV_NEW_JD_MST (
+        JD_ID varchar2(20 char) not null,
+        APLY_DIV varchar2(50 char),
+        JOB_CTGR varchar2(50 char),
+        JOB_DSCR_TXT varchar2(1000 char),
+        RESP_TXT clob,
+        RCMD_CRS_TXT clob,
+        NEED_CMPTNC_TXT clob,
+        PREF_CMPTNC_TXT clob,
+        REG_ID varchar2(75 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(75 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_NEW_JD_MST primary key (JD_ID)
+    );
+
     create table ITV_NEW_PRE_RPT (
         PRE_RPT_ID varchar2(20 char) not null,
         RECRT_ID varchar2(20 char) not null,
@@ -1125,6 +1142,7 @@ create index IX_ITV_NEW_APLCNT_INFO_01 on ITV_NEW_APLCNT_INFO (RECRT_ID, REG_DT)
 create index IX_ITV_NEW_APLCNT_MST_01 on ITV_NEW_APLCNT_MST (RECRT_ID, REG_DT);
 create index IX_ITV_NEW_APLCNT_SCHD_01 on ITV_NEW_APLCNT_SCHD (RECRT_ID, INTV_TYPE_CD, GRP_CD, INTV_SEQ);
 create index IX_ITV_NEW_INTVR_SCHD_01 on ITV_NEW_INTVR_SCHD (USR_ID);
+create index IX_ITV_NEW_JD_MST_01 on ITV_NEW_JD_MST (APLY_DIV, JOB_CTGR);
 create index IX_ITV_NEW_PRE_RPT_01 on ITV_NEW_PRE_RPT (RECRT_ID, APLCNT_NO);
 create index IX_ITV_NEW_PRE_RPT_02 on ITV_NEW_PRE_RPT (GEN_STAT, NEXT_ATMPT_DT);
 create index IX_ITV_NEW_QST_ASK_01 on ITV_NEW_QST_ASK (USR_ID);

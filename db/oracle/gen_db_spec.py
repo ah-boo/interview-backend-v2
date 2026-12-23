@@ -151,8 +151,8 @@ AREAS = [
     ('공통 · 시스템', 'common', lambda t: t.startswith('ITV_PERM_')),
     ('에이전트 · 질문 설정 · 페르소나', 'agent', lambda t: t in ('ITV_AGENT_MST', 'ITV_QST_TYPE', 'ITV_QST_GEN_SET',
                                                        'ITV_RPT_SET', 'ITV_RPT_ITM', 'ITV_FLW_SET', 'ITV_PERSONA_MST')),
-    ('신입 채용 시즌 · 지원자 · 일정', 'newgrad-applicant', lambda t: t.startswith('ITV_NEW_RECRT') or t.startswith('ITV_NEW_APLCNT')
-                                                      or t.startswith('ITV_NEW_INTVR')),
+    ('신입 채용 시즌 · 지원자 · 일정 · JD', 'newgrad-applicant', lambda t: t.startswith('ITV_NEW_RECRT') or t.startswith('ITV_NEW_APLCNT')
+                                                      or t.startswith('ITV_NEW_INTVR') or t == 'ITV_NEW_JD_MST'),
     ('신입 리포트 · 질문', 'newgrad-generation', lambda t: t.startswith('ITV_NEW_')),
     ('경력 지원자 · 가져오기 · JD', 'exp-applicant', lambda t: t.startswith('ITV_EXP_APLCNT') or t == 'ITV_EXP_JD_MST'),
     ('경력 리포트 · 질문', 'exp-generation', lambda t: t in ('ITV_EXP_PRE_RPT', 'ITV_EXP_PRE_RPT_ATCH',

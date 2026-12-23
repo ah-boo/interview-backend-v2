@@ -54,7 +54,7 @@ class PersonalColumnTest {
     @Test
     void personalColumnsHaveCipherAndHash() throws Exception {
         Map<String, Map<String, String>> tables = schema(read("db/oracle/schema.sql"));
-        assertThat(tables).hasSize(53);
+        assertThat(tables).hasSize(54);
         assertThat(problems(tables, logicalNames())).as("docs/db-naming-rule.md 2.6절: 개인정보 칸은 _ENC · _HASH 와 함께 만든다").isEmpty();
         int pairs = 0;
         for (Map<String, String> columns : tables.values()) {

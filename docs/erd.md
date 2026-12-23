@@ -121,7 +121,23 @@ erDiagram
         string UPD_ID
         datetime UPD_DT
     }
+    ITV_PROMPT_MST {
+        string PROMPT_ID PK
+        string TASK_ID
+        string APLCNT_TYPE
+        string DTL_TYPE
+        string INTV_TYPE
+        text SYSTEM_PROMPT
+        text USR_PROMPT
+        string DEL_YN
+        string REG_ID
+        datetime REG_DT
+        string UPD_ID
+        datetime UPD_DT
+    }
 ```
+
+프롬프트(`ITV_PROMPT_MST`. 2026-12-23)는 위 그림에 선이 없다. 에이전트를 포함해 다른 표를 가리키지 않는다. 칸: `PROMPT_ID`(`PMT…`), 작업 ID `TASK_ID`, 지원자 유형 `APLCNT_TYPE`, 상세 구분 `DTL_TYPE`, 면접 종류 `INTV_TYPE`, 시스템 프롬프트 `SYSTEM_PROMPT` · 사용자 프롬프트 `USR_PROMPT`(CLOB), 공통 다섯 칸. 읽고 쓰는 곳은 아직 없다.
 
 ## 3. 관리자 신입
 
@@ -772,6 +788,7 @@ erDiagram
 | `ITV_FLW_SET` | 9 | `ITV_AGENT_MST` |
 | `ITV_RPT_SET` | 11 | `ITV_AGENT_MST` |
 | `ITV_RPT_ITM` | 10 | `ITV_AGENT_MST` |
+| `ITV_PROMPT_MST` | 12 | - |
 | `ITV_NEW_RECRT_MST` | 10 | - |
 | `ITV_NEW_APLCNT_MST` | 18 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_INFO` | 66 | `ITV_NEW_RECRT_MST` |

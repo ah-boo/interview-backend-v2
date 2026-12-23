@@ -8,6 +8,7 @@ table	question_generation_setting	ITV_QST_GEN_SET	질문 준비 설정
 table	follow_up_setting	ITV_FLW_SET	꼬리 질문 추천 설정
 table	report_setting	ITV_RPT_SET	리포트 작성 설정
 table	report_item	ITV_RPT_ITM	리포트 항목
+table	prompt	ITV_PROMPT_MST	프롬프트
 table	new_grad_recruitment	ITV_NEW_RECRT_MST	채용 시즌
 table	new_grad_applicant	ITV_NEW_APLCNT_MST	신입 지원자
 table	new_grad_applicant_basic	ITV_NEW_APLCNT_INFO	신입 기본사항
@@ -379,3 +380,9 @@ column	needed_competency_text	NEED_CMPTNC_TXT	필요역량
 column	preferred_competency_text	PREF_CMPTNC_TXT	우대역량
 column	job_description_text	JOB_DSCR_TXT	직무 소개
 column	recommended_course_text	RCMD_CRS_TXT	추천 과목
+column	prompt_id	PROMPT_ID	프롬프트 ID
+column	task_id	TASK_ID	작업 ID
+column	detail_type	DTL_TYPE	상세 구분
+column	interview_type	INTV_TYPE	면접 종류
+column	system_prompt	SYSTEM_PROMPT	시스템 프롬프트
+column	user_prompt	USR_PROMPT	사용자 프롬프트

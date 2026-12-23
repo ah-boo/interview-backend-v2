@@ -21,13 +21,13 @@
 
 | 항목 | 수 |
 |---|---|
-| 표 | 54 |
-| 칸 | 866 |
-| 기본 키 | 54 |
+| 표 | 55 |
+| 칸 | 878 |
+| 기본 키 | 55 |
 | 외래 키 제약(걸지 않는다. 2026-12-22) | 0 |
 | 다른 표를 가리키는 칸(참조. 제약 없음) | 66 |
 | 유니크 제약(쓰지 않는다. 2026-12-17) | 0 |
-| CHECK 제약 | 210 |
+| CHECK 제약 | 212 |
 | 인덱스(기본 키의 인덱스 제외) | 84 |
 | 시퀀스 | 4 |
 
@@ -44,9 +44,9 @@
 
 | 시퀀스 | 설정 | 쓰는 ID 접두사 |
 |---|---|---|
-| `ITV_CMN_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여) |
+| `ITV_CMN_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | AGT(에이전트) · QTP(질문 유형) · RPI(리포트 항목) · PSN(페르소나) · PMA(권한 부여) · PMT(프롬프트) |
 | `ITV_EXP_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | EXI(불러오기) · EXA(첨부) · EPR(사전 리포트) · EKR(면접 종류별 리포트) · EIV(면접 일정) · ERM(면접 방) · EUT(발화) · EFR(꼬리 질문 추천) · EAM(물었음) · EJD(JD) |
-| `ITV_NEW_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트) |
+| `ITV_NEW_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGR(채용 시즌) · NGP(사전 리포트) · NGK(면접 종류별 리포트) · NJD(JD) |
 | `ITV_QST_SEQ` | `START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CYCLE CACHE 20` | NGQ · NGI(신입 묶음 · 질문), EQS · EQI(경력 묶음 · 질문) |
 
 ## 3. ERD
@@ -75,7 +75,7 @@ erDiagram
 
 ### 3.2 에이전트 · 질문 설정 · 페르소나
 
-표 7개: `ITV_AGENT_MST`, `ITV_FLW_SET`, `ITV_PERSONA_MST`, `ITV_QST_GEN_SET`, `ITV_QST_TYPE`, `ITV_RPT_ITM`, `ITV_RPT_SET`
+표 8개: `ITV_AGENT_MST`, `ITV_FLW_SET`, `ITV_PERSONA_MST`, `ITV_PROMPT_MST`, `ITV_QST_GEN_SET`, `ITV_QST_TYPE`, `ITV_RPT_ITM`, `ITV_RPT_SET`
 
 ```mermaid
 erDiagram
@@ -90,6 +90,10 @@ erDiagram
     ITV_PERSONA_MST {
         VARCHAR2 PERSONA_ID PK
         _ etc "그 밖의 칸 13개"
+    }
+    ITV_PROMPT_MST {
+        VARCHAR2 PROMPT_ID PK
+        _ etc "그 밖의 칸 11개"
     }
     ITV_QST_GEN_SET {
         VARCHAR2 AGENT_ID PK, FK
@@ -554,6 +558,7 @@ erDiagram
 | 공통 · 시스템 | [`ITV_PERM_ASGN`](#ITV_PERM_ASGN) | 권한 연결 | 12 | PERM_ASGN_ID | 1 | 0 |
 | 공통 · 시스템 | [`ITV_PERM_MST`](#ITV_PERM_MST) | 권한 | 10 | PERM_CD | 0 | 1 |
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_PERSONA_MST`](#ITV_PERSONA_MST) | 페르소나 | 14 | PERSONA_ID | 0 | 2 |
+| 에이전트 · 질문 설정 · 페르소나 | [`ITV_PROMPT_MST`](#ITV_PROMPT_MST) | 프롬프트 | 12 | PROMPT_ID | 0 | 0 |
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_QST_GEN_SET`](#ITV_QST_GEN_SET) | 질문 준비 설정 | 9 | AGENT_ID | 1 | 1 |
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_QST_TYPE`](#ITV_QST_TYPE) | 질문 유형 | 22 | QST_TYPE_ID | 1 | 2 |
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_RPT_ITM`](#ITV_RPT_ITM) | 리포트 항목 | 10 | RPT_ITM_ID | 1 | 0 |
@@ -703,6 +708,31 @@ erDiagram
 - CHECK `CK_ITV_PERSONA_MST_03`: `(QST_LEN IN ('SHORT', 'MEDIUM', 'LONG'))`
 - CHECK `CK_ITV_PERSONA_MST_04`: `(USE_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_PERSONA_MST_05`: `(BADGE_TONE IN ('NAVY', 'GREEN', 'GRAY', 'TEAL', 'SKY', 'VIOLET', 'PLUM', 'OLIVE', 'BROWN', 'SLATE'))`
+
+<a id="ITV_PROMPT_MST"></a>
+
+#### `ITV_PROMPT_MST`
+
+**프롬프트** · AI 작업에 보내는 시스템 · 사용자 프롬프트 한 벌이 한 줄. 표만 먼저 만들었고 읽고 쓰는 곳은 아직 없다(2026-12-23)
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `PROMPT_ID` | 프롬프트 ID | VARCHAR2(20 CHAR) | N | PK | PMT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 PMT2026122300000001. 공용 시퀀스 ITV_CMN_SEQ |
+| 2 | `TASK_ID` | 작업 ID | VARCHAR2(50 CHAR) | N |  | 프롬프트를 쓰는 AI 작업. 값 목록은 아직 정하지 않았다 |
+| 3 | `APLCNT_TYPE` | 지원자 유형 | VARCHAR2(50 CHAR) | Y |  | 값 목록은 아직 정하지 않았다(에이전트 표의 같은 칸은 OPEN · INTERN 같은 코드다) |
+| 4 | `DTL_TYPE` | 상세 구분 | VARCHAR2(50 CHAR) | Y |  | 값 목록은 아직 정하지 않았다 |
+| 5 | `INTV_TYPE` | 면접 종류 | VARCHAR2(50 CHAR) | Y |  | 값 목록은 아직 정하지 않았다(에이전트 표의 면접 종류 코드 INTV_TYPE_CD 는 JOB · PERSONALITY 같은 값이다) |
+| 6 | `SYSTEM_PROMPT` | 시스템 프롬프트 | CLOB | Y |  | AI 에 시스템 메시지로 보내는 글 |
+| 7 | `USR_PROMPT` | 사용자 프롬프트 | CLOB | Y |  | AI 에 사용자 메시지로 보내는 글 |
+| 8 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM |
+| 9 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 10 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다 |
+| 11 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 12 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+
+- 기본 키 `PK_ITV_PROMPT_MST`: (`PROMPT_ID`)
+- CHECK `CK_ITV_PROMPT_MST_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_PROMPT_MST_02`: `(REGEXP_LIKE(PROMPT_ID, '^PMT[0-9]{16}$'))`
 
 <a id="ITV_QST_GEN_SET"></a>
 

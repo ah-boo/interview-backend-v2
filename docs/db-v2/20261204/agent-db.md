@@ -8,6 +8,8 @@
 >
 > **2026-12-15 없앰**: `ITV_AGENT_MST.has_been_enabled`(사용 여부를 켠 적이 있는가)와 `ITV_FLW_SET.use_persona_tone`(페르소나 반영) 칸, 그 CHECK(`agent_check_8` · `agent_check_9` · `follow_up_setting_check_3`)를 없앴다. 질문을 보여 주는 면접 종류는 "사용 중이거나 만든 질문이 있는 것"으로 서버가 센다. 면접 중 꼬리 질문 추천은 질문 묶음의 페르소나를 늘 따른다. 질문 은행(쓰인 곳의 하나)도 없앴다. 생성 스크립트 `agent-db.sql` 은 손으로 고쳤고, 아래 3절의 두 칸은 지운 줄로 남긴다.
 >
+> **2026-12-23 더함(프롬프트)**: 프롬프트를 관리하는 표 `ITV_PROMPT_MST` 를 `agent-db.sql` 에 더했다. 이 문서의 표별 칸(3절)에는 없다. 칸과 결정은 `docs/database.md` · `docs/db-spec-oracle.md` 를 본다.
+>
 > 작성: 2026-12-04 · 브랜치 `db-review-20261204` · 2026-12-04 사용자 지시 "에이전트 관리 부분을 다시 한번 정밀 분석하고 설계를 진행해보자"
 >
 > 기준: 목업 에이전트 화면(`frontend/src/features/agent` — 목록 · 면접 종류 추가/고치기 · 질문 준비 · 꼬리 질문 추천 · 리포트 작성 탭)과 모의 서버(`mocks/server.js` 의 `/agents…`, `mocks/data.js` 의 `agents` · `followUpDefault` · `reportDefault`). 참고: `../20261201/db-design.md` 3.14 ~ 3.21.

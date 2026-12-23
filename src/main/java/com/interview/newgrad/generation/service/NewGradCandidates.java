@@ -54,7 +54,7 @@ public final class NewGradCandidates {
         Map<String, Object> profile = ApplicantSources.profile(Track.NEW_GRAD,
                 kind -> NewGradKinds.APPLICANT.equals(kind) ? Collections.singletonList(a) : data.of(kind, no), calc);
         return ProfileMask.mask(profile, s(a, "name"),
-                Stream.of(NewGradKinds.EDUCATION, NewGradKinds.COURSE).flatMap(kind -> data.of(kind, no).stream())
+                Stream.concat(Stream.of(a), Stream.of(NewGradKinds.EDUCATION, NewGradKinds.COURSE).flatMap(kind -> data.of(kind, no).stream()))
                         .map(r -> s(r, "school_name")).collect(Collectors.toSet()));
     }
 

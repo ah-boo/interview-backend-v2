@@ -459,7 +459,7 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
         assertThat(member("SA1", "E1002").getLastAttendedAt()).as("면접일이 아님").isNull();
     }
 
-    /** 관리자가 조의 날짜를 바꾸거나 시즌을 마감하는 사이에 들어온 사람: 기다렸다가 바뀐 것을 보고 기록하지 않는다(PR 검토. 2026-12-17). */
+    /** 관리자가 조의 날짜를 바꾸는 사이에 들어온 사람은 기다렸다가 바뀐 것을 보고 기록하지 않는다(PR 검토. 2026-12-17). 마감하는 사이면 남긴다(2026-12-23: 마감해도 권한이 남아 있으면 조를 본다). */
     @Test
     void enteringWhileTheDateIsBeingMovedDoesNotMarkAttendance() throws Exception {
         String admin = login("E1001");
@@ -504,12 +504,10 @@ class NewGradScheduleUploadReplaceTest extends ApiTestSupport {
             });
             try {
                 waiting.get(0).get(10, TimeUnit.SECONDS).expect(204);
-                assertThat(attended("SA1", "E1002")).as("마감한 시즌").isNull();
+                assertThat(attended("SA1", "E1002")).as("마감한 시즌의 오늘 조").isTrue();
             } finally {
                 setSeasonStatus(seasonId, before, () -> null);
             }
-            api(HttpMethod.POST, first, url, null).expect(204);
-            assertThat(attended("SA1", "E1002")).as("다시 열린 시즌의 오늘 조").isTrue();
         } finally {
             pool.shutdownNow();
         }

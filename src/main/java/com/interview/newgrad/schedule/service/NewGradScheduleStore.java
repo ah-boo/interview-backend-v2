@@ -174,12 +174,12 @@ public class NewGradScheduleStore {
 
     /**
      * 오늘이 면접일이면 그 조의 그 면접위원을 참석으로 남긴다(이미 참석이면 그대로). 조를 고치는 요청과 겹쳐도 지워지지 않게 시즌을 잠그고,
-     * 기다리는 사이에 시즌을 마감했거나 면접 날짜를 바꿨을 수 있어 잠근 뒤에 다시 본다.
+     * 기다리는 사이에 시즌을 지웠거나 면접 날짜를 바꿨을 수 있어 잠근 뒤에 다시 본다. 마감한 시즌도 볼 수 있으면 남긴다(2026-12-23).
      */
     @Transactional
     public void attendToday(String recruitmentId, String kind, String groupCode, String employeeNo) {
         NewGradRecruitment season = seasonRepository.lockById(recruitmentId).orElse(null);
-        if (season == null || season.isDeleted() || season.isClosed()) {
+        if (season == null || season.isDeleted()) {
             return;
         }
         LocalDateTime interviewAt = groupRepository.interviewAtOf(recruitmentId, kind, groupCode).orElse(null);

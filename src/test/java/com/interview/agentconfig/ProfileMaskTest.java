@@ -32,10 +32,50 @@ class ProfileMaskTest {
                 Collections.<String>emptyList()).toString()).isEqualTo("{시스템 계산={총 경력(개월)=40}}");
     }
 
+    /** 붙여 쓰거나 띄어 쓴 이름은 가리고, 이름과 글자만 겹치는 말은 두고 간다. */
+    @Test
+    void namesAreHiddenWithoutBreakingOtherWords() {
+        assertThat(mask("성명홍길동 이력서홍길동.pdf 저는홍길동입니다 홍 길동 성명홍 길 동")).isEqualTo("성명[지원자] 이력서[지원자].pdf 저는[지원자]입니다 [지원자] 성명[지원자]");
+        assertThat(mask("공정 이상 현상을 이상현이 분석", "이상현")).isEqualTo("공정 이상 현상을 [지원자]이 분석");
+        assertThat(mask("AI를 이용해 만든 이용의 과제, 성명이용", "이용")).isEqualTo("AI를 이용해 만든 [지원자]의 과제, 성명[지원자]");
+        assertThat(mask("남궁 민수, 남궁민수", "남궁민수")).isEqualTo("[지원자], [지원자]");
+        assertThat(mask("Ann Lee led Planning", "Ann Lee")).isEqualTo("[지원자] led Planning");
+        assertThat(mask("Planning by Ann", "Ann")).isEqualTo("Planning by [지원자]");
+    }
+
+    @Test
+    void phoneNumbersAreHiddenInEveryShape() {
+        for (String phone : new String[] { "010-1234-5678", "01012345678", "010 - 1234 - 5678", "010) 1234-5678", "010\u20131234\u20135678", "010.1234.5678",
+                "+82 10-1234-5678", "+82 (0)10-1234-5678", "02)123-4567", "02-123-4567", "031 123 4567", "0505-123-4567" }) {
+            assertThat(mask("전화 " + phone + " 끝")).as(phone).doesNotContainPattern("\\d{3}").contains("[연락처]");
+        }
+        String text = "LOT 0123456789, 2019-02 2020-2021, 03.2021-2022, 두께 0.02 1234 5678";
+        assertThat(mask(text)).isEqualTo(text);
+    }
+
+    @Test
+    void knownSchoolsAreHiddenAsWholeWords() {
+        assertThat(mask("가상 대학교와 가상 과학기술원")).isEqualTo("[학교]와 [학교]");
+        assertThat(ProfileMask.mask(Collections.<String, Object>singletonMap("글", "LIMIT · SUBMIT · MIT 졸업"), "", Collections.singletonList("MIT")).get("글"))
+                .isEqualTo("LIMIT · SUBMIT · [학교] 졸업");
+    }
+
+    /** 띄어쓰기 없는 긴 글(파일에서 잘못 뽑힌 글)에도 멈추지 않는다. 고치기 전에는 4만 자에 10초가 걸렸다. */
+    @Test
+    void longTextWithoutSpacesIsQuick() {
+        char[] text = new char[40000];
+        Arrays.fill(text, 'A');
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(3), () -> mask(new String(text)));
+    }
+
     private static String mask(String text) {
+        return mask(text, "홍길동");
+    }
+
+    private static String mask(String text, String name) {
         Map<String, Object> profile = new LinkedHashMap<String, Object>();
         profile.put("첨부파일", Collections.singletonList(Collections.singletonMap("내용", text)));
-        String out = ProfileMask.mask(profile, "홍길동", Arrays.asList("가상대학교", "가상과학기술원", "")).toString();
+        String out = ProfileMask.mask(profile, name, Arrays.asList("가상대학교", "가상과학기술원", "")).toString();
         return out.substring("{첨부파일=[{내용=".length(), out.length() - "}]}".length());
     }
 }

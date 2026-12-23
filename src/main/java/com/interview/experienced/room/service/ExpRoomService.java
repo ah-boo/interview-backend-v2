@@ -191,7 +191,7 @@ public class ExpRoomService {
                 .claim("name", user.getName())
                 .claim("roomId", room.getId())
                 .claim("audio", audio)
-                .setIssuedAt(now)
+                // 발급 시각(iat)은 넣지 않는다: 이 서버의 시계가 Agent 보다 조금만 빨라도 "아직 쓸 수 없는 입장권"으로 거절된다
                 .setExpiration(new Date(now.getTime() + ttl * 1000L))
                 .signWith(Keys.hmacShaKeyFor(securityProps.getRoomTicketSecret().getBytes(StandardCharsets.UTF_8)), SignatureAlgorithm.HS256)
                 .compact();

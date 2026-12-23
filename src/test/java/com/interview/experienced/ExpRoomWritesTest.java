@@ -146,6 +146,13 @@ class ExpRoomWritesTest extends ApiTestSupport {
         assertThat(post).hasSize(1);
         assertThat(post.get(0).getSpeakerMethod()).isEqualTo("CHANNEL");
 
+        // 말이 하나도 없는 보정 전사(칸 이름이 다르게 온 것도 같다)는 거절하고 있던 것을 그대로 둔다(2026-12-24)
+        for (String bad : new String[] { line(1, "CANDIDATE", "LLM", "", " "), "{\"seq\":1,\"text\":\"다른 칸 이름\"}" }) {
+            internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript", "{\"items\":[" + bad + "]}").expect(400);
+        }
+        assertThat(utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId,
+                ExpInterviewUtterance.POST)).hasSize(1);
+
         // 유니크가 없어도(2026-12-17) 겹쳐 들어온 것이 두 줄이 되지 않는다: 통째로 바꾸기 넷을 한꺼번에, 한 묶음 안의 같은 순번
         final String again = "{\"sttModel\":\"fake-stt\",\"items\":[" + line(1, "INTERVIEWER", "CHANNEL", "다시 보정", "다시 보정.") + ","
                 + line(2, "CANDIDATE", "CHANNEL", "둘째 말", "둘째 말.") + "," + line(2, "CANDIDATE", "CHANNEL", "겹친 순번", "겹친 순번.") + "]}";

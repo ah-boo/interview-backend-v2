@@ -17,10 +17,10 @@ import com.interview.agent.FakeAgentClient;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agentconfig.AuditedRow;
 import com.interview.common.Times;
-import com.interview.experienced.ExpInterviewReport;
-import com.interview.experienced.ExpInterviewReportRepository;
-import com.interview.experienced.ExpInterviewSession;
-import com.interview.experienced.ExpInterviewSessionRepository;
+import com.interview.experienced.report.entity.ExpInterviewReport;
+import com.interview.experienced.report.repository.ExpInterviewReportRepository;
+import com.interview.experienced.room.entity.ExpInterviewSession;
+import com.interview.experienced.room.repository.ExpInterviewSessionRepository;
 import com.interview.support.ApiTestSupport;
 
 /**

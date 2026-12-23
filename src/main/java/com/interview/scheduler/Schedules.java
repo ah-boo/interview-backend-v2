@@ -4,11 +4,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.interview.briefing.BriefingNightBatch;
-import com.interview.experienced.ExpAutoSync;
-import com.interview.experienced.ExpExtractRecovery;
-import com.interview.experienced.ExpGenerationRunner;
-import com.interview.experienced.ExpMailWork;
-import com.interview.experienced.ExpReportWork;
+import com.interview.experienced.attachment.service.ExpExtractRecovery;
+import com.interview.experienced.generation.service.ExpGenerationRunner;
+import com.interview.experienced.report.service.ExpMailWork;
+import com.interview.experienced.report.service.ExpReportWork;
+import com.interview.experienced.sync.service.ExpAutoSync;
 import com.interview.newgrad.generation.service.NewGradBriefFill;
 import com.interview.newgrad.generation.service.NewGradGenerationRunner;
 import com.interview.newgrad.generation.service.NewGradRegenPlanRunner;

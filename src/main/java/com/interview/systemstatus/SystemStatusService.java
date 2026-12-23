@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 import com.interview.agent.AgentClient;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.common.Times;
-import com.interview.experienced.ExperiencedStatusService;
+import com.interview.experienced.common.service.ExperiencedStatusService;
 
 import lombok.RequiredArgsConstructor;
 

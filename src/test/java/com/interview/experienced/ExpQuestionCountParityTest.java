@@ -11,6 +11,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.Chunks;
+import com.interview.experienced.common.service.ExpKinds;
+import com.interview.experienced.common.service.ExpStore;
+import com.interview.experienced.generation.service.ExpQuestions;
 
 /**
  * 지원자가 많을 때(묶음 ID 가 IN 한 번에 넘길 수보다 많을 때) 질문 묶음 · 질문 수 · 면접 방을 한 번에 읽는 길(2026-12-07.

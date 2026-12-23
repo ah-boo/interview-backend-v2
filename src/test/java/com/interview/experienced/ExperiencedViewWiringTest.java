@@ -11,6 +11,13 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
+import com.interview.experienced.common.service.ExperiencedProperties;
+import com.interview.experienced.sync.service.ExperiencedFileApiClient;
+import com.interview.experienced.sync.service.ExperiencedSource;
+import com.interview.experienced.sync.service.ExperiencedViewDb;
+import com.interview.experienced.sync.service.FakeExperiencedSource;
+import com.interview.experienced.sync.service.ViewExperiencedSource;
+
 /**
  * 가져오는 곳을 설정으로 고른다(2026-12-09): source=view 면 뷰를 읽는 구현과 뷰 전용 연결 · 파일 API 가 뜨고, fake(기본)면 견본만 뜬다.
  * 뷰 전용 연결은 스프링 빈(DataSource · SqlSessionFactory)으로 내놓지 않는다. 내놓으면 우리 DB 의 연결 · 조회 매퍼가 스스로 만들어지지 않는다.

@@ -31,14 +31,14 @@ class AccountColumnWriteTest {
     void everyPlaceThatFillsAnAccountColumnIsOnTheReviewedList() throws Exception {
         Map<String, Integer> reviewed = new TreeMap<String, Integer>();
         // 경력 면접위원: knownInterviewers 가 USERS 에서 찾은 값(없으면 409 EXP_INTERVIEWER_NOT_FOUND)
-        reviewed.put("experienced/ExpInterviewSchedules.java", 1);
+        reviewed.put("experienced/schedule/service/ExpInterviewSchedules.java", 1);
         // 메일 받는 사람: 면접위원 표에 저장된 값을 옮긴다
-        reviewed.put("experienced/ExpMailWork.java", 1);
+        reviewed.put("experienced/report/service/ExpMailWork.java", 1);
         // 메인 면접위원 · 꼬리 질문 채택 · 물었음 표시: 로그인 토큰의 ID
-        reviewed.put("experienced/ExpRoomService.java", 3);
+        reviewed.put("experienced/room/service/ExpRoomService.java", 3);
         // 채용담당자: ExpStore.resolveRecruiters 가 USERS 의 값으로 바꿔 둔 줄(없으면 409 EXP_RECRUITER_NOT_FOUND)
-        reviewed.put("experienced/ExpRows.java", 1);
-        reviewed.put("experienced/ExpStore.java", 1);
+        reviewed.put("experienced/common/service/ExpRows.java", 1);
+        reviewed.put("experienced/common/service/ExpStore.java", 1);
         // 신입 물었음 표시: 로그인 토큰의 ID
         reviewed.put("newgrad/generation/service/NewGradAskedMarks.java", 1);
         // 신입 면접위원: 파일은 USERS 에서 찾은 값(없으면 400 KNOX_ID_NOT_FOUND), 화면에서 넣기는 USERS 에서 찾은 사람이나 이미 저장된 사람

@@ -120,5 +120,5 @@ public class Something extends AuditedRow {         // DEL_YN 와 등록 · 수�
 - [ ] 설계 SQL(`docs/db-v2/20261204/*.sql`)과 `design-constraints.sql` · `docs/db-spec-oracle.md` 를 맞췄다
 - [ ] 표를 더하거나 없앴으면 `reset-app-tables.sql` 목록을 고쳤다
 - [ ] `docs/database.md` 의 테이블 표를 고쳤다
-- [ ] local 화면에 보여야 하면 그 기능의 견본(`newgrad.common.service.NewGradSeed`, `experienced.ExperiencedSeed`. 질문 유형은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더했다
+- [ ] local 화면에 보여야 하면 그 기능의 견본(`newgrad.common.service.NewGradSeed`, `experienced.sync.service.ExperiencedSeed`. 질문 유형은 `seed/LocalSeedRunner`. 사람은 `resources/people/` 의 견본)에 가짜 데이터를 더했다
 - [ ] `./gradlew build` 통과

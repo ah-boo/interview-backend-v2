@@ -14,6 +14,25 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.common.Times;
+import com.interview.experienced.attachment.entity.ExpAttachment;
+import com.interview.experienced.attachment.repository.ExpAttachmentRepository;
+import com.interview.experienced.attachment.service.AttachmentStore;
+import com.interview.experienced.common.service.ExperiencedProperties;
+import com.interview.experienced.generation.entity.ExpKindReport;
+import com.interview.experienced.generation.entity.ExpPreInterviewReport;
+import com.interview.experienced.generation.entity.ExpPreInterviewReportAttachment;
+import com.interview.experienced.generation.entity.ExpQuestion;
+import com.interview.experienced.generation.entity.ExpQuestionSet;
+import com.interview.experienced.generation.repository.ExpKindReportRepository;
+import com.interview.experienced.generation.repository.ExpPreInterviewReportAttachmentRepository;
+import com.interview.experienced.generation.repository.ExpPreInterviewReportRepository;
+import com.interview.experienced.generation.repository.ExpQuestionRepository;
+import com.interview.experienced.generation.repository.ExpQuestionSetRepository;
+import com.interview.experienced.generation.service.ExpAutoGeneration;
+import com.interview.experienced.generation.service.ExpGeneration;
+import com.interview.experienced.generation.vo.ExpCheckPoint;
+import com.interview.experienced.schedule.entity.ExpInterviewSchedule;
+import com.interview.experienced.schedule.repository.ExpInterviewScheduleRepository;
 import com.interview.support.ApiTestSupport;
 
 /**

@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
+import com.interview.experienced.sync.service.ExperiencedSourceGuard;
+
 /** 경력의 견본 지원자 정보 · 견본 글자 추출은 prod 에서 뜨지 않고, dev 는 경고만, local 은 그대로다(2026-12-06). */
 class ExperiencedSourceGuardTest {
 

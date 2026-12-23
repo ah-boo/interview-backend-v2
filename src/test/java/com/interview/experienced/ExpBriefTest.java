@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.json.Json;
+import com.interview.experienced.generation.service.ExpBrief;
 
 /** 경력 사전 리포트 머리의 최종학력 · 총경력(API 명세 11.2. 2026-12-15). */
 class ExpBriefTest {

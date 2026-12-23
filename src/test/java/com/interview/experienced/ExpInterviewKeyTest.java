@@ -9,6 +9,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.experienced.schedule.entity.ExpInterviewSchedule;
+import com.interview.experienced.schedule.repository.ExpInterviewScheduleRepository;
 import com.interview.support.ApiTestSupport;
 
 /**

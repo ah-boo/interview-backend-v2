@@ -12,6 +12,11 @@ import org.springframework.http.HttpMethod;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.interview.experienced.applicant.entity.ExpApplicant;
+import com.interview.experienced.applicant.entity.ExpApplicantEducation;
+import com.interview.experienced.attachment.entity.ExpAttachment;
+import com.interview.experienced.attachment.repository.ExpAttachmentRepository;
+import com.interview.experienced.sync.service.ExpCompare;
 import com.interview.support.ApiTestSupport;
 
 /**

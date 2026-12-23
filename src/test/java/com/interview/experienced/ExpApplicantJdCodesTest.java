@@ -6,6 +6,9 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.json.Json;
+import com.interview.experienced.applicant.entity.ExpApplicant;
+import com.interview.experienced.common.service.ExpRows;
+import com.interview.experienced.sync.service.ExpCompare;
 
 /** 경력 지원자의 JD 를 찾을 코드 넷(2026-12-18): 뷰에서 받아 저장하고, 하나만 바뀌어도 수정된 지원자로 본다. */
 class ExpApplicantJdCodesTest {

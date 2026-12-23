@@ -35,7 +35,7 @@ public final class AgentDtos {
         private String jobTitle;
         /**
          * 직무 기술서. 신입은 싣지 않는다. 경력은 사전 리포트 · 면접 종류별 리포트(확인할 점) · 질문 만들기에 지원자의 코드 넷
-         * (사업부 · 대 · 중 · 소직무)이 모두 맞는 JD 를 싣는다(2026-12-18. experienced.ExpJobDescriptions). 없으면 보내지 않는다.
+         * (사업부 · 대 · 중 · 소직무)이 모두 맞는 JD 를 싣는다(2026-12-18. experienced.generation.service.ExpJobDescriptions). 없으면 보내지 않는다.
          */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String jdText;

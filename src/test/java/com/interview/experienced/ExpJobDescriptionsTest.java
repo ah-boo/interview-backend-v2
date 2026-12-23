@@ -13,6 +13,12 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import com.interview.experienced.applicant.entity.ExpApplicant;
+import com.interview.experienced.applicant.repository.ExpApplicantRepository;
+import com.interview.experienced.generation.entity.ExpJobDescription;
+import com.interview.experienced.generation.repository.ExpJobDescriptionRepository;
+import com.interview.experienced.generation.service.ExpJobDescriptions;
+
 /** 지원자에 맞는 JD 찾기와 Agent 로 보낼 글(2026-12-18 사용자 결정: 코드 넷 모두 같아야, 없으면 null, 여럿이면 수정일 늦은 것). */
 class ExpJobDescriptionsTest {
 

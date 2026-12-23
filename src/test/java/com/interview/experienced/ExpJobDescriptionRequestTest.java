@@ -16,6 +16,16 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.FakeAgentClient;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.common.Times;
+import com.interview.experienced.applicant.entity.ExpApplicant;
+import com.interview.experienced.applicant.repository.ExpApplicantRepository;
+import com.interview.experienced.generation.entity.ExpJobDescription;
+import com.interview.experienced.generation.entity.ExpKindReport;
+import com.interview.experienced.generation.entity.ExpPreInterviewReport;
+import com.interview.experienced.generation.entity.ExpQuestionSet;
+import com.interview.experienced.generation.repository.ExpJobDescriptionRepository;
+import com.interview.experienced.generation.repository.ExpKindReportRepository;
+import com.interview.experienced.generation.repository.ExpPreInterviewReportRepository;
+import com.interview.experienced.generation.repository.ExpQuestionSetRepository;
 import com.interview.support.ApiTestSupport;
 
 /**

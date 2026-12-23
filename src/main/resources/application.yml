@@ -209,10 +209,10 @@ app:
 
   # 관리자 > 경력: 지원자 정보 가져오기, 첨부파일의 글자 추출, 면접 일정, 면접 평가(experienced 패키지)
   experienced:
-    # 지원자 정보와 면접 일정을 가져오는 곳(experienced/ExperiencedSource): fake(지어낸 견본) | view(채용 시스템의 뷰를 읽는다. 아래 view · attachment-api)
-    # prod 에서 source 나 extractor 가 fake 면 서버가 뜨지 않는다(dev 는 경고만. experienced/ExperiencedSourceGuard)
+    # 지원자 정보와 면접 일정을 가져오는 곳(experienced/sync/service/ExperiencedSource): fake(지어낸 견본) | view(채용 시스템의 뷰를 읽는다. 아래 view · attachment-api)
+    # prod 에서 source 나 extractor 가 fake 면 서버가 뜨지 않는다(dev 는 경고만. experienced/sync/service/ExperiencedSourceGuard)
     source: ${EXPERIENCED_SOURCE:fake}
-    # source=view 일 때만 쓴다: 채용 시스템의 뷰를 읽는 DB. 우리 DB(spring.datasource)와 주소 · 계정이 다르다(experienced/ExperiencedViewDb, docs/experienced-view.md)
+    # source=view 일 때만 쓴다: 채용 시스템의 뷰를 읽는 DB. 우리 DB(spring.datasource)와 주소 · 계정이 다르다(experienced/sync/service/ExperiencedViewDb, docs/experienced-view.md)
     view:
       # 접속 문자열. 운영처럼 주소가 둘(주 · 예비)이면 문자열 하나에 둘을 함께 적는다(docs/experienced-view.md 3장)
       url: ${EXP_VIEW_DB_URL:}
@@ -235,7 +235,7 @@ app:
         attachment: V_EXP_ATTACHMENT
         interview: V_EXP_INTERVIEW
         interviewer: V_EXP_INTERVIEWER
-    # source=view 일 때만 쓴다: 첨부파일의 원본을 파일 키로 하나씩 받는 API. 지금 모양은 지어낸 것이다(experienced/ExperiencedFileApiClient)
+    # source=view 일 때만 쓴다: 첨부파일의 원본을 파일 키로 하나씩 받는 API. 지금 모양은 지어낸 것이다(experienced/sync/service/ExperiencedFileApiClient)
     attachment-api:
       base-url: ${EXP_FILE_API_URL:}
       # {fileKey} 자리에 뷰가 준 원본 파일 키가 들어간다
@@ -247,9 +247,9 @@ app:
       read-timeout-seconds: 60
       # 이보다 큰 파일은 받지 않는다(받기 실패로 남는다). 20MB
       max-bytes: 20971520
-    # 첨부파일에서 글자를 뽑는 곳: fake(견본의 글을 그대로 준다). 실제 추출기는 아직 없다(experienced/AttachmentExtractor)
+    # 첨부파일에서 글자를 뽑는 곳: fake(견본의 글을 그대로 준다). 실제 추출기는 아직 없다(experienced/attachment/service/AttachmentExtractor)
     extractor: fake
-    # 첨부파일의 원본을 두는 파일 저장소: local(서버의 폴더 하나). 원본은 DB 에 넣지 않는다(experienced/AttachmentStore)
+    # 첨부파일의 원본을 두는 파일 저장소: local(서버의 폴더 하나). 원본은 DB 에 넣지 않는다(experienced/attachment/service/AttachmentStore)
     attachment-store: local
     attachment-dir: ${EXPERIENCED_ATTACHMENT_DIR:./data/experienced-attachments}
     # 가져올 때 저장하지 않고 버리는 블라인드 칸. 병역(military_status · military_period)은 2026-12-15 에 뺐다: 저장만 하고 화면 · AI 에는 주지 않는다
@@ -278,13 +278,13 @@ app:
       stale-minutes: 30
       selected-stale-minutes: 12
       poll-millis: 30000
-    # 면접 뒤의 AI 리포트(experienced/ExpReportWork): 다시 시도 횟수 · 간격(초), 하는 중인 채 멈춘 것으로 보는 시간(분), 가져갈 줄을 찾는 주기(ms)
+    # 면접 뒤의 AI 리포트(experienced/report/service/ExpReportWork): 다시 시도 횟수 · 간격(초), 하는 중인 채 멈춘 것으로 보는 시간(분), 가져갈 줄을 찾는 주기(ms)
     report:
       max-attempts: 3
       retry-seconds: 300
       stale-minutes: 30
       poll-millis: 30000
-    # 면접위원 로그인 권한을 면접 일정의 면접위원과 면접일에서 읽는다(experienced/ExperiencedGrantSource)
+    # 면접위원 로그인 권한을 면접 일정의 면접위원과 면접일에서 읽는다(experienced/common/service/ExperiencedGrantSource)
     grant-source: true
     # 뽑힌 글자(빈칸 빼고)가 이보다 적으면 "글자 적음"
     low-chars: 50
@@ -307,7 +307,7 @@ app:
 
   mail:
     # 메일을 보내는 곳(mail/MailSender): off(보내지 않는다) | log(보내지 않고 로그에만 남긴다) | knox(사내 메일. mail/KnoxMailSender 를 사내에서 채운다)
-    # 지금은 경력 면접의 AI 리포트만 보낸다: 면접 뒤 다시 받아 적은 전사로 만든 리포트가 저장되면 그 면접의 면접위원에게(experienced/ExpMailWork, docs/mail.md)
+    # 지금은 경력 면접의 AI 리포트만 보낸다: 면접 뒤 다시 받아 적은 전사로 만든 리포트가 저장되면 그 면접의 면접위원에게(experienced/report/service/ExpMailWork, docs/mail.md)
     mode: ${MAIL_MODE:off}
     # 한 통을 보내는 시도의 최대 횟수와, 실패한 뒤 다시 보내기까지 기다리는 시간(초)
     max-attempts: 3

@@ -14,10 +14,10 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.common.Times;
-import com.interview.experienced.ExpInterviewSchedule;
-import com.interview.experienced.ExpInterviewScheduleRepository;
-import com.interview.experienced.ExpQuestionSet;
-import com.interview.experienced.ExpQuestionSetRepository;
+import com.interview.experienced.generation.entity.ExpQuestionSet;
+import com.interview.experienced.generation.repository.ExpQuestionSetRepository;
+import com.interview.experienced.schedule.entity.ExpInterviewSchedule;
+import com.interview.experienced.schedule.repository.ExpInterviewScheduleRepository;
 import com.interview.newgrad.generation.entity.NewGradQuestionSet;
 import com.interview.newgrad.generation.repository.NewGradQuestionSetRepository;
 import com.interview.support.ApiTestSupport;

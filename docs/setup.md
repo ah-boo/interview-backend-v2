@@ -108,7 +108,7 @@ java -jar build/libs/interview-backend-0.1.0.jar
 | `app.experienced.generate-on-sync` | `true` | 경력의 사전 리포트 · 기본 질문을 스스로 만든다(첨부파일이 모두 끝나면 사전 리포트, 면접 종류마다의 질문(면접 일정이 없어도. 2026-12-17), 다시 추출이 끝나거나 지원자 정보가 수정되면 둘 다 다시). `false` 면 화면의 "다시 만들기"로만 만든다 |
 | `app.experienced.hr-after-job` | `true` | 경력 HR면접(`PERSONALITY`)의 면접 종류별 리포트 · 질문을 그 지원자의 기술면접(`JOB`)이 끝난 뒤에, 기술면접의 AI 리포트를 Agent 요청에 실어 만든다(2026-12-21. API 명세 11.3). `false` 면 지금까지와 같이 한꺼번에 만들고 앞 면접의 결과도 싣지 않는다 |
 | `app.experienced.generation.max-attempts` · `retry-seconds` · `stale-minutes` · `selected-stale-minutes` · `poll-millis` | `3` · `300` · `30` · `12` · `30000` | 경력 사전 리포트 · 질문 만들기의 다시 시도(시도 횟수, 다시 시도까지 기다리는 시간, 멈춘 줄로 보는 시간, 고른 질문만 다시 만들기를 실패로 두는 시간, 확인 주기). 신입의 `app.new-grad.generation.*` 과 같은 뜻이다 |
-| `app.experienced.report.max-attempts` · `retry-seconds` · `stale-minutes` · `poll-millis` | `3` · `300` · `30` · `30000` | 경력 면접 뒤 AI 리포트의 다시 시도(`experienced.ExpReportWork`). 뜻은 위와 같다 |
+| `app.experienced.report.max-attempts` · `retry-seconds` · `stale-minutes` · `poll-millis` | `3` · `300` · `30` · `30000` | 경력 면접 뒤 AI 리포트의 다시 시도(`experienced.report.service.ExpReportWork`). 뜻은 위와 같다 |
 | `app.mail.mode` · `max-attempts` · `retry-delay-seconds` · `poll-millis` | `off` · `3` · `300` · `30000` | 경력 AI 리포트 메일([mail.md](mail.md)) |
 | `app.new-grad.generate-on-upload` | `false` | 신입은 올릴 때 만들지 않는다(저녁 자동 생성이 만든다) |
 

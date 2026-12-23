@@ -42,7 +42,8 @@ def main():
            u'-- 표의 줄을 모두 지우고 새로 넣는다. 화면에서 프롬프트를 고치기 시작한 뒤에는 돌리지 않는다(고친 것이 사라진다).',
            u'-- SQL*Plus 는 NLS_LANG=.AL32UTF8 로 돌린다. 글 안의 & 를 묻지 않게 SET DEFINE OFF 를 둔다.',
            u'-- 중간에 오류가 나면 되돌리고 멈춘다(지운 채로 COMMIT 되지 않게).',
-           'SET DEFINE OFF', 'WHENEVER SQLERROR EXIT FAILURE ROLLBACK', 'DELETE FROM %s;' % table]
+           'SET DEFINE OFF;', 'WHENEVER SQLERROR EXIT FAILURE ROLLBACK;',   # 끝의 ; : DBeaver 가 이 두 줄과 DELETE 를 한 문장으로 묶지 않게
+           'DELETE FROM %s;' % table]
     seen = set()
     for r in rows:
         key = (r['task'],) + tuple(r[t] for t in TYPES)

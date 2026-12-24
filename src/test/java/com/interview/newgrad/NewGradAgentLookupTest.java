@@ -186,7 +186,8 @@ class NewGradAgentLookupTest extends ApiTestSupport {
         assertThat(list("/internal/v1/prompts/task_for_test")).isEmpty();
         List<com.interview.agentconfig.entity.Prompt> made = new ArrayList<com.interview.agentconfig.entity.Prompt>();
         try {
-            made.add(prompts.save(prompt("task_for_test", null, null, "기본 규칙", "{{ applicant | to_json }}")));
+            // 유형 칸의 빈 글 · 빈칸만 있는 글은 null(모두)로 준다(Oracle 은 빈 글을 NULL 로 두지만 H2 는 그대로 둔다)
+            made.add(prompts.save(prompt("task_for_test", "", " ", "기본 규칙", "{{ applicant | to_json }}")));
             made.add(prompts.save(prompt("task_for_test", "NEW_GRAD", "JOB", "신입 직무 규칙", "자료")));
             made.add(prompts.save(prompt("task_other", null, null, "다른 작업", "자료")));
             made.add(prompts.save(prompt("task_for_test", "", "", "글이 빈 줄", " ")));
@@ -200,6 +201,7 @@ class NewGradAgentLookupTest extends ApiTestSupport {
             assertThat(rows.get(0).get("detail_type").isNull()).isTrue();
             assertThat(rows.get(0).get("interview_type").asText()).isEqualTo("JOB");
             assertThat(rows.get(1).get("applicant_type").isNull()).as("빈 칸은 null(모두)").isTrue();
+            assertThat(rows.get(1).get("interview_type").isNull()).isTrue();
             assertThat(rows.get(1).get("user").asText()).isEqualTo("{{ applicant | to_json }}");
         } finally {
             prompts.deleteAll(made);

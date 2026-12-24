@@ -169,6 +169,12 @@ public class ExpReportWork {
         }
     }
 
+    /** 그 면접의 리포트가 실패로 끝나 있는가(같은 보정 전사를 다시 받았을 때 이것만은 다시 만든다). */
+    public boolean failed(String interviewKey) {
+        ExpInterviewReport row = reportRepository.findById(interviewKey).orElse(null);
+        return row != null && !row.isDeleted() && ExpInterviewReport.FAILED.equals(row.getReportStatus());
+    }
+
     /** 다시 받아 적은 말이 왔다(그 요청의 트랜잭션 안): 리포트를 그 말로 다시 만든다. 리포트 줄이 없거나 만들지 않는 면접이면 그대로 둔다. */
     public void refined(String interviewKey) {
         ExpInterviewReport row = reportRepository.findById(interviewKey).orElse(null);

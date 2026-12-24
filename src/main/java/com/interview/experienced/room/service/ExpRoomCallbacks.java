@@ -180,8 +180,8 @@ public class ExpRoomCallbacks {
         ExpInterviewSession room = access.requireRoom(roomId);
         // 같은 묶음이 겹쳐 들어와도(Agent 가 시간 초과 뒤 다시 보낼 때) 같은 순번이 두 줄이 되지 않게 한 줄로 세운다(2026-12-17. 유니크가 없다)
         access.lock(room.getInterviewId());
-        room = access.requireRoom(roomId);
-        if (room.getSpeechRecognitionModelName() != null || items.isEmpty()) {
+        // 다듬어진 방인가는 잠금 뒤에 DB 에서 바로 읽는다(findById 는 잠금 전에 읽어 둔 값을 준다)
+        if (items.isEmpty() || sessionRepository.countRefined(room.getId()) > 0) {
             return 0;
         }
         List<Integer> seqs = new ArrayList<Integer>();
@@ -297,8 +297,10 @@ public class ExpRoomCallbacks {
             after.add(same(u));
             saved++;
         }
-        // 같은 글을 다시 받았으면 리포트 · 메일을 다시 만들지 않는다(받을 때마다 다시 만들면 같은 메일이 여러 번 나간다)
-        if (ExpInterviewSession.ENDED.equals(room.getSessionStatus()) && !after.equals(before)) {
+        // 같은 글을 다시 받았으면 리포트 · 메일을 다시 만들지 않는다(받을 때마다 다시 만들면 같은 메일이 여러 번 나간다).
+        // 다만 리포트가 실패로 끝나 있으면 다시 만든다(다시 만들 다른 계기가 없다)
+        if (ExpInterviewSession.ENDED.equals(room.getSessionStatus())
+                && (!after.equals(before) || reportWork.failed(room.getInterviewId()))) {
             reportWork.refined(room.getInterviewId());
         }
         return saved;

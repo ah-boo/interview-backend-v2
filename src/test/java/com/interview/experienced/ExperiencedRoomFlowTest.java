@@ -51,6 +51,8 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
     @Autowired
     private com.interview.experienced.room.repository.ExpInterviewSessionRepository sessionRepository;
     @Autowired
+    private MailProperties mailProperties;
+    @Autowired
     private ExpKindReportRepository kindReportRepository;
     @Autowired
     private ExpRoomAccess roomAccess;
@@ -295,12 +297,32 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
 
         // Agent 가 답을 못 받아 같은 보정 전사를 다시 보내도 리포트를 다시 만들지 않는다(다시 만들면 같은 메일이 또 나간다. 2026-12-24)
         java.time.LocalDateTime made = reportRepository.findById(key).get().getUpdatedAt();
-        assertThat(internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript",
-                "{\"sttModel\":\"fake-stt\",\"items\":[{\"seq\":1,\"speaker\":\"INTERVIEWER\",\"speakerMethod\":\"QUESTION_MATCH\",\"rawText\":\"질문\","
-                        + "\"refinedText\":\"질문.\",\"startMs\":0,\"endMs\":3000,\"matchedQuestionId\":null}]}")
-                .expect(200).json.get("saved").asInt()).isEqualTo(1);
+        String again = "{\"sttModel\":\"fake-stt\",\"items\":[{\"seq\":1,\"speaker\":\"INTERVIEWER\",\"speakerMethod\":\"QUESTION_MATCH\",\"rawText\":\"질문\","
+                + "\"refinedText\":\"질문.\",\"startMs\":0,\"endMs\":3000,\"matchedQuestionId\":null}]}";
+        assertThat(internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript", again).expect(200).json.get("saved").asInt()).isEqualTo(1);
         assertThat(reportRepository.findById(key).get().getUpdatedAt()).isEqualTo(made);
         assertThat(reportRepository.findById(key).get().getReportStatus()).isEqualTo("SUCCEEDED");
+        // 다만 리포트가 실패로 끝나 있으면 같은 글이어도 다시 만든다(다시 만들 다른 계기가 없다)
+        ExpInterviewReport broken = reportRepository.findById(key).get();
+        broken.setReportStatus(ExpInterviewReport.FAILED);
+        reportRepository.save(broken);
+        internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript", again).expect(200);
+        await("실패한 리포트는 같은 보정 전사로도 다시 만든다", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                return "SUCCEEDED".equals(apiGet(admin, "/api/v1/experienced/reports/" + key).expect(200).json.path("report").path("status").asText());
+            }
+        });
+        // 다시 받아 적은 말이 이미 들어온 방에 "오지 않는다"는 알림이 늦게 와도 메일 줄을 넣지 않는다(메일 설정은 이 확인 동안만 켠다)
+        String mode = mailProperties.getMode();
+        mailProperties.setMode("log");
+        try {
+            internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/events",
+                    "{\"type\":\"POST_STT_FAILED\",\"message\":\"m\",\"data\":{\"willRetry\":false}}").expect(200);
+            assertThat(mailRepository.existsByInterviewId(key)).isFalse();
+        } finally {
+            mailProperties.setMode(mode);
+        }
 
         // 메일 설정이 꺼져 있으면(기본) 보내지 않음
         JsonNode mine = apiGet(first, "/api/v1/me/experienced/interviews/" + key).expect(200).json;
@@ -360,6 +382,7 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         MailMessage toFirst = sent.stream().filter(m -> firstNo.equals(m.getEmployeeNo())).findFirst().get();
         assertThat(toFirst.getRecipientEmail()).isEqualTo(done.getRecipientEmail());
         assertThat(toFirst.getRecipientId()).isNotEmpty();
+        assertThat(toFirst.getBody()).as("다시 받아 적은 말이 들어온 방의 메일").contains("면접 뒤 다시 받아 적은 대화 내용으로 AI가");
         ExpMailDelivery missing = mailRepository.findById(new ExpMailDeliveryKey(key, noAddress)).get();
         assertThat(missing.getDeliveryStatus()).isEqualTo(ExpInterviewReport.FAILED);
         assertThat(missing.getFailureReason()).contains("메일 주소가 없습니다");

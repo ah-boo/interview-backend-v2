@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -12,6 +13,7 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.agent.dto.AgentDtos;
 import com.interview.common.json.Json;
 import com.interview.experienced.generation.entity.ExpQuestion;
 import com.interview.experienced.generation.entity.ExpQuestionSet;
@@ -276,7 +278,23 @@ public class ExpRoomQuestions {
      */
     public int[] basis(ExpRoomAccess.Interview iv, ExpInterviewSession room) {
         Set<String> all = new HashSet<String>();
-        Set<String> asked = new HashSet<String>();
+        Map<String, AgentDtos.AskedQuestionPart> asked = new LinkedHashMap<String, AgentDtos.AskedQuestionPart>();
+        collect(iv, room, all, asked);
+        return new int[] { all.size(), asked.size() };
+    }
+
+    /**
+     * 그 면접의 면접위원들이 물었음으로 표시한 질문(API 명세 4.3 의 askedQuestions. 2026-12-25): {@link #basis} 가 세는 "물은 질문"과 같은 것이고
+     * 같은 질문은 한 번만 싣는다. 준비된 질문은 PREPARED, 예상 꼬리 질문과 채택한 추천은 FOLLOW_UP 이다. 글은 페르소나로 바꾸기 전의 것이다.
+     */
+    public List<AgentDtos.AskedQuestionPart> asked(ExpRoomAccess.Interview iv, ExpInterviewSession room) {
+        Map<String, AgentDtos.AskedQuestionPart> asked = new LinkedHashMap<String, AgentDtos.AskedQuestionPart>();
+        collect(iv, room, new HashSet<String>(), asked);
+        return new ArrayList<AgentDtos.AskedQuestionPart>(asked.values());
+    }
+
+    /** 면접위원마다의 질문 목록과 물었음 표시를 모은다: all 은 서로 다른 질문, asked 는 그 가운데 물은 질문(처음 나온 차례대로). */
+    private void collect(ExpRoomAccess.Interview iv, ExpInterviewSession room, Set<String> all, Map<String, AgentDtos.AskedQuestionPart> asked) {
         List<ExpFollowUpRecommendation> recs = recommendations(room);
         Set<String> seen = new HashSet<String>();
         for (ExpInterviewScheduleInterviewer m : iv.interviewers) {
@@ -308,19 +326,18 @@ public class ExpRoomQuestions {
             for (ExpQuestion q : counted) {
                 String k = "Q:" + (q.getCopiedFromQuestionId() == null ? q.getId() : q.getCopiedFromQuestionId());
                 all.add(k);
-                if (mine.containsKey(q.getId())) {
-                    asked.add(k);
+                if (mine.containsKey(q.getId()) && !asked.containsKey(k)) {
+                    asked.put(k, new AgentDtos.AskedQuestionPart(q.getParentQuestionId() == null ? "PREPARED" : "FOLLOW_UP", q.getQuestionText()));
                 }
             }
             for (ExpFollowUpRecommendation r : extra) {
                 String k = "R:" + r.getId();
                 all.add(k);
-                if (mine.containsKey(r.getId())) {
-                    asked.add(k);
+                if (mine.containsKey(r.getId()) && !asked.containsKey(k)) {
+                    asked.put(k, new AgentDtos.AskedQuestionPart("FOLLOW_UP", r.getRecommendationText()));
                 }
             }
         }
-        return new int[] { all.size(), asked.size() };
     }
 
     /** 내 물었음 표시: 질문 ID 또는 추천 ID → 줄. */

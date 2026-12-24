@@ -43,6 +43,8 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
     @Autowired
     private AgentClient agentClient;
     @Autowired
+    private com.interview.agentconfig.service.ReportSettingService reportSettingService;
+    @Autowired
     private ExpMailDeliveryRepository mailRepository;
     @Autowired
     private ExpQuestionAskedMarkRepository markRepository;
@@ -280,6 +282,29 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         }
         assertThat(checks.get(0).get("status").asText()).isEqualTo("CONFIRMED");
         assertThat(checks.get(0).get("quote").asText()).isEqualTo("답입니다.");
+        // 관리자가 정한 리포트 작성과 실제로 물은 질문을 요청에 싣고(고친 사람은 싣지 않는다), 리포트 항목마다 하나씩 화면의 모양으로 옮긴다(2026-12-25)
+        com.interview.agentconfig.dto.AgentConfigDtos.ReportDto setting = reportSettingService.get(interview.agent.getId());
+        assertThat(setting.getItems()).isNotEmpty();
+        java.util.List<Object> itemIds = new java.util.ArrayList<Object>();
+        for (com.interview.agentconfig.dto.AgentConfigDtos.ReportItemDto item : setting.getItems()) {
+            itemIds.add(item.getId());
+        }
+        assertThat(sentRequest.getReportSetting().getItems()).extracting("id").containsExactlyElementsOf(itemIds);
+        assertThat(sentRequest.getReportSetting().getPrompt()).isEqualTo(setting.getPrompt());
+        assertThat(objectMapper.writeValueAsString(sentRequest)).contains("\"reportSetting\"").doesNotContain("updatedBy").doesNotContain("updatedAt");
+        assertThat(sentRequest.getApplicantDetailType()).isEqualTo(com.interview.experienced.common.service.ExpTypes.toAgent(interview.agent.getApplicantType()));
+        assertThat(sentRequest.getAskedQuestions()).hasSize(basis.get("asked").asInt());
+        assertThat(sentRequest.getAskedQuestions()).extracting("kind").contains("FOLLOW_UP");
+        assertThat(sentRequest.getAskedQuestions()).extracting("text").doesNotContainNull().doesNotContain("");
+        JsonNode items = report.get("report").get("content").get("items");
+        assertThat(items.size()).isEqualTo(setting.getItems().size());
+        for (int i = 0; i < items.size(); i++) {
+            assertThat(items.get(i).get("name").asText()).isEqualTo(setting.getItems().get(i).getName());
+            assertThat(items.get(i).get("description").asText()).isEqualTo(setting.getItems().get(i).getDescription());
+            assertThat(items.get(i).get("good").asText().isEmpty()).as("켠 칸만 채운다: 잘 드러난 부분").isEqualTo(!setting.getInclude().isGood());
+            assertThat(items.get(i).get("weak").isNull()).as("켠 칸만 채운다: 미흡했던 부분").isEqualTo(!setting.getInclude().isBad());
+            assertThat(items.get(i).get("unknown").isNull()).isTrue();
+        }
 
         // 보정 전사가 오면 방에 표시하고 리포트를 다시 만든다
         assertThat(internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript",
@@ -339,6 +364,12 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(ExpMailWork.body("지원자", new ExpInterviewSchedule(), com.interview.common.json.Json.object().set("checkResults",
                 com.interview.common.json.Json.array().add(com.interview.common.json.Json.object().put("title", "이직 사유").put("status", "PARTIAL")
                         .put("finding", "일부만 답함"))), true)).contains("- 일부 확인 · 이직 사유: 일부만 답함").contains("면접 뒤 다시 받아 적은 대화 내용으로 AI가");
+        // 리포트 항목마다 잘 드러난 부분 · 미흡했던 부분 · 판단할 수 없는 까닭을 싣고, 비어 있는 것은 줄을 만들지 않는다(2026-12-25)
+        com.fasterxml.jackson.databind.node.ObjectNode withItems = com.interview.common.json.Json.object();
+        withItems.putArray("competencies").addObject().put("name", "직무 전문성").put("assessment", "").put("weakness", "범위가 불분명했다")
+                .put("undetermined", "협업은 묻지 않았다");
+        assertThat(ExpMailWork.body("지원자", new ExpInterviewSchedule(), withItems, true))
+                .contains("[직무 전문성]\n미흡: 범위가 불분명했다\n확인 안 됨: 협업은 묻지 않았다\n");
         // 다시 받아 적지 못해 면접 중의 글로 만든 리포트면 그렇게 적는다
         assertThat(ExpMailWork.body("지원자", new ExpInterviewSchedule(), com.interview.common.json.Json.object(), false))
                 .contains("면접 중에 받아 적은 대화 내용으로(면접 뒤 다시 받아 적지 못했습니다) AI가").doesNotContain("면접 뒤 다시 받아 적은 대화 내용으로");

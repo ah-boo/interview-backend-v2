@@ -7,6 +7,7 @@ import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.agentconfig.dto.AgentConfigDtos;
 import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.dto.Track;
 
@@ -194,6 +195,24 @@ public final class AgentDtos {
         private List<PreviousRound> previousRounds = new ArrayList<PreviousRound>();
         /** 면접 전에 만든 그 면접 종류의 확인할 점. 응답의 content.checkResults 가 같은 차례로 온다(2026-12-16). */
         private List<CheckPointPart> checkPoints = new ArrayList<CheckPointPart>();
+        /** 그 면접의 에이전트의 상세 유형(새 Agent 의 코드. 18.5). Agent 가 프롬프트를 고를 때만 쓴다(2026-12-25). 에이전트가 없으면 null. */
+        private String applicantDetailType;
+        /**
+         * 그 면접의 에이전트의 리포트 작성: 항목 · 항목마다 정리할 내용 · 지침(2026-12-25). 응답의 content.competencies 가 항목과 같은 차례로 온다.
+         * 고친 사람과 때는 싣지 않는다(그래서 ReportDto 가 아니라 그 위의 모양이다). 에이전트가 없으면 null.
+         */
+        private AgentConfigDtos.ReportDefaultDto reportSetting;
+        /** 그 면접의 면접위원들이 물었음으로 표시한 질문(2026-12-25). AI 가 참고만 한다. */
+        private List<AskedQuestionPart> askedQuestions = new ArrayList<AskedQuestionPart>();
+    }
+
+    /** 실제로 물은 질문 한 건(4.3 리포트 요청의 askedQuestions): kind 는 PREPARED(준비된 질문) · FOLLOW_UP(꼬리 질문). */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AskedQuestionPart {
+        private String kind;
+        private String text;
     }
 
     @Data

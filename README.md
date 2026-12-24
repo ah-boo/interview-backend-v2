@@ -132,7 +132,7 @@ src/test/java/com/interview/
   tools/OracleSchemaGenerator  Oracle DDL 생성기
 db/oracle/schema.sql    Oracle DDL (자동 생성)
 db/newgrad-jd/           신입 JD 데이터(공채 JD 자료에서 뽑은 md → INSERT 문. make_sql.py)
-db/prompt/               프롬프트 데이터(새 Agent 의 기본 프롬프트 16건 json → INSERT 문. make_sql.py)
+db/prompt/               프롬프트 데이터(새 Agent 의 기본 프롬프트 16건 + 우리 것 1건 json → INSERT 문. make_sql.py)
 docs/                   설계·설정 문서, API 명세 복사본
 .opencode/skills/       OpenCode 작업 절차
 ```

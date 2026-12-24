@@ -270,7 +270,11 @@ public class ExpMailWork {
             sb.append('\n');
         }
         for (JsonNode comp : content.path("competencies")) {
-            sb.append("[").append(comp.path("name").asText("")).append("]\n").append(comp.path("assessment").asText("")).append('\n');
+            // 리포트 항목마다: 잘 드러난 부분, 미흡했던 부분, 판단할 수 없는 까닭(리포트 작성에서 끈 것은 비어 있다. 2026-12-25)
+            sb.append("[").append(comp.path("name").asText("")).append("]\n");
+            line(sb, "", comp.path("assessment").asText(""));
+            line(sb, "미흡: ", comp.path("weakness").asText(""));
+            line(sb, "확인 안 됨: ", comp.path("undetermined").asText(""));
             JsonNode evidence = comp.path("evidence");
             if (evidence.isArray() && evidence.size() > 0) {
                 sb.append("근거: ").append(evidence.get(0).asText("")).append('\n');
@@ -281,6 +285,12 @@ public class ExpMailWork {
                 .append(" AI가 만든 참고 자료입니다. 점수나 등급을 매기지 않으며, 합격 여부는 면접위원이 판단합니다.\n");
         sb.append("같은 내용을 DSInterview 의 면접 후 화면에서도 볼 수 있습니다.\n");
         return sb.toString();
+    }
+
+    private static void line(StringBuilder sb, String label, String text) {
+        if (!text.isEmpty()) {
+            sb.append(label).append(text).append('\n');
+        }
     }
 
     /**

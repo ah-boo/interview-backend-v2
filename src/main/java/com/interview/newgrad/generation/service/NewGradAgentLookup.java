@@ -57,7 +57,7 @@ public class NewGradAgentLookup {
 
     private NewGradStore.Snapshot snapshot(String applicantId) {
         int cut = applicantId == null ? -1 : applicantId.indexOf(':');
-        NewGradRecruitment season = cut <= 0 ? null : seasonRepository.findById(applicantId.substring(0, cut)).orElse(null);
+        NewGradRecruitment season = cut <= 0 ? null : seasonRepository.findByIdAndDeletedFalse(applicantId.substring(0, cut)).orElse(null);  // 지운 시즌은 없는 것이다
         if (season == null) {
             throw notFound();
         }

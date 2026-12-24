@@ -11,10 +11,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
+import com.interview.newgrad.generation.entity.NewGradKindReport;
 import com.interview.newgrad.generation.entity.NewGradPreInterviewReport;
 import com.interview.newgrad.generation.entity.NewGradQuestionSet;
+import com.interview.newgrad.generation.repository.NewGradKindReportRepository;
 import com.interview.newgrad.generation.repository.NewGradPreInterviewReportRepository;
 import com.interview.newgrad.generation.repository.NewGradQuestionSetRepository;
+import com.interview.newgrad.generation.service.NewGradGeneration;
 import com.interview.support.ApiTestSupport;
 
 /**
@@ -27,6 +30,10 @@ class NewGradRetryClaimTest extends ApiTestSupport {
     private NewGradPreInterviewReportRepository reportRepository;
     @Autowired
     private NewGradQuestionSetRepository setRepository;
+    @Autowired
+    private NewGradKindReportRepository kindRepository;
+    @Autowired
+    private NewGradGeneration generation;
     @Autowired
     private PlatformTransactionManager transactionManager;
 
@@ -80,6 +87,45 @@ class NewGradRetryClaimTest extends ApiTestSupport {
             assertThat(claimed.getAttemptCount()).isEqualTo(2);
         } finally {
             reportRepository.deleteById(id);
+        }
+    }
+
+    /**
+     * 서버가 멈춰 남은 사전 리포트가 마지막 시도였으면, 같은 호출의 결과를 기다리던 면접 종류별 줄도 함께 실패로 끝난다(2026-12-24).
+     * 따로 다시 시도로 돌리면 그 줄만 혼자 성공해 "공통은 실패, 종류별은 성공"이 되고 질문이 막힌다.
+     */
+    @Test
+    void stuckReportAtItsLastAttemptAlsoEndsTheWaitingKindRow() throws Exception {
+        final LocalDateTime now = Times.now();
+        final LocalDateTime longAgo = now.minusDays(2);
+        NewGradPreInterviewReport r = new NewGradPreInterviewReport();
+        r.setRecruitmentId("STUCK-TEST");
+        r.setApplicantNumber("STUCK-NONE");
+        r.setGenerationStatus(NewGradPreInterviewReport.RUNNING);
+        r.setAttemptCount(Integer.valueOf(3));
+        r.setLastAttemptedAt(longAgo);
+        r.setCreationCause(NewGradQuestionSet.CAUSE_MANUAL);
+        r.stamp(AuditedRow.SYSTEM, longAgo);
+        NewGradKindReport k = new NewGradKindReport();
+        k.setRecruitmentId("STUCK-TEST");
+        k.setApplicantNumber("STUCK-NONE");
+        k.setAgentId("STUCK-AGENT");
+        k.setGenerationStatus(NewGradPreInterviewReport.RUNNING);
+        k.setLastAttemptedAt(longAgo);
+        k.setCreationCause(NewGradQuestionSet.CAUSE_MANUAL);
+        k.stamp(AuditedRow.SYSTEM, longAgo);
+        final String reportId = withoutForeignKeys(() -> reportRepository.save(r)).getId();
+        final String kindId = withoutForeignKeys(() -> kindRepository.save(k)).getId();
+        try {
+            generation.sweep(now);
+            assertThat(reportRepository.findById(reportId).get().getGenerationStatus()).isEqualTo(NewGradPreInterviewReport.FAILED);
+            NewGradKindReport ended = kindRepository.findById(kindId).get();
+            assertThat(ended.getGenerationStatus()).as("다시 시도로 돌리지 않는다").isEqualTo(NewGradPreInterviewReport.FAILED);
+            assertThat(ended.getNextAttemptAt()).isNull();
+            assertThat(ended.getFailureReason()).contains("서버가 멈춰");
+        } finally {
+            kindRepository.deleteById(kindId);
+            reportRepository.deleteById(reportId);
         }
     }
 

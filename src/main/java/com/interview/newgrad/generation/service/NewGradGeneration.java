@@ -54,13 +54,13 @@ import com.interview.persona.service.PersonaService;
  * - 사전 리포트가 먼저다: 그 지원자의 사전 리포트가 만드는 중 · 다시 시도 기다림이면 질문 묶음은 기다렸다가 리포트가 끝나면(성공 · 실패) 돈다.
  * - 결과: 질문 줄을 한꺼번에 넣고 그 줄을 "지금 쓰는 줄"로 바꾼다(앞의 지금 쓰는 줄은 지난 줄이 된다).
  * - 오류(Agent 가 응답하지 않음 · 시간 초과 · 질문을 하나도 못 만듦): 시도 횟수가 남았으면 다시 시도 기다림, 아니면 실패. 다시 시도는 같은 줄을 고친다.
- * Agent 호출은 트랜잭션 밖에서 한다. 저장만 짧은 트랜잭션으로 한다. Agent 로 가는 값에 이름 · 접수번호는 넣지 않는다.
+ * Agent 호출은 트랜잭션 밖에서 한다. 저장만 짧은 트랜잭션으로 한다. Agent 로 가는 값에 이름은 넣지 않는다. 접수번호는 지원자 pk 로만 간다(API 명세 18.1. Agent 는 AI 에 넣기 전에 pk 를 뺀다).
  * 2026-12-24(새 Agent 로 옮기는 중. API 명세 18장): 사전 리포트는 새 Agent 가 만든다. 지원자마다 한 번 불러 면접 종류(인성 · 직무)별
  * 리포트(핵심 이력 + 검증해야 할 내용)를 함께 받고, 면접 종류별 줄에 나눠 넣는다. 공통 부분의 줄은 상태만 들고 내용은 비운다.
- * Agent 에는 지원자 pk(시즌 ID:접수번호)와 유형만 보내고, Agent 가 지원자 자료를 조회(18.3)로 읽어 간다. 질문은 아직 앞의 경로다.
- * 2026-12-14(사용자 결정): 만드는 순서는 ① 사전 리포트(공통 부분) → ② 면접 종류별 리포트({@link NewGradKindReport}: 그 면접 종류의 질문 유형마다
- * 요약 한 칸 + 확인할 점 하나) → ③ 질문 묶음(저장된 확인할 점 하나에서 질문 하나)이다. ②는 ①이, ③은 ①과 그 면접 종류의 ②가 끝난 뒤(성공 · 실패) 돈다.
- * ②가 끝내 실패하면 질문은 확인할 점 없이 앞의 방식으로 만든다.
+ * Agent 에는 지원자 pk(시즌 ID:접수번호)와 유형만 보내고, Agent 가 지원자 자료를 조회(18.3)로 읽어 간다. 질문도 같은 날 새 Agent 로 옮겼다(면접 종류마다 한 번. 18.2).
+ * 만드는 순서(2026-12-14 사용자 결정, 2026-12-24 새 Agent 에 맞춤): ① 사전 리포트(공통 부분의 줄) → ② 면접 종류별 리포트({@link NewGradKindReport}.
+ * ①과 같은 호출의 결과를 나눠 받는다) → ③ 질문 묶음. ③은 ①과 그 면접 종류의 ②가 끝난 뒤(성공 · 실패) 돈다.
+ * 지금 쓰는 사전 리포트가 하나도 없으면 질문을 만들지 않고 실패로 둔다(Agent 가 저장된 리포트 없이 제 조회로 만들지만, 리포트 없는 질문을 보이지 않으려는 것).
  */
 @Component
 public class NewGradGeneration {
@@ -370,12 +370,8 @@ public class NewGradGeneration {
                 }
                 if (failed != null) {
                     boolean done = failReport(report, failed, now);
-                    for (NewGradKindReport k : done ? waiting : new ArrayList<NewGradKindReport>()) {
-                        k.setGenerationStatus(NewGradPreInterviewReport.FAILED);
-                        k.setNextAttemptAt(null);
-                        k.setFailureReason(cut(failed, 1000));
-                        k.touch(AuditedRow.SYSTEM, now);
-                        kindRepository.save(k);
+                    if (done) {
+                        failKinds(waiting, failed, now);
                     }
                     return Boolean.valueOf(done);
                 }
@@ -432,6 +428,7 @@ public class NewGradGeneration {
 
     /** Agent 가 지원자 pk 를 조회 경로에 그대로 넣는다(18.1): 경로를 깨는 글자가 든 접수번호는 보내지 않는다. */
     private static final String PK_BREAKERS = ".*[/?#%].*";
+    private static final String STUCK = "서버가 멈춰 만들기가 끝나지 않았습니다.";
     private static final String PK_BROKEN = "접수번호에 / ? # % 가 있어 AI 에 보낼 수 없습니다.";
 
     /** Agent 쪽 유형 코드: 공채만 이름이 다르다(18.1). */
@@ -692,6 +689,17 @@ public class NewGradGeneration {
         report.touch(AuditedRow.SYSTEM, now);
         reportRepository.save(report);
         return !retry;
+    }
+
+    /** 사전 리포트가 끝내 실패했다: 같은 호출의 결과를 기다리던 면접 종류별 줄도 함께 실패로 끝낸다(따로 다시 부르지 않는다). */
+    private void failKinds(List<NewGradKindReport> waiting, String reason, LocalDateTime now) {
+        for (NewGradKindReport k : waiting) {
+            k.setGenerationStatus(NewGradPreInterviewReport.FAILED);
+            k.setNextAttemptAt(null);
+            k.setFailureReason(cut(reason, 1000));
+            k.touch(AuditedRow.SYSTEM, now);
+            kindRepository.save(k);
+        }
     }
 
     /** 사전 리포트가 끝났다: 그 지원자의 만드는 중인 질문 묶음을 돌린다. */
@@ -1680,6 +1688,7 @@ public class NewGradGeneration {
         final List<String> reports = new ArrayList<String>();
         final List<String> kinds = new ArrayList<String>();
         final List<String> sets = new ArrayList<String>();
+        final List<String> failedReports = new ArrayList<String>();
         tx.execute(status -> {
             LocalDateTime staleBefore = now.minusMinutes(props.getGeneration().getStaleMinutes());
             // 고른 질문만 다시 만들기는 더 일찍 멈춘 것으로 본다(2026-12-10): 두 기준 가운데 늦은 때로 읽고 줄마다 가린다
@@ -1687,15 +1696,24 @@ public class NewGradGeneration {
             LocalDateTime setsBefore = selectedStaleBefore.isAfter(staleBefore) ? selectedStaleBefore : staleBefore;
             for (NewGradPreInterviewReport r : reportRepository
                     .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(NewGradPreInterviewReport.RUNNING, staleBefore)) {
-                if (!working.contains(r.getId())) {
-                    failReport(r, "서버가 멈춰 만들기가 끝나지 않았습니다.", now);
+                // 끝내 실패면 정상 실패 때(executeReport)와 같게: 기다리던 면접 종류별 줄도 끝내고, 기다리던 질문 묶음을 돌린다
+                if (!working.contains(r.getId()) && failReport(r, STUCK, now)) {
+                    List<NewGradKindReport> waiting = new ArrayList<NewGradKindReport>();
+                    for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(r.getRecruitmentId(),
+                            Collections.singletonList(r.getApplicantNumber()))) {
+                        if (k.isInFlight()) {
+                            waiting.add(k);
+                        }
+                    }
+                    failKinds(waiting, STUCK, now);
+                    failedReports.add(r.getId());
                 }
             }
             for (NewGradKindReport k : kindRepository
                     .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(NewGradPreInterviewReport.RUNNING, staleBefore)) {
                 // 공통 부분을 기다리는 줄은 멈춘 것이 아니다
                 if (!working.contains(k.getId()) && !commonInFlight(k.getRecruitmentId(), k.getApplicantNumber())) {
-                    failKind(k, "서버가 멈춰 만들기가 끝나지 않았습니다.", now);
+                    failKind(k, STUCK, now);
                 }
             }
             for (NewGradQuestionSet s : setRepository.findByGenerationResultAndLastAttemptedAtLessThanAndDeletedFalse(NewGradQuestionSet.RUNNING,
@@ -1707,7 +1725,7 @@ public class NewGradGeneration {
                 // 사전 리포트를 기다리는 묶음은 멈춘 것이 아니다
                 if (!working.contains(s.getId()) && (s.isPersonaSet() || !reportInFlight(s))) {
                     // 고른 질문만 다시 만들기는 고른 질문 ID 가 메모리에만 있어 다시 시도하지 않는다. 페르소나 묶음은 다시 시도한다(2026-12-15)
-                    failSet(s, "서버가 멈춰 만들기가 끝나지 않았습니다.",
+                    failSet(s, STUCK,
                             s.isPersonaSet() || (s.isDefaultSet() && !NewGradQuestionSet.SCOPE_SELECTED.equals(s.getRegenerationScope())), now);
                 }
             }
@@ -1744,6 +1762,9 @@ public class NewGradGeneration {
             }
             return null;
         });
+        for (String id : failedReports) {
+            kickWaitingSets(id);
+        }
         for (String id : reports) {
             kickReport(id);
         }

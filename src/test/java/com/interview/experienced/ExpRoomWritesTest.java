@@ -112,6 +112,52 @@ class ExpRoomWritesTest extends ApiTestSupport {
         }
         assertThat(markRepository.findByUserIdAndQuestionIdIn(firstNo, java.util.Collections.singletonList(qid))).hasSize(1);
 
+        // 방 정보(2026-12-24): 숨겨 둔 예상 꼬리 질문은 그 준비된 질문의 followUps 로, 확인할 점과 저장된 실시간 전사의 끝도 함께 싣는다
+        api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/ticket", "{\"audio\":true}").expect(200); // 첫째가 메인 면접위원
+        JsonNode context = internal(HttpMethod.GET, "/internal/v1/rooms/" + roomId + "/context", null).expect(200).json;
+        assertThat(context.get("lastSeq").asInt()).isZero();
+        assertThat(context.get("lastEndMs").asLong()).isZero();
+        assertThat(context.get("checkPoints").isArray()).isTrue();
+        JsonNode parent = null;
+        for (JsonNode q : context.get("questions")) {
+            assertThat(q.get("followUps").isArray()).isTrue();
+            parent = parent == null && q.get("followUps").size() > 0 ? q : parent;
+        }
+        assertThat(parent).as("예상 꼬리 질문이 딸린 준비된 질문").isNotNull();
+        final String expectedId = parent.get("followUps").get(0).get("id").asText();
+        assertThat(context.get("questions").toString()).doesNotContain("\"id\":\"" + expectedId + "\",\"source\"");
+
+        // 미리 만든 추천: 글이 달라도 Agent 가 보낸 질문 ID 로 찾는다. 모르는 ID 이고 글도 다르면 ANSWER 로 남긴다
+        String preparedItems = "{\"basedOnSeq\":0,\"items\":[{\"clientId\":\"p-" + expectedId + "\",\"text\":\"다른 말투로 적은 글\",\"rationale\":\"\","
+                + "\"origin\":\"PREPARED\",\"preparedQuestionId\":\"" + expectedId + "\"},{\"clientId\":\"p-none\",\"text\":\"목록에 없는 질문\","
+                + "\"origin\":\"PREPARED\",\"preparedQuestionId\":\"EQI2099010199999999\"}]}";
+        assertThat(internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups", preparedItems).expect(200).json.get("saved").asInt()).isEqualTo(2);
+        String preparedRec = null;
+        for (JsonNode f : apiGet(first, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items")) {
+            if (("p-" + expectedId).equals(f.get("clientId").asText())) {
+                preparedRec = f.get("id").asText();
+                assertThat(f.get("origin").asText()).isEqualTo("PREPARED");
+                assertThat(f.get("preparedQuestionId").asText()).isEqualTo(expectedId);
+            } else {
+                assertThat(f.get("origin").asText()).isEqualTo("ANSWER");
+                assertThat(f.get("preparedQuestionId").isNull()).isTrue();
+            }
+        }
+        assertThat(preparedRec).isNotNull();
+        for (com.interview.experienced.room.entity.ExpFollowUpRecommendation r : recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId)) {
+            if (r.getId().equals(preparedRec)) {
+                assertThat(r.getQuestionId()).as("그 예상 꼬리 질문의 부모 질문").isEqualTo(parent.get("id").asText());
+                assertThat(r.getPromptVersion()).isNull();
+            }
+        }
+        // 메인 면접위원이 채택하면 보이는 질문이 되어 followUps 에서 빠지고 questions 로 온다
+        assertThat(api(HttpMethod.POST, first, "/api/v1/follow-ups/" + preparedRec + "/use", null).expect(200).json.get("id").asText()).isEqualTo(expectedId);
+        JsonNode after = internal(HttpMethod.GET, "/internal/v1/rooms/" + roomId + "/context", null).expect(200).json;
+        assertThat(after.get("questions").toString()).contains("\"id\":\"" + expectedId + "\",\"source\"");
+        for (JsonNode q : after.get("questions")) {
+            assertThat(q.path("followUps").toString()).doesNotContain(expectedId);
+        }
+
         // 받아 적은 말의 question_id: 준비된 질문은 남기고, 채택한 추천(EFR) · 모르는 ID 는 비운다
         String utterances = "{\"items\":[" + utterance(1, qid) + "," + utterance(2, recId) + "," + utterance(3, "EQI2099010199999999") + "]}";
         internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/utterances", utterances).expect(200);
@@ -135,6 +181,9 @@ class ExpRoomWritesTest extends ApiTestSupport {
             }
         }
         assertThat(lines).containsExactly("4|UNKNOWN|null|모르는 값의 말", "6|CANDIDATE|null|보정 글만", "7|UNKNOWN|LLM|화자 없는 말");
+        JsonNode resumed = internal(HttpMethod.GET, "/internal/v1/rooms/" + roomId + "/context", null).expect(200).json;
+        assertThat(resumed.get("lastSeq").asInt()).isEqualTo(7);
+        assertThat(resumed.get("lastEndMs").asLong()).isEqualTo(7500L);
 
         // 보정 전사도 같다: 말이 빈 줄만 빠진다
         String refined = "{\"sttModel\":\"fake-stt\",\"items\":[" + line(1, "INTERVIEWER", "CHANNEL", "보정한 말", "보정한 말.") + ","

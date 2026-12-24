@@ -396,8 +396,8 @@ public class ExpReportWork {
         return out;
     }
 
-    /** 면접 전에 만든 그 면접 종류의 확인할 점(지금 쓰는 면접 종류별 리포트의 것. 없으면 빈 목록). */
-    private List<AgentDtos.CheckPointPart> checkPointsOf(ExpRoomAccess.Interview iv) {
+    /** 면접 전에 만든 그 면접 종류의 확인할 점(지금 쓰는 면접 종류별 리포트의 것. 없으면 빈 목록). 면접 뒤 리포트와 면접 방(방 정보)이 함께 쓴다. */
+    public List<AgentDtos.CheckPointPart> checkPointsOf(ExpRoomAccess.Interview iv) {
         List<AgentDtos.CheckPointPart> out = new ArrayList<AgentDtos.CheckPointPart>();
         if (iv.agent == null) {
             return out;

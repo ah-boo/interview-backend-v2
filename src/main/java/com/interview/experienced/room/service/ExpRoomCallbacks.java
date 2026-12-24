@@ -85,7 +85,10 @@ public class ExpRoomCallbacks {
         return iv;
     }
 
-    /** 방을 열 때 Agent 가 한 번 읽는 정보. 질문은 메인 면접위원의 목록(없으면 기본 질문 묶음)에서 숨기지 않은 것. */
+    /**
+     * 방을 열 때 Agent 가 한 번 읽는 정보. 질문은 메인 면접위원의 목록(없으면 기본 질문 묶음)에서 숨기지 않은 것.
+     * 숨겨 둔 예상 꼬리 질문은 그 준비된 질문의 followUps 로 싣는다(Agent 가 PREPARED 추천으로 보낸다. 2026-12-24).
+     */
     @Transactional(readOnly = true)
     public ObjectNode context(String roomId) {
         ExpInterviewSession room = access.requireRoom(roomId);
@@ -103,15 +106,37 @@ public class ExpRoomCallbacks {
         o.put("jdText", "");
         o.put("candidateBrief", brief(iv));
         ArrayNode qs = o.putArray("questions");
-        for (ObjectNode q : roomQuestions.list(iv, room, main)) {
+        List<ObjectNode> list = roomQuestions.list(iv, room, main);
+        Map<String, ArrayNode> followUps = new HashMap<String, ArrayNode>();
+        for (ObjectNode q : list) {
             if (!q.path("hidden").asBoolean()) {
                 ObjectNode c = qs.addObject();
                 c.set("id", q.get("id"));
                 c.set("source", q.get("source"));
                 c.set("category", q.get("category"));
                 c.set("text", q.get("text"));
+                if (ExpRoomQuestions.SOURCE_PREPARED.equals(q.path("source").asText())) {
+                    followUps.put(q.get("id").asText(), c.putArray("followUps"));
+                }
             }
         }
+        for (ObjectNode q : list) {
+            ArrayNode under = q.path("hidden").asBoolean() ? followUps.get(q.path("parentQuestionId").asText()) : null;
+            if (under != null) {
+                under.addObject().put("id", q.get("id").asText()).put("text", q.get("text").asText());
+            }
+        }
+        o.set("checkPoints", Json.toTree(reportWork.checkPointsOf(iv)));
+        // 저장된 실시간 전사의 끝: Agent 가 다시 켜졌을 때 그 뒤 번호부터 이어 가게(앞 대화를 같은 번호로 덮지 않게)
+        int lastSeq = 0;
+        long lastEndMs = 0L;
+        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(room.getId(),
+                ExpInterviewUtterance.LIVE)) {
+            lastSeq = u.getSequenceNumber().intValue();
+            lastEndMs = u.getEndOffsetMilliseconds() == null ? lastEndMs : u.getEndOffsetMilliseconds().longValue();
+        }
+        o.put("lastSeq", lastSeq);
+        o.put("lastEndMs", lastEndMs);
         ExpQuestionSet set = roomQuestions.setOf(iv, main);
         Persona persona = null;
         if (set != null && set.getPersonaId() != null) {
@@ -244,7 +269,10 @@ public class ExpRoomCallbacks {
         return saved;
     }
 
-    /** 꼬리 질문 추천 저장. 준비된 질문을 추천한 것(PREPARED)은 메인 면접위원 목록의 예상 꼬리 질문을 가리킨다. */
+    /**
+     * 꼬리 질문 추천 저장. 준비된 질문을 추천한 것(PREPARED)은 메인 면접위원 목록의 예상 꼬리 질문을 가리킨다:
+     * Agent 가 보낸 질문 ID(preparedQuestionId. 2026-12-24)로 먼저 찾고, 없으면 글이 같은 것. 둘 다 없으면 ANSWER 로 남긴다.
+     */
     @Transactional
     public int saveFollowUps(String roomId, Integer basedOnSeq, List<FollowUpInput> items, String model) {
         ExpInterviewSession room = access.requireRoom(roomId);
@@ -280,22 +308,28 @@ public class ExpRoomCallbacks {
             ExpFollowUpRecommendation r = new ExpFollowUpRecommendation();
             r.setInterviewSessionId(room.getId());
             r.setUtteranceId(utteranceId);
-            r.setQuestionId(parent);
-            String prepared = null;
+            ExpQuestion prepared = null;
             if ("PREPARED".equals(in.getOrigin())) {
                 for (ExpQuestion q : mainList) {
-                    if (q.getParentQuestionId() != null && q.getQuestionText().equals(in.getText())) {
-                        prepared = q.getId();
+                    if (q.getParentQuestionId() != null && q.getId().equals(in.getPreparedQuestionId())) {
+                        prepared = q;
+                    }
+                }
+                for (ExpQuestion q : mainList) {
+                    if (prepared == null && q.getParentQuestionId() != null && q.getQuestionText().equals(in.getText())) {
+                        prepared = q;
                     }
                 }
             }
+            // 미리 만든 추천은 그 예상 꼬리 질문의 부모 질문에 잇는다(물은 말이 아직 저장되지 않았어도 안다)
+            r.setQuestionId(prepared == null ? parent : prepared.getParentQuestionId());
             r.setOriginKind(prepared == null ? ExpFollowUpRecommendation.ANSWER : ExpFollowUpRecommendation.PREPARED);
-            r.setPreparedQuestionId(prepared);
+            r.setPreparedQuestionId(prepared == null ? null : prepared.getId());
             r.setRecommendationText(cut(in.getText(), 1000));
             r.setRationale(in.getRationale() == null ? null : cut(in.getRationale(), 500));
             r.setAgentRecommendationKey(clientKey);
             r.setAiModelName(model == null || model.trim().isEmpty() ? null : cut(model.trim(), 100));
-            r.setPromptVersion(PROMPT_FOLLOW_UP);
+            r.setPromptVersion(prepared == null ? PROMPT_FOLLOW_UP : null); // 미리 만든 추천은 지시문으로 만든 것이 아니다
             r.stamp(SYSTEM, now);
             recommendationRepository.saveAndFlush(r); // 같은 묶음 안의 같은 키도 위의 확인에 걸리게
             saved++;

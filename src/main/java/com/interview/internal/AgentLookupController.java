@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.interview.agent.dto.AgentLookupDtos;
 import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.dto.Track;
+import com.interview.agentconfig.service.PromptService;
 import com.interview.agentconfig.service.QuestionPrepService;
 import com.interview.common.ApiException;
 import com.interview.experienced.common.service.ExpTypes;
@@ -37,6 +38,13 @@ public class AgentLookupController {
     private final ExpAgentLookup experienced;
     private final QuestionPrepService questionPrep;
     private final PersonaService personas;
+    private final PromptService prompts;
+
+    /** 그 작업의 프롬프트(프롬프트 표). 없으면 빈 배열이고 Agent 는 파일의 프롬프트를 쓴다. */
+    @GetMapping("/prompts/{task}")
+    public List<AgentLookupDtos.StoredPrompt> prompts(@PathVariable String task) {
+        return prompts.lookup(task);
+    }
 
     @GetMapping("/applicants/{applicantId}")
     public AgentLookupDtos.Applicant applicant(@PathVariable String applicantId, @RequestParam String applicantType) {

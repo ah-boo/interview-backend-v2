@@ -713,15 +713,15 @@ erDiagram
 
 #### `ITV_PROMPT_MST`
 
-**프롬프트** · AI 작업에 보내는 시스템 · 사용자 프롬프트 한 벌이 한 줄. 표만 먼저 만들었고 읽고 쓰는 곳은 아직 없다(2026-12-23)
+**프롬프트** · AI 작업에 보내는 시스템 · 사용자 프롬프트 한 벌이 한 줄. Agent 가 작업 ID 로 읽어 가고(2026-12-24) 맞는 줄이 없으면 Agent 의 파일 프롬프트를 쓴다. 쓰는 화면은 없다
 
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `PROMPT_ID` | 프롬프트 ID | VARCHAR2(20 CHAR) | N | PK | PMT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 PMT2026122300000001. 공용 시퀀스 ITV_CMN_SEQ |
-| 2 | `TASK_ID` | 작업 ID | VARCHAR2(50 CHAR) | N |  | 프롬프트를 쓰는 AI 작업. 값 목록은 아직 정하지 않았다 |
-| 3 | `APLCNT_TYPE` | 지원자 유형 | VARCHAR2(50 CHAR) | Y |  | 값 목록은 아직 정하지 않았다(에이전트 표의 같은 칸은 OPEN · INTERN 같은 코드다) |
-| 4 | `DTL_TYPE` | 상세 구분 | VARCHAR2(50 CHAR) | Y |  | 값 목록은 아직 정하지 않았다 |
-| 5 | `INTV_TYPE` | 면접 종류 | VARCHAR2(50 CHAR) | Y |  | 값 목록은 아직 정하지 않았다(에이전트 표의 면접 종류 코드 INTV_TYPE_CD 는 JOB · PERSONALITY 같은 값이다) |
+| 2 | `TASK_ID` | 작업 ID | VARCHAR2(50 CHAR) | N |  | 프롬프트를 쓰는 AI 작업의 이름(Agent 가 정한다. 예 key_career, question, evaluation_report) |
+| 3 | `APLCNT_TYPE` | 지원자 유형 | VARCHAR2(50 CHAR) | Y |  | Agent 쪽 값이다(NEW_GRAD · EXPERIENCED). 비면 모두에 적용 |
+| 4 | `DTL_TYPE` | 상세 구분 | VARCHAR2(50 CHAR) | Y |  | Agent 쪽 값이다(예 OPEN_RECRUIT, CORP_CAREER). 비면 모두에 적용 |
+| 5 | `INTV_TYPE` | 면접 종류 | VARCHAR2(50 CHAR) | Y |  | Agent 쪽 값이다(JOB · PERSONALITY. 경력의 TECH · HR 이 아니다). 비면 모두에 적용 |
 | 6 | `SYSTEM_PROMPT` | 시스템 프롬프트 | CLOB | Y |  | AI 에 시스템 메시지로 보내는 글 |
 | 7 | `USR_PROMPT` | 사용자 프롬프트 | CLOB | Y |  | AI 에 사용자 메시지로 보내는 글 |
 | 8 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM |

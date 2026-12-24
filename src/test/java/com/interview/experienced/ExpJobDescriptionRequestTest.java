@@ -28,7 +28,7 @@ import com.interview.experienced.generation.repository.ExpQuestionSetRepository;
 import com.interview.support.ApiTestSupport;
 
 /**
- * 경력 JD 를 Agent 요청에 싣는 곳(2026-12-18 사용자 결정): 사전 리포트 · 면접 종류별 리포트(확인할 점) · 질문 만들기.
+ * 경력 JD 가 Agent 로 가는 길(2026-12-18 사용자 결정. 2026-12-24 부터 요청에 싣지 않고 Agent 가 조회로 읽어 간다): 사전 리포트 · 질문 만들기.
  * 지원자의 코드 넷이 모두 맞는 JD 가운데 수정일이 늦은 것을 쓰고, 지운 JD 는 쓰지 않는다.
  * 지원자는 다른 테스트가 쓰지 않는 견본 12번이다.
  */

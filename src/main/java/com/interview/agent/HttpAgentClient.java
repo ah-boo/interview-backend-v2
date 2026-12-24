@@ -162,8 +162,14 @@ public class HttpAgentClient implements AgentClient {
     @Override
     public com.interview.agent.dto.NewGradAgentDtos.Report experiencedPreReport(
             com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request) {
-        return post("/experienced/pre_report", request, com.interview.agent.dto.NewGradAgentDtos.Report.class,
+        com.interview.agent.dto.NewGradAgentDtos.Report report = post("/experienced/pre_report", request,
+                com.interview.agent.dto.NewGradAgentDtos.Report.class,
                 props.timeouts(com.interview.agentconfig.dto.Track.EXPERIENCED).getBriefingSeconds());
+        // 핵심 이력이 없는 답은 실패다(18.5: Agent 도 없으면 502 EMPTY_RESULT). 그대로 저장하면 있던 리포트를 빈 것이 밀어낸다
+        if (report == null || report.getKeyCareers() == null || report.getKeyCareers().isEmpty()) {
+            throw new AgentException(AgentException.MODEL_FAILED, "AI가 보낸 사전 리포트에 내용이 없습니다.", null);
+        }
+        return report;
     }
 
     @Override

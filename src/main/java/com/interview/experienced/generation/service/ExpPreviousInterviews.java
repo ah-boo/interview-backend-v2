@@ -28,10 +28,10 @@ import com.interview.experienced.schedule.repository.ExpInterviewScheduleReposit
 import lombok.RequiredArgsConstructor;
 
 /**
- * 경력 HR면접(HR)이 보는 "앞 면접"(그 지원자의 기술면접 TECH)의 결과(2026-12-21 사용자 결정. API 명세 11.3 · 4.1 previousInterviews).
+ * 경력 HR면접(HR)이 보는 "앞 면접"(그 지원자의 기술면접 TECH)의 결과(2026-12-21 사용자 결정. API 명세 11.3 · 18.5 「앞선 기술면접 결과」).
  * - 앞 면접: 그 지원자의 짝이 맞은(MATCHED) TECH 일정 하나. 방이 끝났고(ENDED) AI 리포트(`ITV_EXP_INTV_RPT`)에 내용이 있을 때만 "결과가 있다".
  *   리포트를 다시 만드는 중(다시 받아 적은 말로)이어도 앞에 만든 내용이 있으면 그것을 쓴다.
- * - Agent 요청에 싣는 값({@link #partsFor})과 화면에 주는 요약({@link #viewOf})을 리포트 내용(API 명세 4.3 ReportContent)에서 옮긴다.
+ * - Agent 가 읽어 가는 지원자 자료에 싣는 값({@link #partsFor})과 화면에 주는 요약({@link #viewOf})을 리포트 내용(API 명세 4.3 ReportContent)에서 옮긴다.
  *   받아 적은 대화 · 지원자 이름 · 면접위원 이름은 싣지 않는다(리포트의 qaHighlights · quote · seqs 도 옮기지 않는다).
  * - 길이는 여기서 자른다: 글은 줄마다 300자, 목록은 5줄, checkResults 는 10줄.
  * 질문을 만들 때 실은 값을 따로 저장하지 않는다(새 표 · 새 칸 없음). 화면의 값은 읽는 때의 리포트다.

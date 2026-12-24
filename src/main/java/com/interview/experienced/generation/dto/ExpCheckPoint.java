@@ -55,7 +55,7 @@ public class ExpCheckPoint {
         List<ExpCheckPoint> out = new ArrayList<ExpCheckPoint>();
         if (summaryItems == null) {
             // 2026-12-24 새 Agent 의 리포트: 요약 칸이 없고 검증해야 할 내용만 있다(issue · reason). 앞의 화면과 질문 경로 · 면접 뒤 리포트가 읽을 수 있게
-            // 제목 · 설명으로 옮긴다. 질문까지 새 Agent 로 옮기면 이 클래스와 함께 지운다
+            // 제목 · 설명으로 옮긴다(질문 화면의 확인할 점 · 면접 뒤 리포트가 아직 이 모양을 읽는다)
             for (JsonNode c : checkPoints == null ? Json.array() : checkPoints) {
                 if (!c.has("issue")) {
                     continue;

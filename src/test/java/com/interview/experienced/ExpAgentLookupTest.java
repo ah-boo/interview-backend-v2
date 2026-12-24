@@ -56,6 +56,9 @@ class ExpAgentLookupTest extends ApiTestSupport {
         assertThat(profile.size()).as("지원자 자료가 비어 있지 않다").isPositive();
         assertThat(profile.toString()).as("이름은 Agent 로 가지 않는다").doesNotContain(applicantRepository.findById(APPLICANT).get().getName());
         assertThat(profile.toString()).as("지원자 번호는 프로필에 없다").doesNotContain(APPLICANT);
+        // Agent 가 실제로 읽어 가는 길에서도 학교명 · 학교 소재지는 가지 않는다(학력 자체는 간다)
+        assertThat(profile.has("학력")).isTrue();
+        assertThat(profile.toString()).as("학교명은 Agent 로 가지 않는다").doesNotContain("학교명").doesNotContain("대학교").doesNotContain("소재지");
         assertThat(found.json.get("attachments")).as("첨부파일 글은 프로필 안에 든다").isEmpty();
 
         internal(HttpMethod.GET, "/internal/v1/applicants/EX-0000-0000?applicantType=EXPERIENCED", null).expect(404);

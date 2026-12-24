@@ -291,6 +291,14 @@ class HttpAgentClientTest {
         }
         respond("/internal/v1/reports", 200, "{\"content\":{\"headline\":\"총평\"}}");
         assertThat(client.createReport(report).getContent().get("headline").asText()).isEqualTo("총평");
+
+        // 경력 사전 리포트(18.5)도 같다: 핵심 이력이 없으면 실패다
+        com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest pre =
+                new com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest("EX-2026-0001", "CORP_CAREER", "JOB");
+        for (String bad : new String[] { "{}", "{\"key_careers\":[]}", "{\"key_careers\":null}", "{\"keyCareers\":[{\"title\":\"다른 칸 이름\"}]}" }) {
+            respond("/experienced/pre_report", 200, bad);
+            assertModelFailed(() -> client.experiencedPreReport(pre));
+        }
     }
 
     private static void assertModelFailed(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {

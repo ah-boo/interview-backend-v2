@@ -133,6 +133,6 @@ POST /rooms/{ERM}/end             LIVE → ENDED. ITV_EXP_INTV_RPT 에 PENDING(�
 ## 7. 블라인드
 
 1. **올리기 · 가져오기**: 신입은 `newgrad-columns.yml` 의 `blind` 열을 읽지 않는다. 경력은 받은 블라인드 항목을 저장하지 않고 이름만 남긴다(`ExpCandidates`).
-2. **Agent 요청**: 지원자 프로필(`CandidatePart.profile`)은 `agentconfig.service.ApplicantSources` 의 목록에 있는 항목만 싣는다. 이름 · 수험번호 · 블라인드 · 병역은 목록에 없다(2026-12-16). 방 context 에도 넣지 않는다(`ExpRoomCallbacks`).
+2. **Agent 로 가는 자료**: 지원자 프로필(Agent 가 읽어 가는 지원자 조회의 `profile`. API 명세 18.3 · 18.5)은 `agentconfig.service.ApplicantSources` 의 목록에 있는 항목만 싣는다. 이름 · 수험번호 · 블라인드 · 병역은 목록에 없다(2026-12-16). 방 context 에도 넣지 않는다(`ExpRoomCallbacks`).
 3. **글 속의 표현**(자소서에 가족 이야기를 쓴 경우 등)은 Agent 가 걸러 `excluded` 로 알려 준다.
 4. `BlindFieldTest` 가 DB · 응답 · Agent 요청 · 방 context 에 블라인드 값이 없는지 검사한다.

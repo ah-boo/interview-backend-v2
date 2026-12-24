@@ -363,7 +363,7 @@ public class ExperiencedScheduleService {
             ObjectNode item = items.addObject();
             item.put("name", comp.path("name").asText(""));
             item.put("description", comp.path("description").asText(""));
-            item.put("good", comp.path("assessment").asText(""));
+            item.put("good", textOrNull(comp.path("assessment")));
             item.put("weak", textOrNull(comp.path("weakness")));
             JsonNode evidence = comp.path("evidence");
             if (evidence.isArray() && evidence.size() > 0) {

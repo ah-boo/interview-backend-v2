@@ -212,7 +212,7 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
             assertThat(api(HttpMethod.PATCH, second, "/api/v1/questions/" + matched, "{" + iv + ",\"asked\":true}").expect(200).json.get("asked")
                     .asBoolean()).isTrue();
         }
-        api(HttpMethod.PATCH, second, "/api/v1/questions/" + recId, "{" + iv + ",\"asked\":true}").expect(200);
+        api(HttpMethod.PATCH, second, "/api/v1/questions/" + recId, "{" + iv + ",\"asked\":true,\"askedAtSeq\":0}").expect(200); // 맞춘 질문(1번 발화)보다 먼저 물은 것으로
         // 리포트 근거에 셀 것: 면접위원마다의 준비된 질문(같은 질문은 한 번) + 둘째가 채택한 꼬리 질문, 물었음은 각자 자기 목록에 한 표시
         java.util.Set<String> prepared = new java.util.HashSet<String>();
         for (JsonNode who : new JsonNode[] { apiGet(first, "/api/v1/interviews/" + key + "/questions").expect(200).json,
@@ -294,14 +294,15 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(objectMapper.writeValueAsString(sentRequest)).contains("\"reportSetting\"").doesNotContain("updatedBy").doesNotContain("updatedAt");
         assertThat(sentRequest.getApplicantDetailType()).isEqualTo(com.interview.experienced.common.service.ExpTypes.toAgent(interview.agent.getApplicantType()));
         assertThat(sentRequest.getAskedQuestions()).hasSize(basis.get("asked").asInt());
-        assertThat(sentRequest.getAskedQuestions()).extracting("kind").contains("FOLLOW_UP");
+        assertThat(sentRequest.getAskedQuestions()).extracting("kind").as("물은 차례대로: 0번 발화 때 물은 꼬리 질문이 1번 발화의 준비된 질문보다 앞")
+                .containsExactlyElementsOf(matched == null ? java.util.Arrays.asList("FOLLOW_UP") : java.util.Arrays.asList("FOLLOW_UP", "PREPARED"));
         assertThat(sentRequest.getAskedQuestions()).extracting("text").doesNotContainNull().doesNotContain("");
         JsonNode items = report.get("report").get("content").get("items");
         assertThat(items.size()).isEqualTo(setting.getItems().size());
         for (int i = 0; i < items.size(); i++) {
             assertThat(items.get(i).get("name").asText()).isEqualTo(setting.getItems().get(i).getName());
             assertThat(items.get(i).get("description").asText()).isEqualTo(setting.getItems().get(i).getDescription());
-            assertThat(items.get(i).get("good").asText().isEmpty()).as("켠 칸만 채운다: 잘 드러난 부분").isEqualTo(!setting.getInclude().isGood());
+            assertThat(items.get(i).get("good").isNull()).as("켠 칸만 채운다: 잘 드러난 부분").isEqualTo(!setting.getInclude().isGood());
             assertThat(items.get(i).get("weak").isNull()).as("켠 칸만 채운다: 미흡했던 부분").isEqualTo(!setting.getInclude().isBad());
             assertThat(items.get(i).get("unknown").isNull()).isTrue();
         }

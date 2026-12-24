@@ -25,7 +25,6 @@ import com.interview.agent.AgentClient;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.ReportBasis;
 import com.interview.agent.dto.ReportDetail;
-import com.interview.agentconfig.dto.AgentConfigDtos;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.agentconfig.service.ReportSettingService;
@@ -390,9 +389,8 @@ public class ExpReportWork {
         request.setBriefingSummary(summaryOf(iv));
         request.setCheckPoints(checkPointsOf(iv));
         if (iv.agent != null) {
-            // 관리자가 정한 리포트 작성대로 쓰게 한다(2026-12-25). 고친 사람의 이름이 든 ReportDto 를 그대로 싣지 않는다
-            AgentConfigDtos.ReportDto setting = reportSettings.get(iv.agent.getId());
-            request.setReportSetting(new AgentConfigDtos.ReportDefaultDto(setting.getItems(), setting.getInclude(), setting.getPrompt()));
+            // 관리자가 정한 리포트 작성대로 쓰게 한다(2026-12-25). 고친 사람의 이름은 싣지 않는다
+            request.setReportSetting(reportSettings.forAi(iv.agent.getId()));
             request.setApplicantDetailType(ExpTypes.toAgent(iv.agent.getApplicantType()));
         }
         request.setAskedQuestions(roomQuestions.asked(iv, room));

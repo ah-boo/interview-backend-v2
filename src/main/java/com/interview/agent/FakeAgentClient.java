@@ -530,7 +530,7 @@ public class FakeAgentClient implements AgentClient {
                     comp.put("description", item.getDescription());
                     comp.put("assessment", setting.getInclude().isGood() ? item.getName() + ": 경험을 사례로 설명했습니다." : "");
                     comp.put("weakness", setting.getInclude().isBad() ? "본인이 맡은 범위는 더 확인이 필요합니다." : "");
-                    comp.put("undetermined", "");
+                    comp.put("undetermined", setting.getInclude().isUnknown() && said == null ? "면접에서 이 항목을 판단할 답변이 없었습니다." : "");
                     ArrayNode evidence = comp.putArray("evidence");
                     if (setting.getInclude().isQuote() && said != null) {
                         evidence.add(said);

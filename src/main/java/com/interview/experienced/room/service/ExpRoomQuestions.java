@@ -279,22 +279,38 @@ public class ExpRoomQuestions {
     public int[] basis(ExpRoomAccess.Interview iv, ExpInterviewSession room) {
         Set<String> all = new HashSet<String>();
         Map<String, AgentDtos.AskedQuestionPart> asked = new LinkedHashMap<String, AgentDtos.AskedQuestionPart>();
-        collect(iv, room, all, asked);
+        collect(iv, room, all, asked, new java.util.IdentityHashMap<AgentDtos.AskedQuestionPart, Integer>());
         return new int[] { all.size(), asked.size() };
     }
 
     /**
      * 그 면접의 면접위원들이 물었음으로 표시한 질문(API 명세 4.3 의 askedQuestions. 2026-12-25): {@link #basis} 가 세는 "물은 질문"과 같은 것이고
      * 같은 질문은 한 번만 싣는다. 준비된 질문은 PREPARED, 예상 꼬리 질문과 채택한 추천은 FOLLOW_UP 이다. 글은 페르소나로 바꾸기 전의 것이다.
+     * 물은 차례대로 싣는다(물었음으로 표시한 때의 발화 번호. 번호가 없는 것은 뒤에).
      */
     public List<AgentDtos.AskedQuestionPart> asked(ExpRoomAccess.Interview iv, ExpInterviewSession room) {
         Map<String, AgentDtos.AskedQuestionPart> asked = new LinkedHashMap<String, AgentDtos.AskedQuestionPart>();
-        collect(iv, room, new HashSet<String>(), asked);
-        return new ArrayList<AgentDtos.AskedQuestionPart>(asked.values());
+        final Map<AgentDtos.AskedQuestionPart, Integer> when = new java.util.IdentityHashMap<AgentDtos.AskedQuestionPart, Integer>();
+        collect(iv, room, new HashSet<String>(), asked, when);
+        List<AgentDtos.AskedQuestionPart> out = new ArrayList<AgentDtos.AskedQuestionPart>();
+        Set<String> texts = new HashSet<String>();
+        for (AgentDtos.AskedQuestionPart part : asked.values()) {
+            if (part.getText() != null && texts.add(part.getText().trim())) { // 글이 같은 것(같은 추천을 두 면접위원이 채택한 때 등)은 한 번만
+                out.add(part);
+            }
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<AgentDtos.AskedQuestionPart>() { // 차례가 같으면 모은 차례 그대로(안정 정렬)
+            @Override
+            public int compare(AgentDtos.AskedQuestionPart a, AgentDtos.AskedQuestionPart b) {
+                return when.get(a).compareTo(when.get(b));
+            }
+        });
+        return out;
     }
 
-    /** 면접위원마다의 질문 목록과 물었음 표시를 모은다: all 은 서로 다른 질문, asked 는 그 가운데 물은 질문(처음 나온 차례대로). */
-    private void collect(ExpRoomAccess.Interview iv, ExpInterviewSession room, Set<String> all, Map<String, AgentDtos.AskedQuestionPart> asked) {
+    /** 면접위원마다의 질문 목록과 물었음 표시를 모은다: all 은 서로 다른 질문, asked 는 그 가운데 물은 질문(처음 나온 차례대로), when 은 물은 때. */
+    private void collect(ExpRoomAccess.Interview iv, ExpInterviewSession room, Set<String> all, Map<String, AgentDtos.AskedQuestionPart> asked,
+            Map<AgentDtos.AskedQuestionPart, Integer> when) {
         List<ExpFollowUpRecommendation> recs = recommendations(room);
         Set<String> seen = new HashSet<String>();
         for (ExpInterviewScheduleInterviewer m : iv.interviewers) {
@@ -326,18 +342,28 @@ public class ExpRoomQuestions {
             for (ExpQuestion q : counted) {
                 String k = "Q:" + (q.getCopiedFromQuestionId() == null ? q.getId() : q.getCopiedFromQuestionId());
                 all.add(k);
-                if (mine.containsKey(q.getId()) && !asked.containsKey(k)) {
-                    asked.put(k, new AgentDtos.AskedQuestionPart(q.getParentQuestionId() == null ? "PREPARED" : "FOLLOW_UP", q.getQuestionText()));
+                if (mine.containsKey(q.getId())) {
+                    if (!asked.containsKey(k)) {
+                        asked.put(k, new AgentDtos.AskedQuestionPart(q.getParentQuestionId() == null ? "PREPARED" : "FOLLOW_UP", q.getQuestionText()));
+                    }
+                    when.merge(asked.get(k), askedAt(mine.get(q.getId())), Math::min); // 두 사람이 표시했으면 먼저 표시한 때
                 }
             }
             for (ExpFollowUpRecommendation r : extra) {
                 String k = "R:" + r.getId();
                 all.add(k);
-                if (mine.containsKey(r.getId()) && !asked.containsKey(k)) {
-                    asked.put(k, new AgentDtos.AskedQuestionPart("FOLLOW_UP", r.getRecommendationText()));
+                if (mine.containsKey(r.getId())) {
+                    if (!asked.containsKey(k)) {
+                        asked.put(k, new AgentDtos.AskedQuestionPart("FOLLOW_UP", r.getRecommendationText()));
+                    }
+                    when.merge(asked.get(k), askedAt(mine.get(r.getId())), Math::min);
                 }
             }
         }
+    }
+
+    private static Integer askedAt(ExpQuestionAskedMark mark) {
+        return mark.getAskedAtSequenceNumber() == null ? Integer.valueOf(Integer.MAX_VALUE) : mark.getAskedAtSequenceNumber();
     }
 
     /** 내 물었음 표시: 질문 ID 또는 추천 ID → 줄. */

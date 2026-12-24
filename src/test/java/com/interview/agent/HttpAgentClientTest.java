@@ -280,15 +280,40 @@ class HttpAgentClientTest {
         assertThat(thrown.getMessage()).isEqualTo("모델이 응답하지 않습니다.");
     }
 
+    /** 리포트 요청의 리포트 작성 설정 · 물은 질문이 API 명세 4.3 의 이름으로 나간다. 설정을 고친 사람은 나가지 않는다(2026-12-25). */
+    @Test
+    void reportRequestCarriesTheReportSettingAndAskedQuestions() {
+        respond("/internal/v1/reports", 200, "{\"content\":{\"headline\":\"총평\"}}");
+        AgentDtos.ReportRequest request = new AgentDtos.ReportRequest();
+        request.setTrack(Track.EXPERIENCED);
+        request.setApplicantDetailType("CORP_CAREER");
+        request.setReportSetting(new com.interview.agentconfig.dto.AgentConfigDtos.ReportDefaultDto(
+                java.util.Collections.singletonList(new com.interview.agentconfig.dto.AgentConfigDtos.ReportItemDto("RPI1", "직무 전문성", "기준")),
+                new com.interview.agentconfig.dto.AgentConfigDtos.Include(true, false, true, false), "점수는 매기지 않는다."));
+        request.setAskedQuestions(java.util.Collections.singletonList(new AgentDtos.AskedQuestionPart("FOLLOW_UP", "왜 그렇게 정했나요?")));
+        client.createReport(request);
+        assertThat(receivedBody.get("/internal/v1/reports"))
+                .contains("\"applicantDetailType\":\"CORP_CAREER\"")
+                .contains("\"reportSetting\":{\"items\":[{\"id\":\"RPI1\",\"name\":\"직무 전문성\",\"description\":\"기준\"}],"
+                        + "\"include\":{\"good\":true,\"bad\":false,\"quote\":true,\"unknown\":false},\"prompt\":\"점수는 매기지 않는다.\"}")
+                .contains("\"askedQuestions\":[{\"kind\":\"FOLLOW_UP\",\"text\":\"왜 그렇게 정했나요?\"}]")
+                .doesNotContain("updatedBy").doesNotContain("updatedAt");
+    }
+
     /** 칸 이름이 다르거나 내용이 빈 답은 실패다: 그대로 저장하면 있던 결과를 빈 것이 밀어낸다(2026-12-24). */
     @Test
     void emptyOrUnknownShapedAnswersAreFailures() {
         AgentDtos.ReportRequest report = new AgentDtos.ReportRequest();
         report.setTrack(Track.EXPERIENCED);
-        for (String bad : new String[] { "{\"model\":\"m1\"}", "{\"content\":{}}", "{\"content\":{\"summary\":\"다른 칸 이름\"}}" }) {
+        // 리포트 항목의 이름 · 기준 · "판단할 답변이 없었습니다"만 있는 답도 빈 것이다(요청의 글과 정해진 글. 2026-12-25)
+        String namesOnly = "{\"content\":{\"headline\":\"\",\"competencies\":[{\"itemId\":\"RPI1\",\"name\":\"직무 전문성\",\"description\":\"기준\","
+                + "\"assessment\":\"\",\"weakness\":\"\",\"undetermined\":\"면접에서 이 항목을 판단할 답변이 없었습니다.\",\"evidence\":[]}]}}";
+        for (String bad : new String[] { "{\"model\":\"m1\"}", "{\"content\":{}}", "{\"content\":{\"summary\":\"다른 칸 이름\"}}", namesOnly }) {
             respond("/internal/v1/reports", 200, bad);
             assertModelFailed(() -> client.createReport(report));
         }
+        respond("/internal/v1/reports", 200, namesOnly.replace("\"weakness\":\"\"", "\"weakness\":\"범위가 불분명했다\""));
+        assertThat(client.createReport(report).getContent().get("competencies").size()).isEqualTo(1);
         respond("/internal/v1/reports", 200, "{\"content\":{\"headline\":\"총평\"}}");
         assertThat(client.createReport(report).getContent().get("headline").asText()).isEqualTo("총평");
 

@@ -10,9 +10,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.interview.agent.dto.AgentLookupDtos;
+import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.service.QuestionPrepService;
 import com.interview.common.ApiException;
+import com.interview.experienced.common.service.ExpTypes;
+import com.interview.experienced.generation.service.ExpAgentLookup;
 import com.interview.newgrad.generation.service.NewGradAgentLookup;
 import com.interview.persona.entity.Persona;
 import com.interview.persona.service.PersonaParts;
@@ -22,7 +25,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Agent 가 사전 리포트 · 질문을 만드는 동안 읽는 조회(API 명세 18.3). 인증은 {@link InternalKeyFilter}.
- * 자료는 주인 기능의 service 가 만들고 여기서는 받아서 넘기기만 한다. 지금은 신입만 받는다(경력은 신입을 다 옮긴 뒤).
+ * 자료는 주인 기능의 service 가 만들고 여기서는 받아서 넘기기만 한다. 신입과 경력을 받는다(경력은 18.5. 2026-12-24).
+ * 경력은 Agent 쪽 유형 · 면접 종류 값을 우리 코드로 바꿔서 찾는다(CORP_CAREER → CAREER, JOB → TECH 등).
  */
 @RestController
 @RequestMapping("/internal/v1")
@@ -30,33 +34,34 @@ import lombok.RequiredArgsConstructor;
 public class AgentLookupController {
 
     private final NewGradAgentLookup newGrad;
+    private final ExpAgentLookup experienced;
     private final QuestionPrepService questionPrep;
     private final PersonaService personas;
 
     @GetMapping("/applicants/{applicantId}")
     public AgentLookupDtos.Applicant applicant(@PathVariable String applicantId, @RequestParam String applicantType) {
-        requireNewGrad(applicantType);
-        return newGrad.applicant(applicantId);
+        return track(applicantType) == Track.EXPERIENCED ? experienced.applicant(applicantId) : newGrad.applicant(applicantId);
     }
 
     /** 그 면접 종류의 에이전트가 쓰는 질문 유형. 에이전트가 없거나 꺼져 있으면 빈 배열(Agent 는 그 면접 종류를 만들지 않는다). */
     @GetMapping("/question-type-rules")
     public List<AgentLookupDtos.QuestionTypeRule> questionTypeRules(@RequestParam String applicantType, @RequestParam String detailType,
             @RequestParam String interviewType) {
-        requireNewGrad(applicantType);
-        return questionPrep.lookupRules(Track.NEW_GRAD, ourType(detailType), interviewType);
+        Track track = track(applicantType);
+        return questionPrep.lookupRules(track, ourType(track, detailType), ourKind(track, interviewType));
     }
 
     @GetMapping("/jobs/{jobId}/jd")
     public AgentLookupDtos.JobDescription jobDescription(@PathVariable String jobId) {
-        return newGrad.jobDescription(jobId);
+        // 주소에 구분이 없다(새 Agent 가 붙이지 않는다). 경력 지원자 번호이면 경력 JD, 아니면 신입(시즌 ID:접수번호)으로 찾는다
+        return experienced.has(jobId) ? experienced.jobDescription(jobId) : newGrad.jobDescription(jobId);
     }
 
     @GetMapping("/generation-settings")
     public AgentLookupDtos.GenerationSetting generationSetting(@RequestParam String applicantType, @RequestParam String detailType,
             @RequestParam String interviewType) {
-        requireNewGrad(applicantType);
-        AgentLookupDtos.GenerationSetting setting = questionPrep.lookupSetting(Track.NEW_GRAD, ourType(detailType), interviewType);
+        Track track = track(applicantType);
+        AgentLookupDtos.GenerationSetting setting = questionPrep.lookupSetting(track, ourType(track, detailType), ourKind(track, interviewType));
         if (setting == null) {
             throw ApiException.notFound("AGENT_NOT_FOUND", "그 유형 · 면접 종류의 에이전트가 없거나 사용하지 않습니다.");
         }
@@ -75,14 +80,27 @@ public class AgentLookupController {
         return out;
     }
 
-    private static void requireNewGrad(String applicantType) {
-        if (!"NEW_GRAD".equals(applicantType)) {
-            throw ApiException.validation("applicantType 은 아직 NEW_GRAD 만 받습니다.");
+    private static Track track(String applicantType) {
+        if ("NEW_GRAD".equals(applicantType)) {
+            return Track.NEW_GRAD;
         }
+        if ("EXPERIENCED".equals(applicantType)) {
+            return Track.EXPERIENCED;
+        }
+        throw ApiException.validation("applicantType 은 NEW_GRAD · EXPERIENCED 만 받습니다.");
     }
 
-    /** Agent 쪽 유형 코드 → 우리 코드. 공채만 다르다(API 명세 18.1). */
-    private static String ourType(String detailType) {
+    /** Agent 쪽 유형 코드 → 우리 코드. 신입은 공채만 다르고(API 명세 18.1), 경력은 넷이 다르다(18.5). */
+    private static String ourType(Track track, String detailType) {
+        if (track == Track.EXPERIENCED) {
+            return ExpTypes.fromAgent(detailType);
+        }
         return "OPEN_RECRUIT".equals(detailType) ? "OPEN" : detailType;
+    }
+
+    /** Agent 쪽 면접 유형 → 우리 면접 종류 코드. 경력만 다르다: JOB → TECH, PERSONALITY → HR(API 명세 1장). */
+    private static String ourKind(Track track, String interviewType) {
+        InterviewType type = track == Track.EXPERIENCED ? InterviewType.of(interviewType) : null;
+        return type == null ? interviewType : type.code(track);
     }
 }

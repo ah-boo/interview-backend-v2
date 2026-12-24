@@ -88,7 +88,9 @@ class NewGradAgentLookupTest extends ApiTestSupport {
 
         internal(HttpMethod.GET, "/internal/v1/applicants/" + id.replace("AL-0001", "AL-9999") + "?applicantType=NEW_GRAD", null).expect(404);
         internal(HttpMethod.GET, "/internal/v1/applicants/AL-0001?applicantType=NEW_GRAD", null).expect(404);
-        internal(HttpMethod.GET, url.replace("NEW_GRAD", "EXPERIENCED"), null).expect(400);
+        // 신입의 pk 는 경력 지원자 번호가 아니다(경력 조회는 ExpAgentLookupTest)
+        internal(HttpMethod.GET, url.replace("NEW_GRAD", "EXPERIENCED"), null).expect(404);
+        internal(HttpMethod.GET, url.replace("NEW_GRAD", "INTERN"), null).expect(400);
     }
 
     @Test

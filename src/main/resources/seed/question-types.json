@@ -7,14 +7,14 @@
     "INTERN:JOB": "newGradJob",
     "SCHOLARSHIP:PERSONALITY": "newGradPersonality",
     "SCHOLARSHIP:JOB": "newGradJob",
-    "PHD:PERSONALITY": "experiencedPersonality",
-    "PHD:JOB": "phdJob",
-    "CAREER:PERSONALITY": "experiencedPersonality",
-    "CAREER:JOB": "careerJob",
-    "CAREER_PHD:PERSONALITY": "experiencedPersonality",
-    "CAREER_PHD:JOB": "careerPhdJob",
-    "CAREER_MASTER:PERSONALITY": "experiencedPersonality",
-    "CAREER_MASTER:JOB": "careerMasterJob"
+    "PHD:HR": "experiencedPersonality",
+    "PHD:TECH": "phdJob",
+    "CAREER:HR": "experiencedPersonality",
+    "CAREER:TECH": "careerJob",
+    "CAREER_PHD:HR": "experiencedPersonality",
+    "CAREER_PHD:TECH": "careerPhdJob",
+    "CAREER_MASTER:HR": "experiencedPersonality",
+    "CAREER_MASTER:TECH": "careerMasterJob"
   },
   "sets": {
     "newGradPersonality": [

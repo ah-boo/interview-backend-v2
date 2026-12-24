@@ -10,6 +10,9 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.interview.agentconfig.dto.InterviewType;
+import com.interview.agentconfig.entity.Agent;
+import com.interview.agentconfig.repository.AgentRepository;
 import com.interview.agentconfig.entity.QuestionType;
 import com.interview.agentconfig.repository.QuestionTypeRepository;
 import com.interview.support.ApiTestSupport;
@@ -21,6 +24,8 @@ class LocalSeedRunnerTest extends ApiTestSupport {
     private LocalSeedRunner runner;
     @Autowired
     private QuestionTypeRepository questionTypeRepository;
+    @Autowired
+    private AgentRepository agentRepository;
 
     @Test
     void questionTypeSeedsPassTheSameChecksAsTheScreen() throws Exception {
@@ -50,6 +55,23 @@ class LocalSeedRunnerTest extends ApiTestSupport {
         // 검사에 걸린 에이전트는 앞에서 들어간 줄까지 하나도 남지 않는다
         assertThat(questionTypeRepository.findByAgentIdAndDeletedFalseOrderBySortOrderAscIdAsc(noRule)).isEmpty();
         assertThat(questionTypeRepository.findByAgentIdAndDeletedFalseOrderBySortOrderAscIdAsc(badRank)).isEmpty();
+    }
+
+    /** 견본 파일의 키는 에이전트의 "유형 코드:면접 종류 코드"다. 경력은 TECH · HR 이라(2026-12-24) 키가 어긋나면 경력에 유형이 하나도 안 들어간다. */
+    @Test
+    void theSeedFileHasASetForEveryDefaultAgent() throws Exception {
+        JsonNode root = new ObjectMapper().readTree(getClass().getResourceAsStream("/seed/question-types.json"));
+        int checked = 0;
+        for (Agent agent : agentRepository.findByDeletedFalse()) {
+            InterviewType type = InterviewType.of(agent.getCode());
+            if (type == null || !type.code(agent.getTrack()).equals(agent.getCode())) {
+                continue; // 다른 테스트가 더한 면접 종류
+            }
+            String key = agent.getApplicantType() + ":" + agent.getCode();
+            assertThat(root.path("sets").path(root.path("agents").path(key).asText()).size()).as(key).isPositive();
+            checked++;
+        }
+        assertThat(checked).as("기본 에이전트 열넷").isGreaterThanOrEqualTo(14);
     }
 
     private String newKind(String admin, String code) throws Exception {

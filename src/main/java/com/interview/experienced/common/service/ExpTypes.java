@@ -57,4 +57,18 @@ public final class ExpTypes {
         }
         return phd ? PHD : null;
     }
+
+    /** 새 Agent 의 경력 유형 코드 → 우리 코드(API 명세 18.5). 그 밖의 값은 그대로 준다. */
+    public static String fromAgent(String detailType) {
+        if ("CORP_CAREER".equals(detailType)) {
+            return CAREER;
+        }
+        if ("CORP_CAREER_PHD".equals(detailType)) {
+            return CAREER_PHD;
+        }
+        if ("CORP_CAREER_MASTER".equals(detailType)) {
+            return CAREER_MASTER;
+        }
+        return "NEW_PHD".equals(detailType) ? PHD : detailType;
+    }
 }

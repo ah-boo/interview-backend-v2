@@ -23,7 +23,7 @@ public final class AgentLookupDtos {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class Applicant {
         private final String applicantId;
-        /** Agent 가 JD 조회에 그대로 돌려보내는 값. 신입은 지원자 pk 와 같다. */
+        /** Agent 가 JD 조회에 그대로 돌려보내는 값. 신입도 경력도 지원자 pk 와 같다. */
         private final String jobId;
         /** 지원자 정보 이름 → 항목 이름 → 값. 이름 · 학교명 · 연락처는 가린 값이다. */
         private final Map<String, Object> profile;

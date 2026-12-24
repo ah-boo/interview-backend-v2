@@ -60,6 +60,16 @@ public class ExpJobDescriptions {
      * </pre>
      */
     static String text(ExpJobDescription jd) {
+        StringBuilder out = new StringBuilder();
+        section(out, "직무", title(jd), true);
+        section(out, "담당업무", jd.getResponsibilities(), false);
+        section(out, "필요역량", jd.getNeededCompetency(), false);
+        section(out, "우대역량", jd.getPreferredCompetency(), false);
+        return out.length() == 0 ? null : out.toString();
+    }
+
+    /** JD 의 제목: "소직무 이름 (사업부 이름 · 대직무 이름 · 중직무 이름)". 빈 칸은 뺀다. */
+    static String title(ExpJobDescription jd) {
         StringBuilder head = new StringBuilder();
         StringBuilder path = new StringBuilder();
         for (String part : new String[] { jd.getDepartmentName(), jd.getLargeJobName(), jd.getMiddleJobName() }) {
@@ -73,12 +83,7 @@ public class ExpJobDescriptions {
         if (path.length() > 0) {
             head.append(head.length() == 0 ? "" : " ").append('(').append(path).append(')');
         }
-        StringBuilder out = new StringBuilder();
-        section(out, "직무", head.toString(), true);
-        section(out, "담당업무", jd.getResponsibilities(), false);
-        section(out, "필요역량", jd.getNeededCompetency(), false);
-        section(out, "우대역량", jd.getPreferredCompetency(), false);
-        return out.length() == 0 ? null : out.toString();
+        return head.toString();
     }
 
     private static void section(StringBuilder out, String title, String body, boolean sameLine) {

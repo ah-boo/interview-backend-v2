@@ -27,9 +27,11 @@ import com.interview.agent.dto.ReportBasis;
 import com.interview.agent.dto.ReportDetail;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.AuditedRow;
+import com.interview.agentconfig.service.ReportSettingService;
 import com.interview.common.JobConfig;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
+import com.interview.experienced.common.service.ExpTypes;
 import com.interview.experienced.generation.dto.ExpCheckPoint;
 import com.interview.experienced.generation.entity.ExpKindReport;
 import com.interview.experienced.generation.entity.ExpPreInterviewReport;
@@ -44,6 +46,7 @@ import com.interview.experienced.room.entity.ExpInterviewUtterance;
 import com.interview.experienced.room.repository.ExpInterviewSessionRepository;
 import com.interview.experienced.room.repository.ExpInterviewUtteranceRepository;
 import com.interview.experienced.room.service.ExpRoomAccess;
+import com.interview.experienced.room.service.ExpRoomQuestions;
 
 /**
  * 경력 면접 뒤의 AI 리포트(2026-12-06. 새 표 `ITV_EXP_INTV_RPT` 가 원본이다. 옛 AI 작업 표 · 리포트 표를 쓰지 않는다).
@@ -65,7 +68,7 @@ public class ExpReportWork {
     private static final Logger log = LoggerFactory.getLogger(ExpReportWork.class);
     private static final String SYSTEM = AuditedRow.SYSTEM;
     /** AI 리포트의 지시문 판. Agent 의 리포트 지시문을 바꾸면 올린다(2026-12-15. v2: 확인할 점이 확인됐는지도 쓴다, 2026-12-16. v3: 면접 종류를 이름이 아니라 코드로 가린다, 2026-12-17) */
-    static final String PROMPT_REPORT = "interview-report-v3";
+    static final String PROMPT_REPORT = "interview-report-v4"; // v4(2026-12-25): 리포트 작성 설정대로 두 번 부른다
 
     private final ExpInterviewReportRepository reportRepository;
     private final ExpInterviewSessionRepository sessionRepository;
@@ -73,6 +76,8 @@ public class ExpReportWork {
     private final ExpPreInterviewReportRepository preReportRepository;
     private final ExpKindReportRepository kindReportRepository;
     private final ExpRoomAccess access;
+    private final ExpRoomQuestions roomQuestions;
+    private final ReportSettingService reportSettings;
     private final ExpMailWork mailWork;
     private final ExpAutoGeneration autoGeneration;
     private final AgentClient agentClient;
@@ -87,6 +92,7 @@ public class ExpReportWork {
     public ExpReportWork(ExpInterviewReportRepository reportRepository, ExpInterviewSessionRepository sessionRepository,
             ExpInterviewUtteranceRepository utteranceRepository, ExpPreInterviewReportRepository preReportRepository,
             ExpKindReportRepository kindReportRepository, ExpRoomAccess access,
+            ExpRoomQuestions roomQuestions, ReportSettingService reportSettings,
             ExpMailWork mailWork, @Lazy ExpAutoGeneration autoGeneration, AgentClient agentClient,
             @Qualifier(JobConfig.EXECUTOR) Executor executor,
             PlatformTransactionManager transactionManager,
@@ -99,6 +105,8 @@ public class ExpReportWork {
         this.preReportRepository = preReportRepository;
         this.kindReportRepository = kindReportRepository;
         this.access = access;
+        this.roomQuestions = roomQuestions;
+        this.reportSettings = reportSettings;
         this.mailWork = mailWork;
         this.autoGeneration = autoGeneration;
         this.agentClient = agentClient;
@@ -380,6 +388,12 @@ public class ExpReportWork {
         request.setTranscript(lines);
         request.setBriefingSummary(summaryOf(iv));
         request.setCheckPoints(checkPointsOf(iv));
+        if (iv.agent != null) {
+            // 관리자가 정한 리포트 작성대로 쓰게 한다(2026-12-25). 고친 사람의 이름은 싣지 않는다
+            request.setReportSetting(reportSettings.forAi(iv.agent.getId()));
+            request.setApplicantDetailType(ExpTypes.toAgent(iv.agent.getApplicantType()));
+        }
+        request.setAskedQuestions(roomQuestions.asked(iv, room));
         return request;
     }
 

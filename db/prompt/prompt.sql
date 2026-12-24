@@ -1,4 +1,4 @@
--- 프롬프트 16건(prompts.json 에서 make_sql.py 가 만들었다. 손으로 고치지 않는다).
+-- 프롬프트 17건(prompts.json · prompts-ours.json 에서 make_sql.py 가 만들었다. 손으로 고치지 않는다).
 -- 표의 줄을 모두 지우고 새로 넣는다. 화면에서 프롬프트를 고치기 시작한 뒤에는 돌리지 않는다(고친 것이 사라진다).
 -- SQL*Plus 는 NLS_LANG=.AL32UTF8 로 돌린다. 글 안의 & 를 묻지 않게 SET DEFINE OFF 를 둔다.
 -- 중간에 오류가 나면 되돌리고 멈춘다(지운 채로 COMMIT 되지 않게).
@@ -474,5 +474,36 @@ INSERT INTO ITV_PROMPT_MST (PROMPT_ID, TASK_ID, APLCNT_TYPE, DTL_TYPE, INTV_TYPE
     || CHR(10) || '{{ guideline | to_json }}'
     || CHR(10) || ''
     || CHR(10) || 'sections 와 verification_results 로 답하세요.',
+    'SYSTEM', SYSTIMESTAMP, 'SYSTEM', SYSTIMESTAMP, 'N');
+-- evaluation_overview / 모두 / 모두 / 모두
+INSERT INTO ITV_PROMPT_MST (PROMPT_ID, TASK_ID, APLCNT_TYPE, DTL_TYPE, INTV_TYPE, SYSTEM_PROMPT, USR_PROMPT, REG_ID, REG_DT, UPD_ID, UPD_DT, DEL_YN) VALUES (
+    'PMT' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_CMN_SEQ.NEXTVAL, 8, '0'),
+    'evaluation_overview', NULL, NULL, NULL,
+    TO_CLOB('당신은 면접이 끝난 뒤 면접위원에게 보낼 인터뷰 평가 리포트의 총평을 쓰는 채용 지원 AI입니다.')
+    || CHR(10) || '면접 대화를 근거로 한 줄 총평, 전체 의견, 강점, 우려, 다음 면접에서 확인할 점을 씁니다.'
+    || CHR(10) || ''
+    || CHR(10) || '규칙'
+    || CHR(10) || '- 대화에 실제로 나온 내용만 근거로 씁니다. 추측하지 않습니다.'
+    || CHR(10) || '- 평가는 면접위원의 몫입니다. 단정하지 말고 관찰한 사실과 근거를 씁니다.'
+    || CHR(10) || '- headline 은 한 줄 총평, overall_comment 는 6~10문장입니다.'
+    || CHR(10) || '- strengths 와 concerns 는 각각 2~4개입니다. 대화에 근거가 없으면 지어내지 말고 비웁니다.'
+    || CHR(10) || '- next_round_checks 는 이번 면접에서 답이 얕았거나 다루지 못해 다음 면접에서 확인할 점입니다.'
+    || CHR(10) || '  사전 리포트의 verification_items 가운데 이번 면접에서 확인되지 않은 것도 넣습니다.'
+    || CHR(10) || '- 점수, 등급, 합격·불합격 의견은 쓰지 않습니다.'
+    || CHR(10) || '- 리포트 생성 지침의 instructions 를 따릅니다.'
+    || CHR(10) || '- 지정한 JSON 형식으로만 답합니다.',
+    TO_CLOB('[면접 종류]')
+    || CHR(10) || '{{ interview_type }}'
+    || CHR(10) || ''
+    || CHR(10) || '[면접 대화]'
+    || CHR(10) || '{{ dialogue | to_json }}'
+    || CHR(10) || ''
+    || CHR(10) || '[사전 리포트]'
+    || CHR(10) || '{{ pre_report | to_json }}'
+    || CHR(10) || ''
+    || CHR(10) || '[리포트 생성 지침]'
+    || CHR(10) || '{{ guideline | to_json }}'
+    || CHR(10) || ''
+    || CHR(10) || 'headline, overall_comment, strengths, concerns, next_round_checks 로 답하세요.',
     'SYSTEM', SYSTIMESTAMP, 'SYSTEM', SYSTIMESTAMP, 'N');
 COMMIT;

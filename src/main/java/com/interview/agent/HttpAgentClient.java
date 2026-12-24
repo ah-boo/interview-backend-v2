@@ -207,10 +207,25 @@ public class HttpAgentClient implements AgentClient {
     public AgentDtos.ReportResponse createReport(AgentDtos.ReportRequest request) {
         AgentDtos.ReportResponse response = post("/internal/v1/reports", request, AgentDtos.ReportResponse.class,
                 props.timeouts(request.getTrack()).getReportSeconds());
-        if (!hasText(response.getContent(), "headline", "overallComment", "competencies")) {
+        if (!reportHasText(response.getContent())) {
             throw new AgentException(AgentException.MODEL_FAILED, "AI가 보낸 면접 리포트에 내용이 없습니다.", null);
         }
         return response;
+    }
+
+    /** AI 가 쓴 글이 하나라도 있는가. 리포트 항목의 이름 · 기준 · "판단할 답변이 없었습니다"는 AI 가 쓴 것이 아니라 세지 않는다(2026-12-25). */
+    private static boolean reportHasText(JsonNode content) {
+        if (hasText(content, "headline", "overallComment")) {
+            return true;
+        }
+        if (content != null) {
+            for (JsonNode competency : content.path("competencies")) {
+                if (hasText(competency, "assessment", "weakness", "evidence")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override

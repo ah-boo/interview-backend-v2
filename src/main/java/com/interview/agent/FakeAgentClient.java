@@ -507,36 +507,40 @@ public class FakeAgentClient implements AgentClient {
                 + "경험을 구체적인 수치로 설명했습니다. 일부 답변은 본인 기여 범위가 불분명했습니다. (가짜 모델)");
         content.putArray("strengths").add("경험을 구체적으로 설명함").add("질문 의도를 정확히 파악함");
         content.putArray("concerns").add("본인 기여 범위가 불분명한 답변이 있음");
-        ArrayNode qa = content.putArray("qaHighlights");
-        AgentDtos.TranscriptLine lastQuestion = null;
-        for (AgentDtos.TranscriptLine line : request.getTranscript()) {
-            if ("INTERVIEWER".equals(line.getSpeaker())) {
-                lastQuestion = line;
-            } else if ("CANDIDATE".equals(line.getSpeaker()) && lastQuestion != null && qa.size() < 3) {
-                ObjectNode item = qa.addObject();
-                item.put("question", lastQuestion.getText());
-                item.put("answerSummary", cut(line.getText(), 80));
-                item.putArray("seqs").add(lastQuestion.getSeq()).add(line.getSeq());
-                lastQuestion = null;
-            }
-        }
+        // 주요 문답 · 이력 검증 · 위험은 2026-12-25 부터 만들지 않는다(빈 배열. API 명세 4.3)
+        content.putArray("qaHighlights");
         ArrayNode competencies = content.putArray("competencies");
-        ArrayNode careerChecks = content.putArray("careerChecks");
+        content.putArray("careerChecks");
         ArrayNode nextRoundChecks = content.putArray("nextRoundChecks");
-        ArrayNode risks = content.putArray("risks");
+        content.putArray("risks");
         if (detailed) {
-            ObjectNode comp = competencies.addObject();
-            comp.put("name", "직무 전문성");
-            comp.put("assessment", "담당했던 업무를 구조적으로 설명했습니다.");
-            comp.putArray("evidence").add("전사에서 확인된 답변");
-            ObjectNode check = careerChecks.addObject();
-            check.put("claim", "이력서의 주요 프로젝트를 주도했다는 주장");
-            check.put("finding", "면접에서 역할과 의사결정 과정을 설명해 대체로 확인됨");
+            // 리포트 항목마다 하나씩 같은 차례로, 리포트 작성에서 켠 칸만 채운다(Agent 와 같은 규칙)
+            com.interview.agentconfig.dto.AgentConfigDtos.ReportDefaultDto setting = request.getReportSetting();
+            if (setting != null) {
+                String said = null;
+                for (AgentDtos.TranscriptLine line : request.getTranscript()) {
+                    if (said == null && "CANDIDATE".equals(line.getSpeaker())) {
+                        said = line.getText();
+                    }
+                }
+                for (com.interview.agentconfig.dto.AgentConfigDtos.ReportItemDto item : setting.getItems()) {
+                    ObjectNode comp = competencies.addObject();
+                    comp.put("itemId", item.getId());
+                    comp.put("name", item.getName());
+                    comp.put("description", item.getDescription());
+                    comp.put("assessment", setting.getInclude().isGood() ? item.getName() + ": 경험을 사례로 설명했습니다." : "");
+                    comp.put("weakness", setting.getInclude().isBad() ? "본인이 맡은 범위는 더 확인이 필요합니다." : "");
+                    comp.put("undetermined", setting.getInclude().isUnknown() && said == null ? "면접에서 이 항목을 판단할 답변이 없었습니다." : "");
+                    ArrayNode evidence = comp.putArray("evidence");
+                    if (setting.getInclude().isQuote() && said != null) {
+                        evidence.add(said);
+                    }
+                }
+            }
             nextRoundChecks.add("협업 방식과 갈등 해결 사례");
             for (AgentDtos.PreviousRound prev : request.getPreviousRounds()) {
                 nextRoundChecks.add("이전 차수(" + prev.getType() + ")에서 남은 확인 사항 재검토");
             }
-            risks.add("이직 사유에 대한 설명이 짧았음");
         }
         content.set("checkResults", detailed ? checkResults(request) : Json.array());
         AgentDtos.ReportResponse response = new AgentDtos.ReportResponse();

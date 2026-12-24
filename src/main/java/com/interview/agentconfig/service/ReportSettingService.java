@@ -56,6 +56,13 @@ public class ReportSettingService {
         return dto(setting(agent.getId()), itemsOf(agent.getId()));
     }
 
+    /** AI 에 보낼 리포트 작성 설정(API 명세 4.3): 항목 · 정리할 내용 · 지침만. 고친 사람과 때는 싣지 않고 이름도 찾지 않는다. */
+    @Transactional(readOnly = true)
+    public AgentConfigDtos.ReportDefaultDto forAi(String agentId) {
+        Agent agent = agents.get(agentId);
+        return content(setting(agent.getId()), itemsOf(agent.getId()));
+    }
+
     @Transactional(readOnly = true)
     public AgentConfigDtos.ReportDefaultDto defaults(String agentId) {
         Agent agent = agents.get(agentId);
@@ -240,14 +247,17 @@ public class ReportSettingService {
 
     /** 사람이 저장한 적 없는 줄(수정아이디 SYSTEM)은 updatedAt · updatedBy 가 null 이다. */
     private AgentConfigDtos.ReportDto dto(ReportSetting setting, List<ReportItem> rows) {
+        AgentConfigDtos.ReportDefaultDto c = content(setting, rows);
+        return new AgentConfigDtos.ReportDto(c.getItems(), c.getInclude(), c.getPrompt(),
+                setting.isUntouched() ? null : Times.toOffset(setting.getUpdatedAt()), agents.names().of(setting.getUpdatedBy()));
+    }
+
+    private AgentConfigDtos.ReportDefaultDto content(ReportSetting setting, List<ReportItem> rows) {
         List<AgentConfigDtos.ReportItemDto> items = new ArrayList<AgentConfigDtos.ReportItemDto>();
         for (ReportItem item : rows) {
             items.add(new AgentConfigDtos.ReportItemDto(item.getId(), item.getName(), nullToEmpty(item.getDescription())));
         }
-        return new AgentConfigDtos.ReportDto(items,
-                new AgentConfigDtos.Include(setting.isIncludeGood(), setting.isIncludeBad(), setting.isIncludeQuote(),
-                        setting.isIncludeUnknown()),
-                nullToEmpty(setting.getPrompt()), setting.isUntouched() ? null : Times.toOffset(setting.getUpdatedAt()),
-                agents.names().of(setting.getUpdatedBy()));
+        return new AgentConfigDtos.ReportDefaultDto(items, new AgentConfigDtos.Include(setting.isIncludeGood(), setting.isIncludeBad(),
+                setting.isIncludeQuote(), setting.isIncludeUnknown()), nullToEmpty(setting.getPrompt()));
     }
 }

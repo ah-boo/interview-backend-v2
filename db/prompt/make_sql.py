@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""prompts.json 으로 프롬프트 표 ITV_PROMPT_MST 의 Oracle INSERT 문을 만든다(표준 라이브러리만).
+"""prompts.json(새 Agent 쪽에서 받은 것) + prompts-ours.json(우리가 더한 것)으로 프롬프트 표 ITV_PROMPT_MST 의 Oracle INSERT 문을 만든다(표준 라이브러리만).
 
     python db/prompt/make_sql.py            → prompt.sql (접두사 없음. 운영용 · 저장소에 넣는다)
     python db/prompt/make_sql.py DEV_       → prompt-DEV_.sql (개발 DB 용. 저장소에 넣지 않는다)
@@ -36,9 +36,9 @@ def unclob(expr):
 
 
 def main():
-    rows = json.load(io.open(os.path.join(HERE, 'prompts.json'), encoding='utf-8'))
+    rows = [r for name in ('prompts.json', 'prompts-ours.json') for r in json.load(io.open(os.path.join(HERE, name), encoding='utf-8'))]
     table, seq = PREFIX + 'ITV_PROMPT_MST', PREFIX + 'ITV_CMN_SEQ'
-    out = [u'-- 프롬프트 %d건(prompts.json 에서 make_sql.py 가 만들었다. 손으로 고치지 않는다).' % len(rows),
+    out = [u'-- 프롬프트 %d건(prompts.json · prompts-ours.json 에서 make_sql.py 가 만들었다. 손으로 고치지 않는다).' % len(rows),
            u'-- 표의 줄을 모두 지우고 새로 넣는다. 화면에서 프롬프트를 고치기 시작한 뒤에는 돌리지 않는다(고친 것이 사라진다).',
            u'-- SQL*Plus 는 NLS_LANG=.AL32UTF8 로 돌린다. 글 안의 & 를 묻지 않게 SET DEFINE OFF 를 둔다.',
            u'-- 중간에 오류가 나면 되돌리고 멈춘다(지운 채로 COMMIT 되지 않게).',

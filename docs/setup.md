@@ -53,7 +53,7 @@ Windows 의 Git Bash 에서 `curl -d '{"한글":...}'` 처럼 한글을 명령�
 | 백엔드 | `http://localhost:8080` | - |
 | Agent | `http://localhost:8000` | `INTERNAL_API_KEY`, `ROOM_TICKET_SECRET` 이 백엔드와 같아야 한다 |
 
-비밀키(`INTERNAL_API_KEY`, `ROOM_TICKET_SECRET`)와 주소는 기본값끼리 이미 맞춰져 있다. 하나는 바꿔야 한다: Agent 의 `BACKEND_MODE` 는 기본값이 `fake`(가짜 백엔드)라, `BACKEND_MODE=http` 로 띄워야 Agent 가 이 백엔드에서 방 정보를 읽고 전사·꼬리질문을 저장한다(agent 레포 `docs/setup.md` 3장).
+비밀키(`INTERNAL_API_KEY`, `ROOM_TICKET_SECRET`)와 주소는 기본값끼리 이미 맞춰져 있다. 하나는 바꿔야 한다: Agent 의 `BACKEND_MODE` 는 기본값이 `fake`(가짜 백엔드)라, `BACKEND_MODE=http` 로 띄워야 Agent 가 이 백엔드에서 방 정보를 읽고 전사·꼬리질문을 저장한다(agent 레포 `docs/setup.md` 3장). 사전 리포트 · 질문도 같다: `fake` 이면 Agent 가 제 견본 지원자만 알아, 이 백엔드의 지원자로 만들면 실패한다.
 
 ## 4. 테스트와 빌드
 
@@ -101,7 +101,8 @@ java -jar build/libs/interview-backend-0.1.0.jar
 | 설정 | 기본 | 뜻 |
 | --- | --- | --- |
 | `app.briefing.night.enabled` · `start` · `end` | `true` · `21:00` · `06:00` | 저녁 자동 생성: 이 시간대에 아직 만든 적이 없는 신입의 질문 · 사전 리포트를 면접일이 가까운 것부터 만든다 |
-| `app.briefing.night.parallel` | `1` | 동시에 만드는 수(1 또는 2). Agent 가 쓰는 LLM 키의 수에 맞춘다 |
+| `app.briefing.night.parallel` | `1` | 동시에 만드는 수(1 또는 2). Agent 가 쓰는 LLM 키의 수에 맞춘다. Agent 가 LLM 을 한 번에 하나만 부르면(`LLM_SERIAL`) 1 로 둔다(키마다 한 줄이면 키의 수) |
+| `app.agent.new-grad.briefing-seconds` · `app.agent.experienced.briefing-seconds` | `120` · `300` | 사전 리포트 · 질문을 만들 때 Agent 를 기다리는 시간(초). 사내 LLM 은 동시에 부르면 10분쯤 잠겨(2026-12-24) Agent 가 LLM 을 한 번에 하나만 부르게 켜는데, 그러면 요청이 줄을 서서 길어진다. **켰으면 600 쯤으로 올린다.** 안 올리면 뒤에 선 요청이 시간 초과로 실패하고 다시 시도해 줄이 더 길어진다(Agent `docs/concurrency.md` 2장) |
 | `app.briefing.night.failure-pause-minutes` | `10` | 실패한 뒤 쉬는 시간. 보는 간격은 아래 `app.new-grad.regen-plan.poll-millis` 를 같이 쓴다(2026-12-22. `app.briefing.night.poll-millis` 는 없앴다) |
 | `app.new-grad.regen-plan.enabled` · `poll-millis` | `true` · `15000` | 신입의 "모두 다시 만들기"와 "사전 리포트 · 질문 n명 만들기"를 차례로 접수하는 일. `poll-millis` 는 신입 접수 셋이 같이 쓰는 간격이다(2026-12-22): 한 번에 예약 → n명 만들기 → 저녁 자동 생성 순서로 본다(사람이 누른 것이 먼저). 주기는 2026-12-16 에 5초에서 15초로 바꿨다(사용자 결정) |
 | `app.experienced.auto-sync` · `auto-sync-cron` | `true` · `0 30 19 * * *` | 경력 지원자 정보를 매일 저녁 7시 30분(업무 시간대)에 스스로 가져온다(2026-12-17). 관리자가 "지원자 정보 가져오기"를 누른 것과 같고 누른 사람은 시스템으로 남는다. 이미 가져오는 중이면 건너뛴다. 그 시각에 서버가 꺼져 있었으면 뜬 직후에 채워서 한 번 돈다(가장 최근의 19:30 뒤로 시작한 불러오기가 없거나 실패뿐일 때. 단추로 가져온 것도 채운 것으로 친다). `false` 면 단추로만 가져온다 |

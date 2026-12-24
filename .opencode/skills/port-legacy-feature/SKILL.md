@@ -60,7 +60,8 @@ description: 기존 사내 코드(Python 백엔드, Vue 화면)에 있던 기능
 5. **업무 규칙.** 기존 코드의 규칙을 문장으로 먼저 적고(주석이나 PR 설명), 그 문장대로 서비스에 구현한다.
    Python 의 동적 처리(딕셔너리 그대로 넘기기, None 허용)는 DTO 와 명시적 검증으로 바꾼다.
 6. **AI 호출 지점.** 기존 코드가 모델을 부르던 자리는 `AgentClient` 호출로 바꾼다.
-   - API 명세 4장에 맞는 호출이 있으면 그것을 쓴다.
+   - API 명세 4장 · 18장에 맞는 호출이 있으면 그것을 쓴다.
+   - 면접 전 작업(사전 리포트 · 질문)은 18장 방식이다: 요청에는 지원자 pk 와 유형만 싣고(`NewGradAgentDtos`), Agent 가 더 봐야 하는 자료는 요청에 넣지 않고 조회(`internal/AgentLookupController`, `AgentLookupDtos`)에 더한다.
    - 없으면 agent 레포에 새 내부 API 가 필요하다 → `change-api-contract` → `AgentClient` 에 메서드 추가 → `HttpAgentClient`, `FakeAgentClient`, `AgentDtos` 를 함께 고친다.
    - Agent 구현이 아직 없어도 `FakeAgentClient` 로 이 레포의 작업은 끝낼 수 있다.
 7. **Java 8 로 쓴다.** Python 코드를 줄 단위로 번역하지 않는다. 컴프리헨션은 for 문으로, f-string 은 문자열 연결로, dataclass 는 Lombok DTO 로.

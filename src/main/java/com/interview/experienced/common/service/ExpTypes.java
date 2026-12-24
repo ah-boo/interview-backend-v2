@@ -71,4 +71,18 @@ public final class ExpTypes {
         }
         return "NEW_PHD".equals(detailType) ? PHD : detailType;
     }
+
+    /** 우리 유형 코드 → 새 Agent 의 경력 유형 코드({@link #fromAgent} 의 거꾸로). 그 밖의 값은 그대로 준다. */
+    public static String toAgent(String typeCode) {
+        if (CAREER.equals(typeCode)) {
+            return "CORP_CAREER";
+        }
+        if (CAREER_PHD.equals(typeCode)) {
+            return "CORP_CAREER_PHD";
+        }
+        if (CAREER_MASTER.equals(typeCode)) {
+            return "CORP_CAREER_MASTER";
+        }
+        return PHD.equals(typeCode) ? "NEW_PHD" : typeCode;
+    }
 }

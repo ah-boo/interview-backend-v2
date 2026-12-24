@@ -71,7 +71,10 @@ public class ExpPreInterviewReport extends AuditedRow {
     @Column(name = "NEXT_ATMPT_DT")
     private LocalDateTime nextAttemptAt;
 
-    /** 사전 리포트 전체(JSON: headline, keyPoints, strengths, checkPoints, timeline, excluded. 신입과 같다). 다 만들기 전 · 실패는 NULL. */
+    /**
+     * 2026-12-24 부터 만든 줄은 늘 NULL 이다: 이 줄은 AI 를 부르지 않고 상태와 그때의 첨부파일만 적는다(내용은 면접 종류별 줄 {@link ExpKindReport} 에 있다).
+     * 그전에 만든 줄은 사전 리포트 전체(JSON: headline, keyPoints, strengths, checkPoints, timeline, excluded).
+     */
     @Lob
     @Convert(converter = JsonNodeConverter.class)
     @Column(name = "CONT")
@@ -83,7 +86,7 @@ public class ExpPreInterviewReport extends AuditedRow {
     @Column(name = "AI_MODEL_NM", length = 100)
     private String aiModelName;
 
-    /** 만들 때 쓴 지시문 판(서버가 정한 글자, common-report-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. */
+    /** 2026-12-24 부터 만든 줄은 늘 NULL(AI 를 부르지 않는다). 그전의 줄: 만들 때 쓴 지시문 판(common-report-v2). */
     @Column(name = "PROMPT_VER", length = 30)
     private String promptVersion;
 

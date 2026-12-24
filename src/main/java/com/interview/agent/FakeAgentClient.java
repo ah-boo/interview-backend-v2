@@ -113,6 +113,9 @@ public class FakeAgentClient implements AgentClient {
     private com.interview.newgrad.generation.service.NewGradAgentLookup newGradLookup;
     @org.springframework.beans.factory.annotation.Autowired
     @org.springframework.context.annotation.Lazy
+    private com.interview.experienced.generation.service.ExpAgentLookup experiencedLookup;
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
     private com.interview.agentconfig.service.QuestionPrepService questionPrep;
     @org.springframework.beans.factory.annotation.Autowired
     @org.springframework.context.annotation.Lazy
@@ -342,6 +345,54 @@ public class FakeAgentClient implements AgentClient {
             throw new AgentException("NO_INTERVIEW_TYPE", "이 유형에 쓰는 면접 종류가 없습니다.", null);
         }
         return response;
+    }
+
+    /**
+     * 경력 사전 리포트(API 명세 18.5): 그 면접 종류의 핵심 이력 하나와, 질문 유형마다 검증해야 할 내용 하나(순위가 높은 것부터).
+     * 진짜 Agent 처럼 지원자 조회를 읽는다. 진짜와 다른 점: 질문 유형이 하나도 없어도 에이전트가 있으면 리포트를 준다.
+     */
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.Report experiencedPreReport(
+            com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request) {
+        record(request);
+        experiencedLookup.applicant(request.getApplicantId());
+        String job = experiencedLookup.jobDescription(request.getApplicantId()).getTitle();
+        failOrHold(job);
+        com.interview.agentconfig.dto.Track track = com.interview.agentconfig.dto.Track.EXPERIENCED;
+        String type = com.interview.experienced.common.service.ExpTypes.fromAgent(request.getDetailType());
+        String kind = com.interview.agentconfig.dto.InterviewType.valueOf(request.getInterviewType()).code(track);
+        if (questionPrep.lookupSetting(track, type, kind) == null) {
+            throw new AgentException("NO_INTERVIEW_TYPE", "이 유형에 쓰는 면접 종류가 없습니다.", null);
+        }
+        com.interview.agent.dto.NewGradAgentDtos.Evidence evidence = new com.interview.agent.dto.NewGradAgentDtos.Evidence();
+        evidence.setSource("근무경력 > 담당업무");
+        evidence.setQuote("지원서에 적은 글의 한 부분");
+        com.interview.agent.dto.NewGradAgentDtos.Report report = new com.interview.agent.dto.NewGradAgentDtos.Report();
+        report.setInterviewType(request.getInterviewType());
+        report.setUsedJd("JOB".equals(request.getInterviewType()));
+        com.interview.agent.dto.NewGradAgentDtos.KeyCareer career = new com.interview.agent.dto.NewGradAgentDtos.KeyCareer();
+        career.setTitle(job + " 지원 · " + request.getInterviewType() + " 면접에서 볼 이력");
+        career.setSummary("지원서에 적은 학력 · 경력 · 활동 가운데 이 면접과 관계있는 것을 모았다.");
+        career.getEvidence().add(evidence);
+        report.getKeyCareers().add(career);
+        List<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule> rules = new ArrayList<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule>(
+                questionPrep.lookupRules(track, type, kind));
+        Collections.sort(rules, new java.util.Comparator<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule>() {
+            @Override
+            public int compare(com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule x, com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule y) {
+                return Integer.compare(x.getPriority(), y.getPriority());
+            }
+        });
+        for (com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule rule : rules) {
+            com.interview.agent.dto.NewGradAgentDtos.VerificationItem item = new com.interview.agent.dto.NewGradAgentDtos.VerificationItem();
+            item.setQuestionTypeCode(rule.getCode());
+            item.setIssue(rule.getName() + "에서 본인이 한 범위");
+            item.setReason(rule.getName() + "와 관계있는 경험에서 본인이 직접 맡은 일과 그 결과를 확인한다.");
+            item.setPriority(Integer.valueOf(rule.getPriority()));
+            item.getEvidence().add(evidence);
+            report.getVerificationItems().add(item);
+        }
+        return report;
     }
 
     @Override

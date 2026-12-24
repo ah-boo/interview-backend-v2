@@ -359,19 +359,41 @@ public class ExpReportWork {
             lines.add(new AgentDtos.TranscriptLine(u.getSequenceNumber().intValue(), u.getSpeaker(), text == null ? "" : text));
         }
         request.setTranscript(lines);
-        request.setBriefingSummary(summaryOf(iv.schedule.getApplicantNumber()));
+        request.setBriefingSummary(summaryOf(iv));
         request.setCheckPoints(checkPointsOf(iv));
         return request;
     }
 
-    /** 그 지원자의 지금 쓰는 사전 리포트의 내용(없으면 빈 것). */
-    private JsonNode summaryOf(String applicantId) {
-        for (ExpPreInterviewReport p : preReportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
-            if (p.isCurrent() && p.getContent() != null) {
+    /**
+     * 그 면접에서 쓸 지원자 요약 { headline, keyPoints[] }(없으면 빈 것). 면접 뒤 리포트와 면접 방(꼬리 질문 추천의 지원자 요약)이 함께 쓴다.
+     * 2026-12-24 앞에 만든 사전 리포트면 공통 요약 그대로다. 새 Agent 로 만든 것이면 공통 줄에 내용이 없으므로 그 면접 종류의 핵심 이력에서 옮긴다:
+     * 첫 이력의 제목이 한 줄 평, 이력마다 "제목: 요약" 한 줄.
+     */
+    public JsonNode summaryOf(ExpRoomAccess.Interview iv) {
+        List<String> applicant = Collections.singletonList(iv.schedule.getApplicantNumber());
+        for (ExpPreInterviewReport p : preReportRepository.findByApplicantNumberInAndDeletedFalse(applicant)) {
+            if (p.isCurrent() && p.getContent() != null && p.getContent().isObject() && p.getContent().size() > 0) {
                 return p.getContent();
             }
         }
-        return Json.object();
+        com.fasterxml.jackson.databind.node.ObjectNode out = Json.object();
+        for (ExpKindReport k : kindReportRepository.findByApplicantNumberInAndDeletedFalse(applicant)) {
+            if (iv.agent == null || !k.isCurrent() || !iv.agent.getId().equals(k.getAgentId()) || k.getCareerSummary() == null
+                    || !k.getCareerSummary().isArray()) {
+                continue;
+            }
+            com.fasterxml.jackson.databind.node.ArrayNode points = out.putArray("keyPoints");
+            for (JsonNode c : k.getCareerSummary()) {
+                String title = c.path("title").asText("").trim();
+                String summary = c.path("summary").asText("").trim();
+                if (!out.has("headline")) {
+                    out.put("headline", title);
+                }
+                points.add(title.isEmpty() || summary.isEmpty() ? title + summary : title + ": " + summary);
+            }
+            return out;
+        }
+        return out;
     }
 
     /** 면접 전에 만든 그 면접 종류의 확인할 점(지금 쓰는 면접 종류별 리포트의 것. 없으면 빈 목록). */

@@ -29,6 +29,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.AgentClient;
 import com.interview.agent.dto.AgentDtos;
+import com.interview.agent.dto.NewGradAgentDtos;
 import com.interview.agentconfig.dto.AgentConfigDtos;
 import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.dto.Track;
@@ -43,6 +44,7 @@ import com.interview.common.json.Json;
 import com.interview.experienced.attachment.entity.ExpAttachment;
 import com.interview.experienced.attachment.repository.ExpAttachmentRepository;
 import com.interview.experienced.common.service.ExpStore;
+import com.interview.experienced.common.service.ExpTypes;
 import com.interview.experienced.common.service.ExperiencedProperties;
 import com.interview.experienced.generation.dto.ExpCheckPoint;
 import com.interview.experienced.generation.entity.ExpKindReport;
@@ -74,19 +76,18 @@ import com.interview.persona.service.PersonaService;
  * (성공 · 실패) 돈다. ②가 끝내 실패하면 질문은 확인할 점 없이 앞의 방식으로 만든다.
  * 2026-12-21(사용자 결정: HR면접은 기술면접 뒤에): HR면접(HR)의 ② · ③ 요청에는 그 지원자의 끝난 기술면접(TECH)의 AI 리포트를
  * previousInterviews 로 싣는다({@link ExpPreviousInterviews}). 언제 만들기 시작하는지(기다림)는 {@link ExpAutoGeneration} 이 정한다.
+ * 2026-12-24(새 Agent 이식 4단계. API 명세 18.5): ①은 AI 를 부르지 않고 상태와 그때의 첨부파일만 적는다. ②가 면접 종류마다 새 Agent 의
+ * /experienced/pre_report 를 불러 핵심 이력 · 검증해야 할 내용을 받는다(지원자 자료는 Agent 가 이 서버의 조회로 읽어 간다. HR면접이 보는 기술면접의
+ * 결과도 그 조회의 프로필에 실린다: {@link ExpAgentLookup}). ③은 아직 옛 경로다: 검증해야 할 내용을 확인할 점으로 옮겨 보낸다({@link ExpCheckPoint}).
  * 첨부파일에서 제대로 뽑은 글(OK)은 프로필의 「첨부파일.내용」으로 Agent 에 간다(2026-12-23 사용자 결정). 글 속의 이름 · 학교명 · 연락처는 가린다({@link com.interview.agentconfig.service.ProfileMask}).
  */
 @Component
 public class ExpGeneration {
 
     private static final Logger log = LoggerFactory.getLogger(ExpGeneration.class);
-    private static final List<String> SUMMARY_ONLY = Collections.singletonList("SUMMARY");
     private static final List<String> QUESTIONS_ONLY = Collections.singletonList("QUESTIONS");
-    /** 면접 종류별 리포트(2026-12-15): 질문 유형마다 요약 한 칸 + 확인할 점 하나. */
-    private static final List<String> KIND_PARTS = Arrays.asList("KIND_SUMMARY", "CHECK_POINTS");
-    /** 지시문 판(prompt_version, 2026-12-15). 서버가 정한 글자다(Agent 가 돌려주지 않는다). 신입과 같은 글자. */
-    public static final String PROMPT_COMMON = "common-report-v2"; // v2(2026-12-16): 지원자 프로필을 대상 조건과 같은 이름으로
-    public static final String PROMPT_KIND = "kind-report-v6"; // v6(2026-12-21): HR면접의 확인할 점이 앞 면접(기술면접)의 결과를 본다. v5(2026-12-18): 확인할 점이 직무 기술서(JD)를 본다. v4(2026-12-17): 면접 종류를 코드로 가리킨다. v3(2026-12-16): 지원자 프로필 이름표 · 시스템 계산. v2(2026-12-15): 학력 · 경력 요약(career)
+    /** 지시문 판(prompt_version). 서버가 정한 글자다(Agent 가 돌려주지 않는다). 신입과 같은 글자. 공통 줄은 AI 를 부르지 않아 비운다(2026-12-24). */
+    public static final String PROMPT_KIND = "new-agent-report-v1"; // 앞: kind-report-v6(질문 유형마다 요약 한 칸 + 확인할 점 하나. 옛 Agent 의 /internal/v1/briefings)
     public static final String PROMPT_QUESTIONS = "questions-v4"; // v4(2026-12-21): HR면접의 질문이 앞 면접(기술면접)의 결과를 본다. v3(2026-12-18): 확인할 점에서 만드는 질문도 직무 기술서(JD)를 본다. v2(2026-12-16): 지원자 프로필 이름표 · 시스템 계산
     /** 페르소나 묶음(말투만 바꾸기, 2026-12-15). */
     static final String PROMPT_RESTYLE = "restyle-v1";
@@ -396,71 +397,25 @@ public class ExpGeneration {
 
     // ---- 사전 리포트 ----
 
-    /** 사전 리포트 한 줄을 만든다(다른 스레드에서). 끝나면(성공 · 실패) 기다리던 질문 묶음을 돌린다. */
+    /**
+     * 사전 리포트의 공통 줄을 끝낸다(다른 스레드에서). 2026-12-24 부터 AI 를 부르지 않는다: 그때의 첨부파일을 적고 지금 쓰는 줄로 바꾸기만 한다
+     * (내용은 면접 종류별 줄이 각자 새 Agent 를 불러 만든다. {@link #executeKind}). 끝나면(성공 · 실패) 기다리던 면접 종류별 리포트와 질문 묶음을 돌린다.
+     */
     void executeReport(final String reportId) {
         working.add(reportId);
         try {
-            final String[] blocked = { null };
-            AgentDtos.BriefingRequest request = tx.execute(status -> {
-                ExpPreInterviewReport report = reportRepository.findById(reportId).orElse(null);
-                if (report == null || report.isDeleted() || !ExpPreInterviewReport.RUNNING.equals(report.getGenerationStatus())) {
-                    return null;
-                }
-                // 멈춘 줄을 가리는 기준은 Agent 를 부르기 시작한 때다(대기열에서 기다린 시간은 세지 않는다)
-                LocalDateTime now = Times.now();
-                report.setLastAttemptedAt(now);
-                reportRepository.save(report);
-                recordFiles(report, now);
-                // 그 지원자의 줄만 읽는다(2026-12-07. 지원자마다 부르므로 전체를 읽으면 지원자 수의 제곱으로 늘어난다)
-                ExpStore.Snapshot data = store.one(report.getApplicantNumber());
-                ObjectNode row = data.applicant(report.getApplicantNumber());
-                if (row == null) {
-                    blocked[0] = "지원자 정보가 없습니다.";
-                    return new AgentDtos.BriefingRequest();
-                }
-                AgentDtos.BriefingRequest r = baseRequest(data, row);
-                // 사전 리포트는 면접 종류와 상관없이 지원자마다 하나다. 요청의 면접 종류 칸은 인성으로 채운다
-                r.setInterviewType(InterviewType.PERSONALITY);
-                r.setQuestionCount(new AgentDtos.QuestionCount(0, 0));
-                r.setParts(SUMMARY_ONLY);
-                // 지원자의 코드 넷이 모두 맞는 JD(2026-12-18). 없으면 싣지 않는다
-                r.setJdText(jobDescriptions.textFor(report.getApplicantNumber()));
-                return r;
-            });
-            if (request == null) {
-                return;
-            }
-            String error = blocked[0];
-            AgentDtos.BriefingResponse response = null;
-            if (error == null) {
-                try {
-                    response = agentClient.createBriefing(request);
-                    if (response == null || response.getSummary() == null || response.getSummary().isNull()) {
-                        error = "AI가 사전 리포트를 만들지 못했습니다.";
-                    }
-                } catch (RuntimeException e) {
-                    error = message(e);
-                }
-            }
-            final String failed = error;
-            final boolean retryable = blocked[0] == null;
-            final AgentDtos.BriefingResponse result = response;
             Boolean finished = tx.execute(status -> {
-                // 잠그고 읽는다: 불러오기가 이 줄을 지우는 중이면 끝날 때까지 기다린 뒤, 지워졌으면 결과를 버린다(2026-12-17)
+                // 잠그고 읽는다: 불러오기가 이 줄을 지우는 중이면 끝날 때까지 기다린 뒤, 지워졌으면 그만둔다(2026-12-17)
                 ExpPreInterviewReport report = reportRepository.findLocked(reportId).orElse(null);
                 if (report == null || report.isDeleted() || !ExpPreInterviewReport.RUNNING.equals(report.getGenerationStatus())) {
                     return Boolean.FALSE;
                 }
                 LocalDateTime now = Times.now();
-                if (failed != null) {
-                    return Boolean.valueOf(failReport(report, failed, retryable, now));
-                }
-                ObjectNode content = result.getSummary().isObject() ? ((ObjectNode) result.getSummary()).deepCopy() : Json.object();
-                ArrayNode excluded = content.putArray("excluded");
-                if (result.getExcluded() != null) {
-                    for (String x : result.getExcluded()) {
-                        excluded.add(x);
-                    }
+                report.setLastAttemptedAt(now);
+                recordFiles(report, now);
+                // 그 지원자의 줄만 읽는다(2026-12-07. 지원자마다 부르므로 전체를 읽으면 지원자 수의 제곱으로 늘어난다)
+                if (store.one(report.getApplicantNumber()).applicant(report.getApplicantNumber()) == null) {
+                    return Boolean.valueOf(failReport(report, "지원자 정보가 없습니다.", false, now));
                 }
                 for (ExpPreInterviewReport other : reportRepository
                         .findByApplicantNumberInAndDeletedFalse(Collections.singletonList(report.getApplicantNumber()))) {
@@ -470,9 +425,9 @@ public class ExpGeneration {
                         reportRepository.save(other);
                     }
                 }
-                report.setContent(content);
-                report.setAiModelName(cut(result.getModel(), 100));
-                report.setPromptVersion(PROMPT_COMMON);
+                report.setContent(null);
+                report.setAiModelName(null);
+                report.setPromptVersion(null);
                 report.setGenerationStatus(ExpPreInterviewReport.SUCCEEDED);
                 report.setFailureReason(null);
                 report.setGeneratedAt(now);
@@ -557,7 +512,7 @@ public class ExpGeneration {
     // ---- 면접 종류별 리포트(요약 + 확인할 점. 2026-12-15) ----
 
     /**
-     * 면접 종류별 리포트 한 줄을 만든다(다른 스레드에서): 그 면접 종류의 질문 유형마다 요약 한 칸과 확인할 점 하나.
+     * 면접 종류별 리포트 한 줄을 만든다(다른 스레드에서): 새 Agent 의 /experienced/pre_report 를 한 번 불러 핵심 이력과 검증해야 할 내용을 받는다(2026-12-24. API 명세 18.5).
      * 사전 리포트(공통 부분)가 만드는 중 · 다시 시도 기다림이면 기다린다(그쪽이 끝날 때 다시 불린다). 끝나면(성공 · 실패) 기다리던 질문 묶음을 돌린다.
      */
     void executeKind(final String kindId) {
@@ -565,7 +520,7 @@ public class ExpGeneration {
         final boolean[] waiting = { false };
         try {
             final String[] blocked = { null };
-            AgentDtos.BriefingRequest request = tx.execute(status -> {
+            final String[] target = tx.execute(status -> {
                 ExpKindReport kind = kindRepository.findById(kindId).orElse(null);
                 if (kind == null || kind.isDeleted() || !ExpPreInterviewReport.RUNNING.equals(kind.getGenerationStatus())) {
                     return null;
@@ -576,26 +531,27 @@ public class ExpGeneration {
                 }
                 kind.setLastAttemptedAt(Times.now());
                 kind.setPromptVersion(PROMPT_KIND);
-                AgentDtos.BriefingRequest made;
+                String[] made;
                 try {
-                    made = kindRequest(kind);
+                    made = kindTarget(kind);
                 } catch (IllegalStateException e) {
                     blocked[0] = e.getMessage();
-                    made = new AgentDtos.BriefingRequest();
+                    made = new String[0];
                 }
                 kindRepository.save(kind);
                 return made;
             });
-            if (request == null) {
+            if (target == null) {
                 return;
             }
             String error = blocked[0];
-            AgentDtos.BriefingResponse response = null;
+            NewGradAgentDtos.Report response = null;
             if (error == null) {
                 try {
-                    response = agentClient.createBriefing(request);
-                    if (response == null || response.getKindSummary() == null || response.getKindSummary().isNull()) {
-                        error = "AI가 면접 종류별 요약을 만들지 못했습니다.";
+                    // 오래 걸리므로 트랜잭션 밖에서 부른다. 지원자 자료는 보내지 않는다: Agent 가 만드는 동안 이 서버의 조회(API 명세 18.3)를 읽어 간다
+                    response = agentClient.experiencedPreReport(new NewGradAgentDtos.PreQuestionsRequest(target[0], target[1], target[2]));
+                    if (response == null) {
+                        error = "AI가 사전 리포트를 만들지 못했습니다.";
                     }
                 } catch (RuntimeException e) {
                     error = message(e);
@@ -603,7 +559,7 @@ public class ExpGeneration {
             }
             final String failed = error;
             final boolean retryable = blocked[0] == null;
-            final AgentDtos.BriefingResponse result = response;
+            final NewGradAgentDtos.Report result = response;
             Boolean finished = tx.execute(status -> {
                 // 잠그고 읽는다(지우는 중인 불러오기를 기다린다). 지워졌으면 결과를 버린다(2026-12-17)
                 ExpKindReport kind = kindRepository.findLocked(kindId).orElse(null);
@@ -614,7 +570,7 @@ public class ExpGeneration {
                 if (failed != null) {
                     return Boolean.valueOf(failKind(kind, failed, retryable, now));
                 }
-                saveKindItems(kind, result, now);
+                saveKindItems(kind, result);
                 for (ExpKindReport other : kindRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(kind.getApplicantNumber()))) {
                     if (other.isCurrent() && !other.getId().equals(kind.getId()) && other.getAgentId().equals(kind.getAgentId())) {
                         other.setCurrent(Boolean.FALSE);
@@ -622,7 +578,8 @@ public class ExpGeneration {
                         kindRepository.save(other);
                     }
                 }
-                kind.setAiModelName(cut(result.getModel(), 100));
+                // 새 Agent 는 쓴 모델을 돌려주지 않는다
+                kind.setAiModelName(null);
                 kind.setGenerationStatus(ExpPreInterviewReport.SUCCEEDED);
                 kind.setFailureReason(null);
                 kind.setGeneratedAt(now);
@@ -658,100 +615,77 @@ public class ExpGeneration {
     }
 
     /**
-     * 요청: 그 에이전트의 질문 유형과 공통 부분의 요약(있으면)으로 질문 유형마다 요약 한 칸과 확인할 점 하나를 만든다.
-     * 쓴 공통 리포트를 줄에 적는다. 그 면접 종류가 없거나 쓰지 않거나 지원자 정보가 없으면 만들 수 없다(IllegalStateException. 다시 시도하지 않는다).
+     * 새 Agent 로 보낼 것 { 지원자 번호, Agent 쪽 유형 코드, 면접 유형(JOB · PERSONALITY) }. 쓴 공통 줄을 줄에 적는다.
+     * 그 면접 종류가 없거나 쓰지 않거나, 지원자 정보가 없거나, 지원자 번호를 주소에 넣을 수 없으면 만들 수 없다(IllegalStateException. 다시 시도하지 않는다).
      */
-    private AgentDtos.BriefingRequest kindRequest(ExpKindReport kind) {
+    private String[] kindTarget(ExpKindReport kind) {
         AgentConfigDtos.AgentDto agent = agentById(kind.getAgentId());
         InterviewType type = agent == null ? null : ExpQuestions.interviewType(agent.getInterviewType());
         if (agent == null || !agent.isEnabled() || type == null) {
             throw new IllegalStateException("이 면접 종류는 없거나 사용하지 않아 면접 종류별 리포트를 만들 수 없습니다.");
         }
-        ExpStore.Snapshot data = store.one(kind.getApplicantNumber());
-        ObjectNode row = data.applicant(kind.getApplicantNumber());
-        if (row == null) {
+        String applicantId = kind.getApplicantNumber();
+        if (store.one(applicantId).applicant(applicantId) == null) {
             throw new IllegalStateException("지원자 정보가 없습니다.");
         }
-        AgentDtos.BriefingRequest request = baseRequest(data, row);
-        request.setInterviewType(type);
-        request.setQuestionCount(new AgentDtos.QuestionCount(0, 0));
-        request.setQuestionSetting(questionPrepService.findFor(Track.EXPERIENCED, agent.getApplicantType(), agent.getInterviewType()));
-        request.setParts(KIND_PARTS);
-        // 확인할 점이 지원 직무의 JD 를 보게 싣는다(2026-12-18). Agent 는 면접 종류별 요약에는 넣지 않는다
-        request.setJdText(jobDescriptions.textFor(kind.getApplicantNumber()));
-        // HR면접이면 끝난 기술면접의 AI 리포트를 싣는다(2026-12-21. API 명세 4.1 previousInterviews). 없으면 보내지 않는다
-        request.setPreviousInterviews(previousInterviews.partsFor(kind.getApplicantNumber(), agent.getInterviewType()));
+        // Agent 가 지원자 번호를 조회 주소에 그대로 넣는다(API 명세 18.5)
+        if (applicantId.matches(".*[/?#%].*")) {
+            throw new IllegalStateException("지원자 번호에 / ? # % 가 있어 AI 에 보낼 수 없습니다.");
+        }
         kind.setPreInterviewReportId(null);
-        for (ExpPreInterviewReport r : reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(kind.getApplicantNumber()))) {
-            if (r.isCurrent() && r.getContent() != null && r.getContent().isObject()) {
-                ObjectNode summary = r.getContent().deepCopy();
-                summary.remove("excluded");
-                request.setSummary(summary);
+        for (ExpPreInterviewReport r : reportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
+            if (r.isCurrent()) {
                 kind.setPreInterviewReportId(r.getId());
             }
         }
-        return request;
+        return new String[] { applicantId, ExpTypes.toAgent(agent.getApplicantType()), type.name() };
     }
 
     /**
-     * 결과를 칸으로 넣는다: 그 에이전트의 질문 유형 순서대로, 요약이 온 질문 유형마다 한 칸(요약 + 근거 + 확인할 점)을 리포트 줄의 JSON 칸 둘에(2026-12-15).
-     * 질문 유형의 이름이 맞지 않는 것은 뺀다. 확인할 점이 오지 않은 칸은 제목 · 설명을 비운다.
+     * 받은 리포트를 줄의 JSON 칸에 넣는다(2026-12-24. 신입과 같은 모양). 받은 차례 그대로이고 값은 자르지 않는다.
+     * <br>- CARR_SUMM: 핵심 이력 [{ title, summary, evidence[{ source, quote }] }]
+     * <br>- CHK_PNT: 검증해야 할 내용 [{ questionTypeId, questionTypeName, issue, reason, priority, evidence[] }]
+     * <p>앞의 모양(요약 칸 · 확인할 점 · { headline, text })은 다시 만들기 전의 줄에만 남아 있다.
      */
-    private void saveKindItems(ExpKindReport kind, AgentDtos.BriefingResponse response, LocalDateTime now) {
-        Map<String, JsonNode> summaries = new HashMap<String, JsonNode>();
-        for (JsonNode item : response.getKindSummary().path("items")) {
-            String name = item.path("questionTypeName").asText("").trim();
-            if (!name.isEmpty() && !item.path("summary").asText("").trim().isEmpty() && !summaries.containsKey(name)) {
-                summaries.put(name, item);
-            }
-        }
-        Map<String, AgentDtos.CheckPointPart> points = new HashMap<String, AgentDtos.CheckPointPart>();
-        for (AgentDtos.CheckPointPart c : response.getCheckPoints() == null ? new ArrayList<AgentDtos.CheckPointPart>() : response.getCheckPoints()) {
-            String name = c == null || c.getQuestionTypeName() == null ? "" : c.getQuestionTypeName().trim();
-            if (!name.isEmpty() && c.getTitle() != null && !c.getTitle().trim().isEmpty() && !points.containsKey(name)) {
-                points.put(name, c);
-            }
-        }
-        List<ExpCheckPoint> rows = new ArrayList<ExpCheckPoint>();
+    private void saveKindItems(ExpKindReport kind, NewGradAgentDtos.Report report) {
+        Map<String, String> typeNames = new HashMap<String, String>();
         for (Map.Entry<String, String> type : typeIdsOf(agentById(kind.getAgentId())).entrySet()) {
-            JsonNode item = summaries.get(type.getKey());
-            if (item == null) {
-                continue;
-            }
-            ExpCheckPoint row = new ExpCheckPoint();
-            row.setSequenceNumber(Integer.valueOf(rows.size() + 1));
-            row.setQuestionTypeId(type.getValue());
-            row.setQuestionTypeName(cut(type.getKey(), 100));
-            row.setSummary(cut(item.path("summary").asText("").trim(), 1000));
-            for (JsonNode x : item.path("sources")) {
-                String source = x.asText("").trim();
-                if (!source.isEmpty()) {
-                    row.getSources().add(source);
-                }
-            }
-            AgentDtos.CheckPointPart c = points.get(type.getKey());
-            if (c != null) {
-                String detail = c.getDetail() == null ? "" : c.getDetail().trim();
-                row.setTitle(cut(c.getTitle().trim(), 200));
-                row.setContent(cut(detail.isEmpty() ? c.getTitle().trim() : detail, 1000));
-            }
-            rows.add(row);
+            typeNames.put(type.getValue(), type.getKey());
         }
-        ExpCheckPoint.write(kind, rows);
-        kind.setCareerSummary(careerOf(response.getKindSummary()));
+        ArrayNode careers = Json.array();
+        for (NewGradAgentDtos.KeyCareer c : orEmpty(report.getKeyCareers())) {
+            ObjectNode o = careers.addObject();
+            o.put("title", c.getTitle());
+            o.put("summary", c.getSummary());
+            putEvidence(o, c.getEvidence());
+        }
+        ArrayNode items = Json.array();
+        for (NewGradAgentDtos.VerificationItem v : orEmpty(report.getVerificationItems())) {
+            ObjectNode o = items.addObject();
+            o.put("questionTypeId", v.getQuestionTypeCode());
+            String name = typeNames.get(v.getQuestionTypeCode());
+            o.put("questionTypeName", name == null ? "" : name);
+            o.put("issue", v.getIssue());
+            o.put("reason", v.getReason());
+            o.put("priority", v.getPriority());
+            putEvidence(o, v.getEvidence());
+        }
+        kind.setSummaryItems(null);
+        kind.setCareerSummary(careers);
+        kind.setCheckPoints(items);
     }
 
-    /** 면접 종류별 학력 · 경력 요약 { headline, text }(2026-12-15). 한 줄이 비었으면 null. */
-    static com.fasterxml.jackson.databind.node.ObjectNode careerOf(JsonNode kindSummary) {
-        JsonNode c = kindSummary == null ? null : kindSummary.get("career");
-        String headline = c == null || !c.isObject() ? "" : c.path("headline").asText("").trim();
-        if (headline.isEmpty()) {
-            return null;
+    private static void putEvidence(ObjectNode to, List<NewGradAgentDtos.Evidence> evidence) {
+        ArrayNode out = to.putArray("evidence");
+        for (NewGradAgentDtos.Evidence e : orEmpty(evidence)) {
+            ObjectNode o = out.addObject();
+            o.put("source", e.getSource());
+            o.put("quote", e.getQuote());
         }
-        com.fasterxml.jackson.databind.node.ObjectNode out = com.interview.common.json.Json.object();
-        out.put("headline", cut(headline, 200));
-        out.put("text", cut(c.path("text").asText("").trim(), 1000));
-        return out;
+    }
+
+    private static <T> List<T> orEmpty(List<T> list) {
+        return list == null ? new ArrayList<T>() : list;
     }
 
     private AgentConfigDtos.AgentDto agentById(String agentId) {
@@ -1195,11 +1129,14 @@ public class ExpGeneration {
                 p.kindReportId = kindCurrent.getId();
             }
         }
-        if (current != null && current.getContent() != null && current.getContent().isObject()) {
-            ObjectNode summary = current.getContent().deepCopy();
-            summary.remove("excluded");
-            request.setSummary(summary);
+        if (current != null) {
+            // 쓴 사전 리포트는 늘 적는다(첨부파일이 바뀌었는지 이것으로 견준다). 요약은 2026-12-24 앞에 만든 줄에만 있다
             p.reportId = current.getId();
+            if (current.getContent() != null && current.getContent().isObject()) {
+                ObjectNode summary = current.getContent().deepCopy();
+                summary.remove("excluded");
+                request.setSummary(summary);
+            }
         }
         p.request = request;
         p.agent = agent;

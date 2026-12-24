@@ -12,7 +12,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.AgentClient;
 import com.interview.agent.FakeAgentClient;
 import com.interview.experienced.applicant.repository.ExpApplicantRepository;
-import com.interview.experienced.generation.dto.ExpCheckPoint;
 import com.interview.experienced.generation.entity.ExpKindReport;
 import com.interview.experienced.generation.entity.ExpPreInterviewReport;
 import com.interview.experienced.generation.entity.ExpQuestionSet;
@@ -73,16 +72,16 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         k.setLastAttemptedAt(com.interview.common.Times.now());
         k.setGeneratedAt(com.interview.common.Times.now());
         k.setCurrent(Boolean.valueOf(current));
-        java.util.List<ExpCheckPoint> points = new java.util.ArrayList<ExpCheckPoint>();
+        // 새 Agent 가 만든 모양(2026-12-24): 핵심 이력은 CARR_SUMM, 검증해야 할 내용은 CHK_PNT
+        com.fasterxml.jackson.databind.node.ArrayNode careers = com.interview.common.json.Json.array();
+        careers.addObject().put("title", titles[0] + " 이력").put("summary", "지원서에 적은 것");
+        com.fasterxml.jackson.databind.node.ArrayNode items = com.interview.common.json.Json.array();
         for (String title : titles) {
-            ExpCheckPoint c = new ExpCheckPoint();
-            c.setQuestionTypeId("QTP-" + title);
-            c.setQuestionTypeName("유형 " + title);
-            c.setTitle(title);
-            c.setContent(title + "을 물어 확인한다");
-            points.add(c);
+            items.addObject().put("questionTypeId", "QTP-" + title).put("questionTypeName", "유형 " + title).put("issue", title)
+                    .put("reason", title + "을 물어 확인한다").put("priority", 1);
         }
-        ExpCheckPoint.write(k, points);
+        k.setCareerSummary(careers);
+        k.setCheckPoints(items);
         k.stamp("SYSTEM", com.interview.common.Times.now());
         kindReportRepository.save(k);
     }
@@ -260,6 +259,11 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         }
         assertThat(sentRequest).isNotNull();
         assertThat(sentRequest.getCheckPoints()).extracting("title").containsExactly("맡은 범위", "이직 사유");
+        assertThat(sentRequest.getCheckPoints()).extracting("detail").containsExactly("맡은 범위을 물어 확인한다", "이직 사유을 물어 확인한다");
+        // 지원자 요약은 그 면접 종류의 핵심 이력에서 옮긴다(2026-12-24. 공통 요약은 이제 만들지 않는다)
+        assertThat(sentRequest.getBriefingSummary().get("headline").asText()).isEqualTo("맡은 범위 이력");
+        assertThat(sentRequest.getBriefingSummary().get("keyPoints").get(0).asText()).isEqualTo("맡은 범위 이력: 지원서에 적은 것");
+        assertThat(sentRequest.getBriefingSummary().get("keyPoints").size()).isEqualTo(1);
         JsonNode checks = report.get("report").get("content").get("checks");
         assertThat(checks.size()).isEqualTo(sentRequest.getCheckPoints().size());
         for (int i = 0; i < checks.size(); i++) {

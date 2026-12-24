@@ -394,7 +394,10 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(job.get("agent").get("liveEnabled").asBoolean()).isTrue();
         assertThat(job.get("questions").get(0).get("followUps").size()).as("예상 꼬리 질문 수").isEqualTo(2);
         assertThat(job.get("round").asInt()).isZero();
-        assertThat(detail.get("brief").get("points").size()).as("AI 요약의 주요 내용").isGreaterThan(0);
+        // 새 Agent 의 사전 리포트(2026-12-24): 공통 요약은 만들지 않고 면접 종류마다 핵심 이력 · 검증해야 할 내용이 온다
+        assertThat(detail.get("brief").get("points").size()).isZero();
+        assertThat(job.get("kindSummary").get("keyCareers").size()).as("핵심 이력").isGreaterThan(0);
+        assertThat(job.get("kindSummary").get("verificationItems").isArray()).as("검증해야 할 내용(이 견본에는 질문 유형이 없어 비어 있다)").isTrue();
         // 질문은 새 표의 줄이다(질문 번호는 글자). 상태 · 시도 횟수가 함께 나온다
         assertThat(job.get("questions").get(0).get("id").asText()).matches("EQI[0-9]{16}");
         assertThat(job.get("attempts").asInt()).isEqualTo(1);

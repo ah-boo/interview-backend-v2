@@ -145,8 +145,9 @@ class ExpGenerationTest extends ApiTestSupport {
         ExpPreInterviewReport report = currentReport();
         assertThat(report.getId()).matches("EPR[0-9]{16}");
         assertThat(report.getGenerationStatus()).isEqualTo("SUCCEEDED");
-        assertThat(report.getContent().path("headline").asText()).isNotEmpty();
-        assertThat(report.getContent().has("excluded")).isTrue();
+        // 공통 줄은 AI 를 부르지 않는다(2026-12-24): 내용이 없고, 면접 종류별 줄이 새 Agent 로 만든 핵심 이력을 가진다
+        assertThat(report.getContent()).isNull();
+        assertThat(report.getAiModelName()).isNull();
         assertThat(report.getGeneratedAt()).isNotNull();
         List<ExpAttachment> files = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(NEXT);
         assertThat(files).isNotEmpty();
@@ -481,24 +482,36 @@ class ExpGenerationTest extends ApiTestSupport {
                 assertThat(k.getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_MANUAL);
                 assertThat(k.getPreInterviewReportId()).isEqualTo(currentReport().getId());
                 assertThat(k.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_KIND);
-                // 요약과 확인할 점은 리포트 줄의 JSON 칸 둘에 들어 있다(2026-12-15)
-                assertThat(k.getSummaryItems().size()).isEqualTo(2);
-                assertThat(k.getSummaryItems().get(0).get("questionTypeId").asText()).startsWith("QTP");
+                // 새 Agent 의 리포트(2026-12-24): 핵심 이력은 CARR_SUMM, 검증해야 할 내용은 CHK_PNT 에 있고 요약 칸은 비운다
+                assertThat(k.getSummaryItems()).isNull();
+                assertThat(k.getAiModelName()).isNull();
+                assertThat(k.getCareerSummary().isArray()).isTrue();
+                assertThat(k.getCareerSummary().get(0).get("title").asText()).isNotEmpty();
+                assertThat(k.getCareerSummary().get(0).get("evidence").get(0).get("quote").asText()).isNotEmpty();
                 assertThat(k.getCheckPoints().size()).isEqualTo(2);
-                assertThat(k.getCheckPoints().get(0).get("title").asText()).isNotEmpty();
-                assertThat(k.getCareerSummary().get("headline").asText()).isNotEmpty();
+                assertThat(k.getCheckPoints().get(0).get("questionTypeId").asText()).startsWith("QTP");
+                assertThat(k.getCheckPoints().get(0).get("questionTypeName").asText()).isNotEmpty();
+                assertThat(k.getCheckPoints().get(0).get("issue").asText()).isNotEmpty();
+                // 앞의 질문 경로는 검증해야 할 내용을 확인할 점(제목 · 설명)으로 읽는다
                 List<ExpCheckPoint> rows = ExpCheckPoint.of(k);
                 assertThat(rows).hasSize(2);
                 assertThat(rows.get(0).getQuestionTypeId()).startsWith("QTP");
+                assertThat(rows.get(0).getTitle()).isEqualTo(k.getCheckPoints().get(0).get("issue").asText());
+                assertThat(rows.get(0).getContent()).isEqualTo(k.getCheckPoints().get(0).get("reason").asText());
             }
         }
         assertThat(kindIds).hasSize(brief.get("interviews").size());
-        assertThat(currentReport().getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_COMMON);
+        // 공통 줄은 AI 를 부르지 않는다(2026-12-24): 상태와 그때의 첨부파일만 적는다
+        assertThat(currentReport().getPromptVersion()).isNull();
+        assertThat(currentReport().getContent()).isNull();
         for (JsonNode i : brief.get("interviews")) {
             JsonNode kind = i.get("kindSummary");
             assertThat(kind.get("status").asText()).isEqualTo("SUCCEEDED");
+            assertThat(kind.get("keyCareers").size()).isEqualTo(1);
+            assertThat(kind.get("verificationItems").size()).isEqualTo(2);
+            assertThat(kind.get("verificationItems").get(0).get("reason").asText()).isNotEmpty();
+            assertThat(kind.get("career").isNull()).isTrue();
             assertThat(kind.get("items").size()).isEqualTo(2);
-            assertThat(kind.get("items").get(0).get("summary").asText()).isNotEmpty();
             assertThat(kind.get("items").get(0).get("checkPoint").get("title").asText()).isNotEmpty();
             // 질문은 그대로다: 앞의 리포트로 만든 질문이라 확인할 점이 없고, 사전 리포트를 따로 다시 만든 뒤의 질문이 아니다
             assertThat(i.get("briefChanged").asBoolean()).isTrue();

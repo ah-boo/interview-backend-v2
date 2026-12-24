@@ -879,6 +879,17 @@ public class ExpQuestions {
                 x.set("checkPoint", checkPoint(row));
             }
         }
+        // 2026-12-24 새 Agent 의 리포트: 핵심 이력과 검증해야 할 내용(저장한 모양 그대로). 앞에 만든 줄이면 둘 다 빈 배열이다
+        ArrayNode careers = o.putArray("keyCareers");
+        ArrayNode verifications = o.putArray("verificationItems");
+        if (current != null && current.getCareerSummary() != null && current.getCareerSummary().isArray()) {
+            careers.addAll((ArrayNode) current.getCareerSummary());
+        }
+        for (JsonNode c : current == null || current.getCheckPoints() == null ? Json.array() : current.getCheckPoints()) {
+            if (c.has("issue")) {
+                verifications.add(c);
+            }
+        }
         return o;
     }
 

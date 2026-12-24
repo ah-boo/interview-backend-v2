@@ -1930,10 +1930,10 @@ erDiagram
 | 6 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
 | 7 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 |
 | 8 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
-| 9 | `CONT` | 내용 | CLOB | Y |  | 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded. 모양은 신입과 같다). 다 만들기 전 · 실패는 NULL |
+| 9 | `CONT` | 내용 | CLOB | Y |  | 2026-12-24 부터 만든 줄은 늘 NULL(이 줄은 AI 를 부르지 않고 상태와 그때의 첨부파일만 적는다. 내용은 ITV_EXP_TYPE_RPT 에 있다). 그전에 만든 줄은 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded) |
 | 10 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류. 다 만들면 NULL |
-| 11 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
-| 12 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자. 지금 common-report-v2). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
+| 11 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 2026-12-24 부터 만든 줄은 늘 NULL(AI 를 부르지 않는다). 그전에 만든 줄은 만들 때 쓴 모델 |
+| 12 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 2026-12-24 부터 만든 줄은 늘 NULL(AI 를 부르지 않는다). 그전에 만든 줄은 만들 때 쓴 지시문 판(common-report-v2) |
 | 13 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때 |
 | 14 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 만들기를 시작한 사람의 녹스아이디(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM |
 | 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
@@ -2109,11 +2109,11 @@ erDiagram
 | 9 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때 |
 | 10 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다 |
 | 11 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류 |
-| 12 | `SUMM_ITM` | 요약 | CLOB | Y |  | 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15) |
-| 13 | `CHK_PNT` | 면접 중 핵심 검증사항 | CLOB | Y |  | JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15) |
-| 14 | `CARR_SUMM` | 학력 · 경력 요약 | CLOB | Y |  | 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15) |
-| 15 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
-| 16 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 서버가 정한 글자(지금 kind-report-v6). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL |
+| 12 | `SUMM_ITM` | 요약 | CLOB | Y |  | 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15). 2026-12-24 부터 만든 줄은 늘 NULL(요약 칸이 없다) |
+| 13 | `CHK_PNT` | 면접 중 핵심 검증사항 | CLOB | Y |  | 화면의 검증해야 할 내용. JSON 배열 [{ questionTypeId, questionTypeName, issue, reason, priority, evidence[{ source, quote }] }]: 우선순위가 높은 것부터(2026-12-24). 그전에 만든 줄은 [{ questionTypeId, questionTypeName, title, content }]. 다 만들기 전 · 실패는 NULL |
+| 14 | `CARR_SUMM` | 학력 · 경력 요약 | CLOB | Y |  | 화면의 핵심 이력. JSON 배열 [{ title, summary, evidence[{ source, quote }] }](2026-12-24). 그전에 만든 줄은 그 면접 종류에서 볼 학력 · 경력 요약 JSON { headline, text }. 다 만들기 전 · 실패는 NULL |
+| 15 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 2026-12-24 부터 만든 줄은 늘 NULL(새 Agent 는 쓴 모델을 돌려주지 않는다). 그전에 만든 줄은 만들 때 쓴 모델 |
+| 16 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 서버가 정한 글자(지금 new-agent-report-v1, 그전 kind-report-v6). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL |
 | 17 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때. 결과가 나오면 채운다 |
 | 18 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 만들기를 누른 사람의 녹스아이디. 작업이 만들었으면 SYSTEM |
 | 19 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 만들기 시작한 때 |

@@ -2,7 +2,6 @@ package com.interview.experienced.room.service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -24,10 +23,8 @@ import com.interview.agentconfig.service.FollowUpSettingService;
 import com.interview.common.ApiException;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
-import com.interview.experienced.generation.entity.ExpPreInterviewReport;
 import com.interview.experienced.generation.entity.ExpQuestion;
 import com.interview.experienced.generation.entity.ExpQuestionSet;
-import com.interview.experienced.generation.repository.ExpPreInterviewReportRepository;
 import com.interview.experienced.generation.service.ExpQuestions;
 import com.interview.experienced.report.service.ExpReportWork;
 import com.interview.experienced.room.dto.ExpRoomDtos.FollowUpInput;
@@ -62,14 +59,13 @@ public class ExpRoomCallbacks {
     private final ExpInterviewSessionRepository sessionRepository;
     private final ExpInterviewUtteranceRepository utteranceRepository;
     private final ExpFollowUpRecommendationRepository recommendationRepository;
-    private final ExpPreInterviewReportRepository preReportRepository;
     private final FollowUpSettingService followUpSettingService;
     private final PersonaService personaService;
 
     public ExpRoomCallbacks(ExpRoomAccess access, ExpRoomQuestions roomQuestions, ExpRoomService roomService, ExpReportWork reportWork,
             ExpInterviewSessionRepository sessionRepository, ExpInterviewUtteranceRepository utteranceRepository,
-            ExpFollowUpRecommendationRepository recommendationRepository, ExpPreInterviewReportRepository preReportRepository,
-            FollowUpSettingService followUpSettingService, PersonaService personaService) {
+            ExpFollowUpRecommendationRepository recommendationRepository, FollowUpSettingService followUpSettingService,
+            PersonaService personaService) {
         this.access = access;
         this.roomQuestions = roomQuestions;
         this.roomService = roomService;
@@ -77,7 +73,6 @@ public class ExpRoomCallbacks {
         this.sessionRepository = sessionRepository;
         this.utteranceRepository = utteranceRepository;
         this.recommendationRepository = recommendationRepository;
-        this.preReportRepository = preReportRepository;
         this.followUpSettingService = followUpSettingService;
         this.personaService = personaService;
     }
@@ -106,7 +101,7 @@ public class ExpRoomCallbacks {
         o.put("mode", "OFFLINE");
         o.put("jobTitle", iv.agent == null ? "" : iv.agent.getName());
         o.put("jdText", "");
-        o.put("candidateBrief", brief(iv.schedule.getApplicantNumber()));
+        o.put("candidateBrief", brief(iv));
         ArrayNode qs = o.putArray("questions");
         for (ObjectNode q : roomQuestions.list(iv, room, main)) {
             if (!q.path("hidden").asBoolean()) {
@@ -141,19 +136,14 @@ public class ExpRoomCallbacks {
         return o;
     }
 
-    /** 블라인드 처리된 지원자 요약: 지금 쓰는 사전 리포트의 headline + keyPoints. */
-    private String brief(String applicantId) {
-        for (ExpPreInterviewReport p : preReportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
-            if (p.isCurrent() && p.getContent() != null) {
-                JsonNode c = p.getContent();
-                StringBuilder sb = new StringBuilder(c.path("headline").asText(""));
-                for (JsonNode k : c.path("keyPoints")) {
-                    sb.append(sb.length() == 0 ? "" : "\n").append("- ").append(k.asText(""));
-                }
-                return sb.toString();
-            }
+    /** 블라인드 처리된 지원자 요약: 그 면접에서 쓸 요약({@link ExpReportWork#summaryOf})의 headline + keyPoints. 사전 리포트가 없으면 빈 글. */
+    private String brief(ExpRoomAccess.Interview iv) {
+        JsonNode c = reportWork.summaryOf(iv);
+        StringBuilder sb = new StringBuilder(c.path("headline").asText(""));
+        for (JsonNode k : c.path("keyPoints")) {
+            sb.append(sb.length() == 0 ? "" : "\n").append("- ").append(k.asText(""));
         }
-        return "";
+        return sb.toString();
     }
 
     /**

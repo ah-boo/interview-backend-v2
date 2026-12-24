@@ -78,6 +78,8 @@ class ExpHrAfterJobTest extends ApiTestSupport {
     @Autowired
     private ExpAutoGeneration autoGeneration;
     @Autowired
+    private com.interview.experienced.generation.service.ExpAgentLookup agentLookup;
+    @Autowired
     private ExpReportWork reportWork;
     @Autowired
     private ExperiencedProperties props;
@@ -268,6 +270,19 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         return out;
     }
 
+    /** 그 지원자 · 그 면접 유형(JOB · PERSONALITY)으로 새 Agent 가 받은 사전 리포트 요청(2026-12-24. API 명세 18.5). */
+    private List<Object> kindCalls(String applicantId, String interviewType) {
+        List<Object> out = new ArrayList<Object>();
+        for (Object o : fakeAgent.getRecorded()) {
+            if (o instanceof com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest
+                    && applicantId.equals(((com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest) o).getApplicantId())
+                    && interviewType.equals(((com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest) o).getInterviewType())) {
+                out.add(o);
+            }
+        }
+        return out;
+    }
+
     private ExpQuestionSet currentSet(String applicantId, String kind) {
         for (ExpQuestionSet s : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
             if (s.isDefaultSet() && s.isCurrent() && agent(kind).getId().equals(s.getAgentId())) {
@@ -328,7 +343,9 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         assertThat(currentSet(id, "HR")).isNull();
         assertThat(currentKind(id, "HR")).isNull();
         assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS")).isEmpty();
-        assertThat(requests(id, InterviewType.PERSONALITY, "CHECK_POINTS")).isEmpty();
+        assertThat(kindCalls(id, "PERSONALITY")).isEmpty();
+        assertThat(kindCalls(id, "JOB")).as("기술면접 것은 바로 만든다").hasSize(1);
+        assertThat(agentLookup.applicant(id).getProfile()).as("끝난 기술면접이 없으면 싣지 않는다").doesNotContainKey("앞선 기술면접 결과");
         // 목록의 줄에도 싣는다. 확인 필요로 세지 않는다
         JsonNode item = apiGet(admin, BASE + "/applicants?q=" + id).expect(200).json.get("items").get(0);
         JsonNode listed = null;
@@ -371,11 +388,14 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         assertThat(made.get("previousInterview").has("overallComment")).isFalse();
         assertThat(set(detail(admin, id), "TECH").get("previousInterview").isNull()).as("인성 면접에만").isTrue();
         assertThat(currentSet(id, "HR").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_FIRST);
-        List<AgentDtos.BriefingRequest> kindRequests = requests(id, InterviewType.PERSONALITY, "CHECK_POINTS");
+        // 면접 종류별 리포트는 새 Agent 가 만든다(2026-12-24): 요청에는 싣지 않고, Agent 가 읽어 가는 지원자 조회의 프로필에 싣는다
+        assertThat(kindCalls(id, "PERSONALITY")).hasSize(1);
+        Object previous = agentLookup.applicant(id).getProfile().get("앞선 기술면접 결과");
+        assertThat(Json.write(previous)).contains(agent("TECH").getName()).contains("한 줄 평").contains("강점").contains("확인 결과")
+                .doesNotContain("견본지원자");
         List<AgentDtos.BriefingRequest> questionRequests = requests(id, InterviewType.PERSONALITY, "QUESTIONS");
-        assertThat(kindRequests).hasSize(1);
         assertThat(questionRequests).hasSize(1);
-        for (AgentDtos.BriefingRequest r : new AgentDtos.BriefingRequest[] { kindRequests.get(0), questionRequests.get(0) }) {
+        for (AgentDtos.BriefingRequest r : new AgentDtos.BriefingRequest[] { questionRequests.get(0) }) {
             assertThat(r.getPreviousInterviews()).hasSize(1);
             AgentDtos.PreviousInterviewPart p = r.getPreviousInterviews().get(0);
             assertThat(p.getInterviewType()).as("Agent 에는 Agent 가 아는 면접 유형으로 보낸다").isEqualTo("JOB");

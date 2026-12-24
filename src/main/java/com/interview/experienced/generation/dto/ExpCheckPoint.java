@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.json.Json;
 import com.interview.experienced.generation.entity.ExpKindReport;
 
@@ -20,6 +18,7 @@ import lombok.Setter;
  * 표가 아니다(2026-12-15 사용자 결정: 리포트 줄의 JSON 칸 둘에 넣는다. 그전에는 표 experienced_check_point. 신입 {@code NewGradCheckPoint} 와 같다).
  * <br>- summary_items: [{ questionTypeId, questionTypeName, summary, sources[] }] — 칸마다 하나, 질문을 고를 차례대로
  * <br>- check_points: [{ questionTypeId, questionTypeName, title, content }] — 확인할 점을 만든 칸만
+ * <p>2026-12-24 부터는 읽기만 한다: 새 Agent 로 만든 줄에는 요약 칸이 없고 검증해야 할 내용(issue · reason)이 있어, 그것을 확인할 점으로 옮겨 읽는다({@link #read}).
  * <p>질문은 따로 가리키지 않는다: 확인할 점에서 만든 질문(대체 질문이 아닌 첫 질문)은 묶음의 면접 종류별 리포트에서 같은 질문 유형의 칸을 찾는다.
  */
 @Getter
@@ -55,6 +54,24 @@ public class ExpCheckPoint {
         }
         List<ExpCheckPoint> out = new ArrayList<ExpCheckPoint>();
         if (summaryItems == null) {
+            // 2026-12-24 새 Agent 의 리포트: 요약 칸이 없고 검증해야 할 내용만 있다(issue · reason). 앞의 화면과 질문 경로 · 면접 뒤 리포트가 읽을 수 있게
+            // 제목 · 설명으로 옮긴다. 질문까지 새 Agent 로 옮기면 이 클래스와 함께 지운다
+            for (JsonNode c : checkPoints == null ? Json.array() : checkPoints) {
+                if (!c.has("issue")) {
+                    continue;
+                }
+                ExpCheckPoint row = new ExpCheckPoint();
+                row.sequenceNumber = Integer.valueOf(out.size() + 1);
+                row.questionTypeId = text(c, "questionTypeId");
+                row.questionTypeName = text(c, "questionTypeName");
+                row.summary = "";
+                row.title = text(c, "issue");
+                row.content = text(c, "reason");
+                for (JsonNode e : c.path("evidence")) {
+                    row.sources.add(e.path("source").asText(""));
+                }
+                out.add(row);
+            }
             return out;
         }
         int order = 0;
@@ -78,31 +95,6 @@ public class ExpCheckPoint {
             out.add(row);
         }
         return out;
-    }
-
-    /** 칸들을 리포트 줄의 JSON 칸 둘에 넣는다(차례는 목록의 차례). */
-    public static void write(ExpKindReport kind, List<ExpCheckPoint> rows) {
-        ArrayNode summaries = Json.array();
-        ArrayNode points = Json.array();
-        for (ExpCheckPoint row : rows) {
-            ObjectNode s = summaries.addObject();
-            s.put("questionTypeId", row.questionTypeId);
-            s.put("questionTypeName", row.questionTypeName);
-            s.put("summary", row.summary);
-            ArrayNode sources = s.putArray("sources");
-            for (String v : row.sources) {
-                sources.add(v);
-            }
-            if (row.title != null) {
-                ObjectNode c = points.addObject();
-                c.put("questionTypeId", row.questionTypeId);
-                c.put("questionTypeName", row.questionTypeName);
-                c.put("title", row.title);
-                c.put("content", row.content);
-            }
-        }
-        kind.setSummaryItems(summaries);
-        kind.setCheckPoints(points);
     }
 
     /** 그 질문 유형의 칸(없으면 null). */

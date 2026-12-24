@@ -209,6 +209,25 @@ class HttpAgentClientTest {
         assertThat(thrown.getMessage()).isEqualTo("면접 종류가 없습니다.");
     }
 
+    /** 새 Agent 의 경력 사전 리포트(API 명세 18.5): 면접 종류마다 한 번, 응답은 reports 로 싸지 않은 리포트 하나다. */
+    @Test
+    void experiencedPreReportSpeaksSnakeCase() {
+        respond("/experienced/pre_report", 200, "{\"applicant_id\":\"EX-2026-0001\",\"interview_type\":\"PERSONALITY\","
+                + "\"generation_key\":{\"applicant_type\":\"EXPERIENCED\"},\"used_jd\":false,"
+                + "\"key_careers\":[{\"title\":\"공정 개발\",\"summary\":\"5년\",\"evidence\":[{\"source\":\"근무경력\",\"quote\":\"글\"}]}],"
+                + "\"verification_items\":[{\"question_type_code\":null,\"issue\":\"이직\",\"reason\":\"까닭\",\"priority\":1,\"evidence\":[]}]}");
+        com.interview.agent.dto.NewGradAgentDtos.Report report = client.experiencedPreReport(
+                new com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest("EX-2026-0001", "CORP_CAREER", "PERSONALITY"));
+
+        assertThat(receivedBody.get("/experienced/pre_report"))
+                .isEqualTo("{\"applicant_id\":\"EX-2026-0001\",\"detail_type\":\"CORP_CAREER\",\"interview_type\":\"PERSONALITY\"}");
+        assertThat(report.getInterviewType()).isEqualTo("PERSONALITY");
+        assertThat(report.isUsedJd()).isFalse();
+        assertThat(report.getKeyCareers().get(0).getEvidence().get(0).getSource()).isEqualTo("근무경력");
+        assertThat(report.getVerificationItems().get(0).getQuestionTypeCode()).isNull();
+        assertThat(report.getVerificationItems().get(0).getIssue()).isEqualTo("이직");
+    }
+
     /** 새 Agent 의 신입 질문(API 명세 18.2): 선정 근거 · 평가 가이드 · 질문 스타일별 판을 snake_case 로 읽는다. */
     @Test
     void newGradPreQuestionsSpeaksSnakeCase() {

@@ -58,6 +58,12 @@ public interface AgentClient {
     com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse newGradPersonaQuestions(
             com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request);
 
+    /**
+     * 경력 사전 리포트를 만든다(새 Agent 의 POST /experienced/pre_report. API 명세 18.5. 2026-12-24). 지원자 × 면접 종류마다 한 번.
+     * 요청 · 응답 모양이 신입 것과 같아 그 클래스를 함께 쓴다: 요청은 pk · 유형 · 면접 유형(JOB · PERSONALITY), 응답은 그 면접 종류의 리포트 하나.
+     */
+    com.interview.agent.dto.NewGradAgentDtos.Report experiencedPreReport(com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request);
+
     AgentDtos.EvaluationResponse evaluate(AgentDtos.EvaluationRequest request);
 
     AgentDtos.ReportResponse createReport(AgentDtos.ReportRequest request);

@@ -50,6 +50,8 @@ class ExpJobDescriptionRequestTest extends ApiTestSupport {
     private ExpQuestionSetRepository setRepository;
     @Autowired
     private FakeAgentClient fakeAgent;
+    @Autowired
+    private com.interview.experienced.generation.service.ExpAgentLookup lookup;
 
     private boolean busy() {
         List<String> one = Collections.singletonList(APPLICANT);
@@ -133,22 +135,17 @@ class ExpJobDescriptionRequestTest extends ApiTestSupport {
             fakeAgent.clearRecorded();
             api(HttpMethod.POST, admin, BASE + "/applicants/" + APPLICANT + "/pre-interview-report/regenerate", "{}").expect(200);
             awaitIdle("사전 리포트 다시 만들기");
-            boolean summary = false;
+            // 사전 리포트는 새 Agent 가 만든다(2026-12-24): 요청에 JD 를 싣지 않고, Agent 가 이 서버의 조회로 읽어 간다
+            assertThat(briefings()).as("옛 경로로는 사전 리포트를 만들지 않는다").isEmpty();
             boolean kind = false;
-            for (AgentDtos.BriefingRequest r : briefings()) {
-                if (r.getParts() != null && r.getParts().contains("SUMMARY") && r.getJdText() != null && r.getJdText().contains("JD 12")) {
-                    summary = true;
-                    assertThat(r.getJdText()).startsWith("[직무] 새 JD 12 (시험 사업부 · 시험 대직무 · 시험 중직무)")
-                            .contains("[담당업무]\n□ 새 JD 12 담당업무").doesNotContain("옛 JD").doesNotContain("지운 JD");
-                }
-                // 면접 종류별 리포트(확인할 점)에도 싣는다
-                if (r.getParts() != null && r.getParts().contains("CHECK_POINTS")) {
-                    kind = true;
-                    assertThat(r.getJdText()).startsWith("[직무] 새 JD 12");
-                }
+            for (Object o : fakeAgent.getRecorded()) {
+                kind = kind || (o instanceof com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest
+                        && APPLICANT.equals(((com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest) o).getApplicantId()));
             }
-            assertThat(summary).as("사전 리포트 요청에 JD").isTrue();
-            assertThat(kind).as("면접 종류별 리포트 요청에 JD").isTrue();
+            assertThat(kind).as("면접 종류별 리포트를 새 Agent 에 시켰다").isTrue();
+            com.interview.agent.dto.AgentLookupDtos.JobDescription read = lookup.jobDescription(APPLICANT);
+            assertThat(read.getTitle()).startsWith("새 JD 12 (시험 사업부 · 시험 대직무 · 시험 중직무)");
+            assertThat(read.getResponsibilities()).contains("□ 새 JD 12 담당업무").doesNotContain("옛 JD").doesNotContain("지운 JD");
 
             JsonNode interviews = apiGet(admin, BASE + "/applicants/" + APPLICANT).expect(200).json.get("interviews");
             assertThat(interviews.size()).as("견본 12번은 면접 일정이 있다").isGreaterThan(0);

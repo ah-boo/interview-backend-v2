@@ -13,7 +13,10 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 새 Agent 의 신입 경로(`/new_grad/...`)로 보내는 요청과 받는 응답(API 명세 18.2). 칸 이름은 새 Agent 의 약속대로 snake_case 다. */
+/**
+ * 새 Agent 의 신입 경로(`/new_grad/...`)로 보내는 요청과 받는 응답(API 명세 18.2). 칸 이름은 새 Agent 의 약속대로 snake_case 다.
+ * 경력 사전 리포트(`/experienced/pre_report`. 18.5)도 모양이 같아 함께 쓴다: 요청은 {@link PreQuestionsRequest}, 응답은 {@link Report} 하나.
+ */
 public final class NewGradAgentDtos {
 
     private NewGradAgentDtos() {

@@ -84,25 +84,31 @@ public class ExpKindReport extends AuditedRow {
     @Column(name = "AI_MODEL_NM", length = 100)
     private String aiModelName;
 
-    /** 요약(질문 유형마다 한 칸, 질문을 고를 차례대로): [{ questionTypeId, questionTypeName, summary, sources[] }]. 다 만들기 전 · 실패는 NULL(2026-12-15). */
+    /** 2026-12-24 부터 만든 줄은 늘 NULL(새 Agent 는 요약 칸을 만들지 않는다). 그전의 줄: 요약 [{ questionTypeId, questionTypeName, summary, sources[] }]. */
     @Lob
     @Convert(converter = JsonNodeConverter.class)
     @Column(name = "SUMM_ITM")
     private JsonNode summaryItems;
 
-    /** 면접 중 핵심 검증사항(만든 것만, 요약과 같은 차례): [{ questionTypeId, questionTypeName, title, content }]. 다 만들기 전 · 실패는 NULL(2026-12-15). */
+    /**
+     * 검증해야 할 내용(우선순위가 높은 것부터): [{ questionTypeId, questionTypeName, issue, reason, priority, evidence[{ source, quote }] }](2026-12-24. API 명세 11.2 의 kindSummary.verificationItems).
+     * 다 만들기 전 · 실패는 NULL. 그전에 만든 줄은 [{ questionTypeId, questionTypeName, title, content }] 이다.
+     */
     @Lob
     @Convert(converter = JsonNodeConverter.class)
     @Column(name = "CHK_PNT")
     private JsonNode checkPoints;
 
-    /** 그 면접 종류에서 볼 학력 · 경력 요약 { headline, text }(API 명세 10.2 의 kindSummary.career). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL(2026-12-15). */
+    /**
+     * 핵심 이력: [{ title, summary, evidence[{ source, quote }] }](2026-12-24. API 명세 11.2 의 kindSummary.keyCareers).
+     * 다 만들기 전 · 실패는 NULL. 그전에 만든 줄은 그 면접 종류에서 볼 학력 · 경력 요약 { headline, text } 이다.
+     */
     @Lob
     @Convert(converter = JsonNodeConverter.class)
     @Column(name = "CARR_SUMM")
     private JsonNode careerSummary;
 
-    /** 만들 때 쓴 지시문 판(서버가 정한 글자, 예 kind-report-v1). 시작하기 전에 실패했으면 NULL. */
+    /** 만들 때 쓴 지시문 판(서버가 정한 글자, 지금 new-agent-report-v1). 시작하기 전에 실패했으면 NULL. */
     @Column(name = "PROMPT_VER", length = 30)
     private String promptVersion;
 

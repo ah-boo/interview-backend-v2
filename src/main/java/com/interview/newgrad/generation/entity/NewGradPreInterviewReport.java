@@ -74,7 +74,10 @@ public class NewGradPreInterviewReport extends AuditedRow {
     @Column(name = "NEXT_ATMPT_DT")
     private LocalDateTime nextAttemptAt;
 
-    /** 사전 리포트 전체(JSON: headline, keyPoints, strengths, checkPoints, timeline, excluded). 다 만들기 전 · 실패는 NULL. */
+    /**
+     * 사전 리포트 전체(JSON: headline, keyPoints, strengths, checkPoints, timeline, excluded). 다 만들기 전 · 실패는 NULL.
+     * 2026-12-24: 새 Agent 가 만든 줄은 늘 NULL 이다(내용은 면접 종류별 줄 ITV_NEW_TYPE_RPT 에 있다).
+     */
     @Lob
     @Convert(converter = JsonNodeConverter.class)
     @Column(name = "CONT")

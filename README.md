@@ -115,7 +115,7 @@ src/main/java/com/interview/
     applicant/ attachment/ sync/ schedule/ generation/ room/ report/ my/ common/
   mail/           메일을 보내는 곳(MailSender)
   agent/          Agent 클라이언트(HTTP / Fake)
-  internal/       X-Internal-Key 필터
+  internal/       서버 사이 키 필터, Agent 가 읽는 조회
   systemstatus/   시스템 상태(서비스 연결, AI 리포트 대기, 일별 면접 방 수), AI 모델 보기. 읽기 전용
   scheduler/      주기 작업의 목록(언제 도는지와 잠금. 하는 일은 기능 쪽에 있다)
   apidocs/        API 문서 화면(Swagger UI) 설정

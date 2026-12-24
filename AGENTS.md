@@ -33,7 +33,7 @@ Java 8 · Spring Boot 2.7.5 · Gradle 7.5.1(wrapper) · Spring Data JPA(Hibernat
   - **새 구상(`docs/db-v2/20261204/`)이 있는 표는 그 구상에서 나왔다**(2026-12-05. 그 뒤의 바뀜은 `docs/database.md` 에 있고 폴더의 글 문서는 원칙적으로 고치지 않는다. 다만 신입 면접 일정 문서는 2026-12-21 ~ 22 의 올리기 규칙을 2.1절에 덧붙였다. 예전 설계 `docs/db-v2/db-design.md` 등은 2026-12-15 에 지웠다). 지금은 `persona`, 에이전트 관리의 여섯 표(`docs/db-v2/20261204/agent-db.md`), 신입의 채용 시즌과 지원자 표 아홉(`docs/db-v2/20261204/new-grad-db.md`. 2026-12-23 에 신입 JD `ITV_NEW_JD_MST` 를 더했다. 지원자와는 지원부문 · 지원직군으로만 맞춘다(시즌마다 두지 않고 최신 것만 둔다). 데이터는 `db/newgrad-jd/` 의 md 에서 만든 INSERT 문으로 넣는다. 리포트 · 질문에 싣는 곳은 아직 없다), 신입 면접 일정의 표 셋(`docs/db-v2/20261204/new-grad-schedule-db.md`), 신입 질문 만들기의 표 다섯(`docs/db-v2/20261204/new-grad-generation-db.md`), 경력의 지원자 표 일곱과 불러오기 표 둘· 첨부파일 표 · 면접 일정 표 둘 · 질문 만들기의 표 다섯 · 면접 중 · 뒤의 표 일곱(`docs/db-v2/20261204/experienced-db.sql` 의 25개 모두. 2026-12-18 에 경력 JD `ITV_EXP_JD_MST` 를 더했다. 지원자의 코드 넷이 모두 맞는 JD 를 사전 리포트 · 면접 종류별 리포트(확인할 점) · 질문 만들기의 Agent 요청에 싣는다 `ExpJobDescriptions`. 면접 방 · 받아 적기 · 리포트 작업 · 메일 발송도 `experienced` 패키지가 이 표로 스스로 돌린다. 아래 `experienced` 줄)이다. 글자 ID(머리글자 3 + 날짜 8 + 번호 8, `common.DatedIdGenerator` 와 공유 시퀀스 넷), 지우기는 줄을 지우지 않고 `DEL_YN` 를 `Y` 로, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`).
 - **엔티티 사이에 `@ManyToOne` 등 연관을 걸지 않는다.** 다른 엔티티는 `Long xxxId`(글자 ID 인 표는 `String xxxId`)로만 가리킨다(기능 패키지 간 결합과 지연 로딩 문제를 피한다).
 - JSON 모양 데이터(profile, summary, content, scores)는 `@Lob @Convert(converter = JsonNodeConverter.class)` 로 CLOB 에 저장한다.
-- **블라인드 항목(성별, 생년월일, 가족, 주소 등)을 저장·응답·Agent 요청에 넣지 않는다.** Agent 로 가는 DTO(`agent/dto/AgentDtos`, `FollowUpRedoDtos`)와 방 context 에 면접자 이름·수험번호를 넣지 않는다. 바꿨으면 `BlindFieldTest` 를 돌린다.
+- **블라인드 항목(성별, 생년월일, 가족, 주소 등)을 저장·응답·Agent 요청에 넣지 않는다.** Agent 로 가는 DTO(`agent/dto/AgentDtos`, `FollowUpRedoDtos`)와 방 context 에 면접자 이름·수험번호를 넣지 않는다. 예외 하나(2026-12-24, API 명세 18.1): 신입의 새 Agent 경로(`agent/dto/NewGradAgentDtos`)는 지원자 pk(`시즌 ID:접수번호`)를 보낸다. 접수번호는 이 pk 로만 가고 프로필 · 다른 칸에는 넣지 않으며, 이름은 어디에도 넣지 않는다(Agent 는 AI 에 넣기 전에 pk 를 뺀다). 바꿨으면 `BlindFieldTest` 를 돌린다.
 - API 명세(`docs/contract/api-contract.md`)의 경로·필드명·열거형을 임의로 바꾸지 않는다(6장 절차).
 - 공용 파일에 기능별 내용을 쌓지 않는다: 거대한 enum 모음, 오류 코드 모음, 공용 설정 클래스를 만들지 않는다.
 - 실제 사람의 정보, 사내 주소·비밀키를 코드·테스트·문서에 넣지 않는다. 시드와 샘플은 가짜 데이터만.
@@ -139,7 +139,7 @@ mybatis:
 | `auth` `user` | JWT·보안 설정·TokenStore·AuthProvider / 사용자 |
 | `persona` | 면접 페르소나(목록·관리, 기본 다섯 가지 넣기, 면접에 적용되는 페르소나 고르는 규칙) |
 | `briefing` | 신입 질문 · 사전 리포트의 저녁 자동 생성(`BriefingNightBatch`). 질문 은행(`questionbank`)은 2026-12-15 에 없앴다 |
-| `internal` | Agent 콜백의 인증(`InternalKeyFilter`, X-Internal-Key). 콜백 컨트롤러는 `experienced.room.controller.ExpInternalRoomController` |
+| `internal` | Agent 가 백엔드를 부를 때의 인증(`InternalKeyFilter`. 헤더는 X-Internal-Key 나 X-API-Key, 같은 키)과, Agent 가 사전 리포트 · 질문을 만드는 동안 읽는 조회(`AgentLookupController`. API 명세 18.3. 자료는 주인 기능의 service 가 만든다: `newgrad.generation.service.NewGradAgentLookup`, `QuestionPrepService.lookupRules` · `lookupSetting`, `PersonaParts.lookup`. 응답 모양은 `agent.dto.AgentLookupDtos`). 콜백 컨트롤러는 `experienced.room.controller.ExpInternalRoomController` |
 | `agent` | Agent 클라이언트(`AgentClient`: HTTP, Fake) |
 | `seed` | local 시드(질문 유형 견본. 질문 은행은 2026-12-15 에 없앴다. 사용자 표는 2026-12-06 에 없앴다: 사람은 `user.service.PersonDirectory`, 처음 관리자는 `app.permission.initial-admins`) |
 | `mail` | 메일을 보내는 곳(`MailSender`, `MailMessage`, `MailProperties`). 발송 기록 · 다시 시도와 무엇을 누구에게 보낼지는 부르는 기능이 정한다(지금은 `experienced.report.service.ExpMailWork`: 경력 면접의 리포트, 표 `ITV_EXP_MAIL_SEND`) |

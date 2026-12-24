@@ -20,7 +20,8 @@ import com.interview.newgrad.common.service.NewGradStore;
 
 /**
  * 올린 지원자 정보(8종)의 줄에서 Agent 로 가는 프로필을 만드는 도우미(질문 만들기 {@link NewGradGeneration}).
- * 블라인드 열의 값은 파일을 읽을 때 이미 버려져 여기까지 오지 않는다. 이름 · 접수번호는 넣지 않는다.
+ * 블라인드 열의 값은 파일을 읽을 때 이미 버려져 여기까지 오지 않는다. 이름 · 접수번호는 넣지 않는다
+ * (2026-12-24 새 Agent: 접수번호는 프로필이 아니라 지원자 pk 로만 간다. API 명세 18.1).
  */
 public final class NewGradCandidates {
 

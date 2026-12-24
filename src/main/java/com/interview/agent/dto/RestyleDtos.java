@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 백엔드 → Agent 의 말투만 바꾸기(POST /internal/v1/briefings/restyle. API 명세 4.1.2. 2026-12-15)의 요청 · 응답 모양.
- * 신입 기본 질문 묶음이 끝나면 사용 중인 페르소나마다 부른다(페르소나 묶음). 지원자 자료는 보내지 않는다.
+ * 경력 기본 질문 묶음이 끝나면 사용 중인 페르소나마다 부른다(페르소나 묶음. 2026-12-24 부터 신입은 NewGradAgentDtos 의 새 경로다). 지원자 자료는 보내지 않는다.
  */
 public final class RestyleDtos {
 

@@ -181,6 +181,101 @@ class HttpAgentClientTest {
         assertThat(health.getSttStatus()).isEqualTo("OK");
     }
 
+    /** 새 Agent 의 신입 사전 리포트(API 명세 18.2): snake_case 로 보내고 읽는다. 키는 X-API-Key 로도 간다. */
+    @Test
+    void newGradPreReportSpeaksSnakeCase() {
+        respond("/new_grad/pre_report", 200, "{\"applicant_id\":\"NGR2026120500000001:NG-0001\",\"reports\":[{\"interview_type\":\"JOB\","
+                + "\"generation_key\":{\"applicant_type\":\"NEW_GRAD\"},\"used_jd\":true,"
+                + "\"key_careers\":[{\"title\":\"캡스톤\",\"summary\":\"팀장\",\"evidence\":[{\"source\":\"대내외활동\",\"quote\":\"글\"}]}],"
+                + "\"verification_items\":[{\"question_type_code\":\"QTP1\",\"issue\":\"역할\",\"reason\":\"범위\",\"priority\":2,\"evidence\":[]}]}]}");
+        com.interview.agent.dto.NewGradAgentDtos.PreReportResponse response = client.newGradPreReport(
+                new com.interview.agent.dto.NewGradAgentDtos.PreReportRequest("NGR2026120500000001:NG-0001", "OPEN_RECRUIT"));
+
+        assertThat(receivedBody.get("/new_grad/pre_report"))
+                .isEqualTo("{\"applicant_id\":\"NGR2026120500000001:NG-0001\",\"detail_type\":\"OPEN_RECRUIT\"}");
+        assertThat(receivedKey.get("/new_grad/pre_report X-API-Key")).isNotEmpty().isEqualTo(receivedKey.get("/new_grad/pre_report"));
+        com.interview.agent.dto.NewGradAgentDtos.Report report = response.getReports().get(0);
+        assertThat(report.getInterviewType()).isEqualTo("JOB");
+        assertThat(report.isUsedJd()).isTrue();
+        assertThat(report.getKeyCareers().get(0).getEvidence().get(0).getQuote()).isEqualTo("글");
+        assertThat(report.getVerificationItems().get(0).getQuestionTypeCode()).isEqualTo("QTP1");
+        assertThat(report.getVerificationItems().get(0).getPriority()).isEqualTo(2);
+
+        // Agent 가 만들 수 없다고 한 것은 그 코드와 글 그대로 온다
+        respond("/new_grad/pre_report", 422, "{\"code\":\"NO_INTERVIEW_TYPE\",\"message\":\"면접 종류가 없습니다.\",\"details\":{}}");
+        Throwable thrown = catchThrowable(() -> client.newGradPreReport(
+                new com.interview.agent.dto.NewGradAgentDtos.PreReportRequest("NGR2026120500000001:NG-0001", "INTERN")));
+        assertThat(((AgentException) thrown).getCode()).isEqualTo("NO_INTERVIEW_TYPE");
+        assertThat(thrown.getMessage()).isEqualTo("면접 종류가 없습니다.");
+    }
+
+    /** 새 Agent 의 신입 질문(API 명세 18.2): 선정 근거 · 평가 가이드 · 질문 스타일별 판을 snake_case 로 읽는다. */
+    @Test
+    void newGradPreQuestionsSpeaksSnakeCase() {
+        respond("/new_grad/pre_questions", 200, "{\"applicant_id\":\"NGR2026120500000001:NG-0001\",\"interview_type\":\"JOB\",\"status\":\"OK\","
+                + "\"questions\":[{\"order\":1,\"question_type_code\":\"QTP1\",\"question\":\"질문\",\"rationale\":\"고른 까닭\",\"priority\":1,"
+                + "\"follow_ups\":[\"꼬리\"],\"evaluation_guide\":\"가이드\","
+                + "\"persona_versions\":[{\"persona_id\":\"PSN1\",\"persona_name\":\"차분\",\"question\":\"바꾼 질문\",\"follow_ups\":[\"바꾼 꼬리\"]}]}],"
+                + "\"persona_statuses\":[{\"persona_id\":\"PSN1\",\"persona_name\":\"차분\",\"status\":\"OK\",\"error\":null}]}");
+        com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse response = client.newGradPreQuestions(
+                new com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest("NGR2026120500000001:NG-0001", "OPEN_RECRUIT", "JOB"));
+
+        assertThat(receivedBody.get("/new_grad/pre_questions"))
+                .isEqualTo("{\"applicant_id\":\"NGR2026120500000001:NG-0001\",\"detail_type\":\"OPEN_RECRUIT\",\"interview_type\":\"JOB\"}");
+        com.interview.agent.dto.NewGradAgentDtos.Question q = response.getQuestions().get(0);
+        assertThat(q.getQuestionTypeCode()).isEqualTo("QTP1");
+        assertThat(q.getRationale()).isEqualTo("고른 까닭");
+        assertThat(q.getEvaluationGuide()).isEqualTo("가이드");
+        assertThat(q.getFollowUps()).containsExactly("꼬리");
+        assertThat(q.getPersonaVersions().get(0).getPersonaId()).isEqualTo("PSN1");
+        assertThat(q.getPersonaVersions().get(0).getFollowUps()).containsExactly("바꾼 꼬리");
+        assertThat(response.getPersonaStatuses().get(0).getStatus()).isEqualTo("OK");
+    }
+
+    /** 다시 만들기 · 질문 스타일별 판만 만들기(18.2): 지금 질문 전체를 싣고, 대상 칸은 쓰는 경로에만 싣는다. */
+    @Test
+    void newGradRegenerateAndPersonaQuestionsSpeakSnakeCase() {
+        com.interview.agent.dto.NewGradAgentDtos.ExistingQuestion existing = new com.interview.agent.dto.NewGradAgentDtos.ExistingQuestion();
+        existing.setQuestionId("NGI1");
+        existing.setOrder(Integer.valueOf(1));
+        existing.setQuestion("질문");
+        existing.getFollowUps().add(new com.interview.agent.dto.NewGradAgentDtos.ExistingFollowUp("NGI2", "꼬리"));
+        com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request = new com.interview.agent.dto.NewGradAgentDtos.ExistingRequest();
+        request.setApplicantId("NGR2026120500000001:NG-0001");
+        request.setDetailType("INTERN");
+        request.setInterviewType("JOB");
+        request.getQuestions().add(existing);
+        String head = "{\"applicant_id\":\"NGR2026120500000001:NG-0001\",\"detail_type\":\"INTERN\",\"interview_type\":\"JOB\","
+                + "\"questions\":[{\"question_id\":\"NGI1\",\"order\":1,\"question\":\"질문\",\"follow_ups\":[{\"follow_up_id\":\"NGI2\",\"text\":\"꼬리\"}]}]";
+
+        respond("/new_grad/persona_questions", 200, "{\"questions\":[{\"question_id\":\"NGI1\",\"order\":1,"
+                + "\"persona_versions\":[{\"persona_id\":\"PSN1\",\"persona_name\":\"차분\",\"question\":\"바꾼 질문\",\"follow_ups\":[\"바꾼 꼬리\"]}]}],"
+                + "\"persona_statuses\":[{\"persona_id\":\"PSN1\",\"persona_name\":\"차분\",\"status\":\"OK\",\"error\":null}]}");
+        com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse styled = client.newGradPersonaQuestions(request);
+        assertThat(receivedBody.get("/new_grad/persona_questions")).isEqualTo(head + "}");
+        assertThat(styled.getQuestions().get(0).getQuestionId()).isEqualTo("NGI1");
+        assertThat(styled.getQuestions().get(0).getPersonaVersions().get(0).getFollowUps()).containsExactly("바꾼 꼬리");
+
+        request.setTargetQuestionId("NGI1");
+        respond("/new_grad/regenerate_question", 200, "{\"target_question_id\":\"NGI1\",\"question\":{\"order\":1,\"question_type_code\":null,"
+                + "\"question\":\"새 질문\",\"rationale\":\"고른 까닭\",\"priority\":1,\"follow_ups\":[\"새 꼬리\"],\"evaluation_guide\":\"가이드\","
+                + "\"persona_versions\":[{\"persona_id\":\"PSN1\",\"persona_name\":\"차분\",\"question\":\"바꾼 새 질문\",\"follow_ups\":[\"바꾼 새 꼬리\"]}]},"
+                + "\"persona_statuses\":[]}");
+        com.interview.agent.dto.NewGradAgentDtos.Question made = client.newGradRegenerateQuestion(request).getQuestion();
+        assertThat(receivedBody.get("/new_grad/regenerate_question")).isEqualTo(head + ",\"target_question_id\":\"NGI1\"}");
+        assertThat(made.getQuestion()).isEqualTo("새 질문");
+        assertThat(made.getRationale()).isEqualTo("고른 까닭");
+        assertThat(made.getPersonaVersions().get(0).getQuestion()).isEqualTo("바꾼 새 질문");
+
+        request.setTargetFollowUpOrder(Integer.valueOf(1));
+        respond("/new_grad/regenerate_follow_up", 200, "{\"target_question_id\":\"NGI1\",\"target_follow_up_order\":1,\"follow_up_id\":\"NGI2\","
+                + "\"text\":\"새 꼬리\",\"persona_versions\":[{\"persona_id\":\"PSN1\",\"persona_name\":\"차분\",\"text\":\"바꾼 새 꼬리\"}],\"persona_statuses\":[]}");
+        com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse follow = client.newGradRegenerateFollowUp(request);
+        assertThat(receivedBody.get("/new_grad/regenerate_follow_up")).isEqualTo(head + ",\"target_question_id\":\"NGI1\",\"target_follow_up_order\":1}");
+        assertThat(follow.getText()).isEqualTo("새 꼬리");
+        assertThat(follow.getPersonaVersions().get(0).getText()).isEqualTo("바꾼 새 꼬리");
+    }
+
     @Test
     void agentErrorResponseBecomesAgentExceptionWithItsCode() {
         AgentDtos.ReportRequest request = new AgentDtos.ReportRequest();
@@ -275,6 +370,8 @@ class HttpAgentClientTest {
                 receivedBody.put(path, read(exchange.getRequestBody()));
                 String key = exchange.getRequestHeaders().getFirst("X-Internal-Key");
                 receivedKey.put(path, key == null ? "" : key);
+                String apiKey = exchange.getRequestHeaders().getFirst("X-API-Key");
+                receivedKey.put(path + " X-API-Key", apiKey == null ? "" : apiKey);
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.sendResponseHeaders(status, bytes.length);

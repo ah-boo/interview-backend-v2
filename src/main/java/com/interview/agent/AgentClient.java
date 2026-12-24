@@ -71,6 +71,18 @@ public interface AgentClient {
     com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse experiencedPreQuestions(
             com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request);
 
+    /**
+     * 경력 질문 한 건만 다시 만든다(새 Agent 의 POST /experienced/regenerate_question. API 명세 18.5. 2026-12-24).
+     * 신입 것과 같은 모양에 첫 질문 지수가 더 온다. 두 번 만들어도 전과 같은 글이면 오류(NOT_REGENERATED)다.
+     */
+    com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse experiencedRegenerateQuestion(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request);
+
+    /** 경력 예상 꼬리질문 한 건만 다시 만든다(POST /experienced/regenerate_follow_up). 질문 스타일별 글이 함께 온다. */
+    com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse experiencedRegenerateFollowUp(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request);
+
+    /** 경력 기본 질문은 그대로 두고 질문 스타일별 판만 만든다(POST /experienced/persona_questions). 사용 중인 질문 스타일 모두의 판이 온다. */
+    com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse experiencedPersonaQuestions(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request);
+
     AgentDtos.EvaluationResponse evaluate(AgentDtos.EvaluationRequest request);
 
     AgentDtos.ReportResponse createReport(AgentDtos.ReportRequest request);

@@ -872,7 +872,7 @@ COMMENT ON COLUMN ITV_NEW_QST_MST.LAST_ATMPT_DT IS '마지막 시도 일시. 마
 COMMENT ON COLUMN ITV_NEW_QST_MST.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';
 COMMENT ON COLUMN ITV_NEW_QST_MST.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패는 마지막 오류. 다 만든 줄에도 개수 부족(SHORT) · 대체 질문(FALLBACK)의 까닭, 기본 질문이 그사이 바뀌어 쓰지 않는 페르소나 묶음의 까닭을 적는다. 그 밖에는 NULL';
 COMMENT ON COLUMN ITV_NEW_QST_MST.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
-COMMENT ON COLUMN ITV_NEW_QST_MST.PROMPT_VER IS '지시문 판. 기본 묶음 questions-v2 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
+COMMENT ON COLUMN ITV_NEW_QST_MST.PROMPT_VER IS '지시문 판. 새 Agent 가 만든 묶음은 기본 · 페르소나 묶음 모두 new-agent-questions-v1(서버가 정한 글자. 2026-12-24 앞의 줄은 questions-v2 · restyle-v1). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
 COMMENT ON COLUMN ITV_NEW_QST_MST.GEN_DT IS '생성 완료 일시. 다 만든 때. 결과가 나오면 채운다';
 COMMENT ON COLUMN ITV_NEW_QST_MST.REG_ID IS '등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 SYSTEM · 페르소나 묶음(과 그 질문)은 늘 SYSTEM';
 COMMENT ON COLUMN ITV_NEW_QST_MST.REG_DT IS '등록일. 만들기 시작한 때';
@@ -1170,7 +1170,7 @@ COMMENT ON COLUMN ITV_EXP_QST_MST.LAST_ATMPT_DT IS '마지막 시도 일시. 마
 COMMENT ON COLUMN ITV_EXP_QST_MST.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';
 COMMENT ON COLUMN ITV_EXP_QST_MST.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패는 마지막 오류. 다 만든 줄에도 개수 부족(SHORT) · 대체 질문(FALLBACK)의 까닭, 기본 질문이 그사이 바뀌어 쓰지 않는 페르소나 묶음의 까닭을 적는다. 그 밖에는 NULL';
 COMMENT ON COLUMN ITV_EXP_QST_MST.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
-COMMENT ON COLUMN ITV_EXP_QST_MST.PROMPT_VER IS '지시문 판. 기본 묶음 questions-v4 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
+COMMENT ON COLUMN ITV_EXP_QST_MST.PROMPT_VER IS '지시문 판. 새 Agent 가 만든 묶음은 기본 · 페르소나 묶음 모두 new-agent-questions-v1(서버가 정한 글자. 2026-12-24 앞의 줄은 questions-v4 · restyle-v1). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.GEN_DT IS '생성 완료 일시. 다 만든 때';
 COMMENT ON COLUMN ITV_EXP_QST_MST.REG_ID IS '등록아이디. 만들기를 시작한 사람의 녹스아이디(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM. 페르소나 묶음은 늘 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_QST_MST.REG_DT IS '등록일. 넣은 때';

@@ -124,7 +124,7 @@ public class ExpQuestionSet extends AuditedRow {
     @Column(name = "AI_MODEL_NM", length = 100)
     private String aiModelName;
 
-    /** 만들 때 쓴 지시문 판(서버가 정한 글자, questions-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. */
+    /** 만들 때 쓴 지시문 판(서버가 정한 글자. 2026-12-24 부터 기본 · 페르소나 묶음 모두 new-agent-questions-v1). 시작하기 전에 실패했으면 NULL. */
     @Column(name = "PROMPT_VER", length = 30)
     private String promptVersion;
 

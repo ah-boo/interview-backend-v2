@@ -254,14 +254,26 @@ public class FakeAgentClient implements AgentClient {
 
     /** 신입 질문 한 건 다시 만들기(가짜. 18.2): 부를 때마다 다른 글. 순서 · 질문 유형은 대상 질문의 값 그대로, 꼬리질문은 설정의 수만큼. */
     @Override
-    public com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse newGradRegenerateQuestion(
-            com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+    public com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse newGradRegenerateQuestion(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
         record(request);
         failOrHold(newGradLookup.jobDescription(request.getApplicantId()).getTitle());
-        com.interview.agent.dto.NewGradAgentDtos.ExistingQuestion target = targetOf(request);
         String type = "OPEN_RECRUIT".equals(request.getDetailType()) ? "OPEN" : request.getDetailType();
-        com.interview.agent.dto.AgentLookupDtos.GenerationSetting setting = questionPrep.lookupSetting(com.interview.agentconfig.dto.Track.NEW_GRAD,
-                type, request.getInterviewType());
+        return regenerateQuestion(request, questionPrep.lookupSetting(com.interview.agentconfig.dto.Track.NEW_GRAD, type, request.getInterviewType()), false);
+    }
+
+    /** 경력 질문 한 건 다시 만들기(가짜. 18.5): 신입 것과 같고 첫 질문 지수가 붙는다. */
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse experiencedRegenerateQuestion(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        record(request);
+        failOrHold(experiencedLookup.jobDescription(request.getApplicantId()).getTitle());
+        return regenerateQuestion(request, questionPrep.lookupSetting(com.interview.agentconfig.dto.Track.EXPERIENCED,
+                com.interview.experienced.common.service.ExpTypes.fromAgent(request.getDetailType()),
+                com.interview.agentconfig.dto.InterviewType.valueOf(request.getInterviewType()).code(com.interview.agentconfig.dto.Track.EXPERIENCED)), true);
+    }
+
+    private com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse regenerateQuestion(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request,
+            com.interview.agent.dto.AgentLookupDtos.GenerationSetting setting, boolean firstIndex) {
+        com.interview.agent.dto.NewGradAgentDtos.ExistingQuestion target = targetOf(request);
         int n = redone.incrementAndGet();
         com.interview.agent.dto.NewGradAgentDtos.Question q = new com.interview.agent.dto.NewGradAgentDtos.Question();
         q.setOrder(target.getOrder());
@@ -272,6 +284,12 @@ public class FakeAgentClient implements AgentClient {
             q.getFollowUps().add("다시 만든 질문 " + n + "의 예상 꼬리질문 " + i + ": 다시 한다면 무엇을 다르게 하겠습니까?");
         }
         q.setEvaluationGuide("좋은 답변은 판단의 근거와 결과를 함께 말합니다.");
+        if (firstIndex) {
+            com.interview.agent.dto.NewGradAgentDtos.FirstQuestionIndex index = new com.interview.agent.dto.NewGradAgentDtos.FirstQuestionIndex();
+            index.setScore(Integer.valueOf(55));
+            index.setReason("본인의 판단을 묻는 질문이라 첫 질문으로는 조금 무겁습니다.");
+            q.setFirstQuestionIndex(index);
+        }
         for (com.interview.persona.entity.Persona p : stylers()) {
             com.interview.agent.dto.NewGradAgentDtos.PersonaVersion v = new com.interview.agent.dto.NewGradAgentDtos.PersonaVersion();
             v.setPersonaId(p.getId());
@@ -288,10 +306,21 @@ public class FakeAgentClient implements AgentClient {
 
     /** 신입 예상 꼬리질문 한 건 다시 만들기(가짜. 18.2): 부를 때마다 다른 글과, 질문 스타일마다 앞에 이름을 붙인 글. */
     @Override
-    public com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse newGradRegenerateFollowUp(
-            com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+    public com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse newGradRegenerateFollowUp(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
         record(request);
         failOrHold(newGradLookup.jobDescription(request.getApplicantId()).getTitle());
+        return regenerateFollowUp(request);
+    }
+
+    /** 경력 예상 꼬리질문 한 건 다시 만들기(가짜. 18.5): 신입 것과 같다. */
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse experiencedRegenerateFollowUp(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        record(request);
+        failOrHold(experiencedLookup.jobDescription(request.getApplicantId()).getTitle());
+        return regenerateFollowUp(request);
+    }
+
+    private com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse regenerateFollowUp(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
         if (request.getTargetFollowUpOrder() == null || request.getTargetFollowUpOrder().intValue() > targetOf(request).getFollowUps().size()) {
             throw new AgentException("TARGET_NOT_FOUND", "대상 질문에 그 순서의 꼬리질문이 없습니다.", null);
         }
@@ -308,10 +337,21 @@ public class FakeAgentClient implements AgentClient {
 
     /** 신입 질문 스타일별 판만 만들기(가짜. 18.2): 받은 질문마다, 사용 중인 질문 스타일마다 앞에 이름을 붙인 판. 수 · 순서는 그대로. */
     @Override
-    public com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse newGradPersonaQuestions(
-            com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+    public com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse newGradPersonaQuestions(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
         record(request);
         failOrHold(newGradLookup.jobDescription(request.getApplicantId()).getTitle());
+        return personaQuestions(request);
+    }
+
+    /** 경력 질문 스타일별 판만 만들기(가짜. 18.5): 신입 것과 같다. */
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse experiencedPersonaQuestions(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        record(request);
+        failOrHold(experiencedLookup.jobDescription(request.getApplicantId()).getTitle());
+        return personaQuestions(request);
+    }
+
+    private com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse personaQuestions(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
         com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse response = new com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse();
         for (com.interview.agent.dto.NewGradAgentDtos.ExistingQuestion q : request.getQuestions()) {
             com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionItem item = new com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionItem();

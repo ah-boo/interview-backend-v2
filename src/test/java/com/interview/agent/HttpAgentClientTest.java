@@ -314,6 +314,46 @@ class HttpAgentClientTest {
         assertThat(follow.getPersonaVersions().get(0).getText()).isEqualTo("바꾼 새 꼬리");
     }
 
+    /** 경력의 다시 만들기 · 질문 스타일별 판만 만들기(18.5): 주소만 /experienced 이고, 다시 만든 질문에 첫 질문 지수가 온다. */
+    @Test
+    void experiencedRegenerateAndPersonaQuestionsGoToExperiencedPaths() {
+        com.interview.agent.dto.NewGradAgentDtos.ExistingQuestion existing = new com.interview.agent.dto.NewGradAgentDtos.ExistingQuestion();
+        existing.setQuestionId("EQI1");
+        existing.setOrder(Integer.valueOf(1));
+        existing.setQuestion("질문");
+        existing.getFollowUps().add(new com.interview.agent.dto.NewGradAgentDtos.ExistingFollowUp("EQI2", "꼬리"));
+        com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request = new com.interview.agent.dto.NewGradAgentDtos.ExistingRequest();
+        request.setApplicantId("EX-0001");
+        request.setDetailType("CORP_CAREER");
+        request.setInterviewType("JOB");
+        request.getQuestions().add(existing);
+        String head = "{\"applicant_id\":\"EX-0001\",\"detail_type\":\"CORP_CAREER\",\"interview_type\":\"JOB\","
+                + "\"questions\":[{\"question_id\":\"EQI1\",\"order\":1,\"question\":\"질문\",\"follow_ups\":[{\"follow_up_id\":\"EQI2\",\"text\":\"꼬리\"}]}]";
+
+        respond("/experienced/persona_questions", 200, "{\"questions\":[{\"question_id\":\"EQI1\",\"order\":1,"
+                + "\"persona_versions\":[{\"persona_id\":\"PSN1\",\"question\":\"바꾼 질문\",\"follow_ups\":[\"바꾼 꼬리\"]}]}],\"persona_statuses\":[]}");
+        com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse styled = client.experiencedPersonaQuestions(request);
+        assertThat(receivedBody.get("/experienced/persona_questions")).isEqualTo(head + "}");
+        assertThat(styled.getQuestions().get(0).getPersonaVersions().get(0).getQuestion()).isEqualTo("바꾼 질문");
+
+        request.setTargetQuestionId("EQI1");
+        respond("/experienced/regenerate_question", 200, "{\"target_question_id\":\"EQI1\",\"question\":{\"order\":1,\"question\":\"새 질문\","
+                + "\"rationale\":\"고른 까닭\",\"follow_ups\":[\"새 꼬리\"],\"evaluation_guide\":\"가이드\","
+                + "\"first_question_index\":{\"score\":64,\"reason\":\"까닭\"},\"persona_versions\":[]},\"persona_statuses\":[]}");
+        com.interview.agent.dto.NewGradAgentDtos.Question made = client.experiencedRegenerateQuestion(request).getQuestion();
+        assertThat(receivedBody.get("/experienced/regenerate_question")).isEqualTo(head + ",\"target_question_id\":\"EQI1\"}");
+        assertThat(made.getQuestion()).isEqualTo("새 질문");
+        assertThat(made.getFirstQuestionIndex().getScore()).isEqualTo(64);
+
+        request.setTargetFollowUpOrder(Integer.valueOf(1));
+        respond("/experienced/regenerate_follow_up", 200, "{\"target_question_id\":\"EQI1\",\"target_follow_up_order\":1,\"text\":\"새 꼬리\","
+                + "\"persona_versions\":[{\"persona_id\":\"PSN1\",\"text\":\"바꾼 새 꼬리\"}],\"persona_statuses\":[]}");
+        com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse follow = client.experiencedRegenerateFollowUp(request);
+        assertThat(receivedBody.get("/experienced/regenerate_follow_up"))
+                .isEqualTo(head + ",\"target_question_id\":\"EQI1\",\"target_follow_up_order\":1}");
+        assertThat(follow.getPersonaVersions().get(0).getText()).isEqualTo("바꾼 새 꼬리");
+    }
+
     @Test
     void agentErrorResponseBecomesAgentExceptionWithItsCode() {
         AgentDtos.ReportRequest request = new AgentDtos.ReportRequest();

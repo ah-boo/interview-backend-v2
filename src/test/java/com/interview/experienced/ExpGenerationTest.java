@@ -77,6 +77,8 @@ class ExpGenerationTest extends ApiTestSupport {
     private ExpKindReportRepository kindRepository;
     @Autowired
     private ExperiencedProperties props;
+    @Autowired
+    private com.interview.agent.FakeAgentClient fakeAgent;
 
     @org.junit.jupiter.api.BeforeEach
     void makeBothKindsAtOnce() {
@@ -680,6 +682,52 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(made.getCopiedFromQuestionId()).isNull();
         assertThat(copied.getCopiedFromQuestionId()).isEqualTo(origin.getId());
         assertThat(origin.getQuestionSetId()).isNotEqualTo(copied.getQuestionSetId());
+        // 다시 만든 질문은 새 Agent 의 것이다(2026-12-24. API 명세 18.5 regenerate_question): 유형 · 순서는 그대로, 선정 근거와 첫 질문 지수가 온다
+        assertThat(base2.get("questions").get(0).get("text").asText()).startsWith("다시 만든 질문 ");
+        assertThat(base2.get("questions").get(0).get("typeName").asText()).isEqualTo(base.get("questions").get(0).get("typeName").asText());
+        assertThat(made.getRationale()).isNotNull();
+        assertThat(made.getFirstQuestionScore()).isEqualTo(55);
+        assertThat(setRepository.findById(made.getQuestionSetId()).get().getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_NEW_QUESTIONS);
+        com.interview.agent.dto.NewGradAgentDtos.ExistingRequest sent = null;
+        for (Object r : fakeAgent.getRecorded()) {
+            if (r instanceof com.interview.agent.dto.NewGradAgentDtos.ExistingRequest
+                    && picked.equals(((com.interview.agent.dto.NewGradAgentDtos.ExistingRequest) r).getTargetQuestionId())) {
+                sent = (com.interview.agent.dto.NewGradAgentDtos.ExistingRequest) r;
+            }
+        }
+        assertThat(sent).as("새 Agent 에 대상 질문과 지금 질문 전체를 보낸다").isNotNull();
+        assertThat(sent.getApplicantId()).isEqualTo(applicant);
+        assertThat(sent.getInterviewType()).isEqualTo("JOB");
+        assertThat(sent.getQuestions().size()).isEqualTo(base.get("questions").size());
+
+        // 예상 꼬리질문 하나만 고르면(regenerate_follow_up) 그 꼬리질문만 바뀐다. 페르소나 묶음도 그 줄만 새 글이고 나머지는 옮겨 적는다
+        final JsonNode second = base2.get("questions").get(1);
+        api(HttpMethod.POST, admin, url + "/questions/regenerate",
+                "{\"interviewType\":\"TECH\",\"questionIds\":[\"" + second.get("id").asText() + "#f0\"]}").expect(200);
+        await("고른 예상 꼬리질문과 그 페르소나 질문", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                JsonNode x = apiGet(admin, url).expect(200).json;
+                return !jobOf(x).get("questions").get(1).get("id").asText().equals(second.get("id").asText()) && personasReady(x);
+            }
+        });
+        JsonNode base3 = jobOf(apiGet(admin, url).expect(200).json);
+        JsonNode styled3 = jobOf(apiGet(admin, url + "?personaId=" + pid).expect(200).json);
+        JsonNode second3 = base3.get("questions").get(1);
+        assertThat(second3.get("text").asText()).as("질문은 그대로").isEqualTo(second.get("text").asText());
+        assertThat(second3.get("followUps").get(0).asText()).startsWith("다시 만든 예상 꼬리질문 ");
+        assertThat(second3.get("followUps").get(1).asText()).isEqualTo(second.get("followUps").get(1).asText());
+        assertThat(styled3.get("personaStale").asBoolean()).isFalse();
+        assertThat(styled3.get("questions").get(1).get("text").asText()).as("옮겨 적음").isEqualTo(styled2.get("questions").get(1).get("text").asText());
+        assertThat(styled3.get("questions").get(1).get("followUps").get(0).asText()).isEqualTo(mark + second3.get("followUps").get(0).asText());
+        assertThat(styled3.get("questions").get(1).get("followUps").get(1).asText())
+                .isEqualTo(styled2.get("questions").get(1).get("followUps").get(1).asText());
+        assertThat(styled3.get("questions").get(0).get("text").asText()).isEqualTo(styled2.get("questions").get(0).get("text").asText());
+        // 옛 경로(브리핑 · 꼬리질문만 다시 만들기 · 말투 바꾸기)는 부르지 않는다
+        for (Object r : fakeAgent.getRecorded()) {
+            assertThat(r).isNotInstanceOf(com.interview.agent.dto.RestyleDtos.Request.class)
+                    .isNotInstanceOf(com.interview.agent.dto.FollowUpRedoDtos.Request.class);
+        }
 
         // 새로 켠 페르소나: 불러오기 때 그 페르소나 묶음만 만든다. 지우면 칩에서 빠진다
         // 사용 중인 페르소나는 다섯까지다(2026-12-15). 다섯이 켜져 있으면 하나(pid 가 아닌 마지막 것)를 잠시 꺼 자리를 낸다

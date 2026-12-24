@@ -25,7 +25,7 @@ class ExperiencedMyApiTest extends ApiTestSupport {
     void myInterviewsShowOnlyMineAndPersonaChipsOnlyRestyle() throws Exception {
         final String admin = login("E1001");
         api(HttpMethod.POST, admin, ADMIN_BASE + "/applicant-sync", null).expect(200);
-        JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "JOB");
+        JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "TECH");
         final String interviewId = row.get("interviewId").asText();
         String firstNo = row.get("interviewers").get(0).get("employeeNo").asText();
         String secondNo = row.get("interviewers").get(1).get("employeeNo").asText();
@@ -127,7 +127,7 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         // 다른 면접위원 · 관리자 화면에는 그대로 기본 질문
         JsonNode others = apiGet(second, BASE + "/interviews/" + interviewId).expect(200).json;
         assertThat(others.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
-        JsonNode adminSet = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
+        JsonNode adminSet = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "TECH");
         assertThat(adminSet.get("questions").get(0).get("text").asText()).isEqualTo(baseText);
         // 면접 방: 모든 면접위원이 기본 질문 묶음. 페르소나를 주면 id 는 그대로, 글만 바뀐다(API 명세 17.1)
         JsonNode roomBase = apiGet(first, "/api/v1/interviews/" + interviewId + "/questions").expect(200).json.get("items");
@@ -148,7 +148,7 @@ class ExperiencedMyApiTest extends ApiTestSupport {
     void adminPickedRegenerationReachesInterviewers() throws Exception {
         final String admin = login("E1001");
         api(HttpMethod.POST, admin, ADMIN_BASE + "/applicant-sync", null).expect(200);
-        JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "JOB");
+        JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "TECH");
         final String interviewId = row.get("interviewId").asText();
         final String first = login(row.get("interviewers").get(0).get("employeeNo").asText());
         final String url = BASE + "/interviews/" + interviewId;
@@ -161,21 +161,21 @@ class ExperiencedMyApiTest extends ApiTestSupport {
 
         // 관리자: 기본 질문에서 고른다. 면접의 질문으로도 옮겨 적는다.
         // 2026-12-09: 요청 안에서 기다리지 않는다. 접수한 모습(앞의 질문 그대로)을 돌려주고 다른 스레드에서 만든다
-        final JsonNode adminSet = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
+        final JsonNode adminSet = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "TECH");
         String pick = adminSet.get("questions").get(0).get("id").asText();
         assertThat(api(HttpMethod.POST, admin, ADMIN_BASE + "/applicants/" + NEXT + "/questions/regenerate", "{\"questionIds\":[\"" + pick + "\"]}")
                 .expect(400).json.get("code").asText()).isEqualTo("VALIDATION");
         JsonNode accepted = find(api(HttpMethod.POST, admin, ADMIN_BASE + "/applicants/" + NEXT + "/questions/regenerate",
-                "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + pick + "\"]}").expect(200).json.get("interviews"), "interviewType", "JOB");
+                "{\"interviewType\":\"TECH\",\"questionIds\":[\"" + pick + "\"]}").expect(200).json.get("interviews"), "interviewType", "TECH");
         assertThat(accepted.get("questions").size()).as("만드는 동안에도 앞의 질문").isEqualTo(adminSet.get("questions").size());
         await("관리자의 고른 질문 다시 만들기", new Callable<Boolean>() {
             @Override
             public Boolean call() throws Exception {
-                JsonNode s = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
+                JsonNode s = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "TECH");
                 return !s.get("partialRunning").asBoolean() && s.get("round").asInt() == adminSet.get("round").asInt() + 1;
             }
         });
-        JsonNode picked = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "JOB");
+        JsonNode picked = find(apiGet(admin, ADMIN_BASE + "/applicants/" + NEXT).expect(200).json.get("interviews"), "interviewType", "TECH");
         assertThat(picked.get("round").asInt()).isEqualTo(adminSet.get("round").asInt() + 1);
         assertThat(picked.get("questions").size()).isEqualTo(adminSet.get("questions").size());
         assertThat(picked.get("questions").get(0).get("regenerated").asBoolean()).isTrue();
@@ -189,7 +189,7 @@ class ExperiencedMyApiTest extends ApiTestSupport {
     void startedInterviewIsLockedAndShowsReportState() throws Exception {
         String admin = login("E1001");
         api(HttpMethod.POST, admin, ADMIN_BASE + "/applicant-sync", null).expect(200);
-        JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + TODAY).expect(200).json.get("items"), "interviewType", "PERSONALITY");
+        JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + TODAY).expect(200).json.get("items"), "interviewType", "HR");
         String interviewId = row.get("interviewId").asText();
         String member = login(row.get("interviewers").get(0).get("employeeNo").asText());
         String url = BASE + "/interviews/" + interviewId;

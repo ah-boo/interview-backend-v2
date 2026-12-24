@@ -428,7 +428,7 @@ COMMENT ON TABLE ITV_AGENT_MST IS '에이전트. 구분(신입 · 경력) × 지
 COMMENT ON COLUMN ITV_AGENT_MST.AGENT_ID IS '에이전트 ID. AGT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 AGT2026120400000001. 공용 시퀀스 ITV_CMN_SEQ';
 COMMENT ON COLUMN ITV_AGENT_MST.TRACK IS '구분. NEW_GRAD(신입) · EXPERIENCED(경력)';
 COMMENT ON COLUMN ITV_AGENT_MST.APLCNT_TYPE IS '유형 코드. 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER';
-COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_CD IS '면접 종류 코드. 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 KIND_ + 에이전트 ID 의 숫자 16자리로 붙인다';
+COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_CD IS '면접 종류 코드. 처음 두 면접 종류는 신입 PERSONALITY(임원면접) · JOB(기술면접), 경력 HR(HR면접) · TECH(기술면접)(2026-12-24 경력 코드를 따로 정함). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 KIND_ + 에이전트 ID 의 숫자 16자리로 붙인다';
 COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_NM IS '면접 종류 이름. 예 신입 임원면접, 경력 HR면접. 화면은 20자까지 받는다';
 COMMENT ON COLUMN ITV_AGENT_MST.USE_YN IS '사용 여부. N 이면 새 질문을 만들지 않는다(이미 만든 질문은 계속 보인다). 새로 더하면 N. 경력은 면접 방 · AI 리포트도 막는다';
 COMMENT ON COLUMN ITV_AGENT_MST.AI_USE_YN IS '면접 AI 사용 여부. Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천하고 면접 뒤 AI 리포트를 만든다. 신입은 면접 방이 없어 늘 N(서버가 막는다. 2026-12-15)';
@@ -1077,7 +1077,7 @@ COMMENT ON TABLE ITV_EXP_INTV_SCHD IS '경력 면접 일정. 면접 한 번이 �
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.INTV_ID IS '면접 키. 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). EIV + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EIV2026120500000001. 시퀀스 ITV_EXP_SEQ';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.AGENT_ID IS '에이전트 ID. 맞춘 에이전트 → ITV_AGENT_MST.AGENT_ID. 지원자의 유형 + 면접 종류 코드로 찾는다. 맞추지 못했으면 NULL';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.APLCNT_NO IS '지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자)';
-COMMENT ON COLUMN ITV_EXP_INTV_SCHD.INTV_TYPE_CD IS '면접 종류 코드. 경력 에이전트의 면접 종류 코드(ITV_AGENT_MST.INTV_TYPE_CD)와 견준다';
+COMMENT ON COLUMN ITV_EXP_INTV_SCHD.INTV_TYPE_CD IS '면접 종류 코드. 기술면접 TECH · HR면접 HR(2026-12-24). 경력 에이전트의 면접 종류 코드(ITV_AGENT_MST.INTV_TYPE_CD)와 견준다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.MATCH_STAT IS '맞춘 결과. MATCHED(맞춤) · DUPLICATE(같은 지원자의 같은 면접 종류가 이미 있음) · UNKNOWN_KIND(그 유형에 없는 면접 종류) · NO_TYPE(지원자의 유형을 정하지 못함) · NO_APPLICANT(기본사항에 없는 지원자)';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.SCHD_NO IS '채용 시스템 면접ID. 채용 면접 시스템의 면접ID. 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.STRT_DT IS '시작 시각. 면접일 포함';

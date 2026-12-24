@@ -42,7 +42,7 @@ import com.interview.experienced.sync.service.ExperiencedSyncService;
  * - 불러오기 때는 잠기지 않은 면접의 지금 쓰는 기본 묶음에 빠진 페르소나 묶음(새로 켠 페르소나 · 이 기능 전에 만든 질문)도 만든다
  *   (2026-12-15 사용자 결정 "불러오기 때". 정해진 때의 자동 생성이 없어서. 만들다 실패한 것은 다시 고르지 않는다).
  * - HR면접은 기술면접 뒤에 만든다(2026-12-21 사용자 결정. API 명세 11.3. `app.experienced.hr-after-job`, 기본 true):
- *   HR면접(PERSONALITY)의 질문(과 면접 종류별 리포트)은 그 지원자의 기술면접(JOB)을 기다리는 동안({@link ExpQuestions.QSet#waitingFor}) 시작하지 않는다.
+ *   HR면접(HR)의 질문(과 면접 종류별 리포트)은 그 지원자의 기술면접(TECH)을 기다리는 동안({@link ExpQuestions.QSet#waitingFor}) 시작하지 않는다.
  *   기술면접의 AI 리포트 작업이 끝나면({@link #previousInterviewSettled}) 만들고, 이미 있으면 잠기지 않았을 때 면접 종류별 리포트부터 다시 만든다
  *   (까닭 PREVIOUS_INTERVIEW). 기다리다 예정한 끝 시각이 지난 것은 다음 불러오기 때 만든다. 사전 리포트의 공통 부분과 기술면접 것은 바로 만든다.
  *   불러오기는 지원자 정보를 먼저, 면접 일정을 나중에 받으므로 그 사이에는 HR면접 것을 미뤄 두었다가({@link #holdForSchedules})
@@ -108,7 +108,7 @@ public class ExpAutoGeneration {
     }
 
     /**
-     * 그 면접의 AI 리포트 작업이 끝났다(성공 · 끝내 실패 · 만들지 않음. {@link ExpReportWork}). 짝이 맞은 기술면접(JOB)이면 그 지원자의 HR면접 것을 만든다:
+     * 그 면접의 AI 리포트 작업이 끝났다(성공 · 끝내 실패 · 만들지 않음. {@link ExpReportWork}). 짝이 맞은 기술면접(TECH)이면 그 지원자의 HR면접 것을 만든다:
      * 아직 없으면 만들고(까닭 FIRST. 리포트가 실패했으면 앞 면접의 결과 없이), 이미 있으면 잠기지 않았고 실을 리포트가 있을 때
      * 면접 종류별 리포트부터 다시 만든다(까닭 PREVIOUS_INTERVIEW). 잠겼거나(면접일 다음 날부터 · 면접을 시작했다) 만드는 중이면 그대로 둔다.
      */

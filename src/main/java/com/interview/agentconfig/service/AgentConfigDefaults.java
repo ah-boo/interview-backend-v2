@@ -16,10 +16,6 @@ import com.interview.agentconfig.entity.Agent;
  */
 final class AgentConfigDefaults {
 
-    /** 견본 면접 종류의 코드. 리포트 항목의 기본값이 이 코드에 따라 다르다. */
-    static final String KIND_PERSONALITY = "PERSONALITY";
-    static final String KIND_JOB = "JOB";
-
     static final String FOLLOW_UP_PROMPT = "답변에서 구체적이지 않은 부분을 찾아 사실과 본인의 역할을 확인하는 질문을 만든다.";
     /** 경력만 금지 질문(면접 중)의 예시가 들어 있다. */
     static final String FOLLOW_UP_BAN_EXPERIENCED = "전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다.";
@@ -45,12 +41,13 @@ final class AgentConfigDefaults {
      */
     static List<String[]> reportItems(Track track, String kindCode) {
         List<String[]> items = new ArrayList<String[]>();
-        if (KIND_JOB.equals(kindCode) && track == Track.EXPERIENCED) {
+        boolean job = InterviewType.of(kindCode) == InterviewType.JOB;
+        if (job && track == Track.EXPERIENCED) {
             items.add(new String[] { "보유 역량 및 업무 경험 및 성과", "보유한 역량과 업무 경험, 성과를 구체적인 사례와 결과로 설명하는가" });
             items.add(new String[] { "보유기술/자격증/외국어", "직무에 필요한 기술 · 자격증 · 외국어를 실제로 쓴 수준이 확인되는가" });
             items.add(new String[] { "조직적응", "새 조직의 방식에 맞추고 구성원과 함께 일한 경험이 있는가" });
             items.add(new String[] { "종합의견", "기술면접 전체를 종합한 의견" });
-        } else if (KIND_JOB.equals(kindCode)) {
+        } else if (job) {
             items.add(new String[] { "직무 역량", "직무 지식과 경험을 구체적 사례로 설명하는가" });
             items.add(new String[] { "문제 해결", "문제의 원인을 파악하고 해결한 과정이 논리적인가" });
             items.add(new String[] { "협업과 소통", "함께 일하는 상황에서 본인의 역할과 행동이 드러나는가" });
@@ -73,8 +70,10 @@ final class AgentConfigDefaults {
         for (String typeCode : types.codes()) {
             Track track = types.trackOf(typeCode);
             if (track != null) {
-                list.add(agent(track, typeCode, KIND_PERSONALITY, InterviewType.firstName(track, KIND_PERSONALITY)));
-                list.add(agent(track, typeCode, KIND_JOB, InterviewType.firstName(track, KIND_JOB)));
+                // 면접 종류 코드는 구분마다 다르다: 신입 PERSONALITY · JOB, 경력 HR · TECH(2026-12-24)
+                for (InterviewType type : new InterviewType[] { InterviewType.PERSONALITY, InterviewType.JOB }) {
+                    list.add(agent(track, typeCode, type.code(track), InterviewType.firstName(track, type.code(track))));
+                }
             }
         }
         return list;

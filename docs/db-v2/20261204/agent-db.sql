@@ -31,7 +31,7 @@ COMMENT ON TABLE ITV_AGENT_MST IS '에이전트. 구분(신입 · 경력) × 지
 COMMENT ON COLUMN ITV_AGENT_MST.AGENT_ID IS '에이전트 ID. AGT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 AGT2026120400000001. 공용 시퀀스 ITV_CMN_SEQ';
 COMMENT ON COLUMN ITV_AGENT_MST.TRACK IS '구분. NEW_GRAD(신입) · EXPERIENCED(경력)';
 COMMENT ON COLUMN ITV_AGENT_MST.APLCNT_TYPE IS '유형 코드. 서버 enum ApplicantType 의 이름만 넣는다(DB의 CHECK · 외래 키는 두지 않고 서버가 확인한다. 구분은 그 유형의 구분과 같아야 한다). 신입 OPEN · INTERN · SCHOLARSHIP, 경력 PHD · CAREER · CAREER_PHD · CAREER_MASTER';
-COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_CD IS '면접 종류 코드. 처음 두 면접 종류는 PERSONALITY(인성) · JOB(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 KIND_ + 에이전트 ID 의 숫자 16자리로 붙인다';
+COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_CD IS '면접 종류 코드. 처음 두 면접 종류는 신입 PERSONALITY(임원면접) · JOB(기술면접), 경력 HR(HR면접) · TECH(기술면접)(2026-12-24 경력 코드를 따로 정함). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · _ · -, 30자). 신입은 시스템이 KIND_ + 에이전트 ID 의 숫자 16자리로 붙인다';
 COMMENT ON COLUMN ITV_AGENT_MST.INTV_TYPE_NM IS '면접 종류 이름. 예 신입 임원면접, 경력 HR면접. 화면은 20자까지 받는다';
 COMMENT ON COLUMN ITV_AGENT_MST.USE_YN IS '사용 여부. N 이면 새 질문을 만들지 않는다(이미 만든 질문은 계속 보인다). 새로 더하면 N. 경력은 면접 방 · AI 리포트도 막는다';
 COMMENT ON COLUMN ITV_AGENT_MST.AI_USE_YN IS '면접 AI 사용 여부. Y 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천하고 면접 뒤 AI 리포트를 만든다. 신입은 면접 방이 없어 늘 N(서버가 막는다. 2026-12-15)';

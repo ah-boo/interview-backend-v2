@@ -52,7 +52,7 @@ public class Agents {
     }
 
     /**
-     * 한 유형의 면접 종류, 순서대로: 직무(JOB) → 인성(PERSONALITY) → 그 밖은 에이전트 ID 순(= 더한 순서. 2026-12-14).
+     * 한 유형의 면접 종류, 순서대로: 직무(신입 JOB · 경력 TECH) → 인성(신입 PERSONALITY · 경력 HR) → 그 밖은 에이전트 ID 순(= 더한 순서. 2026-12-14).
      * 2026-12-18: 직무를 인성보다 앞에 둔다({@link InterviewType#rank}).
      */
     List<Agent> siblings(String typeCode) {

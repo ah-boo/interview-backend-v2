@@ -177,7 +177,7 @@ class GrantSourceQueryTest extends ApiTestSupport {
         ExpInterviewSchedule s = new ExpInterviewSchedule();
         s.setScheduleNumber("GQ-" + System.nanoTime());
         s.setApplicantNumber("GQ-NONE");
-        s.setInterviewKindCode("JOB");
+        s.setInterviewKindCode("TECH");
         s.setStartAt(date.atTime(10, 0));
         s.setMatchStatus(ExpInterviewSchedule.NO_APPLICANT);
         s.stamp(AuditedRow.SYSTEM, Times.now());

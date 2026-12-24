@@ -64,9 +64,9 @@ import lombok.RequiredArgsConstructor;
  *   줄이 없으면 NONE(만들기 전), 그 밖에는 지금 쓰는 줄의 결과 OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문이 섞임).
  * - 잠금: 그 면접 종류의 면접일이 오늘이거나 지났거나, 면접을 시작했거나, 지원자의 마지막 면접일이 지났으면 다시 만들 수 없다.
  * - 첨부파일: 질문에 쓴 사전 리포트가 못 쓴 파일(missingAttachments), 그 뒤에 추출 결과가 바뀐 파일(changedAttachments)을 계산해 보인다.
- * - 기다림(2026-12-21. API 명세 11.3 "HR면접은 기술면접 뒤에 만든다"): HR면접(PERSONALITY)의 질문이 아직 없고(NONE) 그 지원자의 기술면접(JOB)을
- *   기다리는 중이면 waitingFor 가 "JOB" 이다. 기다리는 것은 "확인이 필요한 것"으로 세지 않는다({@link QSet#needsCheck}).
- * 지금 질문을 만들 수 있는 면접 종류는 코드가 기존 면접 유형(JOB, PERSONALITY)과 같은 것뿐이다(Agent 요청의 면접 종류 칸).
+ * - 기다림(2026-12-21. API 명세 11.3 "HR면접은 기술면접 뒤에 만든다"): HR면접(HR)의 질문이 아직 없고(NONE) 그 지원자의 기술면접(JOB)을
+ *   기다리는 중이면 waitingFor 가 "TECH" 이다. 기다리는 것은 "확인이 필요한 것"으로 세지 않는다({@link QSet#needsCheck}).
+ * 지금 질문을 만들 수 있는 면접 종류는 코드가 TECH · HR 인 것뿐이다(Agent 요청의 면접 유형 JOB · PERSONALITY 로 바꿔 보낸다. 2026-12-24).
  * 면접 방(`ITV_EXP_INTV_SESS`)은 면접 키(EIV…)로 함께 읽어 둔다(잠금과 일정 화면).
  */
 @Component
@@ -473,7 +473,7 @@ public class ExpQuestions {
         }
 
         /**
-         * 그 면접 종류(HR면접)가 기다리는 면접 종류의 코드(지금은 "JOB"). 기다리지 않으면 null(2026-12-21. API 명세 11.3).
+         * 그 면접 종류(HR면접)가 기다리는 면접 종류의 코드(지금은 "TECH"). 기다리지 않으면 null(2026-12-21. API 명세 11.3).
          * 기다리는 때: 그 지원자에게 짝이 맞은(MATCHED) 기술면접 일정이 있고, HR면접 일정이 없거나 기술면접보다 뒤이고,
          * 기술면접을 시작하지 않았으면 예정한 끝 시각({@link #scheduledEnd})이 지나지 않았을 때, 진행 중이면 늘,
          * 끝났으면 그 AI 리포트 작업이 끝날 때까지(성공 · 끝내 실패) 기다린다.
@@ -560,7 +560,7 @@ public class ExpQuestions {
             if (set.type == null) {
                 set.status = "FAILED";
                 set.reason = "맞는 면접 종류가 없습니다(면접 종류 코드 " + a.getInterviewType()
-                        + "). 지금은 코드가 JOB · PERSONALITY 인 면접 종류만 질문을 만들 수 있습니다.";
+                        + "). 지금은 코드가 TECH · HR 인 면접 종류만 질문을 만들 수 있습니다.";
                 return set;
             }
             Sets of = sets.get(applicantId + "\n" + a.getId());
@@ -650,7 +650,7 @@ public class ExpQuestions {
     public static final class QSet {
         String applicantId;
     public     AgentConfigDtos.AgentDto agent;
-        /** 기존 면접 유형. 면접 종류의 코드가 JOB · PERSONALITY 가 아니면 null(질문을 만들 수 없다). */
+        /** Agent 로 보내는 면접 유형. 면접 종류의 코드가 TECH · HR 이 아니면 null(질문을 만들 수 없다). */
         InterviewType type;
         /** 그 면접 종류의 면접 키(EIV…. 일정이 없으면 null). */
     public     String interviewKey;
@@ -686,7 +686,7 @@ public class ExpQuestions {
     public     ExpKindReport kindCurrent;
     public     ExpKindReport kindLatest;
     public     ExpKindReport kindLastManual;
-        /** 기다리는 면접 종류의 코드(2026-12-21. 지금은 "JOB": HR면접이 기술면접을 기다린다). 기다리지 않으면 null. 기다리는 동안 status 는 NONE 이다. */
+        /** 기다리는 면접 종류의 코드(2026-12-21. 지금은 "TECH": HR면접이 기술면접을 기다린다). 기다리지 않으면 null. 기다리는 동안 status 는 NONE 이다. */
     public     String waitingFor;
         /** 질문에 쓴 사전 리포트가 못 쓴 첨부파일의 이름. */
         List<String> missing = new ArrayList<String>();
@@ -745,7 +745,7 @@ public class ExpQuestions {
             o.put("generatedAt", generatedAt);
             o.put("round", round);
             o.put("check", needsCheck());
-            // 기다리는 면접 종류의 코드("JOB" 또는 null. 2026-12-21. API 명세 11.3)
+            // 기다리는 면접 종류의 코드("TECH" 또는 null. 2026-12-21. API 명세 11.3)
             o.put("waitingFor", waitingFor);
             putState(o);
             return o;
@@ -775,13 +775,9 @@ public class ExpQuestions {
         return new Ctx(data, applicantIds, interviewKeys);
     }
 
+    /** 경력의 면접 종류 코드(TECH · HR)를 Agent 가 아는 면접 유형으로. 그 밖의 코드(신입의 JOB · PERSONALITY 포함)는 null. */
     public static InterviewType interviewType(String code) {
-        for (InterviewType t : InterviewType.values()) {
-            if (t.name().equals(code)) {
-                return t;
-            }
-        }
-        return null;
+        return InterviewType.TECH.equals(code) ? InterviewType.JOB : InterviewType.HR.equals(code) ? InterviewType.PERSONALITY : null;
     }
 
     /** 지원자 한 명의 상태: RUNNING(만드는 중 · 다시 시도 기다림인 것이 있다) · CHECK(확인이 필요한 것이 있다) · OK */

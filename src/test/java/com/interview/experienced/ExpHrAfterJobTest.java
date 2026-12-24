@@ -50,7 +50,7 @@ import com.interview.support.ApiTestSupport;
 
 /**
  * 경력 HR면접은 기술면접 뒤에 만든다(2026-12-21 사용자 결정. API 명세 11.3 · 4.1 previousInterviews. Fake Agent):
- * 기술면접(JOB)을 기다리는 동안 HR면접(PERSONALITY)의 질문은 만들지 않고(NONE · waitingFor "JOB"), 기술면접의 AI 리포트 작업이 끝나면
+ * 기술면접(TECH)을 기다리는 동안 HR면접(HR)의 질문은 만들지 않고(NONE · waitingFor "TECH"), 기술면접의 AI 리포트 작업이 끝나면
  * 그 리포트를 Agent 요청에 실어 만든다. 기술면접 일정이 없거나 HR면접이 먼저면 바로 만들고, 설정을 끄면 지금까지와 같이 한꺼번에 만든다.
  * 지원자 · 일정은 이 테스트 안에서 만든다(견본 지원자는 다른 테스트가 함께 쓴다). 끝나면 지운다.
  */
@@ -293,8 +293,8 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         final String admin = login("E1001");
         final String id = applicant();
         LocalDateTime jobStart = Times.today().plusDays(1).atTime(10, 0);
-        final String jobKey = schedule(id, "JOB", jobStart, jobStart.plusHours(1));
-        final String hrKey = schedule(id, "PERSONALITY", jobStart.plusDays(1), jobStart.plusDays(1).plusHours(1));
+        final String jobKey = schedule(id, "TECH", jobStart, jobStart.plusHours(1));
+        final String hrKey = schedule(id, "HR", jobStart.plusDays(1), jobStart.plusDays(1).plusHours(1));
         ExpInterviewScheduleInterviewer member = new ExpInterviewScheduleInterviewer();
         member.setInterviewId(hrKey);
         member.setUserId("E1002");
@@ -310,67 +310,67 @@ class ExpHrAfterJobTest extends ApiTestSupport {
             autoGeneration.holdForSchedules(false);
         }
         autoGeneration.attachmentsSettled(id, AuditedRow.SYSTEM);
-        awaitQuestions(admin, id, "JOB");
+        awaitQuestions(admin, id, "TECH");
 
-        // (1) 기술면접 것은 만들어지고, HR면접은 기다린다: NONE · waitingFor "JOB" · 확인 필요가 아니다
+        // (1) 기술면접 것은 만들어지고, HR면접은 기다린다: NONE · waitingFor "TECH" · 확인 필요가 아니다
         JsonNode waiting = detail(admin, id);
-        assertThat(set(waiting, "JOB").get("status").asText()).isIn("OK", "SHORT", "FALLBACK");
-        assertThat(set(waiting, "JOB").get("waitingFor").isNull()).isTrue();
-        assertThat(set(waiting, "JOB").get("previousInterview").isNull()).isTrue();
-        JsonNode hr = set(waiting, "PERSONALITY");
+        assertThat(set(waiting, "TECH").get("status").asText()).isIn("OK", "SHORT", "FALLBACK");
+        assertThat(set(waiting, "TECH").get("waitingFor").isNull()).isTrue();
+        assertThat(set(waiting, "TECH").get("previousInterview").isNull()).isTrue();
+        JsonNode hr = set(waiting, "HR");
         assertThat(hr.get("status").asText()).isEqualTo("NONE");
-        assertThat(hr.get("waitingFor").asText()).isEqualTo("JOB");
+        assertThat(hr.get("waitingFor").asText()).isEqualTo("TECH");
         assertThat(hr.get("check").asBoolean()).isFalse();
         assertThat(hr.get("previousInterview").isNull()).isTrue();
         assertThat(hr.get("questions").size()).isZero();
         assertThat(hr.get("kindSummary").get("status").asText()).isEqualTo("NONE");
         assertThat(waiting.get("questionState").asText()).as("기다리는 것은 확인 필요가 아니다").isEqualTo("OK");
-        assertThat(currentSet(id, "PERSONALITY")).isNull();
-        assertThat(currentKind(id, "PERSONALITY")).isNull();
+        assertThat(currentSet(id, "HR")).isNull();
+        assertThat(currentKind(id, "HR")).isNull();
         assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS")).isEmpty();
         assertThat(requests(id, InterviewType.PERSONALITY, "CHECK_POINTS")).isEmpty();
         // 목록의 줄에도 싣는다. 확인 필요로 세지 않는다
         JsonNode item = apiGet(admin, BASE + "/applicants?q=" + id).expect(200).json.get("items").get(0);
         JsonNode listed = null;
         for (JsonNode q : item.get("questions")) {
-            if ("PERSONALITY".equals(q.get("interviewType").asText())) {
+            if ("HR".equals(q.get("interviewType").asText())) {
                 listed = q;
             }
         }
         assertThat(listed.get("status").asText()).isEqualTo("NONE");
-        assertThat(listed.get("waitingFor").asText()).isEqualTo("JOB");
+        assertThat(listed.get("waitingFor").asText()).isEqualTo("TECH");
         assertThat(listed.get("check").asBoolean()).isFalse();
         assertThat(item.get("questionState").asText()).isEqualTo("OK");
         // 면접위원의 면접 하나(12.2)
         JsonNode mine = apiGet(login("E1002"), "/api/v1/me/experienced/interviews/" + hrKey).expect(200).json;
-        assertThat(mine.get("waitingFor").asText()).isEqualTo("JOB");
+        assertThat(mine.get("waitingFor").asText()).isEqualTo("TECH");
         assertThat(mine.get("previousInterview").isNull()).isTrue();
         assertThat(mine.get("questions").size()).isZero();
         // 다시 보아도(다음 불러오기) 기다리는 동안에는 만들지 않는다
         autoGeneration.attachmentsSettled(id, AuditedRow.SYSTEM);
-        assertThat(set(detail(admin, id), "PERSONALITY").get("status").asText()).isEqualTo("NONE");
+        assertThat(set(detail(admin, id), "HR").get("status").asText()).isEqualTo("NONE");
 
         // 기술면접 방은 끝났지만 AI 리포트 작업이 아직 끝나지 않았다: 계속 기다린다
         endInterview(jobKey);
         autoGeneration.attachmentsSettled(id, AuditedRow.SYSTEM);
-        JsonNode stillWaiting = set(detail(admin, id), "PERSONALITY");
+        JsonNode stillWaiting = set(detail(admin, id), "HR");
         assertThat(stillWaiting.get("status").asText()).isEqualTo("NONE");
-        assertThat(stillWaiting.get("waitingFor").asText()).isEqualTo("JOB");
+        assertThat(stillWaiting.get("waitingFor").asText()).isEqualTo("TECH");
 
         // (2) AI 리포트 작업이 끝나면 HR면접의 면접 종류별 리포트 · 질문을 만든다. Agent 요청에 기술면접의 결과가 실린다
         finishReport(jobKey);
-        awaitQuestions(admin, id, "PERSONALITY");
-        JsonNode made = set(detail(admin, id), "PERSONALITY");
+        awaitQuestions(admin, id, "HR");
+        JsonNode made = set(detail(admin, id), "HR");
         assertThat(made.get("waitingFor").isNull()).isTrue();
         assertThat(made.get("status").asText()).isIn("OK", "SHORT", "FALLBACK");
-        assertThat(made.get("previousInterview").get("interviewType").asText()).isEqualTo("JOB");
-        assertThat(made.get("previousInterview").get("interviewTypeName").asText()).isEqualTo(agent("JOB").getName());
+        assertThat(made.get("previousInterview").get("interviewType").asText()).isEqualTo("TECH");
+        assertThat(made.get("previousInterview").get("interviewTypeName").asText()).isEqualTo(agent("TECH").getName());
         assertThat(made.get("previousInterview").get("headline").asText()).isNotEmpty();
         assertThat(made.get("previousInterview").get("endedAt").asText()).isNotEmpty();
         assertThat(made.get("previousInterview").get("strengths").size()).isGreaterThan(0);
         assertThat(made.get("previousInterview").has("overallComment")).isFalse();
-        assertThat(set(detail(admin, id), "JOB").get("previousInterview").isNull()).as("인성 면접에만").isTrue();
-        assertThat(currentSet(id, "PERSONALITY").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_FIRST);
+        assertThat(set(detail(admin, id), "TECH").get("previousInterview").isNull()).as("인성 면접에만").isTrue();
+        assertThat(currentSet(id, "HR").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_FIRST);
         List<AgentDtos.BriefingRequest> kindRequests = requests(id, InterviewType.PERSONALITY, "CHECK_POINTS");
         List<AgentDtos.BriefingRequest> questionRequests = requests(id, InterviewType.PERSONALITY, "QUESTIONS");
         assertThat(kindRequests).hasSize(1);
@@ -378,8 +378,8 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         for (AgentDtos.BriefingRequest r : new AgentDtos.BriefingRequest[] { kindRequests.get(0), questionRequests.get(0) }) {
             assertThat(r.getPreviousInterviews()).hasSize(1);
             AgentDtos.PreviousInterviewPart p = r.getPreviousInterviews().get(0);
-            assertThat(p.getInterviewType()).isEqualTo("JOB");
-            assertThat(p.getInterviewTypeName()).isEqualTo(agent("JOB").getName());
+            assertThat(p.getInterviewType()).as("Agent 에는 Agent 가 아는 면접 유형으로 보낸다").isEqualTo("JOB");
+            assertThat(p.getInterviewTypeName()).isEqualTo(agent("TECH").getName());
             assertThat(p.getHeadline()).isNotEmpty();
             assertThat(p.getOverallComment()).isNotEmpty();
             assertThat(p.getStrengths()).isNotEmpty();
@@ -402,23 +402,23 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         assertThat(mineAfter.get("questions").size()).isGreaterThan(0);
 
         // 리포트 작업이 다시 끝나면(다시 받아 적은 말) 이미 있는 HR면접 것을 면접 종류별 리포트부터 다시 만든다(까닭 PREVIOUS_INTERVIEW)
-        final String firstSet = currentSet(id, "PERSONALITY").getId();
-        final String firstKind = currentKind(id, "PERSONALITY").getId();
+        final String firstSet = currentSet(id, "HR").getId();
+        final String firstKind = currentKind(id, "HR").getId();
         autoGeneration.previousInterviewSettled(jobKey);
         await("HR면접 다시 만들기", new Callable<Boolean>() {
             @Override
             public Boolean call() {
-                ExpQuestionSet now = currentSet(id, "PERSONALITY");
+                ExpQuestionSet now = currentSet(id, "HR");
                 return Boolean.valueOf(!busy(id) && now != null && !firstSet.equals(now.getId()));
             }
         });
-        assertThat(currentSet(id, "PERSONALITY").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_PREVIOUS_INTERVIEW);
-        assertThat(currentKind(id, "PERSONALITY").getId()).isNotEqualTo(firstKind);
-        assertThat(currentKind(id, "PERSONALITY").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_PREVIOUS_INTERVIEW);
-        assertThat(set(detail(admin, id), "PERSONALITY").get("round").asInt()).as("사람이 다시 만든 것이 아니다").isZero();
+        assertThat(currentSet(id, "HR").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_PREVIOUS_INTERVIEW);
+        assertThat(currentKind(id, "HR").getId()).isNotEqualTo(firstKind);
+        assertThat(currentKind(id, "HR").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_PREVIOUS_INTERVIEW);
+        assertThat(set(detail(admin, id), "HR").get("round").asInt()).as("사람이 다시 만든 것이 아니다").isZero();
 
         // HR면접을 시작했으면(잠김) 그대로 둔다
-        final String secondSet = currentSet(id, "PERSONALITY").getId();
+        final String secondSet = currentSet(id, "HR").getId();
         ExpInterviewSession hrRoom = new ExpInterviewSession();
         hrRoom.setInterviewId(hrKey);
         hrRoom.setSessionStatus(ExpInterviewSession.LIVE);
@@ -427,7 +427,7 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         sessionRepository.save(hrRoom);
         autoGeneration.previousInterviewSettled(jobKey);
         assertThat(busy(id)).isFalse();
-        assertThat(currentSet(id, "PERSONALITY").getId()).isEqualTo(secondSet);
+        assertThat(currentSet(id, "HR").getId()).isEqualTo(secondSet);
     }
 
     @Test
@@ -438,24 +438,24 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         // HR면접이 기술면접보다 먼저인 지원자도 바로 만든다
         final String hrFirst = applicant();
         LocalDateTime hrStart = Times.today().plusDays(1).atTime(10, 0);
-        schedule(hrFirst, "PERSONALITY", hrStart, hrStart.plusHours(1));
-        schedule(hrFirst, "JOB", hrStart.plusDays(1), hrStart.plusDays(1).plusHours(1));
+        schedule(hrFirst, "HR", hrStart, hrStart.plusHours(1));
+        schedule(hrFirst, "TECH", hrStart.plusDays(1), hrStart.plusDays(1).plusHours(1));
         // 기술면접을 하지 않은 채 예정한 끝 시각이 지난 지원자도 바로 만든다(HR면접은 오늘 늦게)
         final String missed = applicant();
         LocalDateTime now = Times.now();
-        schedule(missed, "JOB", now.minusMinutes(90), now.minusMinutes(30));
-        schedule(missed, "PERSONALITY", now.plusMinutes(1), now.plusMinutes(2));
+        schedule(missed, "TECH", now.minusMinutes(90), now.minusMinutes(30));
+        schedule(missed, "HR", now.plusMinutes(1), now.plusMinutes(2));
 
         for (String id : new String[] { none, hrFirst, missed }) {
             autoGeneration.attachmentsSettled(id, AuditedRow.SYSTEM);
         }
         for (String id : new String[] { none, hrFirst, missed }) {
-            awaitQuestions(admin, id, "PERSONALITY");
-            awaitQuestions(admin, id, "JOB");
-            JsonNode hr = set(detail(admin, id), "PERSONALITY");
+            awaitQuestions(admin, id, "HR");
+            awaitQuestions(admin, id, "TECH");
+            JsonNode hr = set(detail(admin, id), "HR");
             assertThat(hr.get("waitingFor").isNull()).isTrue();
             assertThat(hr.get("previousInterview").isNull()).isTrue();
-            assertThat(currentSet(id, "PERSONALITY").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_FIRST);
+            assertThat(currentSet(id, "HR").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_FIRST);
             assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS")).hasSize(1);
             assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS").get(0).getPreviousInterviews()).as("앞 면접의 결과가 없으면 보내지 않는다").isNull();
         }
@@ -467,9 +467,9 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         final String admin = login("E1001");
         final String id = applicant();
         LocalDateTime now = Times.now();
-        final String jobKey = schedule(id, "JOB", now, now.plusHours(1));
+        final String jobKey = schedule(id, "TECH", now, now.plusHours(1));
         LocalDateTime hrStart = Times.today().plusDays(2).atTime(10, 0);
-        schedule(id, "PERSONALITY", hrStart, hrStart.plusHours(1));
+        schedule(id, "HR", hrStart, hrStart.plusHours(1));
         ExpInterviewScheduleInterviewer member = new ExpInterviewScheduleInterviewer();
         member.setInterviewId(jobKey);
         member.setUserId("E1002");
@@ -477,10 +477,10 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         member.setFresh(true);
         interviewerRepository.save(member);
         autoGeneration.attachmentsSettled(id, AuditedRow.SYSTEM);
-        awaitQuestions(admin, id, "JOB");
-        assertThat(set(detail(admin, id), "PERSONALITY").get("waitingFor").asText()).isEqualTo("JOB");
+        awaitQuestions(admin, id, "TECH");
+        assertThat(set(detail(admin, id), "HR").get("waitingFor").asText()).isEqualTo("TECH");
 
-        String agentUrl = "/api/v1/agents/" + agent("JOB").getId();
+        String agentUrl = "/api/v1/agents/" + agent("TECH").getId();
         api(HttpMethod.PATCH, admin, agentUrl, "{\"liveEnabled\":false}").expect(200);
         try {
             String interviewer = login("E1002");
@@ -492,8 +492,8 @@ class ExpHrAfterJobTest extends ApiTestSupport {
             api(HttpMethod.PATCH, admin, agentUrl, "{\"liveEnabled\":true}").expect(200);
         }
         assertThat(interviewReportRepository.findById(jobKey).get().getSkipReason()).isEqualTo("LIVE_OFF");
-        awaitQuestions(admin, id, "PERSONALITY");
-        assertThat(currentSet(id, "PERSONALITY").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_FIRST);
+        awaitQuestions(admin, id, "HR");
+        assertThat(currentSet(id, "HR").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_FIRST);
     }
 
     @Test
@@ -503,18 +503,18 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         props.setHrAfterJob(false);
         final String id = applicant();
         LocalDateTime jobStart = Times.today().plusDays(1).atTime(10, 0);
-        final String jobKey = schedule(id, "JOB", jobStart, jobStart.plusHours(1));
-        schedule(id, "PERSONALITY", jobStart.plusDays(1), jobStart.plusDays(1).plusHours(1));
+        final String jobKey = schedule(id, "TECH", jobStart, jobStart.plusHours(1));
+        schedule(id, "HR", jobStart.plusDays(1), jobStart.plusDays(1).plusHours(1));
         endInterview(jobKey);
         finishReport(jobKey);
         assertThat(busy(id)).as("리포트가 끝나도 HR면접 것을 스스로 시작하지 않는다").isFalse();
-        assertThat(currentSet(id, "PERSONALITY")).isNull();
+        assertThat(currentSet(id, "HR")).isNull();
 
         // 기술면접을 시작한 지원자라 스스로 만들지 않는다(잠김). 설정을 끈 채 사람이 HR면접을 만들면 앞 면접의 결과 없이 만든다
-        api(org.springframework.http.HttpMethod.POST, admin, BASE + "/applicants/" + id + "/questions/regenerate", "{\"interviewType\":\"PERSONALITY\"}")
+        api(org.springframework.http.HttpMethod.POST, admin, BASE + "/applicants/" + id + "/questions/regenerate", "{\"interviewType\":\"HR\"}")
                 .expect(200);
-        awaitQuestions(admin, id, "PERSONALITY");
-        JsonNode hr = set(detail(admin, id), "PERSONALITY");
+        awaitQuestions(admin, id, "HR");
+        JsonNode hr = set(detail(admin, id), "HR");
         assertThat(hr.get("waitingFor").isNull()).isTrue();
         assertThat(hr.get("previousInterview").isNull()).isTrue();
         assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS")).hasSize(1);
@@ -522,16 +522,16 @@ class ExpHrAfterJobTest extends ApiTestSupport {
 
         // 끄고 불러오면 기다리지 않는다
         final String other = applicant();
-        schedule(other, "JOB", jobStart, jobStart.plusHours(1));
-        schedule(other, "PERSONALITY", jobStart.plusDays(1), jobStart.plusDays(1).plusHours(1));
+        schedule(other, "TECH", jobStart, jobStart.plusHours(1));
+        schedule(other, "HR", jobStart.plusDays(1), jobStart.plusDays(1).plusHours(1));
         autoGeneration.attachmentsSettled(other, AuditedRow.SYSTEM);
-        awaitQuestions(admin, other, "PERSONALITY");
-        awaitQuestions(admin, other, "JOB");
-        assertThat(set(detail(admin, other), "PERSONALITY").get("waitingFor").isNull()).isTrue();
+        awaitQuestions(admin, other, "HR");
+        awaitQuestions(admin, other, "TECH");
+        assertThat(set(detail(admin, other), "HR").get("waitingFor").isNull()).isTrue();
 
         // 다시 켜면: 사람이 누른 "다시 만들기"는 기다리지 않고, 끝난 기술면접의 리포트를 싣는다
         props.setHrAfterJob(true);
-        api(org.springframework.http.HttpMethod.POST, admin, BASE + "/applicants/" + id + "/questions/regenerate", "{\"interviewType\":\"PERSONALITY\"}")
+        api(org.springframework.http.HttpMethod.POST, admin, BASE + "/applicants/" + id + "/questions/regenerate", "{\"interviewType\":\"HR\"}")
                 .expect(200);
         await("사람이 다시 만든 HR면접 질문", new Callable<Boolean>() {
             @Override
@@ -565,7 +565,7 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         }
         content.putArray("qaHighlights").addObject().put("question", "받아 적은 질문");
         ExpPreviousInterviews.Found found = new ExpPreviousInterviews.Found();
-        found.interviewType = "JOB";
+        found.interviewType = "TECH";
         found.interviewTypeName = "기술면접";
         found.content = content;
 

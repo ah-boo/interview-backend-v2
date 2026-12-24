@@ -454,7 +454,7 @@ COMMENT ON TABLE ITV_EXP_INTV_SCHD IS '경력 면접 일정. 면접 한 번이 �
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.INTV_ID IS '면접 키. 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). EIV + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EIV2026120500000001. 시퀀스 ITV_EXP_SEQ';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.AGENT_ID IS '에이전트 ID. 맞춘 에이전트 → ITV_AGENT_MST.AGENT_ID. 지원자의 유형 + 면접 종류 코드로 찾는다. 맞추지 못했으면 NULL';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.APLCNT_NO IS '지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자)';
-COMMENT ON COLUMN ITV_EXP_INTV_SCHD.INTV_TYPE_CD IS '면접 종류 코드. 경력 에이전트의 면접 종류 코드(ITV_AGENT_MST.INTV_TYPE_CD)와 견준다';
+COMMENT ON COLUMN ITV_EXP_INTV_SCHD.INTV_TYPE_CD IS '면접 종류 코드. 기술면접 TECH · HR면접 HR(2026-12-24). 경력 에이전트의 면접 종류 코드(ITV_AGENT_MST.INTV_TYPE_CD)와 견준다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.MATCH_STAT IS '맞춘 결과. MATCHED(맞춤) · DUPLICATE(같은 지원자의 같은 면접 종류가 이미 있음) · UNKNOWN_KIND(그 유형에 없는 면접 종류) · NO_TYPE(지원자의 유형을 정하지 못함) · NO_APPLICANT(기본사항에 없는 지원자)';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.SCHD_NO IS '채용 시스템 면접ID. 채용 면접 시스템의 면접ID. 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.STRT_DT IS '시작 시각. 면접일 포함';

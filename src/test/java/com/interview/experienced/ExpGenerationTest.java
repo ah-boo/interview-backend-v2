@@ -186,7 +186,7 @@ class ExpGenerationTest extends ApiTestSupport {
         }
         JsonNode detail = apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).json;
         for (JsonNode i : detail.get("interviews")) {
-            if ("JOB".equals(i.get("interviewType").asText())) {
+            if ("TECH".equals(i.get("interviewType").asText())) {
                 for (ExpQuestionSet s : sets) {
                     if (s.getAgentId().equals(i.get("agent").get("id").asText())) {
                         job = s;
@@ -568,7 +568,7 @@ class ExpGenerationTest extends ApiTestSupport {
 
     private static JsonNode jobOf(JsonNode d) {
         for (JsonNode i : d.get("interviews")) {
-            if ("JOB".equals(i.get("interviewType").asText())) {
+            if ("TECH".equals(i.get("interviewType").asText())) {
                 return i;
             }
         }
@@ -625,13 +625,13 @@ class ExpGenerationTest extends ApiTestSupport {
             assertThat(q.get("typeName").asText()).isEqualTo(b.get("typeName").asText());
         }
         // 페르소나 질문의 id 로는 고르지 못한다. 없는 페르소나는 404
-        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"JOB\",\"questionIds\":[\""
+        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"TECH\",\"questionIds\":[\""
                 + styled.get("questions").get(0).get("id").asText() + "\"]}").expect(409);
         apiGet(admin, url + "?personaId=PSN0000000000000000").expect(404);
 
         // 고른 질문만 다시 만들기: 새 기본 묶음의 페르소나 묶음은 고른 질문만 말투를 바꾸고 나머지는 앞 페르소나 묶음에서 옮겨 적는다
         final String picked = base.get("questions").get(0).get("id").asText();
-        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + picked + "\"]}").expect(200);
+        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"TECH\",\"questionIds\":[\"" + picked + "\"]}").expect(200);
         await("고른 질문과 그 페르소나 질문", new Callable<Boolean>() {
             @Override
             public Boolean call() throws Exception {
@@ -703,12 +703,12 @@ class ExpGenerationTest extends ApiTestSupport {
         final String url = BASE + "/applicants/" + applicant;
         JsonNode interviews = apiGet(admin, url).expect(200).json.get("interviews");
         assertThat(interviews.size()).as("기술면접과 HR면접").isGreaterThanOrEqualTo(2);
-        assertThat(interviews.get(0).get("interviewType").asText()).as("면접 종류의 순서는 기술(JOB) → HR(PERSONALITY)이다").isEqualTo("JOB");
-        assertThat(interviews.get(1).get("interviewType").asText()).isEqualTo("PERSONALITY");
+        assertThat(interviews.get(0).get("interviewType").asText()).as("면접 종류의 순서는 기술(TECH) → HR(HR)이다").isEqualTo("TECH");
+        assertThat(interviews.get(1).get("interviewType").asText()).isEqualTo("HR");
         String jobAgent = interviews.get(0).get("agent").get("id").asText();
         String otherAgent = interviews.get(1).get("agent").get("id").asText();
         JsonNode kinds = apiGet(admin, BASE + "/applicants?size=1").expect(200).json.get("interviewKinds");
-        assertThat(kinds.get(0).get("interviewType").asText()).isEqualTo("JOB");
+        assertThat(kinds.get(0).get("interviewType").asText()).isEqualTo("TECH");
         assertThat(kinds.get(0).has("regenTargets")).isTrue();
 
         // 질문 묶음은 리포트의 확인할 점에서 질문을 만들었을 때 그 리포트를 적는다. 확인할 점은 질문 유형이 있어야 생기므로 기술면접에 둘 넣고 끝나면 지운다
@@ -736,13 +736,13 @@ class ExpGenerationTest extends ApiTestSupport {
         String report = currentReport().getId();
         jobSet.setGenerationResult(ExpQuestionSet.SHORT);
         setRepository.save(jobSet);
-        int jobTargets = find(apiGet(admin, BASE + "/applicants?size=1").expect(200).json.get("interviewKinds"), "JOB").get("regenTargets").asInt();
+        int jobTargets = find(apiGet(admin, BASE + "/applicants?size=1").expect(200).json.get("interviewKinds"), "TECH").get("regenTargets").asInt();
         assertThat(jobTargets).isGreaterThanOrEqualTo(1);
 
         assertThat(api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", "{\"interviewType\":\"NOPE\"}").expect(400).json.get("code").asText())
                 .isEqualTo("VALIDATION");
-        JsonNode accepted = api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", "{\"interviewType\":\"JOB\"}").expect(200).json;
-        assertThat(accepted.get("interviewType").asText()).isEqualTo("JOB");
+        JsonNode accepted = api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", "{\"interviewType\":\"TECH\"}").expect(200).json;
+        assertThat(accepted.get("interviewType").asText()).isEqualTo("TECH");
         assertThat(accepted.get("applicants").asInt()).as("목록의 수와 같다").isEqualTo(jobTargets);
         assertThat(accepted.get("sets").asInt()).as("지원자마다 기술면접 하나만").isEqualTo(jobTargets);
         awaitSettled();

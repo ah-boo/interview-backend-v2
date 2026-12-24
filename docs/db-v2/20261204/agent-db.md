@@ -135,7 +135,7 @@ erDiagram
 | `AGENT_ID` | VARCHAR2(20 CHAR) | N |  | 에이전트 ID. `AGT` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `AGT2026120400000001`. 공용 시퀀스 `ITV_CMN_SEQ` |
 | `TRACK` | VARCHAR2(20 CHAR) | N |  | 구분 `NEW_GRAD`(신입) · `EXPERIENCED`(경력). 코드 그룹 `TRACK`(codes.md 2.13) |
 | `APLCNT_TYPE` | VARCHAR2(30 CHAR) | N |  | 유형 코드. 코드 그룹 `APPLICANT_TYPE`(codes.md 2.3)의 코드만 넣는다(DB의 `CHECK` · 외래 키는 두지 않고 서버가 코드 그룹에서 확인한다. 구분은 그 코드의 추가 내용 1과 같아야 한다). 처음 값: 신입 `OPEN` · `INTERN` · `SCHOLARSHIP`, 경력 `PHD` · `CAREER` · `CAREER_PHD` · `CAREER_MASTER` |
-| `INTV_TYPE_CD` | VARCHAR2(30 CHAR) | N |  | 면접 종류 코드. 처음 두 면접 종류는 `PERSONALITY`(인성) · `JOB`(직무). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · `_` · `-`, 30자). 신입은 시스템이 붙인다(2절 3번) |
+| `INTV_TYPE_CD` | VARCHAR2(30 CHAR) | N |  | 면접 종류 코드. 처음 두 면접 종류는 신입 `PERSONALITY`(임원면접) · `JOB`(기술면접), 경력 `HR`(HR면접) · `TECH`(기술면접)(2026-12-24 경력 코드를 따로 정함). 경력은 관리자가 채용 시스템의 면접 종류 코드를 적는다(영문 대문자 · 숫자 · `_` · `-`, 30자). 신입은 시스템이 붙인다(2절 3번) |
 | `INTV_TYPE_NM` | VARCHAR2(100 CHAR) | N |  | 면접 종류 이름(예 신입 인성 면접, 경력 HR면접). 화면은 20자까지 받는다 |
 | `SORT_SEQ` | NUMBER(10) | N |  | 유형 안의 순서(1부터). 더하면 맨 뒤 |
 | `AI_USE_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 면접 AI 사용 여부. `Y` 면 면접 방에서 녹음을 글로 받고 실시간 꼬리 질문을 추천한다 |

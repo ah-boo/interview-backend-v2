@@ -72,7 +72,7 @@ import com.interview.persona.service.PersonaService;
  * 2026-12-15(사용자 결정: 경력도 신입과 같은 구조): 만드는 순서는 ① 사전 리포트(공통 부분) → ② 면접 종류별 리포트({@link ExpKindReport}: 그 면접 종류의
  * 질문 유형마다 요약 한 칸 + 확인할 점 하나) → ③ 질문 묶음(저장된 확인할 점 하나에서 질문 하나)이다. ②는 ①이, ③은 ①과 그 면접 종류의 ②가 끝난 뒤
  * (성공 · 실패) 돈다. ②가 끝내 실패하면 질문은 확인할 점 없이 앞의 방식으로 만든다.
- * 2026-12-21(사용자 결정: HR면접은 기술면접 뒤에): HR면접(PERSONALITY)의 ② · ③ 요청에는 그 지원자의 끝난 기술면접(JOB)의 AI 리포트를
+ * 2026-12-21(사용자 결정: HR면접은 기술면접 뒤에): HR면접(HR)의 ② · ③ 요청에는 그 지원자의 끝난 기술면접(TECH)의 AI 리포트를
  * previousInterviews 로 싣는다({@link ExpPreviousInterviews}). 언제 만들기 시작하는지(기다림)는 {@link ExpAutoGeneration} 이 정한다.
  * 첨부파일에서 제대로 뽑은 글(OK)은 프로필의 「첨부파일.내용」으로 Agent 에 간다(2026-12-23 사용자 결정). 글 속의 이름 · 학교명 · 연락처는 가린다({@link com.interview.agentconfig.service.ProfileMask}).
  */

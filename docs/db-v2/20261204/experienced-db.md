@@ -548,7 +548,7 @@ erDiagram
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 면접 키. 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 메모 · 평가 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). `EIV` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `EIV2026120500000001`. 시퀀스 `ITV_EXP_SEQ` | - |
 | `SCHD_NO` | VARCHAR2(30 CHAR) | N |  | 채용 면접 시스템의 면접ID. 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다 | 면접ID |
 | `APLCNT_NO` | VARCHAR2(20 CHAR) | N |  | 지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) | 지원자ID |
-| `INTV_TYPE_CD` | VARCHAR2(30 CHAR) | N |  | 면접 종류 코드. 경력 에이전트의 면접 종류 코드(`ITV_AGENT_MST.INTV_TYPE_CD`)와 견준다 | 면접 종류 |
+| `INTV_TYPE_CD` | VARCHAR2(30 CHAR) | N |  | 면접 종류 코드. 기술면접 `TECH` · HR면접 `HR`(2026-12-24). 경력 에이전트의 면접 종류 코드(`ITV_AGENT_MST.INTV_TYPE_CD`)와 견준다 | 면접 종류 |
 | `STRT_DT` | TIMESTAMP | N |  | 시작 시각(면접일 포함) | 시작 시각 |
 | `END_DT` | TIMESTAMP | Y |  | 끝 시각(이 시각은 포함하지 않음) | 끝 시각 |
 | `PLACE_NM` | VARCHAR2(100 CHAR) | Y |  | 장소 | 장소 |

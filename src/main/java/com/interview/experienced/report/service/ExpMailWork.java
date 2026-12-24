@@ -23,6 +23,8 @@ import com.interview.experienced.report.entity.ExpMailDelivery;
 import com.interview.experienced.report.entity.ExpMailDeliveryKey;
 import com.interview.experienced.report.repository.ExpInterviewReportRepository;
 import com.interview.experienced.report.repository.ExpMailDeliveryRepository;
+import com.interview.experienced.room.entity.ExpInterviewSession;
+import com.interview.experienced.room.repository.ExpInterviewSessionRepository;
 import com.interview.experienced.schedule.entity.ExpInterviewSchedule;
 import com.interview.experienced.schedule.entity.ExpInterviewScheduleInterviewer;
 import com.interview.experienced.schedule.repository.ExpInterviewScheduleInterviewerRepository;
@@ -37,7 +39,7 @@ import com.interview.user.service.PersonDirectory;
 /**
  * 경력 면접의 AI 리포트를 면접위원에게 메일로 보낸다(2026-11-28 사용자 결정. 2026-12-06 부터 새 표 `ITV_EXP_MAIL_SEND` 가 원본이다).
  * <ul>
- * <li>면접 뒤 다시 받아 적은 말로 만든 리포트(REFINED)가 저장되면 그 면접의 면접위원마다 한 줄(PENDING)을 넣는다. 면접 직후의 초안(LIVE)으로는 보내지 않는다.</li>
+ * <li>면접 뒤 다시 받아 적은 말로 만든 리포트(REFINED)가 저장되면 그 면접의 면접위원마다 한 줄(PENDING)을 넣는다. 다시 받아 적은 말이 오지 않는다고 Agent 가 알리면 초안(LIVE)으로 보낸다(2026-12-24. requestIfNone). 그 밖에는 면접 직후의 초안(LIVE)으로는 보내지 않는다.</li>
  * <li>가져가기는 조건을 단 고치기다(PENDING · 기다림이 지난 RETRY → RUNNING). 실패하면 app.mail.max-attempts 번까지 retry-delay-seconds 뒤에 다시 보낸다.</li>
  * <li>받는 사람은 일정의 면접위원(사번 · 녹스 아이디). 메일 주소는 보낼 때마다 사내 사람 정보에서 읽어({@link PersonDirectory}) 그 주소로 보내고
  * 발송 줄의 recipient_email 에 남긴다(새 DB 구상 3.26). 주소가 없으면 그 까닭으로 실패한 것으로 보고 다시 시도한다. 제목 · 본문은 보낼 때 리포트에서 만든다(표에 두지 않는다).</li>
@@ -61,6 +63,7 @@ public class ExpMailWork {
     private final ExpInterviewScheduleInterviewerRepository interviewerRepository;
     private final ExpInterviewScheduleRepository scheduleRepository;
     private final ExpApplicantRepository applicantRepository;
+    private final ExpInterviewSessionRepository sessionRepository;
     private final PersonDirectory people;
     private final MailProperties props;
     private final List<MailSender> senders;
@@ -68,13 +71,15 @@ public class ExpMailWork {
 
     public ExpMailWork(ExpMailDeliveryRepository mailRepository, ExpInterviewReportRepository reportRepository,
             ExpInterviewScheduleInterviewerRepository interviewerRepository, ExpInterviewScheduleRepository scheduleRepository,
-            ExpApplicantRepository applicantRepository, PersonDirectory people, MailProperties props,
+            ExpApplicantRepository applicantRepository, ExpInterviewSessionRepository sessionRepository,
+            PersonDirectory people, MailProperties props,
             List<MailSender> senders, PlatformTransactionManager transactionManager) {
         this.mailRepository = mailRepository;
         this.reportRepository = reportRepository;
         this.interviewerRepository = interviewerRepository;
         this.scheduleRepository = scheduleRepository;
         this.applicantRepository = applicantRepository;
+        this.sessionRepository = sessionRepository;
         this.people = people;
         this.props = props;
         this.senders = senders;
@@ -115,6 +120,11 @@ public class ExpMailWork {
             added++;
         }
         return added;
+    }
+
+    /** 메일 줄이 하나도 없을 때만 넣는다(같은 알림이 두 번 와도 이미 보낸 메일을 다시 보내지 않게). 부르는 쪽의 트랜잭션 안. */
+    public int requestIfNone(String interviewKey) {
+        return mailRepository.existsByInterviewId(interviewKey) ? 0 : request(interviewKey);
     }
 
     /** 도는 때는 scheduler.Schedules 에 적혀 있다. */
@@ -223,10 +233,14 @@ public class ExpMailWork {
         String applicant = a == null || a.getName() == null ? "" : a.getName();
         String name = people.nameOf(employeeNo);
         String subject = "[DSInterview] " + applicant + " 지원자 면접 AI 리포트";
-        return new MailMessage(employeeNo, knoxId, email, name == null ? "" : name, subject, body(applicant, s, report.getContent()));
+        // 리포트를 만든 글: 다시 받아 적은 말이 들어온 방이면 그 말, 아니면 면접 중에 받아 적은 말(ExpReportWork 와 같은 기준)
+        ExpInterviewSession room = sessionRepository.findFirstByInterviewIdAndDeletedFalse(key).orElse(null);
+        boolean refined = room != null && room.getSpeechRecognitionModelName() != null;
+        return new MailMessage(employeeNo, knoxId, email, name == null ? "" : name, subject, body(applicant, s, report.getContent(), refined));
     }
 
-    public static String body(String applicant, ExpInterviewSchedule s, JsonNode content) {
+    /** refined: 면접 뒤 다시 받아 적은 말로 만든 리포트인가. 아니면 면접 중에 받아 적은 말로 만든 것이라고 적는다(2026-12-24). */
+    public static String body(String applicant, ExpInterviewSchedule s, JsonNode content, boolean refined) {
         StringBuilder sb = new StringBuilder();
         sb.append(applicant).append(" 지원자 면접의 AI 리포트입니다.\n");
         if (s.getStartAt() != null) {
@@ -263,7 +277,8 @@ public class ExpMailWork {
             }
             sb.append('\n');
         }
-        sb.append("면접 뒤 다시 받아 적은 대화 내용으로 AI가 만든 참고 자료입니다. 점수나 등급을 매기지 않으며, 합격 여부는 면접위원이 판단합니다.\n");
+        sb.append(refined ? "면접 뒤 다시 받아 적은 대화 내용으로" : "면접 중에 받아 적은 대화 내용으로(면접 뒤 다시 받아 적지 못했습니다)")
+                .append(" AI가 만든 참고 자료입니다. 점수나 등급을 매기지 않으며, 합격 여부는 면접위원이 판단합니다.\n");
         sb.append("같은 내용을 DSInterview 의 면접 후 화면에서도 볼 수 있습니다.\n");
         return sb.toString();
     }

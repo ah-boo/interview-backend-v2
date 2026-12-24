@@ -7,7 +7,6 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -225,7 +224,7 @@ public class ExpRoomService {
         ExpInterviewSession room = access.requireRoom(roomId);
         ExpRoomAccess.Interview iv = access.interviewOfRoom(room, user);
         List<ExpFollowUpRecommendation> recs = roomQuestions.recommendations(room);
-        Set<String> adopted = roomQuestions.adoptedBy(recs, user.getEmployeeNo());
+        Map<String, String> adopted = roomQuestions.adoptionMethods(recs, user.getEmployeeNo());
         List<ExpQuestion> mine = roomQuestions.questionsOf(roomQuestions.setOf(iv, user.getEmployeeNo()));
         Map<String, Integer> seqOf = new HashMap<String, Integer>();
         for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdOrderBySequenceNumberAsc(room.getId())) {
@@ -246,8 +245,9 @@ public class ExpRoomService {
             o.put("rationale", r.getRationale());
             o.put("origin", r.getOriginKind());
             o.put("preparedQuestionId", r.getPreparedQuestionId());
-            boolean used = adopted.contains(r.getId());
+            boolean used = adopted.containsKey(r.getId());
             o.put("used", used);
+            o.put("usedMethod", adopted.get(r.getId()));
             o.put("questionId", used ? ExpRoomQuestions.questionIdOf(r, mine) : null);
             o.put("createdAt", ExpViews.iso(r.getCreatedAt()));
             out.add(o);

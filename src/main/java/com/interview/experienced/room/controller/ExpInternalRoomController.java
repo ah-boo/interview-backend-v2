@@ -47,7 +47,7 @@ public class ExpInternalRoomController {
     /** 사후 STT 보정 전사 전체. 응답의 jobId 는 다시 만드는 AI 리포트의 면접 키(EIV…)다. */
     @PutMapping("/refined-transcript")
     public Map<String, Object> refinedTranscript(@PathVariable String roomId, @Valid @RequestBody ExpRoomDtos.RefinedTranscriptRequest request) {
-        Map<String, Object> body = saved(callbacks.replaceRefined(roomId, request.getSttModel(), request.getItems()));
+        Map<String, Object> body = saved(callbacks.replaceRefined(roomId, request.getSttModel(), request.getItems(), request.getAfterSeq()));
         body.put("jobId", null);
         return body;
     }

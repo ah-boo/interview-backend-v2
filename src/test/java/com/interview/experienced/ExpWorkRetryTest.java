@@ -58,22 +58,26 @@ class ExpWorkRetryTest extends ApiTestSupport {
     @Autowired
     private ExpApplicantRepository applicantRepository;
     @Autowired
+    private com.interview.experienced.room.repository.ExpInterviewSessionRepository sessionRepository;
+    @Autowired
     private PlatformTransactionManager transactionManager;
     @Autowired
     private AgentClient agentClient;
+    @Autowired
+    private MailProperties mailProperties;
 
     private String realKey;
 
     @AfterEach
     void removeRows() {
-        for (String key : new String[] { NO_INTERVIEW, NO_INTERVIEW_LAST, STALE, STALE_LAST, realKey }) {
-            if (key != null && reportRepository.existsById(key)) {
-                reportRepository.deleteById(key);
+        for (ExpMailDelivery d : mailRepository.findAll()) { // 메일 줄을 먼저 지운다(테스트 DB 에는 리포트를 가리키는 외래 키가 있다)
+            if (MAIL.equals(d.getInterviewId()) || d.getInterviewId().equals(realKey)) {
+                mailRepository.delete(d);
             }
         }
-        for (ExpMailDelivery d : mailRepository.findAll()) {
-            if (MAIL.equals(d.getInterviewId())) {
-                mailRepository.delete(d);
+        for (String key : new String[] { NO_INTERVIEW, NO_INTERVIEW_LAST, STALE, STALE_LAST, MAIL, realKey }) {
+            if (key != null && reportRepository.existsById(key)) {
+                reportRepository.deleteById(key);
             }
         }
     }
@@ -148,6 +152,20 @@ class ExpWorkRetryTest extends ApiTestSupport {
             }
         });
         awaitStatus(realKey, ExpInterviewReport.SUCCEEDED);
+
+        // 다시 받아 적은 말이 오지 않는다는 알림(2026-12-24): 받아 적은 말로 만든 리포트로 메일을 보내게 줄을 넣는다.
+        // 다시 시도한다는 알림에는 넣지 않는다. 메일 설정은 이 확인 동안만 켠다
+        String events = "/internal/v1/rooms/" + roomId + "/events";
+        String mode = mailProperties.getMode();
+        mailProperties.setMode("log");
+        try {
+            internal(HttpMethod.POST, events, "{\"type\":\"POST_STT_FAILED\",\"message\":\"m\",\"data\":{\"willRetry\":true}}").expect(200);
+            assertThat(mailRepository.existsByInterviewId(realKey)).isFalse();
+            internal(HttpMethod.POST, events, "{\"type\":\"POST_STT_FAILED\",\"message\":\"m\",\"data\":{\"willRetry\":false}}").expect(200);
+            assertThat(mailRepository.existsByInterviewId(realKey)).isTrue();
+        } finally {
+            mailProperties.setMode(mode);
+        }
     }
 
     @Test
@@ -168,9 +186,17 @@ class ExpWorkRetryTest extends ApiTestSupport {
             }
         };
         ExpMailWork work = new ExpMailWork(mailRepository, reportRepository, interviewerRepository, scheduleRepository, applicantRepository,
+                sessionRepository,
                 new FakePersonDirectory(), on, Collections.<MailSender>singletonList(never), transactionManager);
-        // 사내 사람 정보에 없는 사번이라 주소가 없어 실패: max-attempts 번까지 RETRY, 그다음 FAILED
+        // 리포트가 아직 없으면 메일 줄을 가져가지 않는다(시도 횟수도 쓰지 않는다. 2026-12-24): 리포트가 만들어진 뒤에 나간다
         delivery("T9001", ExpInterviewReport.PENDING, 0, null);
+        report(MAIL, ExpInterviewReport.RUNNING, 1, Times.now());
+        work.runOnce();
+        assertThat(mail("T9001").getAttemptCount()).isZero();
+        assertThat(mail("T9001").getDeliveryStatus()).isEqualTo(ExpInterviewReport.PENDING);
+        assertThat(work.requestIfNone(MAIL)).as("메일 줄이 이미 있으면 다시 넣지 않는다").isZero();
+        report(MAIL, ExpInterviewReport.SUCCEEDED, 1, Times.now());
+        // 사내 사람 정보에 없는 사번이라 주소가 없어 실패: max-attempts 번까지 RETRY, 그다음 FAILED
         work.runOnce();
         assertThat(mail("T9001").getDeliveryStatus()).isEqualTo(ExpInterviewReport.RETRY);
         assertThat(mail("T9001").getAttemptCount()).isEqualTo(1);

@@ -245,12 +245,12 @@ CREATE TABLE ITV_PROMPT_MST (
   CONSTRAINT CK_ITV_PROMPT_MST_01 CHECK (DEL_YN IN ('Y', 'N')),
   CONSTRAINT CK_ITV_PROMPT_MST_02 CHECK (REGEXP_LIKE(PROMPT_ID, '^PMT[0-9]{16}$'))
 );
-COMMENT ON TABLE ITV_PROMPT_MST IS '프롬프트. AI 작업에 보내는 시스템 · 사용자 프롬프트 한 벌이 한 줄. 표만 먼저 만들었고 읽고 쓰는 곳은 아직 없다(2026-12-23)';
+COMMENT ON TABLE ITV_PROMPT_MST IS '프롬프트. AI 작업에 보내는 시스템 · 사용자 프롬프트 한 벌이 한 줄. Agent 가 작업 ID 로 읽어 가고(2026-12-24) 맞는 줄이 없으면 Agent 의 파일 프롬프트를 쓴다. 쓰는 화면은 없다';
 COMMENT ON COLUMN ITV_PROMPT_MST.PROMPT_ID IS '프롬프트 ID. PMT + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 PMT2026122300000001. 공용 시퀀스 ITV_CMN_SEQ';
-COMMENT ON COLUMN ITV_PROMPT_MST.TASK_ID IS '작업 ID. 프롬프트를 쓰는 AI 작업. 값 목록은 아직 정하지 않았다';
-COMMENT ON COLUMN ITV_PROMPT_MST.APLCNT_TYPE IS '지원자 유형. 값 목록은 아직 정하지 않았다(에이전트 표의 같은 칸은 OPEN · INTERN 같은 코드다)';
-COMMENT ON COLUMN ITV_PROMPT_MST.DTL_TYPE IS '상세 구분. 값 목록은 아직 정하지 않았다';
-COMMENT ON COLUMN ITV_PROMPT_MST.INTV_TYPE IS '면접 종류. 값 목록은 아직 정하지 않았다(에이전트 표의 면접 종류 코드 INTV_TYPE_CD 는 JOB · PERSONALITY 같은 값이다)';
+COMMENT ON COLUMN ITV_PROMPT_MST.TASK_ID IS '작업 ID. 프롬프트를 쓰는 AI 작업의 이름(Agent 가 정한다. 예 key_career, question, evaluation_report)';
+COMMENT ON COLUMN ITV_PROMPT_MST.APLCNT_TYPE IS '지원자 유형. Agent 쪽 값이다(NEW_GRAD · EXPERIENCED). 비면 모두에 적용';
+COMMENT ON COLUMN ITV_PROMPT_MST.DTL_TYPE IS '상세 구분. Agent 쪽 값이다(예 OPEN_RECRUIT, CORP_CAREER). 비면 모두에 적용';
+COMMENT ON COLUMN ITV_PROMPT_MST.INTV_TYPE IS '면접 종류. Agent 쪽 값이다(JOB · PERSONALITY. 경력의 TECH · HR 이 아니다). 비면 모두에 적용';
 COMMENT ON COLUMN ITV_PROMPT_MST.SYSTEM_PROMPT IS '시스템 프롬프트. AI 에 시스템 메시지로 보내는 글';
 COMMENT ON COLUMN ITV_PROMPT_MST.USR_PROMPT IS '사용자 프롬프트. AI 에 사용자 메시지로 보내는 글';
 COMMENT ON COLUMN ITV_PROMPT_MST.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM';

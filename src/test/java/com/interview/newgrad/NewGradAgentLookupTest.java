@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -47,6 +48,9 @@ class NewGradAgentLookupTest extends ApiTestSupport {
 
     @Autowired
     private PersonaService personaService;
+
+    @Autowired
+    private com.interview.agentconfig.repository.PromptRepository prompts;
 
     private Map<String, List<ObjectNode>> rowsBefore;
 
@@ -174,6 +178,45 @@ class NewGradAgentLookupTest extends ApiTestSupport {
             jds.delete(jd);
         }
         internal(HttpMethod.GET, "/internal/v1/jobs/" + id.replace("AL-0001", "AL-9999") + "/jd", null).expect(404);
+    }
+
+    @Test
+    void promptsAreTheLiveRowsOfThatTaskNewestFirst() throws Exception {
+        // 개발 DB 에는 줄이 없다: 없으면 404 가 아니라 빈 배열이고 Agent 는 파일의 프롬프트를 쓴다
+        assertThat(list("/internal/v1/prompts/task_for_test")).isEmpty();
+        List<com.interview.agentconfig.entity.Prompt> made = new ArrayList<com.interview.agentconfig.entity.Prompt>();
+        try {
+            // 유형 칸의 빈 글 · 빈칸만 있는 글은 null(모두)로 준다(Oracle 은 빈 글을 NULL 로 두지만 H2 는 그대로 둔다)
+            made.add(prompts.save(prompt("task_for_test", "", " ", "기본 규칙", "{{ applicant | to_json }}")));
+            made.add(prompts.save(prompt("task_for_test", "NEW_GRAD", "JOB", "신입 직무 규칙", "자료")));
+            made.add(prompts.save(prompt("task_other", null, null, "다른 작업", "자료")));
+            made.add(prompts.save(prompt("task_for_test", "", "", "글이 빈 줄", " ")));
+            com.interview.agentconfig.entity.Prompt gone = prompt("task_for_test", "EXPERIENCED", null, "지운 줄", "자료");
+            gone.setDeleted(Boolean.TRUE);
+            made.add(prompts.save(gone));
+            JsonNode rows = list("/internal/v1/prompts/task_for_test");
+            assertThat(rows).hasSize(2);
+            assertThat(rows.get(0).get("system").asText()).as("새로 넣은 것이 앞").isEqualTo("신입 직무 규칙");
+            assertThat(rows.get(0).get("applicant_type").asText()).isEqualTo("NEW_GRAD");
+            assertThat(rows.get(0).get("detail_type").isNull()).isTrue();
+            assertThat(rows.get(0).get("interview_type").asText()).isEqualTo("JOB");
+            assertThat(rows.get(1).get("applicant_type").isNull()).as("빈 칸은 null(모두)").isTrue();
+            assertThat(rows.get(1).get("interview_type").isNull()).isTrue();
+            assertThat(rows.get(1).get("user").asText()).isEqualTo("{{ applicant | to_json }}");
+        } finally {
+            prompts.deleteAll(made);
+        }
+    }
+
+    private static com.interview.agentconfig.entity.Prompt prompt(String task, String applicantType, String interviewType, String system, String user) {
+        com.interview.agentconfig.entity.Prompt p = new com.interview.agentconfig.entity.Prompt();
+        p.setTaskId(task);
+        p.setApplicantType(applicantType);
+        p.setInterviewType(interviewType);
+        p.setSystemPrompt(system);
+        p.setUserPrompt(user);
+        p.stamp("SYSTEM", java.time.LocalDateTime.now());
+        return p;
     }
 
     @Test

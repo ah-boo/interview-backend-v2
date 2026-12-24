@@ -137,7 +137,7 @@ erDiagram
     }
 ```
 
-프롬프트(`ITV_PROMPT_MST`. 2026-12-23)는 위 그림에 선이 없다. 에이전트를 포함해 다른 표를 가리키지 않는다. 칸: `PROMPT_ID`(`PMT…`), 작업 ID `TASK_ID`, 지원자 유형 `APLCNT_TYPE`, 상세 구분 `DTL_TYPE`, 면접 종류 `INTV_TYPE`, 시스템 프롬프트 `SYSTEM_PROMPT` · 사용자 프롬프트 `USR_PROMPT`(CLOB), 공통 다섯 칸. 읽고 쓰는 곳은 아직 없다.
+프롬프트(`ITV_PROMPT_MST`. 2026-12-23)는 위 그림에 선이 없다. 에이전트를 포함해 다른 표를 가리키지 않는다. 칸: `PROMPT_ID`(`PMT…`), 작업 ID `TASK_ID`, 지원자 유형 `APLCNT_TYPE`, 상세 구분 `DTL_TYPE`, 면접 종류 `INTV_TYPE`, 시스템 프롬프트 `SYSTEM_PROMPT` · 사용자 프롬프트 `USR_PROMPT`(CLOB), 공통 다섯 칸. Agent 가 작업 이름으로 읽어 간다(API 명세 18.3. 2026-12-24). 쓰는 화면은 없다.
 
 ## 3. 관리자 신입
 

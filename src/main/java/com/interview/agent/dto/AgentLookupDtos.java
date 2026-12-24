@@ -84,4 +84,16 @@ public final class AgentLookupDtos {
         private final List<String> bannedRules;
         private final String description;
     }
+
+    /** 프롬프트 한 벌. 유형 세 칸이 null 이면 "모두"다. Agent 가 가장 구체적으로 맞는 것을 고른다. */
+    @Getter
+    @AllArgsConstructor
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class StoredPrompt {
+        private final String applicantType;
+        private final String detailType;
+        private final String interviewType;
+        private final String system;
+        private final String user;
+    }
 }

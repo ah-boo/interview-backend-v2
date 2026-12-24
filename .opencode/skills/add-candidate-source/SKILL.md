@@ -49,7 +49,7 @@ description: 지원자 입력 경로를 바꾸거나 늘릴 때 쓴다. 신입 �
    - **블라인드**: 구현이 블라인드 칸을 주더라도 `ExpImporter` 가 저장 전에 버린다. 그래도 받지 않을 수 있으면 받지 않는다.
 3. 사내 값(접속 주소, 계정)은 코드에 적지 않고 설정 클래스(`ExperiencedProperties`, `app.experienced.*`)와 환경변수로 받는다.
 4. 유형 판정 글자(박사 · 석사 등)가 받은 값과 다르면 `ExpTypes` 를 고친다(`docs/open-questions.md` 55번).
-5. **테스트.** `BlindFieldTest` 를 돌려 블라인드 값이 DB · 응답 · Agent 요청에 남지 않는지 확인한다.
+5. **테스트.** `BlindFieldTest` 를 돌려 블라인드 값이 DB · 응답 · Agent 요청 · Agent 가 읽어 가는 지원자 정보에 남지 않는지 확인한다(경력은 `ExpAgentLookupTest`).
 
 ## C. 검증 · 저장 규칙을 바꾼다
 
@@ -61,5 +61,5 @@ description: 지원자 입력 경로를 바꾸거나 늘릴 때 쓴다. 신입 �
 
 - [ ] 새 열 · 칸이 블라인드 대상인지 확인했다
 - [ ] 검증 · 저장 규칙을 읽는 쪽 구현마다 따로 만들지 않았다
-- [ ] `BlindFieldTest` 통과(블라인드 값이 DB · 응답 · Agent 요청에 없다)
+- [ ] `BlindFieldTest` 통과(블라인드 값이 DB · 응답 · Agent 요청 · Agent 가 읽어 가는 지원자 정보에 없다. 경력은 `ExpAgentLookupTest`)
 - [ ] `./gradlew build` 통과

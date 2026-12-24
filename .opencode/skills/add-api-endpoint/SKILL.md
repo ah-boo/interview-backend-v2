@@ -44,7 +44,7 @@ description: interview-backend 에 REST 엔드포인트를 추가하거나 기�
 - 두 표 이상을 묶는 목록 · 검색 · 페이지 · 집계는 MyBatis 조회 매퍼로 만든다(skill `add-query-mapper`, `AGENTS.md` 2.1절). 그 밖의 SQL(`nativeQuery`, `JdbcTemplate`)은 쓰지 않는다.
 - id 목록으로 조회할 때는 `Chunks.of(ids)` 로 나눠 `IN` 에 1000개가 넘지 않게 한다.
 - 목록에서 항목마다 추가 조회를 하지 않는다(N+1). `experienced/schedule/service/ExpSchedule` 처럼 한꺼번에 읽어 조립한다.
-- 면접자 정보를 내보내는 응답에 블라인드 항목을 넣지 않는다. Agent 로 가는 DTO 에는 이름·수험번호도 넣지 않는다.
+- 면접자 정보를 내보내는 응답에 블라인드 항목을 넣지 않는다. Agent 로 가는 DTO 에는 이름·수험번호도 넣지 않는다(예외: 새 Agent 경로의 지원자 pk `applicant_id`. AGENTS.md 2장).
 
 ## 3. 테스트
 

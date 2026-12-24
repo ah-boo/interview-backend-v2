@@ -35,6 +35,7 @@ API 명세는 세 레포가 함께 쓰는 약속이다. 원본은 프로젝트 �
    - 프론트 ↔ 백엔드(2장): 해당 기능의 DTO·컨트롤러·테스트
    - 백엔드 → Agent(4장): `agent/dto/AgentDtos`(18장은 `NewGradAgentDtos`), `HttpAgentClient`, `FakeAgentClient`, `HttpAgentClientTest`
    - Agent → 백엔드(5장): `experienced/room/controller/ExpInternalRoomController`, `ExpRoomCallbacks`(요청 모양은 `experienced/room/dto/ExpRoomDtos` 의 `…Request`), 그 콜백을 부르는 테스트
+   - Agent → 백엔드 조회(18.3 · 18.5): `internal/AgentLookupController`, `agent/dto/AgentLookupDtos`, `NewGradAgentLookup` · `ExpAgentLookup`, 테스트 `NewGradAgentLookupTest` · `ExpAgentLookupTest`
 
 ## 3. 깨지는 변경 (이름 변경·삭제·의미 변경)
 

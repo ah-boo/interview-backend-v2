@@ -6,7 +6,7 @@ AI(요약, 질문, STT, 보고서)는 별도 서비스인 Agent 가 하고, 백�
 ```
 브라우저(Vue) ──REST /api/v1 (JWT)──▶ 백엔드(이 레포) ── JPA ──▶ Oracle (local 은 H2)
      │                                   │  ▲
-     │                     X-Internal-Key│  │ 콜백 /internal/v1
+     │                     X-Internal-Key│  │ 콜백 · 조회 /internal/v1
      └──WebSocket (입장권)──────────────▶ Agent(Python) ──▶ 사내 LLM / Whisper
 ```
 

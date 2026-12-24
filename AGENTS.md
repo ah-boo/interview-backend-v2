@@ -139,7 +139,7 @@ mybatis:
 | `auth` `user` | JWT·보안 설정·TokenStore·AuthProvider / 사용자 |
 | `persona` | 면접 페르소나(목록·관리, 기본 다섯 가지 넣기, 면접에 적용되는 페르소나 고르는 규칙) |
 | `briefing` | 신입 질문 · 사전 리포트의 저녁 자동 생성(`BriefingNightBatch`). 질문 은행(`questionbank`)은 2026-12-15 에 없앴다 |
-| `internal` | Agent 콜백의 인증(`InternalKeyFilter`, X-Internal-Key). 콜백 컨트롤러는 `experienced.room.controller.ExpInternalRoomController` |
+| `internal` | Agent 가 백엔드를 부를 때의 인증(`InternalKeyFilter`. 헤더는 X-Internal-Key 나 X-API-Key, 같은 키)과, Agent 가 사전 리포트 · 질문을 만드는 동안 읽는 조회(`AgentLookupController`. API 명세 18.3. 자료는 주인 기능의 service 가 만든다: `newgrad.generation.service.NewGradAgentLookup`, `QuestionPrepService.lookupRules` · `lookupSetting`, `PersonaParts.lookup`. 응답 모양은 `agent.dto.AgentLookupDtos`). 콜백 컨트롤러는 `experienced.room.controller.ExpInternalRoomController` |
 | `agent` | Agent 클라이언트(`AgentClient`: HTTP, Fake) |
 | `seed` | local 시드(질문 유형 견본. 질문 은행은 2026-12-15 에 없앴다. 사용자 표는 2026-12-06 에 없앴다: 사람은 `user.service.PersonDirectory`, 처음 관리자는 `app.permission.initial-admins`) |
 | `mail` | 메일을 보내는 곳(`MailSender`, `MailMessage`, `MailProperties`). 발송 기록 · 다시 시도와 무엇을 누구에게 보낼지는 부르는 기능이 정한다(지금은 `experienced.report.service.ExpMailWork`: 경력 면접의 리포트, 표 `ITV_EXP_MAIL_SEND`) |

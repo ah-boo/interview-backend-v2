@@ -311,7 +311,9 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(set.get("generatedAt").asText()).isNotEmpty();
         assertThat(set.get("agent").get("track").asText()).isEqualTo("NEW_GRAD");
         assertThat(set.get("check").asBoolean()).isFalse();
-        assertThat(detail.get("brief").get("points").size()).as("AI 가 만든 요약의 주요 내용").isGreaterThan(0);
+        // 2026-12-24: 사전 리포트는 새 Agent 가 만든다. 공통 요약은 없고 면접 종류마다 핵심 이력이 있다
+        assertThat(detail.get("brief").get("points").size()).isZero();
+        assertThat(set.get("kindSummary").get("keyCareers").size()).as("AI 가 만든 핵심 이력").isGreaterThan(0);
         assertThat(detail.get("briefInfo").get("regeneratedBy").asText()).isEqualTo("김서연");
 
         // 한꺼번에: 남은 것은 일정이 없는 QG-0003 뿐이다(오늘 면접인 QG-0002 는 위에서 만들었다)

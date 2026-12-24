@@ -1,0 +1,217 @@
+package com.interview.agent.dto;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/** 새 Agent 의 신입 경로(`/new_grad/...`)로 보내는 요청과 받는 응답(API 명세 18.2). 칸 이름은 새 Agent 의 약속대로 snake_case 다. */
+public final class NewGradAgentDtos {
+
+    private NewGradAgentDtos() {
+    }
+
+    @Getter
+    @AllArgsConstructor
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class PreReportRequest {
+        /** `채용 시즌 ID:접수번호`(18.1). */
+        private final String applicantId;
+        /** Agent 쪽 유형 코드. 공채는 OPEN_RECRUIT 다. */
+        private final String detailType;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class PreReportResponse {
+        private String applicantId;
+        /** 질문 유형이 하나라도 있는 면접 종류마다 하나. */
+        private List<Report> reports = new ArrayList<Report>();
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class Report {
+        /** PERSONALITY · JOB. */
+        private String interviewType;
+        private boolean usedJd;
+        private List<KeyCareer> keyCareers = new ArrayList<KeyCareer>();
+        /** 우선순위가 높은 것부터. */
+        private List<VerificationItem> verificationItems = new ArrayList<VerificationItem>();
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class KeyCareer {
+        private String title;
+        private String summary;
+        private List<Evidence> evidence = new ArrayList<Evidence>();
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class VerificationItem {
+        /** 질문 유형 ID. 맞는 유형이 없으면 null. */
+        private String questionTypeCode;
+        private String issue;
+        private String reason;
+        private Integer priority;
+        private List<Evidence> evidence = new ArrayList<Evidence>();
+    }
+
+    @Getter
+    @AllArgsConstructor
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class PreQuestionsRequest {
+        private final String applicantId;
+        private final String detailType;
+        /** PERSONALITY · JOB. */
+        private final String interviewType;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class PreQuestionsResponse {
+        /** 순서(order)대로. */
+        private List<Question> questions = new ArrayList<Question>();
+        /** 페르소나마다 판을 만들었는가(OK · FAILED). */
+        private List<PersonaStatus> personaStatuses = new ArrayList<PersonaStatus>();
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class Question {
+        private Integer order;
+        /** 질문 유형 ID. 맞는 유형이 없으면 null. */
+        private String questionTypeCode;
+        private String question;
+        /** 선정 근거: 이 질문을 고른 까닭. */
+        private String rationale;
+        private List<String> followUps = new ArrayList<String>();
+        /** 평가 가이드(한 문단). */
+        private String evaluationGuide;
+        private List<PersonaVersion> personaVersions = new ArrayList<PersonaVersion>();
+    }
+
+    /** 질문 스타일(페르소나)의 말투로 바꾼 판. follow_ups 는 기본 꼬리질문과 순서대로 짝이다. */
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class PersonaVersion {
+        private String personaId;
+        private String question;
+        private List<String> followUps = new ArrayList<String>();
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class PersonaStatus {
+        private String personaId;
+        private String status;
+    }
+
+    /**
+     * 다시 만들기 · 질문 스타일별 판만 만들기 세 경로의 요청(18.2): 그 면접 종류의 지금 기본 질문 전체를 싣는다.
+     * 대상 칸(target…)은 쓰는 경로에만 싣는다(null 은 보내지 않는다).
+     */
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class ExistingRequest {
+        private String applicantId;
+        private String detailType;
+        private String interviewType;
+        private List<ExistingQuestion> questions = new ArrayList<ExistingQuestion>();
+        /** 두 다시 만들기: 다시 만들 질문(또는 다시 만들 꼬리질문이 달린 질문)의 pk. */
+        private String targetQuestionId;
+        /** 꼬리질문 다시 만들기: 그 질문의 꼬리질문 안에서 1부터 센 순서. */
+        private Integer targetFollowUpOrder;
+    }
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class ExistingQuestion {
+        private String questionId;
+        private Integer order;
+        /** 질문 유형 ID. 다시 만든 질문이 이 유형을 이어받는다. */
+        private String questionTypeCode;
+        private String question;
+        private List<ExistingFollowUp> followUps = new ArrayList<ExistingFollowUp>();
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class ExistingFollowUp {
+        private String followUpId;
+        private String text;
+    }
+
+    /** 질문 한 건 다시 만들기의 응답. question 의 순서 · 질문 유형은 대상 질문의 값 그대로다. */
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class RegenerateQuestionResponse {
+        private Question question;
+    }
+
+    /** 꼬리질문 한 건 다시 만들기의 응답: 새 글과, 만들어진 질문 스타일마다 말투를 바꾼 글. */
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class RegenerateFollowUpResponse {
+        private String text;
+        private List<FollowUpVersion> personaVersions = new ArrayList<FollowUpVersion>();
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class FollowUpVersion {
+        private String personaId;
+        private String text;
+    }
+
+    /** 질문 스타일별 판만 만들기의 응답: 요청의 질문마다 한 건(요청의 순서 그대로). 만들지 못한 질문 스타일의 판은 들어 있지 않다. */
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class PersonaQuestionsResponse {
+        private List<PersonaQuestionItem> questions = new ArrayList<PersonaQuestionItem>();
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class PersonaQuestionItem {
+        private String questionId;
+        private List<PersonaVersion> personaVersions = new ArrayList<PersonaVersion>();
+    }
+
+    /** 근거: 지원자 정보의 어디(source)에 무엇이(quote) 적혀 있는가. */
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class Evidence {
+        private String source;
+        private String quote;
+    }
+}

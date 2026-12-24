@@ -626,6 +626,17 @@ public class NewGradQuestions {
                 x.set("checkPoint", checkPoint(row));
             }
         }
+        // 2026-12-24 새 Agent 의 리포트: 핵심 이력과 검증해야 할 내용(저장한 모양 그대로). 앞에 만든 줄이면 둘 다 빈 배열이다
+        ArrayNode careers = o.putArray("keyCareers");
+        ArrayNode verifications = o.putArray("verificationItems");
+        if (current != null && current.getCareerSummary() != null && current.getCareerSummary().isArray()) {
+            careers.addAll((ArrayNode) current.getCareerSummary());
+        }
+        for (JsonNode c : current == null || current.getCheckPoints() == null ? Json.array() : current.getCheckPoints()) {
+            if (c.has("issue")) {
+                verifications.add(c);
+            }
+        }
         return o;
     }
 
@@ -802,6 +813,8 @@ public class NewGradQuestions {
             }
             putLines(item.putArray("answerTypes"), q.getExpectedAnswerTypes());
             putLines(item.putArray("guide"), q.getEvaluationGuide());
+            // 선정 근거(2026-12-24. 새 Agent 가 질문마다 쓴 글. 앞의 방식으로 만든 질문은 null)
+            item.put("rationale", q.getRationale());
             item.put("regenerated", partly && q.getCopiedFromQuestionId() == null);
             // 예상 꼬리질문마다 새로 만들었는가(followUps 와 같은 순서 · 같은 수. 고른 질문만 다시 만든 묶음에서만 true 가 있다)
             ArrayNode fr = item.putArray("followRegenerated");

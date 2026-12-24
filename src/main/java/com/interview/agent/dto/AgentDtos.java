@@ -65,7 +65,7 @@ public final class AgentDtos {
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private QuestionSettingPart questionSetting;
         /**
-         * 신입 질문을 저장된 확인할 점에서 만들 때 싣는다(선택. 2026-12-14. parts = ["QUESTIONS"]): 앞에서부터 확인할 점 하나에 질문 하나.
+         * 질문을 저장된 확인할 점에서 만들 때 싣는다(선택. 2026-12-14. parts = ["QUESTIONS"]): 앞에서부터 확인할 점 하나에 질문 하나.
          * 없으면 보내지 않는다(지금까지와 같이 만든다).
          */
         @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -213,7 +213,7 @@ public final class AgentDtos {
         private List<String> followUps = new ArrayList<String>();
         /** 대체 질문인가(선택). AI 가 만들지 못해 질문 유형의 대체 질문을 넣었을 때 true 로 온다. 없으면 false. */
         private boolean fallback;
-        /** 첫 질문 지수 0 ~ 100(선택. 2026-12-15). 신입 확인할 점에서 만든 질문만 온다. */
+        /** 첫 질문 지수 0 ~ 100(선택. 2026-12-15). 확인할 점에서 만든 질문만 온다. */
         private Integer firstScore;
         /** 예상 답변 유형(선택. 2026-12-15). */
         private List<String> answerTypes = new ArrayList<String>();

@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.dto.AgentDtos;
+import com.interview.agent.dto.AgentLookupDtos;
 import com.interview.agentconfig.dto.AgentConfigDtos;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.Agent;
@@ -32,6 +33,7 @@ import com.interview.agentconfig.repository.QuestionGenerationSettingRepository;
 import com.interview.agentconfig.repository.QuestionTypeRepository;
 import com.interview.auth.dto.CurrentUser;
 import com.interview.common.ApiException;
+import com.interview.common.TextLines;
 import com.interview.common.Times;
 
 import lombok.RequiredArgsConstructor;
@@ -111,6 +113,38 @@ public class QuestionPrepService {
             return null;
         }
         return new AgentDtos.QuestionSettingPart(ban, types);
+    }
+
+    /**
+     * Agent 가 읽어 가는 질문 유형(API 명세 18.3): 사용 중인 것만. 구분 · 유형 코드 · 면접 종류 코드로 에이전트를 찾는다.
+     * 맞는 에이전트가 없거나 꺼져 있으면 빈 목록(Agent 는 그 면접 종류를 만들지 않는다).
+     */
+    @Transactional(readOnly = true)
+    public List<AgentLookupDtos.QuestionTypeRule> lookupRules(Track track, String typeCode, String kindCode) {
+        List<AgentLookupDtos.QuestionTypeRule> rules = new ArrayList<AgentLookupDtos.QuestionTypeRule>();
+        Agent agent = agents.find(track, typeCode, kindCode);
+        if (agent == null || !agent.isEnabled()) {
+            return rules;
+        }
+        for (QuestionType type : typesOf(agent.getId())) {
+            if (type.isEnabled()) {
+                rules.add(new AgentLookupDtos.QuestionTypeRule(type.getId(), type.getName(), nullToEmpty(type.getDescription()),
+                        nullToEmpty(type.getCriteria()), type.getRank(), TextLines.split(type.getExamples()), TextLines.split(type.getBan()),
+                        nullToEmpty(type.getPurpose()), "RULE".equals(type.getTarget()) ? nullToEmpty(type.getRule()) : ""));
+            }
+        }
+        return rules;
+    }
+
+    /** Agent 가 읽어 가는 생성 설정(API 명세 18.3). 맞는 에이전트가 없거나 꺼져 있으면 null. */
+    @Transactional(readOnly = true)
+    public AgentLookupDtos.GenerationSetting lookupSetting(Track track, String typeCode, String kindCode) {
+        Agent agent = agents.find(track, typeCode, kindCode);
+        if (agent == null || !agent.isEnabled()) {
+            return null;
+        }
+        QuestionGenerationSetting setting = setting(agent.getId());
+        return new AgentLookupDtos.GenerationSetting(setting.getMaxQuestions(), setting.getMaxFollowUps(), TextLines.split(setting.getBan()));
     }
 
     @Transactional

@@ -55,6 +55,24 @@ public class NewGradCheckPoint {
         }
         List<NewGradCheckPoint> out = new ArrayList<NewGradCheckPoint>();
         if (summaryItems == null) {
+            // 2026-12-24 새 Agent 의 리포트: 요약 칸이 없고 검증해야 할 내용만 있다(issue · reason). 앞의 화면과 질문 경로가 읽을 수 있게
+            // 제목 · 설명으로 옮긴다. 질문까지 새 Agent 로 옮기면 이 클래스와 함께 지운다
+            for (JsonNode c : checkPoints == null ? Json.array() : checkPoints) {
+                if (!c.has("issue")) {
+                    continue;
+                }
+                NewGradCheckPoint row = new NewGradCheckPoint();
+                row.sequenceNumber = Integer.valueOf(out.size() + 1);
+                row.questionTypeId = text(c, "questionTypeId");
+                row.questionTypeName = text(c, "questionTypeName");
+                row.summary = "";
+                row.title = text(c, "issue");
+                row.content = text(c, "reason");
+                for (JsonNode e : c.path("evidence")) {
+                    row.sources.add(e.path("source").asText(""));
+                }
+                out.add(row);
+            }
             return out;
         }
         int order = 0;
@@ -78,31 +96,6 @@ public class NewGradCheckPoint {
             out.add(row);
         }
         return out;
-    }
-
-    /** 칸들을 리포트 줄의 JSON 칸 둘에 넣는다(차례는 목록의 차례). */
-    public static void write(NewGradKindReport kind, List<NewGradCheckPoint> rows) {
-        ArrayNode summaries = Json.array();
-        ArrayNode points = Json.array();
-        for (NewGradCheckPoint row : rows) {
-            ObjectNode s = summaries.addObject();
-            s.put("questionTypeId", row.questionTypeId);
-            s.put("questionTypeName", row.questionTypeName);
-            s.put("summary", row.summary);
-            ArrayNode sources = s.putArray("sources");
-            for (String v : row.sources) {
-                sources.add(v);
-            }
-            if (row.title != null) {
-                ObjectNode c = points.addObject();
-                c.put("questionTypeId", row.questionTypeId);
-                c.put("questionTypeName", row.questionTypeName);
-                c.put("title", row.title);
-                c.put("content", row.content);
-            }
-        }
-        kind.setSummaryItems(summaries);
-        kind.setCheckPoints(points);
     }
 
     /** 그 질문 유형의 칸(없으면 null). */

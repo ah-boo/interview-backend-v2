@@ -162,6 +162,41 @@ public class HttpAgentClient implements AgentClient {
     }
 
     @Override
+    public com.interview.agent.dto.NewGradAgentDtos.PreReportResponse newGradPreReport(
+            com.interview.agent.dto.NewGradAgentDtos.PreReportRequest request) {
+        return post("/new_grad/pre_report", request, com.interview.agent.dto.NewGradAgentDtos.PreReportResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.NEW_GRAD).getBriefingSeconds());
+    }
+
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse newGradPreQuestions(
+            com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request) {
+        return post("/new_grad/pre_questions", request, com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.NEW_GRAD).getBriefingSeconds());
+    }
+
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse newGradRegenerateQuestion(
+            com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        return post("/new_grad/regenerate_question", request, com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.NEW_GRAD).getBriefingSeconds());
+    }
+
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse newGradRegenerateFollowUp(
+            com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        return post("/new_grad/regenerate_follow_up", request, com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.NEW_GRAD).getBriefingSeconds());
+    }
+
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse newGradPersonaQuestions(
+            com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        return post("/new_grad/persona_questions", request, com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.NEW_GRAD).getBriefingSeconds());
+    }
+
+    @Override
     public com.interview.agent.dto.FollowUpRedoDtos.Response regenerateFollowUps(com.interview.agent.dto.FollowUpRedoDtos.Request request) {
         // 사전 리포트의 예상 꼬리질문과 같은 모델을 한 번 부른다. 제한 시간은 질문 만들기와 같게 둔다
         return post("/internal/v1/briefings/follow-ups", request, com.interview.agent.dto.FollowUpRedoDtos.Response.class,
@@ -226,6 +261,8 @@ public class HttpAgentClient implements AgentClient {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set(InternalKeyFilter.HEADER, internalKey);
+        // 새 Agent 의 경로(18장)는 X-API-Key 로 받는다. 값은 같다
+        headers.set(InternalKeyFilter.API_KEY_HEADER, internalKey);
         try {
             T result = template(readTimeoutSeconds)
                     .exchange(props.getBaseUrl() + path, HttpMethod.POST, new HttpEntity<Object>(body, headers), responseType)

@@ -37,7 +37,7 @@ import com.interview.user.service.PersonDirectory;
 /**
  * 경력 면접의 AI 리포트를 면접위원에게 메일로 보낸다(2026-11-28 사용자 결정. 2026-12-06 부터 새 표 `ITV_EXP_MAIL_SEND` 가 원본이다).
  * <ul>
- * <li>면접 뒤 다시 받아 적은 말로 만든 리포트(REFINED)가 저장되면 그 면접의 면접위원마다 한 줄(PENDING)을 넣는다. 면접 직후의 초안(LIVE)으로는 보내지 않는다.</li>
+ * <li>면접 뒤 다시 받아 적은 말로 만든 리포트(REFINED)가 저장되면 그 면접의 면접위원마다 한 줄(PENDING)을 넣는다. 다시 받아 적은 말이 오지 않는다고 Agent 가 알리면 초안(LIVE)으로 보낸다(2026-12-24. requestIfNone). 그 밖에는 면접 직후의 초안(LIVE)으로는 보내지 않는다.</li>
  * <li>가져가기는 조건을 단 고치기다(PENDING · 기다림이 지난 RETRY → RUNNING). 실패하면 app.mail.max-attempts 번까지 retry-delay-seconds 뒤에 다시 보낸다.</li>
  * <li>받는 사람은 일정의 면접위원(사번 · 녹스 아이디). 메일 주소는 보낼 때마다 사내 사람 정보에서 읽어({@link PersonDirectory}) 그 주소로 보내고
  * 발송 줄의 recipient_email 에 남긴다(새 DB 구상 3.26). 주소가 없으면 그 까닭으로 실패한 것으로 보고 다시 시도한다. 제목 · 본문은 보낼 때 리포트에서 만든다(표에 두지 않는다).</li>
@@ -115,6 +115,11 @@ public class ExpMailWork {
             added++;
         }
         return added;
+    }
+
+    /** 메일 줄이 하나도 없을 때만 넣는다(같은 알림이 두 번 와도 이미 보낸 메일을 다시 보내지 않게). 부르는 쪽의 트랜잭션 안. */
+    public int requestIfNone(String interviewKey) {
+        return mailRepository.existsByInterviewId(interviewKey) ? 0 : request(interviewKey);
     }
 
     /** 도는 때는 scheduler.Schedules 에 적혀 있다. */

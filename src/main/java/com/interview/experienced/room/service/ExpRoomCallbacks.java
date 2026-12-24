@@ -226,9 +226,11 @@ public class ExpRoomCallbacks {
     /**
      * 사후 STT 보정 전사로 전체를 바꾼다(POST). 받으면 그 말로 리포트를 다시 만든다. 말이 빈 줄은 저장하지 않는다. 돌려주는 값: 저장한 줄 수.
      * 말이 있는 줄이 하나도 없으면 400 으로 거절하고 있던 것을 그대로 둔다(2026-12-24).
+     * afterSeq 가 있으면(면접 도중 Agent 가 다시 켜져 그 전의 음성이 없다) 그 순번까지는 받아 적은 말(LIVE)을 그대로 옮겨 적고 그 뒤에 붙인다:
+     * 뒷부분만으로 전체를 바꿔 앞 대화를 잃지 않게(2026-12-24). 같은 요청이 다시 와도 결과가 같다.
      */
     @Transactional
-    public int replaceRefined(String roomId, String sttModel, List<UtteranceInput> items) {
+    public int replaceRefined(String roomId, String sttModel, List<UtteranceInput> items, Integer afterSeq) {
         ExpInterviewSession room = access.requireRoom(roomId);
         if (items.stream().allMatch(in -> textOf(in) == null)) {
             throw ApiException.validation("보정 전사에 말이 있는 줄이 없습니다.");
@@ -244,6 +246,29 @@ public class ExpRoomCallbacks {
         sessionRepository.save(room);
         int saved = 0;
         java.util.Set<Integer> seen = new java.util.HashSet<Integer>();
+        if (afterSeq != null && afterSeq.intValue() > 0) {
+            for (ExpInterviewUtterance live : utteranceRepository
+                    .findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(room.getId(), ExpInterviewUtterance.LIVE)) {
+                if (live.getSequenceNumber().intValue() > afterSeq.intValue()) {
+                    break;
+                }
+                ExpInterviewUtterance u = new ExpInterviewUtterance();
+                u.setInterviewSessionId(room.getId());
+                u.setTranscriptSource(ExpInterviewUtterance.POST);
+                u.setSequenceNumber(live.getSequenceNumber());
+                u.stamp(SYSTEM, now);
+                u.setSpeaker(live.getSpeaker());
+                u.setSpeakerMethod(live.getSpeakerMethod());
+                u.setRawText(live.getRawText());
+                u.setRefinedText(live.getRefinedText());
+                u.setStartOffsetMilliseconds(live.getStartOffsetMilliseconds());
+                u.setEndOffsetMilliseconds(live.getEndOffsetMilliseconds());
+                u.setQuestionId(live.getQuestionId());
+                utteranceRepository.save(u);
+                seen.add(live.getSequenceNumber());
+                saved++;
+            }
+        }
         for (UtteranceInput in : items) {
             if (textOf(in) == null) {
                 log.warn("말이 빈 보정 전사 줄은 저장하지 않습니다 roomId={} seq={}", roomId, in.getSeq());
@@ -337,7 +362,10 @@ public class ExpRoomCallbacks {
         return saved;
     }
 
-    /** 방에서 일어난 일. QUESTION_ASKED 는 메인 면접위원의 물었음으로 남긴다. 그 밖은 로그만 남긴다. */
+    /**
+     * 방에서 일어난 일. QUESTION_ASKED 는 메인 면접위원의 물었음으로 남긴다. 그 밖은 로그를 남긴다.
+     * POST_STT_FAILED 의 willRetry 가 false 면 다시 받아 적은 말이 오지 않는다: 받아 적은 말로 만든 리포트로 메일을 보낸다(2026-12-24).
+     */
     @Transactional
     public void event(String roomId, String type, String message, JsonNode data) {
         ExpInterviewSession room = access.requireRoom(roomId);
@@ -346,6 +374,12 @@ public class ExpRoomCallbacks {
             return;
         }
         log.info("면접 방의 일 roomId={} type={} message={}", roomId, type, message == null ? "" : cut(message, 200));
+        if ("POST_STT_FAILED".equals(type) && data != null && data.path("willRetry").isBoolean() && !data.path("willRetry").asBoolean()) {
+            access.lock(room.getInterviewId()); // 늦게 온 다시 받아 적은 말(replaceRefined)과 겹쳐도 한 줄
+            if (access.requireRoom(roomId).getSpeechRecognitionModelName() == null) {
+                reportWork.noRefined(room.getInterviewId());
+            }
+        }
     }
 
     /**
@@ -414,6 +448,11 @@ public class ExpRoomCallbacks {
     }
 
     private static void apply(ExpInterviewUtterance u, UtteranceInput in) {
+        if (longer(in.getRawText(), 1000) || longer(in.getRefinedText(), 1000)) {
+            // Agent 는 900자쯤에서 말을 나눠 보낸다(2026-12-24). 그래도 넘으면 뒤가 사라지므로 알 수 있게 남긴다(내용은 적지 않는다)
+            log.warn("받아 적은 말이 1,000자를 넘어 뒤를 잘랐습니다 seq={} 원문={}자 다듬은 글={}자", in.getSeq(),
+                    in.getRawText() == null ? 0 : in.getRawText().length(), in.getRefinedText() == null ? 0 : in.getRefinedText().length());
+        }
         u.setSpeaker(speakerOf(in.getSpeaker()));
         u.setSpeakerMethod(speakerMethodOf(in.getSpeakerMethod()));
         u.setRawText(textOf(in));
@@ -421,6 +460,10 @@ public class ExpRoomCallbacks {
         u.setStartOffsetMilliseconds(in.getStartMs());
         u.setEndOffsetMilliseconds(in.getEndMs());
         u.setQuestionId(in.getMatchedQuestionId() == null || in.getMatchedQuestionId().isEmpty() ? null : cut(in.getMatchedQuestionId(), 20));
+    }
+
+    private static boolean longer(String s, int max) {
+        return s != null && s.length() > max;
     }
 
     private static String cut(String s, int max) {

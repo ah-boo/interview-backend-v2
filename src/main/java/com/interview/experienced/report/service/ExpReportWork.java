@@ -184,6 +184,19 @@ public class ExpReportWork {
         startAfterCommit(interviewKey);
     }
 
+    /**
+     * 다시 받아 적은 말이 오지 않는다(Agent 의 알림. 말이 없었다 · 끝내 실패했다. 그 요청의 트랜잭션 안. 2026-12-24):
+     * 받아 적은 말(LIVE)로 만든 리포트로 메일을 보낸다. 리포트를 아직 만드는 중이어도 메일 줄을 넣어 둔다(메일은 리포트가 만들어진 뒤에만 나간다).
+     * 리포트 줄이 없거나 만들지 않는 면접이면 그대로 둔다.
+     */
+    public void noRefined(String interviewKey) {
+        ExpInterviewReport row = reportRepository.findById(interviewKey).orElse(null);
+        if (row == null || row.isDeleted() || ExpInterviewReport.SKIPPED.equals(row.getReportStatus())) {
+            return;
+        }
+        mailWork.requestIfNone(interviewKey);
+    }
+
     private void startAfterCommit(final String interviewKey) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

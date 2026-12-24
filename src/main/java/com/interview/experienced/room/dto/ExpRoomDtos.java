@@ -76,6 +76,8 @@ public final class ExpRoomDtos {
         @NotEmpty(message = "보정 전사가 비어 있습니다.")
         @Valid
         private List<UtteranceInput> items;
+        /** 이 순번까지의 받아 적은 말은 그대로 두고 그 뒤에 items 를 붙인다(면접 도중 Agent 가 다시 켜졌을 때). 없거나 0 이면 통째로 바꾼다. */
+        private Integer afterSeq;
     }
 
     @Getter

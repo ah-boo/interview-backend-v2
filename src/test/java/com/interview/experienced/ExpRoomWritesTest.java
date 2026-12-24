@@ -219,6 +219,20 @@ class ExpRoomWritesTest extends ApiTestSupport {
             seqs.add(u.getSequenceNumber());
         }
         assertThat(seqs).containsExactly(1, 2);
+
+        // 면접 도중 Agent 가 다시 켜졌을 때(2026-12-24): afterSeq 까지는 받아 적은 말을 그대로 옮겨 적고 그 뒤에 붙인다. 다시 와도 결과가 같다
+        String tail = "{\"sttModel\":\"fake-stt\",\"afterSeq\":6,\"items\":[" + line(7, "CANDIDATE", "CHANNEL", "뒤의 말", "뒤의 말.") + ","
+                + line(8, "CANDIDATE", "CHANNEL", "끝 말", "끝 말.") + "]}";
+        for (int i = 0; i < 2; i++) {
+            assertThat(internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript", tail).expect(200).json.get("saved").asInt())
+                    .isEqualTo(7);
+        }
+        List<String> kept = new ArrayList<String>();
+        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId,
+                ExpInterviewUtterance.POST)) {
+            kept.add(u.getSequenceNumber() + "|" + u.getRawText());
+        }
+        assertThat(kept).containsExactly("1|질문", "2|질문", "3|질문", "4|모르는 값의 말", "6|보정 글만", "7|뒤의 말", "8|끝 말");
     }
 
     private static String line(int seq, String speaker, String method, String raw, String refined) {

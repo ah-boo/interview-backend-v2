@@ -723,11 +723,6 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(styled3.get("questions").get(1).get("followUps").get(1).asText())
                 .isEqualTo(styled2.get("questions").get(1).get("followUps").get(1).asText());
         assertThat(styled3.get("questions").get(0).get("text").asText()).isEqualTo(styled2.get("questions").get(0).get("text").asText());
-        // 옛 경로(브리핑 · 꼬리질문만 다시 만들기 · 말투 바꾸기)는 부르지 않는다
-        for (Object r : fakeAgent.getRecorded()) {
-            assertThat(r).isNotInstanceOf(com.interview.agent.dto.RestyleDtos.Request.class)
-                    .isNotInstanceOf(com.interview.agent.dto.FollowUpRedoDtos.Request.class);
-        }
 
         // 새로 켠 페르소나: 불러오기 때 그 페르소나 묶음만 만든다. 지우면 칩에서 빠진다
         // 사용 중인 페르소나는 다섯까지다(2026-12-15). 다섯이 켜져 있으면 하나(pid 가 아닌 마지막 것)를 잠시 꺼 자리를 낸다

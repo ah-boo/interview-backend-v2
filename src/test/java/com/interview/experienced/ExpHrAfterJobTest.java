@@ -20,7 +20,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.FakeAgentClient;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agentconfig.dto.AgentConfigDtos;
-import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.agentconfig.service.AgentConfigService;
@@ -255,21 +254,6 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         throw new AssertionError("면접 종류가 없음: " + kind);
     }
 
-    /** 그 지원자 · 그 면접 종류로 옛 Agent 경로가 받은 요청(오래된 순). 고른 질문만 다시 만들 때만 생긴다(2026-12-24). */
-    private List<AgentDtos.BriefingRequest> requests(String applicantId, InterviewType type, String part) {
-        List<AgentDtos.BriefingRequest> out = new ArrayList<AgentDtos.BriefingRequest>();
-        for (Object o : fakeAgent.getRecorded()) {
-            if (!(o instanceof AgentDtos.BriefingRequest)) {
-                continue;
-            }
-            AgentDtos.BriefingRequest r = (AgentDtos.BriefingRequest) o;
-            if (deptOf(applicantId).equals(r.getJobTitle()) && r.getInterviewType() == type && r.getParts() != null && r.getParts().contains(part)) {
-                out.add(r);
-            }
-        }
-        return out;
-    }
-
     /** 그 지원자 · 그 면접 유형(JOB · PERSONALITY)으로 새 Agent 가 받은 사전 리포트 요청(2026-12-24. API 명세 18.5). */
     private List<Object> kindCalls(String applicantId, String interviewType) {
         List<Object> out = new ArrayList<Object>();
@@ -407,7 +391,6 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         // 질문도 새 Agent 가 만든다(2026-12-24. API 명세 18.5): 요청에는 pk · 유형 · 면접 유형만 있고, 앞 면접의 결과는 위 조회의 프로필로 읽어 간다
         assertThat(questionCalls(id, "PERSONALITY")).hasSize(1);
         assertThat(questionCalls(id, "JOB")).hasSize(1);
-        assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS")).as("옛 경로로는 질문을 만들지 않는다").isEmpty();
         JsonNode mineAfter = apiGet(login("E1002"), "/api/v1/me/experienced/interviews/" + hrKey).expect(200).json;
         assertThat(mineAfter.get("waitingFor").isNull()).isTrue();
         assertThat(mineAfter.get("previousInterview").get("headline").asText()).isNotEmpty();

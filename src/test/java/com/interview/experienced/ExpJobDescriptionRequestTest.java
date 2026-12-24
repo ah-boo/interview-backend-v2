@@ -14,7 +14,6 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.FakeAgentClient;
-import com.interview.agent.dto.AgentDtos;
 import com.interview.common.Times;
 import com.interview.experienced.applicant.entity.ExpApplicant;
 import com.interview.experienced.applicant.repository.ExpApplicantRepository;
@@ -102,16 +101,6 @@ class ExpJobDescriptionRequestTest extends ApiTestSupport {
         return jdRepository.save(j);
     }
 
-    private List<AgentDtos.BriefingRequest> briefings() {
-        List<AgentDtos.BriefingRequest> out = new ArrayList<AgentDtos.BriefingRequest>();
-        for (Object o : fakeAgent.getRecorded()) {
-            if (o instanceof AgentDtos.BriefingRequest) {
-                out.add((AgentDtos.BriefingRequest) o);
-            }
-        }
-        return out;
-    }
-
     @Test
     void theNewestMatchingJdGoesToTheSummaryAndQuestionsOnly() throws Exception {
         final String admin = login("E1001");
@@ -136,7 +125,6 @@ class ExpJobDescriptionRequestTest extends ApiTestSupport {
             api(HttpMethod.POST, admin, BASE + "/applicants/" + APPLICANT + "/pre-interview-report/regenerate", "{}").expect(200);
             awaitIdle("사전 리포트 다시 만들기");
             // 사전 리포트는 새 Agent 가 만든다(2026-12-24): 요청에 JD 를 싣지 않고, Agent 가 이 서버의 조회로 읽어 간다
-            assertThat(briefings()).as("옛 경로로는 사전 리포트를 만들지 않는다").isEmpty();
             boolean kind = false;
             for (Object o : fakeAgent.getRecorded()) {
                 kind = kind || (o instanceof com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest
@@ -155,7 +143,6 @@ class ExpJobDescriptionRequestTest extends ApiTestSupport {
                         "{\"interviewType\":\"" + interviews.get(0).get("interviewType").asText() + "\"}").expect(200);
                 awaitIdle("질문 다시 만들기");
                 // 질문도 새 Agent 가 만든다(2026-12-24): 요청에 JD 를 싣지 않고, Agent 가 위의 조회로 읽어 간다
-                assertThat(briefings()).as("옛 경로로는 질문을 만들지 않는다").isEmpty();
                 boolean questions = false;
                 for (com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest r : fakeAgent.getExperiencedQuestionRequests()) {
                     questions = questions || APPLICANT.equals(r.getApplicantId());

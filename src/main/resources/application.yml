@@ -102,8 +102,6 @@ app:
     instance-id: ${APP_INSTANCE_ID:}
 
   briefing:
-    jd-question-count: 4
-    resume-question-count: 6
     # 저녁 자동 생성(2026-11-29): 이 시간대에 아직 만든 적이 없는 신입의 질문 · 사전 리포트를 면접일이 가까운 것부터 접수한다.
     # 동시에 parallel 개까지만 돌게, 끝난 만큼만 다음 것을 접수한다. 시간대가 끝나면 새로 접수하지 않는다. 시각은 업무 시간대(app.time-zone) 기준이다
     night:

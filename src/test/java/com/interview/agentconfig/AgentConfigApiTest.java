@@ -13,7 +13,6 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.FakeAgentClient;
-import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.FollowUpTestDtos;
 import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.dto.Track;
@@ -544,11 +543,12 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(left.get(1).get("rank").asInt()).isEqualTo(1);
         assertThat(questionTypeRepository.findById(c).get().getSortOrder()).isEqualTo(2);
 
-        // 사전 리포트 요청(4.1)의 questionSetting 에 실린다
-        AgentDtos.QuestionSettingPart part = questionPrepService.findFor(Track.NEW_GRAD, "OPEN", apiGet(admin, AGENTS + "/" + id).json.get("interviewType").asText());
-        assertThat(part.getTypes().get(0).getRank()).isEqualTo(1);
-        assertThat(part.getTypes().get(0).getOnlyFill()).isTrue();
-        assertThat(part.getTypes().get(1).getGroup()).isEqualTo("경험 심층형");
+        // 새 Agent 가 읽어 가는 질문 유형 조회(API 명세 18.3)에 순위가 실린다(묶음 이름 · 모자랄 때만은 싣지 않는다). 켠 에이전트만 준다
+        api(HttpMethod.PATCH, admin, AGENTS + "/" + id, "{\"enabled\":true}").expect(200);
+        java.util.List<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule> rules = questionPrepService.lookupRules(Track.NEW_GRAD, "OPEN",
+                apiGet(admin, AGENTS + "/" + id).json.get("interviewType").asText());
+        assertThat(rules.get(0).getPriority()).isEqualTo(1);
+        assertThat(rules.get(1).getPriority()).isEqualTo(1);
     }
 
     private static String withExtra(String json, String extra) {

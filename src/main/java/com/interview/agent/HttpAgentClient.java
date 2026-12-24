@@ -1,11 +1,8 @@
 package com.interview.agent;
 
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
@@ -102,20 +99,6 @@ public class HttpAgentClient implements AgentClient {
         return body == null || !body.hasNonNull(field) ? null : body.get(field).asText();
     }
 
-    @Override
-    public AgentDtos.BriefingResponse createBriefing(AgentDtos.BriefingRequest request) {
-        AgentDtos.BriefingResponse response = post("/internal/v1/briefings", request, AgentDtos.BriefingResponse.class,
-                props.timeouts(request.getTrack()).getBriefingSeconds());
-        List<String> parts = request.getParts() == null ? Collections.<String>emptyList() : request.getParts();
-        if (parts.contains("SUMMARY") && !hasText(response.getSummary(), "headline", "keyPoints", "strengths", "checkPoints", "timeline")) {
-            throw new AgentException(AgentException.MODEL_FAILED, "AI가 보낸 사전 리포트에 내용이 없습니다.", null);
-        }
-        if (parts.contains("KIND_SUMMARY") && !hasKnownTypes(request, response.getKindSummary())) {
-            throw new AgentException(AgentException.MODEL_FAILED, "AI가 보낸 면접 종류별 요약에 맞는 질문 유형이 없습니다.", null);
-        }
-        return response;
-    }
-
     /**
      * 받은 내용에 아는 칸의 글이 하나라도 있는가. 모르는 칸은 읽을 때 버리므로, 칸 이름이 다르게 오면 오류 없이 빈 내용이 된다.
      * 그대로 저장하면 있던 결과를 빈 것이 밀어내므로 실패로 본다(2026-12-24).
@@ -139,26 +122,6 @@ public class HttpAgentClient implements AgentClient {
             }
         }
         return false;
-    }
-
-    /** 요약의 칸 가운데 보낸 질문 유형과 이름이 맞는 것이 있는가. 칸이 하나도 없는 것(적을 사실이 없음)은 정상이다. */
-    private static boolean hasKnownTypes(AgentDtos.BriefingRequest request, JsonNode kindSummary) {
-        JsonNode items = kindSummary == null ? null : kindSummary.get("items");
-        if (items == null || !items.isArray()) {
-            return false;
-        }
-        Set<String> names = new HashSet<String>();
-        if (request.getQuestionSetting() != null) {
-            for (AgentDtos.QuestionTypePart type : request.getQuestionSetting().getTypes()) {
-                names.add(type.getName() == null ? "" : type.getName().trim());
-            }
-        }
-        for (JsonNode item : items) {
-            if (names.contains(item.path("questionTypeName").asText("").trim()) && anyText(item.path("summary"))) {
-                return true;
-            }
-        }
-        return items.size() == 0;
     }
 
     @Override
@@ -226,20 +189,6 @@ public class HttpAgentClient implements AgentClient {
     public com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse experiencedPersonaQuestions(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
         return post("/experienced/persona_questions", request, com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse.class,
                 props.timeouts(com.interview.agentconfig.dto.Track.EXPERIENCED).getBriefingSeconds());
-    }
-
-    @Override
-    public com.interview.agent.dto.FollowUpRedoDtos.Response regenerateFollowUps(com.interview.agent.dto.FollowUpRedoDtos.Request request) {
-        // 사전 리포트의 예상 꼬리질문과 같은 모델을 한 번 부른다. 제한 시간은 질문 만들기와 같게 둔다
-        return post("/internal/v1/briefings/follow-ups", request, com.interview.agent.dto.FollowUpRedoDtos.Response.class,
-                props.timeouts(request.getTrack()).getBriefingSeconds());
-    }
-
-    @Override
-    public com.interview.agent.dto.RestyleDtos.Response restyle(com.interview.agent.dto.RestyleDtos.Request request) {
-        // 짧은 일이지만 질문 수만큼 글을 쓰므로 제한 시간은 질문 만들기와 같게 둔다
-        return post("/internal/v1/briefings/restyle", request, com.interview.agent.dto.RestyleDtos.Response.class,
-                props.timeouts(request.getTrack()).getBriefingSeconds());
     }
 
     @Override

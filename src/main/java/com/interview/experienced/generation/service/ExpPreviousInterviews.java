@@ -102,7 +102,7 @@ public class ExpPreviousInterviews {
     }
 
     /**
-     * Agent 요청의 previousInterviews(API 명세 4.1). 그 면접 종류가 보지 않거나({@link #applies}) 끝난 기술면접의 AI 리포트가 없으면 null(보내지 않는다).
+     * 지원자 조회의 「앞선 기술면접 결과」에 싣는 값(API 명세 18.5. 옮기는 규칙은 4.1). 그 면접 종류가 보지 않거나({@link #applies}) 끝난 기술면접의 AI 리포트가 없으면 null(보내지 않는다).
      */
     List<AgentDtos.PreviousInterviewPart> partsFor(String applicantId, String interviewKindCode) {
         if (!applies(interviewKindCode)) {

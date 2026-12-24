@@ -20,7 +20,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.ReportBasis;
 import com.interview.agent.dto.ReportDetail;
-import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.dto.Track;
 import com.interview.auth.service.AppSecurityProperties;
 import com.sun.net.httpserver.HttpExchange;
@@ -39,9 +38,6 @@ class HttpAgentClientTest {
     void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         respond("/health", 200, "{\"status\":\"UP\",\"llm\":\"fake\",\"stt\":\"fake\"}");
-        respond("/internal/v1/briefings", 200, "{\"summary\":{\"headline\":\"요약\",\"keyPoints\":[]},"
-                + "\"questions\":[{\"source\":\"RESUME\",\"category\":\"프로젝트\",\"text\":\"질문?\",\"intent\":\"의도\"}],"
-                + "\"excluded\":[\"family\"],\"model\":\"m1\",\"unknownField\":1}");
         respond("/internal/v1/reports", 500, "{\"code\":\"MODEL_FAILED\",\"message\":\"모델이 응답하지 않습니다.\",\"details\":{}}");
         respond("/internal/v1/rooms/ERM2026120600000001/finalize", 202, "{\"flushed\":true,\"postSttScheduled\":true,\"audioRetention\":\"MEMORY_ONLY\"}");
         server.start();
@@ -77,99 +73,17 @@ class HttpAgentClientTest {
     }
 
     @Test
-    void callsAgentAsTheContractSays() throws Exception {
+    void callsAgentAsTheContractSays() {
         assertThat(client.isUp()).isTrue();
 
-        AgentDtos.BriefingRequest request = new AgentDtos.BriefingRequest();
-        request.setTrack(Track.NEW_GRAD);
-        request.setInterviewType(InterviewType.JOB);
-        request.setJobTitle("SW개발");
-        request.setJdText("JD");
-        request.setCandidate(new AgentDtos.CandidatePart(java.util.Collections.<String, Object>singletonMap("학력사항",
-                java.util.Collections.singletonList(java.util.Collections.singletonMap("전공명", "전자공학")))));
-        request.setQuestionCount(new AgentDtos.QuestionCount(4, 6));
-        AgentDtos.BriefingResponse response = client.createBriefing(request);
-
-        assertThat(response.getModel()).isEqualTo("m1");
-        assertThat(response.getSummary().get("headline").asText()).isEqualTo("요약");
-        assertThat(response.getQuestions()).hasSize(1);
-        assertThat(response.getExcluded()).containsExactly("family");
-        assertThat(receivedKey.get("/internal/v1/briefings")).isEqualTo("dev-internal-key");
-        com.fasterxml.jackson.databind.JsonNode sent = new ObjectMapper().readTree(receivedBody.get("/internal/v1/briefings"));
-        assertThat(sent.get("track").asText()).isEqualTo("NEW_GRAD");
-        assertThat(sent.get("interviewType").asText()).isEqualTo("JOB");
-        // 선택 항목(applicantType, persona, predictedFollowUps)은 값이 없으면 보내지 않는다.
-        assertThat(sent.has("applicantType")).isFalse();
-        assertThat(sent.has("applicantTypeName")).isFalse();
-        assertThat(sent.has("persona")).isFalse();
-        assertThat(sent.has("predictedFollowUps")).isFalse();
-        // 앞 면접의 결과(previousInterviews. 2026-12-21)도 없으면 보내지 않는다
-        assertThat(sent.has("previousInterviews")).isFalse();
         // /health 에 llmStatus·sttStatus 가 없으면 null 이다.
         assertThat(client.health().isUp()).isTrue();
         assertThat(client.health().getLlmStatus()).isNull();
-        assertThat(sent.get("candidate").get("profile").get("학력사항").get(0).get("전공명").asText()).isEqualTo("전자공학");
-        assertThat(sent.has("questionBank")).isFalse();
-        assertThat(sent.get("questionCount").get("resume").asInt()).isEqualTo(6);
 
         AgentDtos.FinalizeResponse finalized = client.finalizeRoom("ERM2026120600000001", true);
         assertThat(finalized.isPostSttScheduled()).isTrue();
         assertThat(receivedBody.get("/internal/v1/rooms/ERM2026120600000001/finalize")).contains("\"postStt\":true");
-    }
-
-    @Test
-    void sendsOptionalBriefingFieldsAndReadsPredictedFollowUps() throws Exception {
-        respond("/internal/v1/briefings", 200, "{\"summary\":{\"headline\":\"요약\"},"
-                + "\"questions\":[{\"source\":\"RESUME\",\"category\":\"프로젝트\",\"text\":\"질문?\",\"intent\":\"의도\","
-                + "\"followUps\":[\"예상 꼬리질문 1\",\"예상 꼬리질문 2\"]}],\"excluded\":[],\"model\":\"m1\"}");
-        AgentDtos.BriefingRequest request = new AgentDtos.BriefingRequest();
-        request.setTrack(Track.NEW_GRAD);
-        request.setInterviewType(InterviewType.JOB);
-        request.setCandidate(new AgentDtos.CandidatePart(new java.util.LinkedHashMap<String, Object>()));
-        request.setApplicantType("CAREER_PHD");
-        request.setApplicantTypeName("기업경력+박사");
-        request.setPersona(new AgentDtos.PersonaPart("행동 탐색형", "설명", "실제 사례를 묻는다.", "LONG", "빠진 단계를 다시 묻는다.", "지킬 것"));
-        request.setPredictedFollowUps(3);
-        // 앞 면접의 결과(API 명세 4.1 previousInterviews. 2026-12-21): 경력 HR면접에 기술면접의 AI 리포트를 싣는다
-        AgentDtos.PreviousInterviewPart previous = new AgentDtos.PreviousInterviewPart();
-        previous.setInterviewType("JOB");
-        previous.setInterviewTypeName("기술면접");
-        previous.setHeadline("한 줄 총평");
-        previous.setOverallComment("코멘트");
-        previous.setConcerns(java.util.Collections.singletonList("기여 범위가 불분명"));
-        previous.setCheckResults(java.util.Collections.singletonList(new AgentDtos.PreviousCheckResult("협업 경험", "PARTIAL", "일부만 확인")));
-        request.setPreviousInterviews(java.util.Collections.singletonList(previous));
-
-        AgentDtos.BriefingResponse response = client.createBriefing(request);
-
-        assertThat(response.getQuestions().get(0).getFollowUps()).containsExactly("예상 꼬리질문 1", "예상 꼬리질문 2");
-        com.fasterxml.jackson.databind.JsonNode sent = new ObjectMapper().readTree(receivedBody.get("/internal/v1/briefings"));
-        // 유형 코드는 그대로 가고(옛 enum 에 없던 CAREER_PHD 도) 이름이 함께 간다
-        assertThat(sent.get("applicantType").asText()).isEqualTo("CAREER_PHD");
-        assertThat(sent.get("applicantTypeName").asText()).isEqualTo("기업경력+박사");
-        // 값이 없는 직무 이름 · 직무 기술서 · 질문 수는 null 로 보내지 않고 뺀다(Agent 는 글자 칸의 null 을 받지 못해 요청 전체를 400 으로 거절했다. 2026-12-06)
-        assertThat(sent.has("jobTitle")).isFalse();
-        assertThat(sent.has("jdText")).isFalse();
-        assertThat(sent.has("questionCount")).isFalse();
-        assertThat(receivedBody.get("/internal/v1/briefings")).doesNotContain(":null");
-        assertThat(sent.get("predictedFollowUps").asInt()).isEqualTo(3);
-        com.fasterxml.jackson.databind.JsonNode prev = sent.get("previousInterviews").get(0);
-        assertThat(prev.get("interviewType").asText()).isEqualTo("JOB");
-        assertThat(prev.get("interviewTypeName").asText()).isEqualTo("기술면접");
-        assertThat(prev.get("headline").asText()).isEqualTo("한 줄 총평");
-        assertThat(prev.get("overallComment").asText()).isEqualTo("코멘트");
-        assertThat(prev.get("strengths").size()).isZero();
-        assertThat(prev.get("concerns").get(0).asText()).isEqualTo("기여 범위가 불분명");
-        assertThat(prev.get("nextRoundChecks").size()).isZero();
-        assertThat(prev.get("checkResults").get(0).get("title").asText()).isEqualTo("협업 경험");
-        assertThat(prev.get("checkResults").get(0).get("status").asText()).isEqualTo("PARTIAL");
-        assertThat(prev.get("checkResults").get(0).get("finding").asText()).isEqualTo("일부만 확인");
-        assertThat(sent.get("persona").get("name").asText()).isEqualTo("행동 탐색형");
-        assertThat(sent.get("persona").get("interviewStyle").asText()).isEqualTo("실제 사례를 묻는다.");
-        assertThat(sent.get("persona").get("questionLength").asText()).isEqualTo("LONG");
-        assertThat(sent.get("persona").get("followUpGuide").asText()).isEqualTo("빠진 단계를 다시 묻는다.");
-        assertThat(sent.get("persona").has("questionType")).isFalse();
-        assertThat(sent.get("persona").get("guard").asText()).isEqualTo("지킬 것");
+        assertThat(receivedKey.get("/internal/v1/rooms/ERM2026120600000001/finalize")).isEqualTo("dev-internal-key");
     }
 
     @Test
@@ -369,35 +283,6 @@ class HttpAgentClientTest {
     /** 칸 이름이 다르거나 내용이 빈 답은 실패다: 그대로 저장하면 있던 결과를 빈 것이 밀어낸다(2026-12-24). */
     @Test
     void emptyOrUnknownShapedAnswersAreFailures() {
-        AgentDtos.BriefingRequest summary = new AgentDtos.BriefingRequest();
-        summary.setTrack(Track.NEW_GRAD);
-        summary.setParts(java.util.Collections.singletonList("SUMMARY"));
-        for (String bad : new String[] { "{}", "{\"title\":\"다른 칸 이름\"}", "{\"headline\":\" \",\"keyPoints\":[\"\"]}", "\"글\"", "null" }) {
-            respond("/internal/v1/briefings", 200, "{\"summary\":" + bad + ",\"model\":\"m1\"}");
-            assertModelFailed(() -> client.createBriefing(summary));
-        }
-        respond("/internal/v1/briefings", 200, "{\"summary\":{\"headline\":\"\",\"keyPoints\":[\"사실 하나\"]}}");
-        assertThat(client.createBriefing(summary).getSummary().get("keyPoints")).hasSize(1);
-
-        AgentDtos.BriefingRequest kind = new AgentDtos.BriefingRequest();
-        kind.setTrack(Track.EXPERIENCED);
-        kind.setParts(java.util.Arrays.asList("KIND_SUMMARY", "CHECK_POINTS"));
-        AgentDtos.QuestionTypePart type = new AgentDtos.QuestionTypePart();
-        type.setName("직무 역량");
-        AgentDtos.QuestionSettingPart setting = new AgentDtos.QuestionSettingPart();
-        setting.getTypes().add(type);
-        kind.setQuestionSetting(setting);
-        for (String bad : new String[] { "{}", "{\"items\":[{\"questionTypeName\":\"모르는 유형\",\"summary\":\"글\"}]}",
-                "{\"items\":[{\"questionTypeName\":\"직무 역량\",\"text\":\"다른 칸 이름\"}]}" }) {
-            respond("/internal/v1/briefings", 200, "{\"kindSummary\":" + bad + "}");
-            assertModelFailed(() -> client.createBriefing(kind));
-        }
-        // 적을 사실이 없어 칸이 없는 것은 정상이다
-        for (String good : new String[] { "{\"items\":[]}", "{\"items\":[{\"questionTypeName\":\"직무 역량\",\"summary\":\"글\"}]}" }) {
-            respond("/internal/v1/briefings", 200, "{\"kindSummary\":" + good + "}");
-            assertThat(client.createBriefing(kind).getKindSummary().has("items")).isTrue();
-        }
-
         AgentDtos.ReportRequest report = new AgentDtos.ReportRequest();
         report.setTrack(Track.EXPERIENCED);
         for (String bad : new String[] { "{\"model\":\"m1\"}", "{\"content\":{}}", "{\"content\":{\"summary\":\"다른 칸 이름\"}}" }) {

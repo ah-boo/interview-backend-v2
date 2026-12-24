@@ -123,7 +123,12 @@ public class ExpRoomQuestions {
 
     /** 그 면접위원이 채택한 추천 ID. */
     public Set<String> adoptedBy(List<ExpFollowUpRecommendation> recs, String employeeNo) {
-        Set<String> out = new HashSet<String>();
+        return adoptionMethods(recs, employeeNo).keySet();
+    }
+
+    /** 그 면접위원이 채택한 추천 ID → 채택 방법(CLICK · SPOKEN). 방에 다시 들어온 화면이 "말로 물어 채택됨"을 다시 보여 준다. */
+    public Map<String, String> adoptionMethods(List<ExpFollowUpRecommendation> recs, String employeeNo) {
+        Map<String, String> out = new HashMap<String, String>();
         if (recs.isEmpty() || employeeNo == null) {
             return out;
         }
@@ -134,7 +139,7 @@ public class ExpRoomQuestions {
         for (List<String> chunk : com.interview.common.Chunks.of(ids)) {
             for (ExpFollowUpAdoption a : adoptionRepository.findByRecommendationIdIn(chunk)) {
                 if (!a.isDeleted() && employeeNo.equals(a.getUserId())) {
-                    out.add(a.getRecommendationId());
+                    out.put(a.getRecommendationId(), a.getAdoptionMethod());
                 }
             }
         }

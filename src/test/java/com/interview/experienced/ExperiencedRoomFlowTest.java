@@ -177,12 +177,15 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(followUp.get("clientId").asText()).isEqualTo("f-2-1");
         assertThat(followUp.get("used").asBoolean()).isFalse();
         api(HttpMethod.POST, second, "/api/v1/follow-ups/" + recId + "/use", "{\"method\":\"NOPE\"}").expect(400);
-        JsonNode adopted = api(HttpMethod.POST, second, "/api/v1/follow-ups/" + recId + "/use", "{\"method\":\"CLICK\"}").expect(200).json;
+        JsonNode adopted = api(HttpMethod.POST, second, "/api/v1/follow-ups/" + recId + "/use", "{\"method\":\"SPOKEN\"}").expect(200).json;
         assertThat(adopted.get("id").asText()).isEqualTo(recId);
         assertThat(question(second, key, recId)).isNotNull();
         assertThat(question(first, key, recId)).isNull();
         assertThat(apiGet(second, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items").get(0).get("used").asBoolean()).isTrue();
         assertThat(apiGet(first, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items").get(0).get("used").asBoolean()).isFalse();
+        // 채택 방법은 나의 것만 온다: 방에 다시 들어온 화면이 "말로 물어 채택됨"을 다시 보여 준다
+        assertThat(apiGet(second, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items").get(0).get("usedMethod").asText()).isEqualTo("SPOKEN");
+        assertThat(apiGet(first, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items").get(0).get("usedMethod").isNull()).isTrue();
 
         // 내 물었음: 표시하고 지운다. 면접 키(interviewId)는 꼭 보낸다
         final String iv = "\"interviewId\":\"" + key + "\"";

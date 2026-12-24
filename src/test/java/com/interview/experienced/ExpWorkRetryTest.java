@@ -58,6 +58,8 @@ class ExpWorkRetryTest extends ApiTestSupport {
     @Autowired
     private ExpApplicantRepository applicantRepository;
     @Autowired
+    private com.interview.experienced.room.repository.ExpInterviewSessionRepository sessionRepository;
+    @Autowired
     private PlatformTransactionManager transactionManager;
     @Autowired
     private AgentClient agentClient;
@@ -184,6 +186,7 @@ class ExpWorkRetryTest extends ApiTestSupport {
             }
         };
         ExpMailWork work = new ExpMailWork(mailRepository, reportRepository, interviewerRepository, scheduleRepository, applicantRepository,
+                sessionRepository,
                 new FakePersonDirectory(), on, Collections.<MailSender>singletonList(never), transactionManager);
         // 리포트가 아직 없으면 메일 줄을 가져가지 않는다(시도 횟수도 쓰지 않는다. 2026-12-24): 리포트가 만들어진 뒤에 나간다
         delivery("T9001", ExpInterviewReport.PENDING, 0, null);

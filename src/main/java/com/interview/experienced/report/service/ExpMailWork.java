@@ -23,6 +23,8 @@ import com.interview.experienced.report.entity.ExpMailDelivery;
 import com.interview.experienced.report.entity.ExpMailDeliveryKey;
 import com.interview.experienced.report.repository.ExpInterviewReportRepository;
 import com.interview.experienced.report.repository.ExpMailDeliveryRepository;
+import com.interview.experienced.room.entity.ExpInterviewSession;
+import com.interview.experienced.room.repository.ExpInterviewSessionRepository;
 import com.interview.experienced.schedule.entity.ExpInterviewSchedule;
 import com.interview.experienced.schedule.entity.ExpInterviewScheduleInterviewer;
 import com.interview.experienced.schedule.repository.ExpInterviewScheduleInterviewerRepository;
@@ -61,6 +63,7 @@ public class ExpMailWork {
     private final ExpInterviewScheduleInterviewerRepository interviewerRepository;
     private final ExpInterviewScheduleRepository scheduleRepository;
     private final ExpApplicantRepository applicantRepository;
+    private final ExpInterviewSessionRepository sessionRepository;
     private final PersonDirectory people;
     private final MailProperties props;
     private final List<MailSender> senders;
@@ -68,13 +71,15 @@ public class ExpMailWork {
 
     public ExpMailWork(ExpMailDeliveryRepository mailRepository, ExpInterviewReportRepository reportRepository,
             ExpInterviewScheduleInterviewerRepository interviewerRepository, ExpInterviewScheduleRepository scheduleRepository,
-            ExpApplicantRepository applicantRepository, PersonDirectory people, MailProperties props,
+            ExpApplicantRepository applicantRepository, ExpInterviewSessionRepository sessionRepository,
+            PersonDirectory people, MailProperties props,
             List<MailSender> senders, PlatformTransactionManager transactionManager) {
         this.mailRepository = mailRepository;
         this.reportRepository = reportRepository;
         this.interviewerRepository = interviewerRepository;
         this.scheduleRepository = scheduleRepository;
         this.applicantRepository = applicantRepository;
+        this.sessionRepository = sessionRepository;
         this.people = people;
         this.props = props;
         this.senders = senders;
@@ -228,10 +233,14 @@ public class ExpMailWork {
         String applicant = a == null || a.getName() == null ? "" : a.getName();
         String name = people.nameOf(employeeNo);
         String subject = "[DSInterview] " + applicant + " 지원자 면접 AI 리포트";
-        return new MailMessage(employeeNo, knoxId, email, name == null ? "" : name, subject, body(applicant, s, report.getContent()));
+        // 리포트를 만든 글: 다시 받아 적은 말이 들어온 방이면 그 말, 아니면 면접 중에 받아 적은 말(ExpReportWork 와 같은 기준)
+        ExpInterviewSession room = sessionRepository.findFirstByInterviewIdAndDeletedFalse(key).orElse(null);
+        boolean refined = room != null && room.getSpeechRecognitionModelName() != null;
+        return new MailMessage(employeeNo, knoxId, email, name == null ? "" : name, subject, body(applicant, s, report.getContent(), refined));
     }
 
-    public static String body(String applicant, ExpInterviewSchedule s, JsonNode content) {
+    /** refined: 면접 뒤 다시 받아 적은 말로 만든 리포트인가. 아니면 면접 중에 받아 적은 말로 만든 것이라고 적는다(2026-12-24). */
+    public static String body(String applicant, ExpInterviewSchedule s, JsonNode content, boolean refined) {
         StringBuilder sb = new StringBuilder();
         sb.append(applicant).append(" 지원자 면접의 AI 리포트입니다.\n");
         if (s.getStartAt() != null) {
@@ -268,7 +277,8 @@ public class ExpMailWork {
             }
             sb.append('\n');
         }
-        sb.append("면접 뒤 다시 받아 적은 대화 내용으로 AI가 만든 참고 자료입니다. 점수나 등급을 매기지 않으며, 합격 여부는 면접위원이 판단합니다.\n");
+        sb.append(refined ? "면접 뒤 다시 받아 적은 대화 내용으로" : "면접 중에 받아 적은 대화 내용으로(면접 뒤 다시 받아 적지 못했습니다)")
+                .append(" AI가 만든 참고 자료입니다. 점수나 등급을 매기지 않으며, 합격 여부는 면접위원이 판단합니다.\n");
         sb.append("같은 내용을 DSInterview 의 면접 후 화면에서도 볼 수 있습니다.\n");
         return sb.toString();
     }

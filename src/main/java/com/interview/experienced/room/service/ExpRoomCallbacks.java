@@ -237,6 +237,13 @@ public class ExpRoomCallbacks {
         }
         // 통째로 바꾸기가 겹치면 둘 다 지우고 둘 다 넣어 두 벌이 된다. 한 줄로 세운다(2026-12-17. 유니크가 없다)
         access.lock(room.getInterviewId());
+        // 앞에 받은 것과 같은 글인지 보려고 지우기 전에 적어 둔다(Agent 가 답을 못 받아 같은 글을 다시 보낼 수 있다)
+        List<String> before = new ArrayList<String>();
+        for (ExpInterviewUtterance u : utteranceRepository
+                .findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(room.getId(), ExpInterviewUtterance.POST)) {
+            before.add(same(u));
+        }
+        List<String> after = new ArrayList<String>();
         // 꼬리 질문 추천의 UTTR_ID 는 LIVE 줄만 가리킨다(saveFollowUps). 외래 키가 없으니 추천을 POST 에도 붙이려면 여기를 함께 고친다
         utteranceRepository.deleteBySessionAndSource(room.getId(), ExpInterviewUtterance.POST);
         room = access.requireRoom(roomId);
@@ -265,6 +272,7 @@ public class ExpRoomCallbacks {
                 u.setEndOffsetMilliseconds(live.getEndOffsetMilliseconds());
                 u.setQuestionId(live.getQuestionId());
                 utteranceRepository.save(u);
+                after.add(same(u));
                 seen.add(live.getSequenceNumber());
                 saved++;
             }
@@ -286,12 +294,20 @@ public class ExpRoomCallbacks {
             apply(u, in);
             keepKnownQuestion(u);
             utteranceRepository.save(u);
+            after.add(same(u));
             saved++;
         }
-        if (ExpInterviewSession.ENDED.equals(room.getSessionStatus())) {
+        // 같은 글을 다시 받았으면 리포트 · 메일을 다시 만들지 않는다(받을 때마다 다시 만들면 같은 메일이 여러 번 나간다)
+        if (ExpInterviewSession.ENDED.equals(room.getSessionStatus()) && !after.equals(before)) {
             reportWork.refined(room.getInterviewId());
         }
         return saved;
+    }
+
+    /** 두 말이 같은지 견줄 값(순번 · 화자 · 글 · 시각 · 질문). */
+    private static String same(ExpInterviewUtterance u) {
+        return u.getSequenceNumber() + "|" + u.getSpeaker() + "|" + u.getSpeakerMethod() + "|" + u.getRawText() + "|" + u.getRefinedText()
+                + "|" + u.getStartOffsetMilliseconds() + "|" + u.getEndOffsetMilliseconds() + "|" + u.getQuestionId();
     }
 
     /**
@@ -376,7 +392,7 @@ public class ExpRoomCallbacks {
         log.info("면접 방의 일 roomId={} type={} message={}", roomId, type, message == null ? "" : cut(message, 200));
         if ("POST_STT_FAILED".equals(type) && data != null && data.path("willRetry").isBoolean() && !data.path("willRetry").asBoolean()) {
             access.lock(room.getInterviewId()); // 늦게 온 다시 받아 적은 말(replaceRefined)과 겹쳐도 한 줄
-            if (access.requireRoom(roomId).getSpeechRecognitionModelName() == null) {
+            if (sessionRepository.countRefined(room.getId()) == 0) {
                 reportWork.noRefined(room.getInterviewId());
             }
         }

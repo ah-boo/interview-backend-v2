@@ -49,6 +49,8 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
     @Autowired
     private ExpInterviewReportRepository reportRepository;
     @Autowired
+    private com.interview.experienced.room.repository.ExpInterviewSessionRepository sessionRepository;
+    @Autowired
     private ExpKindReportRepository kindReportRepository;
     @Autowired
     private ExpRoomAccess roomAccess;
@@ -291,6 +293,15 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
             }
         });
 
+        // Agent 가 답을 못 받아 같은 보정 전사를 다시 보내도 리포트를 다시 만들지 않는다(다시 만들면 같은 메일이 또 나간다. 2026-12-24)
+        java.time.LocalDateTime made = reportRepository.findById(key).get().getUpdatedAt();
+        assertThat(internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript",
+                "{\"sttModel\":\"fake-stt\",\"items\":[{\"seq\":1,\"speaker\":\"INTERVIEWER\",\"speakerMethod\":\"QUESTION_MATCH\",\"rawText\":\"질문\","
+                        + "\"refinedText\":\"질문.\",\"startMs\":0,\"endMs\":3000,\"matchedQuestionId\":null}]}")
+                .expect(200).json.get("saved").asInt()).isEqualTo(1);
+        assertThat(reportRepository.findById(key).get().getUpdatedAt()).isEqualTo(made);
+        assertThat(reportRepository.findById(key).get().getReportStatus()).isEqualTo("SUCCEEDED");
+
         // 메일 설정이 꺼져 있으면(기본) 보내지 않음
         JsonNode mine = apiGet(first, "/api/v1/me/experienced/interviews/" + key).expect(200).json;
         assertThat(mine.get("status").asText()).isEqualTo("DONE");
@@ -305,7 +316,10 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         // 메일 본문에도 확인 결과를 글로 싣는다
         assertThat(ExpMailWork.body("지원자", new ExpInterviewSchedule(), com.interview.common.json.Json.object().set("checkResults",
                 com.interview.common.json.Json.array().add(com.interview.common.json.Json.object().put("title", "이직 사유").put("status", "PARTIAL")
-                        .put("finding", "일부만 답함"))))).contains("- 일부 확인 · 이직 사유: 일부만 답함");
+                        .put("finding", "일부만 답함"))), true)).contains("- 일부 확인 · 이직 사유: 일부만 답함").contains("면접 뒤 다시 받아 적은 대화 내용으로 AI가");
+        // 다시 받아 적지 못해 면접 중의 글로 만든 리포트면 그렇게 적는다
+        assertThat(ExpMailWork.body("지원자", new ExpInterviewSchedule(), com.interview.common.json.Json.object(), false))
+                .contains("면접 중에 받아 적은 대화 내용으로(면접 뒤 다시 받아 적지 못했습니다) AI가").doesNotContain("면접 뒤 다시 받아 적은 대화 내용으로");
 
         // 메일을 켜면: 보낼 때 사내 사람 정보(PersonDirectory)에서 주소를 읽어 그 주소로 보내고 발송 줄에 남긴다(새 DB 구상 3.26).
         // 주소가 없는 사람은 그 까닭으로 실패로 남는다. 메일 설정은 이 테스트 안에서만 켠다(공용 설정을 바꾸지 않는다)
@@ -327,6 +341,7 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
             }
         };
         final ExpMailWork work = new ExpMailWork(mailRepository, reportRepository, interviewerRepository, scheduleRepository, applicantRepository,
+                sessionRepository,
                 new com.interview.user.service.FakePersonDirectory() {
                     @Override
                     public java.util.Optional<Person> findStored(String no) {

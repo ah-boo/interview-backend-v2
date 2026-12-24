@@ -27,6 +27,10 @@ public interface ExpInterviewSessionRepository extends JpaRepository<ExpIntervie
     /** 그날 시작한 방(시스템 상태의 일별 면접 방 수). */
     List<ExpInterviewSession> findByStartedAtGreaterThanEqualAndStartedAtLessThanAndDeletedFalse(LocalDateTime from, LocalDateTime to);
 
+    /** 다시 받아 적은 말이 들어온 방인가를 DB 에서 바로 읽는다(잠금을 얻은 뒤. findById 는 이미 읽어 둔 값을 준다). */
+    @Query("select count(s) from ExpInterviewSession s where s.id = :id and s.speechRecognitionModelName is not null")
+    long countRefined(@Param("id") String id);
+
     /** 상태가 from 일 때만 시작한다(동시에 눌러도 한 번만). 바뀐 줄 수를 돌려준다. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update ExpInterviewSession s set s.sessionStatus = :to, s.startedAt = :now, s.startedBy = :who, s.updatedBy = :who, s.updatedAt = :now"

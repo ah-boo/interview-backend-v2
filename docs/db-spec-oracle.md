@@ -2181,7 +2181,7 @@ erDiagram
 | 8 | `RCMD_TXT` | 추천한 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
 | 9 | `RATNL` | 추천한 까닭 | VARCHAR2(500 CHAR) | Y |  |  |
 | 10 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 추천을 만든 AI 모델 이름(Agent 가 저장 요청에 보낸 model. 12/14 설계 공통 규칙 B4, 2026-12-15) |
-| 11 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 추천을 만든 지시문 판(서버 글자 follow-up-v1. 2026-12-15) |
+| 11 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 추천을 만든 지시문 판(서버 글자 follow-up-v1. 2026-12-15). 미리 만든 추천(PREPARED)은 비운다 |
 | 12 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 늘 SYSTEM(Agent 가 보낸 것을 서버가 넣는다) |
 | 13 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
 | 14 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |

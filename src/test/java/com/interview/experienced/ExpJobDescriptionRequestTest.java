@@ -154,14 +154,13 @@ class ExpJobDescriptionRequestTest extends ApiTestSupport {
                 api(HttpMethod.POST, admin, BASE + "/applicants/" + APPLICANT + "/questions/regenerate",
                         "{\"interviewType\":\"" + interviews.get(0).get("interviewType").asText() + "\"}").expect(200);
                 awaitIdle("질문 다시 만들기");
+                // 질문도 새 Agent 가 만든다(2026-12-24): 요청에 JD 를 싣지 않고, Agent 가 위의 조회로 읽어 간다
+                assertThat(briefings()).as("옛 경로로는 질문을 만들지 않는다").isEmpty();
                 boolean questions = false;
-                for (AgentDtos.BriefingRequest r : briefings()) {
-                    if (r.getParts() != null && r.getParts().contains("QUESTIONS") && r.getJdText() != null
-                            && r.getJdText().startsWith("[직무] 새 JD 12")) {
-                        questions = true;
-                    }
+                for (com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest r : fakeAgent.getExperiencedQuestionRequests()) {
+                    questions = questions || APPLICANT.equals(r.getApplicantId());
                 }
-                assertThat(questions).as("질문 요청에 JD").isTrue();
+                assertThat(questions).as("질문을 새 Agent 에 시켰다").isTrue();
             }
         } finally {
             jdRepository.deleteAll(made);

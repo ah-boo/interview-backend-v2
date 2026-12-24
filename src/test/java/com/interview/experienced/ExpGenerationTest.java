@@ -518,11 +518,11 @@ class ExpGenerationTest extends ApiTestSupport {
             assertThat(i.get("questions").get(0).get("checkPoint").isNull()).isTrue();
         }
 
-        // 질문을 다시 만들면 지금 면접 종류별 리포트의 확인할 점 하나에서 질문 하나를 만든다(질문 유형이 둘이라 모자람)
+        // 질문을 다시 만들면 새 Agent 가 질문 유형마다 하나씩 만든다(2026-12-24. 질문 유형이 둘이라 모자람). 확인할 점은 질문 유형으로 찾는다
         for (JsonNode i : brief.get("interviews")) {
             api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"" + i.get("interviewType").asText() + "\"}").expect(200);
         }
-        await("확인할 점에서 만든 질문", new Callable<Boolean>() {
+        await("새 Agent 가 만든 질문", new Callable<Boolean>() {
             @Override
             public Boolean call() throws Exception {
                 return !anyInFlight();
@@ -531,22 +531,25 @@ class ExpGenerationTest extends ApiTestSupport {
         JsonNode d = apiGet(admin, url).expect(200).json;
         for (JsonNode i : d.get("interviews")) {
             assertThat(i.get("status").asText()).isEqualTo("SHORT");
-            assertThat(i.get("questions").size()).as("확인할 점마다 질문 하나").isEqualTo(2);
+            assertThat(i.get("questions").size()).as("질문 유형마다 질문 하나").isEqualTo(2);
             assertThat(i.get("briefChanged").asBoolean()).isFalse();
             JsonNode item = i.get("kindSummary").get("items").get(0);
             JsonNode q = i.get("questions").get(0);
             assertThat(q.get("typeName").asText()).isEqualTo(item.get("questionTypeName").asText());
             assertThat(q.get("checkPoint").get("title").asText()).isEqualTo(item.get("checkPoint").get("title").asText());
             assertThat(q.get("fallback").asBoolean()).isFalse();
-            // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(E2. 2026-12-15): 확인할 점에서 만든 질문에 있다
-            assertThat(q.get("firstScore").asInt()).isBetween(0, 100);
-            assertThat(q.get("answerTypes").size()).isGreaterThan(0);
-            assertThat(q.get("guide").size()).isGreaterThan(0);
+            // 첫 질문 지수 · 평가 가이드(한 문단) · 선정 근거가 있고, 예상 답변 유형은 새 Agent 에 없어 비어 있다(2026-12-24)
+            assertThat(q.get("firstScore").asInt()).isEqualTo(90);
+            assertThat(q.get("answerTypes").size()).isEqualTo(0);
+            assertThat(q.get("guide").size()).isEqualTo(1);
+            assertThat(q.get("rationale").asText()).isNotEmpty();
+            assertThat(q.get("followUps").size()).isGreaterThan(0);
         }
         for (ExpQuestionSet s : defaultSets()) {
             if (s.isCurrent()) {
                 assertThat(kindIds).contains(s.getKindReportId());
-                assertThat(s.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_QUESTIONS);
+                assertThat(s.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_NEW_QUESTIONS);
+                assertThat(s.getAiModelName()).isNull();
                 // 확인할 점은 따로 잇지 않고, 묶음의 리포트에서 질문 유형으로 찾는다(2026-12-15)
                 List<ExpCheckPoint> points = ExpCheckPoint.of(kindRepository.findById(s.getKindReportId()).get());
                 int linked = 0;
@@ -554,7 +557,8 @@ class ExpGenerationTest extends ApiTestSupport {
                     if (q.getParentQuestionId() == null && !q.isFallback() && ExpCheckPoint.find(points, q.getQuestionTypeId()) != null) {
                         linked++;
                         assertThat(q.getFirstQuestionScore()).isNotNull();
-                        assertThat(q.getEvaluationGuide()).contains("\n");
+                        assertThat(q.getEvaluationGuide()).isNotEmpty();
+                        assertThat(q.getRationale()).isNotEmpty();
                     }
                 }
                 assertThat(linked).isEqualTo(2);
@@ -621,6 +625,16 @@ class ExpGenerationTest extends ApiTestSupport {
         for (ExpQuestionSet s : defaultSets()) {
             assertThat(s.getPersonaId()).as("기본 묶음은 페르소나 없이").isNull();
         }
+        // 질문 스타일별 판은 기본 질문과 함께 온 것으로 바로 넣는다(2026-12-24. API 명세 18.5): 말투 바꾸기를 따로 부르지 않는다
+        int styledSets = 0;
+        for (ExpQuestionSet s : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicant))) {
+            if (s.isPersonaSet() && s.isCurrent()) {
+                styledSets++;
+                assertThat(s.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_NEW_QUESTIONS);
+                assertThat(s.getAiModelName()).isNull();
+            }
+        }
+        assertThat(styledSets).isGreaterThanOrEqualTo(enabled.size());
         JsonNode persona = enabled.get(1);
         final String pid = persona.get("id").asText();
         String mark = "[" + persona.get("name").asText() + "] ";

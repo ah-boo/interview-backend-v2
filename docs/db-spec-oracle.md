@@ -22,7 +22,7 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 55 |
-| 칸 | 879 |
+| 칸 | 880 |
 | 기본 키 | 55 |
 | 외래 키 제약(걸지 않는다. 2026-12-22) | 0 |
 | 다른 표를 가리키는 칸(참조. 제약 없음) | 66 |
@@ -380,7 +380,7 @@ erDiagram
         VARCHAR2 QST_TYPE_ID FK
         VARCHAR2 DFLT_QST_ID FK
         VARCHAR2 COPY_FROM_QST_ID FK
-        _ etc "그 밖의 칸 13개"
+        _ etc "그 밖의 칸 14개"
     }
     ITV_EXP_QST_MST {
         VARCHAR2 QST_SET_ID PK
@@ -531,7 +531,7 @@ erDiagram
 | 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT`](#ITV_EXP_PRE_RPT) | 경력 사전 리포트 | 18 | PRE_RPT_ID | 0 | 3 |
 | 경력 리포트 · 질문 | [`ITV_EXP_PRE_RPT_ATCH`](#ITV_EXP_PRE_RPT_ATCH) | 경력 사전 리포트 첨부파일 | 10 | PRE_RPT_ID, ATCH_ID | 2 | 0 |
 | 경력 면접 일정 · 면접 방 · 면접 후 | [`ITV_EXP_QST_ASK`](#ITV_EXP_QST_ASK) | 경력 물었음 표시 | 10 | ASK_MARK_ID | 2 | 0 |
-| 경력 리포트 · 질문 | [`ITV_EXP_QST_DTL`](#ITV_EXP_QST_DTL) | 경력 면접 질문 | 19 | QST_ID | 5 | 7 |
+| 경력 리포트 · 질문 | [`ITV_EXP_QST_DTL`](#ITV_EXP_QST_DTL) | 경력 면접 질문 | 20 | QST_ID | 5 | 7 |
 | 경력 리포트 · 질문 | [`ITV_EXP_QST_MST`](#ITV_EXP_QST_MST) | 경력 질문 묶음 | 25 | QST_SET_ID | 6 | 3 |
 | 경력 리포트 · 질문 | [`ITV_EXP_TYPE_RPT`](#ITV_EXP_TYPE_RPT) | 경력 면접 종류별 리포트 | 22 | TYPE_RPT_ID | 2 | 1 |
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_FLW_SET`](#ITV_FLW_SET) | 꼬리 질문 추천 설정 | 9 | AGENT_ID | 1 | 0 |
@@ -1990,7 +1990,7 @@ erDiagram
 |---|---|---|---|---|---|---|
 | 1 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | N | PK | EQI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQI2026120500000001. 시퀀스 ITV_QST_SEQ |
 | 2 | `QST_SET_ID` | 질문 묶음 ID | VARCHAR2(20 CHAR) | N | 참조 | 어느 묶음의 질문인가 → ITV_EXP_QST_MST.QST_SET_ID |
-| 3 | `PRNT_QST_ID` | 위 질문 ID | VARCHAR2(20 CHAR) | Y | 참조 | 예상 꼬리 질문이면 위 질문 → ITV_EXP_QST_DTL.QST_ID. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 비어 있다(CK_ITV_EXP_QST_DTL_08. 2026-12-15) |
+| 3 | `PRNT_QST_ID` | 위 질문 ID | VARCHAR2(20 CHAR) | Y | 참조 | 예상 꼬리 질문이면 위 질문 → ITV_EXP_QST_DTL.QST_ID. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드 · 선정 근거는 비어 있다(CK_ITV_EXP_QST_DTL_08. 2026-12-15) |
 | 4 | `QST_TYPE_ID` | 질문 유형 ID | VARCHAR2(20 CHAR) | Y | 참조 | 어느 질문 유형으로 만들었나 → ITV_QST_TYPE.QST_TYPE_ID. 예상 꼬리 질문 · 질문 유형 없이 만든 질문은 NULL |
 | 5 | `DFLT_QST_ID` | 기본 질문 ID | VARCHAR2(20 CHAR) | Y | 참조 | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → ITV_EXP_QST_DTL.QST_ID(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
 | 6 | `COPY_FROM_QST_ID` | 옮겨 적은 원래 질문 ID | VARCHAR2(20 CHAR) | Y | 참조 | 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 → ITV_EXP_QST_DTL.QST_ID |
@@ -2001,12 +2001,13 @@ erDiagram
 | 11 | `QST_TXT` | 질문 글 | VARCHAR2(1000 CHAR) | N |  |  |
 | 12 | `FIRST_QST_SCORE` | 첫 질문 지수 | NUMBER(3) | Y |  | 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다) |
 | 13 | `EXPT_ANS_TYPE` | 예상 답변 유형 | VARCHAR2(400 CHAR) | Y |  | AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
-| 14 | `EVAL_GUIDE` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) |
-| 15 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 그 묶음의 등록아이디와 같다(페르소나 묶음의 줄은 SYSTEM) |
-| 16 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
-| 17 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
-| 18 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
-| 19 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
+| 14 | `EVAL_GUIDE` | 평가 가이드 | VARCHAR2(400 CHAR) | Y |  | 답을 볼 기준. 새 Agent 가 만든 질문은 한 문단(2026-12-24), 앞의 방식은 줄바꿈으로 이은 0 ~ 4줄. 준비된 질문만 |
+| 15 | `RATNL` | 선정 근거 | VARCHAR2(1000 CHAR) | Y |  | AI가 이 질문을 고른 까닭(새 Agent 의 rationale. 2026-12-24. 신입과 같다). 준비된 질문만(옮겨 적은 줄 · 페르소나 줄은 원래 줄의 값), 예상 꼬리 질문과 앞의 방식으로 만든 질문은 NULL |
+| 16 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 그 묶음의 등록아이디와 같다(페르소나 묶음의 줄은 SYSTEM) |
+| 17 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
+| 18 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |
+| 19 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 20 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 |
 
 - 기본 키 `PK_ITV_EXP_QST_DTL`: (`QST_ID`)
 - 참조(제약 없음): (QST_SET_ID) → `ITV_EXP_QST_MST`(QST_SET_ID)
@@ -2026,7 +2027,7 @@ erDiagram
 - CHECK `CK_ITV_EXP_QST_DTL_05`: `(PRNT_QST_ID IS NULL OR PRNT_QST_ID <> QST_ID)`
 - CHECK `CK_ITV_EXP_QST_DTL_06`: `(FIRST_QST_SCORE IS NULL OR (FIRST_QST_SCORE BETWEEN 0 AND 100))`
 - CHECK `CK_ITV_EXP_QST_DTL_07`: `(DFLT_QST_ID IS NULL OR DFLT_QST_ID <> QST_ID)`
-- CHECK `CK_ITV_EXP_QST_DTL_08`: `(PRNT_QST_ID IS NULL OR (QST_TYPE_ID IS NULL AND QST_TYPE_NM IS NULL AND QST_TYPE_PRIO IS NULL AND FLBK_YN = 'N' AND FIRST_QST_SCORE IS NULL AND EXPT_ANS_TYPE IS NULL AND EVAL_GUIDE IS NULL))`
+- CHECK `CK_ITV_EXP_QST_DTL_08`: `(PRNT_QST_ID IS NULL OR (QST_TYPE_ID IS NULL AND QST_TYPE_NM IS NULL AND QST_TYPE_PRIO IS NULL AND FLBK_YN = 'N' AND FIRST_QST_SCORE IS NULL AND EXPT_ANS_TYPE IS NULL AND EVAL_GUIDE IS NULL AND RATNL IS NULL))`
 
 <a id="ITV_EXP_QST_MST"></a>
 

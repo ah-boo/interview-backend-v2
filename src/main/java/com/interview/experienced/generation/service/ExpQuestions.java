@@ -1056,6 +1056,8 @@ public class ExpQuestions {
             for (String line : TextLines.split(q.getEvaluationGuide())) {
                 guide.add(line);
             }
+            // 선정 근거(2026-12-24. 새 Agent 가 만든 질문만. 없으면 null)
+            item.put("rationale", q.getRationale());
             item.put("regenerated", partly && q.getCopiedFromQuestionId() == null);
             // 예상 꼬리질문마다 새로 만들었는가(followUps 와 같은 순서 · 같은 수. 고른 질문만 다시 만든 묶음에서만 true 가 있다)
             ArrayNode fr = item.putArray("followRegenerated");

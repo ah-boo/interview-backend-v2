@@ -91,6 +91,8 @@ public class ExpGeneration {
     public static final String PROMPT_QUESTIONS = "questions-v4"; // v4(2026-12-21): HR면접의 질문이 앞 면접(기술면접)의 결과를 본다. v3(2026-12-18): 확인할 점에서 만드는 질문도 직무 기술서(JD)를 본다. v2(2026-12-16): 지원자 프로필 이름표 · 시스템 계산
     /** 페르소나 묶음(말투만 바꾸기, 2026-12-15). */
     static final String PROMPT_RESTYLE = "restyle-v1";
+    /** 새 Agent 가 만든 질문 · 질문 스타일별 판(API 명세 18.5 pre_questions. 2026-12-24). 고른 질문만 다시 만든 묶음은 아직 PROMPT_QUESTIONS 다. */
+    public static final String PROMPT_NEW_QUESTIONS = "new-agent-questions-v1";
 
     private final ExpPreInterviewReportRepository reportRepository;
     private final ExpPreInterviewReportAttachmentRepository reportFileRepository;
@@ -771,7 +773,10 @@ public class ExpGeneration {
 
     /** Agent 로 보낼 것. */
     private static final class Prepared {
+        /** 고른 질문만 다시 만들 때의 요청(옛 Agent 경로). */
         AgentDtos.BriefingRequest request;
+        /** 질문 전체를 만들 때의 요청(새 Agent. API 명세 18.5. 2026-12-24). */
+        NewGradAgentDtos.PreQuestionsRequest questions;
         AgentConfigDtos.AgentDto agent;
         String reportId;
         /** 만들 때 쓴 면접 종류별 리포트(2026-12-15). 질문은 이 리포트에서 같은 질문 유형의 확인할 점을 찾는다. */
@@ -1014,7 +1019,17 @@ public class ExpGeneration {
         }
         String error = prepared.blocked;
         AgentDtos.BriefingResponse response = null;
-        if (error == null) {
+        NewGradAgentDtos.PreQuestionsResponse made = null;
+        if (error == null && prepared.questions != null) {
+            try {
+                made = agentClient.experiencedPreQuestions(prepared.questions);
+                if (made == null || made.getQuestions() == null || made.getQuestions().isEmpty()) {
+                    error = "AI가 질문을 하나도 만들지 못했습니다.";
+                }
+            } catch (RuntimeException e) {
+                error = message(e);
+            }
+        } else if (error == null) {
             try {
                 Set<String> picked = selections.get(setId);
                 if (picked != null && !hasMainPick(picked)) {
@@ -1038,6 +1053,7 @@ public class ExpGeneration {
         }
         final String failed = error;
         final AgentDtos.BriefingResponse result = response;
+        final NewGradAgentDtos.PreQuestionsResponse fresh = made;
         tx.execute(status -> {
             // 잠그고 읽는다(지우는 중인 불러오기를 기다린다). 지워졌으면 결과를 버린다(2026-12-17)
             ExpQuestionSet set = setRepository.findLocked(setId).orElse(null);
@@ -1049,7 +1065,11 @@ public class ExpGeneration {
                 failSet(set, failed, retryable && prepared.blocked == null, now);
                 return Boolean.FALSE;
             }
-            saveQuestions(set, prepared, result, now);
+            if (fresh != null) {
+                saveNewQuestions(set, prepared, fresh, now);
+            } else {
+                saveQuestions(set, prepared, result, now);
+            }
             return Boolean.TRUE;
         });
         return false;
@@ -1098,6 +1118,21 @@ public class ExpGeneration {
             p.blocked = "이 면접 종류는 없거나 사용하지 않아 질문을 만들 수 없습니다.";
             return p;
         }
+        if (!ExpQuestionSet.SCOPE_SELECTED.equals(set.getRegenerationScope())) {
+            // 2026-12-24: 질문 전체는 새 Agent 에 시킨다(API 명세 18.5). 지원자 자료 · JD · 설정은 Agent 가 만드는 동안 읽어 간다
+            p.agent = agent;
+            p.reportId = current == null ? null : current.getId();
+            p.kindReportId = kindCurrent == null ? null : kindCurrent.getId();
+            // Agent 가 지원자 번호를 조회 주소에 그대로 넣는다
+            if (set.getApplicantNumber().matches(".*[/?#%].*")) {
+                p.blocked = "지원자 번호에 / ? # % 가 있어 AI 에 보낼 수 없습니다.";
+                return p;
+            }
+            p.questions = new NewGradAgentDtos.PreQuestionsRequest(set.getApplicantNumber(), ExpTypes.toAgent(agent.getApplicantType()),
+                    type.name());
+            return p;
+        }
+        // 아래는 고른 질문만 다시 만들기(옛 Agent 경로)
         AgentDtos.BriefingRequest request = baseRequest(data, row);
         request.setInterviewType(type);
         // 지원자의 코드 넷이 모두 맞는 JD(2026-12-18). 없으면 싣지 않는다. 확인할 점에서 만드는 질문도 JD 를 본다(Agent briefing.check_questions v3)
@@ -1180,7 +1215,119 @@ public class ExpGeneration {
             failSet(set, "AI가 질문을 하나도 만들지 못했습니다.", set.isDefaultSet(), now);
             return false;
         }
-        return finish(set, prepared, response, count, target, fallbacks, now);
+        return finish(set, prepared, response, count, target, fallbacks, now, null);
+    }
+
+    /**
+     * 새 Agent 가 만든 질문(API 명세 18.5 pre_questions. 2026-12-24)을 저장한다: 기본 묶음의 줄을 넣고, 결과(OK · SHORT)를 정하고,
+     * 이 줄을 지금 쓰는 줄로 바꾼다. 함께 온 질문 스타일별 판은 그 페르소나 묶음으로 바로 넣는다(판이 오지 않았거나 모자란 페르소나의 묶음은 따로 만든다).
+     */
+    private void saveNewQuestions(ExpQuestionSet set, Prepared prepared, NewGradAgentDtos.PreQuestionsResponse response, LocalDateTime now) {
+        List<NewGradAgentDtos.Question> made = new ArrayList<NewGradAgentDtos.Question>();
+        for (NewGradAgentDtos.Question g : response.getQuestions()) {
+            if (g != null && g.getQuestion() != null && !g.getQuestion().trim().isEmpty()) {
+                made.add(g);
+            }
+        }
+        Collections.sort(made, new Comparator<NewGradAgentDtos.Question>() {
+            @Override
+            public int compare(NewGradAgentDtos.Question x, NewGradAgentDtos.Question y) {
+                return Integer.compare(x.getOrder() == null ? Integer.MAX_VALUE : x.getOrder().intValue(),
+                        y.getOrder() == null ? Integer.MAX_VALUE : y.getOrder().intValue());
+            }
+        });
+        int target = set.getTargetQuestionCount().intValue();
+        Map<String, Map<String, String>> ready = new HashMap<String, Map<String, String>>();
+        int count = 0;
+        for (NewGradAgentDtos.Question g : made) {
+            if (count >= target) {
+                break;
+            }
+            count++;
+            addNew(set, prepared.agent, g, count, now, ready);
+        }
+        if (count == 0) {
+            failSet(set, "AI가 질문을 하나도 만들지 못했습니다.", true, now);
+            return;
+        }
+        for (NewGradAgentDtos.PersonaStatus s : orEmpty(response.getPersonaStatuses())) {
+            if (s != null && !"OK".equals(s.getStatus())) {
+                ready.remove(s.getPersonaId());
+            }
+        }
+        finish(set, prepared, null, count, target, 0, now, ready);
+    }
+
+    /**
+     * 새 Agent 가 만든 질문 하나(18.5 의 questions[] 한 건)와 그 예상 꼬리질문을 넣고, 함께 온 질문 스타일별 판을 ready(페르소나 ID → 줄 ID → 글)에 담는다.
+     * 예상 답변 유형 · 대체 질문은 새 Agent 에 없어 비운다. 첫 질문 지수는 점수만 넣는다(까닭은 저장하지 않는다).
+     */
+    private void addNew(ExpQuestionSet set, AgentConfigDtos.AgentDto agent, NewGradAgentDtos.Question g, int sequence, LocalDateTime now,
+            Map<String, Map<String, String>> ready) {
+        int maxFollowUps = Math.max(0, agent.getMaxFollowUps());
+        String who = set.getCreatedBy();
+        ExpQuestion q = new ExpQuestion();
+        q.setQuestionSetId(set.getId());
+        q.setSequenceNumber(Integer.valueOf(sequence));
+        q.setQuestionText(cut(g.getQuestion().trim(), 1000));
+        // 밖에서 받은 질문 유형 ID 는 그 에이전트의 질문 유형일 때만 잇는다. "우선순위 n"은 그 유형의 순위다(같은 순위 묶음은 같은 수)
+        List<AgentConfigDtos.QuestionTypeBrief> types = agent.getQuestionTypes();
+        for (int i = 0; types != null && i < types.size(); i++) {
+            if (types.get(i).getId().equals(g.getQuestionTypeCode())) {
+                q.setQuestionTypeId(types.get(i).getId());
+                q.setQuestionTypeName(cut(types.get(i).getName(), 100));
+                Integer rank = questionPrepService.ranksOf(agent.getId()).get(types.get(i).getId());
+                q.setQuestionTypePriority(rank != null ? rank : Integer.valueOf(i + 1));
+                break;
+            }
+        }
+        Integer score = g.getFirstQuestionIndex() == null ? null : g.getFirstQuestionIndex().getScore();
+        q.setFirstQuestionScore(score == null ? null : Integer.valueOf(Math.max(0, Math.min(100, score.intValue()))));
+        q.setRationale(g.getRationale() == null || g.getRationale().trim().isEmpty() ? null : cut(g.getRationale().trim(), 1000));
+        q.setEvaluationGuide(g.getEvaluationGuide() == null || g.getEvaluationGuide().trim().isEmpty() ? null
+                : cut(g.getEvaluationGuide().trim(), 400));
+        q.stamp(who, now);
+        q = questionRepository.save(q);
+        // 넣은 꼬리질문이 받은 목록의 몇 번째였나(질문 스타일별 판의 꼬리질문과 순서대로 짝이다)
+        List<Integer> kept = new ArrayList<Integer>();
+        List<ExpQuestion> children = new ArrayList<ExpQuestion>();
+        List<String> follows = orEmpty(g.getFollowUps());
+        for (int i = 0; i < follows.size() && children.size() < maxFollowUps; i++) {
+            if (follows.get(i) == null || follows.get(i).trim().isEmpty()) {
+                continue;
+            }
+            ExpQuestion child = new ExpQuestion();
+            child.setQuestionSetId(set.getId());
+            child.setParentQuestionId(q.getId());
+            child.setSequenceNumber(Integer.valueOf(children.size() + 1));
+            child.setQuestionText(cut(follows.get(i).trim(), 1000));
+            child.stamp(who, now);
+            children.add(questionRepository.save(child));
+            kept.add(Integer.valueOf(i));
+        }
+        for (NewGradAgentDtos.PersonaVersion v : orEmpty(g.getPersonaVersions())) {
+            if (v == null || v.getPersonaId() == null) {
+                continue;
+            }
+            putText(ready, v.getPersonaId(), q.getId(), v.getQuestion());
+            for (int i = 0; i < children.size(); i++) {
+                int at = kept.get(i).intValue();
+                putText(ready, v.getPersonaId(), children.get(i).getId(),
+                        v.getFollowUps() != null && at < v.getFollowUps().size() ? v.getFollowUps().get(at) : null);
+            }
+        }
+    }
+
+    private static void putText(Map<String, Map<String, String>> ready, String personaId, String rowId, String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return;
+        }
+        Map<String, String> mine = ready.get(personaId);
+        if (mine == null) {
+            mine = new HashMap<String, String>();
+            ready.put(personaId, mine);
+        }
+        mine.put(rowId, text.trim());
     }
 
     /** Agent 가 만든 질문 하나와 그 예상 꼬리 질문을 넣는다. 돌려주는 값: 대체 질문인가. */
@@ -1326,7 +1473,7 @@ public class ExpGeneration {
             failSet(set, "AI가 고른 질문을 다시 만들지 못했습니다.", false, now);
             return false;
         }
-        return finish(set, prepared, response, count, count, fallbacks, now);
+        return finish(set, prepared, response, count, count, fallbacks, now, null);
     }
 
     private ExpQuestion copyOf(ExpQuestion old, String setId, String parentId, int sequence, String who, LocalDateTime now) {
@@ -1343,13 +1490,17 @@ public class ExpGeneration {
         q.setFirstQuestionScore(old.getFirstQuestionScore());
         q.setExpectedAnswerTypes(old.getExpectedAnswerTypes());
         q.setEvaluationGuide(old.getEvaluationGuide());
+        q.setRationale(old.getRationale());
         q.stamp(who, now);
         return questionRepository.save(q);
     }
 
-    /** 결과(OK · SHORT · FALLBACK)를 정하고 이 줄을 지금 쓰는 줄로 바꾼다(같은 쪽의 앞 줄은 지난 줄로). 늘 true. */
+    /**
+     * 결과(OK · SHORT · FALLBACK)를 정하고 이 줄을 지금 쓰는 줄로 바꾼다(같은 쪽의 앞 줄은 지난 줄로). 늘 true.
+     * response 가 null 이면 새 Agent 가 만든 것이다(모델 이름을 알려 주지 않는다). ready 는 함께 온 질문 스타일별 판(없으면 null).
+     */
     private boolean finish(ExpQuestionSet set, Prepared prepared, AgentDtos.BriefingResponse response, int count, int target, int fallbacks,
-            LocalDateTime now) {
+            LocalDateTime now, Map<String, Map<String, String>> ready) {
         for (ExpQuestionSet other : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(set.getApplicantNumber()))) {
             if (other.isCurrent() && !other.getId().equals(set.getId()) && other.getAgentId().equals(set.getAgentId())
                     && other.isDefaultSet() == set.isDefaultSet()) {
@@ -1370,14 +1521,14 @@ public class ExpGeneration {
         }
         set.setPreInterviewReportId(prepared.reportId);
         set.setKindReportId(prepared.kindReportId);
-        set.setAiModelName(cut(response.getModel(), 100));
-        set.setPromptVersion(PROMPT_QUESTIONS);
+        set.setAiModelName(response == null ? null : cut(response.getModel(), 100));
+        set.setPromptVersion(response == null ? PROMPT_NEW_QUESTIONS : PROMPT_QUESTIONS);
         set.setGeneratedAt(now);
         set.setCurrent(Boolean.TRUE);
         set.touch(AuditedRow.SYSTEM, now);
         setRepository.save(set);
         if (set.isDefaultSet()) {
-            startPersonaSets(set, null, now);
+            startPersonaSets(set, null, now, ready);
         }
         return true;
     }
@@ -1389,6 +1540,14 @@ public class ExpGeneration {
      * personaIds 가 null 이면 사용 중인 모든 페르소나. 넣은 묶음 수를 돌려준다.
      */
     int startPersonaSets(ExpQuestionSet base, Collection<String> personaIds, LocalDateTime now) {
+        return startPersonaSets(base, personaIds, now, null);
+    }
+
+    /**
+     * ready(페르소나 ID → 기본 줄 ID → 글)와 앞 페르소나 묶음에서 옮겨 적을 글로 모든 줄이 채워지는 페르소나의 묶음은 Agent 를 따로 부르지 않고
+     * 바로 넣는다(2026-12-24). 나머지는 만드는 중으로 두고 커밋 뒤 돌린다.
+     */
+    private int startPersonaSets(ExpQuestionSet base, Collection<String> personaIds, LocalDateTime now, Map<String, Map<String, String>> ready) {
         List<String> targets = personaIds == null ? enabledPersonaIds() : new ArrayList<String>(personaIds);
         final List<String> ids = new ArrayList<String>();
         for (String personaId : targets) {
@@ -1404,7 +1563,14 @@ public class ExpGeneration {
             set.setCreationCause(base.getCreationCause());
             set.setLastAttemptedAt(now);
             set.stamp(AuditedRow.SYSTEM, now);
-            ids.add(setRepository.save(set).getId());
+            set = setRepository.save(set);
+            Map<String, String> texts = ready == null ? null : ready.get(personaId);
+            PersonaPlan plan = texts == null ? null : personaPlan(set);
+            if (plan != null && plan.blocked == null && covers(plan, texts)) {
+                savePersona(set, plan, texts, null, PROMPT_NEW_QUESTIONS, now);
+            } else {
+                ids.add(set.getId());
+            }
         }
         afterCommit(new Runnable() {
             @Override
@@ -1414,7 +1580,7 @@ public class ExpGeneration {
                 }
             }
         });
-        return ids.size();
+        return targets.size();
     }
 
     /** 말투를 바꿀 것: 기본 묶음의 준비된 질문마다 그 줄과 꼬리질문, 그리고 앞 페르소나 묶음에서 옮겨 적을 수 있으면 그 줄들. */
@@ -1571,18 +1737,47 @@ public class ExpGeneration {
 
     /** 페르소나 묶음의 줄을 넣고 결과를 OK 로 둔다. 기본 묶음이 아직 지금 쓰는 줄이면 이 묶음을 그 페르소나의 지금 쓰는 줄로 바꾼다. */
     private void savePersona(ExpQuestionSet set, PersonaPlan plan, com.interview.agent.dto.RestyleDtos.Response response, LocalDateTime now) {
-        Map<String, com.interview.agent.dto.RestyleDtos.Question> styled = new HashMap<String, com.interview.agent.dto.RestyleDtos.Question>();
+        Map<String, String> texts = new HashMap<String, String>();
         for (int i = 0; i < plan.restyle.size(); i++) {
-            styled.put(plan.restyle.get(i).getId(), response.getQuestions().get(i));
-        }
-        for (ExpQuestion main : plan.mains) {
-            com.interview.agent.dto.RestyleDtos.Question mine = styled.get(main.getId());
-            ExpQuestion copy = personaRow(main, set.getId(), null, mine != null ? mine.getText() : plan.reuse.get(main.getId()).getQuestionText(), now);
+            ExpQuestion main = plan.restyle.get(i);
+            com.interview.agent.dto.RestyleDtos.Question mine = response.getQuestions().get(i);
+            texts.put(main.getId(), mine.getText());
             List<ExpQuestion> children = plan.children.get(main.getId());
-            for (int i = 0; i < children.size(); i++) {
-                ExpQuestion child = children.get(i);
-                String text = mine != null ? mine.getFollowUps().get(i) : plan.reuse.get(child.getId()).getQuestionText();
-                personaRow(child, set.getId(), copy.getId(), text, now);
+            for (int n = 0; n < children.size(); n++) {
+                texts.put(children.get(n).getId(), mine.getFollowUps().get(n));
+            }
+        }
+        savePersona(set, plan, texts, cut(response == null ? "-" : response.getModel(), 100), PROMPT_RESTYLE, now);
+    }
+
+    /** 그 줄에 쓸 글: 앞 페르소나 묶음에서 옮겨 적을 수 있으면 그 글, 아니면 texts(기본 줄 ID → 글)의 것. 없으면 null. */
+    private static String textOf(PersonaPlan plan, Map<String, String> texts, String rowId) {
+        ExpQuestion old = plan.reuse.get(rowId);
+        return old != null ? old.getQuestionText() : texts == null ? null : texts.get(rowId);
+    }
+
+    /** 그 페르소나 묶음의 모든 줄에 쓸 글이 있는가. */
+    private static boolean covers(PersonaPlan plan, Map<String, String> texts) {
+        for (ExpQuestion main : plan.mains) {
+            if (textOf(plan, texts, main.getId()) == null) {
+                return false;
+            }
+            for (ExpQuestion child : plan.children.get(main.getId())) {
+                if (textOf(plan, texts, child.getId()) == null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** texts(기본 줄 ID → 글)로 페르소나 묶음의 줄을 넣는다. 글이 없는 줄은 기본 줄의 글을 쓴다(personaRow). */
+    private void savePersona(ExpQuestionSet set, PersonaPlan plan, Map<String, String> texts, String model, String promptVersion,
+            LocalDateTime now) {
+        for (ExpQuestion main : plan.mains) {
+            ExpQuestion copy = personaRow(main, set.getId(), null, textOf(plan, texts, main.getId()), now);
+            for (ExpQuestion child : plan.children.get(main.getId())) {
+                personaRow(child, set.getId(), copy.getId(), textOf(plan, texts, child.getId()), now);
             }
         }
         ExpQuestionSet base = setRepository.findById(set.getDefaultQuestionSetId()).orElse(null);
@@ -1600,8 +1795,8 @@ public class ExpGeneration {
         set.setGenerationResult(ExpQuestionSet.OK);
         // 그사이 기본 질문을 다시 만들었으면 이 묶음은 쓰지 않는다(새 기본 질문의 페르소나 묶음이 따로 만들어진다)
         set.setFailureReason(live ? null : "기본 질문이 그사이 바뀌어 쓰지 않습니다.");
-        set.setAiModelName(cut(response == null ? "-" : response.getModel(), 100));
-        set.setPromptVersion(PROMPT_RESTYLE);
+        set.setAiModelName(model);
+        set.setPromptVersion(promptVersion);
         set.setGeneratedAt(now);
         set.setCurrent(Boolean.valueOf(live));
         set.touch(AuditedRow.SYSTEM, now);
@@ -1623,6 +1818,7 @@ public class ExpGeneration {
         q.setFirstQuestionScore(base.getFirstQuestionScore());
         q.setExpectedAnswerTypes(base.getExpectedAnswerTypes());
         q.setEvaluationGuide(base.getEvaluationGuide());
+        q.setRationale(base.getRationale());
         q.stamp(AuditedRow.SYSTEM, now);
         return questionRepository.save(q);
     }

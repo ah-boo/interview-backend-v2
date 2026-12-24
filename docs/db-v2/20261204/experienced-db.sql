@@ -24,6 +24,7 @@
 -- 2026-12-19 손으로 바꿈(사용자 결정): 계정(녹스아이디)이 들어가는 칸을 사용자 ID 로 — EMP_NO → USR_ID, MAIN_INTVR_EMP_NO → MAIN_INTVR_ID, RECRTR_EMP_NO → RECRTR_ID. 면접위원 표의 KNOX_ID(USR_ID 와 같은 값)는 지웠다.
 -- 2026-12-24 손으로 바꿈(사용자 결정: 새 Agent 로 옮긴다. 칸은 그대로 두고 넣는 모양만 바꾼다. 신입과 같다): 사전 리포트는 면접 종류마다 새 Agent 가 만든다.
 --   핵심 이력은 CARR_SUMM, 검증해야 할 내용은 CHK_PNT 에 넣고, SUMM_ITM 과 ITV_EXP_PRE_RPT 의 CONT · AI_MODEL_NM · PROMPT_VER 는 비운다. 칸 설명만 고쳤다.
+-- 2026-12-24 손으로 더함(사용자 결정 "추천대로": 선정 근거는 신입과 같은 이름): 질문 ITV_EXP_QST_DTL 에 RATNL(선정 근거). 꼬리 질문 줄은 비운다(check_8 에 더함).
 
 -- 경력 불러오기 기록
 CREATE TABLE ITV_EXP_APLCNT_IMP (
@@ -751,6 +752,7 @@ CREATE TABLE ITV_EXP_QST_DTL (
   FIRST_QST_SCORE  NUMBER(3),
   EXPT_ANS_TYPE    VARCHAR2(400 CHAR),
   EVAL_GUIDE       VARCHAR2(400 CHAR),
+  RATNL            VARCHAR2(1000 CHAR),
   REG_ID           VARCHAR2(75 CHAR) NOT NULL,
   REG_DT           TIMESTAMP NOT NULL,
   UPD_ID           VARCHAR2(75 CHAR) NOT NULL,
@@ -764,12 +766,12 @@ CREATE TABLE ITV_EXP_QST_DTL (
   CONSTRAINT CK_ITV_EXP_QST_DTL_05 CHECK (PRNT_QST_ID IS NULL OR PRNT_QST_ID <> QST_ID),
   CONSTRAINT CK_ITV_EXP_QST_DTL_06 CHECK (FIRST_QST_SCORE IS NULL OR (FIRST_QST_SCORE BETWEEN 0 AND 100)),
   CONSTRAINT CK_ITV_EXP_QST_DTL_07 CHECK (DFLT_QST_ID IS NULL OR DFLT_QST_ID <> QST_ID),
-  CONSTRAINT CK_ITV_EXP_QST_DTL_08 CHECK (PRNT_QST_ID IS NULL OR (QST_TYPE_ID IS NULL AND QST_TYPE_NM IS NULL AND QST_TYPE_PRIO IS NULL AND FLBK_YN = 'N' AND FIRST_QST_SCORE IS NULL AND EXPT_ANS_TYPE IS NULL AND EVAL_GUIDE IS NULL)),
+  CONSTRAINT CK_ITV_EXP_QST_DTL_08 CHECK (PRNT_QST_ID IS NULL OR (QST_TYPE_ID IS NULL AND QST_TYPE_NM IS NULL AND QST_TYPE_PRIO IS NULL AND FLBK_YN = 'N' AND FIRST_QST_SCORE IS NULL AND EXPT_ANS_TYPE IS NULL AND EVAL_GUIDE IS NULL AND RATNL IS NULL)),
 );
 COMMENT ON TABLE ITV_EXP_QST_DTL IS '경력 면접 질문. 묶음 안의 질문 하나 또는 예상 꼬리 질문 하나가 한 줄. 면접 전에 만든 것이다(면접 중 추천은 꼬리 질문 추천 표)';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.QST_ID IS '질문 ID. EQI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQI2026120500000001. 시퀀스 ITV_QST_SEQ';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.QST_SET_ID IS '질문 묶음 ID. 어느 묶음의 질문인가 → ITV_EXP_QST_MST.QST_SET_ID';
-COMMENT ON COLUMN ITV_EXP_QST_DTL.PRNT_QST_ID IS '위 질문 ID. 예상 꼬리 질문이면 위 질문 → ITV_EXP_QST_DTL.QST_ID. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 비어 있다(CK_ITV_EXP_QST_DTL_08. 2026-12-15)';
+COMMENT ON COLUMN ITV_EXP_QST_DTL.PRNT_QST_ID IS '위 질문 ID. 예상 꼬리 질문이면 위 질문 → ITV_EXP_QST_DTL.QST_ID. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드 · 선정 근거는 비어 있다(CK_ITV_EXP_QST_DTL_08. 2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.QST_TYPE_ID IS '질문 유형 ID. 어느 질문 유형으로 만들었나 → ITV_QST_TYPE.QST_TYPE_ID. 예상 꼬리 질문 · 질문 유형 없이 만든 질문은 NULL';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.DFLT_QST_ID IS '기본 질문 ID. 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → ITV_EXP_QST_DTL.QST_ID(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.COPY_FROM_QST_ID IS '옮겨 적은 원래 질문 ID. 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 → ITV_EXP_QST_DTL.QST_ID';
@@ -780,7 +782,8 @@ COMMENT ON COLUMN ITV_EXP_QST_DTL.QST_TYPE_PRIO IS '질문 유형 우선순위. 
 COMMENT ON COLUMN ITV_EXP_QST_DTL.QST_TXT IS '질문 글';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.FIRST_QST_SCORE IS '첫 질문 지수. 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다)';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.EXPT_ANS_TYPE IS '예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15)';
-COMMENT ON COLUMN ITV_EXP_QST_DTL.EVAL_GUIDE IS '평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15)';
+COMMENT ON COLUMN ITV_EXP_QST_DTL.EVAL_GUIDE IS '평가 가이드. 답을 볼 기준. 새 Agent 가 만든 질문은 한 문단(2026-12-24), 앞의 방식은 줄바꿈으로 이은 0 ~ 4줄. 준비된 질문만';
+COMMENT ON COLUMN ITV_EXP_QST_DTL.RATNL IS '선정 근거. AI가 이 질문을 고른 까닭(새 Agent 의 rationale. 2026-12-24. 신입과 같다). 준비된 질문만(옮겨 적은 줄 · 페르소나 줄은 원래 줄의 값), 예상 꼬리 질문과 앞의 방식으로 만든 질문은 NULL';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.REG_ID IS '등록아이디. 그 묶음의 등록아이디와 같다(페르소나 묶음의 줄은 SYSTEM)';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';

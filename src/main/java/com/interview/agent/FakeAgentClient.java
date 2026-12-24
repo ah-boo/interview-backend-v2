@@ -28,11 +28,21 @@ public class FakeAgentClient implements AgentClient {
 
     private final List<Object> recorded = Collections.synchronizedList(new ArrayList<Object>());
     private final List<String> finalizedRooms = Collections.synchronizedList(new ArrayList<String>());
+    /** 경력 질문 요청은 따로 적는다: 모양이 경력 사전 리포트 요청과 같아 recorded 에 섞으면 테스트가 가릴 수 없다. */
+    private final List<com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest> experiencedQuestionRequests = Collections
+            .synchronizedList(new ArrayList<com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest>());
 
     /** 지금까지 받은 요청(오래된 순). */
     public List<Object> getRecorded() {
         synchronized (recorded) {
             return new ArrayList<Object>(recorded);
+        }
+    }
+
+    /** 지금까지 받은 경력 질문 요청(POST /experienced/pre_questions. 오래된 순). */
+    public List<com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest> getExperiencedQuestionRequests() {
+        synchronized (experiencedQuestionRequests) {
+            return new ArrayList<com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest>(experiencedQuestionRequests);
         }
     }
 
@@ -44,6 +54,7 @@ public class FakeAgentClient implements AgentClient {
 
     public void clearRecorded() {
         recorded.clear();
+        experiencedQuestionRequests.clear();
         finalizedRooms.clear();
     }
 
@@ -140,13 +151,36 @@ public class FakeAgentClient implements AgentClient {
         String job = newGradLookup.jobDescription(request.getApplicantId()).getTitle();
         failOrHold(job);
         String type = "OPEN_RECRUIT".equals(request.getDetailType()) ? "OPEN" : request.getDetailType();
-        com.interview.agent.dto.AgentLookupDtos.GenerationSetting setting = questionPrep.lookupSetting(com.interview.agentconfig.dto.Track.NEW_GRAD,
-                type, request.getInterviewType());
+        return preQuestions(com.interview.agentconfig.dto.Track.NEW_GRAD, type, request.getInterviewType(), job, false);
+    }
+
+    /**
+     * 경력 질문(API 명세 18.5): 신입 것과 같은 모양에 질문마다 첫 질문 지수가 붙는다(앞 질문일수록 높다).
+     * 진짜 Agent 처럼 지원자 조회를 읽는다.
+     */
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse experiencedPreQuestions(
+            com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request) {
+        experiencedQuestionRequests.add(request);
+        while (experiencedQuestionRequests.size() > MAX_RECORDED) {
+            experiencedQuestionRequests.remove(0);
+        }
+        experiencedLookup.applicant(request.getApplicantId());
+        String job = experiencedLookup.jobDescription(request.getApplicantId()).getTitle();
+        failOrHold(job);
+        com.interview.agentconfig.dto.Track track = com.interview.agentconfig.dto.Track.EXPERIENCED;
+        return preQuestions(track, com.interview.experienced.common.service.ExpTypes.fromAgent(request.getDetailType()),
+                com.interview.agentconfig.dto.InterviewType.valueOf(request.getInterviewType()).code(track), job, true);
+    }
+
+    private com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse preQuestions(com.interview.agentconfig.dto.Track track, String type,
+            String kind, String job, boolean firstIndex) {
+        com.interview.agent.dto.AgentLookupDtos.GenerationSetting setting = questionPrep.lookupSetting(track, type, kind);
         if (setting == null) {
             throw new AgentException("NO_INTERVIEW_TYPE", "이 유형에 쓰는 면접 종류가 없습니다.", null);
         }
         List<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule> rules = new ArrayList<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule>(
-                questionPrep.lookupRules(com.interview.agentconfig.dto.Track.NEW_GRAD, type, request.getInterviewType()));
+                questionPrep.lookupRules(track, type, kind));
         Collections.sort(rules, new java.util.Comparator<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule>() {
             @Override
             public int compare(com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule x, com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule y) {
@@ -174,6 +208,12 @@ public class FakeAgentClient implements AgentClient {
                 q.getFollowUps().add(name + " 질문의 예상 꼬리질문 " + n + ": 그 일에서 어려웠던 점을 말해 주세요.");
             }
             q.setEvaluationGuide("좋은 답변은 본인이 직접 한 일과 판단 근거를 설명하고 결과를 숫자나 사실로 말합니다.");
+            if (firstIndex) {
+                com.interview.agent.dto.NewGradAgentDtos.FirstQuestionIndex index = new com.interview.agent.dto.NewGradAgentDtos.FirstQuestionIndex();
+                index.setScore(Integer.valueOf(Math.max(0, 90 - i * 10)));
+                index.setReason("지원자가 편하게 말을 꺼낼 수 있는 경험을 묻습니다.");
+                q.setFirstQuestionIndex(index);
+            }
             for (com.interview.persona.entity.Persona p : personas.list()) {
                 if (p.isEnabled() && !p.getId().equals(failingPersonaId)) {
                     com.interview.agent.dto.NewGradAgentDtos.PersonaVersion v = new com.interview.agent.dto.NewGradAgentDtos.PersonaVersion();

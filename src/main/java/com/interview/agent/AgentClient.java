@@ -64,6 +64,13 @@ public interface AgentClient {
      */
     com.interview.agent.dto.NewGradAgentDtos.Report experiencedPreReport(com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request);
 
+    /**
+     * 경력 질문을 만든다(새 Agent 의 POST /experienced/pre_questions. API 명세 18.5. 2026-12-24). 지원자 × 면접 종류마다 한 번.
+     * 신입 것과 같은 모양에 질문마다 첫 질문 지수(first_question_index)가 더 온다.
+     */
+    com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse experiencedPreQuestions(
+            com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request);
+
     AgentDtos.EvaluationResponse evaluate(AgentDtos.EvaluationRequest request);
 
     AgentDtos.ReportResponse createReport(AgentDtos.ReportRequest request);

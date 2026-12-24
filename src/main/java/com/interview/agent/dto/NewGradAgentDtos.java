@@ -107,7 +107,19 @@ public final class NewGradAgentDtos {
         private List<String> followUps = new ArrayList<String>();
         /** 평가 가이드(한 문단). */
         private String evaluationGuide;
+        /** 첫 질문 지수(경력만. API 명세 18.5). 신입 응답에는 없다(null). */
+        private FirstQuestionIndex firstQuestionIndex;
         private List<PersonaVersion> personaVersions = new ArrayList<PersonaVersion>();
+    }
+
+    /** 첫 질문 지수(경력만): 면접의 첫 질문으로 얼마나 알맞은가. 까닭(reason)은 저장하지 않는다. */
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class FirstQuestionIndex {
+        /** 0 ~ 100. */
+        private Integer score;
+        private String reason;
     }
 
     /** 질문 스타일(페르소나)의 말투로 바꾼 판. follow_ups 는 기본 꼬리질문과 순서대로 짝이다. */

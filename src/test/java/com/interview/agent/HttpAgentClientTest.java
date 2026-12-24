@@ -228,6 +228,25 @@ class HttpAgentClientTest {
         assertThat(report.getVerificationItems().get(0).getIssue()).isEqualTo("이직");
     }
 
+    /** 새 Agent 의 경력 질문(API 명세 18.5): 신입 것과 같은 모양에 질문마다 첫 질문 지수가 더 온다. */
+    @Test
+    void experiencedPreQuestionsReadsTheFirstQuestionIndex() {
+        respond("/experienced/pre_questions", 200, "{\"applicant_id\":\"EX-2026-0001\",\"interview_type\":\"JOB\",\"status\":\"OK\",\"used_jd\":true,"
+                + "\"questions\":[{\"order\":1,\"priority\":1,\"question_type_code\":null,\"question\":\"질문\",\"rationale\":\"근거\","
+                + "\"follow_ups\":[\"꼬리\"],\"evaluation_guide\":\"가이드\",\"first_question_index\":{\"score\":72,\"reason\":\"까닭\"},"
+                + "\"persona_versions\":[{\"persona_id\":\"PSN1\",\"question\":\"판\",\"follow_ups\":[\"판 꼬리\"]}]}],"
+                + "\"persona_statuses\":[{\"persona_id\":\"PSN1\",\"status\":\"OK\"}]}");
+        com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse made = client.experiencedPreQuestions(
+                new com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest("EX-2026-0001", "CORP_CAREER", "JOB"));
+
+        assertThat(receivedBody.get("/experienced/pre_questions"))
+                .isEqualTo("{\"applicant_id\":\"EX-2026-0001\",\"detail_type\":\"CORP_CAREER\",\"interview_type\":\"JOB\"}");
+        assertThat(made.getQuestions().get(0).getFirstQuestionIndex().getScore()).isEqualTo(72);
+        assertThat(made.getQuestions().get(0).getRationale()).isEqualTo("근거");
+        assertThat(made.getQuestions().get(0).getPersonaVersions().get(0).getFollowUps()).containsExactly("판 꼬리");
+        assertThat(made.getPersonaStatuses().get(0).getStatus()).isEqualTo("OK");
+    }
+
     /** 새 Agent 의 신입 질문(API 명세 18.2): 선정 근거 · 평가 가이드 · 질문 스타일별 판을 snake_case 로 읽는다. */
     @Test
     void newGradPreQuestionsSpeaksSnakeCase() {

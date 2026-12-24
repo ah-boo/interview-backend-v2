@@ -204,6 +204,13 @@ public class HttpAgentClient implements AgentClient {
     }
 
     @Override
+    public com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse experiencedPreQuestions(
+            com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request) {
+        return post("/experienced/pre_questions", request, com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.EXPERIENCED).getBriefingSeconds());
+    }
+
+    @Override
     public com.interview.agent.dto.FollowUpRedoDtos.Response regenerateFollowUps(com.interview.agent.dto.FollowUpRedoDtos.Request request) {
         // 사전 리포트의 예상 꼬리질문과 같은 모델을 한 번 부른다. 제한 시간은 질문 만들기와 같게 둔다
         return post("/internal/v1/briefings/follow-ups", request, com.interview.agent.dto.FollowUpRedoDtos.Response.class,

@@ -255,7 +255,7 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         throw new AssertionError("면접 종류가 없음: " + kind);
     }
 
-    /** 그 지원자 · 그 면접 종류로 Agent 가 받은 사전 리포트 · 질문 요청(오래된 순). */
+    /** 그 지원자 · 그 면접 종류로 옛 Agent 경로가 받은 요청(오래된 순). 고른 질문만 다시 만들 때만 생긴다(2026-12-24). */
     private List<AgentDtos.BriefingRequest> requests(String applicantId, InterviewType type, String part) {
         List<AgentDtos.BriefingRequest> out = new ArrayList<AgentDtos.BriefingRequest>();
         for (Object o : fakeAgent.getRecorded()) {
@@ -278,6 +278,17 @@ class ExpHrAfterJobTest extends ApiTestSupport {
                     && applicantId.equals(((com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest) o).getApplicantId())
                     && interviewType.equals(((com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest) o).getInterviewType())) {
                 out.add(o);
+            }
+        }
+        return out;
+    }
+
+    /** 그 지원자 · 그 면접 유형(JOB · PERSONALITY)으로 새 Agent 가 받은 질문 요청(2026-12-24. API 명세 18.5). */
+    private List<Object> questionCalls(String applicantId, String interviewType) {
+        List<Object> out = new ArrayList<Object>();
+        for (com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest r : fakeAgent.getExperiencedQuestionRequests()) {
+            if (applicantId.equals(r.getApplicantId()) && interviewType.equals(r.getInterviewType())) {
+                out.add(r);
             }
         }
         return out;
@@ -342,7 +353,7 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         assertThat(waiting.get("questionState").asText()).as("기다리는 것은 확인 필요가 아니다").isEqualTo("OK");
         assertThat(currentSet(id, "HR")).isNull();
         assertThat(currentKind(id, "HR")).isNull();
-        assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS")).isEmpty();
+        assertThat(questionCalls(id, "PERSONALITY")).isEmpty();
         assertThat(kindCalls(id, "PERSONALITY")).isEmpty();
         assertThat(kindCalls(id, "JOB")).as("기술면접 것은 바로 만든다").hasSize(1);
         assertThat(agentLookup.applicant(id).getProfile()).as("끝난 기술면접이 없으면 싣지 않는다").doesNotContainKey("앞선 기술면접 결과");
@@ -393,29 +404,10 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         Object previous = agentLookup.applicant(id).getProfile().get("앞선 기술면접 결과");
         assertThat(Json.write(previous)).contains(agent("TECH").getName()).contains("한 줄 평").contains("강점").contains("확인 결과")
                 .doesNotContain("견본지원자");
-        List<AgentDtos.BriefingRequest> questionRequests = requests(id, InterviewType.PERSONALITY, "QUESTIONS");
-        assertThat(questionRequests).hasSize(1);
-        for (AgentDtos.BriefingRequest r : new AgentDtos.BriefingRequest[] { questionRequests.get(0) }) {
-            assertThat(r.getPreviousInterviews()).hasSize(1);
-            AgentDtos.PreviousInterviewPart p = r.getPreviousInterviews().get(0);
-            assertThat(p.getInterviewType()).as("Agent 에는 Agent 가 아는 면접 유형으로 보낸다").isEqualTo("JOB");
-            assertThat(p.getInterviewTypeName()).isEqualTo(agent("TECH").getName());
-            assertThat(p.getHeadline()).isNotEmpty();
-            assertThat(p.getOverallComment()).isNotEmpty();
-            assertThat(p.getStrengths()).isNotEmpty();
-            assertThat(p.getConcerns()).isNotEmpty();
-            assertThat(p.getNextRoundChecks()).isNotEmpty();
-            // 지원자 이름은 싣지 않는다
-            assertThat(Json.write(r)).doesNotContain("견본지원자");
-        }
-        // 기술면접 · 공통 부분의 요청에는 싣지 않는다
-        for (Object o : fakeAgent.getRecorded()) {
-            if (o instanceof AgentDtos.BriefingRequest && deptOf(id).equals(((AgentDtos.BriefingRequest) o).getJobTitle())
-                    && (((AgentDtos.BriefingRequest) o).getInterviewType() == InterviewType.JOB
-                            || ((AgentDtos.BriefingRequest) o).getParts().contains("SUMMARY"))) {
-                assertThat(((AgentDtos.BriefingRequest) o).getPreviousInterviews()).isNull();
-            }
-        }
+        // 질문도 새 Agent 가 만든다(2026-12-24. API 명세 18.5): 요청에는 pk · 유형 · 면접 유형만 있고, 앞 면접의 결과는 위 조회의 프로필로 읽어 간다
+        assertThat(questionCalls(id, "PERSONALITY")).hasSize(1);
+        assertThat(questionCalls(id, "JOB")).hasSize(1);
+        assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS")).as("옛 경로로는 질문을 만들지 않는다").isEmpty();
         JsonNode mineAfter = apiGet(login("E1002"), "/api/v1/me/experienced/interviews/" + hrKey).expect(200).json;
         assertThat(mineAfter.get("waitingFor").isNull()).isTrue();
         assertThat(mineAfter.get("previousInterview").get("headline").asText()).isNotEmpty();
@@ -476,8 +468,8 @@ class ExpHrAfterJobTest extends ApiTestSupport {
             assertThat(hr.get("waitingFor").isNull()).isTrue();
             assertThat(hr.get("previousInterview").isNull()).isTrue();
             assertThat(currentSet(id, "HR").getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_FIRST);
-            assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS")).hasSize(1);
-            assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS").get(0).getPreviousInterviews()).as("앞 면접의 결과가 없으면 보내지 않는다").isNull();
+            assertThat(questionCalls(id, "PERSONALITY")).hasSize(1);
+            assertThat(agentLookup.applicant(id).getProfile()).as("앞 면접의 결과가 없으면 싣지 않는다").doesNotContainKey("앞선 기술면접 결과");
         }
     }
 
@@ -537,8 +529,8 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         JsonNode hr = set(detail(admin, id), "HR");
         assertThat(hr.get("waitingFor").isNull()).isTrue();
         assertThat(hr.get("previousInterview").isNull()).isTrue();
-        assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS")).hasSize(1);
-        assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS").get(0).getPreviousInterviews()).isNull();
+        assertThat(questionCalls(id, "PERSONALITY")).hasSize(1);
+        assertThat(agentLookup.applicant(id).getProfile()).as("설정을 끄면 싣지 않는다").doesNotContainKey("앞선 기술면접 결과");
 
         // 끄고 불러오면 기다리지 않는다
         final String other = applicant();
@@ -556,10 +548,10 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         await("사람이 다시 만든 HR면접 질문", new Callable<Boolean>() {
             @Override
             public Boolean call() {
-                return Boolean.valueOf(!busy(id) && requests(id, InterviewType.PERSONALITY, "QUESTIONS").size() == 2);
+                return Boolean.valueOf(!busy(id) && questionCalls(id, "PERSONALITY").size() == 2);
             }
         });
-        assertThat(requests(id, InterviewType.PERSONALITY, "QUESTIONS").get(1).getPreviousInterviews()).hasSize(1);
+        assertThat(agentLookup.applicant(id).getProfile()).containsKey("앞선 기술면접 결과");
     }
 
     @Test

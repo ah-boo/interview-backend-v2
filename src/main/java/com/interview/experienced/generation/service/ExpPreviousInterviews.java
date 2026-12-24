@@ -28,10 +28,10 @@ import com.interview.experienced.schedule.repository.ExpInterviewScheduleReposit
 import lombok.RequiredArgsConstructor;
 
 /**
- * 경력 HR면접(PERSONALITY)이 보는 "앞 면접"(그 지원자의 기술면접 JOB)의 결과(2026-12-21 사용자 결정. API 명세 11.3 · 4.1 previousInterviews).
- * - 앞 면접: 그 지원자의 짝이 맞은(MATCHED) JOB 일정 하나. 방이 끝났고(ENDED) AI 리포트(`ITV_EXP_INTV_RPT`)에 내용이 있을 때만 "결과가 있다".
+ * 경력 HR면접(HR)이 보는 "앞 면접"(그 지원자의 기술면접 TECH)의 결과(2026-12-21 사용자 결정. API 명세 11.3 · 18.5 「앞선 기술면접 결과」).
+ * - 앞 면접: 그 지원자의 짝이 맞은(MATCHED) TECH 일정 하나. 방이 끝났고(ENDED) AI 리포트(`ITV_EXP_INTV_RPT`)에 내용이 있을 때만 "결과가 있다".
  *   리포트를 다시 만드는 중(다시 받아 적은 말로)이어도 앞에 만든 내용이 있으면 그것을 쓴다.
- * - Agent 요청에 싣는 값({@link #partsFor})과 화면에 주는 요약({@link #viewOf})을 리포트 내용(API 명세 4.3 ReportContent)에서 옮긴다.
+ * - Agent 가 읽어 가는 지원자 자료에 싣는 값({@link #partsFor})과 화면에 주는 요약({@link #viewOf})을 리포트 내용(API 명세 4.3 ReportContent)에서 옮긴다.
  *   받아 적은 대화 · 지원자 이름 · 면접위원 이름은 싣지 않는다(리포트의 qaHighlights · quote · seqs 도 옮기지 않는다).
  * - 길이는 여기서 자른다: 글은 줄마다 300자, 목록은 5줄, checkResults 는 10줄.
  * 질문을 만들 때 실은 값을 따로 저장하지 않는다(새 표 · 새 칸 없음). 화면의 값은 읽는 때의 리포트다.
@@ -42,8 +42,8 @@ import lombok.RequiredArgsConstructor;
 public class ExpPreviousInterviews {
 
     /** 앞 면접의 면접 종류 코드(기술면접)와 그것을 보는 면접 종류 코드(HR면접). */
-    static final String PREVIOUS_KIND = InterviewType.JOB.name();
-    static final String WAITING_KIND = InterviewType.PERSONALITY.name();
+    static final String PREVIOUS_KIND = InterviewType.TECH;
+    static final String WAITING_KIND = InterviewType.HR;
 
     static final int MAX_TEXT = 300;
     static final int MAX_LINES = 5;
@@ -63,7 +63,7 @@ public class ExpPreviousInterviews {
     public     JsonNode content;
     }
 
-    /** 이 면접 종류가 앞 면접의 결과를 보는가: 설정이 켜져 있고 HR면접(PERSONALITY)이다. */
+    /** 이 면접 종류가 앞 면접의 결과를 보는가: 설정이 켜져 있고 HR면접(HR)이다. */
     boolean applies(String interviewKindCode) {
         return props.isHrAfterJob() && WAITING_KIND.equals(interviewKindCode);
     }
@@ -102,7 +102,7 @@ public class ExpPreviousInterviews {
     }
 
     /**
-     * Agent 요청의 previousInterviews(API 명세 4.1). 그 면접 종류가 보지 않거나({@link #applies}) 끝난 기술면접의 AI 리포트가 없으면 null(보내지 않는다).
+     * 지원자 조회의 「앞선 기술면접 결과」에 싣는 값(API 명세 18.5. 옮기는 규칙은 4.1). 그 면접 종류가 보지 않거나({@link #applies}) 끝난 기술면접의 AI 리포트가 없으면 null(보내지 않는다).
      */
     List<AgentDtos.PreviousInterviewPart> partsFor(String applicantId, String interviewKindCode) {
         if (!applies(interviewKindCode)) {
@@ -115,7 +115,8 @@ public class ExpPreviousInterviews {
     public static AgentDtos.PreviousInterviewPart part(Found found) {
         JsonNode c = found.content;
         AgentDtos.PreviousInterviewPart p = new AgentDtos.PreviousInterviewPart();
-        p.setInterviewType(found.interviewType);
+        // Agent 에는 Agent 가 아는 면접 유형(JOB)으로 보낸다. 화면에 주는 값(viewOf)은 우리 코드(TECH)다
+        p.setInterviewType(InterviewType.of(found.interviewType).name());
         p.setInterviewTypeName(found.interviewTypeName);
         p.setHeadline(cut(c.path("headline").asText("")));
         p.setOverallComment(cut(c.path("overallComment").asText("")));
@@ -146,7 +147,7 @@ public class ExpPreviousInterviews {
         }
         AgentDtos.PreviousInterviewPart p = part(found);
         ObjectNode o = Json.object();
-        o.put("interviewType", p.getInterviewType());
+        o.put("interviewType", found.interviewType);
         o.put("interviewTypeName", p.getInterviewTypeName());
         o.put("endedAt", ExpViews.iso(found.endedAt));
         o.put("headline", p.getHeadline());

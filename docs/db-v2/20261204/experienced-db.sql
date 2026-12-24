@@ -22,6 +22,9 @@
 --   사업부는 사내 DEPARTMENT.DEPT_CODE 와 맞춘다. 담당업무 · 필요역량 · 우대역량은 VARCHAR2(4000 BYTE)(한글 약 1333자. 우리 규칙 1000자의 예외).
 -- 2026-12-18 손으로 더함(사용자 결정): 기본사항 ITV_EXP_APLCNT_MST 에 JD 를 찾을 코드 넷(DEPT_CD · LRG_JOB_CD · MID_JOB_CD · SML_JOB_CD). 채용 시스템 뷰에서 받는다.
 -- 2026-12-19 손으로 바꿈(사용자 결정): 계정(녹스아이디)이 들어가는 칸을 사용자 ID 로 — EMP_NO → USR_ID, MAIN_INTVR_EMP_NO → MAIN_INTVR_ID, RECRTR_EMP_NO → RECRTR_ID. 면접위원 표의 KNOX_ID(USR_ID 와 같은 값)는 지웠다.
+-- 2026-12-24 손으로 바꿈(사용자 결정: 새 Agent 로 옮긴다. 칸은 그대로 두고 넣는 모양만 바꾼다. 신입과 같다): 사전 리포트는 면접 종류마다 새 Agent 가 만든다.
+--   핵심 이력은 CARR_SUMM, 검증해야 할 내용은 CHK_PNT 에 넣고, SUMM_ITM 과 ITV_EXP_PRE_RPT 의 CONT · AI_MODEL_NM · PROMPT_VER 는 비운다. 칸 설명만 고쳤다.
+-- 2026-12-24 손으로 더함(사용자 결정 "추천대로": 선정 근거는 신입과 같은 이름): 질문 ITV_EXP_QST_DTL 에 RATNL(선정 근거). 꼬리 질문 줄은 비운다(check_8 에 더함).
 
 -- 경력 불러오기 기록
 CREATE TABLE ITV_EXP_APLCNT_IMP (
@@ -454,7 +457,7 @@ COMMENT ON TABLE ITV_EXP_INTV_SCHD IS '경력 면접 일정. 면접 한 번이 �
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.INTV_ID IS '면접 키. 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). EIV + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EIV2026120500000001. 시퀀스 ITV_EXP_SEQ';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.AGENT_ID IS '에이전트 ID. 맞춘 에이전트 → ITV_AGENT_MST.AGENT_ID. 지원자의 유형 + 면접 종류 코드로 찾는다. 맞추지 못했으면 NULL';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.APLCNT_NO IS '지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자)';
-COMMENT ON COLUMN ITV_EXP_INTV_SCHD.INTV_TYPE_CD IS '면접 종류 코드. 경력 에이전트의 면접 종류 코드(ITV_AGENT_MST.INTV_TYPE_CD)와 견준다';
+COMMENT ON COLUMN ITV_EXP_INTV_SCHD.INTV_TYPE_CD IS '면접 종류 코드. 기술면접 TECH · HR면접 HR(2026-12-24). 경력 에이전트의 면접 종류 코드(ITV_AGENT_MST.INTV_TYPE_CD)와 견준다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.MATCH_STAT IS '맞춘 결과. MATCHED(맞춤) · DUPLICATE(같은 지원자의 같은 면접 종류가 이미 있음) · UNKNOWN_KIND(그 유형에 없는 면접 종류) · NO_TYPE(지원자의 유형을 정하지 못함) · NO_APPLICANT(기본사항에 없는 지원자)';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.SCHD_NO IS '채용 시스템 면접ID. 채용 면접 시스템의 면접ID. 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다';
 COMMENT ON COLUMN ITV_EXP_INTV_SCHD.STRT_DT IS '시작 시각. 면접일 포함';
@@ -539,10 +542,10 @@ COMMENT ON COLUMN ITV_EXP_PRE_RPT.CRT_CAUSE IS '만든 까닭. FIRST(처음) · 
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.ATMPT_CNT IS '시도 횟수. 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';
-COMMENT ON COLUMN ITV_EXP_PRE_RPT.CONT IS '내용. 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded. 모양은 신입과 같다). 다 만들기 전 · 실패는 NULL';
+COMMENT ON COLUMN ITV_EXP_PRE_RPT.CONT IS '내용. 2026-12-24 부터 만든 줄은 늘 NULL(이 줄은 AI 를 부르지 않고 상태와 그때의 첨부파일만 적는다. 내용은 ITV_EXP_TYPE_RPT 에 있다). 그전에 만든 줄은 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류. 다 만들면 NULL';
-COMMENT ON COLUMN ITV_EXP_PRE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
-COMMENT ON COLUMN ITV_EXP_PRE_RPT.PROMPT_VER IS '지시문 판. 만들 때 쓴 지시문 판(서버가 정한 글자. 지금 common-report-v2). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
+COMMENT ON COLUMN ITV_EXP_PRE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 2026-12-24 부터 만든 줄은 늘 NULL(AI 를 부르지 않는다). 그전에 만든 줄은 만들 때 쓴 모델';
+COMMENT ON COLUMN ITV_EXP_PRE_RPT.PROMPT_VER IS '지시문 판. 2026-12-24 부터 만든 줄은 늘 NULL(AI 를 부르지 않는다). 그전에 만든 줄은 만들 때 쓴 지시문 판(common-report-v2)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.GEN_DT IS '생성 완료 일시. 다 만든 때';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.REG_ID IS '등록아이디. 만들기를 시작한 사람의 녹스아이디(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.REG_DT IS '등록일. 넣은 때';
@@ -631,11 +634,11 @@ COMMENT ON COLUMN ITV_EXP_TYPE_RPT.ATMPT_CNT IS '시도 횟수. 이 한 번 만�
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류';
-COMMENT ON COLUMN ITV_EXP_TYPE_RPT.SUMM_ITM IS '요약. 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15)';
-COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CHK_PNT IS '면접 중 핵심 검증사항. JSON 배열 [{ questionTypeId, questionTypeName, title, content }]: 만든 질문 유형만, 요약과 같은 차례. 질문은 묶음의 이 줄에서 같은 질문 유형의 것을 쓴다. 다 만들기 전 · 실패는 NULL(2026-12-15)';
-COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CARR_SUMM IS '학력 · 경력 요약. 그 면접 종류에서 볼 학력 · 경력 요약. JSON { headline, text }(화면 사전 리포트의 학력 · 경력 요약). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL이고, 그때 화면은 공통 이력을 보인다(2026-12-15)';
-COMMENT ON COLUMN ITV_EXP_TYPE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
-COMMENT ON COLUMN ITV_EXP_TYPE_RPT.PROMPT_VER IS '지시문 판. 서버가 정한 글자(지금 kind-report-v6). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL';
+COMMENT ON COLUMN ITV_EXP_TYPE_RPT.SUMM_ITM IS '요약. 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15). 2026-12-24 부터 만든 줄은 늘 NULL(요약 칸이 없다)';
+COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CHK_PNT IS '면접 중 핵심 검증사항. 화면의 검증해야 할 내용. JSON 배열 [{ questionTypeId, questionTypeName, issue, reason, priority, evidence[{ source, quote }] }]: 우선순위가 높은 것부터(2026-12-24). 그전에 만든 줄은 [{ questionTypeId, questionTypeName, title, content }]. 다 만들기 전 · 실패는 NULL';
+COMMENT ON COLUMN ITV_EXP_TYPE_RPT.CARR_SUMM IS '학력 · 경력 요약. 화면의 핵심 이력. JSON 배열 [{ title, summary, evidence[{ source, quote }] }](2026-12-24). 그전에 만든 줄은 그 면접 종류에서 볼 학력 · 경력 요약 JSON { headline, text }. 다 만들기 전 · 실패는 NULL';
+COMMENT ON COLUMN ITV_EXP_TYPE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 2026-12-24 부터 만든 줄은 늘 NULL(새 Agent 는 쓴 모델을 돌려주지 않는다). 그전에 만든 줄은 만들 때 쓴 모델';
+COMMENT ON COLUMN ITV_EXP_TYPE_RPT.PROMPT_VER IS '지시문 판. 서버가 정한 글자(지금 new-agent-report-v1, 그전 kind-report-v6). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.GEN_DT IS '생성 완료 일시. 다 만든 때. 결과가 나오면 채운다';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.REG_ID IS '등록아이디. 만들기를 누른 사람의 녹스아이디. 작업이 만들었으면 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_TYPE_RPT.REG_DT IS '등록일. 만들기 시작한 때';
@@ -710,7 +713,7 @@ COMMENT ON COLUMN ITV_EXP_QST_MST.LAST_ATMPT_DT IS '마지막 시도 일시. 마
 COMMENT ON COLUMN ITV_EXP_QST_MST.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';
 COMMENT ON COLUMN ITV_EXP_QST_MST.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패는 마지막 오류. 다 만든 줄에도 개수 부족(SHORT) · 대체 질문(FALLBACK)의 까닭, 기본 질문이 그사이 바뀌어 쓰지 않는 페르소나 묶음의 까닭을 적는다. 그 밖에는 NULL';
 COMMENT ON COLUMN ITV_EXP_QST_MST.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
-COMMENT ON COLUMN ITV_EXP_QST_MST.PROMPT_VER IS '지시문 판. 기본 묶음 questions-v4 · 페르소나 묶음 restyle-v1(서버가 정한 글자). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
+COMMENT ON COLUMN ITV_EXP_QST_MST.PROMPT_VER IS '지시문 판. 새 Agent 가 만든 묶음은 기본 · 페르소나 묶음 모두 new-agent-questions-v1(서버가 정한 글자. 2026-12-24 앞의 줄은 questions-v4 · restyle-v1). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.GEN_DT IS '생성 완료 일시. 다 만든 때';
 COMMENT ON COLUMN ITV_EXP_QST_MST.REG_ID IS '등록아이디. 만들기를 시작한 사람의 녹스아이디(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM. 페르소나 묶음은 늘 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_QST_MST.REG_DT IS '등록일. 넣은 때';
@@ -749,6 +752,7 @@ CREATE TABLE ITV_EXP_QST_DTL (
   FIRST_QST_SCORE  NUMBER(3),
   EXPT_ANS_TYPE    VARCHAR2(400 CHAR),
   EVAL_GUIDE       VARCHAR2(400 CHAR),
+  RATNL            VARCHAR2(1000 CHAR),
   REG_ID           VARCHAR2(75 CHAR) NOT NULL,
   REG_DT           TIMESTAMP NOT NULL,
   UPD_ID           VARCHAR2(75 CHAR) NOT NULL,
@@ -762,12 +766,12 @@ CREATE TABLE ITV_EXP_QST_DTL (
   CONSTRAINT CK_ITV_EXP_QST_DTL_05 CHECK (PRNT_QST_ID IS NULL OR PRNT_QST_ID <> QST_ID),
   CONSTRAINT CK_ITV_EXP_QST_DTL_06 CHECK (FIRST_QST_SCORE IS NULL OR (FIRST_QST_SCORE BETWEEN 0 AND 100)),
   CONSTRAINT CK_ITV_EXP_QST_DTL_07 CHECK (DFLT_QST_ID IS NULL OR DFLT_QST_ID <> QST_ID),
-  CONSTRAINT CK_ITV_EXP_QST_DTL_08 CHECK (PRNT_QST_ID IS NULL OR (QST_TYPE_ID IS NULL AND QST_TYPE_NM IS NULL AND QST_TYPE_PRIO IS NULL AND FLBK_YN = 'N' AND FIRST_QST_SCORE IS NULL AND EXPT_ANS_TYPE IS NULL AND EVAL_GUIDE IS NULL)),
+  CONSTRAINT CK_ITV_EXP_QST_DTL_08 CHECK (PRNT_QST_ID IS NULL OR (QST_TYPE_ID IS NULL AND QST_TYPE_NM IS NULL AND QST_TYPE_PRIO IS NULL AND FLBK_YN = 'N' AND FIRST_QST_SCORE IS NULL AND EXPT_ANS_TYPE IS NULL AND EVAL_GUIDE IS NULL AND RATNL IS NULL)),
 );
 COMMENT ON TABLE ITV_EXP_QST_DTL IS '경력 면접 질문. 묶음 안의 질문 하나 또는 예상 꼬리 질문 하나가 한 줄. 면접 전에 만든 것이다(면접 중 추천은 꼬리 질문 추천 표)';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.QST_ID IS '질문 ID. EQI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 EQI2026120500000001. 시퀀스 ITV_QST_SEQ';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.QST_SET_ID IS '질문 묶음 ID. 어느 묶음의 질문인가 → ITV_EXP_QST_MST.QST_SET_ID';
-COMMENT ON COLUMN ITV_EXP_QST_DTL.PRNT_QST_ID IS '위 질문 ID. 예상 꼬리 질문이면 위 질문 → ITV_EXP_QST_DTL.QST_ID. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 비어 있다(CK_ITV_EXP_QST_DTL_08. 2026-12-15)';
+COMMENT ON COLUMN ITV_EXP_QST_DTL.PRNT_QST_ID IS '위 질문 ID. 예상 꼬리 질문이면 위 질문 → ITV_EXP_QST_DTL.QST_ID. 준비된 질문은 NULL. 꼬리 질문이면 질문 유형 · 우선순위 · 대체 질문 · 첫 질문 지수 · 예상 답변 유형 · 평가 가이드 · 선정 근거는 비어 있다(CK_ITV_EXP_QST_DTL_08. 2026-12-15)';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.QST_TYPE_ID IS '질문 유형 ID. 어느 질문 유형으로 만들었나 → ITV_QST_TYPE.QST_TYPE_ID. 예상 꼬리 질문 · 질문 유형 없이 만든 질문은 NULL';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.DFLT_QST_ID IS '기본 질문 ID. 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → ITV_EXP_QST_DTL.QST_ID(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.COPY_FROM_QST_ID IS '옮겨 적은 원래 질문 ID. 고른 질문만 다시 만들 때 바탕 묶음에서 옮겨 적은 줄 → ITV_EXP_QST_DTL.QST_ID';
@@ -778,7 +782,8 @@ COMMENT ON COLUMN ITV_EXP_QST_DTL.QST_TYPE_PRIO IS '질문 유형 우선순위. 
 COMMENT ON COLUMN ITV_EXP_QST_DTL.QST_TXT IS '질문 글';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.FIRST_QST_SCORE IS '첫 질문 지수. 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다)';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.EXPT_ANS_TYPE IS '예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15)';
-COMMENT ON COLUMN ITV_EXP_QST_DTL.EVAL_GUIDE IS '평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15)';
+COMMENT ON COLUMN ITV_EXP_QST_DTL.EVAL_GUIDE IS '평가 가이드. 답을 볼 기준. 새 Agent 가 만든 질문은 한 문단(2026-12-24), 앞의 방식은 줄바꿈으로 이은 0 ~ 4줄. 준비된 질문만';
+COMMENT ON COLUMN ITV_EXP_QST_DTL.RATNL IS '선정 근거. AI가 이 질문을 고른 까닭(새 Agent 의 rationale. 2026-12-24. 신입과 같다). 준비된 질문만(옮겨 적은 줄 · 페르소나 줄은 원래 줄의 값), 예상 꼬리 질문과 앞의 방식으로 만든 질문은 NULL';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.REG_ID IS '등록아이디. 그 묶음의 등록아이디와 같다(페르소나 묶음의 줄은 SYSTEM)';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_EXP_QST_DTL.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';

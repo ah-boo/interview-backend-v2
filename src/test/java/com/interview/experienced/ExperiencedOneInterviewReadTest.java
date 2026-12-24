@@ -59,7 +59,7 @@ class ExperiencedOneInterviewReadTest extends ApiTestSupport {
         assertThat(apiGet(admin, BASE + "/applicants").expect(200).json.get("total").asInt()).as("지원자가 여럿이다").isGreaterThan(3);
         JsonNode item = null;
         for (JsonNode x : apiGet(admin, BASE + "/schedule?q=" + APPLICANT).expect(200).json.get("items")) {
-            if ("JOB".equals(x.get("interviewType").asText())) {
+            if ("TECH".equals(x.get("interviewType").asText())) {
                 item = x;
             }
         }
@@ -110,7 +110,7 @@ class ExperiencedOneInterviewReadTest extends ApiTestSupport {
         api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
         JsonNode item = null;
         for (JsonNode x : apiGet(admin, BASE + "/schedule?q=" + APPLICANT).expect(200).json.get("items")) {
-            if ("JOB".equals(x.get("interviewType").asText())) {
+            if ("TECH".equals(x.get("interviewType").asText())) {
                 item = x;
             }
         }

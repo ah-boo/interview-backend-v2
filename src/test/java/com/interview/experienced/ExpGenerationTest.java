@@ -77,6 +77,8 @@ class ExpGenerationTest extends ApiTestSupport {
     private ExpKindReportRepository kindRepository;
     @Autowired
     private ExperiencedProperties props;
+    @Autowired
+    private com.interview.agent.FakeAgentClient fakeAgent;
 
     @org.junit.jupiter.api.BeforeEach
     void makeBothKindsAtOnce() {
@@ -145,8 +147,9 @@ class ExpGenerationTest extends ApiTestSupport {
         ExpPreInterviewReport report = currentReport();
         assertThat(report.getId()).matches("EPR[0-9]{16}");
         assertThat(report.getGenerationStatus()).isEqualTo("SUCCEEDED");
-        assertThat(report.getContent().path("headline").asText()).isNotEmpty();
-        assertThat(report.getContent().has("excluded")).isTrue();
+        // 공통 줄은 AI 를 부르지 않는다(2026-12-24): 내용이 없고, 면접 종류별 줄이 새 Agent 로 만든 핵심 이력을 가진다
+        assertThat(report.getContent()).isNull();
+        assertThat(report.getAiModelName()).isNull();
         assertThat(report.getGeneratedAt()).isNotNull();
         List<ExpAttachment> files = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(NEXT);
         assertThat(files).isNotEmpty();
@@ -186,7 +189,7 @@ class ExpGenerationTest extends ApiTestSupport {
         }
         JsonNode detail = apiGet(admin, BASE + "/applicants/" + NEXT).expect(200).json;
         for (JsonNode i : detail.get("interviews")) {
-            if ("JOB".equals(i.get("interviewType").asText())) {
+            if ("TECH".equals(i.get("interviewType").asText())) {
                 for (ExpQuestionSet s : sets) {
                     if (s.getAgentId().equals(i.get("agent").get("id").asText())) {
                         job = s;
@@ -481,35 +484,47 @@ class ExpGenerationTest extends ApiTestSupport {
                 assertThat(k.getCreationCause()).isEqualTo(ExpQuestionSet.CAUSE_MANUAL);
                 assertThat(k.getPreInterviewReportId()).isEqualTo(currentReport().getId());
                 assertThat(k.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_KIND);
-                // 요약과 확인할 점은 리포트 줄의 JSON 칸 둘에 들어 있다(2026-12-15)
-                assertThat(k.getSummaryItems().size()).isEqualTo(2);
-                assertThat(k.getSummaryItems().get(0).get("questionTypeId").asText()).startsWith("QTP");
+                // 새 Agent 의 리포트(2026-12-24): 핵심 이력은 CARR_SUMM, 검증해야 할 내용은 CHK_PNT 에 있고 요약 칸은 비운다
+                assertThat(k.getSummaryItems()).isNull();
+                assertThat(k.getAiModelName()).isNull();
+                assertThat(k.getCareerSummary().isArray()).isTrue();
+                assertThat(k.getCareerSummary().get(0).get("title").asText()).isNotEmpty();
+                assertThat(k.getCareerSummary().get(0).get("evidence").get(0).get("quote").asText()).isNotEmpty();
                 assertThat(k.getCheckPoints().size()).isEqualTo(2);
-                assertThat(k.getCheckPoints().get(0).get("title").asText()).isNotEmpty();
-                assertThat(k.getCareerSummary().get("headline").asText()).isNotEmpty();
+                assertThat(k.getCheckPoints().get(0).get("questionTypeId").asText()).startsWith("QTP");
+                assertThat(k.getCheckPoints().get(0).get("questionTypeName").asText()).isNotEmpty();
+                assertThat(k.getCheckPoints().get(0).get("issue").asText()).isNotEmpty();
+                // 앞의 질문 경로는 검증해야 할 내용을 확인할 점(제목 · 설명)으로 읽는다
                 List<ExpCheckPoint> rows = ExpCheckPoint.of(k);
                 assertThat(rows).hasSize(2);
                 assertThat(rows.get(0).getQuestionTypeId()).startsWith("QTP");
+                assertThat(rows.get(0).getTitle()).isEqualTo(k.getCheckPoints().get(0).get("issue").asText());
+                assertThat(rows.get(0).getContent()).isEqualTo(k.getCheckPoints().get(0).get("reason").asText());
             }
         }
         assertThat(kindIds).hasSize(brief.get("interviews").size());
-        assertThat(currentReport().getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_COMMON);
+        // 공통 줄은 AI 를 부르지 않는다(2026-12-24): 상태와 그때의 첨부파일만 적는다
+        assertThat(currentReport().getPromptVersion()).isNull();
+        assertThat(currentReport().getContent()).isNull();
         for (JsonNode i : brief.get("interviews")) {
             JsonNode kind = i.get("kindSummary");
             assertThat(kind.get("status").asText()).isEqualTo("SUCCEEDED");
+            assertThat(kind.get("keyCareers").size()).isEqualTo(1);
+            assertThat(kind.get("verificationItems").size()).isEqualTo(2);
+            assertThat(kind.get("verificationItems").get(0).get("reason").asText()).isNotEmpty();
+            assertThat(kind.get("career").isNull()).isTrue();
             assertThat(kind.get("items").size()).isEqualTo(2);
-            assertThat(kind.get("items").get(0).get("summary").asText()).isNotEmpty();
             assertThat(kind.get("items").get(0).get("checkPoint").get("title").asText()).isNotEmpty();
             // 질문은 그대로다: 앞의 리포트로 만든 질문이라 확인할 점이 없고, 사전 리포트를 따로 다시 만든 뒤의 질문이 아니다
             assertThat(i.get("briefChanged").asBoolean()).isTrue();
             assertThat(i.get("questions").get(0).get("checkPoint").isNull()).isTrue();
         }
 
-        // 질문을 다시 만들면 지금 면접 종류별 리포트의 확인할 점 하나에서 질문 하나를 만든다(질문 유형이 둘이라 모자람)
+        // 질문을 다시 만들면 새 Agent 가 질문 유형마다 하나씩 만든다(2026-12-24. 질문 유형이 둘이라 모자람). 확인할 점은 질문 유형으로 찾는다
         for (JsonNode i : brief.get("interviews")) {
             api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"" + i.get("interviewType").asText() + "\"}").expect(200);
         }
-        await("확인할 점에서 만든 질문", new Callable<Boolean>() {
+        await("새 Agent 가 만든 질문", new Callable<Boolean>() {
             @Override
             public Boolean call() throws Exception {
                 return !anyInFlight();
@@ -518,22 +533,25 @@ class ExpGenerationTest extends ApiTestSupport {
         JsonNode d = apiGet(admin, url).expect(200).json;
         for (JsonNode i : d.get("interviews")) {
             assertThat(i.get("status").asText()).isEqualTo("SHORT");
-            assertThat(i.get("questions").size()).as("확인할 점마다 질문 하나").isEqualTo(2);
+            assertThat(i.get("questions").size()).as("질문 유형마다 질문 하나").isEqualTo(2);
             assertThat(i.get("briefChanged").asBoolean()).isFalse();
             JsonNode item = i.get("kindSummary").get("items").get(0);
             JsonNode q = i.get("questions").get(0);
             assertThat(q.get("typeName").asText()).isEqualTo(item.get("questionTypeName").asText());
             assertThat(q.get("checkPoint").get("title").asText()).isEqualTo(item.get("checkPoint").get("title").asText());
             assertThat(q.get("fallback").asBoolean()).isFalse();
-            // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(E2. 2026-12-15): 확인할 점에서 만든 질문에 있다
-            assertThat(q.get("firstScore").asInt()).isBetween(0, 100);
-            assertThat(q.get("answerTypes").size()).isGreaterThan(0);
-            assertThat(q.get("guide").size()).isGreaterThan(0);
+            // 첫 질문 지수 · 평가 가이드(한 문단) · 선정 근거가 있고, 예상 답변 유형은 새 Agent 에 없어 비어 있다(2026-12-24)
+            assertThat(q.get("firstScore").asInt()).isEqualTo(90);
+            assertThat(q.get("answerTypes").size()).isEqualTo(0);
+            assertThat(q.get("guide").size()).isEqualTo(1);
+            assertThat(q.get("rationale").asText()).isNotEmpty();
+            assertThat(q.get("followUps").size()).isGreaterThan(0);
         }
         for (ExpQuestionSet s : defaultSets()) {
             if (s.isCurrent()) {
                 assertThat(kindIds).contains(s.getKindReportId());
-                assertThat(s.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_QUESTIONS);
+                assertThat(s.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_NEW_QUESTIONS);
+                assertThat(s.getAiModelName()).isNull();
                 // 확인할 점은 따로 잇지 않고, 묶음의 리포트에서 질문 유형으로 찾는다(2026-12-15)
                 List<ExpCheckPoint> points = ExpCheckPoint.of(kindRepository.findById(s.getKindReportId()).get());
                 int linked = 0;
@@ -541,7 +559,8 @@ class ExpGenerationTest extends ApiTestSupport {
                     if (q.getParentQuestionId() == null && !q.isFallback() && ExpCheckPoint.find(points, q.getQuestionTypeId()) != null) {
                         linked++;
                         assertThat(q.getFirstQuestionScore()).isNotNull();
-                        assertThat(q.getEvaluationGuide()).contains("\n");
+                        assertThat(q.getEvaluationGuide()).isNotEmpty();
+                        assertThat(q.getRationale()).isNotEmpty();
                     }
                 }
                 assertThat(linked).isEqualTo(2);
@@ -568,7 +587,7 @@ class ExpGenerationTest extends ApiTestSupport {
 
     private static JsonNode jobOf(JsonNode d) {
         for (JsonNode i : d.get("interviews")) {
-            if ("JOB".equals(i.get("interviewType").asText())) {
+            if ("TECH".equals(i.get("interviewType").asText())) {
                 return i;
             }
         }
@@ -608,6 +627,16 @@ class ExpGenerationTest extends ApiTestSupport {
         for (ExpQuestionSet s : defaultSets()) {
             assertThat(s.getPersonaId()).as("기본 묶음은 페르소나 없이").isNull();
         }
+        // 질문 스타일별 판은 기본 질문과 함께 온 것으로 바로 넣는다(2026-12-24. API 명세 18.5): 말투 바꾸기를 따로 부르지 않는다
+        int styledSets = 0;
+        for (ExpQuestionSet s : setRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicant))) {
+            if (s.isPersonaSet() && s.isCurrent()) {
+                styledSets++;
+                assertThat(s.getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_NEW_QUESTIONS);
+                assertThat(s.getAiModelName()).isNull();
+            }
+        }
+        assertThat(styledSets).isGreaterThanOrEqualTo(enabled.size());
         JsonNode persona = enabled.get(1);
         final String pid = persona.get("id").asText();
         String mark = "[" + persona.get("name").asText() + "] ";
@@ -625,13 +654,13 @@ class ExpGenerationTest extends ApiTestSupport {
             assertThat(q.get("typeName").asText()).isEqualTo(b.get("typeName").asText());
         }
         // 페르소나 질문의 id 로는 고르지 못한다. 없는 페르소나는 404
-        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"JOB\",\"questionIds\":[\""
+        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"TECH\",\"questionIds\":[\""
                 + styled.get("questions").get(0).get("id").asText() + "\"]}").expect(409);
         apiGet(admin, url + "?personaId=PSN0000000000000000").expect(404);
 
         // 고른 질문만 다시 만들기: 새 기본 묶음의 페르소나 묶음은 고른 질문만 말투를 바꾸고 나머지는 앞 페르소나 묶음에서 옮겨 적는다
         final String picked = base.get("questions").get(0).get("id").asText();
-        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + picked + "\"]}").expect(200);
+        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"TECH\",\"questionIds\":[\"" + picked + "\"]}").expect(200);
         await("고른 질문과 그 페르소나 질문", new Callable<Boolean>() {
             @Override
             public Boolean call() throws Exception {
@@ -653,6 +682,47 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(made.getCopiedFromQuestionId()).isNull();
         assertThat(copied.getCopiedFromQuestionId()).isEqualTo(origin.getId());
         assertThat(origin.getQuestionSetId()).isNotEqualTo(copied.getQuestionSetId());
+        // 다시 만든 질문은 새 Agent 의 것이다(2026-12-24. API 명세 18.5 regenerate_question): 유형 · 순서는 그대로, 선정 근거와 첫 질문 지수가 온다
+        assertThat(base2.get("questions").get(0).get("text").asText()).startsWith("다시 만든 질문 ");
+        assertThat(base2.get("questions").get(0).get("typeName").asText()).isEqualTo(base.get("questions").get(0).get("typeName").asText());
+        assertThat(made.getRationale()).isNotNull();
+        assertThat(made.getFirstQuestionScore()).isEqualTo(55);
+        assertThat(setRepository.findById(made.getQuestionSetId()).get().getPromptVersion()).isEqualTo(ExpGeneration.PROMPT_NEW_QUESTIONS);
+        com.interview.agent.dto.NewGradAgentDtos.ExistingRequest sent = null;
+        for (Object r : fakeAgent.getRecorded()) {
+            if (r instanceof com.interview.agent.dto.NewGradAgentDtos.ExistingRequest
+                    && picked.equals(((com.interview.agent.dto.NewGradAgentDtos.ExistingRequest) r).getTargetQuestionId())) {
+                sent = (com.interview.agent.dto.NewGradAgentDtos.ExistingRequest) r;
+            }
+        }
+        assertThat(sent).as("새 Agent 에 대상 질문과 지금 질문 전체를 보낸다").isNotNull();
+        assertThat(sent.getApplicantId()).isEqualTo(applicant);
+        assertThat(sent.getInterviewType()).isEqualTo("JOB");
+        assertThat(sent.getQuestions().size()).isEqualTo(base.get("questions").size());
+
+        // 예상 꼬리질문 하나만 고르면(regenerate_follow_up) 그 꼬리질문만 바뀐다. 페르소나 묶음도 그 줄만 새 글이고 나머지는 옮겨 적는다
+        final JsonNode second = base2.get("questions").get(1);
+        api(HttpMethod.POST, admin, url + "/questions/regenerate",
+                "{\"interviewType\":\"TECH\",\"questionIds\":[\"" + second.get("id").asText() + "#f0\"]}").expect(200);
+        await("고른 예상 꼬리질문과 그 페르소나 질문", new Callable<Boolean>() {
+            @Override
+            public Boolean call() throws Exception {
+                JsonNode x = apiGet(admin, url).expect(200).json;
+                return !jobOf(x).get("questions").get(1).get("id").asText().equals(second.get("id").asText()) && personasReady(x);
+            }
+        });
+        JsonNode base3 = jobOf(apiGet(admin, url).expect(200).json);
+        JsonNode styled3 = jobOf(apiGet(admin, url + "?personaId=" + pid).expect(200).json);
+        JsonNode second3 = base3.get("questions").get(1);
+        assertThat(second3.get("text").asText()).as("질문은 그대로").isEqualTo(second.get("text").asText());
+        assertThat(second3.get("followUps").get(0).asText()).startsWith("다시 만든 예상 꼬리질문 ");
+        assertThat(second3.get("followUps").get(1).asText()).isEqualTo(second.get("followUps").get(1).asText());
+        assertThat(styled3.get("personaStale").asBoolean()).isFalse();
+        assertThat(styled3.get("questions").get(1).get("text").asText()).as("옮겨 적음").isEqualTo(styled2.get("questions").get(1).get("text").asText());
+        assertThat(styled3.get("questions").get(1).get("followUps").get(0).asText()).isEqualTo(mark + second3.get("followUps").get(0).asText());
+        assertThat(styled3.get("questions").get(1).get("followUps").get(1).asText())
+                .isEqualTo(styled2.get("questions").get(1).get("followUps").get(1).asText());
+        assertThat(styled3.get("questions").get(0).get("text").asText()).isEqualTo(styled2.get("questions").get(0).get("text").asText());
 
         // 새로 켠 페르소나: 불러오기 때 그 페르소나 묶음만 만든다. 지우면 칩에서 빠진다
         // 사용 중인 페르소나는 다섯까지다(2026-12-15). 다섯이 켜져 있으면 하나(pid 가 아닌 마지막 것)를 잠시 꺼 자리를 낸다
@@ -703,12 +773,12 @@ class ExpGenerationTest extends ApiTestSupport {
         final String url = BASE + "/applicants/" + applicant;
         JsonNode interviews = apiGet(admin, url).expect(200).json.get("interviews");
         assertThat(interviews.size()).as("기술면접과 HR면접").isGreaterThanOrEqualTo(2);
-        assertThat(interviews.get(0).get("interviewType").asText()).as("면접 종류의 순서는 기술(JOB) → HR(PERSONALITY)이다").isEqualTo("JOB");
-        assertThat(interviews.get(1).get("interviewType").asText()).isEqualTo("PERSONALITY");
+        assertThat(interviews.get(0).get("interviewType").asText()).as("면접 종류의 순서는 기술(TECH) → HR(HR)이다").isEqualTo("TECH");
+        assertThat(interviews.get(1).get("interviewType").asText()).isEqualTo("HR");
         String jobAgent = interviews.get(0).get("agent").get("id").asText();
         String otherAgent = interviews.get(1).get("agent").get("id").asText();
         JsonNode kinds = apiGet(admin, BASE + "/applicants?size=1").expect(200).json.get("interviewKinds");
-        assertThat(kinds.get(0).get("interviewType").asText()).isEqualTo("JOB");
+        assertThat(kinds.get(0).get("interviewType").asText()).isEqualTo("TECH");
         assertThat(kinds.get(0).has("regenTargets")).isTrue();
 
         // 질문 묶음은 리포트의 확인할 점에서 질문을 만들었을 때 그 리포트를 적는다. 확인할 점은 질문 유형이 있어야 생기므로 기술면접에 둘 넣고 끝나면 지운다
@@ -736,13 +806,13 @@ class ExpGenerationTest extends ApiTestSupport {
         String report = currentReport().getId();
         jobSet.setGenerationResult(ExpQuestionSet.SHORT);
         setRepository.save(jobSet);
-        int jobTargets = find(apiGet(admin, BASE + "/applicants?size=1").expect(200).json.get("interviewKinds"), "JOB").get("regenTargets").asInt();
+        int jobTargets = find(apiGet(admin, BASE + "/applicants?size=1").expect(200).json.get("interviewKinds"), "TECH").get("regenTargets").asInt();
         assertThat(jobTargets).isGreaterThanOrEqualTo(1);
 
         assertThat(api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", "{\"interviewType\":\"NOPE\"}").expect(400).json.get("code").asText())
                 .isEqualTo("VALIDATION");
-        JsonNode accepted = api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", "{\"interviewType\":\"JOB\"}").expect(200).json;
-        assertThat(accepted.get("interviewType").asText()).isEqualTo("JOB");
+        JsonNode accepted = api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", "{\"interviewType\":\"TECH\"}").expect(200).json;
+        assertThat(accepted.get("interviewType").asText()).isEqualTo("TECH");
         assertThat(accepted.get("applicants").asInt()).as("목록의 수와 같다").isEqualTo(jobTargets);
         assertThat(accepted.get("sets").asInt()).as("지원자마다 기술면접 하나만").isEqualTo(jobTargets);
         awaitSettled();

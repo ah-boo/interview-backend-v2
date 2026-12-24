@@ -47,7 +47,7 @@ class ExpRoomWritesTest extends ApiTestSupport {
         JsonNode row = null;
         for (JsonNode x : apiGet(admin, "/api/v1/experienced/schedule").expect(200).json.get("items")) {
             // 기술면접을 고른다: HR면접의 질문은 기술면접이 끝난 뒤에 만들어져(2026-12-21) 아직 없을 수 있다
-            if ("JOB".equals(x.get("interviewType").asText())
+            if ("TECH".equals(x.get("interviewType").asText())
                     && x.get("date").asText().compareTo(today) > 0 && "SCHEDULED".equals(x.get("status").asText()) && !x.get("kindMissing").asBoolean()
                     && x.get("interviewers").size() >= 2 && (row == null || x.get("date").asText().compareTo(row.get("date").asText()) >= 0)) {
                 row = x;

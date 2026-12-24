@@ -548,7 +548,7 @@ erDiagram
 | `INTV_ID` | VARCHAR2(20 CHAR) | N |  | 면접 키. 우리가 만든다. 화면 주소 · Agent 연결 · 면접 방 · 메모 · 평가 · 리포트 · 메일이 이 키를 쓴다(2026-12-05 사용자 "면접 키값을 우리가 만들어 사용하고 채용면접시스템에서 주는 건 기록용으로"). `EIV` + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 `EIV2026120500000001`. 시퀀스 `ITV_EXP_SEQ` | - |
 | `SCHD_NO` | VARCHAR2(30 CHAR) | N |  | 채용 면접 시스템의 면접ID. 기록용. 다시 불러올 때 같은 면접을 찾는 데만 쓴다 | 면접ID |
 | `APLCNT_NO` | VARCHAR2(20 CHAR) | N |  | 지원자ID. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID. 2026-12-05 사용자) | 지원자ID |
-| `INTV_TYPE_CD` | VARCHAR2(30 CHAR) | N |  | 면접 종류 코드. 경력 에이전트의 면접 종류 코드(`ITV_AGENT_MST.INTV_TYPE_CD`)와 견준다 | 면접 종류 |
+| `INTV_TYPE_CD` | VARCHAR2(30 CHAR) | N |  | 면접 종류 코드. 기술면접 `TECH` · HR면접 `HR`(2026-12-24). 경력 에이전트의 면접 종류 코드(`ITV_AGENT_MST.INTV_TYPE_CD`)와 견준다 | 면접 종류 |
 | `STRT_DT` | TIMESTAMP | N |  | 시작 시각(면접일 포함) | 시작 시각 |
 | `END_DT` | TIMESTAMP | Y |  | 끝 시각(이 시각은 포함하지 않음) | 끝 시각 |
 | `PLACE_NM` | VARCHAR2(100 CHAR) | Y |  | 장소 | 장소 |
@@ -806,6 +806,7 @@ erDiagram
 | `FIRST_QST_SCORE` | NUMBER(3) | Y |  | 첫 질문 지수 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다). `CHECK (FIRST_QST_SCORE IS NULL OR (FIRST_QST_SCORE BETWEEN 0 AND 100))` | - |
 | `EXPT_ANS_TYPE` | VARCHAR2(400 CHAR) | Y |  | 예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) | - |
 | `EVAL_GUIDE` | VARCHAR2(400 CHAR) | Y |  | 평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) | - |
+| `RATNL` | VARCHAR2(1000 CHAR) | Y |  | 선정 근거. AI가 이 질문을 고른 까닭(새 Agent 의 `rationale`. 2026-12-24 더함. 신입 `ITV_NEW_QST_DTL.RATNL` 과 같다). 준비된 질문만(옮겨 적은 줄 · 페르소나 줄은 원래 줄의 값), 예상 꼬리 질문과 앞의 방식으로 만든 질문은 NULL. 꼬리 질문 줄은 비운다(`CK_ITV_EXP_QST_DTL_08`) | - |
 | `FLBK_YN` | VARCHAR2(1 CHAR) | N |  | 대체 질문인가 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |
 | `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 넣은 사람의 녹스아이디(관리자 · 면접위원). 서버 작업(불러오기 · 자동 생성 · 면접 AI · 메일)이 넣었으면 `SYSTEM` | - |

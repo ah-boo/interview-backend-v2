@@ -13,8 +13,8 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.FakeAgentClient;
-import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.FollowUpTestDtos;
+import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.Agent;
 import com.interview.agentconfig.entity.ReportItem;
@@ -88,7 +88,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         List<JsonNode> seeded = new ArrayList<JsonNode>();
         for (JsonNode a : items) {
             String code = a.get("interviewType").asText();
-            if ("PERSONALITY".equals(code) || "JOB".equals(code)) {
+            if (InterviewType.of(code) != null) {
                 seeded.add(a);
             }
         }
@@ -102,7 +102,7 @@ class AgentConfigApiTest extends ApiTestSupport {
             assertThat(a.get("id").asText()).matches("AGT\\d{16}");
             assertThat(a.get("track").asText()).isEqualTo(experienced ? "EXPERIENCED" : "NEW_GRAD");
             assertThat(a.get("applicantType").asText()).isEqualTo(types[n / 2]);
-            assertThat(a.get("interviewType").asText()).isEqualTo(job ? "JOB" : "PERSONALITY");
+            assertThat(a.get("interviewType").asText()).isEqualTo(experienced ? (job ? "TECH" : "HR") : (job ? "JOB" : "PERSONALITY"));
             assertThat(a.get("name").asText()).isEqualTo(experienced ? (job ? "기술면접" : "HR면접") : (job ? "기술면접" : "임원면접"));
             assertThat(a.get("order").asInt()).isEqualTo(n % 2 + 1);
             assertThat(a.get("liveEnabled").asBoolean()).isEqualTo(experienced);
@@ -185,7 +185,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertCode(api(HttpMethod.POST, admin, AGENTS,
                 "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER\",\"name\":\"임원검증 면접\",\"code\":\"bad code!\"}"), 400, "VALIDATION");
         assertCode(api(HttpMethod.POST, admin, AGENTS,
-                "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER\",\"name\":\"임원검증 면접\",\"code\":\"job\"}"), 409, "AGENT_CODE_DUPLICATE");
+                "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER\",\"name\":\"임원검증 면접\",\"code\":\"tech\"}"), 409, "AGENT_CODE_DUPLICATE");
         JsonNode executive = api(HttpMethod.POST, admin, AGENTS,
                 "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER\",\"name\":\"임원검증 면접\",\"code\":\"t_exec-1\",\"liveEnabled\":true}")
                 .expect(200).json;
@@ -275,7 +275,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(apiGet(admin, AGENTS + "/" + reportOnly + "/report").expect(200).json.get("updatedAt").isNull()).isFalse();
 
         // 저장한 적 없는 면접 종류에서 복사하면 그 기본값이 복사된다(복사한 줄은 복사한 관리자가 저장한 것이다).
-        String seededJob = seededId("EXPERIENCED", "CAREER", "JOB");
+        String seededJob = seededId("EXPERIENCED", "CAREER", "TECH");
         String fromDefault = remember(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"PHD\","
                 + "\"name\":\"기본값 복사\",\"code\":\"T_COPY3\",\"copyFrom\":{\"agentId\":\"" + seededJob + "\"}}").expect(200).json);
         JsonNode copiedReport = apiGet(admin, AGENTS + "/" + fromDefault + "/report").expect(200).json;
@@ -321,7 +321,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         // 경력: 코드를 바꿀 수 있다(쓰인 곳이 없을 때). 형식과 중복을 본다.
         String experienced = newKind("EXPERIENCED", "CAREER_MASTER", "코드검증 면접", "T_OLD", false);
         String expUrl = AGENTS + "/" + experienced;
-        assertCode(api(HttpMethod.PATCH, admin, expUrl, "{\"code\":\"personality\"}"), 409, "AGENT_CODE_DUPLICATE");
+        assertCode(api(HttpMethod.PATCH, admin, expUrl, "{\"code\":\"hr\"}"), 409, "AGENT_CODE_DUPLICATE");
         assertCode(api(HttpMethod.PATCH, admin, expUrl, "{\"code\":\"한글\"}"), 400, "VALIDATION");
         JsonNode recoded = api(HttpMethod.PATCH, admin, expUrl, "{\"code\":\"t_new\"}").expect(200).json;
         assertThat(recoded.get("interviewType").asText()).isEqualTo("T_NEW");
@@ -363,8 +363,8 @@ class AgentConfigApiTest extends ApiTestSupport {
                 .expect(200).json);
 
         // 유형의 마지막 면접 종류는 지울 수 없다. 유형은 정해진 일곱 가지라, 처음 넣은 하나를 잠깐 지움 표시해 두고 확인한 뒤 되돌린다.
-        String kept = seededId("EXPERIENCED", "CAREER_MASTER", "PERSONALITY");
-        Agent hidden = agentRepository.findById(seededId("EXPERIENCED", "CAREER_MASTER", "JOB")).get();
+        String kept = seededId("EXPERIENCED", "CAREER_MASTER", "HR");
+        Agent hidden = agentRepository.findById(seededId("EXPERIENCED", "CAREER_MASTER", "TECH")).get();
         hidden.setDeleted(Boolean.TRUE);
         agentRepository.saveAndFlush(hidden);
         try {
@@ -543,11 +543,12 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(left.get(1).get("rank").asInt()).isEqualTo(1);
         assertThat(questionTypeRepository.findById(c).get().getSortOrder()).isEqualTo(2);
 
-        // 사전 리포트 요청(4.1)의 questionSetting 에 실린다
-        AgentDtos.QuestionSettingPart part = questionPrepService.findFor(Track.NEW_GRAD, "OPEN", apiGet(admin, AGENTS + "/" + id).json.get("interviewType").asText());
-        assertThat(part.getTypes().get(0).getRank()).isEqualTo(1);
-        assertThat(part.getTypes().get(0).getOnlyFill()).isTrue();
-        assertThat(part.getTypes().get(1).getGroup()).isEqualTo("경험 심층형");
+        // 새 Agent 가 읽어 가는 질문 유형 조회(API 명세 18.3)에 순위가 실린다(묶음 이름 · 모자랄 때만은 싣지 않는다). 켠 에이전트만 준다
+        api(HttpMethod.PATCH, admin, AGENTS + "/" + id, "{\"enabled\":true}").expect(200);
+        java.util.List<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule> rules = questionPrepService.lookupRules(Track.NEW_GRAD, "OPEN",
+                apiGet(admin, AGENTS + "/" + id).json.get("interviewType").asText());
+        assertThat(rules.get(0).getPriority()).isEqualTo(1);
+        assertThat(rules.get(1).getPriority()).isEqualTo(1);
     }
 
     private static String withExtra(String json, String extra) {
@@ -634,7 +635,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         }
         assertThat(names).contains("경력사항");
         List<String> expNames = new ArrayList<String>();
-        for (JsonNode s : apiGet(admin, AGENTS + "/" + seededId("EXPERIENCED", "CAREER", "JOB") + "/applicant-sources").expect(200).json
+        for (JsonNode s : apiGet(admin, AGENTS + "/" + seededId("EXPERIENCED", "CAREER", "TECH") + "/applicant-sources").expect(200).json
                 .get("items")) {
             expNames.add(s.get("name").asText());
             // 첨부파일의 글도 Agent 로 간다(2026-12-23)
@@ -777,12 +778,12 @@ class AgentConfigApiTest extends ApiTestSupport {
         JsonNode job = apiGet(admin, AGENTS + "/" + seededId("NEW_GRAD", "OPEN", "JOB") + "/report/default").expect(200).json;
         assertThat(job.get("items").get(0).get("name").asText()).isEqualTo("직무 역량");
         assertThat(job.get("items").get(0).get("description").asText()).isEqualTo("직무 지식과 경험을 구체적 사례로 설명하는가");
-        JsonNode expJob = apiGet(admin, AGENTS + "/" + seededId("EXPERIENCED", "CAREER", "JOB") + "/report").expect(200).json;
+        JsonNode expJob = apiGet(admin, AGENTS + "/" + seededId("EXPERIENCED", "CAREER", "TECH") + "/report").expect(200).json;
         assertThat(expJob.get("items")).hasSize(4);
         assertThat(expJob.get("items").get(0).get("name").asText()).isEqualTo("보유 역량 및 업무 경험 및 성과");
         assertThat(expJob.get("items").get(3).get("name").asText()).isEqualTo("종합의견");
         assertThat(expJob.get("items").get(3).get("description").asText()).isEqualTo("기술면접 전체를 종합한 의견");
-        JsonNode expHr = apiGet(admin, AGENTS + "/" + seededId("EXPERIENCED", "CAREER", "PERSONALITY") + "/report/default").expect(200).json;
+        JsonNode expHr = apiGet(admin, AGENTS + "/" + seededId("EXPERIENCED", "CAREER", "HR") + "/report/default").expect(200).json;
         assertThat(expHr.get("items").get(3).get("description").asText()).isEqualTo("HR면접 전체를 종합한 의견");
         JsonNode personality = apiGet(admin, AGENTS + "/" + seededId("NEW_GRAD", "OPEN", "PERSONALITY") + "/report").expect(200).json;
         assertThat(personality.get("items").get(2).get("name").asText()).isEqualTo("가치관");

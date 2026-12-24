@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.dto.Track;
@@ -24,62 +23,10 @@ public final class AgentDtos {
     private AgentDtos() {
     }
 
-    // ---- 4.1 briefings ----
-
-    @Data
-    public static class BriefingRequest {
-        private Track track;
-        private InterviewType interviewType;
-        /** 직무 이름. 모르면 보내지 않는다(Agent 는 빈 글로 본다). null 로 보내면 Agent 가 요청 전체를 400 으로 거절했다(2026-12-06). */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private String jobTitle;
-        /**
-         * 직무 기술서. 신입은 싣지 않는다. 경력은 사전 리포트 · 면접 종류별 리포트(확인할 점) · 질문 만들기에 지원자의 코드 넷
-         * (사업부 · 대 · 중 · 소직무)이 모두 맞는 JD 를 싣는다(2026-12-18. experienced.generation.service.ExpJobDescriptions). 없으면 보내지 않는다.
-         */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private String jdText;
-        private CandidatePart candidate;
-        /** 만들 질문 수. 요약만 만들 때는 없다(보내지 않는다). */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private QuestionCount questionCount;
-        /** 지원자의 유형 코드(선택. ApplicantType 의 이름 그대로. 예 OPEN · CAREER_PHD). 모르면 보내지 않는다. */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private String applicantType;
-        /** 그 유형의 이름(선택. ApplicantType 의 이름. 예 공채 · 기업경력+박사). Agent 가 요약 · 질문의 참고 정보로 쓴다. 모르면 보내지 않는다. */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private String applicantTypeName;
-        /** 이 면접에 적용할 페르소나(선택). 없으면 보내지 않는다. */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private PersonaPart persona;
-        /** 질문마다 미리 만들 예상 꼬리질문의 수(선택). 실시간 기능을 쓰지 않는 면접에서만 보낸다. */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private Integer predictedFollowUps;
-        /** 이번에 필요한 부분(선택): "SUMMARY", "QUESTIONS". 없으면 둘 다. 하나만 다시 만들 때 보낸다. */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private List<String> parts;
-        /** 저장된 요약(선택). 질문만 만들 때(parts = ["QUESTIONS"]) 싣는다: Agent 는 요약을 새로 만들지 않고 이것을 참고한다. */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private JsonNode summary;
-        /** 그 면접에 맞는 에이전트의 질문 유형과 금지 질문(선택). 맞는 에이전트가 없거나 보낼 것이 없으면 보내지 않는다. */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private QuestionSettingPart questionSetting;
-        /**
-         * 질문을 저장된 확인할 점에서 만들 때 싣는다(선택. 2026-12-14. parts = ["QUESTIONS"]): 앞에서부터 확인할 점 하나에 질문 하나.
-         * 없으면 보내지 않는다(지금까지와 같이 만든다).
-         */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private List<CheckPointPart> checkPoints;
-        /**
-         * 앞 면접의 결과(선택. 2026-12-21. API 명세 4.1): 경력 HR면접(PERSONALITY)의 확인할 점 · 질문을 만들 때, 그 지원자의 끝난 기술면접(JOB)의
-         * AI 리포트가 있으면 싣는다. 없으면 보내지 않는다(지금까지와 같이 만든다). 받아 적은 대화 · 지원자 이름 · 면접위원 이름은 없다.
-         */
-        @JsonInclude(JsonInclude.Include.NON_NULL)
-        private List<PreviousInterviewPart> previousInterviews;
-    }
+    // ---- 면접 방 · 면접 뒤 리포트 · 지원자 조회가 함께 쓰는 조각(옛 4.1 브리핑 요청 · 응답은 2026-12-24 에 지웠다) ----
 
     /**
-     * 4.1 의 previousInterviews 한 건(2026-12-21): 앞 면접의 AI 리포트(4.3 ReportContent)에서 옮긴 값.
+     * 앞 면접의 결과 한 건(2026-12-21): 앞 면접의 AI 리포트(4.3 ReportContent)에서 옮긴 값. 경력 HR면접의 지원자 조회 프로필(18.5)에 싣는다.
      * 길이는 백엔드가 자른다: 글은 줄마다 300자, 목록은 5줄, checkResults 는 10줄까지.
      */
     @Data
@@ -96,7 +43,7 @@ public final class AgentDtos {
         private List<PreviousCheckResult> checkResults = new ArrayList<PreviousCheckResult>();
     }
 
-    /** previousInterviews[].checkResults 한 건: 확인할 점의 제목, 확인됐는지(CONFIRMED · PARTIAL · NOT_CONFIRMED), 면접에서 드러난 내용. */
+    /** 앞 면접 결과의 checkResults 한 건: 확인할 점의 제목, 확인됐는지(CONFIRMED · PARTIAL · NOT_CONFIRMED), 면접에서 드러난 내용. */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -106,51 +53,7 @@ public final class AgentDtos {
         private String finding;
     }
 
-    /** 4.1 의 questionSetting: 공통 금지 질문과 사용 중인 질문 유형(우선순위 순). */
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class QuestionSettingPart {
-        private String ban;
-        private List<QuestionTypePart> types = new ArrayList<QuestionTypePart>();
-    }
-
-    @Data
-    @NoArgsConstructor
-    public static class QuestionTypePart {
-        private String name;
-        private String description;
-        private String criteria;
-        /** RULE(대상 조건에 해당하는 지원자) · ALL(모든 지원자). */
-        private String target;
-        /** 「지원자 정보.항목」을 넣은 대상 조건 글. ALL 이면 "". */
-        private String rule;
-        /** 판단이 애매하면 SKIP(질문을 만들지 않음) · ASK(질문을 만듦). */
-        private String unsure;
-        private String examples;
-        private String fallback;
-        private String ban;
-        /** 확인하려는 것 · 순위(같은 수면 같은 순위 묶음) · 묶음 이름 · 모자랄 때만(2026-12-14. API 명세 4.1). */
-        private String purpose = "";
-        private Integer rank;
-        private String group = "";
-        private Boolean onlyFill = Boolean.FALSE;
-
-        public QuestionTypePart(String name, String description, String criteria, String target, String rule, String unsure, String examples,
-                String fallback, String ban) {
-            this.name = name;
-            this.description = description;
-            this.criteria = criteria;
-            this.target = target;
-            this.rule = rule;
-            this.unsure = unsure;
-            this.examples = examples;
-            this.fallback = fallback;
-            this.ban = ban;
-        }
-    }
-
-    /** 페르소나 가운데 Agent 가 질문의 표현에 쓰는 부분(4.1 의 persona, 5장 context 의 persona). 배지 색 · 사용 여부는 보내지 않는다. */
+    /** 페르소나 가운데 Agent 가 질문의 표현에 쓰는 부분(5장 context 의 persona). 배지 색 · 사용 여부는 보내지 않는다. */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -164,35 +67,7 @@ public final class AgentDtos {
         private String guard;
     }
 
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class CandidatePart {
-        /** 지원자 정보 이름 → 항목 이름 → 값(API 명세 4.1. 대상 조건의 「지원자 정보.항목」과 같은 이름). 만드는 곳은 agentconfig.service.ApplicantSources.profile. */
-        private java.util.Map<String, Object> profile;
-    }
-
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class QuestionCount {
-        private int jd;
-        private int resume;
-    }
-
-    @Data
-    public static class BriefingResponse {
-        private JsonNode summary;
-        private List<GeneratedQuestion> questions = new ArrayList<GeneratedQuestion>();
-        private List<String> excluded = new ArrayList<String>();
-        private String model;
-        /** 면접 종류별 요약 { items[{ questionTypeName, summary, sources }] }(parts 에 KIND_SUMMARY 일 때만. 2026-12-14). 아니면 null. */
-        private JsonNode kindSummary;
-        /** 질문 유형마다의 확인할 점(parts 에 CHECK_POINTS 일 때만. 2026-12-14). */
-        private List<CheckPointPart> checkPoints = new ArrayList<CheckPointPart>();
-    }
-
-    /** 4.1 의 checkPoints 한 건: 질문 유형 이름, 제목, 무엇을 물어 확인할지. 질문의 category 와 질문 유형 이름으로 잇는다. */
+    /** 확인할 점 한 건(4.3 리포트 요청의 checkPoints): 질문 유형 이름, 제목, 무엇을 물어 확인할지. */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -200,32 +75,6 @@ public final class AgentDtos {
         private String questionTypeName;
         private String title;
         private String detail;
-    }
-
-    @Data
-    @NoArgsConstructor
-    public static class GeneratedQuestion {
-        private String source;
-        private String category;
-        private String text;
-        private String intent;
-        /** 예상 꼬리질문의 글(선택). 요청에 predictedFollowUps 를 보냈을 때 온다. */
-        private List<String> followUps = new ArrayList<String>();
-        /** 대체 질문인가(선택). AI 가 만들지 못해 질문 유형의 대체 질문을 넣었을 때 true 로 온다. 없으면 false. */
-        private boolean fallback;
-        /** 첫 질문 지수 0 ~ 100(선택. 2026-12-15). 확인할 점에서 만든 질문만 온다. */
-        private Integer firstScore;
-        /** 예상 답변 유형(선택. 2026-12-15). */
-        private List<String> answerTypes = new ArrayList<String>();
-        /** 평가 가이드(선택. 2026-12-15). */
-        private List<String> guide = new ArrayList<String>();
-
-        public GeneratedQuestion(String source, String category, String text, String intent) {
-            this.source = source;
-            this.category = category;
-            this.text = text;
-            this.intent = intent;
-        }
     }
 
     // ---- GET /health (4장). 예외 없이 돌려주는 값이라 Agent 에 닿지 못하면 status 가 DOWN 이다. ----

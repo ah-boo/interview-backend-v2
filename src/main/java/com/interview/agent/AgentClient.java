@@ -21,15 +21,6 @@ public interface AgentClient {
      */
     AgentDtos.Health health();
 
-    /** 사전 리포트 · 질문(Agent 의 POST /internal/v1/briefings. API 명세 4.1). 2026-12-24 부터 경력만 부른다(신입은 아래 newGrad… 다섯). */
-    AgentDtos.BriefingResponse createBriefing(AgentDtos.BriefingRequest request);
-
-    /** 고른 예상 꼬리질문만 다시 만든다(Agent 의 POST /internal/v1/briefings/follow-ups. API 명세 4.1.1. 2026-12-09). */
-    com.interview.agent.dto.FollowUpRedoDtos.Response regenerateFollowUps(com.interview.agent.dto.FollowUpRedoDtos.Request request);
-
-    /** 만든 질문 · 예상 꼬리질문의 말투만 페르소나에 맞게 바꾼다(Agent 의 POST /internal/v1/briefings/restyle. API 명세 4.1.2. 2026-12-15). */
-    com.interview.agent.dto.RestyleDtos.Response restyle(com.interview.agent.dto.RestyleDtos.Request request);
-
     /**
      * 신입 사전 리포트를 만든다(새 Agent 의 POST /new_grad/pre_report. API 명세 18.2. 2026-12-24).
      * 지원자 pk 와 유형만 보내고, Agent 가 만드는 동안 이 서버의 조회(18.3)를 읽어 간다. 면접 종류(인성 · 직무)마다 하나씩 온다.
@@ -57,6 +48,31 @@ public interface AgentClient {
     /** 기본 질문은 그대로 두고 질문 스타일별 판만 만든다(POST /new_grad/persona_questions). 사용 중인 질문 스타일 모두의 판이 온다. */
     com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse newGradPersonaQuestions(
             com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request);
+
+    /**
+     * 경력 사전 리포트를 만든다(새 Agent 의 POST /experienced/pre_report. API 명세 18.5. 2026-12-24). 지원자 × 면접 종류마다 한 번.
+     * 요청 · 응답 모양이 신입 것과 같아 그 클래스를 함께 쓴다: 요청은 pk · 유형 · 면접 유형(JOB · PERSONALITY), 응답은 그 면접 종류의 리포트 하나.
+     */
+    com.interview.agent.dto.NewGradAgentDtos.Report experiencedPreReport(com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request);
+
+    /**
+     * 경력 질문을 만든다(새 Agent 의 POST /experienced/pre_questions. API 명세 18.5. 2026-12-24). 지원자 × 면접 종류마다 한 번.
+     * 신입 것과 같은 모양에 질문마다 첫 질문 지수(first_question_index)가 더 온다.
+     */
+    com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse experiencedPreQuestions(
+            com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request);
+
+    /**
+     * 경력 질문 한 건만 다시 만든다(새 Agent 의 POST /experienced/regenerate_question. API 명세 18.5. 2026-12-24).
+     * 신입 것과 같은 모양에 첫 질문 지수가 더 온다. 두 번 만들어도 전과 같은 글이면 오류(NOT_REGENERATED)다.
+     */
+    com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse experiencedRegenerateQuestion(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request);
+
+    /** 경력 예상 꼬리질문 한 건만 다시 만든다(POST /experienced/regenerate_follow_up). 질문 스타일별 글이 함께 온다. */
+    com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse experiencedRegenerateFollowUp(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request);
+
+    /** 경력 기본 질문은 그대로 두고 질문 스타일별 판만 만든다(POST /experienced/persona_questions). 사용 중인 질문 스타일 모두의 판이 온다. */
+    com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse experiencedPersonaQuestions(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request);
 
     AgentDtos.EvaluationResponse evaluate(AgentDtos.EvaluationRequest request);
 

@@ -20,7 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.AgentLookupDtos;
 import com.interview.agentconfig.dto.AgentConfigDtos;
 import com.interview.agentconfig.dto.Track;
@@ -71,11 +70,6 @@ public class QuestionPrepService {
     }
 
     /**
-     * 면접 한 건에 맞는 에이전트의 질문 유형(사용 중인 것만, 우선순위 순)과 공통 금지 질문. 사전 리포트 요청(4.1)을 만들 때 부른다.
-     * 구분 · 유형 코드 · 면접 종류 코드로 에이전트를 찾는다(꼬리 질문 설정을 찾는 것과 같다).
-     * 맞는 에이전트가 없거나, 사용 중인 질문 유형도 공통 금지 질문도 없으면 null(요청에 싣지 않는다).
-     */
-    /**
      * 그 에이전트의 질문 유형 ID → 순위(priority_rank). 만든 질문에 "우선순위 n"으로 남길 값이다(2026-12-14 순위 묶음:
      * 같은 순위의 유형은 같은 수. 목록 위치가 아니다).
      */
@@ -86,33 +80,6 @@ public class QuestionPrepService {
             ranks.put(t.getId(), Integer.valueOf(t.getRank()));
         }
         return ranks;
-    }
-
-    @Transactional(readOnly = true)
-    public AgentDtos.QuestionSettingPart findFor(Track track, String typeCode, String kindCode) {
-        Agent agent = agents.find(track, typeCode, kindCode);
-        if (agent == null) {
-            return null;
-        }
-        List<AgentDtos.QuestionTypePart> types = new ArrayList<AgentDtos.QuestionTypePart>();
-        for (QuestionType type : typesOf(agent.getId())) {
-            if (type.isEnabled()) {
-                AgentDtos.QuestionTypePart part = new AgentDtos.QuestionTypePart(type.getName(), nullToEmpty(type.getDescription()),
-                        nullToEmpty(type.getCriteria()), type.getTarget(), nullToEmpty(type.getRule()), type.getUnsure(),
-                        nullToEmpty(type.getExamples()), nullToEmpty(type.getFallback()), nullToEmpty(type.getBan()));
-                // 2026-12-14: 확인하려는 것 · 순위 묶음 · 모자랄 때만(API 명세 4.1)
-                part.setPurpose(nullToEmpty(type.getPurpose()));
-                part.setRank(Integer.valueOf(type.getRank()));
-                part.setGroup(nullToEmpty(type.getGroupName()));
-                part.setOnlyFill(Boolean.valueOf(type.isFillOnly()));
-                types.add(part);
-            }
-        }
-        String ban = nullToEmpty(setting(agent.getId()).getBan());
-        if (types.isEmpty() && ban.isEmpty()) {
-            return null;
-        }
-        return new AgentDtos.QuestionSettingPart(ban, types);
     }
 
     /**

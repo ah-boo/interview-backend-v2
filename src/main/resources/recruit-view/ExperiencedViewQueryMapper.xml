@@ -155,7 +155,7 @@
     -->
     <sql id="fromToday">i.interview_date &gt;= #{from}</sql>
 
-    <!-- 면접 일정: 면접 하나에 한 줄. interview_type 은 면접 종류 코드(JOB · PERSONALITY), start_time · end_time 은 'HH:mm' -->
+    <!-- 면접 일정: 면접 하나에 한 줄. interview_type 은 면접 종류 코드(기술면접 TECH · HR면접 HR), start_time · end_time 은 'HH:mm' -->
     <select id="interviews" resultType="java.util.LinkedHashMap">
         SELECT i.interview_id   AS interview_id,
                i.applicant_id   AS applicant_id,

@@ -926,7 +926,7 @@ COMMENT ON COLUMN ITV_EXP_FLW_RCMD.AGENT_RCMD_KEY IS 'Agent 추천 번호. Agent
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.RCMD_TXT IS '추천한 질문 글';
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.RATNL IS '추천한 까닭';
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.AI_MODEL_NM IS 'AI 모델 이름. 추천을 만든 AI 모델 이름(Agent 가 저장 요청에 보낸 model. 12/14 설계 공통 규칙 B4, 2026-12-15)';
-COMMENT ON COLUMN ITV_EXP_FLW_RCMD.PROMPT_VER IS '지시문 판. 추천을 만든 지시문 판(서버 글자 follow-up-v1. 2026-12-15)';
+COMMENT ON COLUMN ITV_EXP_FLW_RCMD.PROMPT_VER IS '지시문 판. 추천을 만든 지시문 판(서버 글자 follow-up-v1. 2026-12-15). 미리 만든 추천(PREPARED)은 비운다';
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.REG_ID IS '등록아이디. 늘 SYSTEM(Agent 가 보낸 것을 서버가 넣는다)';
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_EXP_FLW_RCMD.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';

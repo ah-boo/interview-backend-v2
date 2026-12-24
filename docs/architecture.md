@@ -60,6 +60,7 @@ POST /rooms/{ERM}/ticket          입장권 JWT(5분) + agentWsUrl. audio=true �
                                   실시간 기능을 쓰지 않는 면접이면 409 LIVE_DISABLED
 POST /rooms/{ERM}/start           CREATED → LIVE(면접일에만, app.room.start-only-on-interview-day)
 (Agent) GET  /internal/v1/rooms/{ERM}/context         방을 열 때 한 번. 질문은 메인 면접위원의 목록
+                                                     숨겨 둔 예상 꼬리 질문(followUps) · 확인할 점 · 저장된 전사의 끝(2026-12-24)
 (Agent) POST /internal/v1/rooms/{ERM}/utterances      확정 전사. (방, 순번) 같으면 덮어씀
 (Agent) POST /internal/v1/rooms/{ERM}/follow-ups      꼬리질문 추천
 POST /follow-ups/{EFR}/use        나의 채택. PATCH /questions/{id} 나의 물었음.

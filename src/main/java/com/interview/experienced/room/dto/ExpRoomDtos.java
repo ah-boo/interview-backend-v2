@@ -46,6 +46,8 @@ public final class ExpRoomDtos {
         private String rationale;
         /** ANSWER · PREPARED(선택. 없으면 ANSWER). */
         private String origin;
+        /** PREPARED 일 때 그 예상 꼬리 질문의 ID(선택. 2026-12-24). */
+        private String preparedQuestionId;
     }
 
     @Getter

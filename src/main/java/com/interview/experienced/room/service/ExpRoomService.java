@@ -245,6 +245,7 @@ public class ExpRoomService {
             o.put("text", r.getRecommendationText());
             o.put("rationale", r.getRationale());
             o.put("origin", r.getOriginKind());
+            o.put("preparedQuestionId", r.getPreparedQuestionId());
             boolean used = adopted.contains(r.getId());
             o.put("used", used);
             o.put("questionId", used ? ExpRoomQuestions.questionIdOf(r, mine) : null);

@@ -34,6 +34,11 @@ public interface ExpKindReportRepository extends JpaRepository<ExpKindReport, St
             + " and r.nextAttemptAt <= :now")
     int claimRetry(@Param("id") String id, @Param("now") LocalDateTime now);
 
+    /** 이 서버의 줄에서 기다리거나 만들고 있다는 표시(2026-12-25): 다른 서버가 멈춘 줄로 보지 않게 시각만 새로 적는다. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update ExpKindReport r set r.lastAttemptedAt = :now where r.id = :id and r.generationStatus = 'RUNNING'")
+    int keepAlive(@Param("id") String id, @Param("now") LocalDateTime now);
+
     /**
      * 뒤늦게 온 결과를 적기 직전에 줄을 잠그고 읽는다(SELECT … FOR UPDATE. 2026-12-17).
      * 불러오기가 이 줄을 지우는 중이면 그 저장이 끝날 때까지 기다렸다가 지워진 뒤의 줄을 읽는다(지운 줄을 결과가 되살리지 않게).

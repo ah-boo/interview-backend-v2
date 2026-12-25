@@ -1,5 +1,6 @@
 package com.interview.agent;
 
+import java.net.SocketTimeoutException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -292,6 +293,10 @@ public class HttpAgentClient implements AgentClient {
         } catch (RestClientException e) {
             // 연결 실패, 시간 초과, 응답 해석 실패
             log.debug("Agent 호출 실패 {}", path, e);
+            if (e.getCause() instanceof SocketTimeoutException && String.valueOf(e.getCause().getMessage()).startsWith("Read")) {
+                throw new AgentException(AgentException.AGENT_UNAVAILABLE,
+                        "AI 응답을 " + readTimeoutSeconds + "초 동안 기다렸지만 오지 않았습니다: " + path, e);
+            }
             throw new AgentException(AgentException.AGENT_UNAVAILABLE, "Agent 를 호출할 수 없습니다: " + path, e);
         }
     }

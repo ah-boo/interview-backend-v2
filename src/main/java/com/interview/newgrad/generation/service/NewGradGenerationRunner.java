@@ -11,7 +11,7 @@ import com.interview.common.JobConfig;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 신입 사전 리포트 · 질문 만들기를 요청 스레드 밖에서 돌린다(AI 작업과 같은 스레드풀). 다시 시도할 때가 된 줄과 멈춘 줄은 주기적으로 본다
+ * 신입 사전 리포트 · 질문 만들기를 요청 스레드 밖에서 한 번에 하나씩 돌린다(`app.jobs.generation-parallel`. 2026-12-25). 다시 시도할 때가 된 줄과 멈춘 줄은 주기적으로 본다
  * (`app.new-grad.generation.poll-millis`).
  */
 @Component
@@ -22,24 +22,24 @@ public class NewGradGenerationRunner {
 
     private final NewGradGeneration generation;
 
-    @Async(JobConfig.EXECUTOR)
+    @Async(JobConfig.GENERATION_EXECUTOR)
     public void runReport(String reportId) {
         generation.executeReport(reportId);
     }
 
     /** 면접 종류별 리포트(요약 + 확인할 점. 2026-12-14). */
-    @Async(JobConfig.EXECUTOR)
+    @Async(JobConfig.GENERATION_EXECUTOR)
     public void runKind(String kindId) {
         generation.executeKind(kindId);
     }
 
-    @Async(JobConfig.EXECUTOR)
+    @Async(JobConfig.GENERATION_EXECUTOR)
     public void runSet(String setId) {
         generation.executeSet(setId);
     }
 
     /** 고른 질문만 다시 만들기(2026-12-09. 요청 안에서 기다리지 않는다). */
-    @Async(JobConfig.EXECUTOR)
+    @Async(JobConfig.GENERATION_EXECUTOR)
     public void runSelected(String setId) {
         generation.executeSelected(setId);
     }

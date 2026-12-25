@@ -3,9 +3,11 @@ package com.interview.newgrad;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -126,6 +128,33 @@ class NewGradRetryClaimTest extends ApiTestSupport {
         } finally {
             kindRepository.deleteById(kindId);
             reportRepository.deleteById(reportId);
+        }
+    }
+
+    /** 줄이 길어 오래 기다린 것은 멈춘 줄이 아니다(2026-12-25): 맡은 서버가 시각을 새로 적어 다른 서버도 멈춘 줄로 보지 않는다. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void rowWaitingInThisServersLineIsKeptAlive() throws Exception {
+        final LocalDateTime now = Times.now();
+        final LocalDateTime longAgo = now.minusDays(2);
+        NewGradPreInterviewReport r = new NewGradPreInterviewReport();
+        r.setRecruitmentId("ALIVE-TEST");
+        r.setApplicantNumber("ALIVE-NONE");
+        r.setGenerationStatus(NewGradPreInterviewReport.RUNNING);
+        r.setLastAttemptedAt(longAgo);
+        r.setCreationCause(NewGradQuestionSet.CAUSE_MANUAL);
+        r.stamp(AuditedRow.SYSTEM, longAgo);
+        final String id = withoutForeignKeys(() -> reportRepository.save(r)).getId();
+        Set<String> working = (Set<String>) ReflectionTestUtils.getField(generation, "working");
+        working.add(id);
+        try {
+            generation.sweep(now);
+            NewGradPreInterviewReport waiting = reportRepository.findById(id).get();
+            assertThat(waiting.getGenerationStatus()).isEqualTo(NewGradPreInterviewReport.RUNNING);
+            assertThat(waiting.getLastAttemptedAt()).as("다른 서버가 보는 시각").isAfter(now.minusMinutes(1));
+        } finally {
+            working.remove(id);
+            reportRepository.deleteById(id);
         }
     }
 

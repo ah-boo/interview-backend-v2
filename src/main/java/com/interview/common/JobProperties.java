@@ -20,6 +20,12 @@ public class JobProperties {
     private int maxPoolSize = 24;
     private int queueCapacity = 2000;
 
+    /**
+     * 사전 리포트 · 질문을 동시에 만드는 수(서버마다. 2026-12-25). 나머지는 줄에서 기다리고, 기다린 시간은 Agent 제한 시간에 들지 않는다.
+     * 사내 LLM 은 한 번에 하나만 불러야 해서 여러 개를 함께 보내면 모두 제한 시간에 걸린다. LLM 키를 나눠 쓰면 키의 수까지 늘린다.
+     */
+    private int generationParallel = 1;
+
     /** 이 서버의 이름. 비우면 호스트 이름. 여러 대를 띄울 때 서로의 작업을 건드리지 않게 한다. */
     private String instanceId;
 }

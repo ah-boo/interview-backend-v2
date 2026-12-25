@@ -324,7 +324,7 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 | `DFLT_QST_ID` | VARCHAR2(20 CHAR) | Y |  | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → `ITV_NEW_QST_DTL.QST_ID`(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
 | `FIRST_QST_SCORE` | NUMBER(3) | Y |  | 첫 질문 지수 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL (2026-12-15. v9 목업의 질문 상세, 사용자 "2-B 시작") |
 | `EXPT_ANS_TYPE` | VARCHAR2(400 CHAR) | Y |  | 예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만 (2026-12-15. 사용자 "줄바꿈 글 칸") |
-| `EVAL_GUIDE` | VARCHAR2(400 CHAR) | Y |  | 평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만 (2026-12-15) |
+| `EVAL_GUIDE` | VARCHAR2(1000 CHAR) | Y |  | 평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만 (2026-12-15) |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
 | `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 만들기 시작한 때 |

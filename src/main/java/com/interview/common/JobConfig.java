@@ -33,20 +33,31 @@ public class JobConfig {
 
     public static final String EXECUTOR = "aiJobExecutor";
 
+    /** 사전 리포트 · 질문 만들기 전용 줄. 면접 뒤 리포트가 긴 줄 뒤에 밀리지 않게 {@link #EXECUTOR} 와 나눈다(2026-12-25). */
+    public static final String GENERATION_EXECUTOR = "aiGenerationExecutor";
+
     /** 잠금 표의 이름(사내에 이미 있는 ShedLock 의 표. 환경 접두사는 다른 표처럼 앞에 붙는다: 개발 DEV_SHEDLOCK). */
     public static final String LOCK_TABLE = "SHEDLOCK";
 
     @Bean(name = EXECUTOR)
     public ThreadPoolTaskExecutor aiJobExecutor(JobProperties props) {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         // 스레드풀은 대기열이 가득 차야 core 를 넘겨 늘린다. core 8 / 대기열 2000 이면 사실상 8개만 돌았다(2026-11-29 검토).
         // core 를 max 와 같게 두어 max 개까지 바로 돌리고, 쉬는 스레드는 줄어들게 한다.
-        int size = Math.max(props.getCorePoolSize(), props.getMaxPoolSize());
+        return pool(Math.max(props.getCorePoolSize(), props.getMaxPoolSize()), props.getQueueCapacity(), "ai-job-");
+    }
+
+    @Bean(name = GENERATION_EXECUTOR)
+    public ThreadPoolTaskExecutor aiGenerationExecutor(JobProperties props) {
+        return pool(props.getGenerationParallel(), props.getQueueCapacity(), "ai-gen-");
+    }
+
+    private static ThreadPoolTaskExecutor pool(int size, int queueCapacity, String threadNamePrefix) {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(size);
         executor.setMaxPoolSize(size);
         executor.setAllowCoreThreadTimeOut(true);
-        executor.setQueueCapacity(props.getQueueCapacity());
-        executor.setThreadNamePrefix("ai-job-");
+        executor.setQueueCapacity(queueCapacity);
+        executor.setThreadNamePrefix(threadNamePrefix);
         executor.setWaitForTasksToCompleteOnShutdown(false);
         return executor;
     }

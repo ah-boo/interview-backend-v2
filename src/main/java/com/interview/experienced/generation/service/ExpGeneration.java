@@ -99,7 +99,7 @@ public class ExpGeneration {
     private final ExpGenerationRunner runner;
     private final ExpAutoGeneration autoGeneration;
     private final TransactionTemplate tx;
-    /** 이 서버에서 지금 Agent 를 부르고 있는 줄(같은 줄을 두 번 돌리지 않게). */
+    /** 이 서버의 줄에서 기다리거나 지금 Agent 를 부르고 있는 것(같은 줄을 두 번 돌리지 않게). */
     private final Set<String> working = ConcurrentHashMap.newKeySet();
     /** 고른 질문만 다시 만드는 묶음(범위 SELECTED)의 고른 질문 ID. 요청 안에서 만드는 동안만 둔다. */
     private final Map<String, Set<String>> selections = new ConcurrentHashMap<String, Set<String>>();
@@ -1161,7 +1161,7 @@ public class ExpGeneration {
         q.setFirstQuestionScore(score == null ? null : Integer.valueOf(Math.max(0, Math.min(100, score.intValue()))));
         q.setRationale(g.getRationale() == null || g.getRationale().trim().isEmpty() ? null : cut(g.getRationale().trim(), 1000));
         q.setEvaluationGuide(g.getEvaluationGuide() == null || g.getEvaluationGuide().trim().isEmpty() ? null
-                : cut(g.getEvaluationGuide().trim(), 400));
+                : cut(g.getEvaluationGuide().trim(), 1000));
         q.stamp(who, now);
         q = questionRepository.save(q);
         // 넣은 꼬리질문이 받은 목록의 몇 번째였나(질문 스타일별 판의 꼬리질문과 순서대로 짝이다)
@@ -1696,6 +1696,31 @@ public class ExpGeneration {
     // ---- 다시 시도 · 멈춘 줄 ----
 
     /**
+     * 이 서버가 맡고 있는 줄의 시각을 새로 적는다(2026-12-25). 한 번에 하나씩 만들어 줄이 30분을 넘게 길어질 수 있고,
+     * 다른 서버는 시각만 보고 멈춘 줄로 치기 때문이다. 멈춘 것으로 보는 시간의 절반이 지난 줄만 적는다.
+     */
+    private void keepAlive(LocalDateTime now) {
+        LocalDateTime before = now.minusMinutes(Math.min(props.getGeneration().getStaleMinutes(), props.getGeneration().getSelectedStaleMinutes()) / 2);
+        for (ExpPreInterviewReport r : reportRepository
+                .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(ExpPreInterviewReport.RUNNING, before)) {
+            if (working.contains(r.getId())) {
+                reportRepository.keepAlive(r.getId(), now);
+            }
+        }
+        for (ExpKindReport k : kindRepository
+                .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(ExpPreInterviewReport.RUNNING, before)) {
+            if (working.contains(k.getId())) {
+                kindRepository.keepAlive(k.getId(), now);
+            }
+        }
+        for (ExpQuestionSet s : setRepository.findByGenerationResultAndLastAttemptedAtLessThanAndDeletedFalse(ExpQuestionSet.RUNNING, before)) {
+            if (working.contains(s.getId())) {
+                setRepository.keepAlive(s.getId(), now);
+            }
+        }
+    }
+
+    /**
      * 주기적으로 본다({@link ExpGenerationRunner#poll}): 다시 시도할 때가 된 줄을 다시 돌리고, 만드는 중인 채 너무 오래된 줄(서버가 멈췄다)은 오류로 친다.
      * 돌려주는 값: 다시 돌린 줄 수.
      */
@@ -1704,6 +1729,7 @@ public class ExpGeneration {
         final List<String> kinds = new ArrayList<String>();
         final List<String> sets = new ArrayList<String>();
         tx.execute(status -> {
+            keepAlive(now);
             LocalDateTime staleBefore = now.minusMinutes(props.getGeneration().getStaleMinutes());
             // 고른 질문만 다시 만들기는 더 일찍 멈춘 것으로 본다(2026-12-10): 두 기준 가운데 늦은 때로 읽고 줄마다 가린다
             LocalDateTime selectedStaleBefore = now.minusMinutes(props.getGeneration().getSelectedStaleMinutes());

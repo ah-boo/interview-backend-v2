@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interview.agent.dto.AgentDtos;
+import com.interview.agent.dto.NewGradAgentDtos;
 import com.interview.agent.dto.ReportBasis;
 import com.interview.agent.dto.ReportDetail;
 import com.interview.agentconfig.dto.Track;
@@ -344,6 +345,25 @@ class HttpAgentClientTest {
         Throwable thrown = catchThrowable(() -> dead.evaluate(request));
         assertThat(thrown).isInstanceOf(AgentException.class);
         assertThat(((AgentException) thrown).getCode()).isEqualTo("AGENT_UNAVAILABLE");
+    }
+
+    @Test
+    void slowAgentSaysHowLongItWaited() {
+        server.createContext("/new_grad/pre_questions", exchange -> {
+            try {
+                Thread.sleep(1500L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        });
+        AgentProperties props = new AgentProperties();
+        props.setBaseUrl("http://127.0.0.1:" + server.getAddress().getPort());
+        props.setNewGrad(new AgentProperties.Timeouts(1, 1, 1));
+        HttpAgentClient slow = new HttpAgentClient(props, new AppSecurityProperties(), new ObjectMapper());
+        Throwable thrown = catchThrowable(() -> slow.newGradPreQuestions(new NewGradAgentDtos.PreQuestionsRequest("S:1", "INTERN", "JOB")));
+        assertThat(((AgentException) thrown).getCode()).isEqualTo("AGENT_UNAVAILABLE");
+        assertThat(thrown).hasMessage("AI 응답을 1초 동안 기다렸지만 오지 않았습니다: /new_grad/pre_questions");
     }
 
     private static HttpAgentClient newClient(String baseUrl) {

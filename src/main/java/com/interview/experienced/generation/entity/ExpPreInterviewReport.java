@@ -72,7 +72,8 @@ public class ExpPreInterviewReport extends AuditedRow {
     private LocalDateTime nextAttemptAt;
 
     /**
-     * 2026-12-24 부터 만든 줄은 늘 NULL 이다: 이 줄은 AI 를 부르지 않고 상태와 그때의 첨부파일만 적는다(내용은 면접 종류별 줄 {@link ExpKindReport} 에 있다).
+     * 2026-12-27 부터 만든 줄은 학력 · 경력 요약(JSON: headline, career[{ label, text }]. API 명세 18.7)이다. 요약을 못 만들었으면 NULL.
+     * 2026-12-24 ~ 26 에 만든 줄은 늘 NULL 이다(면접 종류마다의 내용은 면접 종류별 줄 {@link ExpKindReport} 에 있다).
      * 그전에 만든 줄은 사전 리포트 전체(JSON: headline, keyPoints, strengths, checkPoints, timeline, excluded).
      */
     @Lob

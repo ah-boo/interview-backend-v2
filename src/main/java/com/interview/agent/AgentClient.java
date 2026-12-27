@@ -74,6 +74,12 @@ public interface AgentClient {
     /** 경력 기본 질문은 그대로 두고 질문 스타일별 판만 만든다(POST /experienced/persona_questions). 사용 중인 질문 스타일 모두의 판이 온다. */
     com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse experiencedPersonaQuestions(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request);
 
+    /**
+     * 사전 리포트의 학력 · 경력 요약을 만든다(Agent 의 POST /new_grad/career_summary · /experienced/career_summary. API 명세 18.7. 2026-12-27).
+     * 지원자마다 한 번. applicantId 는 Agent 가 조회에 쓰는 지원자 pk 다(신입은 `채용 시즌 ID:접수번호`). 한 줄 요약도 줄도 없으면 오류다.
+     */
+    com.interview.agent.dto.NewGradAgentDtos.CareerSummary careerSummary(com.interview.agentconfig.dto.Track track, String applicantId);
+
     AgentDtos.EvaluationResponse evaluate(AgentDtos.EvaluationRequest request);
 
     AgentDtos.ReportResponse createReport(AgentDtos.ReportRequest request);

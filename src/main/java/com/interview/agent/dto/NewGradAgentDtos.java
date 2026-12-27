@@ -6,7 +6,11 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.interview.common.json.Json;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -228,5 +232,65 @@ public final class NewGradAgentDtos {
     public static class Evidence {
         private String source;
         private String quote;
+    }
+
+    /** 학력 · 경력 요약의 요청(API 명세 18.7. 2026-12-27). 지원자 pk 하나다. */
+    @Getter
+    @AllArgsConstructor
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class CareerSummaryRequest {
+        private final String applicantId;
+    }
+
+    /** 학력 · 경력 요약의 응답: 한 줄 요약과, 경력 항목마다 한 줄로 줄인 글. */
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class CareerSummary {
+        private String headline;
+        private List<CareerLine> items = new ArrayList<CareerLine>();
+
+        /** 공통 사전 리포트의 내용 칸(CONT)에 넣는 모양 { headline, career[{ label, text }] }. 받은 값을 자르지 않는다. */
+        public ObjectNode toContent() {
+            ObjectNode out = Json.object();
+            out.put("headline", headline == null ? "" : headline);
+            ArrayNode career = out.putArray("career");
+            for (CareerLine line : items == null ? new ArrayList<CareerLine>() : items) {
+                ObjectNode o = career.addObject();
+                o.put("label", line.getLabel());
+                o.put("text", line.getText());
+            }
+            return out;
+        }
+
+        /**
+         * 화면의 "학력 · 경력 요약" 줄(brief.careerSummary): 학력 줄은 가져온 이력 그대로(학교명은 AI 에 보내지 않아 AI 가 쓰지 않는다), 그 뒤에 AI 가 줄인 줄.
+         * 내용 칸에 줄인 줄이 없으면(아직 안 만듦 · 못 만듦 · 옛 모양) null: 화면은 가져온 이력을 보인다.
+         */
+        public static ArrayNode lines(JsonNode content, ArrayNode history) {
+            JsonNode career = content == null ? null : content.get("career");
+            if (career == null || !career.isArray() || career.size() == 0) {
+                return null;
+            }
+            ArrayNode out = Json.array();
+            for (JsonNode h : history) {
+                if ("학력".equals(h.path("label").asText())) {
+                    out.add(h.deepCopy());
+                }
+            }
+            for (JsonNode c : career) {
+                out.add(c.deepCopy());
+            }
+            return out;
+        }
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class CareerLine {
+        /** 신입: 경력 · 대내외활동. 경력: 근무경력 · 연구경력. */
+        private String label;
+        private String text;
     }
 }

@@ -122,6 +122,8 @@ public final class NewGradBrief {
                 excluded.add(x.asText(""));
             }
         }
+        // 학력 · 경력 요약의 줄(2026-12-27. API 명세 18.7): 학력은 올린 줄, 경력 · 대내외활동은 AI 가 줄인 줄. 아직 없으면 null
+        out.set("careerSummary", com.interview.agent.dto.NewGradAgentDtos.CareerSummary.lines(content, history));
         out.put("finalEducation", finalEducation(edus, s(a, "final_education")));
         out.put("totalCareer", totalCareer(data.of(NewGradKinds.CAREER, applicantNo), Times.today()));
         ArrayNode ex = out.putArray("excluded");

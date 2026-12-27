@@ -340,19 +340,24 @@ public class NewGradGeneration {
                 report.setLastAttemptedAt(Times.now());
                 reportRepository.save(report);
                 return new String[] { report.getRecruitmentId(), report.getApplicantNumber(),
-                        typeOf(report.getRecruitmentId(), report.getApplicantNumber()) };
+                        typeOf(report.getRecruitmentId(), report.getApplicantNumber()),
+                        report.getAttemptCount().intValue() < props.getGeneration().getMaxAttempts() ? "Y" : "" };
             });
             if (target == null) {
                 return;
             }
             String error = null;
+            NewGradAgentDtos.CareerSummary made = null;
             NewGradAgentDtos.PreReportResponse response = null;
             try {
+                // 학력 · 경력 요약을 먼저 부른다(18.7): 호출이 하나라, 못 만들어 다시 시도할 때 버리는 것이 적다
+                made = callCareerSummary(reportId, target[0], target[1], !target[3].isEmpty());
                 response = callPreReport(target[0], target[1], target[2]);
             } catch (RuntimeException e) {
                 error = message(e);
             }
             final String failed = error;
+            final NewGradAgentDtos.CareerSummary summary = made;
             final NewGradAgentDtos.PreReportResponse result = response;
             Boolean finished = tx.execute(status -> {
                 NewGradPreInterviewReport report = reportRepository.findById(reportId).orElse(null);
@@ -383,7 +388,7 @@ public class NewGradGeneration {
                         reportRepository.save(other);
                     }
                 }
-                report.setContent(null);
+                report.setContent(summary == null ? null : summary.toContent());
                 report.setAiModelName(null);
                 report.setPromptVersion(PROMPT_COMMON);
                 report.setGenerationStatus(NewGradPreInterviewReport.SUCCEEDED);
@@ -450,6 +455,25 @@ public class NewGradGeneration {
             throw new IllegalStateException("AI가 사전 리포트를 만들지 못했습니다.");
         }
         return response;
+    }
+
+    /**
+     * 학력 · 경력 요약을 Agent 에 시킨다(지원자마다 한 번. 2026-12-27. API 명세 18.7). 못 만들면: 다시 시도가 남았으면 오류다(사전 리포트째 다시 시도한다).
+     * 마지막 시도면 null 을 돌려 요약 없이 끝낸다(실패로 치지 않는다: 화면은 올린 줄을 보인다).
+     */
+    private NewGradAgentDtos.CareerSummary callCareerSummary(String reportId, String recruitmentId, String applicantNo, boolean retryLeft) {
+        try {
+            if (applicantNo.matches(PK_BREAKERS)) {
+                throw new IllegalStateException(PK_BROKEN);
+            }
+            return agentClient.careerSummary(com.interview.agentconfig.dto.Track.NEW_GRAD, recruitmentId + ":" + applicantNo);
+        } catch (RuntimeException e) {
+            if (retryLeft) {
+                throw e;
+            }
+            log.warn("신입 학력 · 경력 요약을 끝내 만들지 못해 요약 없이 끝냅니다: {} ({})", reportId, message(e));
+            return null;
+        }
     }
 
     // ---- 면접 종류별 리포트(핵심 이력 + 검증해야 할 내용) ----

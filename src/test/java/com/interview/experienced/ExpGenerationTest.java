@@ -147,8 +147,8 @@ class ExpGenerationTest extends ApiTestSupport {
         ExpPreInterviewReport report = currentReport();
         assertThat(report.getId()).matches("EPR[0-9]{16}");
         assertThat(report.getGenerationStatus()).isEqualTo("SUCCEEDED");
-        // 공통 줄은 AI 를 부르지 않는다(2026-12-24): 내용이 없고, 면접 종류별 줄이 새 Agent 로 만든 핵심 이력을 가진다
-        assertThat(report.getContent()).isNull();
+        // 공통 줄의 내용은 학력 · 경력 요약뿐이다(2026-12-27. 18.7). 핵심 이력은 면접 종류별 줄이 새 Agent 로 만들어 가진다
+        assertThat(report.getContent().fieldNames()).toIterable().containsExactly("headline", "career");
         assertThat(report.getAiModelName()).isNull();
         assertThat(report.getGeneratedAt()).isNotNull();
         List<ExpAttachment> files = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(NEXT);
@@ -427,6 +427,79 @@ class ExpGenerationTest extends ApiTestSupport {
     }
 
     /**
+     * 학력 · 경력 요약(2026-12-27 사용자 결정 "지원자마다 한 번". API 명세 18.7): 공통 줄을 만들 때 Agent 에 시켜 내용 칸에 넣는다.
+     * 화면에는 학력 줄(가져온 그대로) 뒤에 AI 가 줄인 줄이 온다. 못 만들면 다시 시도를 기다리고, 마지막 시도에서도 못 만들면 요약 없이 끝낸다(실패가 아니다).
+     */
+    @Test
+    void careerSummaryIsMadeWithTheReportAndDroppedOnlyAfterTheLastRetry() throws Exception {
+        applicant = KIND_APPLICANT;
+        final String admin = login("E1001");
+        final String url = BASE + "/applicants/" + applicant;
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        awaitSettled();
+        api(HttpMethod.POST, admin, url + "/pre-interview-report/regenerate", "{}").expect(200);
+        awaitSettled();
+        JsonNode content = currentReport().getContent();
+        assertThat(content.get("headline").asText()).contains("가짜 AI");
+        assertThat(content.get("career").size()).isEqualTo(2);
+        JsonNode brief = apiGet(admin, url).expect(200).json.get("brief");
+        assertThat(brief.get("headline").asText()).isEqualTo(content.get("headline").asText());
+        List<String> labels = new ArrayList<String>();
+        for (JsonNode line : brief.get("careerSummary")) {
+            labels.add(line.get("label").asText());
+            // 학력 줄은 가져온 이력 그대로다(학교명은 AI 에 보내지 않아 AI 가 쓰지 않는다)
+            assertThat(line.get("text").asText().contains("가짜 AI")).isEqualTo(!"학력".equals(line.get("label").asText()));
+        }
+        assertThat(labels).startsWith("학력").endsWith("근무경력", "연구경력");
+        // 가져온 이력(history)은 그대로 온다
+        assertThat(brief.get("history").toString()).doesNotContain("가짜 AI");
+
+        fakeAgent.failCareerSummary(true);
+        try {
+            api(HttpMethod.POST, admin, url + "/pre-interview-report/regenerate", "{}").expect(200);
+            final String[] id = { null };
+            await("요약 실패 → 다시 시도 기다림", new Callable<Boolean>() {
+                @Override
+                public Boolean call() throws Exception {
+                    for (ExpPreInterviewReport r : reports()) {
+                        if (ExpPreInterviewReport.RETRY.equals(r.getGenerationStatus())) {
+                            id[0] = r.getId();
+                        }
+                    }
+                    return id[0] != null;
+                }
+            });
+            assertThat(reportRepository.findById(id[0]).get().getFailureReason()).contains("가짜 장애");
+            // 기다리는 동안 면접 종류별 리포트는 시작하지 않고, 화면은 앞의 요약을 그대로 보인다
+            assertThat(apiGet(admin, url).expect(200).json.get("brief").get("careerSummary").isNull()).isFalse();
+            int max = 3;
+            for (int attempt = 2; attempt <= max; attempt++) {
+                generation.sweep(reportRepository.findById(id[0]).get().getNextAttemptAt().plusSeconds(1));
+                final int n = attempt;
+                await(n + "번째 시도", new Callable<Boolean>() {
+                    @Override
+                    public Boolean call() throws Exception {
+                        ExpPreInterviewReport r = reportRepository.findById(id[0]).get();
+                        return r.getAttemptCount().intValue() == n && !ExpPreInterviewReport.RUNNING.equals(r.getGenerationStatus());
+                    }
+                });
+            }
+            // 마지막 시도에서도 못 만들었다: 요약 없이 끝낸다. 화면은 가져온 줄을 보인다
+            ExpPreInterviewReport done = reportRepository.findById(id[0]).get();
+            assertThat(done.getGenerationStatus()).isEqualTo(ExpPreInterviewReport.SUCCEEDED);
+            assertThat(done.isCurrent()).isTrue();
+            assertThat(done.getContent()).isNull();
+            assertThat(done.getFailureReason()).isNull();
+            JsonNode plain = apiGet(admin, url).expect(200).json.get("brief");
+            assertThat(plain.get("careerSummary").isNull()).isTrue();
+            assertThat(plain.get("headline").asText()).isNotEmpty().doesNotContain("가짜 AI");
+        } finally {
+            fakeAgent.failCareerSummary(false);
+        }
+        awaitSettled();
+    }
+
+    /**
      * 경력도 신입과 같은 순서로 만든다(2026-12-15 사용자 결정): 사전 리포트(공통 부분) → 면접 종류별 리포트(질문 유형마다 요약 + 확인할 점) → 질문.
      * 사전 리포트만 다시 만들면 공통 부분과 면접 종류별 리포트를 모두 새로 만들고, 그 뒤에 질문을 다시 만들면 확인할 점 하나에서 질문 하나를 만든다.
      */
@@ -503,9 +576,9 @@ class ExpGenerationTest extends ApiTestSupport {
             }
         }
         assertThat(kindIds).hasSize(brief.get("interviews").size());
-        // 공통 줄은 AI 를 부르지 않는다(2026-12-24): 상태와 그때의 첨부파일만 적는다
+        // 공통 줄은 상태와 그때의 첨부파일, 학력 · 경력 요약(2026-12-27. 18.7)만 적는다
         assertThat(currentReport().getPromptVersion()).isNull();
-        assertThat(currentReport().getContent()).isNull();
+        assertThat(currentReport().getContent().fieldNames()).toIterable().containsExactly("headline", "career");
         for (JsonNode i : brief.get("interviews")) {
             JsonNode kind = i.get("kindSummary");
             assertThat(kind.get("status").asText()).isEqualTo("SUCCEEDED");

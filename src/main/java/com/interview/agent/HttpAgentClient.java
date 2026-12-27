@@ -161,6 +161,19 @@ public class HttpAgentClient implements AgentClient {
     }
 
     @Override
+    public com.interview.agent.dto.NewGradAgentDtos.CareerSummary careerSummary(com.interview.agentconfig.dto.Track track, String applicantId) {
+        com.interview.agent.dto.NewGradAgentDtos.CareerSummary summary = post(
+                track == com.interview.agentconfig.dto.Track.NEW_GRAD ? "/new_grad/career_summary" : "/experienced/career_summary",
+                new com.interview.agent.dto.NewGradAgentDtos.CareerSummaryRequest(applicantId),
+                com.interview.agent.dto.NewGradAgentDtos.CareerSummary.class, props.timeouts(track).getBriefingSeconds());
+        boolean noHeadline = summary == null || summary.getHeadline() == null || summary.getHeadline().trim().isEmpty();
+        if (noHeadline && (summary == null || summary.getItems() == null || summary.getItems().isEmpty())) {
+            throw new AgentException(AgentException.MODEL_FAILED, "AI가 보낸 학력 · 경력 요약에 내용이 없습니다.", null);
+        }
+        return summary;
+    }
+
+    @Override
     public com.interview.agent.dto.NewGradAgentDtos.Report experiencedPreReport(
             com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request) {
         com.interview.agent.dto.NewGradAgentDtos.Report report = post("/experienced/pre_report", request,

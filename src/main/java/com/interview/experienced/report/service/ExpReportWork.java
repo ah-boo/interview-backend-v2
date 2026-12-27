@@ -399,13 +399,13 @@ public class ExpReportWork {
 
     /**
      * 그 면접에서 쓸 지원자 요약 { headline, keyPoints[] }(없으면 빈 것). 면접 뒤 리포트와 면접 방(꼬리 질문 추천의 지원자 요약)이 함께 쓴다.
-     * 2026-12-24 앞에 만든 사전 리포트면 공통 요약 그대로다. 새 Agent 로 만든 것이면 공통 줄에 내용이 없으므로 그 면접 종류의 핵심 이력에서 옮긴다:
+     * 2026-12-24 앞에 만든 사전 리포트면 공통 요약 그대로다(keyPoints 가 있다). 새 Agent 로 만든 것이면 공통 줄에는 학력 · 경력 요약만 있으므로(18.7) 그 면접 종류의 핵심 이력에서 옮긴다:
      * 첫 이력의 제목이 한 줄 평, 이력마다 "제목: 요약" 한 줄.
      */
     public JsonNode summaryOf(ExpRoomAccess.Interview iv) {
         List<String> applicant = Collections.singletonList(iv.schedule.getApplicantNumber());
         for (ExpPreInterviewReport p : preReportRepository.findByApplicantNumberInAndDeletedFalse(applicant)) {
-            if (p.isCurrent() && p.getContent() != null && p.getContent().isObject() && p.getContent().size() > 0) {
+            if (p.isCurrent() && p.getContent() != null && p.getContent().has("keyPoints")) {
                 return p.getContent();
             }
         }

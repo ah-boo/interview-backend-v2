@@ -76,7 +76,7 @@ public class ExpAgentLookup {
         for (AgentDtos.PreviousCheckResult r : p.getCheckResults()) {
             Map<String, Object> one = new LinkedHashMap<String, Object>();
             one.put("확인할 점", r.getTitle());
-            one.put("결과", r.getStatus());
+            one.put("결과", ExpPreviousInterviews.statusName(r.getStatus()));
             one.put("내용", r.getFinding());
             results.add(one);
         }

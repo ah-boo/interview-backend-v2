@@ -388,6 +388,11 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         Object previous = agentLookup.applicant(id).getProfile().get("앞선 기술면접 결과");
         assertThat(Json.write(previous)).contains(agent("TECH").getName()).contains("한 줄 평").contains("강점").contains("확인 결과")
                 .doesNotContain("견본지원자");
+        // 확인 결과의 상태는 코드가 아니라 이름으로 싣는다: 코드를 주면 AI 가 선정 근거에 "PARTIAL" 을 그대로 적는다
+        assertThat(Json.write(previous)).doesNotContain("CONFIRMED").doesNotContain("PARTIAL");
+        assertThat(ExpPreviousInterviews.statusName("CONFIRMED")).isEqualTo("확인됨");
+        assertThat(ExpPreviousInterviews.statusName("PARTIAL")).isEqualTo("일부 확인");
+        assertThat(ExpPreviousInterviews.statusName("NOT_CONFIRMED")).isEqualTo("확인 안 됨");
         // 질문도 새 Agent 가 만든다(2026-12-24. API 명세 18.5): 요청에는 pk · 유형 · 면접 유형만 있고, 앞 면접의 결과는 위 조회의 프로필로 읽어 간다
         assertThat(questionCalls(id, "PERSONALITY")).hasSize(1);
         assertThat(questionCalls(id, "JOB")).hasSize(1);

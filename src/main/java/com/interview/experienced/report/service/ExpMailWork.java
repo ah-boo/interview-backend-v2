@@ -18,6 +18,7 @@ import com.interview.common.Times;
 import com.interview.experienced.applicant.entity.ExpApplicant;
 import com.interview.experienced.applicant.repository.ExpApplicantRepository;
 import com.interview.experienced.common.service.ExpViews;
+import com.interview.experienced.generation.service.ExpPreviousInterviews;
 import com.interview.experienced.report.entity.ExpInterviewReport;
 import com.interview.experienced.report.entity.ExpMailDelivery;
 import com.interview.experienced.report.entity.ExpMailDeliveryKey;
@@ -263,8 +264,7 @@ public class ExpMailWork {
         if (content.path("checkResults").size() > 0) {
             sb.append("[핵심 검증사항 확인 결과]\n");
             for (JsonNode r : content.path("checkResults")) {
-                String status = r.path("status").asText("");
-                sb.append("- ").append("CONFIRMED".equals(status) ? "확인됨" : "PARTIAL".equals(status) ? "일부 확인" : "확인 안 됨")
+                sb.append("- ").append(ExpPreviousInterviews.statusName(r.path("status").asText("")))
                         .append(" · ").append(r.path("title").asText("")).append(": ").append(r.path("finding").asText("")).append('\n');
             }
             sb.append('\n');

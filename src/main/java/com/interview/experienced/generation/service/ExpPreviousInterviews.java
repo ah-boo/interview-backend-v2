@@ -112,6 +112,11 @@ public class ExpPreviousInterviews {
         return found == null ? null : Collections.singletonList(part(found));
     }
 
+    /** 확인 결과의 상태 코드를 사람이 읽는 이름으로. AI 가 읽는 글과 메일에는 코드 대신 이 이름을 싣는다(코드를 주면 AI 가 "PARTIAL" 을 그대로 옮겨 적는다). */
+    public static String statusName(String status) {
+        return "CONFIRMED".equals(status) ? "확인됨" : "PARTIAL".equals(status) ? "일부 확인" : "확인 안 됨";
+    }
+
     public static AgentDtos.PreviousInterviewPart part(Found found) {
         JsonNode c = found.content;
         AgentDtos.PreviousInterviewPart p = new AgentDtos.PreviousInterviewPart();

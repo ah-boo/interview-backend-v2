@@ -87,7 +87,7 @@ public class ExpPreInterviewReport extends AuditedRow {
     @Column(name = "AI_MODEL_NM", length = 100)
     private String aiModelName;
 
-    /** 2026-12-24 부터 만든 줄은 늘 NULL(AI 를 부르지 않는다). 그전의 줄: 만들 때 쓴 지시문 판(common-report-v2). */
+    /** 2026-12-24 부터 만든 줄은 늘 NULL(학력 · 경력 요약에는 판을 두지 않았다). 그전의 줄: 만들 때 쓴 지시문 판(common-report-v2). */
     @Column(name = "PROMPT_VER", length = 30)
     private String promptVersion;
 

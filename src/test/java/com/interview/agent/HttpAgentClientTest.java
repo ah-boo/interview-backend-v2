@@ -154,7 +154,10 @@ class HttpAgentClientTest {
                 + "\"text\":\"한빛반도체(2016-07 ~ 재직 중): 공정 불량 분석\"}]}");
 
         // 경력 줄이 없는 지원자: 한 줄 요약만 와도 받는다
-        respond("/new_grad/career_summary", 200, "{\"applicant_id\":\"S:NG-0001\",\"headline\":\"전자공학 학사\",\"items\":[]}");
+        respond("/new_grad/career_summary", 200, "{\"applicant_id\":\"S:NG-0001\",\"headline\":\"전자공학 학사\","
+                + "\"items\":[null,{\"label\":\"경력\",\"text\":\" \"}]}");
+        assertThat(client.careerSummary(com.interview.agentconfig.dto.Track.NEW_GRAD, "S:NG-0001").toContent().toString())
+                .as("빈 줄은 내용 칸에 넣지 않는다").isEqualTo("{\"headline\":\"전자공학 학사\",\"career\":[]}");
         assertThat(client.careerSummary(com.interview.agentconfig.dto.Track.NEW_GRAD, "S:NG-0001").getHeadline()).isEqualTo("전자공학 학사");
         assertThat(receivedBody.get("/new_grad/career_summary")).isEqualTo("{\"applicant_id\":\"S:NG-0001\"}");
 

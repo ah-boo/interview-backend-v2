@@ -325,7 +325,8 @@ public class NewGradGeneration {
 
     /**
      * 사전 리포트 한 줄을 만든다(다른 스레드에서). 2026-12-24: 새 Agent 를 지원자마다 한 번 부르고(API 명세 18.2), 받은 면접 종류별 리포트를
-     * 기다리던 면접 종류별 줄({@link NewGradKindReport})에 나눠 넣는다. 이 줄에는 상태(만드는 중 · 다시 시도 · 실패)만 남고 내용은 비운다.
+     * 기다리던 면접 종류별 줄({@link NewGradKindReport})에 나눠 넣는다. 이 줄에는 상태(만드는 중 · 다시 시도 · 실패)와
+     * 학력 · 경력 요약(2026-12-27. 18.7. 못 만들었으면 비운다)이 남는다.
      * 끝나면(성공 · 실패) 기다리던 질문 묶음을 돌린다.
      */
     void executeReport(final String reportId) {
@@ -340,8 +341,7 @@ public class NewGradGeneration {
                 report.setLastAttemptedAt(Times.now());
                 reportRepository.save(report);
                 return new String[] { report.getRecruitmentId(), report.getApplicantNumber(),
-                        typeOf(report.getRecruitmentId(), report.getApplicantNumber()),
-                        report.getAttemptCount().intValue() < props.getGeneration().getMaxAttempts() ? "Y" : "" };
+                        typeOf(report.getRecruitmentId(), report.getApplicantNumber()) };
             });
             if (target == null) {
                 return;
@@ -350,9 +350,9 @@ public class NewGradGeneration {
             NewGradAgentDtos.CareerSummary made = null;
             NewGradAgentDtos.PreReportResponse response = null;
             try {
-                // 학력 · 경력 요약을 먼저 부른다(18.7): 호출이 하나라, 못 만들어 다시 시도할 때 버리는 것이 적다
-                made = callCareerSummary(reportId, target[0], target[1], !target[3].isEmpty());
                 response = callPreReport(target[0], target[1], target[2]);
+                // 학력 · 경력 요약은 사전 리포트가 된 뒤에 부른다(18.7): 이 줄의 다시 시도는 pre_report 의 것이라, 요약이 그 횟수를 쓰지 않게 한다
+                made = callCareerSummary(reportId, target[0], target[1]);
             } catch (RuntimeException e) {
                 error = message(e);
             }
@@ -458,20 +458,17 @@ public class NewGradGeneration {
     }
 
     /**
-     * 학력 · 경력 요약을 Agent 에 시킨다(지원자마다 한 번. 2026-12-27. API 명세 18.7). 못 만들면: 다시 시도가 남았으면 오류다(사전 리포트째 다시 시도한다).
-     * 마지막 시도면 null 을 돌려 요약 없이 끝낸다(실패로 치지 않는다: 화면은 올린 줄을 보인다).
+     * 학력 · 경력 요약을 Agent 에 시킨다(지원자마다 한 번. 2026-12-27. API 명세 18.7). 못 만들면 다시 시도하지 않고 null 을 돌려 요약 없이 끝낸다
+     * (실패로 치지 않는다: 화면은 올린 줄을 보인다). 다시 시도하면 이미 된 pre_report 를 또 불러야 하고, 요약 탓에 사전 리포트가 실패로 끝날 수 있다.
      */
-    private NewGradAgentDtos.CareerSummary callCareerSummary(String reportId, String recruitmentId, String applicantNo, boolean retryLeft) {
+    private NewGradAgentDtos.CareerSummary callCareerSummary(String reportId, String recruitmentId, String applicantNo) {
         try {
             if (applicantNo.matches(PK_BREAKERS)) {
                 throw new IllegalStateException(PK_BROKEN);
             }
             return agentClient.careerSummary(com.interview.agentconfig.dto.Track.NEW_GRAD, recruitmentId + ":" + applicantNo);
         } catch (RuntimeException e) {
-            if (retryLeft) {
-                throw e;
-            }
-            log.warn("신입 학력 · 경력 요약을 끝내 만들지 못해 요약 없이 끝냅니다: {} ({})", reportId, message(e));
+            log.warn("신입 학력 · 경력 요약을 만들지 못해 요약 없이 끝냅니다: {} ({})", reportId, message(e));
             return null;
         }
     }

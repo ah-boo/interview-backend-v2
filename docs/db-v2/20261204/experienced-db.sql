@@ -544,8 +544,8 @@ COMMENT ON COLUMN ITV_EXP_PRE_RPT.LAST_ATMPT_DT IS '마지막 시도 일시. 마
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.CONT IS '내용. 2026-12-27 부터 만든 줄은 학력 · 경력 요약(JSON 하나: headline · career[label · text]. 지원자마다 AI 를 한 번 불러 만든다. 못 만들었으면 NULL). 2026-12-24 ~ 26 에 만든 줄은 늘 NULL(면접 종류마다의 내용은 ITV_EXP_TYPE_RPT 에 있다). 그전에 만든 줄은 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류. 다 만들면 NULL';
-COMMENT ON COLUMN ITV_EXP_PRE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 2026-12-24 부터 만든 줄은 늘 NULL(AI 를 부르지 않는다). 그전에 만든 줄은 만들 때 쓴 모델';
-COMMENT ON COLUMN ITV_EXP_PRE_RPT.PROMPT_VER IS '지시문 판. 2026-12-24 부터 만든 줄은 늘 NULL(AI 를 부르지 않는다). 그전에 만든 줄은 만들 때 쓴 지시문 판(common-report-v2)';
+COMMENT ON COLUMN ITV_EXP_PRE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 2026-12-24 부터 만든 줄은 늘 NULL(학력 · 경력 요약의 모델은 적지 않는다). 그전에 만든 줄은 만들 때 쓴 모델';
+COMMENT ON COLUMN ITV_EXP_PRE_RPT.PROMPT_VER IS '지시문 판. 2026-12-24 부터 만든 줄은 늘 NULL(학력 · 경력 요약에는 판을 두지 않았다). 그전에 만든 줄은 만들 때 쓴 지시문 판(common-report-v2)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.GEN_DT IS '생성 완료 일시. 다 만든 때';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.REG_ID IS '등록아이디. 만들기를 시작한 사람의 녹스아이디(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.REG_DT IS '등록일. 넣은 때';

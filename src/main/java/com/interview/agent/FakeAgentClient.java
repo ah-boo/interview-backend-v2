@@ -102,7 +102,6 @@ public class FakeAgentClient implements AgentClient {
         this.failingJobTitle = jobTitle;
     }
 
-    /** 테스트가 그 직무명에 걸어 둔 장애 · 붙잡기를 따른다. */
     private volatile boolean failingCareerSummary;
 
     /** 테스트용: 학력 · 경력 요약(18.7)만 실패하게 한다. 다 쓰면 false 로 되돌린다. */
@@ -134,6 +133,7 @@ public class FakeAgentClient implements AgentClient {
         return summary;
     }
 
+    /** 테스트가 그 직무명에 걸어 둔 장애 · 붙잡기를 따른다. */
     private void failOrHold(String jobTitle) {
         String failing = failingJobTitle;
         if (failing != null && failing.equals(jobTitle)) {

@@ -256,6 +256,9 @@ public final class NewGradAgentDtos {
             out.put("headline", headline == null ? "" : headline);
             ArrayNode career = out.putArray("career");
             for (CareerLine line : items == null ? new ArrayList<CareerLine>() : items) {
+                if (line == null || line.getText() == null || line.getText().trim().isEmpty()) {
+                    continue; // 빈 줄은 화면에 낼 것이 없다(Agent 가 빼고 보내지만 한 번 더 막는다)
+                }
                 ObjectNode o = career.addObject();
                 o.put("label", line.getLabel());
                 o.put("text", line.getText());

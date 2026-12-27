@@ -2,7 +2,7 @@
 
 새 Agent 서버의 기본 프롬프트 16건에 우리가 쓴 2건을 더한 18건과, 그것을 프롬프트 표에 넣는 INSERT 문이다(2026-12-24. 17건은 2026-12-25, 18건은 2026-12-27). 사내로 함께 가져간다.
 
-Agent 는 작업을 할 때마다 이 표를 먼저 읽는다(`GET /internal/v1/prompts/{작업}`. API 명세 18.3). 맞는 줄이 없으면 Agent 에 함께 배포된 파일의 프롬프트를 쓴다. 18건은 그 파일과 같은 글이라 넣어도 결과는 같고, 표의 글을 고치면 길어야 60초 뒤부터 고친 글이 쓰인다. 지금 읽히는 것은 사전 리포트 · 질문의 11건과 면접 뒤 리포트의 2건(`evaluation_overview` · `evaluation_report`. 2026-12-25)이다(면접 중의 3건 · `report_diarize` 는 읽는 곳이 없다).
+Agent 는 작업을 할 때마다 이 표를 먼저 읽는다(`GET /internal/v1/prompts/{작업}`. API 명세 18.3). 맞는 줄이 없으면 Agent 에 함께 배포된 파일의 프롬프트를 쓴다. 18건은 그 파일과 같은 글이라 넣어도 결과는 같고, 표의 글을 고치면 길어야 60초 뒤부터 고친 글이 쓰인다. 지금 읽히는 것은 사전 리포트 · 질문의 11건, 면접 뒤 리포트의 2건(`evaluation_overview` · `evaluation_report`. 2026-12-25), 학력 · 경력 요약 1건(`career_summary`. 2026-12-27)이다(면접 중의 3건 · `report_diarize` 는 읽는 곳이 없다).
 
 | 파일 | 내용 |
 | --- | --- |
@@ -17,14 +17,14 @@ Agent 는 작업을 할 때마다 이 표를 먼저 읽는다(`GET /internal/v1/
 - 개발 DB(표 접두사 `DEV_`): `python db/prompt/make_sql.py DEV_` 로 `prompt-DEV_.sql` 을 만들어 돌린다(저장소에 넣지 않는다).
 - **표의 줄을 모두 지우고 새로 넣는다.** 다시 돌려도 18건이다. **화면에서 프롬프트를 고치기 시작한 뒤에는 돌리지 않는다**(고친 것이 사라진다).
 - 끝에서 COMMIT 한다. SQL*Plus 에서는 중간에 오류가 나면 모두 되돌리고 멈춘다(`WHENEVER SQLERROR`).
-- 파일은 UTF-8 이다. SQL*Plus 는 `NLS_LANG=.AL32UTF8` 로 돌린다. DBeaver 는 스크립트로 실행한다. `SET DEFINE OFF;` · `WHENEVER …;` 두 줄은 SQL*Plus 명령이라 DBeaver 에서 오류가 나면 그 두 줄만 건너뛴다(각각 한 문장이라 `DELETE` 는 그대로 돈다). 돌린 뒤 `SELECT COUNT(*) FROM ITV_PROMPT_MST;` 가 17 인지 본다(더 많으면 지우지 않고 또 넣은 것이다). 이때는 자동 COMMIT 을 끄고, 오류가 나면 ROLLBACK 한다.
+- 파일은 UTF-8 이다. SQL*Plus 는 `NLS_LANG=.AL32UTF8` 로 돌린다. DBeaver 는 스크립트로 실행한다. `SET DEFINE OFF;` · `WHENEVER …;` 두 줄은 SQL*Plus 명령이라 DBeaver 에서 오류가 나면 그 두 줄만 건너뛴다(각각 한 문장이라 `DELETE` 는 그대로 돈다). 돌린 뒤 `SELECT COUNT(*) FROM ITV_PROMPT_MST;` 가 18 인지 본다(더 많으면 지우지 않고 또 넣은 것이다). 이때는 자동 COMMIT 을 끄고, 오류가 나면 ROLLBACK 한다.
 - `PROMPT_ID` 는 `'PMT' + 오늘 날짜 + ITV_CMN_SEQ` 다(서버가 만드는 ID 와 같은 꼴).
 
 ## 칸에 들어가는 것
 
 | 칸 | json 의 어디 | 값 |
 | --- | --- | --- |
-| `TASK_ID` | `task` | 작업 이름. `key_career` · `verification` · `question` · `question_regenerate` · `follow_up_regenerate` · `first_question_index` · `persona_question` · `live_refine` · `live_detect` · `live_followup` · `report_diarize` · `evaluation_report` · `evaluation_overview`(우리 것) |
+| `TASK_ID` | `task` | 작업 이름. `key_career` · `verification` · `question` · `question_regenerate` · `follow_up_regenerate` · `first_question_index` · `persona_question` · `live_refine` · `live_detect` · `live_followup` · `report_diarize` · `evaluation_report` · `evaluation_overview`(우리 것) · `career_summary`(우리 것) |
 | `APLCNT_TYPE` | `applicant_type` | `NEW_GRAD` · `EXPERIENCED`(API 명세의 `Track` 과 같다) 또는 NULL |
 | `DTL_TYPE` | `detail_type` | 18건 모두 NULL. 넣을 값은 정하지 않았다 |
 | `INTV_TYPE` | `interview_type` | `JOB` · `PERSONALITY`(API 명세의 `InterviewType` 과 같다) 또는 NULL |

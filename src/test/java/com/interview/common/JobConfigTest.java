@@ -42,6 +42,30 @@ class JobConfigTest {
         assertThat(most.get()).isEqualTo(1);
     }
 
+    /** 줄은 길이를 막지 않는다(2026-12-27): 넘친 일은 거절돼 끝내 실패한다. 동시 수를 0 으로 적어도 하나씩은 돈다. */
+    @Test
+    void generationLineTakesMoreThanTheQueueCapacity() throws Exception {
+        JobProperties props = new JobProperties();
+        props.setGenerationParallel(0);
+        props.setQueueCapacity(1);
+        ThreadPoolTaskExecutor executor = new JobConfig().aiGenerationExecutor(props);
+        executor.initialize();
+        try {
+            List<Future<?>> jobs = new ArrayList<Future<?>>();
+            for (int i = 0; i < 5; i++) {
+                jobs.add(executor.submit(() -> {
+                    Thread.sleep(10L);
+                    return null;
+                }));
+            }
+            for (Future<?> job : jobs) {
+                job.get();
+            }
+        } finally {
+            executor.shutdown();
+        }
+    }
+
     @Test
     void everyGenerationJobUsesThatLine() {
         int seen = 0;

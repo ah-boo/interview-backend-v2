@@ -48,7 +48,8 @@ public class JobConfig {
 
     @Bean(name = GENERATION_EXECUTOR)
     public ThreadPoolTaskExecutor aiGenerationExecutor(JobProperties props) {
-        return pool(props.getGenerationParallel(), props.getQueueCapacity(), "ai-gen-");
+        // 한 번에 하나씩이라 줄이 길다. 줄 길이를 막으면 넘친 일은 거절되고 끝내 실패하므로 막지 않는다(줄에는 ID 만 든다. 2026-12-27)
+        return pool(Math.max(1, props.getGenerationParallel()), Integer.MAX_VALUE, "ai-gen-");
     }
 
     private static ThreadPoolTaskExecutor pool(int size, int queueCapacity, String threadNamePrefix) {

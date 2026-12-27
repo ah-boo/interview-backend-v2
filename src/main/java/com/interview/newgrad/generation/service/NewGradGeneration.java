@@ -651,6 +651,11 @@ public class NewGradGeneration {
                     }
                 }
             }
+            // 오래 기다렸을 수 있다: 옛 시각 그대로 줄에 서면 다른 서버가 멈춘 줄로 친다(2026-12-27)
+            LocalDateTime now = Times.now();
+            for (String id : waiting) {
+                kindRepository.keepAlive(id, now);
+            }
             return waiting;
         });
         for (String id : ids) {
@@ -672,6 +677,11 @@ public class NewGradGeneration {
                         waiting.add(set.getId());
                     }
                 }
+            }
+            // 오래 기다렸을 수 있다: 옛 시각 그대로 줄에 서면 다른 서버가 멈춘 줄로 친다(2026-12-27)
+            LocalDateTime now = Times.now();
+            for (String id : waiting) {
+                setRepository.keepAlive(id, now);
             }
             return waiting;
         });
@@ -715,6 +725,11 @@ public class NewGradGeneration {
                         waiting.add(set.getId());
                     }
                 }
+            }
+            // 오래 기다렸을 수 있다: 옛 시각 그대로 줄에 서면 다른 서버가 멈춘 줄로 친다(2026-12-27)
+            LocalDateTime now = Times.now();
+            for (String id : waiting) {
+                setRepository.keepAlive(id, now);
             }
             return waiting;
         });
@@ -1344,7 +1359,9 @@ public class NewGradGeneration {
         } else {
             targets.addAll(personaIds);
         }
-        String waiting = null;
+        // 기다리는 묶음을 모두 줄에 세운다(2026-12-27): 하나만 세우면 나머지는 이 서버가 맡은 줄로 표시되지 않아, 줄이 길면 멈춘 줄로 잘못 친다.
+        // 먼저 도는 일이 함께 채우고(runPersona) 나머지 일은 할 것이 없어 바로 끝난다
+        final List<String> waiting = new ArrayList<String>();
         for (String personaId : targets) {
             NewGradQuestionSet set = new NewGradQuestionSet();
             set.setRecruitmentId(base.getRecruitmentId());
@@ -1364,16 +1381,15 @@ public class NewGradGeneration {
             Map<String, String> texts = ready == null ? null : ready.get(personaId);
             if (plan.blocked == null && covers(plan, texts)) {
                 savePersona(set, plan, texts, now);
-            } else if (waiting == null) {
-                waiting = set.getId();
+            } else {
+                waiting.add(set.getId());
             }
         }
-        final String kick = waiting;
         afterCommit(new Runnable() {
             @Override
             public void run() {
-                if (kick != null) {
-                    kickSet(kick);
+                for (String id : waiting) {
+                    kickSet(id);
                 }
             }
         });
@@ -1683,24 +1699,25 @@ public class NewGradGeneration {
     /**
      * 이 서버가 맡고 있는 줄의 시각을 새로 적는다(2026-12-25). 한 번에 하나씩 만들어 줄이 30분을 넘게 길어질 수 있고,
      * 다른 서버는 시각만 보고 멈춘 줄로 치기 때문이다. 멈춘 것으로 보는 시간의 절반이 지난 줄만 적는다.
+     * 줄마다 짧은 트랜잭션으로 적는다(2026-12-27): 여러 줄을 한 트랜잭션에서 잠그면 그 지원자를 고치는 일(불러오기)과 서로 기다릴 수 있다.
      */
     private void keepAlive(LocalDateTime now) {
         LocalDateTime before = now.minusMinutes(Math.min(props.getGeneration().getStaleMinutes(), props.getGeneration().getSelectedStaleMinutes()) / 2);
         for (NewGradPreInterviewReport r : reportRepository
                 .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(NewGradPreInterviewReport.RUNNING, before)) {
             if (working.contains(r.getId())) {
-                reportRepository.keepAlive(r.getId(), now);
+                tx.execute(status -> reportRepository.keepAlive(r.getId(), now));
             }
         }
         for (NewGradKindReport k : kindRepository
                 .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(NewGradPreInterviewReport.RUNNING, before)) {
             if (working.contains(k.getId())) {
-                kindRepository.keepAlive(k.getId(), now);
+                tx.execute(status -> kindRepository.keepAlive(k.getId(), now));
             }
         }
         for (NewGradQuestionSet s : setRepository.findByGenerationResultAndLastAttemptedAtLessThanAndDeletedFalse(NewGradQuestionSet.RUNNING, before)) {
             if (working.contains(s.getId())) {
-                setRepository.keepAlive(s.getId(), now);
+                tx.execute(status -> setRepository.keepAlive(s.getId(), now));
             }
         }
     }
@@ -1714,8 +1731,8 @@ public class NewGradGeneration {
         final List<String> kinds = new ArrayList<String>();
         final List<String> sets = new ArrayList<String>();
         final List<String> failedReports = new ArrayList<String>();
+        keepAlive(now);
         tx.execute(status -> {
-            keepAlive(now);
             LocalDateTime staleBefore = now.minusMinutes(props.getGeneration().getStaleMinutes());
             // 고른 질문만 다시 만들기는 더 일찍 멈춘 것으로 본다(2026-12-10): 두 기준 가운데 늦은 때로 읽고 줄마다 가린다
             LocalDateTime selectedStaleBefore = now.minusMinutes(props.getGeneration().getSelectedStaleMinutes());

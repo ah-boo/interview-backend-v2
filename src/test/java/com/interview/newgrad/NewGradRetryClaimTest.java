@@ -1,11 +1,19 @@
 package com.interview.newgrad;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -18,6 +26,7 @@ import com.interview.newgrad.generation.repository.NewGradKindReportRepository;
 import com.interview.newgrad.generation.repository.NewGradPreInterviewReportRepository;
 import com.interview.newgrad.generation.repository.NewGradQuestionSetRepository;
 import com.interview.newgrad.generation.service.NewGradGeneration;
+import com.interview.newgrad.generation.service.NewGradGenerationRunner;
 import com.interview.support.ApiTestSupport;
 
 /**
@@ -127,6 +136,103 @@ class NewGradRetryClaimTest extends ApiTestSupport {
             kindRepository.deleteById(kindId);
             reportRepository.deleteById(reportId);
         }
+    }
+
+    /** 줄이 길어 오래 기다린 것은 멈춘 줄이 아니다(2026-12-25): 맡은 서버가 시각을 새로 적어 다른 서버도 멈춘 줄로 보지 않는다. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void rowWaitingInThisServersLineIsKeptAlive() throws Exception {
+        final LocalDateTime now = Times.now();
+        final LocalDateTime longAgo = now.minusDays(2);
+        NewGradPreInterviewReport r = new NewGradPreInterviewReport();
+        r.setRecruitmentId("ALIVE-TEST");
+        r.setApplicantNumber("ALIVE-NONE");
+        r.setGenerationStatus(NewGradPreInterviewReport.RUNNING);
+        r.setLastAttemptedAt(longAgo);
+        r.setCreationCause(NewGradQuestionSet.CAUSE_MANUAL);
+        r.stamp(AuditedRow.SYSTEM, longAgo);
+        final String id = withoutForeignKeys(() -> reportRepository.save(r)).getId();
+        Set<String> working = (Set<String>) ReflectionTestUtils.getField(generation, "working");
+        working.add(id);
+        try {
+            generation.sweep(now);
+            NewGradPreInterviewReport waiting = reportRepository.findById(id).get();
+            assertThat(waiting.getGenerationStatus()).isEqualTo(NewGradPreInterviewReport.RUNNING);
+            assertThat(waiting.getLastAttemptedAt()).as("다른 서버가 보는 시각").isAfter(now.minusMinutes(1));
+        } finally {
+            working.remove(id);
+            reportRepository.deleteById(id);
+        }
+    }
+
+    /** 리포트를 오래 기다린 질문 묶음은 줄에 설 때 시각을 새로 적는다(2026-12-27): 옛 시각 그대로면 다른 서버가 멈춘 줄로 친다. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void setThatWaitedForItsReportIsStampedWhenQueued() throws Exception {
+        final LocalDateTime now = Times.now();
+        final LocalDateTime longAgo = now.minusDays(2);
+        NewGradPreInterviewReport r = new NewGradPreInterviewReport();
+        r.setRecruitmentId("QUEUE-TEST");
+        r.setApplicantNumber("QUEUE-NONE");
+        r.setGenerationStatus(NewGradPreInterviewReport.SUCCEEDED);
+        r.setLastAttemptedAt(longAgo);
+        r.setCreationCause(NewGradQuestionSet.CAUSE_MANUAL);
+        r.stamp(AuditedRow.SYSTEM, longAgo);
+        final String reportId = withoutForeignKeys(() -> reportRepository.save(r)).getId();
+        final String setId = withoutForeignKeys(() -> setRepository.save(runningSet("QUEUE-TEST", "QUEUE-NONE", longAgo))).getId();
+        Set<String> working = (Set<String>) ReflectionTestUtils.getField(generation, "working");
+        working.add(setId); // 이미 맡은 것으로 두어 실제로 만들지는 않게 한다
+        try {
+            ReflectionTestUtils.invokeMethod(generation, "kickWaitingSets", reportId);
+            assertThat(setRepository.findById(setId).get().getLastAttemptedAt()).isAfter(now.minusMinutes(1));
+        } finally {
+            working.remove(setId);
+            setRepository.deleteById(setId);
+            reportRepository.deleteById(reportId);
+        }
+    }
+
+    /** 기다리는 질문 스타일 묶음은 모두 줄에 세운다(2026-12-27): 하나만 세우면 나머지는 맡은 서버가 없는 줄로 보여 멈춘 줄로 잘못 친다. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void everyWaitingPersonaSetIsQueued() throws Exception {
+        final LocalDateTime now = Times.now();
+        final NewGradQuestionSet base = withoutForeignKeys(() -> setRepository.save(runningSet("PERSONA-TEST", "PERSONA-NONE", now)));
+        Set<String> working = (Set<String>) ReflectionTestUtils.getField(generation, "working");
+        Object realRunner = ReflectionTestUtils.getField(generation, "runner");
+        NewGradGenerationRunner runner = mock(NewGradGenerationRunner.class);
+        ReflectionTestUtils.setField(generation, "runner", runner);
+        List<String> made = new ArrayList<String>();
+        try {
+            withoutForeignKeys(() -> ReflectionTestUtils.invokeMethod(generation, "startPersonaSets", base, Arrays.asList("P-ONE", "P-TWO"), now,
+                    new HashMap<String, Object>()));
+            for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndDefaultQuestionSetIdIsNotNullAndDeletedFalse("PERSONA-TEST")) {
+                made.add(s.getId());
+            }
+            assertThat(made).hasSize(2);
+            for (String id : made) {
+                verify(runner).runSet(id);
+            }
+            assertThat(working).containsAll(made);
+        } finally {
+            ReflectionTestUtils.setField(generation, "runner", realRunner);
+            working.removeAll(made);
+            setRepository.deleteAllById(made);
+            setRepository.deleteById(base.getId());
+        }
+    }
+
+    private static NewGradQuestionSet runningSet(String recruitmentId, String applicantNumber, LocalDateTime at) {
+        NewGradQuestionSet s = new NewGradQuestionSet();
+        s.setRecruitmentId(recruitmentId);
+        s.setApplicantNumber(applicantNumber);
+        s.setAgentId("QUEUE-AGENT");
+        s.setTargetQuestionCount(Integer.valueOf(3));
+        s.setGenerationResult(NewGradQuestionSet.RUNNING);
+        s.setLastAttemptedAt(at);
+        s.setCreationCause(NewGradQuestionSet.CAUSE_MANUAL);
+        s.stamp(AuditedRow.SYSTEM, at);
+        return s;
     }
 
     private int claimSet(final String id, final LocalDateTime now) {

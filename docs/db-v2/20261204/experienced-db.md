@@ -805,7 +805,7 @@ erDiagram
 | `referenced_information` | VARCHAR2(500 CHAR) | Y |  | 참고한 지원자 정보(예: 근무경력, 첨부파일 이력서) | - |
 | `FIRST_QST_SCORE` | NUMBER(3) | Y |  | 첫 질문 지수 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL(2026-12-15. 신입과 같다). `CHECK (FIRST_QST_SCORE IS NULL OR (FIRST_QST_SCORE BETWEEN 0 AND 100))` | - |
 | `EXPT_ANS_TYPE` | VARCHAR2(400 CHAR) | Y |  | 예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) | - |
-| `EVAL_GUIDE` | VARCHAR2(400 CHAR) | Y |  | 평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) | - |
+| `EVAL_GUIDE` | VARCHAR2(1000 CHAR) | Y |  | 평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만(2026-12-15) | - |
 | `RATNL` | VARCHAR2(1000 CHAR) | Y |  | 선정 근거. AI가 이 질문을 고른 까닭(새 Agent 의 `rationale`. 2026-12-24 더함. 신입 `ITV_NEW_QST_DTL.RATNL` 과 같다). 준비된 질문만(옮겨 적은 줄 · 페르소나 줄은 원래 줄의 값), 예상 꼬리 질문과 앞의 방식으로 만든 질문은 NULL. 꼬리 질문 줄은 비운다(`CK_ITV_EXP_QST_DTL_08`) | - |
 | `FLBK_YN` | VARCHAR2(1 CHAR) | N |  | 대체 질문인가 | - |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다 | - |

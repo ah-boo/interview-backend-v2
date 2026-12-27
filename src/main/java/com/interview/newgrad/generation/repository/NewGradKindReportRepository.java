@@ -29,4 +29,9 @@ public interface NewGradKindReportRepository extends JpaRepository<NewGradKindRe
             + " r.updatedBy = 'SYSTEM', r.updatedAt = :now where r.id = :id and r.deleted = false and r.generationStatus = 'RETRY'"
             + " and r.nextAttemptAt <= :now")
     int claimRetry(@Param("id") String id, @Param("now") LocalDateTime now);
+
+    /** 이 서버의 줄에서 기다리거나 만들고 있다는 표시(2026-12-25): 다른 서버가 멈춘 줄로 보지 않게 시각만 새로 적는다. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update NewGradKindReport r set r.lastAttemptedAt = :now where r.id = :id and r.generationStatus = 'RUNNING'")
+    int keepAlive(@Param("id") String id, @Param("now") LocalDateTime now);
 }

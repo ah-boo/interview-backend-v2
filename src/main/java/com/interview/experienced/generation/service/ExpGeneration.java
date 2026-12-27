@@ -99,7 +99,7 @@ public class ExpGeneration {
     private final ExpGenerationRunner runner;
     private final ExpAutoGeneration autoGeneration;
     private final TransactionTemplate tx;
-    /** 이 서버에서 지금 Agent 를 부르고 있는 줄(같은 줄을 두 번 돌리지 않게). */
+    /** 이 서버의 줄에서 기다리거나 지금 Agent 를 부르고 있는 것(같은 줄을 두 번 돌리지 않게). */
     private final Set<String> working = ConcurrentHashMap.newKeySet();
     /** 고른 질문만 다시 만드는 묶음(범위 SELECTED)의 고른 질문 ID. 요청 안에서 만드는 동안만 둔다. */
     private final Map<String, Set<String>> selections = new ConcurrentHashMap<String, Set<String>>();
@@ -471,6 +471,11 @@ public class ExpGeneration {
                     }
                 }
             }
+            // 오래 기다렸을 수 있다: 옛 시각 그대로 줄에 서면 다른 서버가 멈춘 줄로 친다(2026-12-27)
+            LocalDateTime now = Times.now();
+            for (String id : waiting) {
+                setRepository.keepAlive(id, now);
+            }
             return waiting;
         });
         for (String id : ids) {
@@ -709,6 +714,11 @@ public class ExpGeneration {
                     }
                 }
             }
+            // 오래 기다렸을 수 있다: 옛 시각 그대로 줄에 서면 다른 서버가 멈춘 줄로 친다(2026-12-27)
+            LocalDateTime now = Times.now();
+            for (String id : waiting) {
+                kindRepository.keepAlive(id, now);
+            }
             return waiting;
         });
         for (String id : ids) {
@@ -728,6 +738,11 @@ public class ExpGeneration {
                         waiting.add(set.getId());
                     }
                 }
+            }
+            // 오래 기다렸을 수 있다: 옛 시각 그대로 줄에 서면 다른 서버가 멈춘 줄로 친다(2026-12-27)
+            LocalDateTime now = Times.now();
+            for (String id : waiting) {
+                setRepository.keepAlive(id, now);
             }
             return waiting;
         });
@@ -1161,7 +1176,7 @@ public class ExpGeneration {
         q.setFirstQuestionScore(score == null ? null : Integer.valueOf(Math.max(0, Math.min(100, score.intValue()))));
         q.setRationale(g.getRationale() == null || g.getRationale().trim().isEmpty() ? null : cut(g.getRationale().trim(), 1000));
         q.setEvaluationGuide(g.getEvaluationGuide() == null || g.getEvaluationGuide().trim().isEmpty() ? null
-                : cut(g.getEvaluationGuide().trim(), 400));
+                : cut(g.getEvaluationGuide().trim(), 1000));
         q.stamp(who, now);
         q = questionRepository.save(q);
         // 넣은 꼬리질문이 받은 목록의 몇 번째였나(질문 스타일별 판의 꼬리질문과 순서대로 짝이다)
@@ -1350,7 +1365,9 @@ public class ExpGeneration {
      */
     private int startPersonaSets(ExpQuestionSet base, Collection<String> personaIds, LocalDateTime now, Map<String, Map<String, String>> ready) {
         List<String> targets = personaIds == null ? enabledPersonaIds() : new ArrayList<String>(personaIds);
-        String waiting = null;
+        // 기다리는 묶음을 모두 줄에 세운다(2026-12-27): 하나만 세우면 나머지는 이 서버가 맡은 줄로 표시되지 않아, 줄이 길면 멈춘 줄로 잘못 친다.
+        // 먼저 도는 일이 함께 채우고(runPersona) 나머지 일은 할 것이 없어 바로 끝난다
+        final List<String> waiting = new ArrayList<String>();
         for (String personaId : targets) {
             ExpQuestionSet set = new ExpQuestionSet();
             set.setApplicantNumber(base.getApplicantNumber());
@@ -1369,16 +1386,15 @@ public class ExpGeneration {
             Map<String, String> texts = ready == null ? null : ready.get(personaId);
             if (plan.blocked == null && covers(plan, texts)) {
                 savePersona(set, plan, texts, now);
-            } else if (waiting == null) {
-                waiting = set.getId();
+            } else {
+                waiting.add(set.getId());
             }
         }
-        final String kick = waiting;
         afterCommit(new Runnable() {
             @Override
             public void run() {
-                if (kick != null) {
-                    kickSet(kick);
+                for (String id : waiting) {
+                    kickSet(id);
                 }
             }
         });
@@ -1696,6 +1712,32 @@ public class ExpGeneration {
     // ---- 다시 시도 · 멈춘 줄 ----
 
     /**
+     * 이 서버가 맡고 있는 줄의 시각을 새로 적는다(2026-12-25). 한 번에 하나씩 만들어 줄이 30분을 넘게 길어질 수 있고,
+     * 다른 서버는 시각만 보고 멈춘 줄로 치기 때문이다. 멈춘 것으로 보는 시간의 절반이 지난 줄만 적는다.
+     * 줄마다 짧은 트랜잭션으로 적는다(2026-12-27): 여러 줄을 한 트랜잭션에서 잠그면 그 지원자를 고치는 일(불러오기)과 서로 기다릴 수 있다.
+     */
+    private void keepAlive(LocalDateTime now) {
+        LocalDateTime before = now.minusMinutes(Math.min(props.getGeneration().getStaleMinutes(), props.getGeneration().getSelectedStaleMinutes()) / 2);
+        for (ExpPreInterviewReport r : reportRepository
+                .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(ExpPreInterviewReport.RUNNING, before)) {
+            if (working.contains(r.getId())) {
+                tx.execute(status -> reportRepository.keepAlive(r.getId(), now));
+            }
+        }
+        for (ExpKindReport k : kindRepository
+                .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(ExpPreInterviewReport.RUNNING, before)) {
+            if (working.contains(k.getId())) {
+                tx.execute(status -> kindRepository.keepAlive(k.getId(), now));
+            }
+        }
+        for (ExpQuestionSet s : setRepository.findByGenerationResultAndLastAttemptedAtLessThanAndDeletedFalse(ExpQuestionSet.RUNNING, before)) {
+            if (working.contains(s.getId())) {
+                tx.execute(status -> setRepository.keepAlive(s.getId(), now));
+            }
+        }
+    }
+
+    /**
      * 주기적으로 본다({@link ExpGenerationRunner#poll}): 다시 시도할 때가 된 줄을 다시 돌리고, 만드는 중인 채 너무 오래된 줄(서버가 멈췄다)은 오류로 친다.
      * 돌려주는 값: 다시 돌린 줄 수.
      */
@@ -1703,6 +1745,7 @@ public class ExpGeneration {
         final List<String> reports = new ArrayList<String>();
         final List<String> kinds = new ArrayList<String>();
         final List<String> sets = new ArrayList<String>();
+        keepAlive(now);
         tx.execute(status -> {
             LocalDateTime staleBefore = now.minusMinutes(props.getGeneration().getStaleMinutes());
             // 고른 질문만 다시 만들기는 더 일찍 멈춘 것으로 본다(2026-12-10): 두 기준 가운데 늦은 때로 읽고 줄마다 가린다

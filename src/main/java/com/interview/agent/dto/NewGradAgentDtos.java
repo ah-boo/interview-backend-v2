@@ -98,6 +98,8 @@ public final class NewGradAgentDtos {
         private List<PersonaStatus> personaStatuses = new ArrayList<PersonaStatus>();
         /** 설정한 질문 수를 채우지 못한 질문 유형(신입만. 2026-12-28. API 명세 18.2). 다 채웠으면 빈 목록. */
         private List<Shortage> shortages = new ArrayList<Shortage>();
+        /** Agent 가 이번에 목표로 한 전체 질문 수(신입만. 2026-12-29. 유형 수 × 설정의 질문 수). 옛 Agent 는 주지 않는다(null). */
+        private Integer target;
     }
 
     @Data

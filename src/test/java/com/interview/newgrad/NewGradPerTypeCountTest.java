@@ -38,6 +38,16 @@ class NewGradPerTypeCountTest {
         assertThat(reason).doesNotContain("[유형60 ");
     }
 
+    /** 저장할 때의 목표 수는 Agent 가 알려 준 값이다(2026-12-29): 기다리는 사이 설정이 바뀌어도 Agent 가 쓴 기준과 맞는다. 옛 Agent 는 주지 않는다. */
+    @Test
+    void targetAtSaveFollowsTheAgent() {
+        assertThat(NewGradGeneration.targetAtSave(Integer.valueOf(15), 9)).isEqualTo(15);
+        assertThat(NewGradGeneration.targetAtSave(Integer.valueOf(6), 9)).isEqualTo(6);
+        assertThat(NewGradGeneration.targetAtSave(null, 9)).isEqualTo(9);
+        assertThat(NewGradGeneration.targetAtSave(Integer.valueOf(0), 9)).isEqualTo(9);
+        assertThat(NewGradGeneration.targetAtSave(Integer.valueOf(5000), 9)).isEqualTo(999);
+    }
+
     private static NewGradAgentDtos.Shortage shortage(String name, int made, int target, String reason) {
         NewGradAgentDtos.Shortage s = new NewGradAgentDtos.Shortage();
         s.setQuestionTypeName(name);

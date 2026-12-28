@@ -684,6 +684,9 @@ class NewGradGenerationTest extends ApiTestSupport {
 
         // 고른 질문만 다시 만들기: 새 기본 묶음의 페르소나 묶음은 고른 질문만 말투를 바꾸고 나머지는 앞 페르소나 묶음에서 옮겨 적는다
         String picked = base.get("questions").get(0).get("id").asText();
+        // 2026-12-29: 바탕 묶음이 개수 부족이면 다시 만든 묶음도 개수 부족이고 목표 수 · 까닭을 잇는다(앞에는 정상으로 바뀌고 까닭이 사라졌다)
+        final String why = "AI가 질문을 다 만들지 못했습니다. [협업 경험 0/5] 자료가 없습니다.";
+        markCurrentDefaultSets(recruitmentId, "GE-0005", 5, why);
         fakeAgent.clearRecorded();
         api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"JOB\",\"questionIds\":[\"" + picked + "\"]}").expect(200);
         sweepUntil(admin, url, "고른 질문과 그 페르소나 질문을 다시 만듦", new Check() {
@@ -694,6 +697,10 @@ class NewGradGenerationTest extends ApiTestSupport {
             }
         });
         JsonNode base2 = job(apiGet(admin, url).expect(200).json);
+        assertThat(base2.get("status").asText()).as("바탕이 개수 부족이면 그대로").isEqualTo("SHORT");
+        assertThat(base2.get("target").asInt()).as("목표 수는 바탕의 것").isEqualTo(base.get("target").asInt() + 5);
+        assertThat(base2.get("reason").asText()).contains(why);
+        markCurrentDefaultSets(recruitmentId, "GE-0005", -5, null);
         JsonNode styled2 = job(apiGet(admin, url + "?personaId=" + pid).expect(200).json);
         // 2026-12-24: 고른 질문 하나에 새 Agent 를 한 번 부른다(지금 질문 전체와 대상을 싣는다). 질문 스타일별 판은 함께 와서 따로 만들지 않는다
         int redoCalls = 0;
@@ -772,6 +779,19 @@ class NewGradGenerationTest extends ApiTestSupport {
     }
 
     /** 질문 스타일별 판만 따로 만든 횟수(새 Agent 의 persona_questions). */
+    /** 그 지원자의 지금 쓰는 기본 묶음들의 목표 수를 delta 만큼 바꾸고, reason 이 있으면 개수 부족으로 · 없으면 정상으로 적는다(테스트용). */
+    private void markCurrentDefaultSets(String recruitmentId, String applicantNo, int delta, String reason) {
+        for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId,
+                java.util.Collections.singletonList(applicantNo))) {
+            if (s.isCurrent() && s.isDefaultSet()) {
+                s.setTargetQuestionCount(Integer.valueOf(s.getTargetQuestionCount().intValue() + delta));
+                s.setGenerationResult(reason == null ? NewGradQuestionSet.OK : NewGradQuestionSet.SHORT);
+                s.setFailureReason(reason);
+                setRepository.save(s);
+            }
+        }
+    }
+
     private int personaOnlyCalls() {
         int calls = 0;
         for (Object r : fakeAgent.getRecorded()) {

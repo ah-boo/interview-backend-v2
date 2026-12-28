@@ -193,7 +193,9 @@ class HttpAgentClientTest {
                 + "\"questions\":[{\"order\":1,\"question_type_code\":\"QTP1\",\"question\":\"질문\",\"rationale\":\"고른 까닭\",\"priority\":1,"
                 + "\"follow_ups\":[\"꼬리\"],\"evaluation_guide\":\"가이드\","
                 + "\"persona_versions\":[{\"persona_id\":\"PSN1\",\"persona_name\":\"차분\",\"question\":\"바꾼 질문\",\"follow_ups\":[\"바꾼 꼬리\"]}]}],"
-                + "\"persona_statuses\":[{\"persona_id\":\"PSN1\",\"persona_name\":\"차분\",\"status\":\"OK\",\"error\":null}]}");
+                + "\"persona_statuses\":[{\"persona_id\":\"PSN1\",\"persona_name\":\"차분\",\"status\":\"OK\",\"error\":null}],"
+                + "\"shortages\":[{\"question_type_code\":\"QTP2\",\"question_type_name\":\"협업 경험\",\"made\":0,\"target\":5,"
+                + "\"reason\":\"자료가 없습니다.\"}],\"target\":10}");
         com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse response = client.newGradPreQuestions(
                 new com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest("NGR2026120500000001:NG-0001", "OPEN_RECRUIT", "JOB"));
 
@@ -207,6 +209,12 @@ class HttpAgentClientTest {
         assertThat(q.getPersonaVersions().get(0).getPersonaId()).isEqualTo("PSN1");
         assertThat(q.getPersonaVersions().get(0).getFollowUps()).containsExactly("바꾼 꼬리");
         assertThat(response.getPersonaStatuses().get(0).getStatus()).isEqualTo("OK");
+        // 모자란 유형과 이번 목표 수(2026-12-28 · 12-29)
+        assertThat(response.getTarget()).isEqualTo(10);
+        assertThat(response.getShortages().get(0).getQuestionTypeName()).isEqualTo("협업 경험");
+        assertThat(response.getShortages().get(0).getMade()).isEqualTo(0);
+        assertThat(response.getShortages().get(0).getTarget()).isEqualTo(5);
+        assertThat(response.getShortages().get(0).getReason()).isEqualTo("자료가 없습니다.");
     }
 
     /** 다시 만들기 · 질문 스타일별 판만 만들기(18.2): 지금 질문 전체를 싣고, 대상 칸은 쓰는 경로에만 싣는다. */

@@ -857,6 +857,11 @@ public class NewGradGeneration {
             NewGradQuestionSet set = newSet(recruitmentId, applicantNo, agent, who, NewGradQuestionSet.CAUSE_MANUAL, Times.now());
             set.setRegenerationScope(NewGradQuestionSet.SCOPE_SELECTED);
             set.setBaseQuestionSetId(baseSetId);
+            // 질문의 수와 순서가 바탕과 같으니 목표 수도 바탕의 것이다(지금 설정으로 다시 세면 "5 / 15" 처럼 어긋난다. 2026-12-29)
+            NewGradQuestionSet base = setRepository.findById(baseSetId).orElse(null);
+            if (base != null && base.getTargetQuestionCount() != null) {
+                set.setTargetQuestionCount(base.getTargetQuestionCount());
+            }
             set.setLastAttemptedAt(Times.now());
             return setRepository.save(set).getId();
         });
@@ -1151,7 +1156,8 @@ public class NewGradGeneration {
                         y.getOrder() == null ? Integer.MAX_VALUE : y.getOrder().intValue());
             }
         });
-        int target = set.getTargetQuestionCount().intValue();
+        int target = targetAtSave(response.getTarget(), set.getTargetQuestionCount().intValue());
+        set.setTargetQuestionCount(Integer.valueOf(target));
         Map<String, Map<String, String>> ready = new HashMap<String, Map<String, String>>();
         int count = 0;
         for (NewGradAgentDtos.Question g : made) {
@@ -1171,6 +1177,14 @@ public class NewGradGeneration {
             }
         }
         finish(set, prepared, ready, count, target, 0, shortReason(count, target, response.getShortages()), now);
+    }
+
+    /**
+     * 저장할 때의 목표 수(2026-12-29): Agent 가 알려 준 값이 있으면 그 값이다. 묶음을 만들 때 적어 둔 값(planned)은 줄에서 기다리는 사이
+     * 설정 · 질문 유형이 바뀌면 Agent 가 실제로 쓴 기준과 어긋난다(앞 유형만 채우고 정상으로 저장되거나, 까닭 없는 개수 부족이 된다).
+     */
+    public static int targetAtSave(Integer fromAgent, int planned) {
+        return fromAgent == null || fromAgent.intValue() < 1 ? planned : Math.min(999, fromAgent.intValue());
     }
 
     /**
@@ -1340,7 +1354,10 @@ public class NewGradGeneration {
             failSet(set, redone.error != null ? redone.error : "AI가 고른 질문을 다시 만들지 못했습니다.", false, now);
             return;
         }
-        finish(set, prepared, ready, count, count, fallbacks, null, now);
+        // 바탕이 개수 부족이었으면 그대로 개수 부족이다: 유형별 까닭도 옮겨 적는다(2026-12-29. 앞에는 정상으로 바뀌고 까닭이 사라졌다)
+        NewGradQuestionSet baseSet = setRepository.findById(set.getBaseQuestionSetId()).orElse(null);
+        String baseReason = baseSet != null && NewGradQuestionSet.SHORT.equals(baseSet.getGenerationResult()) ? baseSet.getFailureReason() : null;
+        finish(set, prepared, ready, count, Math.max(count, set.getTargetQuestionCount().intValue()), fallbacks, baseReason, now);
     }
 
     private NewGradQuestion copyOf(NewGradQuestion old, String setId, String parentId, int sequence, String who, LocalDateTime now) {

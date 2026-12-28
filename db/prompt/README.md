@@ -16,8 +16,9 @@ Agent 는 작업을 할 때마다 이 표를 먼저 읽는다(`GET /internal/v1/
 - 운영: `prompt.sql` 을 돌린다.
 - 개발 DB(표 접두사 `DEV_`): `python db/prompt/make_sql.py DEV_` 로 `prompt-DEV_.sql` 을 만들어 돌린다(저장소에 넣지 않는다).
 - **표의 줄을 모두 지우고 새로 넣는다.** 다시 돌려도 19건이다. **화면에서 프롬프트를 고치기 시작한 뒤에는 돌리지 않는다**(고친 것이 사라진다).
+- 그 뒤에 새 프롬프트 한 건만 넣어야 하면(예: 2026-12-28 에 더한 `question` / `NEW_GRAD`) `prompt.sql` 에서 그 건의 `INSERT` 문 하나만 골라 돌리고 `COMMIT` 한다. 맨 앞의 `DELETE` 문은 돌리지 않는다. 넣기 전에 같은 작업 · 유형 조합의 줄이 없는지 먼저 본다(아래 "같은 작업 · 유형 조합은 한 줄만 둔다").
 - 끝에서 COMMIT 한다. SQL*Plus 에서는 중간에 오류가 나면 모두 되돌리고 멈춘다(`WHENEVER SQLERROR`).
-- 파일은 UTF-8 이다. SQL*Plus 는 `NLS_LANG=.AL32UTF8` 로 돌린다. DBeaver 는 스크립트로 실행한다. `SET DEFINE OFF;` · `WHENEVER …;` 두 줄은 SQL*Plus 명령이라 DBeaver 에서 오류가 나면 그 두 줄만 건너뛴다(각각 한 문장이라 `DELETE` 는 그대로 돈다). 돌린 뒤 `SELECT COUNT(*) FROM ITV_PROMPT_MST;` 가 18 인지 본다(더 많으면 지우지 않고 또 넣은 것이다). 이때는 자동 COMMIT 을 끄고, 오류가 나면 ROLLBACK 한다.
+- 파일은 UTF-8 이다. SQL*Plus 는 `NLS_LANG=.AL32UTF8` 로 돌린다. DBeaver 는 스크립트로 실행한다. `SET DEFINE OFF;` · `WHENEVER …;` 두 줄은 SQL*Plus 명령이라 DBeaver 에서 오류가 나면 그 두 줄만 건너뛴다(각각 한 문장이라 `DELETE` 는 그대로 돈다). 돌린 뒤 `SELECT COUNT(*) FROM ITV_PROMPT_MST;` 가 19 인지 본다(더 많으면 지우지 않고 또 넣은 것이다). 이때는 자동 COMMIT 을 끄고, 오류가 나면 ROLLBACK 한다.
 - `PROMPT_ID` 는 `'PMT' + 오늘 날짜 + ITV_CMN_SEQ` 다(서버가 만드는 ID 와 같은 꼴).
 
 ## 칸에 들어가는 것

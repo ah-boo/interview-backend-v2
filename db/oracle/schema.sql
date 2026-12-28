@@ -903,7 +903,7 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         CRT_CAUSE varchar2(30 char) not null,
         REGEN_SCOPE varchar2(20 char) not null,
         REGEN_NEED_YN varchar2(1 char) not null,
-        TRGT_QST_CNT number(2) not null,
+        TRGT_QST_CNT number(3) not null,
         ATMPT_CNT number(3) not null,
         LAST_ATMPT_DT timestamp not null,
         NEXT_ATMPT_DT timestamp,

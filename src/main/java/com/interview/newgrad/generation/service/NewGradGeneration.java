@@ -230,13 +230,28 @@ public class NewGradGeneration {
         return newKind(recruitmentId, applicantNo, agentId, cause, who, now);
     }
 
+    /**
+     * 목표 질문 수(2026-12-28 사용자 결정): 신입은 질문 유형마다 설정의 질문 수만큼 만든다 → 사용 중인 질문 유형 수 × 설정의 질문 수.
+     * 사용 중인 유형이 없으면 설정의 질문 수(Agent 도 그때는 전체에서 그 수만큼 만든다. API 명세 18.2).
+     */
+    public static int targetOf(AgentConfigDtos.AgentDto agent) {
+        int types = 0;
+        for (AgentConfigDtos.QuestionTypeBrief type : agent.getQuestionTypes() == null
+                ? Collections.<AgentConfigDtos.QuestionTypeBrief>emptyList() : agent.getQuestionTypes()) {
+            if (type.isEnabled()) {
+                types++;
+            }
+        }
+        return Math.min(999, Math.max(1, Math.min(10, agent.getMaxQuestions())) * Math.max(1, types));
+    }
+
     private static NewGradQuestionSet newSet(String recruitmentId, String applicantNo, AgentConfigDtos.AgentDto agent, String who, String cause,
             LocalDateTime now) {
         NewGradQuestionSet set = new NewGradQuestionSet();
         set.setRecruitmentId(recruitmentId);
         set.setAgentId(agent.getId());
         set.setApplicantNumber(applicantNo);
-        set.setTargetQuestionCount(Integer.valueOf(Math.max(1, Math.min(10, agent.getMaxQuestions()))));
+        set.setTargetQuestionCount(Integer.valueOf(targetOf(agent)));
         set.setCreationCause(cause);
         set.setLastAttemptedAt(now);
         set.stamp(who, now);
@@ -1155,7 +1170,36 @@ public class NewGradGeneration {
                 ready.remove(s.getPersonaId());
             }
         }
-        finish(set, prepared, ready, count, target, 0, now);
+        finish(set, prepared, ready, count, target, 0, shortReason(count, target, response.getShortages()), now);
+    }
+
+    /**
+     * 개수가 모자란 까닭(2026-12-28): 전체 수 뒤에 모자란 유형마다 "[유형 이름 만든 수/목표 수] AI 가 적은 이유"를 잇는다.
+     * 칸(1000자)을 넘으면 글을 중간에서 자르지 않고, 넘는 유형부터는 이유 대신 "(이유 생략)"을 붙인다. 그것도 넘으면 남은 유형 수만 적는다.
+     */
+    public static String shortReason(int count, int target, List<NewGradAgentDtos.Shortage> shortages) {
+        StringBuilder out = new StringBuilder("AI가 질문 " + target + "개 가운데 " + count + "개만 만들었습니다.");
+        List<NewGradAgentDtos.Shortage> list = shortages == null ? Collections.<NewGradAgentDtos.Shortage>emptyList() : shortages;
+        for (int i = 0; i < list.size(); i++) {
+            NewGradAgentDtos.Shortage s = list.get(i);
+            if (s == null) {
+                continue;
+            }
+            String name = s.getQuestionTypeName() == null || s.getQuestionTypeName().trim().isEmpty() ? "유형" : s.getQuestionTypeName().trim();
+            String tag = " [" + name + " " + (s.getMade() == null ? 0 : s.getMade().intValue()) + "/"
+                    + (s.getTarget() == null ? 0 : s.getTarget().intValue()) + "]";
+            String reason = s.getReason() == null ? "" : s.getReason().trim();
+            String rest = " 외 " + (list.size() - i) + "개 유형.";
+            // 뒤에 올 "외 n개 유형" 자리는 늘 남겨 둔다
+            if (out.length() + tag.length() + 1 + reason.length() + rest.length() <= 1000) {
+                out.append(tag).append(reason.isEmpty() ? "" : " " + reason);
+            } else if (out.length() + tag.length() + " (이유 생략)".length() + rest.length() <= 1000) {
+                out.append(tag).append(" (이유 생략)");
+            } else {
+                return out.append(rest).toString();
+            }
+        }
+        return out.toString();
     }
 
     /**
@@ -1296,7 +1340,7 @@ public class NewGradGeneration {
             failSet(set, redone.error != null ? redone.error : "AI가 고른 질문을 다시 만들지 못했습니다.", false, now);
             return;
         }
-        finish(set, prepared, ready, count, count, fallbacks, now);
+        finish(set, prepared, ready, count, count, fallbacks, null, now);
     }
 
     private NewGradQuestion copyOf(NewGradQuestion old, String setId, String parentId, int sequence, String who, LocalDateTime now) {
@@ -1323,7 +1367,7 @@ public class NewGradGeneration {
      * ready 는 새 Agent 가 질문과 함께 만든 질문 스타일별 판(페르소나 ID → 줄 ID → 글). FALLBACK 은 옮겨 적은 앞 방식의 대체 질문이 있을 때만 나온다.
      */
     private void finish(NewGradQuestionSet set, Prepared prepared, Map<String, Map<String, String>> ready, int count, int target, int fallbacks,
-            LocalDateTime now) {
+            String shortReason, LocalDateTime now) {
         for (NewGradQuestionSet other : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(set.getRecruitmentId(),
                 Collections.singletonList(set.getApplicantNumber()))) {
             if (other.isCurrent() && !other.getId().equals(set.getId()) && other.getAgentId().equals(set.getAgentId())
@@ -1338,7 +1382,7 @@ public class NewGradGeneration {
             set.setFailureReason("AI가 만들지 못한 질문 " + fallbacks + "개에 대체 질문을 넣었습니다.");
         } else if (count < target) {
             set.setGenerationResult(NewGradQuestionSet.SHORT);
-            set.setFailureReason("AI가 질문 " + target + "개 가운데 " + count + "개만 만들었습니다.");
+            set.setFailureReason(shortReason != null ? shortReason : "AI가 질문 " + target + "개 가운데 " + count + "개만 만들었습니다.");
         } else {
             set.setGenerationResult(NewGradQuestionSet.OK);
             set.setFailureReason(null);

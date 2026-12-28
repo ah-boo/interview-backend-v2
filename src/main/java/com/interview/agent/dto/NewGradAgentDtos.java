@@ -96,6 +96,22 @@ public final class NewGradAgentDtos {
         private List<Question> questions = new ArrayList<Question>();
         /** 페르소나마다 판을 만들었는가(OK · FAILED). */
         private List<PersonaStatus> personaStatuses = new ArrayList<PersonaStatus>();
+        /** 설정한 질문 수를 채우지 못한 질문 유형(신입만. 2026-12-28. API 명세 18.2). 다 채웠으면 빈 목록. */
+        private List<Shortage> shortages = new ArrayList<Shortage>();
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class Shortage {
+        private String questionTypeCode;
+        private String questionTypeName;
+        /** 그 유형으로 만든 수. */
+        private Integer made;
+        /** 그 유형의 목표 수(설정의 질문 수). */
+        private Integer target;
+        /** AI 가 적은, 채우지 못한 이유 한 문장. */
+        private String reason;
     }
 
     @Data

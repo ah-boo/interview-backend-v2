@@ -342,7 +342,7 @@ public class NewGradQuestions {
             set.interviewDate = data.interviewDate(applicantNo, a.getInterviewType());
             // 2026-12-16(사용자 결정): 면접일 당일에는 급하게 다시 만들 수 있어야 한다. 면접일 다음 날부터 잠근다(앞에는 당일부터)
             set.locked = seasonClosed || (set.interviewDate != null && set.interviewDate.compareTo(today) < 0);
-            set.target = a.getMaxQuestions();
+            set.target = NewGradGeneration.targetOf(a);
             set.maxFollowUps = a.getMaxFollowUps();
             set.maxAttempts = props.getGeneration().getMaxAttempts();
             set.type = interviewType(a.getInterviewType());

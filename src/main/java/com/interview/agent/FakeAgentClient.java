@@ -102,6 +102,37 @@ public class FakeAgentClient implements AgentClient {
         this.failingJobTitle = jobTitle;
     }
 
+    private volatile boolean failingCareerSummary;
+
+    /** 테스트용: 학력 · 경력 요약(18.7)만 실패하게 한다. 다 쓰면 false 로 되돌린다. */
+    public void failCareerSummary(boolean fail) {
+        failingCareerSummary = fail;
+    }
+
+    /** 가짜 학력 · 경력 요약: 실제 Agent 처럼 지원자 조회를 읽고, 유형마다의 이름표로 한 줄씩 만든다. */
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.CareerSummary careerSummary(com.interview.agentconfig.dto.Track track, String applicantId) {
+        record(new com.interview.agent.dto.NewGradAgentDtos.CareerSummaryRequest(applicantId));
+        if (failingCareerSummary) {
+            throw new AgentException(AgentException.AGENT_UNAVAILABLE, "Agent 가 응답하지 않습니다. (가짜 장애)", null);
+        }
+        boolean newGrad = track == com.interview.agentconfig.dto.Track.NEW_GRAD;
+        if (newGrad) {
+            newGradLookup.applicant(applicantId);
+        } else {
+            experiencedLookup.applicant(applicantId);
+        }
+        com.interview.agent.dto.NewGradAgentDtos.CareerSummary summary = new com.interview.agent.dto.NewGradAgentDtos.CareerSummary();
+        summary.setHeadline("학력 · 경력 한 줄 요약(가짜 AI)");
+        for (String label : newGrad ? new String[] { "경력", "대내외활동" } : new String[] { "근무경력", "연구경력" }) {
+            com.interview.agent.dto.NewGradAgentDtos.CareerLine line = new com.interview.agent.dto.NewGradAgentDtos.CareerLine();
+            line.setLabel(label);
+            line.setText("가짜 AI 가 줄인 " + label + " 한 줄");
+            summary.getItems().add(line);
+        }
+        return summary;
+    }
+
     /** 테스트가 그 직무명에 걸어 둔 장애 · 붙잡기를 따른다. */
     private void failOrHold(String jobTitle) {
         String failing = failingJobTitle;

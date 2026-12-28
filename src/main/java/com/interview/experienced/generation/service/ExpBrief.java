@@ -118,6 +118,8 @@ public final class ExpBrief {
         if (!docs.isEmpty()) {
             add(history, "첨부파일", join(", ", docs.toArray(new String[0])));
         }
+        // 학력 · 경력 요약의 줄(2026-12-27. API 명세 18.7): 학력은 가져온 줄, 경력은 AI 가 줄인 줄. 아직 없으면 null
+        out.set("careerSummary", com.interview.agent.dto.NewGradAgentDtos.CareerSummary.lines(content, history));
         out.put("finalEducation", finalEducation(edus));
         out.put("totalCareer", totalCareer(works, com.interview.common.Times.today()));
         // 빠진 항목: 받았지만 저장하지 않은 블라인드 항목 + AI 가 글에서 걸러 낸 항목

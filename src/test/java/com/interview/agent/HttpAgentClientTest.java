@@ -143,6 +143,30 @@ class HttpAgentClientTest {
         assertThat(report.getVerificationItems().get(0).getIssue()).isEqualTo("이직");
     }
 
+    /** 학력 · 경력 요약(API 명세 18.7): 신입 · 경력이 경로만 다르고, 지원자 pk 하나를 보낸다. 한 줄 요약도 줄도 없으면 오류다. */
+    @Test
+    void careerSummaryGoesToThePathOfItsTrackAndAnEmptyOneIsAnError() {
+        respond("/experienced/career_summary", 200, "{\"applicant_id\":\"EX-2026-0001\",\"headline\":\"화학공학 석사\","
+                + "\"items\":[{\"label\":\"근무경력\",\"text\":\"한빛반도체(2016-07 ~ 재직 중): 공정 불량 분석\"}]}");
+        com.interview.agent.dto.NewGradAgentDtos.CareerSummary summary = client.careerSummary(com.interview.agentconfig.dto.Track.EXPERIENCED, "EX-2026-0001");
+        assertThat(receivedBody.get("/experienced/career_summary")).isEqualTo("{\"applicant_id\":\"EX-2026-0001\"}");
+        assertThat(summary.toContent().toString()).isEqualTo("{\"headline\":\"화학공학 석사\",\"career\":[{\"label\":\"근무경력\","
+                + "\"text\":\"한빛반도체(2016-07 ~ 재직 중): 공정 불량 분석\"}]}");
+
+        // 경력 줄이 없는 지원자: 한 줄 요약만 와도 받는다
+        respond("/new_grad/career_summary", 200, "{\"applicant_id\":\"S:NG-0001\",\"headline\":\"전자공학 학사\","
+                + "\"items\":[null,{\"label\":\"경력\",\"text\":\" \"}]}");
+        assertThat(client.careerSummary(com.interview.agentconfig.dto.Track.NEW_GRAD, "S:NG-0001").toContent().toString())
+                .as("빈 줄은 내용 칸에 넣지 않는다").isEqualTo("{\"headline\":\"전자공학 학사\",\"career\":[]}");
+        assertThat(client.careerSummary(com.interview.agentconfig.dto.Track.NEW_GRAD, "S:NG-0001").getHeadline()).isEqualTo("전자공학 학사");
+        assertThat(receivedBody.get("/new_grad/career_summary")).isEqualTo("{\"applicant_id\":\"S:NG-0001\"}");
+
+        for (String empty : new String[] { "{}", "{\"headline\":\" \",\"items\":[]}", "{\"headline\":null,\"items\":null}" }) {
+            respond("/new_grad/career_summary", 200, empty);
+            assertModelFailed(() -> client.careerSummary(com.interview.agentconfig.dto.Track.NEW_GRAD, "S:NG-0001"));
+        }
+    }
+
     /** 새 Agent 의 경력 질문(API 명세 18.5): 신입 것과 같은 모양에 질문마다 첫 질문 지수가 더 온다. */
     @Test
     void experiencedPreQuestionsReadsTheFirstQuestionIndex() {

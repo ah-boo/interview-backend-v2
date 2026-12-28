@@ -123,6 +123,7 @@ class NewGradGenerationTest extends ApiTestSupport {
         assertThat(job(blocked).get("questions").size()).isZero();
         assertThat(job(blocked).get("check").asBoolean()).isTrue();
         assertThat(blocked.get("questionState").asText()).isEqualTo("CHECK");
+        assertThat(careerSummaryCalls("GE-0001")).as("사전 리포트가 안 됐으면 학력 · 경력 요약은 부르지 않는다").isZero();
 
         // Agent 가 돌아온 뒤 다시 만들면 사전 리포트부터 새로 만들고 질문을 만든다
         fakeAgent.failBriefingsOf(null);
@@ -194,6 +195,58 @@ class NewGradGenerationTest extends ApiTestSupport {
         JsonNode picked = apiGet(admin, url).expect(200).json;
         assertThat(job(picked).get("status").asText()).isIn("OK", "SHORT");
         assertThat(job(picked).get("questions").get(0).get("regenerated").asBoolean()).as("통째 묶음에 덮이지 않았다").isTrue();
+    }
+
+    /**
+     * 학력 · 경력 요약(2026-12-27 사용자 결정 "지원자마다 한 번". API 명세 18.7): 사전 리포트를 만들 때 Agent 에 시켜 공통 줄의 내용 칸에 넣는다.
+     * 못 만들면 사전 리포트째 다시 시도하고, 마지막 시도에서도 못 만들면 요약 없이 끝낸다(사전 리포트 · 질문은 그대로 만든다).
+     */
+    @Test
+    void careerSummaryIsMadeOncePerApplicantAndAFailedOneIsDroppedWithoutRetry() throws Exception {
+        final String admin = login("E1001");
+        final String url = BASE + "/applicants/GE-0091";
+        uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category" },
+                new String[][] { { "GE-0091", "요약하나", "OPEN", "요약검증직군" } }), "table", "applicant").expect(200);
+        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{}").expect(200);
+        sweepUntil(admin, url, "만듦", MADE);
+        JsonNode brief = apiGet(admin, url).expect(200).json.get("brief");
+        assertThat(brief.get("headline").asText()).contains("가짜 AI");
+        // 학력 줄을 올리지 않았으므로 AI 가 줄인 줄만 온다
+        assertThat(brief.get("careerSummary").size()).isEqualTo(2);
+        assertThat(brief.get("careerSummary").get(0).get("label").asText()).isEqualTo("경력");
+        assertThat(brief.get("careerSummary").get(1).get("label").asText()).isEqualTo("대내외활동");
+        assertThat(careerSummaryCalls("GE-0091")).as("지원자마다 한 번(면접 종류마다가 아니다)").isEqualTo(1);
+
+        fakeAgent.failCareerSummary(true);
+        try {
+            api(HttpMethod.POST, admin, url + "/pre-interview-report/regenerate", "{}").expect(200);
+            // 요약만 실패한다: 사전 리포트는 첫 시도에 끝나고(요약이 다시 시도 횟수를 쓰지 않는다) 요약만 없다
+            sweepUntil(admin, url, "요약 없이 끝남", new Check() {
+                @Override
+                public boolean ok(JsonNode d) {
+                    return d.get("brief").get("careerSummary").isNull() && "SUCCEEDED".equals(d.get("briefInfo").get("status").asText());
+                }
+            });
+            JsonNode plain = apiGet(admin, url).expect(200).json;
+            assertThat(plain.get("briefInfo").get("attempts").asInt()).isEqualTo(1);
+            assertThat(plain.get("brief").get("careerSummary").isNull()).isTrue();
+            assertThat(plain.get("brief").get("headline").asText()).doesNotContain("가짜 AI");
+            assertThat(job(plain).get("kindSummary").get("status").asText()).isNotEqualTo("FAILED");
+        } finally {
+            fakeAgent.failCareerSummary(false);
+        }
+    }
+
+    /** 그 지원자의 학력 · 경력 요약(18.7)을 Agent 에 시킨 횟수. */
+    private int careerSummaryCalls(String applicantNo) {
+        int count = 0;
+        for (Object request : fakeAgent.getRecorded()) {
+            if (request instanceof com.interview.agent.dto.NewGradAgentDtos.CareerSummaryRequest
+                    && ((com.interview.agent.dto.NewGradAgentDtos.CareerSummaryRequest) request).getApplicantId().endsWith(":" + applicantNo)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     @Test

@@ -1,4 +1,4 @@
--- 프롬프트 17건(prompts.json · prompts-ours.json 에서 make_sql.py 가 만들었다. 손으로 고치지 않는다).
+-- 프롬프트 18건(prompts.json · prompts-ours.json 에서 make_sql.py 가 만들었다. 손으로 고치지 않는다).
 -- 표의 줄을 모두 지우고 새로 넣는다. 화면에서 프롬프트를 고치기 시작한 뒤에는 돌리지 않는다(고친 것이 사라진다).
 -- SQL*Plus 는 NLS_LANG=.AL32UTF8 로 돌린다. 글 안의 & 를 묻지 않게 SET DEFINE OFF 를 둔다.
 -- 중간에 오류가 나면 되돌리고 멈춘다(지운 채로 COMMIT 되지 않게).
@@ -505,5 +505,38 @@ INSERT INTO ITV_PROMPT_MST (PROMPT_ID, TASK_ID, APLCNT_TYPE, DTL_TYPE, INTV_TYPE
     || CHR(10) || '{{ guideline | to_json }}'
     || CHR(10) || ''
     || CHR(10) || 'headline, overall_comment, strengths, concerns, next_round_checks 로 답하세요.',
+    'SYSTEM', SYSTIMESTAMP, 'SYSTEM', SYSTIMESTAMP, 'N');
+-- career_summary / 모두 / 모두 / 모두
+INSERT INTO ITV_PROMPT_MST (PROMPT_ID, TASK_ID, APLCNT_TYPE, DTL_TYPE, INTV_TYPE, SYSTEM_PROMPT, USR_PROMPT, REG_ID, REG_DT, UPD_ID, UPD_DT, DEL_YN) VALUES (
+    'PMT' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_CMN_SEQ.NEXTVAL, 8, '0'),
+    'career_summary', NULL, NULL, NULL,
+    TO_CLOB('당신은 면접위원이 면접 전에 읽는 사전 리포트를 쓰는 채용 지원 AI입니다.')
+    || CHR(10) || '지원자 정보에서 ''학력 · 경력 요약''을 씁니다. 면접위원이 지원서를 다 읽지 않고도 이 사람이 무엇을 해 온 사람인지 알 수 있게 줄여 씁니다.'
+    || CHR(10) || ''
+    || CHR(10) || '쓰는 것'
+    || CHR(10) || '- headline: 전공 · 학위와 대표 경력을 묶은 한 줄입니다. 40자 안팎으로 씁니다. 예: "화학공학 석사 · 반도체 공정기술 경력"'
+    || CHR(10) || '- items: 경력 항목마다 한 줄입니다. 최근 것부터, 많으면 중요한 것 6건까지만 씁니다.'
+    || CHR(10) || '  - label 은 아래 [이름표]에 있는 것 가운데 그 항목에 맞는 하나를 그대로 씁니다. [이름표]에 맞는 항목이 없으면 items 를 비웁니다.'
+    || CHR(10) || '  - 지원자 정보의 ''경력사항''은 이름표 ''경력''으로 씁니다. ''대내외활동'' · ''근무경력'' · ''연구경력''은 같은 이름의 이름표로 씁니다.'
+    || CHR(10) || '  - text 는 "이름(기간): 한 일" 꼴입니다. 이름은 회사 · 기관 · 활동의 이름이고, 한 일은 맡은 일과 성과를 40자 안팎으로 줄인 것입니다.'
+    || CHR(10) || '    예: "한빛반도체(2016-07 ~ 재직 중): 식각 공정 불량 분석과 수율 개선"'
+    || CHR(10) || ''
+    || CHR(10) || '규칙'
+    || CHR(10) || '- 지원자 정보에 적힌 사실만 씁니다. 추측하거나 지어내지 않습니다.'
+    || CHR(10) || '- 이름 · 기간 · 수치는 적힌 그대로 옮깁니다. 기간을 더하거나 햇수를 새로 계산하지 않습니다. 기간이 적혀 있지 않으면 괄호를 빼고 씁니다.'
+    || CHR(10) || '- 학력은 items 에 넣지 않습니다. 학교 이름은 쓰지 않습니다.'
+    || CHR(10) || '- 수상 · 자격 · 어학 · 수강 과목 · 에세이는 items 에 따로 줄로 쓰지 않습니다.'
+    || CHR(10) || '- 같은 경력을 두 줄로 쓰지 않습니다. 첨부파일의 내용은 그 경력의 줄을 채우는 데만 씁니다.'
+    || CHR(10) || '- 주민번호, 연락처, 가족 관계, 출신 지역 같은 개인정보는 쓰지 않습니다.'
+    || CHR(10) || '- 평가하지 않습니다. "우수한", "뛰어난" 같은 말을 붙이지 않습니다.'
+    || CHR(10) || '- 한국어로, 명사로 끝나는 짧은 글로 씁니다.'
+    || CHR(10) || '- 지정한 JSON 형식으로만 답합니다.',
+    TO_CLOB('[지원자 정보]')
+    || CHR(10) || '{{ applicant | to_json }}'
+    || CHR(10) || ''
+    || CHR(10) || '[이름표]'
+    || CHR(10) || '{{ labels | to_json }}'
+    || CHR(10) || ''
+    || CHR(10) || '위 정보로 headline 과 items 를 답하세요.',
     'SYSTEM', SYSTIMESTAMP, 'SYSTEM', SYSTIMESTAMP, 'N');
 COMMIT;

@@ -67,7 +67,7 @@ import com.interview.persona.service.PersonaService;
  * (성공 · 실패) 돈다. ②가 끝내 실패하면 질문은 확인할 점 없이 앞의 방식으로 만든다.
  * 2026-12-21(사용자 결정: HR면접은 기술면접 뒤에): HR면접(HR)의 ② · ③ 요청에는 그 지원자의 끝난 기술면접(TECH)의 AI 리포트를
  * previousInterviews 로 싣는다({@link ExpPreviousInterviews}). 언제 만들기 시작하는지(기다림)는 {@link ExpAutoGeneration} 이 정한다.
- * 2026-12-24(새 Agent 이식 4단계. API 명세 18.5): ①은 AI 를 부르지 않고 상태와 그때의 첨부파일만 적는다. ②가 면접 종류마다 새 Agent 의
+ * 2026-12-24(새 Agent 이식 4단계. API 명세 18.5): ①은 상태와 그때의 첨부파일을 적는다(2026-12-27 부터는 학력 · 경력 요약도 Agent 에 시켜 함께 넣는다. 18.7). ②가 면접 종류마다 새 Agent 의
  * /experienced/pre_report 를 불러 핵심 이력 · 검증해야 할 내용을 받는다(지원자 자료는 Agent 가 이 서버의 조회로 읽어 간다. HR면접이 보는 기술면접의
  * 결과도 그 조회의 프로필에 실린다: {@link ExpAgentLookup}). ③도 새 Agent 가 만든다(6단계: /experienced/pre_questions. 8단계: 고른 질문 · 예상 꼬리질문만
  * 다시 만들기는 /experienced/regenerate_question · regenerate_follow_up, 질문 스타일별 판만 만들기는 /experienced/persona_questions).
@@ -78,7 +78,7 @@ import com.interview.persona.service.PersonaService;
 public class ExpGeneration {
 
     private static final Logger log = LoggerFactory.getLogger(ExpGeneration.class);
-    /** 지시문 판(prompt_version). 서버가 정한 글자다(Agent 가 돌려주지 않는다). 신입과 같은 글자. 공통 줄은 AI 를 부르지 않아 비운다(2026-12-24). */
+    /** 지시문 판(prompt_version). 서버가 정한 글자다(Agent 가 돌려주지 않는다). 신입과 같은 글자. 공통 줄에는 적지 않는다(2026-12-24. 학력 · 경력 요약에는 판을 두지 않았다). */
     public static final String PROMPT_KIND = "new-agent-report-v1"; // 앞: kind-report-v6(질문 유형마다 요약 한 칸 + 확인할 점 하나. 옛 Agent 의 /internal/v1/briefings)
     /** 새 Agent 가 만든 질문 · 질문 스타일별 판(API 명세 18.5. 2026-12-24). 통째로 만든 것 · 고른 것만 다시 만든 것 · 스타일 묶음 모두 이 글자다. */
     public static final String PROMPT_NEW_QUESTIONS = "new-agent-questions-v1";
@@ -381,24 +381,58 @@ public class ExpGeneration {
     // ---- 사전 리포트 ----
 
     /**
-     * 사전 리포트의 공통 줄을 끝낸다(다른 스레드에서). 2026-12-24 부터 AI 를 부르지 않는다: 그때의 첨부파일을 적고 지금 쓰는 줄로 바꾸기만 한다
-     * (내용은 면접 종류별 줄이 각자 새 Agent 를 불러 만든다. {@link #executeKind}). 끝나면(성공 · 실패) 기다리던 면접 종류별 리포트와 질문 묶음을 돌린다.
+     * 사전 리포트의 공통 줄을 만든다(다른 스레드에서): 그때의 첨부파일을 적고, 학력 · 경력 요약을 Agent 에 시켜(지원자마다 한 번. 2026-12-27. API 명세 18.7)
+     * 내용 칸에 넣는다. 면접 종류마다의 내용은 면접 종류별 줄이 각자 만든다({@link #executeKind}).
+     * 요약을 못 만들면 다시 시도를 기다리고, 마지막 시도에서도 못 만들면 요약 없이 끝낸다(실패로 치지 않는다: 화면은 가져온 줄을 보인다).
+     * 끝나면(성공 · 실패) 기다리던 면접 종류별 리포트와 질문 묶음을 돌린다.
      */
     void executeReport(final String reportId) {
         working.add(reportId);
         try {
-            Boolean finished = tx.execute(status -> {
+            final boolean[] ended = { false };
+            final String applicantId = tx.execute(status -> {
                 // 잠그고 읽는다: 불러오기가 이 줄을 지우는 중이면 끝날 때까지 기다린 뒤, 지워졌으면 그만둔다(2026-12-17)
                 ExpPreInterviewReport report = reportRepository.findLocked(reportId).orElse(null);
                 if (report == null || report.isDeleted() || !ExpPreInterviewReport.RUNNING.equals(report.getGenerationStatus())) {
-                    return Boolean.FALSE;
+                    return null;
                 }
                 LocalDateTime now = Times.now();
                 report.setLastAttemptedAt(now);
                 recordFiles(report, now);
                 // 그 지원자의 줄만 읽는다(2026-12-07. 지원자마다 부르므로 전체를 읽으면 지원자 수의 제곱으로 늘어난다)
                 if (store.one(report.getApplicantNumber()).applicant(report.getApplicantNumber()) == null) {
-                    return Boolean.valueOf(failReport(report, "지원자 정보가 없습니다.", false, now));
+                    ended[0] = failReport(report, "지원자 정보가 없습니다.", false, now);
+                    return null;
+                }
+                reportRepository.save(report);
+                return report.getApplicantNumber();
+            });
+            String error = null;
+            NewGradAgentDtos.CareerSummary made = null;
+            // Agent 가 지원자 번호를 조회 주소에 그대로 넣는다. 넣을 수 없는 번호는 다시 해도 같으므로 다시 시도하지 않는다
+            final boolean retryable = applicantId == null || !applicantId.matches(PK_BREAKERS);
+            try {
+                // 오래 걸리므로 트랜잭션 밖에서 부른다
+                if (!retryable) {
+                    throw new IllegalStateException(PK_BROKEN);
+                }
+                made = applicantId == null ? null : agentClient.careerSummary(com.interview.agentconfig.dto.Track.EXPERIENCED, applicantId);
+            } catch (RuntimeException e) {
+                error = message(e);
+            }
+            final String failed = error;
+            final NewGradAgentDtos.CareerSummary summary = made;
+            Boolean finished = applicantId == null ? Boolean.valueOf(ended[0]) : tx.execute(status -> {
+                ExpPreInterviewReport report = reportRepository.findLocked(reportId).orElse(null);
+                if (report == null || report.isDeleted() || !ExpPreInterviewReport.RUNNING.equals(report.getGenerationStatus())) {
+                    return Boolean.FALSE;
+                }
+                LocalDateTime now = Times.now();
+                if (failed != null && retryable && report.getAttemptCount().intValue() < props.getGeneration().getMaxAttempts()) {
+                    return Boolean.valueOf(failReport(report, failed, true, now));
+                }
+                if (failed != null) {
+                    log.warn("경력 학력 · 경력 요약을 만들지 못해 요약 없이 끝냅니다: {} ({})", reportId, failed);
                 }
                 for (ExpPreInterviewReport other : reportRepository
                         .findByApplicantNumberInAndDeletedFalse(Collections.singletonList(report.getApplicantNumber()))) {
@@ -408,7 +442,7 @@ public class ExpGeneration {
                         reportRepository.save(other);
                     }
                 }
-                report.setContent(null);
+                report.setContent(summary == null ? null : summary.toContent());
                 report.setAiModelName(null);
                 report.setPromptVersion(null);
                 report.setGenerationStatus(ExpPreInterviewReport.SUCCEEDED);

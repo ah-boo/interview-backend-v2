@@ -505,12 +505,12 @@ class NewGradGenerationTest extends ApiTestSupport {
         uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category" },
                 new String[][] { { "GE-0003", "확인점", "OPEN", "확인점직군" } }), "table", "applicant").expect(200);
         api(HttpMethod.POST, admin, url + "/questions/regenerate", "{}").expect(200);
-        // 질문 유형이 둘이라 확인할 점도 둘이다: 확인할 점 하나에서 질문 하나라 질문 수(5)를 채우지 못하고 모자람(SHORT)으로 끝난다
+        // 질문 유형이 둘이라 확인할 점도 둘이다. 질문은 유형마다 설정한 수(5)만큼 만들어 모두 10개이고 정상(OK)으로 끝난다(2026-12-28)
         sweepUntil(admin, url, "질문을 모두 만듦", new Check() {
             @Override
             public boolean ok(JsonNode d) {
                 for (JsonNode i : d.get("interviews")) {
-                    if (!"SHORT".equals(i.get("status").asText())) {
+                    if (!"OK".equals(i.get("status").asText())) {
                         return false;
                     }
                 }
@@ -519,7 +519,8 @@ class NewGradGenerationTest extends ApiTestSupport {
         });
         JsonNode d = apiGet(admin, url).expect(200).json;
         for (JsonNode i : d.get("interviews")) {
-            assertThat(i.get("questions").size()).as("확인할 점마다 질문 하나").isEqualTo(2);
+            assertThat(i.get("questions").size()).as("질문 유형(= 확인할 점)마다 설정한 수만큼").isEqualTo(10);
+            assertThat(i.get("target").asInt()).as("목표 = 사용 중인 유형 수 × 설정의 질문 수").isEqualTo(10);
             // 2026-12-24 새 Agent 의 리포트(API 명세 10.2 · 18.2): 핵심 이력과, 순위가 높은 것부터 검증해야 할 내용.
             // 같은 순위면 받은 차례다(새 Agent 에는 "모자랄 때만"이 없다)
             JsonNode kind = i.get("kindSummary");
@@ -556,7 +557,8 @@ class NewGradGenerationTest extends ApiTestSupport {
             assertThat(q.get("answerTypes").size()).isEqualTo(0);
             assertThat(q.get("followUps").size()).as("예상 꼬리질문은 에이전트의 꼬리질문 수만큼").isEqualTo(i.get("maxFollowUps").asInt());
             // 같은 순위로 묶은 두 유형의 질문은 "우선순위"가 같다(목록 위치였다면 하나 차이)
-            assertThat(i.get("questions").get(1).get("priority").asInt()).isEqualTo(q.get("priority").asInt());
+            assertThat(i.get("questions").get(5).get("typeName").asText()).as("여섯째부터 둘째 유형").isEqualTo("확인점 유형 나");
+            assertThat(i.get("questions").get(5).get("priority").asInt()).isEqualTo(q.get("priority").asInt());
         }
         // 줄: 사전 리포트는 지원자마다 하나, 면접 종류별 리포트는 면접 종류마다 하나. 질문 묶음은 둘을 가리킨다
         String recruitmentId = seasonRepository.findByDeletedFalse().get(0).getId();
@@ -626,9 +628,10 @@ class NewGradGenerationTest extends ApiTestSupport {
     @Test
     void personaSetsRestyleTheBaseAndAreShownByChip() throws Exception {
         final String admin = login("E1001");
-        final String url = BASE + "/applicants/GE-0003";
+        // 앞 테스트(GE-0003)의 질문이 정상(OK)으로 남으면 "다시 만들 것 없음"이 되므로 이 테스트만의 지원자를 쓴다
+        final String url = BASE + "/applicants/GE-0005";
         uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category" },
-                new String[][] { { "GE-0003", "페르소나", "OPEN", "페르소나직군" } }), "table", "applicant").expect(200);
+                new String[][] { { "GE-0005", "페르소나", "OPEN", "페르소나직군" } }), "table", "applicant").expect(200);
         fakeAgent.clearRecorded();
         api(HttpMethod.POST, admin, url + "/questions/regenerate", "{}").expect(200);
         sweepUntil(admin, url, "기본 질문과 페르소나 질문을 모두 만듦", PERSONAS_READY);
@@ -670,7 +673,7 @@ class NewGradGenerationTest extends ApiTestSupport {
         apiGet(admin, url + "?personaId=PSN0000000000000000").expect(404);
         String recruitmentId = seasonRepository.findByDeletedFalse().get(0).getId();
         for (NewGradQuestionSet s : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(recruitmentId,
-                java.util.Collections.singletonList("GE-0003"))) {
+                java.util.Collections.singletonList("GE-0005"))) {
             if (s.isDefaultSet()) {
                 assertThat(s.getPersonaId()).as("기본 묶음은 페르소나 없이").isNull();
             }
@@ -700,7 +703,7 @@ class NewGradGenerationTest extends ApiTestSupport {
                 assertThat(sent.getTargetQuestionId()).isEqualTo(picked);
                 assertThat(sent.getTargetFollowUpOrder()).isNull();
                 assertThat(sent.getQuestions().size()).isEqualTo(base.get("questions").size());
-                assertThat(sent.getApplicantId()).endsWith(":GE-0003");
+                assertThat(sent.getApplicantId()).endsWith(":GE-0005");
                 redoCalls++;
             }
         }

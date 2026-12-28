@@ -743,7 +743,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | PK, 참조 | 기본 키. 어느 에이전트의 질문 준비인가(1 : 1) → ITV_AGENT_MST.AGENT_ID |
-| 2 | `MAX_QST_CNT` | 최대 질문 수 | NUMBER(2) | N |  | 1~10. 처음 5 |
+| 2 | `MAX_QST_CNT` | 최대 질문 수 | NUMBER(2) | N |  | 1~10. 처음 5. 신입은 사용 중인 질문 유형마다 만드는 수(2026-12-28), 경력은 면접 종류 하나의 전체 수 |
 | 3 | `EXPT_FLW_CNT` | 예상 꼬리 질문 수 | NUMBER(1) | N |  | 0~4. 처음 2 |
 | 4 | `BAN_QST` | 금지 질문 | VARCHAR2(1000 CHAR) | Y |  | 공통 금지 질문. 이 에이전트의 모든 질문 유형에 쓴다 |
 | 5 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM |
@@ -1463,7 +1463,7 @@ erDiagram
 | 12 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
 | 13 | `REGEN_SCOPE` | 만든 범위 | VARCHAR2(20 CHAR) | N |  | ALL(전체. 처음 · 저녁 자동 생성 · 페르소나 묶음도) · SELECTED(고른 질문만 다시 만듦. 바탕 묶음이 꼭 있다) |
 | 14 | `REGEN_NEED_YN` | 다시 만들기 필요 여부 | VARCHAR2(1 CHAR) | N |  | 다시 만들 것인가 |
-| 15 | `TRGT_QST_CNT` | 목표 질문 수 | NUMBER(2) | N |  | 1~10. 만들기 시작할 때 질문 준비의 최대 질문 수를 옮겨 적는다 |
+| 15 | `TRGT_QST_CNT` | 목표 질문 수 | NUMBER(3) | N |  | 1~999. 만들기 시작할 때의 사용 중인 질문 유형 수 × 질문 준비의 질문 수를 적는다(2026-12-28 부터 질문 유형마다 그 수만큼 만든다. 사용 중인 유형이 없으면 질문 수 그대로) |
 | 16 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
 | 17 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때. 처음에는 등록일과 같다. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25). 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
 | 18 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다 |
@@ -1497,7 +1497,7 @@ erDiagram
 - CHECK `CK_ITV_NEW_QST_MST_02`: `(REGEXP_LIKE(QST_SET_ID, '^NGQ[0-9]{16}$'))`
 - CHECK `CK_ITV_NEW_QST_MST_03`: `(REGEN_SCOPE IN ('ALL', 'SELECTED'))`
 - CHECK `CK_ITV_NEW_QST_MST_04`: `((REGEN_SCOPE = 'ALL' AND BASE_QST_SET_ID IS NULL) OR (REGEN_SCOPE = 'SELECTED' AND BASE_QST_SET_ID IS NOT NULL))`
-- CHECK `CK_ITV_NEW_QST_MST_05`: `(TRGT_QST_CNT BETWEEN 1 AND 10)`
+- CHECK `CK_ITV_NEW_QST_MST_05`: `(TRGT_QST_CNT BETWEEN 1 AND 999)`
 - CHECK `CK_ITV_NEW_QST_MST_06`: `(GEN_RSLT IN ('RUNNING', 'RETRY', 'OK', 'SHORT', 'FALLBACK', 'FAILED'))`
 - CHECK `CK_ITV_NEW_QST_MST_07`: `((GEN_RSLT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_RSLT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
 - CHECK `CK_ITV_NEW_QST_MST_08`: `(CUR_YN = 'N' OR GEN_RSLT IN ('OK', 'SHORT', 'FALLBACK'))`

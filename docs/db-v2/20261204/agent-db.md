@@ -169,7 +169,7 @@ erDiagram
 | 칸 | 형식 | NULL | 기본값 | 뜻 |
 |---|---|---|---|---|
 | `AGENT_ID` | VARCHAR2(20 CHAR) | N |  | 기본 키. 어느 에이전트의 질문 준비인가(1 : 1) → `ITV_AGENT_MST.AGENT_ID` |
-| `MAX_QST_CNT` | NUMBER(2) | N | `5` | 최대 질문 수(1~10). 처음 5 |
+| `MAX_QST_CNT` | NUMBER(2) | N | `5` | 최대 질문 수(1~10). 처음 5. 신입은 사용 중인 질문 유형마다 만드는 수(2026-12-28), 경력은 면접 종류 하나의 전체 수 |
 | `EXPT_FLW_CNT` | NUMBER(1) | N | `2` | 질문마다 예상 꼬리 질문 수(0~4). 처음 2 |
 | `BAN_QST` | VARCHAR2(1000 CHAR) | Y |  | 공통 금지 질문. 이 에이전트의 모든 질문 유형에 쓴다 |
 | `question_setting_updated_by` | VARCHAR2(30 CHAR) | N |  | 질문 생성 설정(최대 질문 수 · 예상 꼬리 질문 수)을 마지막으로 저장한 관리자의 사번. 관리자가 저장한 적이 없으면 `SYSTEM`(화면은 "기본값") |

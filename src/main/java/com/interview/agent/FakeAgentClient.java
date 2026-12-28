@@ -227,9 +227,13 @@ public class FakeAgentClient implements AgentClient {
                 response.getPersonaStatuses().add(status);
             }
         }
-        for (int i = 0; i < setting.getMaxQuestions() && (rules.isEmpty() || i < rules.size()); i++) {
-            com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule rule = rules.isEmpty() ? null : rules.get(i);
-            String name = rule == null ? job + " 직무 " + (i + 1) + "번" : rule.getName();
+        // 신입은 질문 유형마다 설정의 질문 수만큼(2026-12-28. API 명세 18.2), 경력은 유형마다 하나씩 설정의 질문 수까지
+        boolean perType = track == com.interview.agentconfig.dto.Track.NEW_GRAD && !rules.isEmpty();
+        int each = perType ? setting.getMaxQuestions() : 1;
+        int total = perType ? rules.size() * each : setting.getMaxQuestions();
+        for (int i = 0; i < total && (rules.isEmpty() || i / each < rules.size()); i++) {
+            com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule rule = rules.isEmpty() ? null : rules.get(i / each);
+            String name = rule == null ? job + " 직무 " + (i + 1) + "번" : rule.getName() + (i % each == 0 ? "" : " " + (i % each + 1) + "번째");
             com.interview.agent.dto.NewGradAgentDtos.Question q = new com.interview.agent.dto.NewGradAgentDtos.Question();
             q.setOrder(Integer.valueOf(i + 1));
             q.setQuestionTypeCode(rule == null ? null : rule.getCode());

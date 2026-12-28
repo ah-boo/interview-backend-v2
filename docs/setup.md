@@ -72,10 +72,13 @@ export JWT_SECRET=...  INTERNAL_API_KEY=...  ROOM_TICKET_SECRET=...
 export DB_URL=jdbc:oracle:thin:@//db-host:1521/SERVICE  DB_USERNAME=...  DB_PASSWORD=...
 export REDIS_SENTINEL_MASTER=mymaster  REDIS_SENTINEL_NODES=h1:26379,h2:26379,h3:26379
 export AGENT_BASE_URL=http://agent-host:8000  AGENT_WS_BASE_URL=wss://agent-host  CORS_ALLOWED_ORIGINS=https://front-host
+export EXPERIENCED_SOURCE=view  EXP_VIEW_DB_URL=...  EXP_VIEW_DB_USERNAME=...  EXP_VIEW_DB_PASSWORD=...
+export EXP_FILE_API_URL=...  EXP_FILE_API_KEY=...  INITIAL_ADMINS=녹스아이디
 java -jar build/libs/interview-backend-0.1.0.jar
 ```
 
-- 스키마는 먼저 `db/oracle/schema.sql` 로 만든다([database.md](database.md)). 앱은 `ddl-auto=validate` 로 맞는지 확인만 하고, 다르면 뜨지 않는다.
+- `prod` 는 `app.experienced.source` 나 `app.experienced.extractor` 가 `fake`(둘 다 기본값)면 뜨지 않는다(`dev` 는 경고만). 첨부파일 글자 추출기의 실제 구현은 이 레포에 없다: 사내에서 붙이고 `application.yml` 의 `app.experienced.extractor` 를 그 값으로 바꾼다.
+- 스키마는 먼저 `db/oracle/schema.sql` → `db/oracle/design-constraints.sql` 순서로 만든다(개발 DB 는 `DEV_` 를 붙인 판. [database.md](database.md) 3장). 앱은 `ddl-auto=validate` 로 맞는지 확인만 하고, 다르면 뜨지 않는다.
 - `dev` 와 `prod`(= `local` 이 아닌 프로파일)에서는 `INTERNAL_API_KEY`, `ROOM_TICKET_SECRET` 이 개발용 기본값이면 시작을 거부한다. `INTERNAL_API_KEY` 는 16바이트 이상이어야 한다. 환경변수를 반드시 준다.
 - dev-login 은 `local` 에서만 있다. `ad` 프로파일의 SSO 는 아직 자리만 있어서, **지금은 dev/prod 에서 로그인할 방법이 없다**([auth.md](auth.md)).
 - 여러 대를 띄우면 서버마다 `APP_INSTANCE_ID` 를 다르게 준다(기본은 호스트 이름). 주기 작업의 잠금 표에 잠근 서버로 남는 이름이기도 하다.

@@ -75,6 +75,7 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 | `AGENT_BASE_URL` | 전부 | `http://localhost:8000` | 백엔드 → Agent REST 주소. prod 는 필수 |
 | `AGENT_WS_BASE_URL` | 전부 | `ws://localhost:8000` | 프론트가 붙을 Agent WebSocket 주소(입장권 응답에 실린다). prod 는 필수 |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | dev, prod | 없음 | Oracle 접속 |
+| `HR_MODE` | 전부 | `db` | 사내 사람 · 부서를 읽는 곳(`db` = `USERS` · `DEPARTMENT` 표, `fake` = 지어낸 견본). [docs/inhouse-hr-tables.md](docs/inhouse-hr-tables.md) |
 | `DB_POOL_SIZE` | dev, prod | 20 / 30 | 커넥션 풀 크기 |
 | `DB_TABLE_PREFIX` | dev, local | `DEV_`(prod · 테스트는 빈 값) | 표 · 시퀀스 이름 앞에 붙이는 환경 접두사(`app.db.table-prefix`). 개발과 운영이 같은 DB 계정을 써서 개발 · 로컬의 것만 가른다. dev 인데 비었거나 prod 인데 값이 있으면 서버가 뜨지 않는다 |
 | `REDIS_SENTINEL_MASTER`, `REDIS_SENTINEL_NODES` | dev, prod | 없음 | 예: `mymaster`, `h1:26379,h2:26379,h3:26379` |
@@ -132,7 +133,7 @@ src/test/java/com/interview/
   tools/OracleSchemaGenerator  Oracle DDL 생성기
 db/oracle/schema.sql    Oracle DDL (자동 생성)
 db/newgrad-jd/           신입 JD 데이터(공채 JD 자료에서 뽑은 md → INSERT 문. make_sql.py)
-db/prompt/               프롬프트 데이터(새 Agent 의 기본 프롬프트 16건 + 우리 것 1건 json → INSERT 문. make_sql.py)
+db/prompt/               프롬프트 데이터(새 Agent 의 기본 프롬프트 16건 + 우리 것 2건 json → INSERT 문. make_sql.py)
 docs/                   설계·설정 문서, API 명세 복사본
 .opencode/skills/       OpenCode 작업 절차
 ```

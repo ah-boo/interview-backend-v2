@@ -27,8 +27,7 @@ app:
     # 테스트는 자동 마감을 직접 부른다(NewGradSeasonScheduleTest). 지난 면접일을 쓰는 다른 테스트의 시즌이 도중에 마감되지 않게 한다
     auto-close: false
     regen-plan:
-      # "모두 다시 만들기"가 차례로 도는 것을 테스트가 기다리지 않게 자주 본다
-      enabled: true
+      # 저녁 자동 생성이 만들 지원자를 살피는 간격(테스트가 기다리지 않게 자주 본다)
       poll-millis: 200
     seed:
       # 테스트는 필요한 파일을 그 테스트 안에서 올린다

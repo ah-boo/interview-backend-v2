@@ -890,7 +890,8 @@ class NewGradGenerationTest extends ApiTestSupport {
     private boolean nightOnce() {
         java.time.LocalDateTime far = java.time.LocalDateTime.of(2099, 1, 1, 21, 0);
         applicantService.feedNight(null, far);
-        if (!requests.anyPendingApplicant(com.interview.briefing.GenRequest.CAUSE_NIGHT)) {
+        if (!requests.anyPendingApplicant(com.interview.briefing.GenRequest.NEW_GRAD, rowSeasons.findDefault().getId(),
+                com.interview.briefing.GenRequest.CAUSE_NIGHT)) {
             return false;
         }
         dispatcher.runNext(far);

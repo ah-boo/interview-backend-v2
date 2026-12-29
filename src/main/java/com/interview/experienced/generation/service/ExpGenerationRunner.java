@@ -54,6 +54,11 @@ public class ExpGenerationRunner implements GenRequestHandler {
         return generation.outcomeOf(type, id);
     }
 
+    @Override
+    public GenRequest prefer(java.util.List<GenRequest> due) {
+        return autoGeneration.nearest(due);
+    }
+
     /** 도는 때는 scheduler.Schedules 에 적혀 있다. */
     public void poll() {
         try {

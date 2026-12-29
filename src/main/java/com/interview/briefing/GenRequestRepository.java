@@ -50,7 +50,31 @@ public interface GenRequestRepository extends JpaRepository<GenRequest, String> 
     List<GenRequest> findByTrackAndRecruitmentIdAndRequestTypeAndStatusAndDeletedFalse(String track, String recruitmentId, String requestType,
             String status);
 
-    boolean existsByRequestTypeAndCauseAndStatusAndDeletedFalse(String requestType, String cause, String status);
+    /** 그 시즌에 그 길로 들어와 기다리는 줄이 있는가(저녁 자동 생성이 그 시즌을 다시 살필지). */
+    boolean existsByTrackAndRecruitmentIdAndRequestTypeAndCauseAndStatusAndDeletedFalse(String track, String recruitmentId, String requestType,
+            String cause, String status);
+
+    /** 때가 된 그 종류의 기다리는 줄(급한 것부터). 고른 질문만 다시 만들기처럼 한 서버만 돌릴 수 있는 줄을 찾을 때. */
+    List<GenRequest> findByStatusAndStartAtLessThanEqualAndRequestTypeAndDeletedFalseOrderByPriorityAscStartAtAscCreatedAtAscIdAsc(String status,
+            LocalDateTime now, String requestType);
+
+    /** 그때(from ~ to)에 돌리는 중이라고 적은 줄 수: 살아 있는 서버(이 서버 포함)가 지금 돌리는 줄이다. */
+    long countByStatusAndLastAttemptedAtBetweenAndDeletedFalse(String status, LocalDateTime from, LocalDateTime to);
+
+    /**
+     * 기다리는 줄을 그만둔다(취소 · 다시 누름). 아직 기다리는 줄일 때만 바꾼다: 읽은 뒤 그 사이에 줄을 꺼내는 곳이 가져갔으면 0 이고 그 줄은 그대로 돈다.
+     * 부르는 쪽의 트랜잭션 안에서 돌아서 읽어 둔 엔티티를 비우지 않는다.
+     */
+    @Modifying
+    @Query("update GenRequest r set r.status = 'SKIPPED', r.failureReason = :reason, r.endedAt = :now, r.updatedBy = :who, r.updatedAt = :now"
+            + " where r.id = :id and r.deleted = false and r.status = 'PENDING'")
+    int skipPending(@Param("id") String id, @Param("reason") String reason, @Param("who") String who, @Param("now") LocalDateTime now);
+
+    /** 그 길로 들어와 기다리는 지원자 줄을 모두 그만둔다(서버가 뜰 때 저녁 자동 생성이 꺼져 있으면). */
+    @Modifying
+    @Query("update GenRequest r set r.status = 'SKIPPED', r.failureReason = :reason, r.endedAt = :now, r.updatedBy = 'SYSTEM', r.updatedAt = :now"
+            + " where r.deleted = false and r.status = 'PENDING' and r.requestType = 'APPLICANT' and r.cause = :cause")
+    int skipPendingByCause(@Param("cause") String cause, @Param("reason") String reason, @Param("now") LocalDateTime now);
 
     /**
      * 자동 생성 시간대가 끝났다: 아직 시작하지 않은 자동 지원자 줄의 시작할 때를 다음 시간대의 시작으로 미룬다(사람이 누른 것 · 예약은 그대로다).

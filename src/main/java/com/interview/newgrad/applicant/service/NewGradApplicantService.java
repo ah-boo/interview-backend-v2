@@ -273,6 +273,10 @@ public class NewGradApplicantService {
             if (seasonId != null && !seasonId.equals(season.getId())) {
                 continue;
             }
+            // 주기적으로 살필 때: 기다리는 줄이 있는 시즌은 그 줄이 다 돈 뒤에 다시 본다(파일을 올린 시즌은 바로 본다)
+            if (seasonId == null && requests.anyPendingApplicant(GenRequest.NEW_GRAD, season.getId(), GenRequest.CAUSE_NIGHT)) {
+                continue;
+            }
             // 좁은 칸 · 질문 묶음만 읽는다(2026-12-07)
             NewGradStore.Snapshot data = store.scheduleSnapshot(season);
             NewGradQuestions.Ctx ctx = questions.stateContext(data);

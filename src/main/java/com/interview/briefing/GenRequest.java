@@ -91,7 +91,7 @@ public class GenRequest extends AuditedRow {
     @Column(name = "RECRT_ID", length = 20)
     private String recruitmentId;
 
-    /** 지원자(신입 접수번호, 경력 지원자 번호). 넣을 때 결과 줄을 읽지 못했으면 NULL. */
+    /** 지원자(신입 접수번호, 경력 지원자 번호). */
     @Column(name = "APLCNT_NO", nullable = false, length = 20)
     private String applicantNumber;
 
@@ -107,7 +107,7 @@ public class GenRequest extends AuditedRow {
     private String targetId;
 
     @Column(name = "PRIO", nullable = false, columnDefinition = "number(2)")
-    private Integer priority = Integer.valueOf(PRIO_ONE);
+    private Integer priority = Integer.valueOf(PRIO_AUTO);
 
     @Column(name = "REQ_CAUSE", nullable = false, length = 30)
     private String cause = CAUSE_MANUAL;

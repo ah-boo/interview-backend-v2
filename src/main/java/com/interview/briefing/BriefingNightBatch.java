@@ -8,6 +8,8 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -70,11 +72,31 @@ public class BriefingNightBatch {
     }
 
     /**
-     * 한 번 본다: 시간대 안이고 기다리는 저녁 자동 생성 줄이 없으면 만들 지원자를 살펴 줄에 세운다. 돌려주는 값은 세운 줄 수.
-     * 기다리는 줄이 있으면 살피지 않는다(살필 때마다 열린 시즌 전체를 읽는다. 줄이 다 돌면 다시 살핀다). now 는 업무 시간대의 지금이다.
+     * 서버가 떴는데 저녁 자동 생성이 꺼져 있으면, 켜져 있던 때 세워 둔 줄을 그만둔다(2026-12-29. 그대로 두면 시작할 때가 된 줄이 꺼 둔 채로 돈다).
+     * 경력의 자동 줄은 그대로 둔다: 꺼져 있을 때 경력은 기다리지 않고 바로 만드는 것이 맞다.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void dropWaitingWhenOff() {
+        if (enabled) {
+            return;
+        }
+        try {
+            int dropped = requests.skipAll(GenRequest.CAUSE_NIGHT, "저녁 자동 생성이 꺼져 있습니다.");
+            if (dropped > 0) {
+                log.info("저녁 자동 생성이 꺼져 있어 기다리던 줄 {}개를 그만두었습니다.", Integer.valueOf(dropped));
+            }
+        } catch (RuntimeException e) {
+            log.warn("저녁 자동 생성의 기다리던 줄을 그만두지 못했습니다.", e);
+        }
+    }
+
+    /**
+     * 한 번 본다: 시간대 안이면 만들 지원자를 살펴 줄에 세운다. 돌려주는 값은 세운 줄 수.
+     * 기다리는 줄이 있는 시즌은 살피지 않는다(살필 때마다 그 시즌 전체를 읽는다. 그 시즌의 줄이 다 돌면 다시 살핀다. 맡은 곳이 시즌마다 본다:
+     * 한 시즌의 줄이 며칠 밤 남아 있어도 다른 시즌에 새로 생긴 만들 것을 놓치지 않는다). now 는 업무 시간대의 지금이다.
      */
     public int runOnce(LocalDateTime now) {
-        if (!inWindow(now.toLocalTime(), start, end) || requests.anyPendingApplicant(GenRequest.CAUSE_NIGHT)) {
+        if (!inWindow(now.toLocalTime(), start, end)) {
             return 0;
         }
         int fed = 0;

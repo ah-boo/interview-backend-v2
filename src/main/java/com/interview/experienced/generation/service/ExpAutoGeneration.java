@@ -2,9 +2,12 @@ package com.interview.experienced.generation.service;
 
 import static com.interview.experienced.common.service.ExpStore.s;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -17,6 +20,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.briefing.GenRequest;
 import com.interview.briefing.GenRequests;
+import com.interview.common.Chunks;
 import com.interview.common.Times;
 import com.interview.experienced.applicant.service.ExperiencedApplicantService;
 import com.interview.experienced.attachment.entity.ExpAttachment;
@@ -265,13 +269,22 @@ public class ExpAutoGeneration {
      * includeLocked: 만들기 전인 질문은 면접일이 오늘이거나 지났어도 만든다(견본). 다시 추출로 다시 만드는 것에는 쓰지 않는다.
      * fillPersonas: 빠진 페르소나 묶음도 만든다(불러오기 때. 2026-12-15).
      * 작업이 스스로 받아 온 것(who 가 SYSTEM)이고 자동 생성 시간대를 쓰면 시작하지 않는다: 만들 것이 있을 때 지원자 줄을 세우고 0을 돌려준다(2026-12-29).
+     * 다만 시간대 밖인데 면접이 오늘이면 다음 시간대를 기다리지 않고 바로 시작한다(기다리면 면접 때 사전 리포트 · 질문이 없다).
      */
     public int ensure(final ExpQuestions.Ctx ctx, final ObjectNode row, final String who, final boolean includeLocked, final boolean fillPersonas) {
         if (requests.nightEnabled() && AuditedRow.SYSTEM.equals(who) && !includeLocked) {
             if (start(ctx, row, who, false, fillPersonas, true) > 0) {
-                requests.applicant(GenRequest.EXPERIENCED, null, s(row, "applicant_id"), null,
-                        fillPersonas ? GenRequest.CAUSE_IMPORT : GenRequest.CAUSE_ATTACHMENT, GenRequest.PRIO_AUTO,
-                        requests.autoStart(Times.now()), AuditedRow.SYSTEM);
+                String cause = fillPersonas ? GenRequest.CAUSE_IMPORT : GenRequest.CAUSE_ATTACHMENT;
+                LocalDateTime now = Times.now();
+                if (!requests.inNight(now) && interviewToday(ctx, row, now.toLocalDate().toString())) {
+                    // 여러 명을 누른 것과 같은 급으로 줄에 선다(서버가 스스로 만드는 다른 조각보다 먼저 돈다)
+                    final int[] started = { 0 };
+                    GenRequests.with(new GenRequests.Context(GenRequest.PRIO_BULK, cause, null),
+                            () -> started[0] = start(ctx, row, who, false, fillPersonas, false));
+                    return started[0];
+                }
+                requests.applicant(GenRequest.EXPERIENCED, null, s(row, "applicant_id"), null, cause, GenRequest.PRIO_AUTO, requests.autoStart(now),
+                        AuditedRow.SYSTEM);
             }
             return 0;
         }
@@ -282,6 +295,42 @@ public class ExpAutoGeneration {
         final int[] started = { 0 };
         GenRequests.asBulk(() -> started[0] = start(ctx, row, who, includeLocked, fillPersonas, false));
         return started[0];
+    }
+
+    /** 잠기지 않은 면접 가운데 면접일이 오늘인 것이 있는가(지난 면접은 잠겨 있다). */
+    private static boolean interviewToday(ExpQuestions.Ctx ctx, ObjectNode row, String today) {
+        for (ExpQuestions.QSet set : ctx.setsOf(row)) {
+            if (!set.locked && set.interviewDate != null && set.interviewDate.compareTo(today) <= 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 때가 된 지원자 줄 가운데 먼저 시작할 줄: 다가올 면접이 가장 가까운 지원자(2026-12-29. 신입과 같다). 맞춘 일정이 하나도 없으면 null(들어온 순서).
+     * 처음 가져올 때처럼 수백 명이 한꺼번에 서도 면접이 가까운 사람이 뒤로 밀리지 않는다.
+     */
+    public GenRequest nearest(List<GenRequest> rows) {
+        Map<String, GenRequest> byApplicant = new LinkedHashMap<String, GenRequest>();
+        for (GenRequest r : rows) {
+            if (!byApplicant.containsKey(r.getApplicantNumber())) {
+                byApplicant.put(r.getApplicantNumber(), r);
+            }
+        }
+        LocalDateTime from = Times.now().toLocalDate().atStartOfDay();
+        GenRequest best = null;
+        LocalDateTime bestAt = null;
+        for (List<String> part : Chunks.of(byApplicant.keySet())) {
+            for (ExpInterviewSchedule schedule : scheduleRepository.findByApplicantNumberInAndDeletedFalse(part)) {
+                LocalDateTime at = schedule.getStartAt();
+                if (ExpInterviewSchedule.MATCHED.equals(schedule.getMatchStatus()) && !at.isBefore(from) && (bestAt == null || at.isBefore(bestAt))) {
+                    best = byApplicant.get(schedule.getApplicantNumber());
+                    bestAt = at;
+                }
+            }
+        }
+        return best;
     }
 
     /** 지원자 줄의 차례가 왔다: 그 지원자에게 지금 만들 것을 다시 보고 시작한다. 시작한 줄 수(0 이면 그 사이에 만들 것이 없어졌다). */

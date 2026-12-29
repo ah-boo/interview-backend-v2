@@ -130,10 +130,7 @@ public class NewGradBriefFill {
             for (GenRequest row : requests.pendingApplicants(GenRequest.NEW_GRAD, season.getId(), GenRequest.CAUSE_FILL, null)) {
                 if (GenRequest.PENDING.equals(row.getStatus())
                         && (kind == null ? row.getInterviewKindCode() == null : kind.equals(row.getInterviewKindCode()))) {
-                    row.setStatus(GenRequest.SKIPPED);
-                    row.setFailureReason("다시 눌렀습니다.");
-                    row.setEndedAt(now);
-                    row.touch(who, now);
+                    requests.skip(row, "다시 눌렀습니다.", who);
                 }
             }
             for (Target t : all) {

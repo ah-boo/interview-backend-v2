@@ -144,7 +144,8 @@ public class GenRequests {
                 if (dispatcher.runAgain(row.getId())) {
                     return null;
                 }
-                // 다른 서버가 돌리는 중이다: 새 줄을 세운다(돌 때 결과 줄의 상태를 보고 할 것이 없으면 바로 끝난다)
+                // 다른 서버가 돌리는 중이다: 새 줄을 세운다. 그 줄이 끝난 뒤에야 차례가 온다(서버를 통틀어 한 번에 하나).
+                // 그때 결과 줄의 상태를 보고 할 것이 없으면 바로 끝난다
             }
             boolean system = who == null || AuditedRow.SYSTEM.equals(who);
             GenRequest row = new GenRequest();
@@ -226,8 +227,21 @@ public class GenRequests {
     }
 
     /** 그 길로 들어와 아직 기다리는 지원자 줄이 하나라도 있는가(모든 구분 · 시즌). */
-    public boolean anyPendingApplicant(String cause) {
-        return repository.existsByRequestTypeAndCauseAndStatusAndDeletedFalse(GenRequest.APPLICANT, cause, GenRequest.PENDING);
+    public boolean anyPendingApplicant(String track, String recruitmentId, String cause) {
+        return repository.existsByTrackAndRecruitmentIdAndRequestTypeAndCauseAndStatusAndDeletedFalse(track, recruitmentId, GenRequest.APPLICANT,
+                cause, GenRequest.PENDING);
+    }
+
+    /** 기다리는 줄 하나를 그만둔다. 그 사이에 줄을 꺼내는 곳이 가져갔으면 false 이고 그 줄은 그대로 돈다. */
+    public boolean skip(final GenRequest row, final String reason, final String who) {
+        Integer n = tx.execute(status -> Integer.valueOf(repository.skipPending(row.getId(), reason, who == null ? AuditedRow.SYSTEM : who, Times.now())));
+        return n != null && n.intValue() == 1;
+    }
+
+    /** 그 길로 들어와 기다리는 지원자 줄을 모두 그만둔다. 그만둔 줄 수. */
+    public int skipAll(final String cause, final String reason) {
+        Integer n = tx.execute(status -> Integer.valueOf(repository.skipPendingByCause(cause, reason, Times.now())));
+        return n == null ? 0 : n.intValue();
     }
 
     /**
@@ -236,22 +250,16 @@ public class GenRequests {
      */
     public int cancelApplicants(final String track, final String recruitmentId, final String cause, final String kind, final String who) {
         Integer n = tx.execute(status -> {
-            LocalDateTime now = Times.now();
             int count = 0;
             List<GenRequest> rows = cause == null
                     ? repository.findByTrackAndRecruitmentIdAndRequestTypeAndStatusAndDeletedFalse(track, recruitmentId, GenRequest.APPLICANT,
                             GenRequest.PENDING)
                     : pendingApplicants(track, recruitmentId, cause, kind);
             for (GenRequest row : rows) {
-                if (!GenRequest.PENDING.equals(row.getStatus())) {
-                    continue; // 이미 펼치는 중인 줄은 그대로 돈다
+                // 이미 펼치는 중인 줄은 그대로 돈다(읽은 뒤에 가져간 줄도: 조건을 달아 바꾼다)
+                if (GenRequest.PENDING.equals(row.getStatus()) && skip(row, "취소했습니다.", who)) {
+                    count++;
                 }
-                row.setStatus(GenRequest.SKIPPED);
-                row.setFailureReason("취소했습니다.");
-                row.setEndedAt(now);
-                row.touch(who == null ? AuditedRow.SYSTEM : who, now);
-                repository.save(row);
-                count++;
             }
             return Integer.valueOf(count);
         });

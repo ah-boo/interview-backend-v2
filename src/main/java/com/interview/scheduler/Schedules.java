@@ -119,7 +119,8 @@ public class Schedules {
     /**
      * 요청 줄(ITV_GEN_REQ)을 본다: 멈춘 줄을 끝내고 때가 된 줄을 돌린다. 15초마다.
      * 줄이 들어올 때도 바로 깨우므로, 이것은 시작할 때가 정해진 줄과 놓친 줄을 위한 것이다.
-     * 잠금이 없는 까닭: 줄은 조건부 UPDATE 로 가져가서 서버가 여러 대여도 한 줄은 한 서버만 돌린다.
+     * 여기에 잠금이 없는 까닭: 서버마다 제가 돌리는 줄의 시각을 새로 적어야 한다(살아 있다는 표시). 서버를 통틀어 한 번에 하나만 도는 것은
+     * 줄을 가져갈 때 잡는 잠금(GenRequestDispatcher.CLAIM_LOCK)이 지킨다.
      */
     @Scheduled(initialDelayString = "${app.jobs.request-poll-millis:15000}", fixedDelayString = "${app.jobs.request-poll-millis:15000}")
     public void generationRequests() {

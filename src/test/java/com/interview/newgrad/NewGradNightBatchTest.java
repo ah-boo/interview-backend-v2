@@ -120,7 +120,7 @@ class NewGradNightBatchTest extends ApiTestSupport {
         assertThat(nightBatch.runOnce(morning)).isZero();
         assertThat(generation.activeCount()).isZero();
 
-        // 밤에는 만들 지원자마다 한 줄씩 세운다. 시작할 때는 그 시간대의 시작(21:00)이다. 기다리는 줄이 있으면 다시 살피지 않는다.
+        // 밤에는 만들 지원자마다 한 줄씩 세운다. 시작할 때는 그 시간대의 시작(21:00)이다. 기다리는 줄이 있는 시즌은 다시 살피지 않는다.
         // 먼 날의 밤으로 세운다: 실제 시계로는 때가 오지 않아, 여기서 그때로 가서 한 줄씩 돌려 본다
         LocalDateTime farNight = LocalDateTime.of(2099, 1, 1, 22, 0);
         assertThat(nightBatch.runOnce(farNight)).as("지원자 둘").isEqualTo(2);
@@ -150,7 +150,7 @@ class NewGradNightBatchTest extends ApiTestSupport {
             awaitIdle();
         }
         assertThat(state(admin, "NB-0002")).isEqualTo("OK");
-        assertThat(requests.anyPendingApplicant(GenRequest.CAUSE_NIGHT)).isFalse();
+        assertThat(requests.anyPendingApplicant(GenRequest.NEW_GRAD, rowSeasons.defaultSeason().getId(), GenRequest.CAUSE_NIGHT)).isFalse();
 
         BriefingNightBatch two = new BriefingNightBatch(sources, true, "21:00", "06:00", 10, 2, requests);
         // 지원자 · 질문 화면의 "지난번 · 다음" 줄: 켜 두었고 시간대 밖이면 다음 시작이 오늘 21:00, 시간대 안이면 없다

@@ -450,8 +450,10 @@ class NewGradApiTest extends ApiTestSupport {
 
     private String statusOnExport(String admin, String url, List<NewGradQuestionSet> sets, String result) throws Exception {
         mark(sets, result);
-        JsonNode rows = apiGet(admin, url).expect(200).json.get("rows");
+        JsonNode export = apiGet(admin, url).expect(200).json;
+        JsonNode rows = export.get("rows");
         assertThat(rows.size()).as("질문 수는 그대로").isEqualTo(5);
+        assertThat(export.get("excluded").get("check").asInt()).as("내려간 것은 빠진 수에 세지 않는다").isZero();
         return rows.get(0).get(9).asText();
     }
 

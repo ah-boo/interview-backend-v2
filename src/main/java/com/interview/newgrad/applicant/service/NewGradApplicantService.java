@@ -1104,11 +1104,12 @@ public class NewGradApplicantService {
                     continue;
                 }
                 // 2026-12-29(고객 요청 · 사용자 결정): 정상뿐 아니라 개수 부족 · 대체 질문도 만들어진 질문을 내려준다(상태는 "질문 상태" 열에)
-                if (EXPORT_STATUS.containsKey(set.status) && set.count > 0 && set.current != null) {
+                // 고른 질문만 다시 만드는 중이면 상태는 앞의 것(정상 등)이지만 내려주지 않고 만드는 중으로 센다(2026-12-29 PR 검토)
+                if (EXPORT_STATUS.containsKey(set.status) && set.count > 0 && set.current != null && !set.inFlight()) {
                     ok.add(set);
                 } else {
                     bad = true;
-                    badCheck = badCheck || set.needsCheck();
+                    badCheck = badCheck || (!set.inFlight() && set.needsCheck());
                     badRunning = badRunning || set.inFlight();
                 }
             }

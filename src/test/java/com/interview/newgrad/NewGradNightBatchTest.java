@@ -21,19 +21,20 @@ import org.springframework.http.HttpMethod;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.briefing.BriefingNightBatch;
+import com.interview.briefing.GenRequest;
+import com.interview.briefing.GenRequestDispatcher;
+import com.interview.briefing.GenRequests;
 import com.interview.common.Times;
-import com.interview.newgrad.applicant.service.NewGradApplicantService;
 import com.interview.newgrad.common.service.NewGradStore;
-import com.interview.newgrad.generation.entity.NewGradRegenPlan;
 import com.interview.newgrad.generation.service.NewGradGeneration;
-import com.interview.newgrad.generation.service.NewGradRegenPlanRunner;
 import com.interview.newgrad.season.entity.NewGradRecruitment;
 import com.interview.newgrad.season.repository.NewGradRecruitmentRepository;
 import com.interview.newgrad.season.service.NewGradSeasons;
 import com.interview.support.ApiTestSupport;
 
 /**
- * 저녁 자동 생성(2026-11-29): 정해진 시간대에만, 한 번에 하나씩, 면접일이 가까운 지원자부터 질문 만들기를 접수한다.
+ * 저녁 자동 생성(2026-11-29): 정해진 시간대에만, 한 번에 한 명씩, 면접일이 가까운 지원자부터 질문 만들기를 접수한다.
+ * 2026-12-29: 만들 지원자를 요청 줄(ITV_GEN_REQ)에 세우고, 줄을 꺼내는 곳이 한 명씩 시작한다.
  * 기본 시즌의 지원자 · 일정 줄은 다른 테스트와 같이 쓴다. 테스트 앞에서 저장된 줄을 들어 두고 비운 뒤, 끝날 때 되돌린다(NewGradTestRows).
  */
 class NewGradNightBatchTest extends ApiTestSupport {
@@ -47,9 +48,9 @@ class NewGradNightBatchTest extends ApiTestSupport {
     @Autowired
     private NewGradRecruitmentRepository seasonRepository;
     @Autowired
-    private NewGradRegenPlanRunner planRunner;
+    private GenRequestDispatcher dispatcher;
     @Autowired
-    private NewGradApplicantService applicantService;
+    private GenRequests requests;
     @Autowired
     private java.util.List<com.interview.briefing.NightBatchSource> sources;
 
@@ -62,8 +63,8 @@ class NewGradNightBatchTest extends ApiTestSupport {
     @BeforeEach
     void setAsideStoredFiles() {
         rowsBefore = NewGradTestRows.setAside(rowStore, rowSeasons);
-        // 다른 테스트가 남긴 "모두 다시 만들기"가 있으면 이 테스트의 지원자까지 접수해 수가 어긋난다
-        applicantService.clearRegenPlan(rowSeasons.defaultSeason().getId());
+        // 다른 테스트가 남긴 기다리는 지원자 줄("모두 다시 만들기" 등)이 있으면 이 테스트의 지원자까지 접수해 수가 어긋난다
+        requests.cancelApplicants(GenRequest.NEW_GRAD, rowSeasons.defaultSeason().getId(), null, null, null);
         // 저녁 자동 생성은 마감하지 않은 모든 시즌을 본다: 다른 테스트가 남긴 시즌의 지원자가 먼저 골라지지 않게 지운다
         for (NewGradRecruitment season : seasonRepository.findByDeletedFalse()) {
             if (!rowSeasons.isDefault(season)) {
@@ -75,11 +76,12 @@ class NewGradNightBatchTest extends ApiTestSupport {
 
     @AfterEach
     void putStoredFilesBack() {
+        requests.cancelApplicants(GenRequest.NEW_GRAD, rowSeasons.defaultSeason().getId(), null, null, null);
         NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
     }
 
     @Test
-    void nightBatchSubmitsOneAtATimeNearestInterviewDayFirst() throws Exception {
+    void nightBatchQueuesApplicantsAndStartsNearestInterviewDayFirst() throws Exception {
         final String admin = login("E1001");
         String soon = Times.today().plusDays(3).toString();
         String later = Times.today().plusDays(6).toString();
@@ -112,44 +114,51 @@ class NewGradNightBatchTest extends ApiTestSupport {
         api(org.springframework.http.HttpMethod.GET, login("E1002"), "/api/v1/admin/night-batch", null).expect(403);
         assertThat(apiGet(admin, "/api/v1/admin/night-batch").expect(200).json.get("enabled").asBoolean()).as("테스트 설정에서는 꺼 둔다").isFalse();
 
-        // 낮과 아침 6시부터는 접수하지 않는다
+        // 낮과 아침 6시부터는 줄을 세우지 않는다
         awaitIdle();
         assertThat(nightBatch.runOnce(noon)).isZero();
         assertThat(nightBatch.runOnce(morning)).isZero();
         assertThat(generation.activeCount()).isZero();
 
-        // 밤에는 한 번에 하나만 접수한다. 먼저 면접인 지원자의 것이 다 만들어질 때까지 나중 면접인 지원자는 그대로다
-        int submitted = 0;
-        for (int i = 0; i < 40 && !"OK".equals(state(admin, "NB-0001")); i++) {
-            long active = generation.activeCount();
-            int n = nightBatch.runOnce(i % 2 == 0 ? night : dawn);
-            if (n > 0) {
-                submitted += n;
-                assertThat(n).as("parallel 이 1 이면 한 번에 하나").isEqualTo(1);
-                assertThat(active).as("돌고 있는 것이 없을 때만 접수한다").isZero();
-                assertThat(generation.activeCount()).as("한 번에 하나").isLessThanOrEqualTo(1);
-            }
+        // 밤에는 만들 지원자마다 한 줄씩 세운다. 시작할 때는 그 시간대의 시작(21:00)이다. 기다리는 줄이 있으면 다시 살피지 않는다.
+        // 먼 날의 밤으로 세운다: 실제 시계로는 때가 오지 않아, 여기서 그때로 가서 한 줄씩 돌려 본다
+        LocalDateTime farNight = LocalDateTime.of(2099, 1, 1, 22, 0);
+        assertThat(nightBatch.runOnce(farNight)).as("지원자 둘").isEqualTo(2);
+        assertThat(nightBatch.runOnce(farNight.plusHours(7))).as("새벽 5시: 기다리는 줄이 있다").isZero();
+        List<GenRequest> queued = requests.pendingApplicants(GenRequest.NEW_GRAD, rowSeasons.defaultSeason().getId(), GenRequest.CAUSE_NIGHT, null);
+        assertThat(queued).hasSize(2);
+        assertThat(queued.get(0).getStartAt()).isEqualTo(LocalDateTime.of(2099, 1, 1, 21, 0));
+        assertThat(queued.get(0).getPriority()).as("서버가 스스로 만드는 것").isEqualTo(Integer.valueOf(GenRequest.PRIO_AUTO));
+        assertThat(generation.activeCount()).as("때가 되기 전에는 아무것도 시작하지 않는다").isZero();
+
+        // 한 번에 한 명만 시작한다. 먼저 면접인 지원자의 것이 다 만들어질 때까지 나중 면접인 지원자는 그대로다
+        for (int i = 0; i < 20 && !"OK".equals(state(admin, "NB-0001")); i++) {
+            dispatcher.runNext(farNight);
+            assertThat(requests.pendingApplicants(GenRequest.NEW_GRAD, rowSeasons.defaultSeason().getId(), GenRequest.CAUSE_NIGHT, null))
+                    .as("면접일이 가까운 지원자의 줄만 차례를 받았다").hasSize(1);
             awaitIdle();
         }
         assertThat(state(admin, "NB-0001")).isEqualTo("OK");
-        assertThat(submitted).isGreaterThanOrEqualTo(2);
         assertThat(nightBatch.status(night).get("pending").asInt()).as("만든 만큼 남은 것이 준다").isLessThan(pendingBefore);
         for (JsonNode set : applicant(admin, "NB-0002").get("questions")) {
             assertThat(set.get("status").asText()).as("나중 면접인 지원자는 아직 만들기 전").isEqualTo("NONE");
         }
 
-        // 동시에 2개로 정하면(키가 둘일 때) 한 번에 둘을 접수한다: 나중 면접인 지원자의 면접 종류 둘
-        BriefingNightBatch two = new BriefingNightBatch(sources, true, "21:00", "06:00", 10, 2);
-        assertThat(two.runOnce(night)).isEqualTo(2);
+        // 다음 차례에 나중 면접인 지원자를 시작한다. 줄이 다 돌면 더 돌릴 것이 없다
+        for (int i = 0; i < 20 && !"OK".equals(state(admin, "NB-0002")); i++) {
+            dispatcher.runNext(farNight);
+            awaitIdle();
+        }
+        assertThat(state(admin, "NB-0002")).isEqualTo("OK");
+        assertThat(requests.anyPendingApplicant(GenRequest.CAUSE_NIGHT)).isFalse();
 
+        BriefingNightBatch two = new BriefingNightBatch(sources, true, "21:00", "06:00", 10, 2, requests);
         // 지원자 · 질문 화면의 "지난번 · 다음" 줄: 켜 두었고 시간대 밖이면 다음 시작이 오늘 21:00, 시간대 안이면 없다
         assertThat(two.status(noon).get("nextStart").asText()).contains(Times.today() + "T21:00");
         assertThat(two.status(night).get("nextStart").isNull()).isTrue();
         awaitIdle();
-        JsonNode allDay = new BriefingNightBatch(sources, true, "00:00", "00:00", 10, 1).status(Times.now());
+        JsonNode allDay = new BriefingNightBatch(sources, true, "00:00", "00:00", 10, 1, requests).status(Times.now());
         assertThat(allDay.get("window").get("lastSucceededAt").asText()).as("오늘 만든 것이 있으니 마지막으로 만든 때가 있다").startsWith(Times.today().toString());
-        awaitIdle();
-        assertThat(state(admin, "NB-0002")).isEqualTo("OK");
     }
 
     /** "확인 필요 모두 다시 만들기"를 시각을 정해 예약하면 그 시각부터 하나씩, 면접일이 가까운 것부터 접수한다. */
@@ -190,17 +199,17 @@ class NewGradNightBatchTest extends ApiTestSupport {
         LocalDateTime startAt = planStart();
 
         // 시각 전에는 돌지 않는다. 시각부터 하나씩, 먼저 면접인 지원자부터 접수한다
-        assertThat(planRunner.runOnce(startAt.minusMinutes(1))).isZero();
+        assertThat(dispatcher.runNext(startAt.minusMinutes(1))).isFalse();
         for (int i = 0; i < 20 && !"OK".equals(state(admin, "NP-0001", "NP-")); i++) {
-            assertThat(planRunner.runOnce(startAt.plusMinutes(1))).isLessThanOrEqualTo(1);
+            dispatcher.runNext(startAt.plusMinutes(1));
             awaitIdle();
         }
         assertThat(state(admin, "NP-0001", "NP-")).isEqualTo("OK");
         assertThat(state(admin, "NP-0002", "NP-")).isEqualTo("CHECK");
 
-        // 끝까지 돌리면 모두 만들고 예약이 지워진다
+        // 끝까지 돌리면 모두 만들고 예약이 사라진다(기다리는 줄이 없다)
         for (int i = 0; i < 20 && planStart() != null; i++) {
-            planRunner.runOnce(startAt.plusMinutes(1));
+            dispatcher.runNext(startAt.plusMinutes(1));
             awaitIdle();
         }
         assertThat(state(admin, "NP-0002", "NP-")).isEqualTo("OK");
@@ -254,12 +263,12 @@ class NewGradNightBatchTest extends ApiTestSupport {
         }
     }
 
-    /** 기본 시즌의 예약 가운데 가장 이른 시작 시각. 예약이 없으면 null. */
+    /** 기본 시즌의 예약(기다리는 지원자 줄) 가운데 가장 이른 시작 시각. 예약이 없으면 null. */
     private LocalDateTime planStart() {
         LocalDateTime first = null;
-        for (NewGradRegenPlan plan : applicantService.regenPlansOf(rowSeasons.defaultSeason().getId())) {
-            if (first == null || plan.getScheduledAt().isBefore(first)) {
-                first = plan.getScheduledAt();
+        for (GenRequest row : requests.pendingApplicants(GenRequest.NEW_GRAD, rowSeasons.defaultSeason().getId(), GenRequest.CAUSE_RESERVED, null)) {
+            if (first == null || row.getStartAt().isBefore(first)) {
+                first = row.getStartAt();
             }
         }
         return first;

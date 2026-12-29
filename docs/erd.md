@@ -473,7 +473,7 @@ erDiagram
     }
 ```
 
-질문 만들기는 새 구상의 표 다섯이다(2026-12-05 셋, 2026-12-14 면접 종류별 리포트 · 확인할 점 더함. 위 "신입 질문 만들기" 그림). 다시 만들기 예약은 표 `ITV_NEW_REGEN_SCHD`(채용 시즌 × 면접 종류마다 하나. 2026-12-18. 기본 키 `RECRT_ID` + `INTV_TYPE_CD`, 칸 10개, 가리키는 표는 채용 시즌)에 둔다. 그림에는 넣지 않았다.
+질문 만들기는 새 구상의 표 다섯이다(2026-12-05 셋, 2026-12-14 면접 종류별 리포트 · 확인할 점 더함. 위 "신입 질문 만들기" 그림). 다시 만들기 예약은 생성 요청 표 `ITV_GEN_REQ`(2026-12-29. 신입 · 경력이 같이 쓰는 표. 사전 리포트 · 질문 만들기의 요청 하나가 한 줄이고, 예약은 그 표의 기다리는 지원자 줄이다. 앞의 예약 표 `ITV_NEW_REGEN_SCHD` 는 없앴다)에 둔다. 그림에는 넣지 않았다.
 
 ## 4. 관리자 경력
 
@@ -803,7 +803,6 @@ erDiagram
 | `ITV_NEW_APLCNT_CARR` | 18 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_APLCNT_ESSAY` | 15 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_INTVR_GRP` | 9 | `ITV_NEW_RECRT_MST` |
-| `ITV_NEW_REGEN_SCHD` | 10 | `ITV_NEW_RECRT_MST` |
 | `ITV_NEW_JD_MST` | 13 | - |
 | `ITV_NEW_APLCNT_SCHD` | 14 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |
 | `ITV_NEW_INTVR_SCHD` | 11 | `ITV_NEW_RECRT_MST`, `ITV_NEW_INTVR_GRP` |

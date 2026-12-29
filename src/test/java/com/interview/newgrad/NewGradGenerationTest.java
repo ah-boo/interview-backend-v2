@@ -55,6 +55,10 @@ class NewGradGenerationTest extends ApiTestSupport {
     @Autowired
     private NewGradApplicantService applicantService;
     @Autowired
+    private com.interview.briefing.GenRequestDispatcher dispatcher;
+    @Autowired
+    private com.interview.briefing.GenRequests requests;
+    @Autowired
     private NewGradRecruitmentRepository seasonRepository;
     @Autowired
     private FakeAgentClient fakeAgent;
@@ -283,11 +287,10 @@ class NewGradGenerationTest extends ApiTestSupport {
         assertThat(same.get("briefInfo").get("needsRegeneration").asBoolean()).isFalse();
         apiGet(admin, BASE + "/applicants/GN-0002").expect(404);
 
-        // 저녁 자동 생성이 다시 만든다(바뀐 지원자의 면접 종류마다 하나씩)
+        // 저녁 자동 생성이 다시 만든다(바뀐 지원자 한 명의 면접 종류를 모두)
         int pending = applicantService.pendingCount();
         assertThat(pending).isEqualTo(changed.get("interviews").size());
-        for (int i = 0; i < pending; i++) {
-            assertThat(applicantService.nearestPending(true)).isNotNull();
+        for (int i = 0; i < 20 && nightOnce(); i++) {
             await("다시 만들기", new Callable<Boolean>() {
                 @Override
                 public Boolean call() {
@@ -296,7 +299,7 @@ class NewGradGenerationTest extends ApiTestSupport {
             });
         }
         assertThat(applicantService.pendingCount()).isZero();
-        assertThat(applicantService.nearestPending(true)).isNull();
+        assertThat(nightOnce()).isFalse();
         JsonNode again = apiGet(admin, BASE + "/applicants/GN-0001").expect(200).json;
         assertThat(job(again).get("status").asText()).isEqualTo("OK");
         assertThat(job(again).get("needsRegeneration").asBoolean()).isFalse();
@@ -742,9 +745,9 @@ class NewGradGenerationTest extends ApiTestSupport {
         try {
             assertThat(job(apiGet(admin, url).expect(200).json).get("personas").get(addedAt).get("state").asText()).isEqualTo("NONE");
             assertThat(applicantService.pendingCount()).isGreaterThan(0);
-            // 면접 종류마다 하나씩 접수한다(이미 시작한 페르소나 묶음은 다시 고르지 않는다)
-            for (int k = 0; k < 10 && applicantService.nearestPending(true) != null; k++) {
-                assertThat(k).isLessThan(9);
+            // 지원자마다 한 번 접수한다(이미 시작한 페르소나 묶음은 다시 고르지 않는다: 줄이 끝없이 다시 서지 않는다)
+            for (int k = 0; k < 60 && nightOnce(); k++) {
+                assertThat(k).isLessThan(59);
             }
             sweepUntil(admin, url, "새 페르소나 묶음", PERSONAS_READY);
             JsonNode fresh = job(apiGet(admin, url + "?personaId=" + added).expect(200).json);
@@ -836,24 +839,15 @@ class NewGradGenerationTest extends ApiTestSupport {
             JsonNode accepted = api(HttpMethod.POST, admin, BASE + "/pre-interview-reports/regenerate-missing", null).expect(200).json;
             assertThat(accepted.get("applicants").asInt()).isGreaterThanOrEqualTo(2);
             assertThat(accepted.get("sets").asInt()).isGreaterThanOrEqualTo(4);
-            // 누른 요청과 주기 작업, 두 번 누른 것이 겹쳐도 같은 지원자를 두 번 접수하지 않는다(2026-12-16 점검): 여러 곳에서 한꺼번에 다음 지원자를 접수시킨다
-            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
-            try {
-                List<java.util.concurrent.Future<Boolean>> calls = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
-                for (int i = 0; i < 8; i++) {
-                    calls.add(pool.submit(new Callable<Boolean>() {
-                        @Override
-                        public Boolean call() {
-                            return Boolean.valueOf(briefFill.submitNext(seasonId));
-                        }
-                    }));
+            // 바로 한 번 더 눌러도 같은 지원자를 두 번 접수하지 않는다(기다리던 줄은 새 줄로 바뀌고, 이미 만드는 중인 지원자는 대상이 아니다)
+            api(HttpMethod.POST, admin, BASE + "/pre-interview-reports/regenerate-missing", null);
+            await("두 지원자의 사전 리포트를 접수함", new Callable<Boolean>() {
+                @Override
+                public Boolean call() throws Exception {
+                    return Boolean.valueOf(reportRepository
+                            .findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(seasonId, java.util.Arrays.asList("BF-0001", "BF-0002")).size() >= 2);
                 }
-                for (java.util.concurrent.Future<Boolean> c : calls) {
-                    c.get();
-                }
-            } finally {
-                pool.shutdown();
-            }
+            });
             java.util.Map<String, Integer> reportsOf = new java.util.HashMap<String, Integer>();
             for (NewGradPreInterviewReport r : reportRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(seasonId, java.util.Arrays.asList("BF-0001", "BF-0002"))) {
                 Integer n = reportsOf.get(r.getApplicantNumber());
@@ -864,7 +858,6 @@ class NewGradGenerationTest extends ApiTestSupport {
             await("사전 리포트와 질문을 차례로 만듦", new Callable<Boolean>() {
                 @Override
                 public Boolean call() throws Exception {
-                    briefFill.runOnce(Times.now());
                     JsonNode list = apiGet(admin, BASE + "/applicants?q=BF-").json;
                     if (list.get("items").size() != 2) {
                         return Boolean.FALSE;
@@ -882,13 +875,26 @@ class NewGradGenerationTest extends ApiTestSupport {
             await("모두 접수함", new Callable<Boolean>() {
                 @Override
                 public Boolean call() throws Exception {
-                    briefFill.runOnce(Times.now());
                     return !apiGet(admin, BASE + "/applicants?q=BF-").json.get("briefSummary").get("filling").asBoolean();
                 }
             });
         } finally {
             briefFill.stop(seasonId);
         }
+    }
+
+    /**
+     * 저녁 자동 생성을 한 번 돌린다(2026-12-29): 만들 지원자를 요청 줄에 세우고(먼 날로. 실제 시계로는 때가 오지 않는다) 그때로 가서 한 줄을 돌린다.
+     * 기다리는 지원자 줄이 없으면(만들 것이 없다) false.
+     */
+    private boolean nightOnce() {
+        java.time.LocalDateTime far = java.time.LocalDateTime.of(2099, 1, 1, 21, 0);
+        applicantService.feedNight(null, far);
+        if (!requests.anyPendingApplicant(com.interview.briefing.GenRequest.CAUSE_NIGHT)) {
+            return false;
+        }
+        dispatcher.runNext(far);
+        return true;
     }
 
     private interface Check {

@@ -523,6 +523,31 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         constraint PK_ITV_FLW_SET primary key (AGENT_ID)
     );
 
+    create table ITV_GEN_REQ (
+        GEN_REQ_ID varchar2(20 char) not null,
+        RECRT_ID varchar2(20 char),
+        APLCNT_NO varchar2(20 char) not null,
+        TRACK varchar2(20 char) not null,
+        REQ_TYPE varchar2(20 char) not null,
+        INTV_TYPE_CD varchar2(30 char),
+        TRGT_ID varchar2(20 char),
+        PRIO number(2) not null,
+        REQ_CAUSE varchar2(30 char) not null,
+        REQ_GRP_ID varchar2(20 char),
+        STRT_DT timestamp not null,
+        REQ_STAT varchar2(20 char) not null,
+        ATMPT_CNT number(3) not null,
+        LAST_ATMPT_DT timestamp,
+        FAIL_RSN varchar2(1000 char),
+        END_DT timestamp,
+        REG_ID varchar2(75 char) not null,
+        REG_DT timestamp not null,
+        UPD_ID varchar2(75 char) not null,
+        UPD_DT timestamp not null,
+        DEL_YN varchar2(1 char) not null,
+        constraint PK_ITV_GEN_REQ primary key (GEN_REQ_ID)
+    );
+
     create table ITV_NEW_APLCNT_ACT (
         RECRT_ID varchar2(20 char) not null,
         APLCNT_NO varchar2(20 char) not null,
@@ -933,20 +958,6 @@ create sequence ITV_QST_SEQ start with 1 increment by  1;
         constraint PK_ITV_NEW_RECRT_MST primary key (RECRT_ID)
     );
 
-    create table ITV_NEW_REGEN_SCHD (
-        RECRT_ID varchar2(20 char) not null,
-        INTV_TYPE_CD varchar2(30 char) not null,
-        REGEN_SCHD_DT timestamp not null,
-        REGEN_REQ_DT timestamp not null,
-        REGEN_REQ_ID varchar2(75 char) not null,
-        REG_ID varchar2(75 char) not null,
-        REG_DT timestamp not null,
-        UPD_ID varchar2(75 char) not null,
-        UPD_DT timestamp not null,
-        DEL_YN varchar2(1 char) not null,
-        constraint PK_ITV_NEW_REGEN_SCHD primary key (RECRT_ID, INTV_TYPE_CD)
-    );
-
     create table ITV_NEW_TYPE_RPT (
         TYPE_RPT_ID varchar2(20 char) not null,
         RECRT_ID varchar2(20 char) not null,
@@ -1149,6 +1160,9 @@ create index IX_ITV_EXP_TYPE_RPT_01 on ITV_EXP_TYPE_RPT (APLCNT_NO);
 create index IX_ITV_EXP_TYPE_RPT_02 on ITV_EXP_TYPE_RPT (AGENT_ID);
 create index IX_ITV_EXP_TYPE_RPT_03 on ITV_EXP_TYPE_RPT (PRE_RPT_ID);
 create index IX_ITV_EXP_TYPE_RPT_04 on ITV_EXP_TYPE_RPT (GEN_STAT, NEXT_ATMPT_DT);
+create index IX_ITV_GEN_REQ_01 on ITV_GEN_REQ (REQ_STAT, STRT_DT);
+create index IX_ITV_GEN_REQ_02 on ITV_GEN_REQ (TRGT_ID);
+create index IX_ITV_GEN_REQ_03 on ITV_GEN_REQ (TRACK, APLCNT_NO);
 create index IX_ITV_NEW_APLCNT_ACT_01 on ITV_NEW_APLCNT_ACT (RECRT_ID, REG_DT);
 create index IX_ITV_NEW_APLCNT_AWD_01 on ITV_NEW_APLCNT_AWD (RECRT_ID, REG_DT);
 create index IX_ITV_NEW_APLCNT_CARR_01 on ITV_NEW_APLCNT_CARR (RECRT_ID, REG_DT);

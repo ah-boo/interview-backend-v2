@@ -36,33 +36,7 @@ COMMENT ON COLUMN ITV_NEW_RECRT_MST.UPD_ID IS '수정아이디. 마지막으로 
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.UPD_DT IS '수정일. 마지막으로 고친 때. 만들 때는 등록일과 같다';
 COMMENT ON COLUMN ITV_NEW_RECRT_MST.DEL_YN IS '삭제 유무. N = 지금 시즌, Y = 지운 시즌. 만들 때 N(기본값). 관리자가 지우거나, 마감한 시즌의 면접 종료일 + 30일(일정 없이 마감했으면 마감한 날 + 30일)이 지나면 서버가 Y 로 바꾼다(수정아이디 SYSTEM). 지울 때 다시 만들기 예약 세 칸도 비운다. 지운 사람 · 때는 수정아이디 · 수정일에 남는다. 그 아래 지원자 · 일정 · 질문 줄은 바꾸지 않는다';
 
--- 다시 만들기 예약(2026-12-18. 앞에는 채용 시즌 줄의 예약 칸 넷에 시즌마다 하나만 두었다. 예약 칸의 CHECK 였던 CK_ITV_NEW_RECRT_MST_04 도 함께 없앴다)
-CREATE TABLE ITV_NEW_REGEN_SCHD (
-  RECRT_ID      VARCHAR2(20 CHAR) NOT NULL,
-  INTV_TYPE_CD  VARCHAR2(30 CHAR) NOT NULL,
-  REGEN_SCHD_DT TIMESTAMP NOT NULL,
-  REGEN_REQ_DT  TIMESTAMP NOT NULL,
-  REGEN_REQ_ID  VARCHAR2(75 CHAR) NOT NULL,
-  REG_ID        VARCHAR2(30 CHAR) NOT NULL,
-  REG_DT        TIMESTAMP NOT NULL,
-  UPD_ID        VARCHAR2(30 CHAR) NOT NULL,
-  UPD_DT        TIMESTAMP NOT NULL,
-  DEL_YN        VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
-  CONSTRAINT PK_ITV_NEW_REGEN_SCHD PRIMARY KEY (RECRT_ID, INTV_TYPE_CD),
-  CONSTRAINT CK_ITV_NEW_REGEN_SCHD_01 CHECK (DEL_YN IN ('Y', 'N'))
-);
-COMMENT ON TABLE ITV_NEW_REGEN_SCHD IS '신입 다시 만들기 예약. 채용 시즌 · 면접 종류마다 예약 하나가 한 줄(2026-12-18). 관리자가 "확인 필요 모두 다시 만들기"를 누를 때 생기고, 다 접수했거나 취소 · 시즌 마감 · 시즌 지우기 때 줄을 지운다. 직무 예약과 인성 예약은 서로 건드리지 않는다';
-COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID';
-COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.INTV_TYPE_CD IS '면접 종류 코드. 그 예약이 다시 만드는 면접 종류(예 JOB · PERSONALITY). 신입 에이전트에 있는 면접 종류다(유형은 지원자마다 다르다. 2026-12-21). 예약은 그 면접 종류의 리포트를 먼저 다시 만들고 그것으로 질문을 만든다';
-COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REGEN_SCHD_DT IS '다시 만들기 예약 시작일시. "확인 필요 모두 다시 만들기"를 시작할 때. 시작 시각을 주지 않으면 누른 때, 주면 그 시각(지났으면 내일). 같은 면접 종류로 다시 누르면 바뀐다';
-COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REGEN_REQ_DT IS '다시 만들기 예약 요청일시. 그 예약을 한 때. 이 뒤에 만든 질문 묶음은 이 예약이 다시 접수하지 않는다';
-COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REGEN_REQ_ID IS '다시 만들기 예약 요청자 녹스아이디. 그 예약을 한 관리자. 예약이 접수하는 질문 묶음의 만든 사람이 된다';
-COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REG_ID IS '등록아이디. 예약한 관리자의 녹스아이디';
-COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REG_DT IS '등록일. 처음 예약한 때';
-COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.UPD_ID IS '수정아이디. 마지막으로 예약을 바꾼 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다';
-COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.UPD_DT IS '수정일. 마지막으로 예약을 바꾼 때. 처음 넣을 때는 등록일과 같다';
-COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 예약은 줄을 실제로 지우므로 늘 N 이다';
--- 참조(제약 없음): ITV_NEW_REGEN_SCHD(RECRT_ID) -> ITV_NEW_RECRT_MST(RECRT_ID)
+-- 다시 만들기 예약 표(ITV_NEW_REGEN_SCHD. 2026-12-18)는 2026-12-29 에 없앴다: 예약은 생성 요청 표(ITV_GEN_REQ. system-db.sql)의 지원자 줄이 대신한다
 CREATE INDEX IX_ITV_NEW_RECRT_MST_01 ON ITV_NEW_RECRT_MST (STAT, INTV_END_DT);
 -- ID: 'NGR' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_NEW_SEQ.NEXTVAL, 8, '0'). 시퀀스는 sequences.sql 이 먼저 만든다
 

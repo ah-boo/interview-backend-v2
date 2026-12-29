@@ -15,6 +15,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.entity.AuditedRow;
+import com.interview.briefing.GenRequest;
+import com.interview.briefing.GenRequests;
 import com.interview.common.Times;
 import com.interview.experienced.applicant.service.ExperiencedApplicantService;
 import com.interview.experienced.attachment.entity.ExpAttachment;
@@ -47,6 +49,10 @@ import com.interview.experienced.sync.service.ExperiencedSyncService;
  *   (까닭 PREVIOUS_INTERVIEW). 기다리다 예정한 끝 시각이 지난 것은 다음 불러오기 때 만든다. 사전 리포트의 공통 부분과 기술면접 것은 바로 만든다.
  *   불러오기는 지원자 정보를 먼저, 면접 일정을 나중에 받으므로 그 사이에는 HR면접 것을 미뤄 두었다가({@link #holdForSchedules})
  *   면접 일정 받기가 끝난 뒤에 본다({@link #schedulesSettled}). 사람이 누르는 "다시 만들기"는 이 규칙을 거치지 않는다(바로 만든다).
+ * - 언제 만드는가(2026-12-29 사용자 결정): 작업이 스스로 받아 온 것(who 가 SYSTEM)은 바로 만들지 않고 지원자마다 요청 줄(표 ITV_GEN_REQ)을 세워
+ *   자동 생성 시간대(`app.briefing.night.*`. 기본 21:00 ~ 06:00)에 한 명씩 만든다({@link #expand}). 신입과 같은 줄에 서서 번갈아 돈다.
+ *   사람이 누른 불러오기 · 다시 추출은 바로 줄에 선다(여러 명을 누른 것으로: 한 명을 누른 것보다 뒤, 자동보다 앞).
+ *   기술면접이 끝나 만드는 HR면접 것은 바로, 가장 먼저 돈다(다음 면접이 가깝다). 시간대를 껐으면(`app.briefing.night.enabled=false`) 모두 바로 만든다.
  * `app.experienced.generate-on-sync=false` 면 아무것도 스스로 만들지 않는다(화면의 "다시 만들기"만).
  * 부르는 곳: 첨부파일 하나의 받기 · 추출이 끝났을 때({@link ExpAttachments}), 불러오기의 끝({@link ExpImporter} · {@link ExperiencedSyncService}),
  * 면접 뒤 AI 리포트 작업이 끝났을 때({@link ExpReportWork}).
@@ -60,6 +66,7 @@ public class ExpAutoGeneration {
     private final ExperiencedProperties props;
     private final ExpInterviewScheduleRepository scheduleRepository;
     private final ExpPreviousInterviews previousInterviews;
+    private final GenRequests requests;
     private final TransactionTemplate tx;
     /** 면접을 끝낸 저장의 afterCommit 안에서 쓴다: 새로 열지 않으면 끝난 트랜잭션에 얹혀 저장되지 않는다. */
     private final TransactionTemplate newTx;
@@ -68,8 +75,9 @@ public class ExpAutoGeneration {
 
     ExpAutoGeneration(ExpStore store, ExpQuestions questions, ExpGeneration generation, ExperiencedProperties props,
             ExpInterviewScheduleRepository scheduleRepository, ExpPreviousInterviews previousInterviews,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager, GenRequests requests) {
         this.store = store;
+        this.requests = requests;
         this.questions = questions;
         this.generation = generation;
         this.props = props;
@@ -132,18 +140,22 @@ public class ExpAutoGeneration {
             if (!ready(ctx, row)) {
                 return null;
             }
-            boolean hasReport = previousInterviews.find(applicantId) != null;
-            for (ExpQuestions.QSet set : ctx.setsOf(row)) {
-                if (!hrAfterJob(set) || !set.generatable() || set.inFlight() || set.locked || set.waitingFor != null) {
-                    continue;
+            final boolean hasReport = previousInterviews.find(applicantId) != null;
+            final List<ExpQuestions.QSet> sets = ctx.setsOf(row);
+            // 다음 면접(HR면접)이 가깝다: 서버가 스스로 만드는 것이지만 사람이 한 명을 누른 것처럼 가장 먼저 돈다
+            GenRequests.with(new GenRequests.Context(GenRequest.PRIO_ONE, GenRequest.CAUSE_PREVIOUS_INTERVIEW, null), () -> {
+                for (ExpQuestions.QSet set : sets) {
+                    if (!hrAfterJob(set) || !set.generatable() || set.inFlight() || set.locked || set.waitingFor != null) {
+                        continue;
+                    }
+                    if ("NONE".equals(set.status)) {
+                        questions.submit(set, AuditedRow.SYSTEM, ExpQuestionSet.CAUSE_FIRST);
+                    } else if (hasReport) {
+                        // 면접 종류별 리포트(확인할 점)부터 새로 만들고 질문은 그것으로 만든다
+                        questions.submit(set, AuditedRow.SYSTEM, ExpQuestionSet.CAUSE_PREVIOUS_INTERVIEW, true);
+                    }
                 }
-                if ("NONE".equals(set.status)) {
-                    questions.submit(set, AuditedRow.SYSTEM, ExpQuestionSet.CAUSE_FIRST);
-                } else if (hasReport) {
-                    // 면접 종류별 리포트(확인할 점)부터 새로 만들고 질문은 그것으로 만든다
-                    questions.submit(set, AuditedRow.SYSTEM, ExpQuestionSet.CAUSE_PREVIOUS_INTERVIEW, true);
-                }
-            }
+            });
             return null;
         });
     }
@@ -186,7 +198,7 @@ public class ExpAutoGeneration {
             if (row != null) {
                 ExpQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantId));
                 if (ready(ctx, row) && ctx.reportsOf(applicantId).latest != null) {
-                    remakeChanged(ctx, row, AuditedRow.SYSTEM);
+                    remakeChanged(ctx, row, AuditedRow.SYSTEM, false);
                 }
             }
             return null;
@@ -208,10 +220,10 @@ public class ExpAutoGeneration {
     }
 
     /**
-     * 첨부파일이 바뀐 사전 리포트와 기본 질문을 다시 만든다. 시작한 줄 수를 돌려준다.
+     * 첨부파일이 바뀐 사전 리포트와 기본 질문을 다시 만든다. 시작한 줄 수를 돌려준다. dry: 시작하지 않고 세기만 한다.
      * 사전 리포트가 만드는 중이면 아무것도 하지 않는다(끝날 때 다시 온다). 만드는 중인 질문도 건너뛴다(끝날 때 다시 온다).
      */
-    private int remakeChanged(ExpQuestions.Ctx ctx, ObjectNode row, String who) {
+    private int remakeChanged(ExpQuestions.Ctx ctx, ObjectNode row, String who, boolean dry) {
         String id = s(row, "applicant_id");
         ExpQuestions.Reports reports = ctx.reportsOf(id);
         ExpPreInterviewReport latest = reports.latest;
@@ -224,7 +236,9 @@ public class ExpAutoGeneration {
         int started = 0;
         if (renew) {
             // 가장 최근 사전 리포트가 쓴 첨부파일과 지금이 다르다(다시 추출했다)
-            generation.startReport(id, who, ExpQuestionSet.CAUSE_ATTACHMENT_CHANGED);
+            if (!dry) {
+                generation.startReport(id, who, ExpQuestionSet.CAUSE_ATTACHMENT_CHANGED);
+            }
             started++;
         } else if (!latest.isCurrent()) {
             // 새 첨부파일로 만들기가 실패해 앞의 사전 리포트를 쓰고 있다. 질문을 다시 만들어도 앞의 것으로 만들게 된다
@@ -237,7 +251,9 @@ public class ExpAutoGeneration {
             // 실패한 묶음에는 쓴 사전 리포트가 적히지 않는다. 그것은 바뀐 것으로 세지 않아 되풀이해 만들지 않는다
             String from = questions.questionsReportId(set.latest);
             if (renew || from != null && !now.equals(ExpGeneration.signatureOf(ctx.reportFilesOf(from)))) {
-                questions.submit(set, who, ExpQuestionSet.CAUSE_ATTACHMENT_CHANGED);
+                if (!dry) {
+                    questions.submit(set, who, ExpQuestionSet.CAUSE_ATTACHMENT_CHANGED);
+                }
                 started++;
             }
         }
@@ -248,8 +264,39 @@ public class ExpAutoGeneration {
      * 그 지원자에게 만들어야 할 것을 시작한다(부르는 쪽의 트랜잭션 안에서). 시작한 줄 수를 돌려준다.
      * includeLocked: 만들기 전인 질문은 면접일이 오늘이거나 지났어도 만든다(견본). 다시 추출로 다시 만드는 것에는 쓰지 않는다.
      * fillPersonas: 빠진 페르소나 묶음도 만든다(불러오기 때. 2026-12-15).
+     * 작업이 스스로 받아 온 것(who 가 SYSTEM)이고 자동 생성 시간대를 쓰면 시작하지 않는다: 만들 것이 있을 때 지원자 줄을 세우고 0을 돌려준다(2026-12-29).
      */
-    public int ensure(ExpQuestions.Ctx ctx, ObjectNode row, String who, boolean includeLocked, boolean fillPersonas) {
+    public int ensure(final ExpQuestions.Ctx ctx, final ObjectNode row, final String who, final boolean includeLocked, final boolean fillPersonas) {
+        if (requests.nightEnabled() && AuditedRow.SYSTEM.equals(who) && !includeLocked) {
+            if (start(ctx, row, who, false, fillPersonas, true) > 0) {
+                requests.applicant(GenRequest.EXPERIENCED, null, s(row, "applicant_id"), null,
+                        fillPersonas ? GenRequest.CAUSE_IMPORT : GenRequest.CAUSE_ATTACHMENT, GenRequest.PRIO_AUTO,
+                        requests.autoStart(Times.now()), AuditedRow.SYSTEM);
+            }
+            return 0;
+        }
+        if (AuditedRow.SYSTEM.equals(who)) {
+            return start(ctx, row, who, includeLocked, fillPersonas, false);
+        }
+        // 사람이 누른 불러오기 · 다시 추출: 여러 명의 것이 한꺼번에 온다
+        final int[] started = { 0 };
+        GenRequests.asBulk(() -> started[0] = start(ctx, row, who, includeLocked, fillPersonas, false));
+        return started[0];
+    }
+
+    /** 지원자 줄의 차례가 왔다: 그 지원자에게 지금 만들 것을 다시 보고 시작한다. 시작한 줄 수(0 이면 그 사이에 만들 것이 없어졌다). */
+    public synchronized int expand(final String applicantId, final boolean fillPersonas) {
+        Integer started = tx.execute(status -> {
+            ExpStore.Snapshot data = store.one(applicantId);
+            ObjectNode row = data.applicant(applicantId);
+            return Integer.valueOf(row == null ? 0
+                    : start(questions.context(data, Collections.singletonList(applicantId)), row, AuditedRow.SYSTEM, false, fillPersonas, false));
+        });
+        return started == null ? 0 : started.intValue();
+    }
+
+    /** dry: 시작하지 않고 시작할 것이 있는지만 센다(지원자 줄을 세울지 정할 때). */
+    private int start(ExpQuestions.Ctx ctx, ObjectNode row, String who, boolean includeLocked, boolean fillPersonas, boolean dry) {
         String id = s(row, "applicant_id");
         if (!ready(ctx, row)) {
             return 0;
@@ -257,11 +304,13 @@ public class ExpAutoGeneration {
         int started = 0;
         ExpPreInterviewReport latest = ctx.reportsOf(id).latest;
         if (latest == null) {
-            generation.startReport(id, who, ExpQuestionSet.CAUSE_FIRST);
+            if (!dry) {
+                generation.startReport(id, who, ExpQuestionSet.CAUSE_FIRST);
+            }
             started++;
         } else {
-            started += remakeChanged(ctx, row, who);
-            if (started > 0) {
+            started += remakeChanged(ctx, row, who, dry);
+            if (started > 0 && !dry) {
                 // 만드는 중이 된 것을 다시 고르지 않게, 방금 시작한 줄까지 다시 읽는다
                 ctx = questions.context(ctx.data, Collections.singletonList(id));
             }
@@ -276,18 +325,20 @@ public class ExpAutoGeneration {
                     continue;
                 }
                 if (includeLocked || !set.locked) {
-                    questions.submit(set, who, ExpQuestionSet.CAUSE_FIRST);
+                    if (!dry) {
+                        questions.submit(set, who, ExpQuestionSet.CAUSE_FIRST);
+                    }
                     started++;
                 }
             } else if (fillPersonas && !set.locked && set.current != null && set.current.isDone()) {
-                started += fillPersonas(set);
+                started += fillPersonas(set, dry);
             }
         }
         return started;
     }
 
     /** 그 면접의 지금 쓰는 기본 묶음에 아직 없는 사용 중인 페르소나의 묶음을 만든다(만드는 중 · 실패한 것도 "있다"로 센다). 만든 수. */
-    private int fillPersonas(ExpQuestions.QSet set) {
+    private int fillPersonas(ExpQuestions.QSet set, boolean dry) {
         List<String> enabled = generation.enabledPersonaIds();
         if (enabled.isEmpty()) {
             return 0;
@@ -299,6 +350,6 @@ public class ExpAutoGeneration {
                 missing.add(id);
             }
         }
-        return missing.isEmpty() ? 0 : generation.startPersonaSets(set.current, missing, Times.now());
+        return missing.isEmpty() ? 0 : dry ? missing.size() : generation.startPersonaSets(set.current, missing, Times.now());
     }
 }

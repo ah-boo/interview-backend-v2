@@ -116,16 +116,18 @@ class DesignConstraintsTest extends ApiTestSupport {
     @Test
     void referenceCheckFindsARowWithoutItsParent() throws Exception {
         String sql = DesignConstraintsGenerator.referenceCheck(DesignConstraintsGenerator.generate(new File(".")).references);
-        String season = "ITV_NEW_REGEN_SCHD.RECRT_ID -> ITV_NEW_RECRT_MST.RECRT_ID";
+        String season = "ITV_GEN_REQ.RECRT_ID -> ITV_NEW_RECRT_MST.RECRT_ID";
         java.util.Map<String, Integer> before = missing(sql);
-        withoutForeignKeys(() -> jdbc.update("INSERT INTO ITV_NEW_REGEN_SCHD (RECRT_ID, INTV_TYPE_CD, REGEN_SCHD_DT, REGEN_REQ_DT, REGEN_REQ_ID, REG_ID, REG_DT, UPD_ID, UPD_DT, DEL_YN)"
-                + " VALUES ('NRC2026122299999999', 'JOB', SYSTIMESTAMP, SYSTIMESTAMP, 'E1001', 'E1001', SYSTIMESTAMP, 'E1001', SYSTIMESTAMP, 'N')"));
+        // 끝난 줄(SKIPPED)로 넣는다: 기다리는 줄이면 줄을 꺼내는 곳이 가져간다
+        withoutForeignKeys(() -> jdbc.update("INSERT INTO ITV_GEN_REQ (GEN_REQ_ID, RECRT_ID, APLCNT_NO, TRACK, REQ_TYPE, PRIO, REQ_CAUSE, STRT_DT, REQ_STAT, ATMPT_CNT,"
+                + " REG_ID, REG_DT, UPD_ID, UPD_DT, DEL_YN) VALUES ('GRQ2026122299999999', 'NRC2026122299999999', 'T-REF', 'NEW_GRAD', 'APPLICANT', 3,"
+                + " 'NIGHT', SYSTIMESTAMP, 'SKIPPED', 0, 'E1001', SYSTIMESTAMP, 'E1001', SYSTIMESTAMP, 'N')"));
         try {
             java.util.Map<String, Integer> expected = new java.util.HashMap<String, Integer>(before);
             expected.merge(season, Integer.valueOf(1), Integer::sum);
             assertThat(missing(sql)).isEqualTo(expected);
         } finally {
-            jdbc.update("DELETE FROM ITV_NEW_REGEN_SCHD WHERE RECRT_ID = 'NRC2026122299999999'");
+            jdbc.update("DELETE FROM ITV_GEN_REQ WHERE GEN_REQ_ID = 'GRQ2026122299999999'");
         }
         assertThat(missing(sql)).isEqualTo(before);
     }

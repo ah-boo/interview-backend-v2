@@ -9,6 +9,7 @@ table	follow_up_setting	ITV_FLW_SET	꼬리 질문 추천 설정
 table	report_setting	ITV_RPT_SET	리포트 작성 설정
 table	report_item	ITV_RPT_ITM	리포트 항목
 table	prompt	ITV_PROMPT_MST	프롬프트
+table	generation_request	ITV_GEN_REQ	생성 요청
 table	new_grad_recruitment	ITV_NEW_RECRT_MST	채용 시즌
 table	new_grad_applicant	ITV_NEW_APLCNT_MST	신입 지원자
 table	new_grad_applicant_basic	ITV_NEW_APLCNT_INFO	신입 기본사항
@@ -27,7 +28,6 @@ table	new_grad_interview_kind_report	ITV_NEW_TYPE_RPT	신입 면접 종류별 �
 table	new_grad_question_set	ITV_NEW_QST_MST	신입 질문 묶음
 table	new_grad_question	ITV_NEW_QST_DTL	신입 면접 질문
 table	new_grad_question_asked_mark	ITV_NEW_QST_ASK	신입 물었음 표시
-table	new_grad_regeneration_plan	ITV_NEW_REGEN_SCHD	신입 다시 만들기 예약
 table	new_grad_job_description	ITV_NEW_JD_MST	신입 JD
 table	experienced_applicant	ITV_EXP_APLCNT_MST	경력 지원자
 table	experienced_applicant_education	ITV_EXP_APLCNT_EDU	경력 학력
@@ -162,6 +162,7 @@ column	follow_up_guide	FLW_GUIDE	꼬리 질문 가이드
 column	generated_at	GEN_DT	생성 일시
 column	generation_criteria	GEN_CRIT	질문 생성 기준
 column	generation_guide	GEN_GUIDE	생성 가이드
+column	generation_request_id	GEN_REQ_ID	생성 요청 ID
 column	generation_result	GEN_RSLT	생성 결과
 column	generation_status	GEN_STAT	생성 상태
 column	grade	GRD	취득학점_1(파일의 열 이름)
@@ -269,6 +270,7 @@ column	place_name	PLACE_NM	장소명
 column	position	POS	직위
 column	pre_interview_report_id	PRE_RPT_ID	사전 리포트 ID
 column	prepared_question_id	PREP_QST_ID	준비 질문 ID
+column	priority	PRIO	우선순위
 column	priority_rank	PRIO_RANK	순위
 column	progress_stage	PROG_STAGE	진행단계
 column	prompt_version	PROMPT_VER	프롬프트 버전
@@ -298,13 +300,14 @@ column	recruitment_name	RECRT_NM	채용 시즌 이름
 column	recruitment_round	RECRT_RND	채용차수
 column	recruitment_year	RECRT_YYYY	채용년도
 column	refined_text	RFN_TXT	다듬은 글
-column	regeneration_requested_at	REGEN_REQ_DT	재생성 요청 일시
-column	regeneration_requested_by	REGEN_REQ_ID	재생성 요청자 ID
-column	regeneration_scheduled_at	REGEN_SCHD_DT	재생성 예약 일시
 column	regeneration_scope	REGEN_SCOPE	재생성 범위
 column	remark	RMK	비고
 column	report_item_id	RPT_ITM_ID	리포트 항목 ID
 column	report_status	RPT_STAT	리포트 상태
+column	request_cause	REQ_CAUSE	요청 원인
+column	request_group_id	REQ_GRP_ID	요청 그룹 ID
+column	request_status	REQ_STAT	요청 상태
+column	request_type	REQ_TYPE	요청 구분
 column	required_language	REQD_LANG	필수어학
 column	required_language_certificate_number	REQD_LANG_CERT_NO	필수어학 자격번호
 column	required_language_grade	REQD_LANG_GRD	필수어학 등급
@@ -343,6 +346,7 @@ column	started_by	STRT_ID	시작한 사람 ID
 column	status	STAT	상태
 column	storage_path	STRG_PATH	저장 경로
 column	summary_items	SUMM_ITM	요약 항목
+column	target_id	TRGT_ID	대상 ID
 column	target_kind	TRGT_TYPE	대상 종류
 column	target_question_count	TRGT_QST_CNT	목표 질문 수
 column	target_rule	TRGT_RULE	대상 조건

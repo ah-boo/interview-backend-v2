@@ -27,8 +27,6 @@ import com.interview.newgrad.common.service.NewGradNames;
 import com.interview.newgrad.common.service.NewGradStore;
 import com.interview.newgrad.common.service.NewGradTypes;
 import com.interview.newgrad.common.service.NewGradViews;
-import com.interview.newgrad.generation.entity.NewGradRegenPlan;
-import com.interview.newgrad.generation.repository.NewGradRegenPlanRepository;
 import com.interview.newgrad.schedule.service.NewGradGroups;
 import com.interview.newgrad.schedule.service.NewGradScheduleStore;
 import com.interview.newgrad.season.entity.NewGradRecruitment;
@@ -55,7 +53,7 @@ public class NewGradSeasonService {
 
     private final NewGradRecruitmentRepository repository;
     private final NewGradSeasons seasons;
-    private final NewGradRegenPlanRepository planRepository;
+    private final com.interview.briefing.GenRequests requests;
     private final NewGradStore store;
     private final NewGradNames names;
 
@@ -183,12 +181,9 @@ public class NewGradSeasonService {
         return deleted;
     }
 
-    /** 예약해 둔 "모두 다시 만들기"를 없앤다(마감 · 지우기). */
+    /** 그 시즌의 아직 기다리는 지원자 줄(예약한 "모두 다시 만들기" · 저녁 자동 생성 · 사전 리포트 채우기)을 그만둔다(마감 · 지우기). */
     private void clearPlan(NewGradRecruitment season) {
-        List<NewGradRegenPlan> plans = planRepository.findByRecruitmentIdAndDeletedFalse(season.getId());
-        if (!plans.isEmpty()) {
-            planRepository.deleteAll(plans);
-        }
+        requests.cancelApplicants(com.interview.briefing.GenRequest.NEW_GRAD, season.getId(), null, null, null);
     }
 
     /** 지우기(지움 표시). 준비 중 · 진행 중 · 마감 어느 쪽이든 지울 수 있다. */

@@ -148,7 +148,7 @@ def short_table_doc(t):
 
 # ---------- 영역 ----------
 AREAS = [
-    ('공통 · 시스템', 'common', lambda t: t.startswith('ITV_PERM_')),
+    ('공통 · 시스템', 'common', lambda t: t.startswith('ITV_PERM_') or t == 'ITV_GEN_REQ'),
     ('에이전트 · 질문 설정 · 페르소나', 'agent', lambda t: t in ('ITV_AGENT_MST', 'ITV_QST_TYPE', 'ITV_QST_GEN_SET',
                                                        'ITV_RPT_SET', 'ITV_RPT_ITM', 'ITV_FLW_SET', 'ITV_PERSONA_MST', 'ITV_PROMPT_MST')),
     ('신입 채용 시즌 · 지원자 · 일정 · JD', 'newgrad-applicant', lambda t: t.startswith('ITV_NEW_RECRT') or t.startswith('ITV_NEW_APLCNT')

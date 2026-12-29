@@ -21,18 +21,19 @@ import org.springframework.http.HttpMethod;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agentconfig.entity.AuditedRow;
+import com.interview.briefing.GenRequest;
+import com.interview.briefing.GenRequestDispatcher;
+import com.interview.briefing.GenRequests;
 import com.interview.common.Times;
 import com.interview.newgrad.applicant.service.NewGradApplicantService;
 import com.interview.newgrad.common.service.NewGradStore;
 import com.interview.newgrad.generation.entity.NewGradKindReport;
 import com.interview.newgrad.generation.entity.NewGradQuestionSet;
-import com.interview.newgrad.generation.entity.NewGradRegenPlan;
 import com.interview.newgrad.generation.repository.NewGradKindReportRepository;
 import com.interview.newgrad.generation.repository.NewGradPreInterviewReportRepository;
 import com.interview.newgrad.generation.repository.NewGradQuestionSetRepository;
 import com.interview.newgrad.generation.service.NewGradBriefFill;
 import com.interview.newgrad.generation.service.NewGradGeneration;
-import com.interview.newgrad.generation.service.NewGradRegenPlanRunner;
 import com.interview.newgrad.season.entity.NewGradRecruitment;
 import com.interview.newgrad.season.repository.NewGradRecruitmentRepository;
 import com.interview.newgrad.season.service.NewGradSeasons;
@@ -54,7 +55,9 @@ class NewGradKindRegenerateTest extends ApiTestSupport {
     @Autowired
     private NewGradRecruitmentRepository seasonRepository;
     @Autowired
-    private NewGradRegenPlanRunner planRunner;
+    private GenRequestDispatcher dispatcher;
+    @Autowired
+    private GenRequests requests;
     @Autowired
     private NewGradApplicantService applicantService;
     @Autowired
@@ -75,7 +78,7 @@ class NewGradKindRegenerateTest extends ApiTestSupport {
     @BeforeEach
     void setAsideStoredFiles() {
         rowsBefore = NewGradTestRows.setAside(rowStore, rowSeasons);
-        applicantService.clearRegenPlan(rowSeasons.defaultSeason().getId());
+        requests.cancelApplicants(GenRequest.NEW_GRAD, rowSeasons.defaultSeason().getId(), null, null, null);
         briefFill.stop(rowSeasons.defaultSeason().getId());
         for (NewGradRecruitment season : seasonRepository.findByDeletedFalse()) {
             if (!rowSeasons.isDefault(season)) {
@@ -88,7 +91,7 @@ class NewGradKindRegenerateTest extends ApiTestSupport {
     @AfterEach
     void putStoredFilesBack() {
         briefFill.stop(rowSeasons.defaultSeason().getId());
-        applicantService.clearRegenPlan(rowSeasons.defaultSeason().getId());
+        requests.cancelApplicants(GenRequest.NEW_GRAD, rowSeasons.defaultSeason().getId(), null, null, null);
         NewGradTestRows.putBack(rowStore, rowSeasons, rowsBefore);
     }
 
@@ -135,14 +138,12 @@ class NewGradKindRegenerateTest extends ApiTestSupport {
         // 다시 예약해 끝까지 돌린다: 직무만 만들어지고 인성은 그대로다
         api(HttpMethod.POST, admin, BASE + "/questions/regenerate-check", "{\"startAt\":\"23:59\",\"interviewType\":\"JOB\"}").expect(200);
         LocalDateTime startAt = planStart();
-        assertThat(applicantService.regenPlansOf(seasonId)).hasSize(1);
-        assertThat(applicantService.regenPlansOf(seasonId).get(0).getInterviewKindCode()).isEqualTo("JOB");
+        assertThat(plans().keySet()).containsExactly("JOB");
         for (int i = 0; i < 40 && planStart() != null; i++) {
-            planRunner.runOnce(startAt.plusMinutes(1));
+            dispatcher.runNext(startAt.plusMinutes(1));
             awaitIdle();
         }
-        assertThat(planStart()).as("다 접수하면 예약이 지워진다").isNull();
-        assertThat(applicantService.regenPlansOf(seasonId)).isEmpty();
+        assertThat(planStart()).as("다 접수하면 예약이 사라진다").isNull();
         String jobAgent = null;
         String personalityAgent = null;
         for (String no : new String[] { "KR-0001", "KR-0002" }) {
@@ -280,27 +281,16 @@ class NewGradKindRegenerateTest extends ApiTestSupport {
         // 다시 둘을 예약하고, 먼저 시작하는 예약만 돌린다: 그 면접 종류만 만들어지고 다른 예약은 남는다
         api(HttpMethod.POST, admin, check, "{\"startAt\":\"23:57\",\"interviewType\":\"JOB\"}").expect(200);
         api(HttpMethod.POST, admin, check, "{\"startAt\":\"23:59\",\"interviewType\":\"PERSONALITY\"}").expect(200);
-        NewGradRegenPlan first = null;
-        NewGradRegenPlan second = null;
-        for (NewGradRegenPlan p : applicantService.regenPlansOf(seasonId)) {
-            if (first == null || p.getScheduledAt().isBefore(first.getScheduledAt())) {
-                second = first;
-                first = p;
-            } else {
-                second = p;
-            }
-        }
-        final String firstKind = first.getInterviewKindCode();
-        final String secondKind = second.getInterviewKindCode();
-        LocalDateTime between = first.getScheduledAt().plusSeconds(30);
-        assertThat(between).isBefore(second.getScheduledAt());
-        for (int i = 0; i < 40 && applicantService.regenPlansOf(seasonId).size() == 2; i++) {
-            planRunner.runOnce(between);
+        Map<String, LocalDateTime> both = plans();
+        final String firstKind = both.get("JOB").isBefore(both.get("PERSONALITY")) ? "JOB" : "PERSONALITY";
+        final String secondKind = "JOB".equals(firstKind) ? "PERSONALITY" : "JOB";
+        LocalDateTime between = both.get(firstKind).plusSeconds(30);
+        assertThat(between).isBefore(both.get(secondKind));
+        for (int i = 0; i < 40 && plans().size() == 2; i++) {
+            dispatcher.runNext(between);
             awaitIdle();
         }
-        List<NewGradRegenPlan> left = applicantService.regenPlansOf(seasonId);
-        assertThat(left).as("다 접수한 예약만 지워진다").hasSize(1);
-        assertThat(left.get(0).getInterviewKindCode()).isEqualTo(secondKind);
+        assertThat(plans().keySet()).as("다 접수한 예약만 사라진다").containsExactly(secondKind);
         for (String no : new String[] { "KP-0001", "KP-0002" }) {
             JsonNode interviews = apiGet(admin, BASE + "/applicants/" + no).expect(200).json.get("interviews");
             assertThat(find(interviews, "interviewType", firstKind).get("status").asText()).isEqualTo("OK");
@@ -308,12 +298,12 @@ class NewGradKindRegenerateTest extends ApiTestSupport {
         }
 
         // 남은 예약도 시각이 되면 자기 종류를 만들고 지워진다
-        LocalDateTime after = second.getScheduledAt().plusMinutes(1);
-        for (int i = 0; i < 40 && !applicantService.regenPlansOf(seasonId).isEmpty(); i++) {
-            planRunner.runOnce(after);
+        LocalDateTime after = both.get(secondKind).plusMinutes(1);
+        for (int i = 0; i < 40 && !plans().isEmpty(); i++) {
+            dispatcher.runNext(after);
             awaitIdle();
         }
-        assertThat(applicantService.regenPlansOf(seasonId)).isEmpty();
+        assertThat(plans()).isEmpty();
         for (String no : new String[] { "KP-0001", "KP-0002" }) {
             JsonNode interviews = apiGet(admin, BASE + "/applicants/" + no).expect(200).json.get("interviews");
             assertThat(find(interviews, "interviewType", secondKind).get("status").asText()).isEqualTo("OK");
@@ -357,7 +347,6 @@ class NewGradKindRegenerateTest extends ApiTestSupport {
             assertThat(sets(seasonId, no, personalityAgent)).isEmpty();
         }
         await("직무를 모두 접수함", () -> {
-            briefFill.runOnce(Times.now());
             return !find(apiGet(admin, BASE + "/applicants?q=KF-").json.get("interviewKinds"), "interviewType", "JOB").get("briefFilling").asBoolean();
         });
         JsonNode after = apiGet(admin, BASE + "/applicants?q=KF-").expect(200).json.get("interviewKinds");
@@ -384,7 +373,6 @@ class NewGradKindRegenerateTest extends ApiTestSupport {
 
     private void awaitKind(final String admin, final String kind) throws Exception {
         await(kind + " 의 리포트 · 질문을 차례로 만듦", () -> {
-            briefFill.runOnce(Times.now());
             for (String no : new String[] { "KF-0001", "KF-0002" }) {
                 JsonNode detail = apiGet(admin, BASE + "/applicants/" + no).json;
                 if (!"OK".equals(find(detail.get("interviews"), "interviewType", kind).path("status").asText())) {
@@ -401,7 +389,7 @@ class NewGradKindRegenerateTest extends ApiTestSupport {
 
     /** 지금 바로 누른 "모두 다시 만들기"가 다 접수되고 끝날 때까지(예약이 지워진다). */
     private void awaitPlanDone() throws Exception {
-        // 주기 작업(테스트에서는 0.2초마다)이 차례로 접수한다. 여기서 따로 부르면 주기 작업과 겹쳐 같은 것을 두 번 접수할 수 있다
+        // 요청 줄을 꺼내는 곳이 차례로 접수한다
         await("모두 다시 만들기가 끝남",
                 () -> planStart() == null && generation.activeCount() == 0);
     }
@@ -482,11 +470,23 @@ class NewGradKindRegenerateTest extends ApiTestSupport {
     /** 기본 시즌의 예약 가운데 가장 이른 시작 시각. 예약이 없으면 null. */
     private LocalDateTime planStart() {
         LocalDateTime first = null;
-        for (NewGradRegenPlan plan : applicantService.regenPlansOf(rowSeasons.defaultSeason().getId())) {
-            if (first == null || plan.getScheduledAt().isBefore(first)) {
-                first = plan.getScheduledAt();
+        for (LocalDateTime at : plans().values()) {
+            if (first == null || at.isBefore(first)) {
+                first = at;
             }
         }
         return first;
+    }
+
+    /** 기본 시즌의 예약: 면접 종류 → 시작 시각(그 종류의 아직 기다리는 지원자 줄). */
+    private Map<String, LocalDateTime> plans() {
+        Map<String, LocalDateTime> out = new java.util.TreeMap<String, LocalDateTime>();
+        for (GenRequest row : requests.pendingApplicants(GenRequest.NEW_GRAD, rowSeasons.defaultSeason().getId(), GenRequest.CAUSE_RESERVED, null)) {
+            LocalDateTime have = out.get(row.getInterviewKindCode());
+            if (have == null || row.getStartAt().isBefore(have)) {
+                out.put(row.getInterviewKindCode(), row.getStartAt());
+            }
+        }
+        return out;
     }
 }

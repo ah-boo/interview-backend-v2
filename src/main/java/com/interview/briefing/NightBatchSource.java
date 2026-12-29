@@ -1,21 +1,17 @@
 package com.interview.briefing;
 
 /**
- * 저녁 자동 생성({@link BriefingNightBatch})에 "아직 만들지 않은 질문 · 사전 리포트"를 대는 곳. 신입과 경력이 하나씩 구현한다.
+ * 저녁 자동 생성({@link BriefingNightBatch})에 "아직 만들지 않은 질문 · 사전 리포트"를 대는 곳. 지금은 신입만 구현한다(경력은 가져온 뒤 스스로 줄을 세운다).
  * briefing 은 신입 · 경력의 저장 방식을 알지 않는다. 신입은 사전 리포트 작업(AI 작업 표)을 거치지 않고 자기 표로 만들므로,
  * 동시에 도는 수 · 실패 · 시간대 건수를 여기로 알려 준다.
  */
 public interface NightBatchSource {
 
     /**
-     * 아직 만든 적이 없는 것 가운데 면접일이 가장 가까운 것의 면접일(YYYY-MM-DD).
-     * 면접일이 없는 것만 남았으면 빈 글자, 만들 것이 없으면 null.
-     * 면접일이 오늘이거나 지난 것, 만들었다가 실패한 것은 세지 않는다.
+     * 아직 만든 적이 없는(또는 다시 만들) 지원자를 요청 줄(ITV_GEN_REQ)에 세운다(2026-12-29. 앞에는 면접일이 가장 가까운 하나를 바로 접수했다).
+     * startAt: 줄이 돌기 시작할 때. 이미 기다리는 줄이 있는 지원자는 넣지 않는다. 돌려주는 값은 넣은 줄 수.
      */
-    String nearestPending();
-
-    /** 위에서 본 것 하나의 만들기를 접수한다. 접수했으면 true. */
-    boolean submitNearest();
+    int feed(java.time.LocalDateTime startAt);
 
     /** 아직 만든 적이 없어 저녁 자동 생성이 만들 것의 수(지원자 × 면접 종류). 시스템 상태 화면이 "남은 것"으로 보여 준다. */
     int pendingCount();

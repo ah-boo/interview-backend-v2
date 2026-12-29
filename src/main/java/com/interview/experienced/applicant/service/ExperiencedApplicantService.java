@@ -392,9 +392,15 @@ public class ExperiencedApplicantService {
             if (targets.isEmpty()) {
                 continue;
             }
-            for (ExpQuestions.QSet set : targets) {
-                questions.submit(set, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL, kind != null);
-            }
+            // 여러 명을 한꺼번에 누른 것이다: 요청 줄에서 한 명을 누른 것보다 뒤, 서버가 스스로 만드는 것보다 앞에 선다(2026-12-29)
+            final List<ExpQuestions.QSet> picked = targets;
+            final String who = user.getEmployeeNo();
+            final boolean renewKind = kind != null;
+            com.interview.briefing.GenRequests.asBulk(() -> {
+                for (ExpQuestions.QSet set : picked) {
+                    questions.submit(set, who, ExpQuestionSet.CAUSE_MANUAL, renewKind);
+                }
+            });
             applicants++;
             count += targets.size();
         }

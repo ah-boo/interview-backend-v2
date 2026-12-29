@@ -233,7 +233,7 @@
 | liberal | 교양 | `LBRL` | writing | 작성 | `WRT` |
 | location | 소재지 | `LOC` | year | 연도 | `YYYY` |
 | user | 사용자 | `USR` | task | 작업 | `TASK` |
-| system | 시스템 | `SYSTEM` |  |  |  |
+| system | 시스템 | `SYSTEM` | request | 요청 | `REQ` |
 
 낱말 묶음과 따로 정한 것:
 
@@ -307,6 +307,7 @@
 | 공통 | `report_setting` | `ITV_RPT_SET` | 리포트 작성 설정 |
 | 공통 | `report_item` | `ITV_RPT_ITM` | 리포트 항목 |
 | 공통 | `prompt` | `ITV_PROMPT_MST` | 프롬프트 |
+| 공통 | `generation_request` | `ITV_GEN_REQ` | 생성 요청 |
 | 신입 | `new_grad_recruitment` | `ITV_NEW_RECRT_MST` | 채용 시즌 |
 | 신입 | `new_grad_applicant` | `ITV_NEW_APLCNT_MST` | 신입 지원자 |
 | 신입 | `new_grad_applicant_basic` | `ITV_NEW_APLCNT_INFO` | 신입 기본사항 |
@@ -325,7 +326,6 @@
 | 신입 | `new_grad_question_set` | `ITV_NEW_QST_MST` | 신입 질문 묶음 |
 | 신입 | `new_grad_question` | `ITV_NEW_QST_DTL` | 신입 면접 질문 |
 | 신입 | `new_grad_question_asked_mark` | `ITV_NEW_QST_ASK` | 신입 물었음 표시 |
-| 신입 | `new_grad_regeneration_plan` | `ITV_NEW_REGEN_SCHD` | 신입 다시 만들기 예약 |
 | 신입 | `new_grad_job_description` | `ITV_NEW_JD_MST` | 신입 JD |
 | 경력 | `experienced_applicant` | `ITV_EXP_APLCNT_MST` | 경력 지원자 |
 | 경력 | `experienced_applicant_education` | `ITV_EXP_APLCNT_EDU` | 경력 학력 |
@@ -376,7 +376,7 @@
 | `applicant_name` | `APLCNT_NM` | 지원자 이름 | 1 |
 | `applicant_name_encrypted` | `APLCNT_NM_ENC` | 지원자 이름 암호문 | 1 |
 | `applicant_name_hash` | `APLCNT_NM_HASH` | 지원자 이름 해시 | 1 |
-| `applicant_number` | `APLCNT_NO` | 지원자 번호(접수번호) | 26 |
+| `applicant_number` | `APLCNT_NO` | 지원자 번호(접수번호) | 27 |
 | `applicant_type` | `APLCNT_TYPE` | 지원자 유형 | 5 |
 | `apply_department_code` | `APLY_DEPT_CD` | 지원부서코드 | 1 |
 | `apply_department_name` | `APLY_DEPT_NM` | 지원부서명 | 1 |
@@ -386,7 +386,7 @@
 | `asked_at_sequence_number` | `ASK_SEQ` | 물은 때의 발화 순번 | 1 |
 | `asked_mark_id` | `ASK_MARK_ID` | 물었음 표시 ID | 1 |
 | `attachment_id` | `ATCH_ID` | 첨부파일 ID | 2 |
-| `attempt_count` | `ATMPT_CNT` | 시도 횟수 | 8 |
+| `attempt_count` | `ATMPT_CNT` | 시도 횟수 | 9 |
 | `award_detail` | `AWD_DTL` | 수상상세설명 | 1 |
 | `award_name` | `AWD_NM` | 수상명 | 1 |
 | `award_organization` | `AWD_ORG` | 수상단체 | 1 |
@@ -432,7 +432,7 @@
 | `end_at` | `END_DT` | 종료일 | 4 |
 | `end_offset_milliseconds` | `END_OFST_MS` | 종료 위치(밀리초) | 1 |
 | `end_year_month` | `END_YYYYMM` | 종료 연월 | 1 |
-| `ended_at` | `END_DT` | 종료 일시 | 1 |
+| `ended_at` | `END_DT` | 종료 일시 | 2 |
 | `ended_by` | `END_ID` | 종료한 사람 ID | 1 |
 | `essay_1` | `ESSAY_1` | 에세이1 | 1 |
 | `essay_2` | `ESSAY_2` | 에세이2 | 1 |
@@ -452,7 +452,7 @@
 | `extraction_method` | `EXTR_MTHD` | 추출 방식 | 1 |
 | `extraction_round` | `EXTR_RND` | 추출 회차 | 1 |
 | `extraction_status` | `EXTR_STAT` | 추출 상태 | 1 |
-| `failure_reason` | `FAIL_RSN` | 실패 사유 | 10 |
+| `failure_reason` | `FAIL_RSN` | 실패 사유 | 11 |
 | `fallback_question` | `FLBK_QST` | 대체 질문 | 1 |
 | `file_applicant_name` | `FILE_APLCNT_NM` | 파일에 적힌 이름 | 1 |
 | `file_applicant_name_encrypted` | `FILE_APLCNT_NM_ENC` | 파일에 적힌 이름 암호문 | 1 |
@@ -467,6 +467,7 @@
 | `generated_at` | `GEN_DT` | 생성 일시 | 7 |
 | `generation_criteria` | `GEN_CRIT` | 질문 생성 기준 | 1 |
 | `generation_guide` | `GEN_GUIDE` | 생성 가이드 | 1 |
+| `generation_request_id` | `GEN_REQ_ID` | 생성 요청 ID | 1 |
 | `generation_result` | `GEN_RSLT` | 생성 결과 | 2 |
 | `generation_status` | `GEN_STAT` | 생성 상태 | 4 |
 | `grade` | `GRD` | 취득학점_1(파일의 열 이름) | 1 |
@@ -526,7 +527,7 @@
 | `kind_report_id` | `TYPE_RPT_ID` | 종류별 리포트 ID | 4 |
 | `lab_name` | `LAB_NM` | 연구실 | 1 |
 | `language` | `LANG` | 언어 | 1 |
-| `last_attempted_at` | `LAST_ATMPT_DT` | 마지막 시도 일시 | 9 |
+| `last_attempted_at` | `LAST_ATMPT_DT` | 마지막 시도 일시 | 10 |
 | `last_attended_at` | `LAST_ATND_DT` | 마지막 참석 일시 | 2 |
 | `leave_at` | `RETR_DT` | 퇴사일 | 1 |
 | `leave_year_month` | `RETR_YYYYMM` | 퇴사 연월 | 1 |
@@ -574,6 +575,7 @@
 | `position` | `POS` | 직위 | 1 |
 | `pre_interview_report_id` | `PRE_RPT_ID` | 사전 리포트 ID | 7 |
 | `prepared_question_id` | `PREP_QST_ID` | 준비 질문 ID | 1 |
+| `priority` | `PRIO` | 우선순위 | 1 |
 | `priority_rank` | `PRIO_RANK` | 순위 | 1 |
 | `progress_stage` | `PROG_STAGE` | 진행단계 | 1 |
 | `prompt_version` | `PROMPT_VER` | 프롬프트 버전 | 8 |
@@ -603,13 +605,14 @@
 | `recruitment_round` | `RECRT_RND` | 채용차수 | 1 |
 | `recruitment_year` | `RECRT_YYYY` | 채용년도 | 1 |
 | `refined_text` | `RFN_TXT` | 다듬은 글 | 1 |
-| `regeneration_requested_at` | `REGEN_REQ_DT` | 재생성 요청 일시 | 1 |
-| `regeneration_requested_by` | `REGEN_REQ_ID` | 재생성 요청자 ID | 1 |
-| `regeneration_scheduled_at` | `REGEN_SCHD_DT` | 재생성 예약 일시 | 1 |
 | `regeneration_scope` | `REGEN_SCOPE` | 재생성 범위 | 2 |
 | `remark` | `RMK` | 비고 | 1 |
 | `report_item_id` | `RPT_ITM_ID` | 리포트 항목 ID | 1 |
 | `report_status` | `RPT_STAT` | 리포트 상태 | 1 |
+| `request_cause` | `REQ_CAUSE` | 요청 원인 | 1 |
+| `request_group_id` | `REQ_GRP_ID` | 요청 그룹 ID | 1 |
+| `request_status` | `REQ_STAT` | 요청 상태 | 1 |
+| `request_type` | `REQ_TYPE` | 요청 구분 | 1 |
 | `required_language` | `REQD_LANG` | 필수어학 | 1 |
 | `required_language_certificate_number` | `REQD_LANG_CERT_NO` | 필수어학 자격번호 | 1 |
 | `required_language_grade` | `REQD_LANG_GRD` | 필수어학 등급 | 1 |
@@ -640,7 +643,7 @@
 | `speaker` | `SPKR` | 화자 | 1 |
 | `speaker_method` | `SPKR_MTHD` | 화자 방식 | 1 |
 | `speech_recognition_model_name` | `STT_MODEL_NM` | 음성 인식 모델명 | 1 |
-| `start_at` | `STRT_DT` | 시작일 | 4 |
+| `start_at` | `STRT_DT` | 시작일 | 5 |
 | `start_offset_milliseconds` | `STRT_OFST_MS` | 시작 위치(밀리초) | 1 |
 | `start_year_month` | `STRT_YYYYMM` | 시작 연월 | 1 |
 | `started_at` | `STRT_DT` | 시작 일시 | 1 |
@@ -648,6 +651,7 @@
 | `status` | `STAT` | 상태 | 1 |
 | `storage_path` | `STRG_PATH` | 저장 경로 | 1 |
 | `summary_items` | `SUMM_ITM` | 요약 항목 | 2 |
+| `target_id` | `TRGT_ID` | 대상 ID | 1 |
 | `target_kind` | `TRGT_TYPE` | 대상 종류 | 1 |
 | `target_question_count` | `TRGT_QST_CNT` | 목표 질문 수 | 2 |
 | `target_rule` | `TRGT_RULE` | 대상 조건 | 1 |
@@ -658,7 +662,7 @@
 | `total_grade_point_average` | `TOT_GPA_AVG` | 전체평균평점 | 1 |
 | `total_grade_point_converted` | `TOT_GPA_CONV` | 전체환산학점 | 1 |
 | `total_grade_point_maximum` | `TOT_GPA_MAX` | 전체만점 | 1 |
-| `track` | `TRACK` | 트랙 | 1 |
+| `track` | `TRACK` | 트랙 | 2 |
 | `transcript_source` | `TRNSCR_SRC` | 전사 출처 | 1 |
 | `unsure_action` | `UNSURE_ACTN` | 불확실 처리 | 1 |
 | `untyped_applicant_count` | `NOTYPE_APLCNT_CNT` | 유형없음 지원자 수 | 1 |

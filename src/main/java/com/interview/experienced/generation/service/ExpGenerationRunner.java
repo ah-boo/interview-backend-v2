@@ -2,46 +2,56 @@ package com.interview.experienced.generation.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
+import com.interview.briefing.GenRequest;
+import com.interview.briefing.GenRequestHandler;
 import com.interview.common.Times;
-import com.interview.common.JobConfig;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- * 경력 사전 리포트 · 질문 만들기를 요청 스레드 밖에서 한 번에 하나씩 돌린다(`app.jobs.generation-parallel`. 2026-12-25). 다시 시도할 때가 된 줄과 멈춘 줄은 주기적으로 본다
- * (`app.experienced.generation.poll-millis`).
+ * 경력 사전 리포트 · 질문 만들기의 요청 줄(표 ITV_GEN_REQ)을 돌린다(2026-12-29. 차례는 briefing.GenRequestDispatcher 가 정한다.
+ * 앞에는 서버 메모리의 줄에 온 순서대로 섰다). 다시 시도할 때가 된 줄과 멈춘 줄은 주기적으로 본다(`app.experienced.generation.poll-millis`).
  */
 @Component
 @RequiredArgsConstructor
-public class ExpGenerationRunner {
+public class ExpGenerationRunner implements GenRequestHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ExpGenerationRunner.class);
 
     private final ExpGeneration generation;
+    private final ExpAutoGeneration autoGeneration;
 
-    @Async(JobConfig.GENERATION_EXECUTOR)
-    public void runReport(String reportId) {
-        generation.executeReport(reportId);
+    @Override
+    public String track() {
+        return GenRequest.EXPERIENCED;
     }
 
-    /** 면접 종류별 리포트(요약 + 확인할 점. 2026-12-15). */
-    @Async(JobConfig.GENERATION_EXECUTOR)
-    public void runKind(String kindId) {
-        generation.executeKind(kindId);
+    @Override
+    public boolean canRun(GenRequest request) {
+        return GenRequest.APPLICANT.equals(request.getRequestType()) || generation.canRun(request.getRequestType(), request.getTargetId());
     }
 
-    @Async(JobConfig.GENERATION_EXECUTOR)
-    public void runSet(String setId) {
-        generation.executeSet(setId);
-    }
-
-    /** 고른 질문만 다시 만들기(2026-12-09. 요청 안에서 기다리지 않는다). */
-    @Async(JobConfig.GENERATION_EXECUTOR)
-    public void runSelected(String setId) {
-        generation.executeSelected(setId);
+    @Override
+    public Outcome run(GenRequest request) {
+        String type = request.getRequestType();
+        String id = request.getTargetId();
+        if (GenRequest.APPLICANT.equals(type)) {
+            // 지원자 줄을 펼친다: 그 지원자에게 지금 만들 것을 다시 보고 시작한다(조각 줄이 선다). 불러오기에서 온 줄이면 빠진 페르소나 묶음도 만든다
+            int started = autoGeneration.expand(request.getApplicantNumber(), GenRequest.CAUSE_IMPORT.equals(request.getCause()));
+            return started > 0 ? Outcome.done() : Outcome.skipped();
+        }
+        if (GenRequest.REPORT.equals(type)) {
+            generation.executeReport(id);
+        } else if (GenRequest.KIND.equals(type)) {
+            generation.executeKind(id);
+        } else if (GenRequest.SELECTED.equals(type)) {
+            generation.executeSelected(id);
+        } else {
+            generation.executeSet(id);
+        }
+        return generation.outcomeOf(type, id);
     }
 
     /** 도는 때는 scheduler.Schedules 에 적혀 있다. */

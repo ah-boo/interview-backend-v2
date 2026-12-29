@@ -86,7 +86,7 @@
 | `ITV_PERM_ASGN` | `DEPT_CD` | 부서에 준 권한의 **부서코드** → `DEPARTMENT.DEPT_CODE`. `DEPARTMENT` 에 있는 코드만 받는다. 길이 120자(`DEPARTMENT.DEPT_CODE` 120바이트에 맞춤. 2026-12-19 30자에서 늘림) |
 | `ITV_NEW_INTVR_SCHD` | `USR_ID` | 신입 면접위원. 엑셀의 녹스아이디 열을 USERS 에서 찾은 값(못 찾으면 파일을 받지 않는다) |
 | `ITV_NEW_QST_ASK` | `USR_ID` | 물었음 표시를 한 면접위원(로그인한 사람) |
-| `ITV_NEW_REGEN_SCHD` | `REGEN_REQ_ID` | 다시 만들기를 요청한 사람 |
+| `ITV_GEN_REQ` | `REG_ID` | 사전 리포트 · 질문 만들기를 요청한 사람(예약 보기의 요청자. 서버가 스스로 넣은 줄은 SYSTEM). 2026-12-29 에 없앤 `ITV_NEW_REGEN_SCHD.REGEN_REQ_ID` 를 대신한다 |
 | `ITV_EXP_INTV_SCHD_INTVR` | `USR_ID` | 경력 면접위원. 채용 시스템 뷰의 `knox_id` 를 USERS 에서 찾은 값(못 찾으면 가져오기를 멈춘다) |
 | `ITV_EXP_INTV_SESS` | `MAIN_INTVR_ID` · `STRT_ID` · `END_ID` | 메인 면접위원, 면접 시작 · 끝을 누른 사람 |
 | `ITV_EXP_QST_ASK` | `USR_ID` | 물었음 표시를 한 면접위원(로그인한 사람) |

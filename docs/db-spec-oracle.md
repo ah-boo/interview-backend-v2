@@ -22,13 +22,13 @@
 | 항목 | 수 |
 |---|---|
 | 표 | 55 |
-| 칸 | 880 |
+| 칸 | 891 |
 | 기본 키 | 55 |
 | 외래 키 제약(걸지 않는다. 2026-12-22) | 0 |
 | 다른 표를 가리키는 칸(참조. 제약 없음) | 66 |
 | 유니크 제약(쓰지 않는다. 2026-12-17) | 0 |
-| CHECK 제약 | 212 |
-| 인덱스(기본 키의 인덱스 제외) | 84 |
+| CHECK 제약 | 218 |
+| 인덱스(기본 키의 인덱스 제외) | 87 |
 | 시퀀스 | 4 |
 
 ## 2. 공통 규칙
@@ -57,10 +57,15 @@
 
 ### 3.1 공통 · 시스템
 
-표 2개: `ITV_PERM_ASGN`, `ITV_PERM_MST`
+표 3개: `ITV_GEN_REQ`, `ITV_PERM_ASGN`, `ITV_PERM_MST`
 
 ```mermaid
 erDiagram
+    ITV_GEN_REQ {
+        VARCHAR2 GEN_REQ_ID PK
+        VARCHAR2 RECRT_ID FK
+        _ etc "그 밖의 칸 19개"
+    }
     ITV_PERM_ASGN {
         VARCHAR2 PERM_ASGN_ID PK
         VARCHAR2 PERM_CD FK
@@ -70,6 +75,10 @@ erDiagram
         VARCHAR2 PERM_CD PK
         _ etc "그 밖의 칸 9개"
     }
+    ITV_NEW_RECRT_MST {
+        VARCHAR2 RECRT_ID PK
+    }
+    ITV_NEW_RECRT_MST |o--o{ ITV_GEN_REQ : "RECRT_ID"
     ITV_PERM_MST ||--o{ ITV_PERM_ASGN : "PERM_CD"
 ```
 
@@ -220,7 +229,7 @@ erDiagram
 
 ### 3.4 신입 리포트 · 질문
 
-표 6개: `ITV_NEW_PRE_RPT`, `ITV_NEW_QST_ASK`, `ITV_NEW_QST_DTL`, `ITV_NEW_QST_MST`, `ITV_NEW_REGEN_SCHD`, `ITV_NEW_TYPE_RPT`
+표 5개: `ITV_NEW_PRE_RPT`, `ITV_NEW_QST_ASK`, `ITV_NEW_QST_DTL`, `ITV_NEW_QST_MST`, `ITV_NEW_TYPE_RPT`
 
 ```mermaid
 erDiagram
@@ -253,11 +262,6 @@ erDiagram
         VARCHAR2 PRE_RPT_ID FK
         VARCHAR2 TYPE_RPT_ID FK
         _ etc "그 밖의 칸 19개"
-    }
-    ITV_NEW_REGEN_SCHD {
-        VARCHAR2 RECRT_ID PK, FK
-        VARCHAR2 INTV_TYPE_CD PK
-        _ etc "그 밖의 칸 8개"
     }
     ITV_NEW_TYPE_RPT {
         VARCHAR2 TYPE_RPT_ID PK
@@ -292,7 +296,6 @@ erDiagram
     ITV_NEW_QST_MST |o--o{ ITV_NEW_QST_MST : "DFLT_QST_SET_ID"
     ITV_PERSONA_MST |o--o{ ITV_NEW_QST_MST : "PERSONA_ID"
     ITV_AGENT_MST ||--o{ ITV_NEW_QST_MST : "AGENT_ID"
-    ITV_NEW_RECRT_MST ||--o{ ITV_NEW_REGEN_SCHD : "RECRT_ID"
     ITV_NEW_RECRT_MST ||--o{ ITV_NEW_TYPE_RPT : "RECRT_ID"
     ITV_AGENT_MST ||--o{ ITV_NEW_TYPE_RPT : "AGENT_ID"
     ITV_NEW_PRE_RPT |o--o{ ITV_NEW_TYPE_RPT : "PRE_RPT_ID"
@@ -535,6 +538,7 @@ erDiagram
 | 경력 리포트 · 질문 | [`ITV_EXP_QST_MST`](#ITV_EXP_QST_MST) | 경력 질문 묶음 | 25 | QST_SET_ID | 6 | 3 |
 | 경력 리포트 · 질문 | [`ITV_EXP_TYPE_RPT`](#ITV_EXP_TYPE_RPT) | 경력 면접 종류별 리포트 | 22 | TYPE_RPT_ID | 2 | 1 |
 | 에이전트 · 질문 설정 · 페르소나 | [`ITV_FLW_SET`](#ITV_FLW_SET) | 꼬리 질문 추천 설정 | 9 | AGENT_ID | 1 | 0 |
+| 공통 · 시스템 | [`ITV_GEN_REQ`](#ITV_GEN_REQ) | 생성 요청 | 21 | GEN_REQ_ID | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_ACT`](#ITV_NEW_APLCNT_ACT) | 신입 대내외활동 | 15 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_AWD`](#ITV_NEW_APLCNT_AWD) | 신입 수상경력 | 13 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
 | 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_APLCNT_CARR`](#ITV_NEW_APLCNT_CARR) | 신입 경력사항 | 18 | RECRT_ID, APLCNT_NO, SEQ | 1 | 0 |
@@ -553,7 +557,6 @@ erDiagram
 | 신입 리포트 · 질문 | [`ITV_NEW_QST_DTL`](#ITV_NEW_QST_DTL) | 신입 면접 질문 | 20 | QST_ID | 5 | 4 |
 | 신입 리포트 · 질문 | [`ITV_NEW_QST_MST`](#ITV_NEW_QST_MST) | 신입 질문 묶음 | 27 | QST_SET_ID | 7 | 3 |
 | 신입 채용 시즌 · 지원자 · 일정 · JD | [`ITV_NEW_RECRT_MST`](#ITV_NEW_RECRT_MST) | 채용 시즌 | 10 | RECRT_ID | 0 | 16 |
-| 신입 리포트 · 질문 | [`ITV_NEW_REGEN_SCHD`](#ITV_NEW_REGEN_SCHD) | 신입 다시 만들기 예약 | 10 | RECRT_ID, INTV_TYPE_CD | 1 | 0 |
 | 신입 리포트 · 질문 | [`ITV_NEW_TYPE_RPT`](#ITV_NEW_TYPE_RPT) | 신입 면접 종류별 리포트 | 24 | TYPE_RPT_ID | 3 | 1 |
 | 공통 · 시스템 | [`ITV_PERM_ASGN`](#ITV_PERM_ASGN) | 권한 연결 | 12 | PERM_ASGN_ID | 1 | 0 |
 | 공통 · 시스템 | [`ITV_PERM_MST`](#ITV_PERM_MST) | 권한 | 10 | PERM_CD | 0 | 1 |
@@ -567,6 +570,49 @@ erDiagram
 ## 5. 테이블 명세
 
 ### 5.1 공통 · 시스템
+
+<a id="ITV_GEN_REQ"></a>
+
+#### `ITV_GEN_REQ`
+
+**생성 요청** · 사전 리포트 · 질문 만들기의 요청 하나가 한 줄(2026-12-29). 어느 길로 들어온 요청이든 이 표에 서고, 서버가 급한 정도 · 시작 일시 순으로 한 줄씩 꺼내 Agent 를 부른다. 신입 · 경력이 같이 쓴다. 끝난 줄도 남긴다(무엇이 언제 돌았는지의 기록)
+
+| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
+|---|---|---|---|---|---|---|
+| 1 | `GEN_REQ_ID` | 생성 요청 ID | VARCHAR2(20 CHAR) | N | PK | GRQ + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 GRQ2026122900000001. 공용 시퀀스 ITV_CMN_SEQ |
+| 2 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | Y | 참조 | 신입만 → ITV_NEW_RECRT_MST.RECRT_ID. 경력은 NULL |
+| 3 | `APLCNT_NO` | 지원자 번호 | VARCHAR2(20 CHAR) | N |  | 신입은 접수번호(→ ITV_NEW_APLCNT_MST.APLCNT_NO), 경력은 지원자 ID(→ ITV_EXP_APLCNT_MST.APLCNT_NO) |
+| 4 | `TRACK` | 구분 | VARCHAR2(20 CHAR) | N |  | NEW_GRAD(신입) · EXPERIENCED(경력) |
+| 5 | `REQ_TYPE` | 요청 구분 | VARCHAR2(20 CHAR) | N |  | APPLICANT(지원자 한 명: 차례가 오면 그때 만들 것을 다시 보고 아래 조각 줄로 펼친다) · REPORT(사전 리포트의 공통 부분) · KIND(면접 종류별 리포트) · SET(질문 묶음) · SELECTED(고른 질문만 다시 만들기) |
+| 6 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | Y |  | 지원자 줄에서 그 면접 종류만 만들 때(예 JOB · PERSONALITY). 모든 면접 종류면 NULL. 조각 줄은 NULL |
+| 7 | `TRGT_ID` | 대상 ID | VARCHAR2(20 CHAR) | Y |  | 조각 줄이 만드는 결과 줄의 ID(사전 리포트 · 면접 종류별 리포트 · 질문 묶음 표의 기본 키. 구분 · 요청 구분으로 어느 표인지 안다). 지원자 줄은 NULL |
+| 8 | `PRIO` | 우선순위 | NUMBER(2) | N |  | 작을수록 먼저 돈다. 1 = 사람이 한 명을 눌렀다(기술면접이 끝나 만드는 HR면접 것 포함) · 2 = 사람이 여러 명을 한꺼번에 눌렀다 · 예약 · 3 = 서버가 스스로 만든다. 넣을 때 3(기본값) |
+| 9 | `REQ_CAUSE` | 요청 원인 | VARCHAR2(30 CHAR) | N |  | 들어온 길. 조각 줄: MANUAL(한 명을 누름) · BULK(여러 명을 누름) · AUTO(서버가 스스로) · PREVIOUS_INTERVIEW(기술면접이 끝남), 또는 낳은 지원자 줄의 값. 지원자 줄: NIGHT(신입 저녁 자동 생성) · RESERVED(모두 다시 만들기: 지금 · 예약) · FILL(사전 리포트가 없는 지원자 모두 만들기) · IMPORT(경력 가져오기 뒤) · ATTACHMENT(경력 첨부파일이 끝난 뒤) |
+| 10 | `REQ_GRP_ID` | 요청 그룹 ID | VARCHAR2(20 CHAR) | Y |  | 이 줄을 낳은 맨 처음 줄의 생성 요청 ID(지원자 줄을 펼쳐 생긴 조각, 조각을 돌리다 생긴 조각). 스스로 맨 처음이면 NULL → ITV_GEN_REQ.GEN_REQ_ID |
+| 11 | `STRT_DT` | 시작 일시 | TIMESTAMP | N |  | 이때부터 돌 수 있다. 바로 돌 것은 넣은 때, 예약은 예약한 시각, 서버가 스스로 만드는 지원자 줄은 자동 생성 시간대의 시작(기본 21:00). 다시 시도를 기다리는 줄은 다음에 시도할 때 |
+| 12 | `REQ_STAT` | 요청 상태 | VARCHAR2(20 CHAR) | N |  | PENDING(차례를 기다림) · RUNNING(돌리는 중) · RETRY(다시 시도를 기다림) · SUCCEEDED(됨) · FAILED(끝내 실패) · SKIPPED(만들 것이 없어 건너뜀 · 취소). 넣을 때 PENDING(기본값) |
+| 13 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 서버가 이 줄을 가져간 횟수. 넣을 때 0(기본값) |
+| 14 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | Y |  | 가져간 때. 돌리는 동안 서버가 주기적으로 새로 적는다(오래 그대로면 서버가 멈춘 것으로 보고 실패로 돌린다). 가져간 적이 없으면 NULL |
+| 15 | `FAIL_RSN` | 실패 사유 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도를 기다리거나 실패 · 건너뜀으로 끝난 까닭. 없으면 NULL |
+| 16 | `END_DT` | 종료 일시 | TIMESTAMP | Y |  | 됨 · 실패 · 건너뜀으로 끝난 때. 아직 안 끝났으면 NULL |
+| 17 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 요청한 사람의 녹스아이디. 서버가 스스로 넣은 줄은 SYSTEM |
+| 18 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 줄을 넣은 때(요청한 때) |
+| 19 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람(취소한 관리자의 녹스아이디). 서버가 상태를 바꾸면 SYSTEM. 처음 넣을 때는 등록아이디와 같다 |
+| 20 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다 |
+| 21 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 지우지 않아 늘 N 이다(공통 칸이라 둔다) |
+
+- 기본 키 `PK_ITV_GEN_REQ`: (`GEN_REQ_ID`)
+- 참조(제약 없음): (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
+- 인덱스 `IX_ITV_GEN_REQ_01`: (REQ_STAT, STRT_DT)
+- 인덱스 `IX_ITV_GEN_REQ_02`: (TRGT_ID)
+- 인덱스 `IX_ITV_GEN_REQ_03`: (TRACK, APLCNT_NO)
+- CHECK `CK_ITV_GEN_REQ_01`: `(DEL_YN IN ('Y', 'N'))`
+- CHECK `CK_ITV_GEN_REQ_02`: `(REGEXP_LIKE(GEN_REQ_ID, '^GRQ[0-9]{16}$'))`
+- CHECK `CK_ITV_GEN_REQ_03`: `(TRACK IN ('NEW_GRAD', 'EXPERIENCED'))`
+- CHECK `CK_ITV_GEN_REQ_04`: `(REQ_TYPE IN ('APPLICANT', 'REPORT', 'KIND', 'SET', 'SELECTED'))`
+- CHECK `CK_ITV_GEN_REQ_05`: `(REQ_STAT IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED'))`
+- CHECK `CK_ITV_GEN_REQ_06`: `(PRIO BETWEEN 1 AND 3)`
+- CHECK `CK_ITV_GEN_REQ_07`: `((REQ_TYPE = 'APPLICANT' AND TRGT_ID IS NULL) OR (REQ_TYPE <> 'APPLICANT' AND TRGT_ID IS NOT NULL))`
 
 <a id="ITV_PERM_ASGN"></a>
 
@@ -1507,29 +1553,6 @@ erDiagram
 - CHECK `CK_ITV_NEW_QST_MST_12`: `(REGEN_NEED_YN IN ('Y', 'N'))`
 - CHECK `CK_ITV_NEW_QST_MST_13`: `(REGEN_NEED_YN = 'N' OR DFLT_QST_SET_ID IS NULL)`
 - CHECK `CK_ITV_NEW_QST_MST_14`: `(DFLT_QST_SET_ID IS NULL OR PERSONA_ID IS NOT NULL)`
-
-<a id="ITV_NEW_REGEN_SCHD"></a>
-
-#### `ITV_NEW_REGEN_SCHD`
-
-**신입 다시 만들기 예약** · 채용 시즌 · 면접 종류마다 예약 하나가 한 줄(2026-12-18). 관리자가 "확인 필요 모두 다시 만들기"를 누를 때 생기고, 다 접수했거나 취소 · 시즌 마감 · 시즌 지우기 때 줄을 지운다. 직무 예약과 인성 예약은 서로 건드리지 않는다
-
-| No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
-|---|---|---|---|---|---|---|
-| 1 | `RECRT_ID` | 채용 시즌 ID | VARCHAR2(20 CHAR) | N | PK, 참조 | → ITV_NEW_RECRT_MST.RECRT_ID |
-| 2 | `INTV_TYPE_CD` | 면접 종류 코드 | VARCHAR2(30 CHAR) | N | PK | 그 예약이 다시 만드는 면접 종류(예 JOB · PERSONALITY). 신입 에이전트에 있는 면접 종류다(유형은 지원자마다 다르다. 2026-12-21). 예약은 그 면접 종류의 리포트를 먼저 다시 만들고 그것으로 질문을 만든다 |
-| 3 | `REGEN_SCHD_DT` | 다시 만들기 예약 시작일시 | TIMESTAMP | N |  | "확인 필요 모두 다시 만들기"를 시작할 때. 시작 시각을 주지 않으면 누른 때, 주면 그 시각(지났으면 내일). 같은 면접 종류로 다시 누르면 바뀐다 |
-| 4 | `REGEN_REQ_DT` | 다시 만들기 예약 요청일시 | TIMESTAMP | N |  | 그 예약을 한 때. 이 뒤에 만든 질문 묶음은 이 예약이 다시 접수하지 않는다 |
-| 5 | `REGEN_REQ_ID` | 다시 만들기 예약 요청자 녹스아이디 | VARCHAR2(75 CHAR) | N |  | 그 예약을 한 관리자. 예약이 접수하는 질문 묶음의 만든 사람이 된다 |
-| 6 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 예약한 관리자의 녹스아이디 |
-| 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 처음 예약한 때 |
-| 8 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 예약을 바꾼 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다 |
-| 9 | `UPD_DT` | 수정일 | TIMESTAMP | N |  | 마지막으로 예약을 바꾼 때. 처음 넣을 때는 등록일과 같다 |
-| 10 | `DEL_YN` | 삭제 유무 | VARCHAR2(1 CHAR) | N |  | N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 예약은 줄을 실제로 지우므로 늘 N 이다 |
-
-- 기본 키 `PK_ITV_NEW_REGEN_SCHD`: (`RECRT_ID`, `INTV_TYPE_CD`)
-- 참조(제약 없음): (RECRT_ID) → `ITV_NEW_RECRT_MST`(RECRT_ID)
-- CHECK `CK_ITV_NEW_REGEN_SCHD_01`: `(DEL_YN IN ('Y', 'N'))`
 
 <a id="ITV_NEW_TYPE_RPT"></a>
 

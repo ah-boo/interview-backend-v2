@@ -15,19 +15,20 @@ import com.interview.common.Times;
 import com.interview.common.json.Json;
 
 /**
- * 저녁 자동 생성: 정해진 시간대(기본 21:00 ~ 06:00)에 아직 만든 적이 없는 질문 · 사전 리포트를 접수한다(2026-11-29 사용자 결정).
+ * 저녁 자동 생성: 정해진 시간대(기본 21:00 ~ 06:00)에 아직 만든 적이 없는 질문 · 사전 리포트를 만든다(2026-11-29 사용자 결정).
  *
  * <ul>
- * <li>대상은 신입이다({@link NightBatchSource}). 경력은 수가 적어 지원자 정보를 가져올 때 바로 만든다.</li>
- * <li>사내 LLM 은 키마다 호출 제한이 있다. 그래서 동시에 도는 수를 정해 두고(app.briefing.night.parallel. 1 또는 2. Agent 가 쓰는 키의 수에 맞춘다),
- * 기다리거나 돌고 있는 사전 리포트 작업이 그 수보다 적을 때만 모자란 만큼 접수한다.</li>
- * <li>면접일이 가까운 것부터 만든다(하룻밤에 다 못 끝낼 수 있다).</li>
- * <li>시간대가 끝나면 새로 접수하지 않는다. 돌고 있던 것은 끝까지 돈다.</li>
+ * <li>대상은 신입이다({@link NightBatchSource}). 만들 지원자를 요청 줄(표 ITV_GEN_REQ)에 한 명씩 세우고(2026-12-29 사용자 결정),
+ * 줄을 꺼내는 곳({@link GenRequestDispatcher})이 그 시간대에 면접일이 가까운 지원자부터 한 명씩 만든다. 앞에는 여기서 하나씩 골라 바로 접수했다.</li>
+ * <li>줄은 지원자 정보를 올릴 때 서고(그날 시간대의 시작부터 돈다), 시간대 안에서는 기다리는 줄이 없을 때마다 다시 살펴 세운다
+ * (올린 뒤에 정보 · 설정이 바뀌어 새로 만들 것이 생긴 지원자).</li>
+ * <li>동시에 만드는 수는 app.jobs.generation-parallel 이다(신입 · 경력 · 사람이 누른 것이 함께 쓴다. 사내 LLM 은 한 번에 하나만 부른다).</li>
+ * <li>시간대가 끝나면 남은 줄은 다음 시간대로 미뤄진다. 돌고 있던 것은 끝까지 돈다.</li>
  * <li>방금 끝난 작업이 실패였으면 잠깐 쉰다(Agent 나 모델이 멈췄을 때 남은 것을 줄줄이 실패로 만들지 않게).</li>
- * <li>낮에 관리자가 누르는 "다시 만들기"는 이것과 상관없이 바로 접수되어 바로 돈다(누른 만큼 한꺼번에 나간다).</li>
+ * <li>낮에 관리자가 누르는 "다시 만들기"는 이것과 상관없이 바로 줄에 서고 먼저 돈다.</li>
  * </ul>
  *
- * 서버가 여러 대여도 신입 접수 셋이 잠금 하나(`newgrad-submit`)를 같이 써서 한 번에 한 대만 세고 접수한다(2026-12-22. scheduler.Schedules).
+ * 서버가 여러 대여도 잠금 하나(`newgrad-submit`)로 한 번에 한 대만 살펴 줄을 세운다(2026-12-22. scheduler.Schedules).
  */
 @Component
 public class BriefingNightBatch {
@@ -40,18 +41,20 @@ public class BriefingNightBatch {
     private final LocalTime end;
     private final int failurePauseMinutes;
     private final int parallel;
+    private final GenRequests requests;
 
     public BriefingNightBatch(List<NightBatchSource> sources,
             @Value("${app.briefing.night.enabled:false}") boolean enabled, @Value("${app.briefing.night.start:21:00}") String start,
             @Value("${app.briefing.night.end:06:00}") String end,
             @Value("${app.briefing.night.failure-pause-minutes:10}") int failurePauseMinutes,
-            @Value("${app.briefing.night.parallel:1}") int parallel) {
+            @Value("${app.briefing.night.parallel:1}") int parallel, GenRequests requests) {
         this.sources = sources;
         this.enabled = enabled;
         this.start = LocalTime.parse(start);
         this.end = LocalTime.parse(end);
         this.failurePauseMinutes = failurePauseMinutes;
         this.parallel = Math.max(1, parallel);
+        this.requests = requests;
     }
 
     /** 도는 때는 scheduler.Schedules 에 적혀 있다. */
@@ -66,22 +69,22 @@ public class BriefingNightBatch {
         }
     }
 
-    /** 한 번 본다. 돌려주는 값은 접수한 건수. now 는 업무 시간대의 지금이다(테스트가 시각을 넣어 부른다). */
+    /**
+     * 한 번 본다: 시간대 안이고 기다리는 저녁 자동 생성 줄이 없으면 만들 지원자를 살펴 줄에 세운다. 돌려주는 값은 세운 줄 수.
+     * 기다리는 줄이 있으면 살피지 않는다(살필 때마다 열린 시즌 전체를 읽는다. 줄이 다 돌면 다시 살핀다). now 는 업무 시간대의 지금이다.
+     */
     public int runOnce(LocalDateTime now) {
-        if (!inWindow(now.toLocalTime(), start, end)) {
+        if (!inWindow(now.toLocalTime(), start, end) || requests.anyPendingApplicant(GenRequest.CAUSE_NIGHT)) {
             return 0;
         }
-        LocalDateTime failedAt = lastFailedAt();
-        if (failedAt != null && Duration.between(failedAt, now).toMinutes() < failurePauseMinutes) {
-            return 0;
+        int fed = 0;
+        for (NightBatchSource source : sources) {
+            fed += source.feed(requests.autoStart(now));
         }
-        // 동시에 parallel 개까지: 기다리거나 돌고 있는 것(낮에 누른 것, 신입이 만드는 중인 것)을 빼고 모자란 만큼만 접수한다
-        long active = activeCount();
-        int submitted = 0;
-        while (active + submitted < parallel && submitNext()) {
-            submitted++;
+        if (fed > 0) {
+            log.info("저녁 자동 생성: 지원자 {}명을 줄에 세웠습니다.", Integer.valueOf(fed));
         }
-        return submitted;
+        return fed;
     }
 
     /** 기다리거나 돌고 있는 수: 만드는 곳(신입)이 만드는 중인 것. */
@@ -103,24 +106,6 @@ public class BriefingNightBatch {
             }
         }
         return failedAt;
-    }
-
-    /** 면접일이 가장 가까운 것 하나를 접수한다. 접수했으면 true. */
-    private boolean submitNext() {
-        NightBatchSource next = null;
-        String nextDate = null;
-        for (NightBatchSource source : sources) {
-            String date = source.nearestPending();
-            if (date != null && (next == null || earlier(date, nextDate))) {
-                next = source;
-                nextDate = date;
-            }
-        }
-        if (next == null || !next.submitNearest()) {
-            return false;
-        }
-        log.info("저녁 자동 생성: 면접일 {} 의 질문 만들기를 접수했습니다.", nextDate.isEmpty() ? "없음" : nextDate);
-        return true;
     }
 
     /**
@@ -200,13 +185,5 @@ public class BriefingNightBatch {
             return !now.isBefore(start) && now.isBefore(end);
         }
         return !now.isBefore(start) || now.isBefore(end);
-    }
-
-    /** 면접일 a 가 b 보다 먼저인가. 빈 글자(면접일 없음)는 맨 뒤다. */
-    static boolean earlier(String a, String b) {
-        if (a.isEmpty()) {
-            return false;
-        }
-        return b.isEmpty() || a.compareTo(b) < 0;
     }
 }

@@ -14,7 +14,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -30,6 +29,9 @@ import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.agentconfig.service.AgentConfigService;
 import com.interview.agentconfig.service.QuestionPrepService;
+import com.interview.briefing.GenRequest;
+import com.interview.briefing.GenRequestHandler;
+import com.interview.briefing.GenRequests;
 import com.interview.common.Times;
 import com.interview.newgrad.common.service.NewGradKinds;
 import com.interview.newgrad.common.service.NewGradProperties;
@@ -85,9 +87,9 @@ public class NewGradGeneration {
     private final PersonaService personaService;
     private final AgentClient agentClient;
     private final NewGradProperties props;
-    private final NewGradGenerationRunner runner;
+    private final GenRequests requests;
     private final TransactionTemplate tx;
-    /** 이 서버의 줄에서 기다리거나 지금 Agent 를 부르고 있는 것(같은 줄을 두 번 돌리지 않게). */
+    /** 지금 이 서버가 돌리고 있는 것. 줄에서 기다리는 것은 요청 표(ITV_GEN_REQ)에 있다(2026-12-29). */
     private final Set<String> working = ConcurrentHashMap.newKeySet();
     /** 고른 질문만 다시 만드는 묶음 → 고른 질문 ID(바탕 묶음의 준비된 질문). 요청 안에서 만들고 끝나면 지운다. */
     private final Map<String, Set<String>> selections = new ConcurrentHashMap<String, Set<String>>();
@@ -99,7 +101,7 @@ public class NewGradGeneration {
             NewGradRecruitmentRepository seasonRepository, NewGradStore store,
             NewGradSeasons seasons, AgentConfigService agentConfigService, QuestionPrepService questionPrepService,
             PersonaService personaService, AgentClient agentClient, NewGradProperties props,
-            @Lazy NewGradGenerationRunner runner, PlatformTransactionManager transactionManager) {
+            GenRequests requests, PlatformTransactionManager transactionManager) {
         this.reportRepository = reportRepository;
         this.setRepository = setRepository;
         this.questionRepository = questionRepository;
@@ -112,7 +114,7 @@ public class NewGradGeneration {
         this.personaService = personaService;
         this.agentClient = agentClient;
         this.props = props;
-        this.runner = runner;
+        this.requests = requests;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -286,40 +288,42 @@ public class NewGradGeneration {
         return reportRepository.save(report);
     }
 
-    /** 다른 스레드에 맡긴다. 이미 맡겼거나 돌고 있으면 아무것도 하지 않는다. 스레드풀이 받지 못하면 줄은 그대로 남고, 멈춘 줄 확인이 다시 돌린다. */
+    /** 요청 줄(ITV_GEN_REQ)에 세운다(2026-12-29). 차례가 오면 {@link NewGradGenerationRunner#run} 이 돌린다. 이미 서 있으면 아무것도 하지 않는다. */
     private void kickReport(String reportId) {
-        if (!working.add(reportId)) {
-            return;
-        }
-        try {
-            runner.runReport(reportId);
-        } catch (RuntimeException e) {
-            working.remove(reportId);
-            log.warn("신입 사전 리포트 만들기를 맡기지 못했습니다(대기열이 가득 찼습니다): {}", reportId, e);
+        NewGradPreInterviewReport r = reportRepository.findById(reportId).orElse(null);
+        if (r != null) {
+            enqueue(GenRequest.REPORT, r.getId(), r.getRecruitmentId(), r.getApplicantNumber(), r.getCreatedBy());
         }
     }
 
     private void kickSet(String setId) {
-        if (!working.add(setId)) {
-            return;
+        NewGradQuestionSet s = setRepository.findById(setId).orElse(null);
+        if (s != null) {
+            enqueue(GenRequest.SET, s.getId(), s.getRecruitmentId(), s.getApplicantNumber(), requesterOf(s));
         }
+    }
+
+    /** 그 묶음을 만들게 한 사람. 페르소나 묶음은 서버가 넣으므로 그 기본 묶음을 만든 사람으로 본다(사람이 누른 것이 자동 뒤로 밀리지 않게). */
+    private String requesterOf(NewGradQuestionSet set) {
+        if (!set.isPersonaSet()) {
+            return set.getCreatedBy();
+        }
+        NewGradQuestionSet base = setRepository.findById(set.getDefaultQuestionSetId()).orElse(null);
+        return base == null ? set.getCreatedBy() : base.getCreatedBy();
+    }
+
+    private void enqueue(String type, String targetId, String recruitmentId, String applicantNo, String who) {
         try {
-            runner.runSet(setId);
+            requests.piece(GenRequest.NEW_GRAD, type, targetId, recruitmentId, applicantNo, who);
         } catch (RuntimeException e) {
-            working.remove(setId);
-            log.warn("신입 질문 만들기를 맡기지 못했습니다(대기열이 가득 찼습니다): {}", setId, e);
+            log.warn("신입 만들기를 줄에 세우지 못했습니다(멈춘 줄 확인이 다시 돌린다): {} {}", type, targetId, e);
         }
     }
 
     private void kickKind(String kindId) {
-        if (!working.add(kindId)) {
-            return;
-        }
-        try {
-            runner.runKind(kindId);
-        } catch (RuntimeException e) {
-            working.remove(kindId);
-            log.warn("신입 면접 종류별 리포트 만들기를 맡기지 못했습니다(대기열이 가득 찼습니다): {}", kindId, e);
+        NewGradKindReport k = kindRepository.findById(kindId).orElse(null);
+        if (k != null) {
+            enqueue(GenRequest.KIND, k.getId(), k.getRecruitmentId(), k.getApplicantNumber(), k.getCreatedBy());
         }
     }
 
@@ -328,10 +332,12 @@ public class NewGradGeneration {
             work.run();
             return;
         }
+        // 커밋은 이 스레드가 넣는 줄의 급한 정도(GenRequests.Context)를 정한 곳을 벗어난 뒤에 올 수 있다: 지금의 것을 들고 간다
+        final GenRequests.Context context = GenRequests.current();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                work.run();
+                GenRequests.with(context, work);
             }
         });
     }
@@ -865,14 +871,12 @@ public class NewGradGeneration {
             set.setLastAttemptedAt(Times.now());
             return setRepository.save(set).getId();
         });
-        working.add(setId);
         selections.put(setId, selected);
         try {
-            runner.runSelected(setId);
+            requests.piece(GenRequest.NEW_GRAD, GenRequest.SELECTED, setId, recruitmentId, applicantNo, who);
         } catch (RuntimeException e) {
-            working.remove(setId);
             selections.remove(setId);
-            log.warn("신입 고른 질문 다시 만들기를 맡기지 못했습니다(대기열이 가득 찼습니다): {}", setId, e);
+            log.warn("신입 고른 질문 다시 만들기를 줄에 세우지 못했습니다: {}", setId, e);
             failSelected(setId, "지금은 만들 수 없습니다. 잠시 뒤에 다시 해 주세요.");
         }
         return setRepository.findById(setId).orElse(null);
@@ -1798,7 +1802,7 @@ public class NewGradGeneration {
             }
         }
         for (NewGradQuestionSet s : setRepository.findByGenerationResultAndLastAttemptedAtLessThanAndDeletedFalse(NewGradQuestionSet.RUNNING, before)) {
-            if (working.contains(s.getId())) {
+            if (working.contains(s.getId()) || selections.containsKey(s.getId())) {
                 tx.execute(status -> setRepository.keepAlive(s.getId(), now));
             }
         }
@@ -1814,6 +1818,7 @@ public class NewGradGeneration {
         final List<String> sets = new ArrayList<String>();
         final List<String> failedReports = new ArrayList<String>();
         keepAlive(now);
+        final Set<String> queued = requests.queuedTargets(GenRequest.NEW_GRAD);
         tx.execute(status -> {
             LocalDateTime staleBefore = now.minusMinutes(props.getGeneration().getStaleMinutes());
             // 고른 질문만 다시 만들기는 더 일찍 멈춘 것으로 본다(2026-12-10): 두 기준 가운데 늦은 때로 읽고 줄마다 가린다
@@ -1822,7 +1827,7 @@ public class NewGradGeneration {
             for (NewGradPreInterviewReport r : reportRepository
                     .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(NewGradPreInterviewReport.RUNNING, staleBefore)) {
                 // 끝내 실패면 정상 실패 때(executeReport)와 같게: 기다리던 면접 종류별 줄도 끝내고, 기다리던 질문 묶음을 돌린다
-                if (!working.contains(r.getId()) && failReport(r, STUCK, now)) {
+                if (!working.contains(r.getId()) && !queued.contains(r.getId()) && failReport(r, STUCK, now)) {
                     List<NewGradKindReport> waiting = new ArrayList<NewGradKindReport>();
                     for (NewGradKindReport k : kindRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(r.getRecruitmentId(),
                             Collections.singletonList(r.getApplicantNumber()))) {
@@ -1837,7 +1842,7 @@ public class NewGradGeneration {
             for (NewGradKindReport k : kindRepository
                     .findByGenerationStatusAndLastAttemptedAtLessThanAndDeletedFalse(NewGradPreInterviewReport.RUNNING, staleBefore)) {
                 // 공통 부분을 기다리는 줄은 멈춘 것이 아니다
-                if (!working.contains(k.getId()) && !commonInFlight(k.getRecruitmentId(), k.getApplicantNumber())) {
+                if (!working.contains(k.getId()) && !queued.contains(k.getId()) && !commonInFlight(k.getRecruitmentId(), k.getApplicantNumber())) {
                     failKind(k, STUCK, now);
                 }
             }
@@ -1848,7 +1853,9 @@ public class NewGradGeneration {
                     continue;
                 }
                 // 사전 리포트를 기다리는 묶음은 멈춘 것이 아니다
-                if (!working.contains(s.getId()) && (s.isPersonaSet() || !reportInFlight(s))) {
+                // 고른 질문만 다시 만들기는 고른 질문을 가진 서버가 살려 둔다(keepAlive). 나머지는 줄에 서 있으면 멈춘 것이 아니다
+                boolean alive = working.contains(s.getId()) || (selected ? selections.containsKey(s.getId()) : queued.contains(s.getId()));
+                if (!alive && (s.isPersonaSet() || !reportInFlight(s))) {
                     // 고른 질문만 다시 만들기는 고른 질문 ID 가 메모리에만 있어 다시 시도하지 않는다. 페르소나 묶음은 다시 시도한다(2026-12-15)
                     failSet(s, STUCK,
                             s.isPersonaSet() || (s.isDefaultSet() && !NewGradQuestionSet.SCOPE_SELECTED.equals(s.getRegenerationScope())), now);
@@ -1994,6 +2001,46 @@ public class NewGradGeneration {
             }
         }
         return last;
+    }
+
+    // ---- 요청 줄(ITV_GEN_REQ)에서 부르는 것(2026-12-29) ----
+
+    /** 이 서버가 그 요청 줄을 돌릴 수 있는가. 고른 질문만 다시 만들기는 고른 질문을 가진 서버만 돌린다(끝난 묶음의 줄은 누구나 가져가 끝낸다). */
+    boolean canRun(String type, final String targetId) {
+        if (!GenRequest.SELECTED.equals(type) || selections.containsKey(targetId)) {
+            return true;
+        }
+        return !Boolean.TRUE.equals(tx.execute(status -> Boolean.valueOf(setRepository.findById(targetId).map(s -> NewGradQuestionSet.RUNNING.equals(s.getGenerationResult())).orElse(false))));
+    }
+
+    /** 요청 줄 하나를 돌린 뒤 결과 줄의 모습. */
+    GenRequestHandler.Outcome outcomeOf(final String type, final String targetId) {
+        return tx.execute(status -> {
+            if (GenRequest.REPORT.equals(type)) {
+                NewGradPreInterviewReport r = reportRepository.findById(targetId).orElse(null);
+                return r == null || r.isDeleted() ? GenRequestHandler.Outcome.skipped()
+                        : outcome(r.getGenerationStatus(), r.getFailureReason(), r.getNextAttemptAt());
+            }
+            if (GenRequest.KIND.equals(type)) {
+                NewGradKindReport k = kindRepository.findById(targetId).orElse(null);
+                return k == null || k.isDeleted() ? GenRequestHandler.Outcome.skipped()
+                        : outcome(k.getGenerationStatus(), k.getFailureReason(), k.getNextAttemptAt());
+            }
+            NewGradQuestionSet s = setRepository.findById(targetId).orElse(null);
+            return s == null || s.isDeleted() ? GenRequestHandler.Outcome.skipped()
+                    : outcome(s.getGenerationResult(), s.getFailureReason(), s.getNextAttemptAt());
+        });
+    }
+
+    private static GenRequestHandler.Outcome outcome(String state, String reason, LocalDateTime nextAttemptAt) {
+        if (NewGradPreInterviewReport.RUNNING.equals(state)) {
+            // 앞의 것(사전 리포트)을 기다린다: 그쪽이 끝날 때 새 줄이 선다
+            return GenRequestHandler.Outcome.skipped();
+        }
+        if (NewGradPreInterviewReport.RETRY.equals(state)) {
+            return GenRequestHandler.Outcome.retry(reason, nextAttemptAt);
+        }
+        return NewGradPreInterviewReport.FAILED.equals(state) ? GenRequestHandler.Outcome.failed(reason) : GenRequestHandler.Outcome.done();
     }
 
     private static String message(RuntimeException e) {

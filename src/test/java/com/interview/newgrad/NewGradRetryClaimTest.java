@@ -18,6 +18,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.interview.agentconfig.entity.AuditedRow;
+import com.interview.briefing.GenRequest;
+import com.interview.briefing.GenRequests;
 import com.interview.common.Times;
 import com.interview.newgrad.generation.entity.NewGradKindReport;
 import com.interview.newgrad.generation.entity.NewGradPreInterviewReport;
@@ -26,7 +28,6 @@ import com.interview.newgrad.generation.repository.NewGradKindReportRepository;
 import com.interview.newgrad.generation.repository.NewGradPreInterviewReportRepository;
 import com.interview.newgrad.generation.repository.NewGradQuestionSetRepository;
 import com.interview.newgrad.generation.service.NewGradGeneration;
-import com.interview.newgrad.generation.service.NewGradGenerationRunner;
 import com.interview.support.ApiTestSupport;
 
 /**
@@ -167,7 +168,6 @@ class NewGradRetryClaimTest extends ApiTestSupport {
 
     /** 리포트를 오래 기다린 질문 묶음은 줄에 설 때 시각을 새로 적는다(2026-12-27): 옛 시각 그대로면 다른 서버가 멈춘 줄로 친다. */
     @Test
-    @SuppressWarnings("unchecked")
     void setThatWaitedForItsReportIsStampedWhenQueued() throws Exception {
         final LocalDateTime now = Times.now();
         final LocalDateTime longAgo = now.minusDays(2);
@@ -180,28 +180,29 @@ class NewGradRetryClaimTest extends ApiTestSupport {
         r.stamp(AuditedRow.SYSTEM, longAgo);
         final String reportId = withoutForeignKeys(() -> reportRepository.save(r)).getId();
         final String setId = withoutForeignKeys(() -> setRepository.save(runningSet("QUEUE-TEST", "QUEUE-NONE", longAgo))).getId();
-        Set<String> working = (Set<String>) ReflectionTestUtils.getField(generation, "working");
-        working.add(setId); // 이미 맡은 것으로 두어 실제로 만들지는 않게 한다
+        // 요청 줄을 가짜로 바꿔 실제로 만들지는 않게 한다
+        Object realRequests = ReflectionTestUtils.getField(generation, "requests");
+        GenRequests requests = mock(GenRequests.class);
+        ReflectionTestUtils.setField(generation, "requests", requests);
         try {
             ReflectionTestUtils.invokeMethod(generation, "kickWaitingSets", reportId);
             assertThat(setRepository.findById(setId).get().getLastAttemptedAt()).isAfter(now.minusMinutes(1));
+            verify(requests).piece(GenRequest.NEW_GRAD, GenRequest.SET, setId, "QUEUE-TEST", "QUEUE-NONE", AuditedRow.SYSTEM);
         } finally {
-            working.remove(setId);
+            ReflectionTestUtils.setField(generation, "requests", realRequests);
             setRepository.deleteById(setId);
             reportRepository.deleteById(reportId);
         }
     }
 
-    /** 기다리는 질문 스타일 묶음은 모두 줄에 세운다(2026-12-27): 하나만 세우면 나머지는 맡은 서버가 없는 줄로 보여 멈춘 줄로 잘못 친다. */
+    /** 기다리는 질문 스타일 묶음은 모두 줄에 세운다(2026-12-27): 하나만 세우면 나머지는 줄에 없어 멈춘 줄로 잘못 친다. */
     @Test
-    @SuppressWarnings("unchecked")
     void everyWaitingPersonaSetIsQueued() throws Exception {
         final LocalDateTime now = Times.now();
         final NewGradQuestionSet base = withoutForeignKeys(() -> setRepository.save(runningSet("PERSONA-TEST", "PERSONA-NONE", now)));
-        Set<String> working = (Set<String>) ReflectionTestUtils.getField(generation, "working");
-        Object realRunner = ReflectionTestUtils.getField(generation, "runner");
-        NewGradGenerationRunner runner = mock(NewGradGenerationRunner.class);
-        ReflectionTestUtils.setField(generation, "runner", runner);
+        Object realRequests = ReflectionTestUtils.getField(generation, "requests");
+        GenRequests requests = mock(GenRequests.class);
+        ReflectionTestUtils.setField(generation, "requests", requests);
         List<String> made = new ArrayList<String>();
         try {
             withoutForeignKeys(() -> ReflectionTestUtils.invokeMethod(generation, "startPersonaSets", base, Arrays.asList("P-ONE", "P-TWO"), now,
@@ -211,12 +212,11 @@ class NewGradRetryClaimTest extends ApiTestSupport {
             }
             assertThat(made).hasSize(2);
             for (String id : made) {
-                verify(runner).runSet(id);
+                // 페르소나 묶음은 서버가 넣지만 줄에는 그 기본 묶음을 만든 사람의 것으로 선다
+                verify(requests).piece(GenRequest.NEW_GRAD, GenRequest.SET, id, "PERSONA-TEST", "PERSONA-NONE", AuditedRow.SYSTEM);
             }
-            assertThat(working).containsAll(made);
         } finally {
-            ReflectionTestUtils.setField(generation, "runner", realRunner);
-            working.removeAll(made);
+            ReflectionTestUtils.setField(generation, "requests", realRequests);
             setRepository.deleteAllById(made);
             setRepository.deleteById(base.getId());
         }

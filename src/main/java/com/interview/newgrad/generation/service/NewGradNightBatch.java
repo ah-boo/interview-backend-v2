@@ -21,13 +21,8 @@ class NewGradNightBatch implements NightBatchSource {
     private final NewGradGeneration generation;
 
     @Override
-    public String nearestPending() {
-        return applicantService.nearestPending(false);
-    }
-
-    @Override
-    public boolean submitNearest() {
-        return applicantService.nearestPending(true) != null;
+    public int feed(LocalDateTime startAt) {
+        return applicantService.feedNight(null, startAt);
     }
 
     @Override

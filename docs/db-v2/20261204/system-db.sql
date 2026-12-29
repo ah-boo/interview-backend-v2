@@ -1,4 +1,4 @@
--- 새 구상(docs/20261204/system-db.md)의 시스템 관리 표 2개(권한 · 권한 연결)와 처음 값. Oracle 19c.
+-- 새 구상(docs/20261204/system-db.md)의 시스템 관리 표 2개(권한 · 권한 연결)와 처음 값, 생성 요청 표(2026-12-29 손으로 더함). Oracle 19c.
 -- tools/db/build-system-20261204.js 가 만든다. 손으로 고치지 않는다.
 -- 2026-12-15: 코드 관리를 없애 코드 그룹 · 코드 표(common_code_group · common_code)와 그 처음 값을 이 파일에서 손으로 지웠다(API 명세 16장).
 -- 시퀀스는 sequences.sql 이, 에이전트 표는 agent-db.sql 이 만든다. 질문 은행 표는 2026-12-15 에 없앴다.
@@ -73,6 +73,66 @@ COMMENT ON COLUMN ITV_PERM_ASGN.DEL_YN IS '삭제 유무. 늘 N(거두기 · 만
 -- 참조(제약 없음): ITV_PERM_ASGN(PERM_CD) -> ITV_PERM_MST(PERM_CD)
 CREATE INDEX IX_ITV_PERM_ASGN_01 ON ITV_PERM_ASGN (USR_ID);
 CREATE INDEX IX_ITV_PERM_ASGN_02 ON ITV_PERM_ASGN (DEPT_CD);
+
+-- 생성 요청(2026-12-29 사용자 결정): 사전 리포트 · 질문 만들기의 요청을 한 줄로 세우는 표. 신입 · 경력이 같이 쓴다
+CREATE TABLE ITV_GEN_REQ (
+  GEN_REQ_ID    VARCHAR2(20 CHAR) NOT NULL,
+  RECRT_ID      VARCHAR2(20 CHAR),
+  APLCNT_NO     VARCHAR2(20 CHAR) NOT NULL,
+  TRACK         VARCHAR2(20 CHAR) NOT NULL,
+  REQ_TYPE      VARCHAR2(20 CHAR) NOT NULL,
+  INTV_TYPE_CD  VARCHAR2(30 CHAR),
+  TRGT_ID       VARCHAR2(20 CHAR),
+  PRIO          NUMBER(2) DEFAULT 3 NOT NULL,
+  REQ_CAUSE     VARCHAR2(30 CHAR) NOT NULL,
+  REQ_GRP_ID    VARCHAR2(20 CHAR),
+  STRT_DT       TIMESTAMP NOT NULL,
+  REQ_STAT      VARCHAR2(20 CHAR) DEFAULT 'PENDING' NOT NULL,
+  ATMPT_CNT     NUMBER(3) DEFAULT 0 NOT NULL,
+  LAST_ATMPT_DT TIMESTAMP,
+  FAIL_RSN      VARCHAR2(1000 CHAR),
+  END_DT        TIMESTAMP,
+  REG_ID        VARCHAR2(75 CHAR) NOT NULL,
+  REG_DT        TIMESTAMP NOT NULL,
+  UPD_ID        VARCHAR2(75 CHAR) NOT NULL,
+  UPD_DT        TIMESTAMP NOT NULL,
+  DEL_YN        VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
+  CONSTRAINT PK_ITV_GEN_REQ PRIMARY KEY (GEN_REQ_ID),
+  CONSTRAINT CK_ITV_GEN_REQ_01 CHECK (DEL_YN IN ('Y', 'N')),
+  CONSTRAINT CK_ITV_GEN_REQ_02 CHECK (REGEXP_LIKE(GEN_REQ_ID, '^GRQ[0-9]{16}$')),
+  CONSTRAINT CK_ITV_GEN_REQ_03 CHECK (TRACK IN ('NEW_GRAD', 'EXPERIENCED')),
+  CONSTRAINT CK_ITV_GEN_REQ_04 CHECK (REQ_TYPE IN ('APPLICANT', 'REPORT', 'KIND', 'SET', 'SELECTED')),
+  CONSTRAINT CK_ITV_GEN_REQ_05 CHECK (REQ_STAT IN ('PENDING', 'RUNNING', 'RETRY', 'SUCCEEDED', 'FAILED', 'SKIPPED')),
+  CONSTRAINT CK_ITV_GEN_REQ_06 CHECK (PRIO BETWEEN 1 AND 3),
+  CONSTRAINT CK_ITV_GEN_REQ_07 CHECK ((REQ_TYPE = 'APPLICANT' AND TRGT_ID IS NULL) OR (REQ_TYPE <> 'APPLICANT' AND TRGT_ID IS NOT NULL))
+);
+COMMENT ON TABLE ITV_GEN_REQ IS '생성 요청. 사전 리포트 · 질문 만들기의 요청 하나가 한 줄(2026-12-29). 어느 길로 들어온 요청이든 이 표에 서고, 서버가 급한 정도 · 시작 일시 순으로 한 줄씩 꺼내 Agent 를 부른다. 신입 · 경력이 같이 쓴다. 끝난 줄도 남긴다(무엇이 언제 돌았는지의 기록)';
+COMMENT ON COLUMN ITV_GEN_REQ.GEN_REQ_ID IS '생성 요청 ID. GRQ + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 GRQ2026122900000001. 공용 시퀀스 ITV_CMN_SEQ';
+COMMENT ON COLUMN ITV_GEN_REQ.RECRT_ID IS '채용 시즌 ID. 신입만 → ITV_NEW_RECRT_MST.RECRT_ID. 경력은 NULL';
+COMMENT ON COLUMN ITV_GEN_REQ.APLCNT_NO IS '지원자 번호. 신입은 접수번호(→ ITV_NEW_APLCNT_MST.APLCNT_NO), 경력은 지원자 ID(→ ITV_EXP_APLCNT_MST.APLCNT_NO)';
+COMMENT ON COLUMN ITV_GEN_REQ.TRACK IS '구분. NEW_GRAD(신입) · EXPERIENCED(경력)';
+COMMENT ON COLUMN ITV_GEN_REQ.REQ_TYPE IS '요청 구분. APPLICANT(지원자 한 명: 차례가 오면 그때 만들 것을 다시 보고 아래 조각 줄로 펼친다) · REPORT(사전 리포트의 공통 부분) · KIND(면접 종류별 리포트) · SET(질문 묶음) · SELECTED(고른 질문만 다시 만들기)';
+COMMENT ON COLUMN ITV_GEN_REQ.INTV_TYPE_CD IS '면접 종류 코드. 지원자 줄에서 그 면접 종류만 만들 때(예 JOB · PERSONALITY). 모든 면접 종류면 NULL. 조각 줄은 NULL';
+COMMENT ON COLUMN ITV_GEN_REQ.TRGT_ID IS '대상 ID. 조각 줄이 만드는 결과 줄의 ID(사전 리포트 · 면접 종류별 리포트 · 질문 묶음 표의 기본 키. 구분 · 요청 구분으로 어느 표인지 안다). 지원자 줄은 NULL';
+COMMENT ON COLUMN ITV_GEN_REQ.PRIO IS '우선순위. 작을수록 먼저 돈다. 1 = 사람이 한 명을 눌렀다(기술면접이 끝나 만드는 HR면접 것 포함) · 2 = 사람이 여러 명을 한꺼번에 눌렀다 · 예약 · 3 = 서버가 스스로 만든다. 넣을 때 3(기본값)';
+COMMENT ON COLUMN ITV_GEN_REQ.REQ_CAUSE IS '요청 원인. 들어온 길. 조각 줄: MANUAL(한 명을 누름) · BULK(여러 명을 누름) · AUTO(서버가 스스로) · PREVIOUS_INTERVIEW(기술면접이 끝남), 또는 낳은 지원자 줄의 값. 지원자 줄: NIGHT(신입 저녁 자동 생성) · RESERVED(모두 다시 만들기: 지금 · 예약) · FILL(사전 리포트가 없는 지원자 모두 만들기) · IMPORT(경력 가져오기 뒤) · ATTACHMENT(경력 첨부파일이 끝난 뒤)';
+COMMENT ON COLUMN ITV_GEN_REQ.REQ_GRP_ID IS '요청 그룹 ID. 이 줄을 낳은 맨 처음 줄의 생성 요청 ID(지원자 줄을 펼쳐 생긴 조각, 조각을 돌리다 생긴 조각). 스스로 맨 처음이면 NULL → ITV_GEN_REQ.GEN_REQ_ID';
+COMMENT ON COLUMN ITV_GEN_REQ.STRT_DT IS '시작 일시. 이때부터 돌 수 있다. 바로 돌 것은 넣은 때, 예약은 예약한 시각, 서버가 스스로 만드는 지원자 줄은 자동 생성 시간대의 시작(기본 21:00). 다시 시도를 기다리는 줄은 다음에 시도할 때';
+COMMENT ON COLUMN ITV_GEN_REQ.REQ_STAT IS '요청 상태. PENDING(차례를 기다림) · RUNNING(돌리는 중) · RETRY(다시 시도를 기다림) · SUCCEEDED(됨) · FAILED(끝내 실패) · SKIPPED(만들 것이 없어 건너뜀 · 취소). 넣을 때 PENDING(기본값)';
+COMMENT ON COLUMN ITV_GEN_REQ.ATMPT_CNT IS '시도 횟수. 서버가 이 줄을 가져간 횟수. 넣을 때 0(기본값)';
+COMMENT ON COLUMN ITV_GEN_REQ.LAST_ATMPT_DT IS '마지막 시도 일시. 가져간 때. 돌리는 동안 서버가 주기적으로 새로 적는다(오래 그대로면 서버가 멈춘 것으로 보고 실패로 돌린다). 가져간 적이 없으면 NULL';
+COMMENT ON COLUMN ITV_GEN_REQ.FAIL_RSN IS '실패 사유. 다시 시도를 기다리거나 실패 · 건너뜀으로 끝난 까닭. 없으면 NULL';
+COMMENT ON COLUMN ITV_GEN_REQ.END_DT IS '종료 일시. 됨 · 실패 · 건너뜀으로 끝난 때. 아직 안 끝났으면 NULL';
+COMMENT ON COLUMN ITV_GEN_REQ.REG_ID IS '등록아이디. 요청한 사람의 녹스아이디. 서버가 스스로 넣은 줄은 SYSTEM';
+COMMENT ON COLUMN ITV_GEN_REQ.REG_DT IS '등록일. 줄을 넣은 때(요청한 때)';
+COMMENT ON COLUMN ITV_GEN_REQ.UPD_ID IS '수정아이디. 마지막으로 고친 사람(취소한 관리자의 녹스아이디). 서버가 상태를 바꾸면 SYSTEM. 처음 넣을 때는 등록아이디와 같다';
+COMMENT ON COLUMN ITV_GEN_REQ.UPD_DT IS '수정일. 마지막으로 고친 때. 처음 넣을 때는 등록일과 같다';
+COMMENT ON COLUMN ITV_GEN_REQ.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지금은 지우지 않아 늘 N 이다(공통 칸이라 둔다)';
+-- ID: 'GRQ' || TO_CHAR(SYSDATE, 'YYYYMMDD') || LPAD(ITV_CMN_SEQ.NEXTVAL, 8, '0')
+-- 참조(제약 없음): ITV_GEN_REQ(RECRT_ID) -> ITV_NEW_RECRT_MST(RECRT_ID)
+CREATE INDEX IX_ITV_GEN_REQ_01 ON ITV_GEN_REQ (REQ_STAT, STRT_DT);
+CREATE INDEX IX_ITV_GEN_REQ_02 ON ITV_GEN_REQ (TRGT_ID);
+CREATE INDEX IX_ITV_GEN_REQ_03 ON ITV_GEN_REQ (TRACK, APLCNT_NO);
 
 -- 처음 값
 INSERT INTO ITV_PERM_MST (PERM_CD, PERM_NM, DSCR, SORT_SEQ, USE_YN, DEL_YN, REG_ID, REG_DT, UPD_ID, UPD_DT) VALUES ('ADMIN', '관리자', '에이전트 · 지원자 · 면접 일정 · 시스템 관리를 모두 쓴다', 1, 'Y', 'N', 'SYSTEM', SYSTIMESTAMP, 'SYSTEM', SYSTIMESTAMP);

@@ -71,7 +71,7 @@ class LocalSeedRunnerTest extends ApiTestSupport {
             assertThat(root.path("sets").path(root.path("agents").path(key).asText()).size()).as(key).isPositive();
             checked++;
         }
-        assertThat(checked).as("기본 에이전트 열넷").isGreaterThanOrEqualTo(14);
+        assertThat(checked).as("기본 에이전트 열").isGreaterThanOrEqualTo(10);
     }
 
     private String newKind(String admin, String code) throws Exception {

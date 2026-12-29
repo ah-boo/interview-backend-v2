@@ -492,23 +492,21 @@ public class ExpStore {
         }
 
         /**
-         * 숨기는 지원자: 유형이 있고 마지막 면접일 + {@code app.experienced.hide-days}(기본 30)일이 오늘보다 앞이다(2026-12-06. API 명세 11.2).
+         * 숨기는 지원자: 마지막 면접일 + {@code app.experienced.hide-days}(기본 30)일이 오늘보다 앞이다(2026-12-06. API 명세 11.2).
          * 마지막 면접일은 맞춰진(MATCHED) 일정만으로 본다(설계 experienced-db.md 2절 4번. 2026-12-07): 겹친 일정 · 없는 면접 종류의 일정은 세지 않는다.
-         * 저장하지 않고 읽을 때 센다. 유형이 없는 지원자는 숨기지 않는다.
+         * 저장하지 않고 읽을 때 센다. 유형이 없는 지원자도 같다(2026-12-29. 일정이 신입박사(석사) 에이전트로 맞춰진다. 앞에는 숨기지 않았다).
          */
         public Set<String> hidden() {
             if (hidden == null) {
-                Set<String> typed = new HashSet<String>();
+                Set<String> present = new HashSet<String>();
                 for (ObjectNode a : rawRows(ExpKinds.APPLICANT)) {
-                    if (!s(a, "applicant_type").isEmpty()) {
-                        typed.add(s(a, "applicant_id"));
-                    }
+                    present.add(s(a, "applicant_id"));
                 }
                 Map<String, String> last = new HashMap<String, String>();
                 for (ObjectNode r : rawRows(ExpKinds.INTERVIEW)) {
                     String id = s(r, "applicant_id");
                     String date = s(r, "interview_date");
-                    if (typed.contains(id) && ExpInterviewSchedule.MATCHED.equals(s(r, "match_status")) && !date.isEmpty()
+                    if (present.contains(id) && ExpInterviewSchedule.MATCHED.equals(s(r, "match_status")) && !date.isEmpty()
                             && (last.get(id) == null || last.get(id).compareTo(date) < 0)) {
                         last.put(id, date);
                     }

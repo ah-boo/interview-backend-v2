@@ -14,7 +14,7 @@ public interface ExperiencedMyQueryMapper {
 
     /**
      * 그 사번이 면접위원인 면접(지우지 않은 일정), 일정 번호 순. 지원자 · 방 · AI 리포트 작업을 함께 읽는다.
-     * hideBefore: 유형이 있는 지원자의 마지막 면접 시작이 이 시각보다 앞이면 그 지원자의 면접은 뺀다(30일 뒤 숨기기. API 명세 11.2).
+     * hideBefore: 지원자의 마지막 면접 시작이 이 시각보다 앞이면 그 지원자의 면접은 뺀다(30일 뒤 숨기기. API 명세 11.2).
      */
     List<ExpMyInterviewRow> findMyInterviews(@Param("employeeNo") String employeeNo, @Param("hideBefore") LocalDateTime hideBefore);
 }

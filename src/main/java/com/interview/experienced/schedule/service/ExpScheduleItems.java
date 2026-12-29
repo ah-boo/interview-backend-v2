@@ -16,6 +16,7 @@ import com.interview.agentconfig.dto.AgentConfigDtos;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.service.AgentConfigService;
 import com.interview.common.Chunks;
+import com.interview.experienced.common.service.ExpTypes;
 import com.interview.experienced.common.service.ExpViews;
 import com.interview.experienced.schedule.dto.ExpInterviewerRow;
 import com.interview.experienced.schedule.dto.ExpScheduleRow;
@@ -75,7 +76,7 @@ public class ExpScheduleItems {
             item.row = r;
             String kind = t(r.getInterviewKindCode());
             String type = typeOf(r);
-            item.agent = agentOf(agents, t(r.getAgentId()), type, kind);
+            item.agent = agentOf(agents, t(r.getAgentId()), r.getFoundApplicantNumber() == null ? null : type, kind);
             String date = r.getStartAt().toLocalDate().toString();
             String startTime = r.getStartAt().format(HM);
             String endTime = r.getEndAt() == null ? "" : r.getEndAt().format(HM);
@@ -134,6 +135,7 @@ public class ExpScheduleItems {
      * 그 일정의 면접 종류: 일정에 저장된 것(agent_id)을 먼저 쓴다. 방 · 질문이 그 저장된 것을 쓰므로 화면도 같은 것을 보여야 한다
      * (지원자의 유형이나 면접 종류의 코드가 일정을 맞춘 뒤에 바뀌어도 어긋나지 않는다. 2026-12-07).
      * 저장된 것이 없으면(맞추지 못한 일정) 유형 · 면접 종류 코드로 찾는다.
+     * typeCode 가 null 이면 지원자 줄이 없는 일정이라 유형으로 찾지 않는다(빈 유형은 신입박사(석사) 에이전트로 찾으므로 둘을 가른다. 2026-12-29).
      */
     static AgentConfigDtos.AgentDto agentOf(List<AgentConfigDtos.AgentDto> agents, String agentId, String typeCode, String interviewType) {
         if (agentId != null && !agentId.isEmpty()) {
@@ -143,13 +145,15 @@ public class ExpScheduleItems {
                 }
             }
         }
-        return agentOf(agents, typeCode, interviewType);
+        return typeCode == null ? null : agentOf(agents, typeCode, interviewType);
     }
 
     /** 그 유형 · 그 면접 종류 코드의 면접 종류(ExpQuestions.Ctx.agentOf 와 같다). 없으면 null. */
     static AgentConfigDtos.AgentDto agentOf(List<AgentConfigDtos.AgentDto> agents, String typeCode, String interviewType) {
+        // 지원자의 유형을 에이전트 유형으로 바꿔 찾는다(2026-12-29)
+        String agentType = ExpTypes.agentType(typeCode);
         for (AgentConfigDtos.AgentDto a : agents) {
-            if (typeCode.equals(a.getApplicantType()) && interviewType.equals(a.getInterviewType())) {
+            if (agentType.equals(a.getApplicantType()) && interviewType.equals(a.getInterviewType())) {
                 return a;
             }
         }

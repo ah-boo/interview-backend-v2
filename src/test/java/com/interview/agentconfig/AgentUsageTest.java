@@ -62,7 +62,7 @@ class AgentUsageTest extends ApiTestSupport {
 
     @Test
     void experiencedQuestionSetsAndSchedulesAreCountedAndBlockDeleteAndRecode() throws Exception {
-        String kind = newKind("EXPERIENCED", "CAREER_PHD", "쓰인곳검증 경력", ",\"code\":\"T_USE1\"");
+        String kind = newKind("EXPERIENCED", "PHD", "쓰인곳검증 경력", ",\"code\":\"T_USE1\"");
         assertThat(use(kind).get("any").asBoolean()).isFalse();
 
         // 지원자 둘의 묶음 셋(한 명은 둘: 다시 만든 것), 지운 묶음 하나, 맞춘 일정 둘, 지운 일정 하나

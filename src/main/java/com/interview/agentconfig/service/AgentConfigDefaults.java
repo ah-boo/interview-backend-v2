@@ -64,7 +64,7 @@ final class AgentConfigDefaults {
         return items;
     }
 
-    /** 처음 넣는 에이전트: 유형마다 둘(신입 임원면접 · 기술면접, 경력 HR면접 · 기술면접. 유형 일곱이면 열넷). 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y. */
+    /** 처음 넣는 에이전트: 유형마다 둘(신입 임원면접 · 기술면접, 경력 HR면접 · 기술면접. 에이전트를 두는 유형 다섯이면 열). 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y. */
     static List<Agent> agents(Agents.Types types) {
         List<Agent> list = new ArrayList<Agent>();
         for (String typeCode : types.codes()) {

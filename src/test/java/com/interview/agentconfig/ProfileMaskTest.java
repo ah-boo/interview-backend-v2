@@ -66,6 +66,19 @@ class ProfileMaskTest {
                 Collections.singletonList("가상대학교")).toString()).isEqualTo("{수상경력=[{수상명=우수상, 수상상세설명=학교 경진대회, 소속=학교}]}");
     }
 
+    /** 부호가 붙은 가린 말도 빼고, 그래서 비게 된 줄 · 묶음도 싣지 않는다(2026-12-29 검토). 목록 안의 글자 값도 같다. */
+    @Test
+    void rowsAndGroupsLeftEmptyAreLeftOut() {
+        Map<String, Object> profile = new LinkedHashMap<String, Object>();
+        profile.put("기본사항", Collections.singletonMap("주요활동사항", "(가상대학교)"));
+        profile.put("연구경력", Arrays.asList(Collections.singletonMap("연구기관", "가상대학교."),
+                new LinkedHashMap<String, Object>(Collections.singletonMap("연구제목", "식각 연구"))));
+        profile.put("강점", Arrays.asList("가상대학교", "분석"));
+        profile.put("빈 묶음", new LinkedHashMap<String, Object>());
+        assertThat(ProfileMask.mask(profile, "", Collections.singletonList("가상대학교")).toString())
+                .isEqualTo("{연구경력=[{연구제목=식각 연구}], 강점=[분석], 빈 묶음={}}");
+    }
+
     @Test
     void knownSchoolsAreHiddenAsWholeWords() {
         assertThat(mask("가상 대학교와 가상 과학기술원")).isEqualTo("학교와 학교");

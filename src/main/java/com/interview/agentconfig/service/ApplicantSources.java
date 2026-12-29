@@ -27,6 +27,8 @@ public final class ApplicantSources {
     /** 시스템 계산 묶음의 키와 이름. 여러 줄의 날짜를 이어 계산하는 값은 AI 가 자주 틀려 서버가 계산해 넣는 자리다. */
     static final String CALC_KEY = "calc";
     static final String CALC_NAME = "시스템 계산";
+    /** 시스템 계산 값이 0 일 때 싣는 말. */
+    static final String NONE = "없음";
 
     private static final Pattern TOKEN = Pattern.compile("「([^」.]+)\\.([^」]+)」");
     private static final Pattern DATE = Pattern.compile("년월|일자|일$|_시작|_종료");
@@ -79,11 +81,11 @@ public final class ApplicantSources {
     /** 시스템 계산 항목: { 이름, 도움말 }. 구분마다 쓸 수 있는 것이 다르다(신입은 경력 기간이 없다). */
     private static final String[][] CALC_NEW_GRAD = {
             { CALC_GAP, "학업 · 군 복무 · 경력 사이의 가장 긴 빈 기간. 서버가 미리 계산해 넣습니다" },
-            { CALC_SINCE_GRADUATION, "최종 졸업 연월부터 질문을 만드는 날까지의 개월 수(졸업예정이면 0). 서버가 미리 계산해 넣습니다" } };
+            { CALC_SINCE_GRADUATION, "최종 졸업 연월부터 질문을 만드는 날까지의 개월 수(졸업예정이면 없음). 서버가 미리 계산해 넣습니다" } };
     private static final String[][] CALC_EXPERIENCED = {
             { CALC_CAREER, "근무경력의 재직 기간을 모두 더한 값. 서버가 미리 계산해 넣습니다" },
             { CALC_GAP, "학업 · 군 복무 · 근무 · 연구 사이의 가장 긴 빈 기간. 서버가 미리 계산해 넣습니다" },
-            { CALC_SINCE_GRADUATION, "최종 졸업일부터 질문을 만드는 날까지의 개월 수(졸업예정이면 0). 서버가 미리 계산해 넣습니다" } };
+            { CALC_SINCE_GRADUATION, "최종 졸업일부터 질문을 만드는 날까지의 개월 수(졸업예정이면 없음). 서버가 미리 계산해 넣습니다" } };
 
     private ApplicantSources() {
     }
@@ -111,7 +113,7 @@ public final class ApplicantSources {
     /**
      * Agent 로 가는 지원자 프로필(API 명세 4.1 의 candidate.profile). 대상 조건의 「지원자 정보.항목」과 같은 이름으로 싣는다.
      * 이 목록에 있는 항목만 가므로 이름 · 번호 · 학교명 · 블라인드 · 병역은 줄에 있어도 가지 않는다. 비어 있는 항목과 줄이 없는 지원자 정보는 싣지 않는다.
-     * rowsOf: 지원자 정보의 키 → 그 지원자의 줄, calc: 시스템 계산 이름 → 개월 수(null 이면 계산할 수 없는 것이라 싣지 않는다. 0 도 싣지 않고, 12 이상은 "11년 8개월"로 싣는다).
+     * rowsOf: 지원자 정보의 키 → 그 지원자의 줄, calc: 시스템 계산 이름 → 개월 수(null 이면 계산할 수 없는 것이라 싣지 않는다. 0 은 "없음"으로, 12 이상은 "11년 8개월"로 싣는다).
      */
     public static Map<String, Object> profile(Track track, Function<String, List<ObjectNode>> rowsOf, Map<String, Integer> calc) {
         Map<String, Object> out = new LinkedHashMap<String, Object>();
@@ -120,9 +122,10 @@ public final class ApplicantSources {
                 Map<String, Object> values = new LinkedHashMap<String, Object>();
                 for (AgentConfigDtos.ApplicantFieldDto field : source.getFields()) {
                     Integer months = calc.get(field.getKey());
-                    // 0 은 싣지 않는다: AI 가 "공백 0개월"을 날짜와 견줘 맞지 않는다고 쓴다
-                    if (months != null && months != 0) {
-                        values.put(field.getName(), months < 12 ? (Object) months : years(months));
+                    // 0 은 "없음"으로 싣는다: 숫자 0 은 AI 가 "공백 0개월"이라 옮겨 날짜와 맞지 않는다고 쓰고,
+                    // 아예 빼면 계산하지 못한 것과 구분되지 않아 AI 가 날짜로 직접 센다(보내지 않는 병역 기간을 공백으로 본다)
+                    if (months != null) {
+                        values.put(field.getName(), months == 0 ? NONE : months < 12 ? (Object) months : years(months));
                     }
                 }
                 if (!values.isEmpty()) {

@@ -22,7 +22,7 @@ public final class ProfileMask {
     static final String SCHOOL = "학교";
     static final String CONTACT = "연락처";
     /** 가리고 나니 가린 말만 남은 값("수상단체: 학교"). 남은 정보가 없어 그 항목을 싣지 않는다. */
-    private static final Pattern ONLY_MASKS = Pattern.compile("(?:(?:" + NAME + "|" + SCHOOL + "|" + CONTACT + ")[\\s,·/]*)+");
+    private static final Pattern ONLY_MASKS = Pattern.compile("[\\s\\p{Punct}·]*(?:(?:" + NAME + "|" + SCHOOL + "|" + CONTACT + ")[\\s\\p{Punct}·]*)+");
 
     private static final Pattern ANY_SCHOOL = Pattern.compile("[가-힣A-Za-z0-9]{1,20}(?:대학교|고등학교)"
             + "|(?:[A-Z][\\w.&'-]{0,30} ){0,6}University(?: of(?: [A-Z][\\w.-]{0,30}){1,4})?");
@@ -64,7 +64,10 @@ public final class ProfileMask {
         }
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         for (Map.Entry<String, Object> e : profile.entrySet()) {
-            out.put(e.getKey(), walk(e.getValue(), rules));
+            Object masked = walk(e.getValue(), rules);
+            if (!gone(e.getValue(), masked)) {
+                out.put(e.getKey(), masked);
+            }
         }
         return out;
     }
@@ -105,22 +108,35 @@ public final class ProfileMask {
         return c < 128 && Character.isLetterOrDigit(c);
     }
 
+    /** 가리고 나니 남은 정보가 없는 값: 가린 말만 남은 글, 그래서 비게 된 줄 · 묶음. 가리기 전부터 그랬던 값은 그대로 둔다. */
+    private static boolean gone(Object before, Object after) {
+        if (after == null || after.equals(before)) {
+            return false;
+        }
+        if (after instanceof String) {
+            return ONLY_MASKS.matcher((String) after).matches();
+        }
+        return after instanceof Map ? ((Map<?, ?>) after).isEmpty() : after instanceof List && ((List<?>) after).isEmpty();
+    }
+
     private static Object walk(Object value, Map<Pattern, String> rules) {
         if (value instanceof Map) {
             Map<Object, Object> out = new LinkedHashMap<Object, Object>();
             for (Map.Entry<?, ?> e : ((Map<?, ?>) value).entrySet()) {
                 Object masked = walk(e.getValue(), rules);
-                if (masked instanceof String && !masked.equals(e.getValue()) && ONLY_MASKS.matcher((String) masked).matches()) {
-                    continue;
+                if (!gone(e.getValue(), masked)) {
+                    out.put(e.getKey(), masked);
                 }
-                out.put(e.getKey(), masked);
             }
             return out;
         }
         if (value instanceof List) {
             List<Object> out = new ArrayList<Object>();
             for (Object v : (List<?>) value) {
-                out.add(walk(v, rules));
+                Object masked = walk(v, rules);
+                if (!gone(v, masked)) {
+                    out.add(masked);
+                }
             }
             return out;
         }

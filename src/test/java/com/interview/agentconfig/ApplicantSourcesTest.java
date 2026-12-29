@@ -63,7 +63,7 @@ class ApplicantSourcesTest {
         }
     }
 
-    /** AI 가 그대로 옮기는 값은 사람 말로 싣는다: 긴 개월 수 · 0 · Y · N (2026-12-29. 전에는 Agent 호출부가 했다). */
+    /** AI 가 그대로 옮기는 값은 사람 말로 싣는다: 긴 개월 수 · 0("없음") · Y · N (2026-12-29. 전에는 Agent 호출부가 했다). */
     @Test
     void monthsAndYesNoAreSentInPlainWords() {
         ObjectNode work = new ObjectMapper().createObjectNode();
@@ -77,10 +77,10 @@ class ApplicantSourcesTest {
         Map<String, Object> profile = ApplicantSources.profile(Track.EXPERIENCED, key -> "exp_work_career".equals(key)
                 ? Collections.singletonList(work) : "exp_education".equals(key) ? Collections.singletonList(edu) : Collections.<ObjectNode>emptyList(), calc);
         assertThat(profile.toString()).isEqualTo("{학력=[{최종학력=아니오, 졸업여부=졸업}], 근무경력=[{기업명=가상전자, 재직여부=퇴사, 대표경력=예}], "
-                + "시스템 계산={총 경력(개월)=11년 8개월, 졸업 후 경과(개월)=2년}}");
+                + "시스템 계산={총 경력(개월)=11년 8개월, 최대 공백 기간(개월)=없음, 졸업 후 경과(개월)=2년}}");
         calc.put(ApplicantSources.CALC_CAREER, 11);
         assertThat(ApplicantSources.profile(Track.EXPERIENCED, key -> Collections.<ObjectNode>emptyList(), calc).toString())
-                .isEqualTo("{시스템 계산={총 경력(개월)=11, 졸업 후 경과(개월)=2년}}");
+                .isEqualTo("{시스템 계산={총 경력(개월)=11, 최대 공백 기간(개월)=없음, 졸업 후 경과(개월)=2년}}");
     }
 
     /** 처음 넣는 질문 유형의 글에 적힌 「지원자 정보.항목」은 모두 고를 수 있는 항목이다. */

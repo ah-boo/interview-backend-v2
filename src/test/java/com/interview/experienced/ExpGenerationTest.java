@@ -911,7 +911,6 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(currentKindOf(jobAgent).getId()).as("고르지 않으면 리포트를 다시 만들지 않는다").isEqualTo(newJobKind.getId());
     }
 
-    /** 모든 지원자의 면접 종류별 리포트 · 기본 질문 만들기가 끝날 때까지(한꺼번에 다시 만들기는 다른 지원자의 것도 접수한다). */
     /**
      * 경력은 질문을 20개까지 만든다(2026-12-29 고객 요청. 신입은 10개 그대로): 에이전트의 질문 수를 20 으로 정하면
      * 질문 묶음의 목표 질문 수도 20 이다(앞에는 10 에서 잘랐다. DB 제약 TRGT_QST_CNT 도 1 ~ 20 이다).
@@ -946,6 +945,7 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(currentSetOf(jobAgent).getTargetQuestionCount()).isEqualTo(before.get("maxQuestions").asInt());
     }
 
+    /** 모든 지원자의 면접 종류별 리포트 · 기본 질문 만들기가 끝날 때까지(한꺼번에 다시 만들기는 다른 지원자의 것도 접수한다). */
     private void awaitAllSettled() throws Exception {
         await("모든 지원자의 리포트와 질문", new Callable<Boolean>() {
             @Override

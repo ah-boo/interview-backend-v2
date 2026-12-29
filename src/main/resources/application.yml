@@ -127,7 +127,7 @@ app:
       min: 1
       max: 10
       default-value: 5
-    # 경력의 질문 수(면접 종류 하나의 전체 질문 수. 2026-12-29: 20개까지). DB 제약(MAX_QST_CNT · TRGT_QST_CNT 1~20)을 넘게 올릴 수 없다
+    # 경력의 질문 수(면접 종류 하나의 전체 질문 수. 2026-12-29: 20개까지). DB 제약(MAX_QST_CNT · TRGT_QST_CNT 1~20)과 Agent 가 받는 값의 위 끝(20. app/dsagent/schemas/backend_data.py)을 넘게 올릴 수 없다
     experienced-max-questions:
       min: 1
       max: 20

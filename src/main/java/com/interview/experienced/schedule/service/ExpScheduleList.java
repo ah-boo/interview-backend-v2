@@ -140,7 +140,9 @@ public class ExpScheduleList {
         Map<String, Integer> typeCounts = new HashMap<String, Integer>();
         for (ExpScheduleCountRow g : groups) {
             String code = ExpScheduleItems.t(g.getInterviewKindCode());
-            AgentConfigDtos.AgentDto agent = ExpScheduleItems.agentOf(agents, ExpScheduleItems.t(g.getApplicantType()), code);
+            // 지원자 줄이 없는 일정은 유형으로 찾지 않는다(빈 유형과 가른다. ExpScheduleItems.agentOf 와 같다)
+            AgentConfigDtos.AgentDto agent = g.getApplicantCount() == 0 ? null
+                    : ExpScheduleItems.agentOf(agents, ExpScheduleItems.t(g.getApplicantType()), code);
             int count = g.getRowCount().intValue();
             if (agent == null || !agent.isShown()) {
                 kindMissing += count;

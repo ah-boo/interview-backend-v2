@@ -18,6 +18,7 @@ public class ExpScheduleCountRow {
     private String firstScheduleNumber;
     private Long rowCount;
     private Long dayCount;
+    /** 지원자 수. 면접 종류 · 유형별 건수에서는 그 묶음에서 지원자 줄이 있는 일정 수(0 이면 지원자 줄이 없는 일정의 묶음) */
     private Long applicantCount;
     private Long keptCount;
 }

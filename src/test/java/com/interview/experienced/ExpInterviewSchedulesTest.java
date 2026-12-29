@@ -60,6 +60,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
     private ExpInterviewSessionRepository sessionRepository;
     @Autowired
     private PlatformTransactionManager transactionManager;
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Test
     void schedulesAreRefreshedByIdAndMatchedToAgents() throws Exception {
@@ -357,6 +359,82 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(apiGet(admin, BASE + "/applicants?q=" + NO_SCHEDULE).expect(200).json.get("total").asInt()).isZero();
             assertThat(apiGet(admin, BASE + "/schedule?q=" + NO_SCHEDULE).expect(200).json.get("items").size()).isZero();
         } finally {
+            removeAddedRows(base);
+        }
+        assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("hiddenCount").asInt()).isZero();
+    }
+
+    /**
+     * 에이전트는 신입박사(석사) · 기업체 둘이다(2026-12-29): 유형이 없는 지원자의 일정은 신입박사(석사)(PHD) 에이전트로,
+     * 기업경력+박사 지원자의 일정은 기업체(CAREER) 에이전트로 맞춘다. 유형이 없는 지원자도 마지막 면접일 30일 뒤에는
+     * 지원자 목록 · 면접 일정 어디에서도 빠진다(자바의 숨기기와 조회 SQL 이 같은 규칙인지 본다).
+     * 지원자 줄이 없는 일정은 유형으로 에이전트를 찾지 않는다(빈 유형과 가른다).
+     */
+    @Test
+    void untypedApplicantsUseThePhdAgentAndAreHiddenLikeOthers() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String phdTech = null;
+        String careerTech = null;
+        for (JsonNode a : apiGet(admin, "/api/v1/agents").expect(200).json.get("items")) {
+            if ("EXPERIENCED".equals(a.get("track").asText()) && "TECH".equals(a.get("interviewType").asText())) {
+                if ("PHD".equals(a.get("applicantType").asText())) {
+                    phdTech = a.get("id").asText();
+                } else if ("CAREER".equals(a.get("applicantType").asText())) {
+                    careerTech = a.get("id").asText();
+                }
+            }
+        }
+        assertThat(phdTech).isNotNull();
+        assertThat(careerTech).isNotNull();
+        // 기업경력+박사 지원자의 기술면접 일정에는 기업체 에이전트가 저장돼 있다
+        String careerPhd = apiGet(admin, BASE + "/applicants?applicantType=CAREER_PHD").expect(200).json.get("items").get(0)
+                .get("applicantId").asText();
+        boolean seen = false;
+        for (ObjectNode r : base) {
+            if (careerPhd.equals(r.get("applicant_id").asText()) && "TECH".equals(r.get("interview_type").asText())) {
+                assertThat(r.get("agent_id").asText()).isEqualTo(careerTech);
+                seen = true;
+            }
+        }
+        assertThat(seen).as("견본의 기업경력+박사 지원자는 기술면접 일정이 있다").isTrue();
+
+        int untypedBefore = apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("untypedCount").asInt();
+        String type = jdbc.queryForObject("SELECT APLCNT_TYPE FROM ITV_EXP_APLCNT_MST WHERE APLCNT_NO = ?", String.class, NO_SCHEDULE);
+        String far = Times.today().plusDays(300).toString();
+        String old = Times.today().minusDays(40).toString();
+        try {
+            jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET APLCNT_TYPE = NULL WHERE APLCNT_NO = ?", NO_SCHEDULE);
+            assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("untypedCount").asInt()).isEqualTo(untypedBefore + 1);
+            // 1. 유형이 없는 지원자의 일정과 지원자 줄이 없는 일정
+            List<ObjectNode> first = new ArrayList<ObjectNode>(base);
+            first.add(row("T3-UNTYPED", NO_SCHEDULE, "TECH", far, "10:00", "11:00", "T동 4호", "E1004"));
+            first.add(row("T3-NOBODY", "EX-NONE-0002", "TECH", far, "13:00", "14:00", "T동 4호", "E1004"));
+            refresh(first, new HashSet<String>());
+            assertThat(status("T3-UNTYPED")).isEqualTo("MATCHED");
+            assertThat(scheduleRepository.findByScheduleNumber("T3-UNTYPED").get().getAgentId()).isEqualTo(phdTech);
+            JsonNode shown = apiGet(admin, BASE + "/schedule?q=" + NO_SCHEDULE).expect(200).json.get("items");
+            assertThat(shown.size()).isEqualTo(1);
+            assertThat(shown.get(0).get("kindMissing").asBoolean()).isFalse();
+            assertThat(status("T3-NOBODY")).isEqualTo("NO_APPLICANT");
+            JsonNode nobody = apiGet(admin, BASE + "/schedule?q=EX-NONE-0002").expect(200).json.get("items");
+            assertThat(nobody.size()).isEqualTo(1);
+            assertThat(nobody.get(0).get("kindMissing").asBoolean()).as("지원자 줄이 없으면 에이전트를 찾지 않는다").isTrue();
+
+            // 2. 맞춰진 일정이 40일 전 것뿐이면 유형이 없어도 숨긴다
+            List<ObjectNode> second = new ArrayList<ObjectNode>(base);
+            second.add(row("T3-UNTYPEDOLD", NO_SCHEDULE, "TECH", old, "10:00", "11:00", "T동 4호", "E1004"));
+            refresh(second, new HashSet<String>());
+            assertThat(status("T3-UNTYPEDOLD")).isEqualTo("MATCHED");
+            JsonNode sync = apiGet(admin, BASE + "/applicant-sync").expect(200).json;
+            assertThat(sync.get("hiddenCount").asInt()).isEqualTo(1);
+            assertThat(sync.get("untypedCount").asInt()).as("숨긴 지원자는 세지 않는다").isEqualTo(untypedBefore);
+            apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(404);
+            assertThat(apiGet(admin, BASE + "/applicants?q=" + NO_SCHEDULE).expect(200).json.get("total").asInt()).isZero();
+            assertThat(apiGet(admin, BASE + "/schedule?q=" + NO_SCHEDULE).expect(200).json.get("items").size()).isZero();
+        } finally {
+            jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET APLCNT_TYPE = ? WHERE APLCNT_NO = ?", type, NO_SCHEDULE);
             removeAddedRows(base);
         }
         assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("hiddenCount").asInt()).isZero();

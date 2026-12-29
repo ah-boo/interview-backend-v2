@@ -911,6 +911,40 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(currentKindOf(jobAgent).getId()).as("고르지 않으면 리포트를 다시 만들지 않는다").isEqualTo(newJobKind.getId());
     }
 
+    /**
+     * 경력은 질문을 20개까지 만든다(2026-12-29 고객 요청. 신입은 10개 그대로): 에이전트의 질문 수를 20 으로 정하면
+     * 질문 묶음의 목표 질문 수도 20 이다(앞에는 10 에서 잘랐다. DB 제약 TRGT_QST_CNT 도 1 ~ 20 이다).
+     */
+    @Test
+    void experiencedQuestionsAreTargetedUpToTwenty() throws Exception {
+        final String admin = login("E1001");
+        applicant = KIND_APPLICANT;
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        awaitSettled();
+        awaitAllSettled();
+        final String url = BASE + "/applicants/" + applicant;
+        JsonNode agent = apiGet(admin, url).expect(200).json.get("interviews").get(0).get("agent");
+        String jobAgent = agent.get("id").asText();
+        JsonNode before = apiGet(admin, "/api/v1/agents/" + jobAgent).expect(200).json;
+        String setting = "/api/v1/agents/" + jobAgent + "/question-setting";
+        String old = "{\"maxQuestions\":" + before.get("maxQuestions").asInt() + ",\"maxFollowUps\":" + before.get("maxFollowUps").asInt() + "}";
+        try {
+            api(HttpMethod.PUT, admin, setting, "{\"maxQuestions\":20,\"maxFollowUps\":" + before.get("maxFollowUps").asInt() + "}").expect(200);
+            api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"TECH\"}").expect(200);
+            awaitSettled();
+            awaitAllSettled();
+            assertThat(currentSetOf(jobAgent).getTargetQuestionCount()).isEqualTo(20);
+            assertThat(apiGet(admin, url).expect(200).json.get("interviews").get(0).get("target").asInt()).isEqualTo(20);
+        } finally {
+            // 다른 테스트가 같은 DB 를 쓴다: 설정과 질문을 앞의 값으로 되돌린다
+            api(HttpMethod.PUT, admin, setting, old).expect(200);
+            api(HttpMethod.POST, admin, url + "/questions/regenerate", "{\"interviewType\":\"TECH\"}");
+            awaitSettled();
+            awaitAllSettled();
+        }
+        assertThat(currentSetOf(jobAgent).getTargetQuestionCount()).isEqualTo(before.get("maxQuestions").asInt());
+    }
+
     /** 모든 지원자의 면접 종류별 리포트 · 기본 질문 만들기가 끝날 때까지(한꺼번에 다시 만들기는 다른 지원자의 것도 접수한다). */
     private void awaitAllSettled() throws Exception {
         await("모든 지원자의 리포트와 질문", new Callable<Boolean>() {

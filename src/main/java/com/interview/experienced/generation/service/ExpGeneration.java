@@ -256,7 +256,7 @@ public class ExpGeneration {
         ExpQuestionSet set = new ExpQuestionSet();
         set.setApplicantNumber(applicantId);
         set.setAgentId(agent.getId());
-        set.setTargetQuestionCount(Integer.valueOf(Math.max(1, Math.min(10, agent.getMaxQuestions()))));
+        set.setTargetQuestionCount(Integer.valueOf(Math.max(1, Math.min(20, agent.getMaxQuestions()))));
         set.setCreationCause(cause);
         set.setLastAttemptedAt(now);
         set.stamp(who, now);

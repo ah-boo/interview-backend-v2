@@ -122,10 +122,15 @@ app:
   # 에이전트 관리(/agents): 면접 종류 이름의 글자 수, 질문 수의 범위(min~max)와 처음 값(default-value)
   agent-config:
     name-max-length: 20
-    # 지원자 한 명에게 만드는 질문의 최대 수
+    # 신입의 질문 수(사용 중인 질문 유형마다 만드는 수)
     max-questions:
       min: 1
       max: 10
+      default-value: 5
+    # 경력의 질문 수(면접 종류 하나의 전체 질문 수. 2026-12-29: 20개까지). DB 제약(MAX_QST_CNT · TRGT_QST_CNT 1~20)과 Agent 가 받는 값의 위 끝(20. app/dsagent/schemas/backend_data.py)을 넘게 올릴 수 없다
+    experienced-max-questions:
+      min: 1
+      max: 20
       default-value: 5
     # 질문마다 붙이는 예상 꼬리 질문의 최대 수
     max-follow-ups:

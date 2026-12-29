@@ -104,7 +104,7 @@ class ExpAgentLookupTest extends ApiTestSupport {
                 "applicantType=EXPERIENCED&detailType=CORP_CAREER_PHD&interviewType=PERSONALITY",
                 "applicantType=EXPERIENCED&detailType=CORP_CAREER_MASTER&interviewType=JOB" }) {
             JsonNode setting = internal(HttpMethod.GET, "/internal/v1/generation-settings?" + keys, null).expect(200).json;
-            assertThat(setting.get("max_questions").asInt()).as(keys).isBetween(1, 10);
+            assertThat(setting.get("max_questions").asInt()).as(keys).isBetween(1, 20);
         }
         internal(HttpMethod.GET, "/internal/v1/generation-settings?" + KEYS + "KIND_NONE", null).expect(404);
         internal(HttpMethod.GET, "/internal/v1/generation-settings?applicantType=EXPERIENCED&detailType=NO_TYPE&interviewType=JOB", null).expect(404);

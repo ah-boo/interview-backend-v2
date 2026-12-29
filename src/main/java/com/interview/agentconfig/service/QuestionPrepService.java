@@ -128,7 +128,7 @@ public class QuestionPrepService {
     @Transactional
     public AgentConfigDtos.PrepDto saveSetting(String agentId, JsonNode body, CurrentUser user) {
         Agent agent = agents.get(agentId);
-        AgentConfigProperties.Range questions = props.getMaxQuestions();
+        AgentConfigProperties.Range questions = props.maxQuestions(agent.getTrack());
         AgentConfigProperties.Range followUps = props.getMaxFollowUps();
         Long maxQuestions = whole(Inputs.get(body, "maxQuestions"));
         Long maxFollowUps = whole(Inputs.get(body, "maxFollowUps"));
@@ -333,7 +333,7 @@ public class QuestionPrepService {
         QuestionGenerationSetting target = new QuestionGenerationSetting();
         target.setAgentId(to.getId());
         if (from == null) {
-            target.setMaxQuestions(props.getMaxQuestions().getDefaultValue());
+            target.setMaxQuestions(props.maxQuestions(to.getTrack()).getDefaultValue());
             target.setMaxFollowUps(props.getMaxFollowUps().getDefaultValue());
             target.stamp(AuditedRow.SYSTEM, now);
             settingRepository.save(target);
@@ -378,7 +378,7 @@ public class QuestionPrepService {
         AgentConfigDtos.PrepSetting settingDto = new AgentConfigDtos.PrepSetting(setting.getMaxQuestions(), setting.getMaxFollowUps(),
                 savedAt, savedBy);
         AgentConfigDtos.Limits limits = new AgentConfigDtos.Limits(
-                new AgentConfigDtos.Limit(props.getMaxQuestions().getMin(), props.getMaxQuestions().getMax()),
+                new AgentConfigDtos.Limit(props.maxQuestions(agent.getTrack()).getMin(), props.maxQuestions(agent.getTrack()).getMax()),
                 new AgentConfigDtos.Limit(props.getMaxFollowUps().getMin(), props.getMaxFollowUps().getMax()));
         return new AgentConfigDtos.PrepDto(nullToEmpty(setting.getBan()), savedAt, savedBy, items, settingDto, limits);
     }

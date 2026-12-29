@@ -33,6 +33,7 @@ import com.interview.experienced.attachment.entity.ExpAttachment;
 import com.interview.experienced.attachment.repository.ExpAttachmentRepository;
 import com.interview.experienced.common.service.ExpKinds;
 import com.interview.experienced.common.service.ExpStore;
+import com.interview.experienced.common.service.ExpTypes;
 import com.interview.experienced.common.service.ExpViews;
 import com.interview.experienced.common.service.ExperiencedProperties;
 import com.interview.experienced.generation.dto.ExpCheckPoint;
@@ -403,10 +404,11 @@ public class ExpQuestions {
             return experienced;
         }
 
-        /** 그 유형 · 그 면접 종류 코드의 에이전트(쓰지 않는 것 포함). 없으면 null. */
+        /** 그 지원자 유형이 쓰는 에이전트 유형({@link ExpTypes#agentType}) · 그 면접 종류 코드의 에이전트(쓰지 않는 것 포함). 없으면 null. */
         AgentConfigDtos.AgentDto agentOf(String typeCode, String interviewType) {
+            String agentType = ExpTypes.agentType(typeCode);
             for (AgentConfigDtos.AgentDto a : experienced()) {
-                if (typeCode.equals(a.getApplicantType()) && interviewType.equals(a.getInterviewType())) {
+                if (agentType.equals(a.getApplicantType()) && interviewType.equals(a.getInterviewType())) {
                     return a;
                 }
             }
@@ -414,7 +416,9 @@ public class ExpQuestions {
         }
 
         /** 그 유형에서 질문을 만드는 면접 종류(사용 여부가 Y이거나 이미 만든 질문이 있는 것, 순서대로. AgentDto.isShown). */
-        List<AgentConfigDtos.AgentDto> kindsFor(String typeCode) {
+        List<AgentConfigDtos.AgentDto> kindsFor(String applicantTypeCode) {
+            // 지원자의 유형(넷 · 유형 없음)을 에이전트 유형(둘)으로 바꿔 찾는다(2026-12-29)
+            String typeCode = ExpTypes.agentType(applicantTypeCode);
             List<AgentConfigDtos.AgentDto> list = kindsByType.get(typeCode);
             if (list == null) {
                 list = new ArrayList<AgentConfigDtos.AgentDto>();

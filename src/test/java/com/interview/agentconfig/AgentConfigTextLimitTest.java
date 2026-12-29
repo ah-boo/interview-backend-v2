@@ -145,7 +145,7 @@ class AgentConfigTextLimitTest extends ApiTestSupport {
 
     /** 경력 · 기업경력+박사 유형에 면접 종류를 새로 만든다. */
     private String newKind(String name, String code) throws Exception {
-        String id = api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER_PHD\",\"name\":\"" + name
+        String id = api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"PHD\",\"name\":\"" + name
                 + "\",\"code\":\"" + code + "\",\"liveEnabled\":true}").expect(200).json.get("id").asText();
         createdKinds.add(id);
         return id;

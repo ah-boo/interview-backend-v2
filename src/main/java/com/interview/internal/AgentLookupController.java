@@ -101,7 +101,8 @@ public class AgentLookupController {
     /** Agent 쪽 유형 코드 → 우리 코드. 신입은 공채만 다르고(API 명세 18.1), 경력은 넷이 다르다(18.5). */
     private static String ourType(Track track, String detailType) {
         if (track == Track.EXPERIENCED) {
-            return ExpTypes.fromAgent(detailType);
+            // 에이전트는 둘뿐이라 넷 가운데 무엇이 와도 그 에이전트 유형으로 찾는다(2026-12-29)
+            return ExpTypes.agentType(ExpTypes.fromAgent(detailType));
         }
         return "OPEN_RECRUIT".equals(detailType) ? "OPEN" : detailType;
     }

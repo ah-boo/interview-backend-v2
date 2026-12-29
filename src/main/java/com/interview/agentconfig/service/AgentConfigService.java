@@ -426,7 +426,7 @@ public class AgentConfigService {
         }
         return true;
     }
-    /** 유형 코드의 이름(ApplicantType 의 이름). 모르는 코드면 코드 그대로, 비어 있으면 null. Agent 요청의 applicantTypeName 에 쓴다. */
+    /** 에이전트 유형 코드의 이름(ApplicantType 의 에이전트 이름). 모르는 코드면 코드 그대로, 비어 있으면 null. Agent 요청의 applicantTypeName 에 쓴다. */
     @Transactional(readOnly = true)
     public String applicantTypeName(String typeCode) {
         if (typeCode == null || typeCode.trim().isEmpty()) {

@@ -104,7 +104,7 @@ CREATE TABLE ITV_EXP_APLCNT_MST (
 );
 COMMENT ON TABLE ITV_EXP_APLCNT_MST IS '경력 지원자. 지원자 한 명(지원 한 건)이 한 줄. 처음 불러올 때 생기고, 채용 시스템에서 수정되면 다시 불러올 때 고친다. 그 밖에는 고치지 않는다';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLCNT_NO IS '지원자ID. 기본 키. 채용 시스템이 지원 한 건마다 새로 만든다(같은 사람이 다시 지원해도 새 ID라 다른 지원자로 본다. 2026-12-05 사용자)';
-COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLCNT_TYPE IS '유형 코드. 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 받을 때(새로 받을 때와 수정된 내용을 받을 때) 서버가 학력 · 근무경력으로 정한다. 어느 유형에도 맞지 않으면 NULL';
+COMMENT ON COLUMN ITV_EXP_APLCNT_MST.APLCNT_TYPE IS '유형 코드. 경력 넷(PHD · CAREER · CAREER_PHD · CAREER_MASTER. 서버 enum ApplicantType). 받을 때(새로 받을 때와 수정된 내용을 받을 때) 서버가 학력 · 근무경력으로 정한다. 어느 유형에도 맞지 않으면 NULL. 화면에 보이는 정보이고, 에이전트는 둘로 묶어 찾는다(2026-12-29): PHD · NULL 은 에이전트 유형 PHD, 나머지 셋은 CAREER';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.NM IS '이름';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.NM_ENC IS '이름 암호문. NM 을 암호화한 값(열쇠가 있으면 되돌린다). 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채우고, 그 뒤 평문 칸 NM 을 지운다(2026-12-17)';
 COMMENT ON COLUMN ITV_EXP_APLCNT_MST.NM_HASH IS '이름 해시. NM 의 해시 값(되돌릴 수 없다). 같은 값을 찾을 때 쓴다. 지금은 늘 NULL: 사내에서 암호화를 붙일 때 채운다(2026-12-17)';

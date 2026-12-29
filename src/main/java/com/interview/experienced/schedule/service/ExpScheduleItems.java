@@ -16,6 +16,7 @@ import com.interview.agentconfig.dto.AgentConfigDtos;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.service.AgentConfigService;
 import com.interview.common.Chunks;
+import com.interview.experienced.common.service.ExpTypes;
 import com.interview.experienced.common.service.ExpViews;
 import com.interview.experienced.schedule.dto.ExpInterviewerRow;
 import com.interview.experienced.schedule.dto.ExpScheduleRow;
@@ -148,8 +149,10 @@ public class ExpScheduleItems {
 
     /** 그 유형 · 그 면접 종류 코드의 면접 종류(ExpQuestions.Ctx.agentOf 와 같다). 없으면 null. */
     static AgentConfigDtos.AgentDto agentOf(List<AgentConfigDtos.AgentDto> agents, String typeCode, String interviewType) {
+        // 지원자의 유형을 에이전트 유형으로 바꿔 찾는다(2026-12-29)
+        String agentType = ExpTypes.agentType(typeCode);
         for (AgentConfigDtos.AgentDto a : agents) {
-            if (typeCode.equals(a.getApplicantType()) && interviewType.equals(a.getInterviewType())) {
+            if (agentType.equals(a.getApplicantType()) && interviewType.equals(a.getInterviewType())) {
                 return a;
             }
         }

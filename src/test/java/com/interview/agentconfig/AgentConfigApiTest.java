@@ -80,10 +80,13 @@ class AgentConfigApiTest extends ApiTestSupport {
                 400, "VALIDATION");
         assertCode(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"NEW_GRAD\",\"applicantType\":\"CAREER\",\"name\":\"다른구분 면접\"}"), 400,
                 "VALIDATION");
+        // 경력 에이전트 유형은 신입박사(석사) · 기업체 둘뿐이다(2026-12-29): 지원자에게만 붙는 유형으로는 만들 수 없다
+        assertCode(api(HttpMethod.POST, admin, AGENTS,
+                "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER_PHD\",\"name\":\"표시용유형 면접\",\"code\":\"T_SHOWN\"}"), 400, "VALIDATION");
     }
 
     @Test
-    void listHasTheFourteenSeededAgents() throws Exception {
+    void listHasTheTenSeededAgents() throws Exception {
         JsonNode items = apiGet(admin, AGENTS).expect(200).json.get("items");
         List<JsonNode> seeded = new ArrayList<JsonNode>();
         for (JsonNode a : items) {
@@ -92,8 +95,8 @@ class AgentConfigApiTest extends ApiTestSupport {
                 seeded.add(a);
             }
         }
-        assertThat(seeded).hasSize(14);
-        String[] types = { "OPEN", "INTERN", "SCHOLARSHIP", "PHD", "CAREER", "CAREER_PHD", "CAREER_MASTER" };
+        assertThat(seeded).hasSize(10);
+        String[] types = { "OPEN", "INTERN", "SCHOLARSHIP", "PHD", "CAREER" }; // 경력 에이전트 유형은 둘이다(2026-12-29)
         for (int n = 0; n < seeded.size(); n++) {
             JsonNode a = seeded.get(n);
             boolean experienced = n >= 6;
@@ -218,7 +221,7 @@ class AgentConfigApiTest extends ApiTestSupport {
                         + "\"include\":{\"good\":true,\"unknown\":true},\"prompt\":\"사실만 쓴다.\"}").expect(200).json;
 
         // parts 를 보내지 않으면 셋 다 복사한다. 면접 AI 사용 여부는 원본의 값.
-        JsonNode copy = api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER_PHD\",\"name\":\"복사본 면접\","
+        JsonNode copy = api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"PHD\",\"name\":\"복사본 면접\","
                 + "\"code\":\"T_COPY\",\"copyFrom\":{\"agentId\":\"" + source + "\"}}").expect(200).json;
         String copyId = remember(copy);
         assertThat(copy.get("liveEnabled").asBoolean()).isTrue();
@@ -263,7 +266,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(apiGet(admin, AGENTS + "/" + source).expect(200).json.get("questionTypes")).hasSize(1);
 
         // 고른 것만 복사한다: 리포트만.
-        String reportOnly = remember(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER_PHD\","
+        String reportOnly = remember(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"PHD\","
                 + "\"name\":\"리포트만 복사\",\"code\":\"T_COPY2\",\"liveEnabled\":false,\"copyFrom\":{\"agentId\":\"" + source
                 + "\",\"parts\":[\"REPORT\"]}}").expect(200).json);
         JsonNode partial = apiGet(admin, AGENTS + "/" + reportOnly).expect(200).json;
@@ -319,7 +322,7 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertThat(off.get("name").asText()).isEqualTo("이름바꿈 면접");
 
         // 경력: 코드를 바꿀 수 있다(쓰인 곳이 없을 때). 형식과 중복을 본다.
-        String experienced = newKind("EXPERIENCED", "CAREER_MASTER", "코드검증 면접", "T_OLD", false);
+        String experienced = newKind("EXPERIENCED", "PHD", "코드검증 면접", "T_OLD", false);
         String expUrl = AGENTS + "/" + experienced;
         assertCode(api(HttpMethod.PATCH, admin, expUrl, "{\"code\":\"hr\"}"), 409, "AGENT_CODE_DUPLICATE");
         assertCode(api(HttpMethod.PATCH, admin, expUrl, "{\"code\":\"한글\"}"), 400, "VALIDATION");
@@ -362,9 +365,9 @@ class AgentConfigApiTest extends ApiTestSupport {
         remember(api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"NEW_GRAD\",\"applicantType\":\"OPEN\",\"name\":\"지우기검증 면접\"}")
                 .expect(200).json);
 
-        // 유형의 마지막 면접 종류는 지울 수 없다. 유형은 정해진 일곱 가지라, 처음 넣은 하나를 잠깐 지움 표시해 두고 확인한 뒤 되돌린다.
-        String kept = seededId("EXPERIENCED", "CAREER_MASTER", "HR");
-        Agent hidden = agentRepository.findById(seededId("EXPERIENCED", "CAREER_MASTER", "TECH")).get();
+        // 유형의 마지막 면접 종류는 지울 수 없다. 에이전트 유형은 정해진 다섯 가지라, 처음 넣은 하나를 잠깐 지움 표시해 두고 확인한 뒤 되돌린다.
+        String kept = seededId("EXPERIENCED", "PHD", "HR");
+        Agent hidden = agentRepository.findById(seededId("EXPERIENCED", "PHD", "TECH")).get();
         hidden.setDeleted(Boolean.TRUE);
         agentRepository.saveAndFlush(hidden);
         try {
@@ -374,7 +377,7 @@ class AgentConfigApiTest extends ApiTestSupport {
             assertThat(error.get("message").asText()).isEqualTo("유형마다 면접 종류가 하나는 있어야 합니다.");
 
             // 하나 더 있으면 지울 수 있다.
-            String second = newKind("EXPERIENCED", "CAREER_MASTER", "둘째 면접", "T_SECOND", false);
+            String second = newKind("EXPERIENCED", "PHD", "둘째 면접", "T_SECOND", false);
             assertThat(apiGet(admin, AGENTS + "/" + kept).expect(200).json.get("last").asBoolean()).isFalse();
             api(HttpMethod.DELETE, admin, AGENTS + "/" + second, null).expect(200);
             assertThat(apiGet(admin, AGENTS + "/" + kept).expect(200).json.get("last").asBoolean()).isTrue();
@@ -578,7 +581,7 @@ class AgentConfigApiTest extends ApiTestSupport {
     @Test
     void importableQuestionTypesComeFromOtherKindsOfTheSameTrack() throws Exception {
         String from = newKind("EXPERIENCED", "CAREER", "가져오기원본 면접", "T_IMP_SRC", false);
-        String to = newKind("EXPERIENCED", "CAREER_PHD", "가져오기대상 면접", "T_IMP_DST", false);
+        String to = newKind("EXPERIENCED", "PHD", "가져오기대상 면접", "T_IMP_DST", false);
         String newGrad = newKind("NEW_GRAD", "OPEN", "가져오기신입 면접", null, null);
         String a = api(HttpMethod.POST, admin, AGENTS + "/" + from + "/question-types", questionType("잦은 이동", "ASK")).expect(200).json.get("id")
                 .asText();
@@ -599,7 +602,7 @@ class AgentConfigApiTest extends ApiTestSupport {
             }
         }
         assertThat(group).as("원본 면접 종류의 묶음").isNotNull();
-        assertThat(group.get("label").asText()).isEqualTo("기업경력 · 가져오기원본 면접");
+        assertThat(group.get("label").asText()).isEqualTo("기업체 · 가져오기원본 면접");
         assertThat(group.get("items")).hasSize(2);
         assertThat(group.get("items").get(0).get("id").asText()).isEqualTo(a);
         assertThat(group.get("items").get(0).get("target").asText()).isEqualTo("RULE");

@@ -193,10 +193,10 @@ public class ExpAutoGeneration {
         });
     }
 
-    /** 만들 수 있는 지원자인가: 유형이 있고, 마지막 면접일이 지나지 않았고, 첨부파일이 모두 끝났다. */
+    /** 만들 수 있는 지원자인가: 마지막 면접일이 지나지 않았고, 첨부파일이 모두 끝났다(유형이 없어도 만든다. 2026-12-29). */
     private static boolean ready(ExpQuestions.Ctx ctx, ObjectNode row) {
         String id = s(row, "applicant_id");
-        if (s(row, "applicant_type").isEmpty() || ctx.data.closed(id)) {
+        if (ctx.data.closed(id)) {
             return false;
         }
         for (ExpAttachment a : ctx.filesOf(id)) {

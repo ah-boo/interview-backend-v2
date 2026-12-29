@@ -12,14 +12,17 @@ import java.util.regex.Pattern;
 
 /**
  * Agent 로 가는 지원자 프로필의 글(에세이 · 연구기관 · 첨부파일의 글 등)에서 지원자 이름 · 학교명 · 연락처를 가린다(2026-12-23 사용자 결정:
- * 첨부파일의 글도 보내되 학교명은 보내지 않는다). 성별 · 나이 · 가족 같은 블라인드 항목이 든 문장은 여기서 가리지 않는다(Agent 가 가리던 것은 2026-12-29 에 없앴다. 다시 막을 자리는 미정: API 명세 18장 머리말).
+ * 첨부파일의 글도 보내되 학교명은 보내지 않는다). 성별 · 나이 · 가족 같은 블라인드 항목이 든 문장은 Agent 가 지원자 자료를 받을 때 가린다(config/blind_rules.yaml. API 명세 18장 머리말).
  * shortcut: 학교의 별칭 · 영문 줄임말과 집 주소, 다른 글자에 바로 붙은 두 글자 이름은 가리지 못한다. 사내에서 먼저 만든 개인정보 정규식을 옮겨 올 때 여기에 더한다.
  */
 public final class ProfileMask {
 
-    static final String NAME = "[지원자]";
-    static final String SCHOOL = "[학교]";
-    static final String CONTACT = "[연락처]";
+    /** 가린 자리에 넣는 말. 괄호를 치면 AI 가 "'[학교]'로만 적혀 있다"처럼 지원자가 그렇게 쓴 것으로 읽는다. */
+    static final String NAME = "지원자";
+    static final String SCHOOL = "학교";
+    static final String CONTACT = "연락처";
+    /** 가리고 나니 가린 말만 남은 값("수상단체: 학교"). 남은 정보가 없어 그 항목을 싣지 않는다. */
+    private static final Pattern ONLY_MASKS = Pattern.compile("[\\s\\p{Punct}·]*(?:(?:" + NAME + "|" + SCHOOL + "|" + CONTACT + ")[\\s\\p{Punct}·]*)+");
 
     private static final Pattern ANY_SCHOOL = Pattern.compile("[가-힣A-Za-z0-9]{1,20}(?:대학교|고등학교)"
             + "|(?:[A-Z][\\w.&'-]{0,30} ){0,6}University(?: of(?: [A-Z][\\w.-]{0,30}){1,4})?");
@@ -61,7 +64,10 @@ public final class ProfileMask {
         }
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         for (Map.Entry<String, Object> e : profile.entrySet()) {
-            out.put(e.getKey(), walk(e.getValue(), rules));
+            Object masked = walk(e.getValue(), rules);
+            if (!gone(e.getValue(), masked)) {
+                out.put(e.getKey(), masked);
+            }
         }
         return out;
     }
@@ -102,18 +108,35 @@ public final class ProfileMask {
         return c < 128 && Character.isLetterOrDigit(c);
     }
 
+    /** 가리고 나니 남은 정보가 없는 값: 가린 말만 남은 글, 그래서 비게 된 줄 · 묶음. 가리기 전부터 그랬던 값은 그대로 둔다. */
+    private static boolean gone(Object before, Object after) {
+        if (after == null || after.equals(before)) {
+            return false;
+        }
+        if (after instanceof String) {
+            return ONLY_MASKS.matcher((String) after).matches();
+        }
+        return after instanceof Map ? ((Map<?, ?>) after).isEmpty() : after instanceof List && ((List<?>) after).isEmpty();
+    }
+
     private static Object walk(Object value, Map<Pattern, String> rules) {
         if (value instanceof Map) {
             Map<Object, Object> out = new LinkedHashMap<Object, Object>();
             for (Map.Entry<?, ?> e : ((Map<?, ?>) value).entrySet()) {
-                out.put(e.getKey(), walk(e.getValue(), rules));
+                Object masked = walk(e.getValue(), rules);
+                if (!gone(e.getValue(), masked)) {
+                    out.put(e.getKey(), masked);
+                }
             }
             return out;
         }
         if (value instanceof List) {
             List<Object> out = new ArrayList<Object>();
             for (Object v : (List<?>) value) {
-                out.add(walk(v, rules));
+                Object masked = walk(v, rules);
+                if (!gone(v, masked)) {
+                    out.add(masked);
+                }
             }
             return out;
         }

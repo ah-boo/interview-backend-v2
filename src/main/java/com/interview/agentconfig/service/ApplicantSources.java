@@ -27,10 +27,14 @@ public final class ApplicantSources {
     /** 시스템 계산 묶음의 키와 이름. 여러 줄의 날짜를 이어 계산하는 값은 AI 가 자주 틀려 서버가 계산해 넣는 자리다. */
     static final String CALC_KEY = "calc";
     static final String CALC_NAME = "시스템 계산";
+    /** 시스템 계산 값이 0 일 때 싣는 말. */
+    static final String NONE = "없음";
 
     private static final Pattern TOKEN = Pattern.compile("「([^」.]+)\\.([^」]+)」");
     private static final Pattern DATE = Pattern.compile("년월|일자|일$|_시작|_종료");
     private static final Pattern NUM = Pattern.compile("학점|점수|만점|학년|년도|등급점수");
+    /** 값이 Y · N 인 항목. AI 가 "재직여부는 N입니다"처럼 그대로 옮겨서 사람 말로 바꿔 싣는다. */
+    private static final Pattern YES_NO = Pattern.compile("여부$|^(?:대표경력|석박사통합|최종학력)$");
     private static final Pattern CODE = Pattern.compile("여부|구분|유형|등급|학력$|계열|학기|최종학력|대표경력|석박사통합|성적");
 
     /** 시스템 계산 항목의 이름(값은 {@link ApplicantMonths} 가 계산한다). */
@@ -77,11 +81,11 @@ public final class ApplicantSources {
     /** 시스템 계산 항목: { 이름, 도움말 }. 구분마다 쓸 수 있는 것이 다르다(신입은 경력 기간이 없다). */
     private static final String[][] CALC_NEW_GRAD = {
             { CALC_GAP, "학업 · 군 복무 · 경력 사이의 가장 긴 빈 기간. 서버가 미리 계산해 넣습니다" },
-            { CALC_SINCE_GRADUATION, "최종 졸업 연월부터 질문을 만드는 날까지의 개월 수(졸업예정이면 0). 서버가 미리 계산해 넣습니다" } };
+            { CALC_SINCE_GRADUATION, "최종 졸업 연월부터 질문을 만드는 날까지의 개월 수(졸업예정이면 없음). 서버가 미리 계산해 넣습니다" } };
     private static final String[][] CALC_EXPERIENCED = {
             { CALC_CAREER, "근무경력의 재직 기간을 모두 더한 값. 서버가 미리 계산해 넣습니다" },
             { CALC_GAP, "학업 · 군 복무 · 근무 · 연구 사이의 가장 긴 빈 기간. 서버가 미리 계산해 넣습니다" },
-            { CALC_SINCE_GRADUATION, "최종 졸업일부터 질문을 만드는 날까지의 개월 수(졸업예정이면 0). 서버가 미리 계산해 넣습니다" } };
+            { CALC_SINCE_GRADUATION, "최종 졸업일부터 질문을 만드는 날까지의 개월 수(졸업예정이면 없음). 서버가 미리 계산해 넣습니다" } };
 
     private ApplicantSources() {
     }
@@ -109,7 +113,7 @@ public final class ApplicantSources {
     /**
      * Agent 로 가는 지원자 프로필(API 명세 4.1 의 candidate.profile). 대상 조건의 「지원자 정보.항목」과 같은 이름으로 싣는다.
      * 이 목록에 있는 항목만 가므로 이름 · 번호 · 학교명 · 블라인드 · 병역은 줄에 있어도 가지 않는다. 비어 있는 항목과 줄이 없는 지원자 정보는 싣지 않는다.
-     * rowsOf: 지원자 정보의 키 → 그 지원자의 줄, calc: 시스템 계산 이름 → 값(null 이면 계산할 수 없는 것이라 싣지 않는다).
+     * rowsOf: 지원자 정보의 키 → 그 지원자의 줄, calc: 시스템 계산 이름 → 개월 수(null 이면 계산할 수 없는 것이라 싣지 않는다. 0 은 "없음"으로, 12 이상은 "11년 8개월"로 싣는다).
      */
     public static Map<String, Object> profile(Track track, Function<String, List<ObjectNode>> rowsOf, Map<String, Integer> calc) {
         Map<String, Object> out = new LinkedHashMap<String, Object>();
@@ -117,8 +121,11 @@ public final class ApplicantSources {
             if (CALC_KEY.equals(source.getKey())) {
                 Map<String, Object> values = new LinkedHashMap<String, Object>();
                 for (AgentConfigDtos.ApplicantFieldDto field : source.getFields()) {
-                    if (calc.get(field.getKey()) != null) {
-                        values.put(field.getName(), calc.get(field.getKey()));
+                    Integer months = calc.get(field.getKey());
+                    // 0 은 "없음"으로 싣는다: 숫자 0 은 AI 가 "공백 0개월"이라 옮겨 날짜와 맞지 않는다고 쓰고,
+                    // 아예 빼면 계산하지 못한 것과 구분되지 않아 AI 가 날짜로 직접 센다(보내지 않는 병역 기간을 공백으로 본다)
+                    if (months != null) {
+                        values.put(field.getName(), months == 0 ? NONE : months < 12 ? (Object) months : years(months));
                     }
                 }
                 if (!values.isEmpty()) {
@@ -148,10 +155,24 @@ public final class ApplicantSources {
             // 자격의 점수 · 만점 0 은 점수가 없는 자격이다
             boolean noScore = field.getKey().endsWith("score") && text.matches("0(\\.0*)?");
             if (!text.isEmpty() && !noScore) {
-                values.put(field.getName(), text);
+                values.put(field.getName(), words(field.getName(), text));
             }
         }
         return values;
+    }
+
+    /** 140 → "11년 8개월". AI 에게 나누게 하면 틀릴 수 있고, 숫자를 남기면 "140개월"로 옮긴다. */
+    static String years(int months) {
+        return months / 12 + "년" + (months % 12 == 0 ? "" : " " + months % 12 + "개월");
+    }
+
+    /** Y · N 을 사람 말로. Y · N 이 아닌 값("졸업", "학사")은 그대로다. */
+    static String words(String name, String text) {
+        if (!YES_NO.matcher(name).find() || !text.matches("[YyNn]")) {
+            return text;
+        }
+        boolean yes = "Y".equalsIgnoreCase(text);
+        return "재직여부".equals(name) ? (yes ? "재직 중" : "퇴사") : (yes ? "예" : "아니오");
     }
 
     /** 대상 조건 글에 든 「지원자 정보.항목」 가운데 이 구분에서 고를 수 있는 것을 나온 순서대로(같은 것은 한 번) 꺼낸다. */

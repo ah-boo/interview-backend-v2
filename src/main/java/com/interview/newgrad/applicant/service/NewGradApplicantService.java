@@ -1009,8 +1009,17 @@ public class NewGradApplicantService {
 
     // ---- 면접 질문 엑셀 내려받기 ----
 
+    /** 질문 엑셀에 내려주는 질문 상태와 "질문 상태" 열에 적는 말(화면의 배지와 같은 말). */
+    private static final Map<String, String> EXPORT_STATUS = new HashMap<String, String>();
+    static {
+        EXPORT_STATUS.put("OK", "정상");
+        EXPORT_STATUS.put("SHORT", "개수 부족");
+        EXPORT_STATUS.put("FALLBACK", "대체 질문");
+    }
+
     /**
-     * 정상(OK)으로 만들어진 지원자 × 면접 종류의 질문만, 한 줄에 질문 하나. 범위: 전체 또는 면접일 하루(date).
+     * 질문 상태가 정상 · 개수 부족 · 대체 질문인 지원자 × 면접 종류의 만들어진 질문을, 한 줄에 질문 하나(2026-12-29 고객 요청. 앞에는 정상만).
+     * 실패 · 만들기 전 · 만드는 중은 뺀다. 범위: 전체 또는 면접일 하루(date).
      * interviewTypes: 쉼표로 이은 면접 종류 코드(없으면 모두). followUps=N 이면 예상 꼬리 질문 열을 뺀다.
      * countOnly=Y 면 줄 없이 수만 준다(창을 열 때). 화면이 이 줄로 엑셀 파일을 만든다.
      */
@@ -1094,7 +1103,8 @@ public class NewGradApplicantService {
                 if (!types.contains(set.agent.getInterviewType())) {
                     continue;
                 }
-                if ("OK".equals(set.status) && set.count > 0 && set.current != null) {
+                // 2026-12-29(고객 요청 · 사용자 결정): 정상뿐 아니라 개수 부족 · 대체 질문도 만들어진 질문을 내려준다(상태는 "질문 상태" 열에)
+                if (EXPORT_STATUS.containsKey(set.status) && set.count > 0 && set.current != null) {
                     ok.add(set);
                 } else {
                     bad = true;
@@ -1152,7 +1162,7 @@ public class NewGradApplicantService {
             return out;
         }
         if (questionCount == 0) {
-            throw ApiException.conflict("QUESTION_EXPORT_EMPTY", "받을 수 있는 질문이 없습니다. 정상적으로 만들어진 질문만 받을 수 있습니다.");
+            throw ApiException.conflict("QUESTION_EXPORT_EMPTY", "받을 수 있는 질문이 없습니다. 질문 상태가 정상 · 개수 부족 · 대체 질문인 것만 받을 수 있습니다.");
         }
         // 줄 순서: 면접일 → 조 → 순번. 일정이 없는 지원자는 맨 뒤에 접수번호 순
         List<ObjectNode> ordered = new ArrayList<ObjectNode>(okSets.keySet());
@@ -1192,7 +1202,7 @@ public class NewGradApplicantService {
         }
         out.put("sheetName", "면접 질문");
         ArrayNode columns = out.putArray("columns");
-        for (String c : new String[] { "번호", "면접일", "조", "순번", "접수번호", "지원자", "유형", "지원 직군", "면접 종류", "질문 순서", "질문 유형", "질문" }) {
+        for (String c : new String[] { "번호", "면접일", "조", "순번", "접수번호", "지원자", "유형", "지원 직군", "면접 종류", "질문 상태", "질문 순서", "질문 유형", "질문" }) {
             columns.add(c);
         }
         for (int i = 1; i <= follow; i++) {
@@ -1222,6 +1232,7 @@ public class NewGradApplicantService {
                     line.add(type == null ? NewGradCandidates.typeCode(r) : type.getLabel());
                     line.add(s(r, "job_category"));
                     line.add(set.agent.getName());
+                    line.add(EXPORT_STATUS.get(set.status));
                     line.add(q.path("order").asInt());
                     line.add(q.path("typeName").asText(""));
                     line.add(q.path("text").asText(""));
@@ -1240,7 +1251,7 @@ public class NewGradApplicantService {
         }
         // 열 너비(글자 수). 질문 · 꼬리 질문 열은 넓게
         ArrayNode widths = out.putArray("widths");
-        for (int wdt : new int[] { 6, 11, 7, 6, 12, 9, 7, 16, 10, 8, 18, 60 }) {
+        for (int wdt : new int[] { 6, 11, 7, 6, 12, 9, 7, 16, 10, 10, 8, 18, 60 }) {
             widths.add(wdt);
         }
         for (int i = 0; i < follow; i++) {

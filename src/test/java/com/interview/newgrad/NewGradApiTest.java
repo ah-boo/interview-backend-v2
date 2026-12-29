@@ -22,6 +22,7 @@ import com.interview.common.json.Json;
 import com.interview.newgrad.applicant.service.NewGradApplicantService;
 import com.interview.newgrad.common.service.NewGradKinds;
 import com.interview.newgrad.common.service.NewGradStore;
+import com.interview.newgrad.generation.entity.NewGradQuestionSet;
 import com.interview.newgrad.generation.service.NewGradCandidates;
 import com.interview.newgrad.schedule.service.NewGradScheduleService;
 import com.interview.newgrad.season.service.NewGradSeasons;
@@ -42,6 +43,8 @@ class NewGradApiTest extends ApiTestSupport {
     private NewGradScheduleService scheduleService;
     @Autowired
     private NewGradSeasons rowSeasons;
+    @Autowired
+    private com.interview.newgrad.generation.repository.NewGradQuestionSetRepository questionSetRepository;
     private Map<String, List<ObjectNode>> rowsBefore;
 
     @BeforeEach
@@ -410,19 +413,53 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(keepWarn.get("questions").get(0).get("followRegenerated").get(0).asBoolean()).isTrue();
         assertThat(keepWarn.get("briefChanged").asBoolean()).as("고르지 않은 질문은 앞의 리포트로 만든 것").isTrue();
 
-        // 질문 엑셀: 정상으로 만들어진 것만. 창을 열 때는 수만 받는다
+        // 질문 엑셀: 정상 · 개수 부족 · 대체 질문인 것(2026-12-29 고객 요청. 앞에는 정상만). 창을 열 때는 수만 받는다
         JsonNode count = apiGet(admin, BASE + "/questions/export?countOnly=Y").expect(200).json;
         assertThat(count.get("applicants").asInt()).isEqualTo(3);
         assertThat(count.get("questions").asInt()).isEqualTo(30);
         assertThat(count.has("rows")).isFalse();
         JsonNode export = apiGet(admin, BASE + "/questions/export?date=" + future + "&interviewTypes=JOB&followUps=N").expect(200).json;
         assertThat(export.get("rows").size()).isEqualTo(5);
-        assertThat(export.get("columns").size()).as("예상 꼬리 질문 열이 없다").isEqualTo(14);
+        assertThat(export.get("columns").size()).as("예상 꼬리 질문 열이 없다").isEqualTo(15);
+        assertThat(export.get("columns").get(9).asText()).isEqualTo("질문 상태");
+        assertThat(export.get("widths").size()).isEqualTo(15);
+        assertThat(export.get("rows").get(0).get(9).asText()).isEqualTo("정상");
+        assertThat(export.get("rows").get(0).get(10).asInt()).as("질문 순서").isEqualTo(1);
         assertThat(export.get("rows").get(0).get(4).asText()).isEqualTo("QG-0001");
         assertThat(export.get("rows").get(0).get(2).asText()).isEqualTo("QA1");
         assertThat(apiGet(admin, BASE + "/questions/export?date=2000-01-01").expect(404).json.get("code").asText())
                 .isEqualTo("SCHEDULE_DAY_NOT_FOUND");
         assertThat(apiGet(admin, BASE + "/questions/export?interviewTypes=NOPE").expect(400).json.get("code").asText()).isEqualTo("VALIDATION");
+
+        // 개수 부족 · 대체 질문도 만들어진 질문이 내려가고 상태가 적힌다
+        List<NewGradQuestionSet> current = new java.util.ArrayList<NewGradQuestionSet>();
+        for (NewGradQuestionSet made : questionSetRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(rowSeasons.findDefault().getId(),
+                java.util.Collections.singletonList("QG-0001"))) {
+            if (made.isCurrent()) {
+                current.add(made);
+            }
+        }
+        String day = BASE + "/questions/export?date=" + future + "&interviewTypes=JOB&followUps=N";
+        try {
+            assertThat(statusOnExport(admin, day, current, NewGradQuestionSet.SHORT)).isEqualTo("개수 부족");
+            assertThat(statusOnExport(admin, day, current, NewGradQuestionSet.FALLBACK)).isEqualTo("대체 질문");
+        } finally {
+            mark(current, NewGradQuestionSet.OK);
+        }
+    }
+
+    private String statusOnExport(String admin, String url, List<NewGradQuestionSet> sets, String result) throws Exception {
+        mark(sets, result);
+        JsonNode rows = apiGet(admin, url).expect(200).json.get("rows");
+        assertThat(rows.size()).as("질문 수는 그대로").isEqualTo(5);
+        return rows.get(0).get(9).asText();
+    }
+
+    private void mark(List<NewGradQuestionSet> sets, String result) {
+        for (NewGradQuestionSet set : sets) {
+            set.setGenerationResult(result);
+        }
+        questionSetRepository.saveAll(sets);
     }
 
     @Test

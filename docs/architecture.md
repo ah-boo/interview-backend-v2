@@ -135,5 +135,5 @@ POST /rooms/{ERM}/end             LIVE → ENDED. ITV_EXP_INTV_RPT 에 PENDING(�
 
 1. **올리기 · 가져오기**: 신입은 `newgrad-columns.yml` 의 `blind` 열을 읽지 않는다. 경력은 받은 블라인드 항목을 저장하지 않고 이름만 남긴다(`ExpCandidates`).
 2. **Agent 로 가는 자료**: 지원자 프로필(Agent 가 읽어 가는 지원자 조회의 `profile`. API 명세 18.3 · 18.5)은 `agentconfig.service.ApplicantSources` 의 목록에 있는 항목만 싣는다. 이름 · 수험번호 · 블라인드 · 병역은 목록에 없다(2026-12-16). 방 context 에도 넣지 않는다(`ExpRoomCallbacks`).
-3. **글 속의 표현**(자소서에 가족 이야기를 쓴 경우 등)은 **지금 아무도 가리지 않는다(2026-12-29)**. 그 전에는 Agent 가 모델에 보내기 전에 가리고 결과도 다시 검사했는데, Agent 의 모델 호출부는 호출만 하기로 하면서 뺐다. 지원자 pk(접수번호 · 지원자 번호가 들어 있다)도 AI 지시문에서 빼지 않는다. 다시 막을 자리(백엔드나 다른 방법)는 정하지 않았다(API 명세 18장 머리말). `excluded` 는 2026-12-24 전에 만든 리포트에만 남아 있다. 글 속의 이름 · 학교명 · 연락처는 백엔드가 먼저 가린다(`ProfileMask`).
+3. **글 속의 표현**(자소서에 가족 이야기를 쓴 경우 등)은 Agent 가 지원자 자료를 받을 때 가린다(2026-12-29. agent `app/dsagent/blind_guard.py`). 모델이 쓴 결과는 다시 검사하지 않고, 지원자 pk(접수번호 · 지원자 번호가 들어 있다)는 AI 지시문에서 빼지 않는다(API 명세 18장 머리말). `excluded` 는 2026-12-24 전에 만든 리포트에만 남아 있다. 글 속의 이름 · 학교명 · 연락처는 백엔드가 먼저 가린다(`ProfileMask`).
 4. `BlindFieldTest` 가 DB · 응답 · Agent 요청 · 방 context 에 블라인드 값이 없는지 검사한다.

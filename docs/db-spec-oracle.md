@@ -743,7 +743,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | PK, 참조 | 기본 키. 어느 에이전트의 질문 준비인가(1 : 1) → ITV_AGENT_MST.AGENT_ID |
-| 2 | `MAX_QST_CNT` | 최대 질문 수 | NUMBER(2) | N |  | 1~10. 처음 5. 신입은 사용 중인 질문 유형마다 만드는 수(2026-12-28), 경력은 면접 종류 하나의 전체 수 |
+| 2 | `MAX_QST_CNT` | 최대 질문 수 | NUMBER(2) | N |  | 신입 1~10 · 경력 1~20(2026-12-29. 구분마다의 범위는 서버가 본다). 처음 5. 신입은 사용 중인 질문 유형마다 만드는 수(2026-12-28), 경력은 면접 종류 하나의 전체 수 |
 | 3 | `EXPT_FLW_CNT` | 예상 꼬리 질문 수 | NUMBER(1) | N |  | 0~4. 처음 2 |
 | 4 | `BAN_QST` | 금지 질문 | VARCHAR2(1000 CHAR) | Y |  | 공통 금지 질문. 이 에이전트의 모든 질문 유형에 쓴다 |
 | 5 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM |
@@ -755,7 +755,7 @@ erDiagram
 - 기본 키 `PK_ITV_QST_GEN_SET`: (`AGENT_ID`)
 - 참조(제약 없음): (AGENT_ID) → `ITV_AGENT_MST`(AGENT_ID)
 - CHECK `CK_ITV_QST_GEN_SET_01`: `(DEL_YN IN ('Y', 'N'))`
-- CHECK `CK_ITV_QST_GEN_SET_02`: `(MAX_QST_CNT BETWEEN 1 AND 10)`
+- CHECK `CK_ITV_QST_GEN_SET_02`: `(MAX_QST_CNT BETWEEN 1 AND 20)`
 - CHECK `CK_ITV_QST_GEN_SET_03`: `(EXPT_FLW_CNT BETWEEN 0 AND 4)`
 
 <a id="ITV_QST_TYPE"></a>
@@ -2049,7 +2049,7 @@ erDiagram
 | 10 | `GEN_RSLT` | 생성 결과 | VARCHAR2(20 CHAR) | N |  | 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED |
 | 11 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) · PREVIOUS_INTERVIEW(기술면접의 AI 리포트가 끝나 HR면접 것을 다시 만듦, 자동. 2026-12-21) |
 | 12 | `REGEN_SCOPE` | 만든 범위 | VARCHAR2(20 CHAR) | N |  | ALL(전체) · SELECTED(고른 질문만) |
-| 13 | `TRGT_QST_CNT` | 목표 질문 수 | NUMBER(2) | N |  | 1~10. 질문 준비의 최대 질문 수를 옮겨 적는다 |
+| 13 | `TRGT_QST_CNT` | 목표 질문 수 | NUMBER(2) | N |  | 1~20(2026-12-29 앞에는 10까지). 질문 준비의 최대 질문 수를 옮겨 적는다 |
 | 14 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
 | 15 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25) |
 | 16 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
@@ -2082,7 +2082,7 @@ erDiagram
 - CHECK `CK_ITV_EXP_QST_MST_02`: `(REGEXP_LIKE(QST_SET_ID, '^EQS[0-9]{16}$'))`
 - CHECK `CK_ITV_EXP_QST_MST_03`: `(REGEN_SCOPE IN ('ALL', 'SELECTED'))`
 - CHECK `CK_ITV_EXP_QST_MST_04`: `((REGEN_SCOPE = 'ALL' AND BASE_QST_SET_ID IS NULL) OR (REGEN_SCOPE = 'SELECTED' AND BASE_QST_SET_ID IS NOT NULL))`
-- CHECK `CK_ITV_EXP_QST_MST_05`: `(TRGT_QST_CNT BETWEEN 1 AND 10)`
+- CHECK `CK_ITV_EXP_QST_MST_05`: `(TRGT_QST_CNT BETWEEN 1 AND 20)`
 - CHECK `CK_ITV_EXP_QST_MST_06`: `(GEN_RSLT IN ('RUNNING', 'RETRY', 'OK', 'SHORT', 'FALLBACK', 'FAILED'))`
 - CHECK `CK_ITV_EXP_QST_MST_07`: `((GEN_RSLT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_RSLT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
 - CHECK `CK_ITV_EXP_QST_MST_08`: `(CUR_YN = 'N' OR GEN_RSLT IN ('OK', 'SHORT', 'FALLBACK'))`

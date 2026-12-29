@@ -174,6 +174,16 @@ class NewGradGenerationTest extends ApiTestSupport {
                     setRepository.save(set);
                 }
             }
+            // 질문 엑셀: 고른 질문만 다시 만드는 중인 면접 종류는 앞의 질문이 보여도 내려주지 않는다(2026-12-29 PR 검토)
+            ApiTestSupport.Result export = apiGet(admin, BASE + "/questions/export?interviewTypes=JOB&followUps=N");
+            if (export.status == 200) {
+                for (JsonNode row : export.json.get("rows")) {
+                    assertThat(row.get(4).asText()).as("다시 만드는 중인 지원자의 질문").isNotEqualTo("GE-0001");
+                }
+            } else {
+                assertThat(export.status).isEqualTo(409);
+                assertThat(export.json.get("code").asText()).isEqualTo("QUESTION_EXPORT_EMPTY");
+            }
             ApiTestSupport.Result whole = api(HttpMethod.POST, admin, url + "/questions/regenerate", "{}");
             if (whole.status == 200) {
                 assertThat(job(whole.json).get("partialRunning").asBoolean()).as("JOB 은 접수하지 않는다").isTrue();

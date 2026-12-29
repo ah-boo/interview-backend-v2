@@ -30,7 +30,7 @@ description: 지원자 입력 경로를 바꾸거나 늘릴 때 쓴다. 신입 �
 | --- | --- |
 | 열 이름 | 그 열의 `names` 에 더한다 |
 | 열 순서 | 고칠 것 없음(열 이름으로 찾는다) |
-| 블라인드 열 추가 | `- { key: …, names: [병역사항], blind: military }` |
+| 블라인드 열 추가 | `- { key: …, names: [국적], blind: nationality }` |
 | 값 모양 | `kind`(text · int · number · date · ym · yn) |
 | 필수 열 | `required: true`(없으면 400 `HEADER_MISSING`) |
 

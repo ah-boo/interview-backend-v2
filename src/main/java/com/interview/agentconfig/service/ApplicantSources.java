@@ -31,6 +31,8 @@ public final class ApplicantSources {
     private static final Pattern TOKEN = Pattern.compile("「([^」.]+)\\.([^」]+)」");
     private static final Pattern DATE = Pattern.compile("년월|일자|일$|_시작|_종료");
     private static final Pattern NUM = Pattern.compile("학점|점수|만점|학년|년도|등급점수");
+    /** 값이 Y · N 인 항목. AI 가 "재직여부는 N입니다"처럼 그대로 옮겨서 사람 말로 바꿔 싣는다. */
+    private static final Pattern YES_NO = Pattern.compile("여부$|^(?:대표경력|석박사통합|최종학력)$");
     private static final Pattern CODE = Pattern.compile("여부|구분|유형|등급|학력$|계열|학기|최종학력|대표경력|석박사통합|성적");
 
     /** 시스템 계산 항목의 이름(값은 {@link ApplicantMonths} 가 계산한다). */
@@ -109,7 +111,7 @@ public final class ApplicantSources {
     /**
      * Agent 로 가는 지원자 프로필(API 명세 4.1 의 candidate.profile). 대상 조건의 「지원자 정보.항목」과 같은 이름으로 싣는다.
      * 이 목록에 있는 항목만 가므로 이름 · 번호 · 학교명 · 블라인드 · 병역은 줄에 있어도 가지 않는다. 비어 있는 항목과 줄이 없는 지원자 정보는 싣지 않는다.
-     * rowsOf: 지원자 정보의 키 → 그 지원자의 줄, calc: 시스템 계산 이름 → 값(null 이면 계산할 수 없는 것이라 싣지 않는다).
+     * rowsOf: 지원자 정보의 키 → 그 지원자의 줄, calc: 시스템 계산 이름 → 개월 수(null 이면 계산할 수 없는 것이라 싣지 않는다. 0 도 싣지 않고, 12 이상은 "11년 8개월"로 싣는다).
      */
     public static Map<String, Object> profile(Track track, Function<String, List<ObjectNode>> rowsOf, Map<String, Integer> calc) {
         Map<String, Object> out = new LinkedHashMap<String, Object>();
@@ -117,8 +119,10 @@ public final class ApplicantSources {
             if (CALC_KEY.equals(source.getKey())) {
                 Map<String, Object> values = new LinkedHashMap<String, Object>();
                 for (AgentConfigDtos.ApplicantFieldDto field : source.getFields()) {
-                    if (calc.get(field.getKey()) != null) {
-                        values.put(field.getName(), calc.get(field.getKey()));
+                    Integer months = calc.get(field.getKey());
+                    // 0 은 싣지 않는다: AI 가 "공백 0개월"을 날짜와 견줘 맞지 않는다고 쓴다
+                    if (months != null && months != 0) {
+                        values.put(field.getName(), months < 12 ? (Object) months : years(months));
                     }
                 }
                 if (!values.isEmpty()) {
@@ -148,10 +152,24 @@ public final class ApplicantSources {
             // 자격의 점수 · 만점 0 은 점수가 없는 자격이다
             boolean noScore = field.getKey().endsWith("score") && text.matches("0(\\.0*)?");
             if (!text.isEmpty() && !noScore) {
-                values.put(field.getName(), text);
+                values.put(field.getName(), words(field.getName(), text));
             }
         }
         return values;
+    }
+
+    /** 140 → "11년 8개월". AI 에게 나누게 하면 틀릴 수 있고, 숫자를 남기면 "140개월"로 옮긴다. */
+    static String years(int months) {
+        return months / 12 + "년" + (months % 12 == 0 ? "" : " " + months % 12 + "개월");
+    }
+
+    /** Y · N 을 사람 말로. Y · N 이 아닌 값("졸업", "학사")은 그대로다. */
+    static String words(String name, String text) {
+        if (!YES_NO.matcher(name).find() || !text.matches("[YyNn]")) {
+            return text;
+        }
+        boolean yes = "Y".equalsIgnoreCase(text);
+        return "재직여부".equals(name) ? (yes ? "재직 중" : "퇴사") : (yes ? "예" : "아니오");
     }
 
     /** 대상 조건 글에 든 「지원자 정보.항목」 가운데 이 구분에서 고를 수 있는 것을 나온 순서대로(같은 것은 한 번) 꺼낸다. */

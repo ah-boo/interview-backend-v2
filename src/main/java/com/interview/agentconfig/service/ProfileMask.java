@@ -17,9 +17,12 @@ import java.util.regex.Pattern;
  */
 public final class ProfileMask {
 
-    static final String NAME = "[지원자]";
-    static final String SCHOOL = "[학교]";
-    static final String CONTACT = "[연락처]";
+    /** 가린 자리에 넣는 말. 괄호를 치면 AI 가 "'[학교]'로만 적혀 있다"처럼 지원자가 그렇게 쓴 것으로 읽는다. */
+    static final String NAME = "지원자";
+    static final String SCHOOL = "학교";
+    static final String CONTACT = "연락처";
+    /** 가리고 나니 가린 말만 남은 값("수상단체: 학교"). 남은 정보가 없어 그 항목을 싣지 않는다. */
+    private static final Pattern ONLY_MASKS = Pattern.compile("(?:(?:" + NAME + "|" + SCHOOL + "|" + CONTACT + ")[\\s,·/]*)+");
 
     private static final Pattern ANY_SCHOOL = Pattern.compile("[가-힣A-Za-z0-9]{1,20}(?:대학교|고등학교)"
             + "|(?:[A-Z][\\w.&'-]{0,30} ){0,6}University(?: of(?: [A-Z][\\w.-]{0,30}){1,4})?");
@@ -106,7 +109,11 @@ public final class ProfileMask {
         if (value instanceof Map) {
             Map<Object, Object> out = new LinkedHashMap<Object, Object>();
             for (Map.Entry<?, ?> e : ((Map<?, ?>) value).entrySet()) {
-                out.put(e.getKey(), walk(e.getValue(), rules));
+                Object masked = walk(e.getValue(), rules);
+                if (masked instanceof String && !masked.equals(e.getValue()) && ONLY_MASKS.matcher((String) masked).matches()) {
+                    continue;
+                }
+                out.put(e.getKey(), masked);
             }
             return out;
         }

@@ -1289,7 +1289,7 @@ Agent 의 결과(18.6)를 백엔드가 이 모양으로 옮겨 저장한다. 화
   - 면접일과 상관없이 표시는 읽고 바꿀 수 있다(2026-12-15 사용자 결정: 면접 당일에만 받는 규칙은 두지 않는다).
 - **참석 기록(2026-12-17 더함)**: 면접위원이 **면접일에** 면접 방에 들어오면 서버가 그 사람의 참석을 DB 에 남긴다(신입 `ITV_NEW_INTVR_SCHD.ATND_YN`, 경력 `ITV_EXP_INTV_SCHD_INTVR.ATND_YN`). 2026-12-18 부터 응답에 낸다: 관리자 일정 응답의 `interviewers[].attended`(10.2 · 11.2)와 아래 "접속 중".
   - 신입: 조 면접 화면은 열려 있는 동안 `POST …/presence` 를 부르고, 면접일이면 이 호출이 참석도 남긴다(2026-12-18 부터. 아래 "접속 중"). `POST …/enter`(요청 본문 없음. 여러 번 불러도 같다)는 앞 판의 화면을 위해 남아 있고 지금 화면은 부르지 않는다. 조 준비 화면은 부르지 않는다. 경력: `POST /interviews/{EIV}/room`(17.1)이 같은 일을 한다.
-  - 면접일이 아니면 기록하지 않고 똑같이 204 로 답한다. 이미 참석이면 그대로 둔다. **불참이라는 값은 없다**: 비어 있으면 아직 들어오지 않은 것이다.
+  - 면접일이 아니면 기록하지 않고 답은 같다(`…/presence` 는 접속 중 목록, `…/enter` 는 204). 이미 참석이면 그대로 둔다. **불참이라는 값은 없다**: 비어 있으면 아직 들어오지 않은 것이다.
   - 내가 들어가는 조가 아니면 404 `GROUP_NOT_FOUND`, 볼 수 없는 시즌이면 404 `SEASON_NOT_OPEN`. 화면은 이 호출이 실패해도 알리지 않고 그대로 쓴다.
 - **접속 중(2026-12-18 더함. 사용자 요청: 면접 방에서 어느 면접위원이 들어왔는지 보고, 나중에 관리에도 쓴다)**: 화면이 "지금 있다"고 알리는 호출 하나가 내 기록을 남기고 그 방 면접위원 모두의 참석 · 접속 중을 돌려준다. Agent 를 거치지 않는다(실시간 기능을 쓰지 않는 면접 · 신입 조 면접도 같다).
   - 신입 `POST /me/new-grad/seasons/{seasonId}/groups/{type}/{code}/presence`, 경력 `POST /me/experienced/interviews/{id}/presence`(12.2). 요청 본문 없음. 화면은 **들어올 때 한 번, 그 뒤 20초쯤마다** 부른다(화면이 가려져 있어도. 화면을 닫으면 멈춘다).
@@ -1398,7 +1398,7 @@ Agent 의 결과(18.6)를 백엔드가 이 모양으로 옮겨 저장한다. 화
               "lastSucceededAt": "2026-11-29T02:14:08+09:00" } }
 ```
 
-- `enabled` · `start` · `end` · `parallel`: 설정값(`app.briefing.night.*`). 시각은 업무 시간대다. `parallel` 은 동시에 만드는 수(1 또는 2).
+- `enabled` · `start` · `end` · `parallel`: 설정값(`app.briefing.night.*`). 시각은 업무 시간대다. `parallel` 은 동시에 만드는 수(1 또는 2. 지금은 1 로 둔다).
 - `inWindow`: 지금이 그 시간대 안이고 켜져 있다.
 - `pending`: 저녁 자동 생성이 만들 것의 수(신입의 지원자 × 면접 종류). 아직 만든 적이 없는 것, 지원자 정보가 바뀌어 다시 만들 것, 기본 질문은 있는데 사용 중인 페르소나의 묶음이 빠진 것을 센다. 면접일이 지난 것, 만들었다가 실패한 것은 빠진다. 면접일 당일 것은 든다(2026-12-16).
 - `active`: 지금 만드는 중인 신입 질문 묶음의 수(페르소나 묶음도 센다. 다시 시도를 기다리는 것은 세지 않는다).
@@ -1795,7 +1795,7 @@ Agent 가 만드는 동안 읽는 조회다. 모두 GET 이고 10초 안에 답�
 
 - 한 말의 순서: `transcript.partial`(한 번) → `question.matched` · `question.candidate` · `question.impromptu` · `followup.matched` 가운데 하나(면접위원의 말일 때) → `transcript.final`.
 - `question.candidate`: 준비된 질문을 물은 것 같지만 확실하지 않다. 마이크 단말의 화면이 "이 질문을 하셨나요?"를 묻고, "네"면 `question.asked` 를 보내고 물었음으로 표시한다. `question.impromptu`: 준비하지 않은 질문이다. 화면은 표시를 바꾸지 않는다.
-- `error` 의 `code`: `STT_FAILED` · `STT_NOT_CONFIGURED`(음성 인식), `NO_CONTEXT`(꼬리 질문을 만들 말이 아직 없음), `INTERNAL_ERROR`, 그리고 연결을 끊기 바로 앞의 `AUTH_REQUIRED` · `INVALID_TICKET`(4401) · `AUDIO_ALREADY_CONNECTED`(4409). 첫 `auth` 는 붙은 뒤 10초 안에 보내야 한다(넘으면 4401).
+- `error` 의 `code`: `STT_FAILED` · `STT_NOT_CONFIGURED`(음성 인식), `GENERATION_FAILED` · `LLM_NOT_CONFIGURED`(AI 호출), `NO_CONTEXT`(꼬리 질문을 만들 말이 아직 없음), `INTERNAL_ERROR`, 그리고 연결을 끊기 바로 앞의 `AUTH_REQUIRED` · `INVALID_TICKET` · `BACKEND_UNAVAILABLE` · `BACKEND_REJECTED` · `NOT_FOUND`(4401. 뒤의 셋은 입장권이나 방 자료를 백엔드에서 받지 못했을 때) · `INVALID_TYPE_COMBINATION`(4403) · `AUDIO_ALREADY_CONNECTED`(4409). 첫 `auth` 는 붙은 뒤 10초 안에 보내야 한다(넘으면 4401).
 - `origin: LIVE` 는 화면 · 저장에서 `ANSWER` 로 본다(9.3).
 - 닫힘 코드: 4401(입장권이 틀렸거나, 방을 여는 동안 백엔드 조회가 실패했다. 화면은 새 입장권으로 다시 붙어 본다), 4403(실시간을 쓸 수 없는 면접), 4409(마이크 단말이 이미 있다). 4403 · 4409 · 1000 은 다시 붙지 않는다.
 - **마이크 단말이 끊긴 것을 알려 주는 이벤트가 없다.** 듣기 전용 화면은 1분 동안 받아 적은 말이 없으면 "이어 받기"를 보여 주고, 다른 단말이 아직 맡고 있으면 4409 로 듣기 전용에 남는다.

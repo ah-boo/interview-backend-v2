@@ -27,14 +27,13 @@ API 명세는 세 레포가 함께 쓰는 약속이다. 원본은 프로젝트 �
 
 1. 변경안을 적는다: 무엇을(경로·필드·타입·예시 JSON), 왜, 영향받는 레포.
 2. 세 명에게 알리고 합의한다. **코드부터 고치지 않는다.**
-3. 원본 문서를 고친다 → 같은 날 세 레포의 복사본(`docs/contract/api-contract.md`)을 갱신한다. 복사본 갱신은 그것만 담은 작은 PR 로 먼저 합친다(제목에 `[API 변경]`, 세 명 모두 확인). 코드는 그 뒤에 따로 올린다.
+3. 원본 문서를 고친다 → 같은 날 frontend · backend 의 복사본(`docs/contract/api-contract.md`)을 갱신한다. 복사본 갱신은 그것만 담은 작은 PR 로 먼저 합친다(제목에 `[API 변경]`, 세 명 모두 확인). 코드는 그 뒤에 따로 올린다.
 4. 구현 순서는 아래 "배포 순서"를 따른다. 이 레포의 예:
    - 프론트가 쓸 응답 필드 → 백엔드가 먼저 내보낸다 → 프론트가 쓴다.
-   - 백엔드가 쓸 Agent 응답 필드 → Agent 가 먼저 내보낸다 → 백엔드가 쓴다.
 5. 이 레포에서 함께 고칠 것:
    - 프론트 ↔ 백엔드(2장): 해당 기능의 DTO·컨트롤러·테스트
-   - 백엔드 → Agent(4장): `agent/dto/AgentDtos`(18장은 `NewGradAgentDtos`), `HttpAgentClient`, `FakeAgentClient`, `HttpAgentClientTest`
-   - Agent → 백엔드(5장): `experienced/room/controller/ExpInternalRoomController`, `ExpRoomCallbacks`(요청 모양은 `experienced/room/dto/ExpRoomDtos` 의 `…Request`), 그 콜백을 부르는 테스트
+   - 백엔드 → Agent(18장): `agent/dto/AgentDtos` · `NewGradAgentDtos`, `HttpAgentClient`, `FakeAgentClient`, `HttpAgentClientTest`
+   - Agent → 백엔드 면접 방(18.6): `experienced/room/controller/ExpInternalRoomController`, `ExpRoomCallbacks`(요청 모양은 `experienced/room/dto/ExpRoomDtos` 의 `…Request`), 그 콜백을 부르는 테스트
    - Agent → 백엔드 조회(18.3 · 18.5): `internal/AgentLookupController`, `agent/dto/AgentLookupDtos`, `NewGradAgentLookup` · `ExpAgentLookup`, 테스트 `NewGradAgentLookupTest` · `ExpAgentLookupTest`
 
 ## 3. 깨지는 변경 (이름 변경·삭제·의미 변경)
@@ -51,12 +50,14 @@ API 명세는 세 레포가 함께 쓰는 약속이다. 원본은 프로젝트 �
 
 ## 배포 순서 (세 레포 공통)
 
-이 문단은 세 레포의 `change-api-contract` skill에 같은 내용으로 들어 있다. 고칠 때는 셋을 함께 고친다.
+이 문단은 frontend · backend 의 `change-api-contract` skill에 같은 내용으로 들어 있다. 고칠 때는 둘을 함께 고친다.
+
+**agent 는 우리가 고치지 않는다(2026-12-30).** agent 와 주고받는 모양(API 명세 18장)은 그 코드가 정한 것이라, 다르면 backend · frontend 를 맞춘다. agent 레포에는 API 명세 사본이 없다.
 
 - **더하는 변경**(필드·경로·이벤트·오류 코드 추가): 어느 쪽이 먼저 나가도 되게 만든다. 받는 쪽은 그 값이 **없어도** 동작하고, **모르는 값이 와도** 무시한다. 그래도 순서를 정해야 하면 내보내는 쪽이 먼저다.
 - **깨는 변경**(이름 변경, 삭제, 타입 변경, 필수화, 뜻 변경): 한 번에 바꾸지 않는다. 추가 → 옮기기 → 삭제 세 단계로 한다. 받는 쪽이 먼저 옛것과 새것을 모두 받게 하고, 그다음 보내는 쪽이 새것으로 바꾸고, 마지막에 옛것을 지운다.
 - **열거형 값 추가**는 깨질 수 있다. 받는 쪽이 모르는 값을 받아도 죽지 않는지 먼저 확인한다.
-- API 명세(원본과 세 복사본)는 같은 날 고친다. 코드는 위 순서를 지키면 같은 날이 아니어도 된다.
+- API 명세(원본과 두 복사본)는 같은 날 고친다. 코드는 위 순서를 지키면 같은 날이 아니어도 된다.
 
 ## 4. 하면 안 되는 것
 

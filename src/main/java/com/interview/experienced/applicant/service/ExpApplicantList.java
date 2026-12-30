@@ -5,9 +5,11 @@ import static com.interview.experienced.common.service.ExpStore.s;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -91,7 +93,9 @@ public class ExpApplicantList {
         ExpQuestions.Ctx ctx = questions.stateContext(states, allIds);
         LocalDateTime hideBefore = Times.today().minusDays(props.getHideDays()).atStartOfDay();
         Map<String, List<ExpApplicantStateRow>> filesOf = new HashMap<String, List<ExpApplicantStateRow>>();
-        for (ExpApplicantStateRow f : queryMapper.findAttachments(hideBefore)) {
+        List<ExpApplicantStateRow> allFiles = queryMapper.findAttachments(hideBefore);
+        Set<String> extracting = extracting(allFiles);
+        for (ExpApplicantStateRow f : allFiles) {
             List<ExpApplicantStateRow> list = filesOf.get(f.getApplicantNumber());
             if (list == null) {
                 list = new ArrayList<ExpApplicantStateRow>();
@@ -152,7 +156,7 @@ public class ExpApplicantList {
                 if (ExperiencedApplicantService.regenTarget(set, t)) {
                     ks.regenTargets++;
                 }
-                if (briefTarget(briefs, kindBriefs, id, set)) {
+                if (!extracting.contains(id) && briefTarget(briefs, kindBriefs, id, set)) {
                     ks.briefTargets++;
                 }
             }
@@ -396,9 +400,23 @@ public class ExpApplicantList {
      * "사전 리포트가 없는 지원자 모두 만들기"가 접수할 것인가(2026-12-30. 목록의 수와 접수가 같은 규칙을 쓴다): 공통 부분이나 그 면접 종류의 리포트가 미생성 · 실패고,
      * 만들 수 있고 잠기지 않았고 만드는 중이 아니다. 기술면접이 끝나기를 기다리는 HR면접은 넣지 않는다.
      * 공통 부분을 만드는 중이어도 넣는다: 기술면접을 접수하고 이어서 HR면접을 접수하면 공통 부분은 이미 만드는 중이다.
+     * 첨부파일을 받는 중 · 추출하는 중인 지원자({@link #extracting})는 부르는 쪽이 먼저 뺀다.
      */
     static boolean briefTarget(ExpBriefSummary common, ExpBriefSummary kinds, String id, ExpQuestions.QSet set) {
         return (missing(common.stateOf(id)) || missing(kinds.stateOf(id, set.agent.getId()))) && set.generatable() && !set.locked && !set.inFlight() && set.waitingFor == null;
+    }
+
+    /**
+     * 첨부파일을 받는 중 · 추출하는 중인 지원자(지원자 ID). 지금 만들면 첨부파일 없이 만들고, 추출이 끝나면 또 만든다(2026-12-30 PR 검토. 자동 생성과 같은 기준).
+     */
+    static Set<String> extracting(List<ExpApplicantStateRow> files) {
+        Set<String> ids = new HashSet<String>();
+        for (ExpApplicantStateRow f : files) {
+            if (ExpAttachment.WAITING.equals(f.getExtractionStatus()) || ExpAttachment.RUNNING.equals(f.getExtractionStatus())) {
+                ids.add(f.getApplicantNumber());
+            }
+        }
+        return ids;
     }
 
     private static boolean missing(String state) {

@@ -13,12 +13,14 @@ import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.auth.dto.CurrentUser;
 import com.interview.common.ApiException;
+import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.experienced.applicant.mapper.ExperiencedApplicantQueryMapper;
 import com.interview.experienced.attachment.entity.ExpAttachment;
@@ -53,6 +55,7 @@ public class ExperiencedApplicantService {
     private final ExpApplicantList applicantList;
     private final ExperiencedApplicantQueryMapper queryMapper;
     private final com.interview.persona.service.PersonaService personaService;
+    private final TransactionTemplate tx;
 
     /**
      * 지원자 목록. q(이름 · 지원자 ID), applicantType(경력유형 코드), questionState=CHECK(질문에 확인이 필요한 지원자만),
@@ -357,19 +360,19 @@ public class ExperiencedApplicantService {
         return detail(after, questions.context(after, Collections.singletonList(applicantId)), requireApplicant(after, applicantId));
     }
 
-    /** 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets, interviewType } */
-    @Transactional
-    public ObjectNode regenerateCheck(CurrentUser user) {
-        return regenerateCheck(null, user);
-    }
-
     /**
-     * body 의 interviewType(2026-12-18 사용자 요청): 주면 그 면접 종류의 것만 센다 · 접수한다. 이때는 그 면접 종류의 리포트를 먼저 다시 만들고
+     * 확인이 필요한 지원자 모두의 질문을 다시 만든다. 응답 { applicants, sets, interviewType }
+     * <br>한꺼번에 만들기 둘(이것과 regenerateMissingBriefs)은 한 번에 하나만 접수하고, 커밋까지 끝낸 뒤에 다음 요청을 받는다(synchronized. 2026-12-30 PR 검토):
+     * 둘이 거의 같이 누르면 뒤의 요청이 앞의 접수를 못 보고 같은 지원자를 두 번 만든다. 서버가 한 대일 때의 막음이다.
+     * <br>body 의 interviewType(2026-12-18 사용자 요청): 주면 그 면접 종류의 것만 센다 · 접수한다. 이때는 그 면접 종류의 리포트를 먼저 다시 만들고
      * 그것으로 질문을 만든다(공통 부분은 없을 때만 만든다). 다른 면접 종류는 건드리지 않는다. 경력의 면접 종류 코드가 아니면 400 VALIDATION.
      * 안 주면 앞과 같다(모든 면접 종류. 면접 종류별 리포트는 쓸 수 있으면 그대로 쓴다).
      */
-    @Transactional
-    public ObjectNode regenerateCheck(JsonNode body, CurrentUser user) {
+    public synchronized ObjectNode regenerateCheck(JsonNode body, CurrentUser user) {
+        return tx.execute(status -> submitCheck(body, user));
+    }
+
+    private ObjectNode submitCheck(JsonNode body, CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
         ExpQuestions.Ctx ctx = questions.context(data);
         String kind = kindOf(body, ctx);
@@ -419,8 +422,11 @@ public class ExperiencedApplicantService {
      * 그 면접 종류의 사전 리포트가 없는(미생성 · 실패) 지원자 모두의 리포트를 만들고 그것으로 질문을 만든다(2026-12-30. 신입 10.3 과 같은 기능).
      * 다른 면접 종류는 건드리지 않는다. 만들 지원자가 없으면 409 BRIEF_NOTHING. 응답 { applicants, sets, interviewType }
      */
-    @Transactional
-    public ObjectNode regenerateMissingBriefs(JsonNode body, CurrentUser user) {
+    public synchronized ObjectNode regenerateMissingBriefs(JsonNode body, CurrentUser user) {
+        return tx.execute(status -> submitMissingBriefs(body, user));
+    }
+
+    private ObjectNode submitMissingBriefs(JsonNode body, CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
         ExpQuestions.Ctx ctx = questions.context(data);
         String kind = kindOf(body, ctx);
@@ -429,8 +435,12 @@ public class ExperiencedApplicantService {
         }
         ExpBriefSummary briefs = new ExpBriefSummary(queryMapper.findReportStates());
         ExpBriefSummary kindBriefs = new ExpBriefSummary(queryMapper.findKindReportStates());
+        Set<String> extracting = ExpApplicantList.extracting(queryMapper.findAttachments(Times.today().minusDays(props.getHideDays()).atStartOfDay()));
         int applicants = 0;
         for (ObjectNode row : data.rows(ExpKinds.APPLICANT)) {
+            if (extracting.contains(s(row, "applicant_id"))) {
+                continue;
+            }
             for (ExpQuestions.QSet set : ctx.setsOf(row)) {
                 if (kind.equals(set.agent.getInterviewType()) && ExpApplicantList.briefTarget(briefs, kindBriefs, s(row, "applicant_id"), set)) {
                     questions.submit(set, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL, true);

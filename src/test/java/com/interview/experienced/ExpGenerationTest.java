@@ -864,8 +864,30 @@ class ExpGenerationTest extends ApiTestSupport {
         int targets = briefTargets(admin);
         assertThat(targets).isEqualTo(before + 1);
         String setBefore = currentSetOf(jobAgent).getId();
-        assertThat(api(HttpMethod.POST, admin, missing, "{\"interviewType\":\"TECH\"}").expect(200).json.get("applicants").asInt())
-                .as("목록의 수와 같다").isEqualTo(targets);
+        // 첨부파일을 추출하는 중이면 대상이 아니다(첨부파일 없이 만들고 또 만들지 않게. 2026-12-30 PR 검토)
+        ExpAttachment file = attachmentRepository.findByApplicantNumberAndDeletedFalseOrderBySequenceNumberAsc(applicant).get(0);
+        String fileStatus = file.getStatus();
+        file.setStatus(ExpAttachment.RUNNING);
+        attachmentRepository.save(file);
+        assertThat(briefTargets(admin)).as("추출하는 중인 지원자는 뺀다").isEqualTo(before);
+        assertThat(api(HttpMethod.POST, admin, missing, "{\"interviewType\":\"TECH\"}").expect(409).json.get("code").asText()).isEqualTo("BRIEF_NOTHING");
+        file = attachmentRepository.findById(file.getId()).get();
+        file.setStatus(fileStatus);
+        attachmentRepository.save(file);
+
+        // 두 사람이 거의 같이 눌러도 한 번만 접수한다(2026-12-30 PR 검토)
+        int kindRows = kindRowsOf(applicant, jobAgent);
+        List<Result> both = together(2, new Callable<Result>() {
+            @Override
+            public Result call() throws Exception {
+                return api(HttpMethod.POST, admin, missing, "{\"interviewType\":\"TECH\"}");
+            }
+        });
+        Result first = both.get(0).status == 200 ? both.get(0) : both.get(1);
+        Result second = first == both.get(0) ? both.get(1) : both.get(0);
+        assertThat(first.expect(200).json.get("applicants").asInt()).as("목록의 수와 같다").isEqualTo(targets);
+        assertThat(second.expect(409).json.get("code").asText()).isEqualTo("BRIEF_NOTHING");
+        assertThat(kindRowsOf(applicant, jobAgent)).as("리포트 줄은 하나만 늘었다").isEqualTo(kindRows + 1);
         awaitSettled();
         awaitAllSettled();
         assertThat(currentSetOf(jobAgent).getId()).as("질문도 새로 만들었다").isNotEqualTo(setBefore);
@@ -896,6 +918,30 @@ class ExpGenerationTest extends ApiTestSupport {
         assertThat(currentSetOf(otherAgent).getKindReportId()).isEqualTo(currentKindOf(otherAgent).getId());
         assertThat(currentKindOf(jobAgent).getPreInterviewReportId()).as("공통 부분은 하나만 만들어 같이 쓴다").isEqualTo(currentReport().getId());
         assertThat(currentKindOf(otherAgent).getPreInterviewReportId()).isEqualTo(currentReport().getId());
+    }
+
+    private int kindRowsOf(String applicant, String agentId) {
+        int n = 0;
+        for (ExpKindReport k : kindRepository.findAll()) {
+            if (applicant.equals(k.getApplicantNumber()) && agentId.equals(k.getAgentId())) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** 같은 요청을 동시에 보내고 답을 모두 받는다. */
+    private static List<Result> together(int n, Callable<Result> call) throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(n);
+        try {
+            List<Result> out = new ArrayList<Result>();
+            for (java.util.concurrent.Future<Result> f : pool.invokeAll(Collections.nCopies(n, call))) {
+                out.add(f.get());
+            }
+            return out;
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     private int briefTargets(String admin) throws Exception {

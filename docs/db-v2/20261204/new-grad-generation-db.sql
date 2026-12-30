@@ -59,7 +59,7 @@ COMMENT ON COLUMN ITV_NEW_PRE_RPT.LAST_ATMPT_DT IS '마지막 시도 일시. 마
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.CONT IS '내용. 2026-12-24 부터 만든 줄은 늘 NULL(12-27 ~ 29 에 만든 줄은 학력 · 경력 요약. 면접 종류마다의 내용은 ITV_NEW_TYPE_RPT 에 있다). 그전에 만든 줄은 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded). 다 만들기 전 · 실패는 NULL';
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류. 다 만들면 NULL';
-COMMENT ON COLUMN ITV_NEW_PRE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
+COMMENT ON COLUMN ITV_NEW_PRE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 2026-12-24 부터 만든 줄은 늘 NULL. 그전에 만든 줄은 만들 때 쓴 모델';
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.PROMPT_VER IS '지시문 판. 만들 때 쓴 지시문 판(서버가 정한 글자. 지금 new-agent-report-v1, 그전 common-report-v2). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.GEN_DT IS '생성 완료 일시. 다 만든 때. 결과가 나오면 채운다';
 COMMENT ON COLUMN ITV_NEW_PRE_RPT.REG_ID IS '등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 SYSTEM';
@@ -126,7 +126,7 @@ COMMENT ON COLUMN ITV_NEW_TYPE_RPT.FAIL_RSN IS '실패 까닭. 다시 시도 기
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.SUMM_ITM IS '요약. 화면의 경험기반 행동 · 역량 요약 / 전문지식 · 실무역량 요약. JSON 배열 [{ questionTypeId, questionTypeName, summary, sources[] }]: 질문 유형마다 하나, 질문을 고를 차례대로. 다 만들기 전 · 실패는 NULL(2026-12-15). 2026-12-24 부터 만든 줄은 늘 NULL(요약 칸이 없다)';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.CHK_PNT IS '면접 중 핵심 검증사항. 화면의 검증해야 할 내용. JSON 배열 [{ questionTypeId, questionTypeName, issue, reason, priority, evidence[{ source, quote }] }]: 우선순위가 높은 것부터(2026-12-24). 그전에 만든 줄은 [{ questionTypeId, questionTypeName, title, content }]. 다 만들기 전 · 실패는 NULL';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.CARR_SUMM IS '학력 · 경력 요약. 화면의 핵심 이력. JSON 배열 [{ title, summary, evidence[{ source, quote }] }](2026-12-24). 그전에 만든 줄은 그 면접 종류에서 볼 학력 · 경력 요약 JSON { headline, text }. 다 만들기 전 · 실패는 NULL';
-COMMENT ON COLUMN ITV_NEW_TYPE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
+COMMENT ON COLUMN ITV_NEW_TYPE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 2026-12-24 부터 만든 줄은 늘 NULL. 그전에 만든 줄은 만들 때 쓴 모델';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.PROMPT_VER IS '지시문 판. 서버가 정한 글자(지금 new-agent-report-v1, 그전 kind-report-v4). Agent 를 부르기 직전에 넣는다. 그 전에 실패했으면 NULL';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.GEN_DT IS '생성 완료 일시. 다 만든 때. 결과가 나오면 채운다';
 COMMENT ON COLUMN ITV_NEW_TYPE_RPT.REG_ID IS '등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 SYSTEM';
@@ -208,7 +208,7 @@ COMMENT ON COLUMN ITV_NEW_QST_MST.ATMPT_CNT IS '시도 횟수. 이 한 번 만�
 COMMENT ON COLUMN ITV_NEW_QST_MST.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때. 처음에는 등록일과 같다. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25). 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다';
 COMMENT ON COLUMN ITV_NEW_QST_MST.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';
 COMMENT ON COLUMN ITV_NEW_QST_MST.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패는 마지막 오류. 다 만든 줄에도 개수 부족(SHORT) · 대체 질문(FALLBACK)의 까닭, 기본 질문이 그사이 바뀌어 쓰지 않는 페르소나 묶음의 까닭을 적는다. 그 밖에는 NULL';
-COMMENT ON COLUMN ITV_NEW_QST_MST.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
+COMMENT ON COLUMN ITV_NEW_QST_MST.AI_MODEL_NM IS 'AI 모델 이름. 2026-12-24 부터 만든 줄은 늘 NULL. 그전에 만든 줄은 만들 때 쓴 모델';
 COMMENT ON COLUMN ITV_NEW_QST_MST.PROMPT_VER IS '지시문 판. 새 Agent 가 만든 묶음은 기본 · 페르소나 묶음 모두 new-agent-questions-v1(서버가 정한 글자. 2026-12-24 앞의 줄은 questions-v2 · restyle-v1). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL)';
 COMMENT ON COLUMN ITV_NEW_QST_MST.GEN_DT IS '생성 완료 일시. 다 만든 때. 결과가 나오면 채운다';
 COMMENT ON COLUMN ITV_NEW_QST_MST.REG_ID IS '등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 SYSTEM · 페르소나 묶음(과 그 질문)은 늘 SYSTEM';

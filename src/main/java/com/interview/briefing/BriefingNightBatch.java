@@ -19,7 +19,7 @@ import com.interview.common.json.Json;
  *
  * <ul>
  * <li>대상은 신입이다({@link NightBatchSource}). 경력은 수가 적어 지원자 정보를 가져올 때 바로 만든다.</li>
- * <li>사내 LLM 은 키마다 호출 제한이 있다. 그래서 동시에 도는 수를 정해 두고(app.briefing.night.parallel. 1 또는 2. Agent 가 쓰는 키의 수에 맞춘다),
+ * <li>사내 LLM 은 키마다 호출 제한이 있다. 그래서 동시에 도는 수를 정해 두고(app.briefing.night.parallel. 1 로 둔다. Agent 는 LLM 키를 하나만 쓴다),
  * 기다리거나 돌고 있는 사전 리포트 작업이 그 수보다 적을 때만 모자란 만큼 접수한다.</li>
  * <li>면접일이 가까운 것부터 만든다(하룻밤에 다 못 끝낼 수 있다).</li>
  * <li>시간대가 끝나면 새로 접수하지 않는다. 돌고 있던 것은 끝까지 돈다.</li>

@@ -28,9 +28,9 @@ import lombok.Setter;
 /**
  * 신입 지원자 한 명 × 면접 종류(에이전트) 하나의 "면접 종류별 리포트"를 한 번 만든 것. 표 `ITV_NEW_TYPE_RPT`
  * (2026-12-14 사용자 결정: 면접별 요약과 면접 중 핵심 검증사항을 한 묶음에 둔다).
- * 사전 리포트의 공통 부분({@link NewGradPreInterviewReport}) 다음에 만든다: 그 면접 종류의 질문 유형마다 요약 한 칸과 확인할 점 하나를
- * 이 줄의 JSON 칸 둘(SUMM_ITM · CHK_PNT)에 넣는다(2026-12-15 사용자 결정. 그전에는 new_grad_check_point 표의 줄. 읽고 쓰기는 {@link NewGradCheckPoint}).
- * 요약 → 확인할 점이 둘 다 끝나야 만들어진 것이다. 질문 묶음은 이 줄의 확인할 점에서 질문을 만든다.
+ * 사전 리포트의 공통 부분({@link NewGradPreInterviewReport}) 다음에 만든다: 핵심 이력과 검증해야 할 내용을
+ * 이 줄의 JSON 칸 둘(CARR_SUMM · CHK_PNT. 2026-12-24 앞의 줄은 SUMM_ITM · CHK_PNT)에 넣는다(2026-12-15 사용자 결정. 그전에는 new_grad_check_point 표의 줄. 읽고 쓰기는 {@link NewGradCheckPoint}).
+ * 질문은 이 줄에서 만들지 않는다(2026-12-24. Agent 가 지원자 정보를 읽어 따로 만든다).
  * 다시 만들면 새 줄, 다시 시도하면 같은 줄을 고친다. 지금 쓰는 줄(`CUR_YN` = Y)은 다 만든 줄(SUCCEEDED)만 될 수 있고
  * (시즌, 접수번호, 에이전트)마다 하나다(코드가 지킨다). 상태 값은 사전 리포트와 같다.
  */

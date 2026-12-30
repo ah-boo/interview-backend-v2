@@ -17,7 +17,7 @@ import lombok.Setter;
 @Setter
 public class ExperiencedProperties {
 
-    /** 지원자 정보와 면접 일정을 가져오는 곳: fake(지어낸 견본). 고객 채용 시스템 연동은 아직 없다. */
+    /** 지원자 정보와 면접 일정을 가져오는 곳: fake(지어낸 견본), view(채용 시스템의 뷰). prod 에서는 fake 를 받지 않는다. */
     private String source = "fake";
 
     /** 첨부파일에서 글자를 뽑는 곳: fake(견본의 글을 그대로 준다). 실제 추출기는 아직 없다. */

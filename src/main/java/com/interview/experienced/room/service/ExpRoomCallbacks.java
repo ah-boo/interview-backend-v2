@@ -108,6 +108,11 @@ public class ExpRoomCallbacks {
             if (key != null && recommendationRepository.existsByInterviewSessionIdAndAgentRecommendationKey(room.getId(), key)) {
                 continue; // Agent 가 같은 추천을 다시 보냈다(이미 저장했다)
             }
+            if (longer(in.getText(), 1000) || longer(in.getRationale(), 500)) {
+                // 넘으면 뒤가 사라지므로 알 수 있게 남긴다(내용은 적지 않는다)
+                log.warn("꼬리 질문 추천이 길어 뒤를 잘랐습니다(추천 1,000자 · 근거 500자까지) interviewId={} 추천={}자 근거={}자", interviewId,
+                        in.getText() == null ? 0 : in.getText().length(), in.getRationale() == null ? 0 : in.getRationale().length());
+            }
             ExpFollowUpRecommendation r = new ExpFollowUpRecommendation();
             r.setInterviewSessionId(room.getId());
             r.setUtteranceId(utteranceId);

@@ -1317,7 +1317,7 @@ Agent 의 결과(18.6)를 백엔드가 이 모양으로 옮겨 저장한다. 화
   - 지원자 한 명에게 같은 종류의 면접은 하나다. 겹쳐 들어온 일정은 하나만 짝이 맞고(`MATCHED`) 나머지는 `DUPLICATE` 로 남으므로(11.3), 짝이 맞은 일정을 먼저 고른다(없으면 남은 일정을 본다). 그래도 둘 이상이면 고르지 않고 409 `EXP_INTERVIEW_AMBIGUOUS`. 그래서 겹친(`DUPLICATE`) 일정은 이 주소로 열 수 없고, 내 면접 목록(화면)은 그 줄을 "겹친 일정"으로 보이며 열지 않는다.
   - 그런 일정이 없으면(아직 가져오지 않았다) 404 `EXP_INTERVIEW_NOT_READY`. 있지만 내가 면접위원이 아니면 404 `MY_INTERVIEW_NOT_FOUND`.
 - 목록의 한 줄: 관리자 경력의 일정 한 줄(11.2) + `report`(끝난 면접의 리포트 작업 상태, 아니면 `null`).
-- 면접 하나: 일정 한 줄 + `{ agent, brief, kindSummary, myPersona, defaultPersona, regen, defaultRenewed, personas[], personaId, personaStale, durationMinutes, followUp{ pick, max }, regenLocked, startableToday, questions[], questionNote, waitingFor, previousInterview, report, myMail, transcript }`(`waitingFor` · `previousInterview` 는 11.3).
+- 면접 하나: 일정 한 줄 + `{ agent, brief, kindSummary, myPersona, defaultPersona, regen, defaultRenewed, personas[], personaId, personaStale, durationMinutes, followUp{ pick }, regenLocked, startableToday, questions[], questionNote, waitingFor, previousInterview, report, myMail, transcript }`(`waitingFor` · `previousInterview` 는 11.3).
   - `transcript`(2026-12-16 더함. 끝난 면접에만, 아니면 `null`): 대화 전체 `[Utterance]`(17장의 모양). 그 면접 방의 지금 쓰는 전사(보정 전사가 있으면 그것)를 `seq` 순으로 준다. 방이 없으면 빈 목록. 면접 후 화면이 보여 준다.
   - 없앴다(2026-12-16): `myMemo`(내 메모. 8장).
   - `startableToday`(2026-12-06 더함): 날짜 규칙으로 지금 면접을 시작할 수 있는가. 면접일에만 시작하는 규칙(17.5 의 `INTERVIEW_NOT_TODAY`, 백엔드 설정 `app.room.start-only-on-interview-day`)이 켜져 있으면 면접일이 오늘일 때만 `true`, 꺼져 있으면 늘 `true` 다. 화면은 이 값으로 "면접 시작" 단추를 켜고 끈다(날짜를 따로 계산하지 않는다). 방의 상태(이미 진행 중 · 끝남)는 보지 않는다.
@@ -1327,7 +1327,7 @@ Agent 의 결과(18.6)를 백엔드가 이 모양으로 옮겨 저장한다. 화
   - `defaultRenewed`: 늘 `false` 다(2026-12-15. 앞에는 내가 다시 만든 뒤에 기본 질문이 새로 만들어졌는가였다).
   - `myPersona`: `defaultPersona` 와 같다(2026-12-15. 앞에는 마지막으로 다시 만들 때 고른 페르소나였다).
   - **페르소나 칩(2026-12-15 더함)**: `personas[]` · `personaId` · `personaStale` 과 `personaId` 쿼리는 관리자 지원자 상세(11.2 "페르소나 질문")와 같다. `personaId` 를 주면 `questions[]` 가 그 페르소나의 질문이고(질문마다 `defaultQuestionId` 가 짝인 기본 질문), 그 페르소나의 질문이 없으면 빈 배열과 그 까닭(`questionNote`)이다. 화면은 칩으로 고르고, 고른 페르소나는 DB 에 두지 않는다(브라우저가 기억한다). 없는 페르소나면 404 `PERSONA_NOT_FOUND`, 사용하지 않는 페르소나면 400 `PERSONA_NOT_AVAILABLE`. `defaultPersona`: 기본 질문 묶음을 만들 때 쓴 페르소나(없으면 `null`. 2026-12-06). 2026-12-15 부터 기본 질문은 페르소나 없이 만들므로 새로 만든 기본 질문이면 `null` 이다(11.3 "페르소나 묶음").
-  - `followUp.pick`: 그 에이전트의 꼬리 질문 추천 수. `followUp.max`: 질문 하나에 자동으로 추천하는 횟수(`app.experienced.follow-up-max`, 기본 2. 문서에 정해진 값이 없어 설정으로 뒀다).
+  - `followUp.pick`: 그 에이전트의 꼬리 질문 추천 수. (`followUp.max` 는 2026-12-30 에 없앴다: 자동 추천 횟수의 제한이 없다.)
   - `regenLocked`: 면접이 시작됐다(진행 중 · 완료). 2026-12-15 부터 화면은 쓰지 않는다.
   - `questions[]`: 12.1 의 질문 + `{ baseText, rewritten }`. Agent 가 만든 문장을 그대로 쓰므로 `baseText` 는 `text` 와 같고 `rewritten` 은 false 다. `checkPoint` · `firstScore` · `answerTypes` · `guide` 는 2026-12-15 부터 준다(11.2 와 같다). `defaultQuestionId` 는 기본 질문이면 `null`, 페르소나 질문이면 짝인 기본 질문의 id 다. 기본 질문의 `id` 는 글자(`EQI…`)이고 면접 방의 질문 id 와 같다(2026-12-06). 앞의 `persona` · `followPersonas[]` 칸은 2026-12-15 부터 오지 않는다. `regenerated` · `followRegenerated[]` 는 관리자가 고른 질문만 다시 만든 표시로 11.2 와 같이 온다.
   - `questionNote`: 질문이 없을 때의 까닭.

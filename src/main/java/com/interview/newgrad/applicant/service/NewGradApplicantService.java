@@ -404,7 +404,7 @@ public class NewGradApplicantService {
         o.put("jobGroup", s(r, "job_group"));
         o.put("jobCategory", s(r, "job_category"));
         o.put("majorField", s(r, "major_field"));
-        o.put("finalEducation", s(r, "final_education"));
+        o.put("applyEducation", s(r, "apply_education"));
         ObjectNode counts = o.putObject("counts");
         counts.put("education", data.of(NewGradKinds.EDUCATION, no).size());
         counts.put("course", data.of(NewGradKinds.COURSE, no).size());

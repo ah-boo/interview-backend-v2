@@ -12,7 +12,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.json.Json;
 import com.interview.newgrad.generation.service.NewGradBrief;
 
-/** 사전 리포트 머리의 최종학력 · 총경력(API 명세 10.2. 2026-12-15). */
+/** 사전 리포트 머리의 지원 학력 · 총경력(API 명세 10.2. 2026-12-31). */
 class NewGradBriefTest {
 
     private static ObjectNode row(String... kv) {
@@ -24,22 +24,31 @@ class NewGradBriefTest {
     }
 
     @Test
-    void finalEducationIsTheHighestLevel() {
-        assertThat(NewGradBrief.finalEducation(Arrays.asList(row("edu_level", "학사", "graduation_status", "졸업"),
-                row("edu_level", "석사", "graduation_status", "졸업예정")), "")).isEqualTo("석사 졸업예정");
-        assertThat(NewGradBrief.finalEducation(Collections.<ObjectNode>emptyList(), "대학교(4년)")).isEqualTo("대학교(4년)");
+    void applyEducationComesFromTheBasicRow() {
+        assertThat(NewGradBrief.applyEducation(row("final_education", "석사", "apply_education", "학사", "graduation_status", "졸업"))).isEqualTo("학사 졸업");
+        assertThat(NewGradBrief.applyEducation(row("apply_education", "학사"))).isEqualTo("학사");
+        assertThat(NewGradBrief.applyEducation(row("final_education", "석사", "graduation_status", "졸업"))).isEmpty();
     }
 
     @Test
-    void totalCareerAddsPeriodsAndMarksInternOnly() {
+    void totalCareerCountsEachMonthOnceAndShowsInternPart() {
         LocalDate today = LocalDate.of(2026, 12, 15);
-        assertThat(NewGradBrief.totalCareer(Collections.<ObjectNode>emptyList(), today)).isEqualTo("없음");
+        assertThat(NewGradBrief.totalCareer(Collections.<ObjectNode>emptyList(), today)).isEqualTo("경력없음");
         assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "Y", "join_year_month", "2025-01", "leave_year_month", "2025-06"),
-                row("is_intern", "Y", "join_year_month", "2025-07", "leave_year_month", "2025-08")), today)).isEqualTo("인턴 8개월");
+                row("is_intern", "Y", "join_year_month", "2025-07", "leave_year_month", "2025-08")), today)).isEqualTo("8개월 (인턴 8개월)");
         assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "N", "join_year_month", "2025-01", "is_employed", "Y")), today))
                 .isEqualTo("2년");
         assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "N", "join_year_month", "2024-10", "leave_year_month", "2025-12"),
-                row("is_intern", "Y")), today)).isEqualTo("1년 3개월");
-        assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "Y"), row("is_intern", "Y")), today)).isEqualTo("인턴 2건");
+                row("is_intern", "Y")), today)).isEqualTo("1년 3개월 (인턴 1건)");
+        assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "Y"), row("is_intern", "Y")), today)).isEqualTo("2건 (인턴 2건)");
+        // 인턴과 일반 경력
+        assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "N", "join_year_month", "2024-01", "leave_year_month", "2025-02"),
+                row("is_intern", "Y", "join_year_month", "2023-01", "leave_year_month", "2023-06")), today)).isEqualTo("1년 8개월 (인턴 6개월)");
+        // 겹친 달은 한 번만
+        assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "N", "join_year_month", "2024-01", "leave_year_month", "2024-06"),
+                row("is_intern", "N", "join_year_month", "2024-04", "leave_year_month", "2024-09")), today)).isEqualTo("9개월");
+        // 퇴사했는데 퇴직년월이 없으면 세지 않는다
+        assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "N", "join_year_month", "2020-01", "is_employed", "N"),
+                row("is_intern", "N", "join_year_month", "2024-01", "leave_year_month", "2024-03")), today)).isEqualTo("3개월");
     }
 }

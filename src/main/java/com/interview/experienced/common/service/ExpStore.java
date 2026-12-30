@@ -198,7 +198,7 @@ public class ExpStore {
         return name == null ? "-" : name;
     }
 
-    /** 받지만 저장하지 않는 블라인드 항목의 이름(gender, nationality. 겹치지 않게. 병역은 2026-12-15 부터 저장만 한다). */
+    /** 받지만 저장하지 않는 블라인드 항목의 이름(gender, nationality. 겹치지 않게. 병역은 2026-12-15 부터 저장한다). */
     public List<String> blindedFields() {
         List<String> names = new ArrayList<String>();
         for (String column : props.getBlindColumns()) {

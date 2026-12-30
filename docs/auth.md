@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | 프론트 → 백엔드 `/api/v1/**` | `Authorization: Bearer <access 토큰>` (JWT, HS256) | `JWT_SECRET` | `auth.service.JwtAuthenticationFilter`, `auth.service.JwtTokenService` |
 | Agent ↔ 백엔드 `/internal/v1/**` | `X-API-Key` 헤더(백엔드는 `X-Internal-Key` 도 받는다. 값은 같다) | `INTERNAL_API_KEY` (양방향 같은 값) | `internal.InternalKeyFilter`, `agent.HttpAgentClient` |
-| 프론트 → Agent WebSocket | 방 입장권(JWT, HS256, 5분) | `ROOM_TICKET_SECRET` (Agent 와 공유) | `experienced.room.service.ExpRoomService.ticket` |
+| 프론트 → Agent WebSocket | 방 입장권(JWT, HS256, 5분) | `ROOM_TICKET_SECRET` (백엔드만 쓴다. Agent 는 `POST /internal/v1/interviews/{EIV}/ticket/verify` 로 묻는다) | `experienced.room.service.ExpRoomService.ticket` |
 
 인증 없이 열린 경로: `/api/v1/health`, `/api/v1/auth/**`. API 문서 화면(`/swagger-ui.html`, `/v3/api-docs/**`)도 켜져 있으면 인증 없이 열린다. 그 밖의 경로는 모두 거부한다(`SecurityConfig`).
 

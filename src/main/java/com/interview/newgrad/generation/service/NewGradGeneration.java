@@ -89,7 +89,7 @@ public class NewGradGeneration {
     private final TransactionTemplate tx;
     /** 이 서버의 줄에서 기다리거나 지금 Agent 를 부르고 있는 것(같은 줄을 두 번 돌리지 않게). */
     private final Set<String> working = ConcurrentHashMap.newKeySet();
-    /** 고른 질문만 다시 만드는 묶음 → 고른 질문 ID(바탕 묶음의 준비된 질문). 요청 안에서 만들고 끝나면 지운다. */
+    /** 고른 질문만 다시 만드는 묶음 → 고른 질문 ID(바탕 묶음의 준비된 질문). 다른 스레드가 만들고 끝나면 지운다. */
     private final Map<String, Set<String>> selections = new ConcurrentHashMap<String, Set<String>>();
     /** 이 서버에서 지금 페르소나 묶음을 만들고 있는 기본 묶음(Agent 한 번이 그 기본 묶음의 페르소나 묶음을 모두 채운다. 2026-12-24). */
     private final Set<String> personaBusy = ConcurrentHashMap.newKeySet();

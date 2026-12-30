@@ -25,7 +25,7 @@ public class AppSecurityProperties {
     /** /internal/v1/** 의 X-Internal-Key. 환경변수 INTERNAL_API_KEY. local 이 아니면 기본값을 받지 않고 16바이트 이상이어야 한다(SecretsGuard). */
     private String internalKey = DEV_INTERNAL_KEY;
 
-    /** 방 입장권 서명 키(HS256). Agent 와 공유한다. 환경변수 ROOM_TICKET_SECRET. local 이 아니면 기본값을 받지 않는다(SecretsGuard). */
+    /** 방 입장권 서명 키(HS256). 백엔드만 쓴다(Agent 는 ticket/verify 로 묻는다). 환경변수 ROOM_TICKET_SECRET. local 이 아니면 기본값을 받지 않는다(SecretsGuard). */
     private String roomTicketSecret = DEV_ROOM_TICKET_SECRET;
     private long roomTicketTtlSeconds = 300;
 

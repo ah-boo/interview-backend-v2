@@ -24,7 +24,7 @@
 
 | 설정의 이름(`names.*`) | 지어낸 뷰 이름 | 한 줄 | 칸 |
 | --- | --- | --- | --- |
-| `applicant` | `V_EXP_APPLICANT` | 지원자 하나 | `applicant_id`, `name`, `sourcing_channel`, `apply_dept_code`, `apply_dept_name`, `dept_code`, `large_job_code`, `middle_job_code`, `small_job_code`(사업부 · 대 · 중 · 소직무 코드. 경력 JD 를 찾는다. 2026-12-18), `recruiter_code`, `data_base_date`, `source_updated_at`(기준일), `military_status`, `military_period`(저장만 한다. 4장) |
+| `applicant` | `V_EXP_APPLICANT` | 지원자 하나 | `applicant_id`, `name`, `sourcing_channel`, `apply_dept_code`, `apply_dept_name`, `dept_code`, `large_job_code`, `middle_job_code`, `small_job_code`(사업부 · 대 · 중 · 소직무 코드. 경력 JD 를 찾는다. 2026-12-18), `recruiter_code`, `data_base_date`, `source_updated_at`(기준일), `military_status`, `military_period`(저장하고, 경력의 공백 기간을 셀 때만 쓴다. 화면 · AI 에는 주지 않는다) |
 | `education` | `V_EXP_EDUCATION` | 학력 하나 | `applicant_id`, `seq`, `edu_level`, `is_final_education`, `is_integrated_phd`, `school_name`, `school_location`, `major_field`, `major_name`, `admission_date`, `graduation_date`, `graduation_status`, `advisor`, `lab_name` |
 | `work-career` | `V_EXP_WORK_CAREER` | 근무경력 하나 | `applicant_id`, `seq`, `company_name`, `is_employed`, `join_date`, `leave_date`, `is_main_career`, `job_title`, `job_duty`, `work_country`, `responsibilities` |
 | `research-career` | `V_EXP_RESEARCH_CAREER` | 연구경력 하나 | `applicant_id`, `seq`, `research_org`, `start_date`, `end_date`, `research_title`, `research_detail` |
@@ -51,7 +51,7 @@
 - 예 · 아니오(`is_…`)는 `Y` · `N`. 다른 값이면 조회 XML 에서 `CASE` 로 바꿔 준다.
 - 학력 구분(`edu_level`)의 글자("학사" · "석사" · "박사" …)는 유형 판정이 읽는다. 실제 글자가 다르면 `experienced/common/service/ExpTypes` 를 고친다(`docs/open-questions.md` 55번).
 - 실제 뷰에 없는 칸은 조회 XML 에서 그 줄을 지운다(빈 값으로 저장된다). 있어야 하는 칸: `applicant_id`, 각 뷰의 `seq`, 첨부파일의 `file_key` · `file_name`, 면접 일정의 `interview_id` · `interview_date` · `start_time`.
-- **블라인드 칸(성별 · 국적)은 읽지 않는다.** 병역(`military_status` · `military_period`)은 2026-12-15 부터 읽어 저장만 한다(화면 · AI 에는 주지 않는다. 실제 뷰에 없으면 조회 XML 에서 그 줄을 지운다). 실제 뷰에 있어도 조회 XML 에 적지 않는다(혹시 읽어 와도 `ExpImporter` 가 저장하기 전에 버린다. `app.experienced.blind-columns`).
+- **블라인드 칸(성별 · 국적)은 읽지 않는다.** 병역(`military_status` · `military_period`)은 2026-12-15 부터 읽어 저장하고 공백 기간을 셀 때만 쓴다(화면 · AI 에는 주지 않는다. 실제 뷰에 없으면 조회 XML 에서 그 줄을 지운다). 실제 뷰에 있어도 조회 XML 에 적지 않는다(혹시 읽어 와도 `ExpImporter` 가 저장하기 전에 버린다. `app.experienced.blind-columns`).
 - 뷰에 파일 내용이나 뽑아 둔 글이 있어도 읽지 않는다(우리가 뽑은 글만 쓴다).
 - 면접위원이 면접 일정 뷰에 함께 들어 있다면(면접 × 면접위원이 한 줄) 조회 XML 의 `interviewers` 의 `FROM` 을 그 뷰로 바꾸고 `names.interviewer` 에 같은 뷰 이름을 넣는다.
 

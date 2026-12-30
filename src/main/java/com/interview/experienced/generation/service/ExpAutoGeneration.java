@@ -246,7 +246,7 @@ public class ExpAutoGeneration {
 
     /**
      * 그 지원자에게 만들어야 할 것을 시작한다(부르는 쪽의 트랜잭션 안에서). 시작한 줄 수를 돌려준다.
-     * includeLocked: 만들기 전인 질문은 면접일이 오늘이거나 지났어도 만든다(견본). 다시 추출로 다시 만드는 것에는 쓰지 않는다.
+     * includeLocked: 만들기 전인 질문은 면접일이 지났어도 만든다(견본). 다시 추출로 다시 만드는 것에는 쓰지 않는다.
      * fillPersonas: 빠진 페르소나 묶음도 만든다(불러오기 때. 2026-12-15).
      */
     public int ensure(ExpQuestions.Ctx ctx, ObjectNode row, String who, boolean includeLocked, boolean fillPersonas) {

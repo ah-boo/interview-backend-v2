@@ -29,7 +29,7 @@ public class ExperiencedProperties {
     /** attachmentStore 가 local 일 때 원본을 두는 폴더. 서버가 두 대면 같은 폴더(공유 저장소)를 보아야 한다. */
     private String attachmentDir = "./data/experienced-attachments";
 
-    /** 가져올 때 저장하지 않고 버리는 블라인드 칸(종류와 상관없이 칸 이름으로 본다). 병역은 2026-12-15 에 뺐다(저장만 한다). */
+    /** 가져올 때 저장하지 않고 버리는 블라인드 칸(종류와 상관없이 칸 이름으로 본다). 병역은 2026-12-15 에 뺐다(저장하고 공백 기간을 셀 때만 쓴다). */
     private List<String> blindColumns = new ArrayList<String>(Arrays.asList("gender", "nationality"));
 
     /**

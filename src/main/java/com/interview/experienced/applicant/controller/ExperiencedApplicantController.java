@@ -48,7 +48,7 @@ public class ExperiencedApplicantController {
     @PostMapping("/applicants/{applicantId}/questions/regenerate")
     public ObjectNode regenerate(@PathVariable String applicantId, @RequestBody(required = false) JsonNode body,
             @AuthenticationPrincipal CurrentUser user) {
-        // questionIds 가 있으면 고른 질문만(요청 안에서 만든다. 2026-12-06)
+        // questionIds 가 있으면 고른 질문만(접수만 하고 기다리지 않는다. 2026-12-09)
         if (!ExperiencedApplicantService.questionIds(body).isEmpty()) {
             return applicantService.regeneratePicked(applicantId, body, user);
         }

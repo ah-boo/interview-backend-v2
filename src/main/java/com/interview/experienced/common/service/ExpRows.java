@@ -56,7 +56,7 @@ public final class ExpRows {
         a.setRecruiterId(fit(r, "recruiter_code", 75));
         a.setDataBaseAt(day(s(r, "data_base_date")));
         a.setSourceUpdatedAt(dateTime(s(r, "source_updated_at")));
-        // 병역은 저장만 한다(2026-12-15). 아래 row(ExpApplicant) 에는 넣지 않아 화면 · AI 로 가지 않는다
+        // 병역은 저장하고 공백 기간을 셀 때만 쓴다(2026-12-15). 아래 row(ExpApplicant) 에는 넣지 않아 화면 · AI 로 가지 않는다
         a.setMilitaryServiceStatus(fit(r, "military_status", 20));
         a.setMilitaryPeriod(fit(r, "military_period", 50));
         return a;

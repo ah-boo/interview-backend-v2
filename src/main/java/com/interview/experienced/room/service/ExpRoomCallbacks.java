@@ -1,12 +1,9 @@
 package com.interview.experienced.room.service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import org.slf4j.Logger;
@@ -14,22 +11,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agentconfig.dto.AgentConfigDtos;
-import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.AuditedRow;
-import com.interview.agentconfig.service.FollowUpSettingService;
-import com.interview.common.ApiException;
 import com.interview.common.Times;
-import com.interview.common.json.Json;
-import com.interview.experienced.generation.entity.ExpPreInterviewReport;
-import com.interview.experienced.generation.entity.ExpQuestion;
-import com.interview.experienced.generation.entity.ExpQuestionSet;
-import com.interview.experienced.generation.repository.ExpPreInterviewReportRepository;
-import com.interview.experienced.generation.service.ExpQuestions;
-import com.interview.experienced.report.service.ExpReportWork;
 import com.interview.experienced.room.dto.ExpRoomDtos.FollowUpInput;
 import com.interview.experienced.room.dto.ExpRoomDtos.UtteranceInput;
 import com.interview.experienced.room.entity.ExpFollowUpRecommendation;
@@ -38,16 +21,15 @@ import com.interview.experienced.room.entity.ExpInterviewUtterance;
 import com.interview.experienced.room.repository.ExpFollowUpRecommendationRepository;
 import com.interview.experienced.room.repository.ExpInterviewSessionRepository;
 import com.interview.experienced.room.repository.ExpInterviewUtteranceRepository;
-import com.interview.persona.entity.Persona;
-import com.interview.persona.service.PersonaParts;
-import com.interview.persona.service.PersonaService;
+
+import lombok.RequiredArgsConstructor;
 
 /**
- * Agent → 백엔드 콜백(API 명세 5장. 2026-12-06 부터 방 ID 는 `ERM…`, 질문 ID 는 `EQI…`/`EFR…`).
- * 받아 적은 말 · 꼬리 질문 추천 · 물었음은 새 표에 바로 쓴다. 지원자의 이름 · 블라인드 항목은 방 정보에 넣지 않는다.
+ * 면접 중에 Agent 가 저장하는 것(API 명세 18.6): 확정된 말 한 줄과 답변에서 만든 꼬리 질문 추천.
  * 받아 적은 말로 저절로 붙는 물었음은 방의 메인 면접위원(마이크 입장권을 받은 사람)의 목록에만 붙는다.
  */
 @Service
+@RequiredArgsConstructor
 public class ExpRoomCallbacks {
 
     private static final Logger log = LoggerFactory.getLogger(ExpRoomCallbacks.class);
@@ -58,296 +40,88 @@ public class ExpRoomCallbacks {
     private final ExpRoomAccess access;
     private final ExpRoomQuestions roomQuestions;
     private final ExpRoomService roomService;
-    private final ExpReportWork reportWork;
     private final ExpInterviewSessionRepository sessionRepository;
     private final ExpInterviewUtteranceRepository utteranceRepository;
     private final ExpFollowUpRecommendationRepository recommendationRepository;
-    private final ExpPreInterviewReportRepository preReportRepository;
-    private final FollowUpSettingService followUpSettingService;
-    private final PersonaService personaService;
-
-    public ExpRoomCallbacks(ExpRoomAccess access, ExpRoomQuestions roomQuestions, ExpRoomService roomService, ExpReportWork reportWork,
-            ExpInterviewSessionRepository sessionRepository, ExpInterviewUtteranceRepository utteranceRepository,
-            ExpFollowUpRecommendationRepository recommendationRepository, ExpPreInterviewReportRepository preReportRepository,
-            FollowUpSettingService followUpSettingService, PersonaService personaService) {
-        this.access = access;
-        this.roomQuestions = roomQuestions;
-        this.roomService = roomService;
-        this.reportWork = reportWork;
-        this.sessionRepository = sessionRepository;
-        this.utteranceRepository = utteranceRepository;
-        this.recommendationRepository = recommendationRepository;
-        this.preReportRepository = preReportRepository;
-        this.followUpSettingService = followUpSettingService;
-        this.personaService = personaService;
-    }
-
-    private ExpRoomAccess.Interview interviewOf(ExpInterviewSession room) {
-        ExpRoomAccess.Interview iv = access.find(room.getInterviewId());
-        if (iv == null) {
-            throw ApiException.notFound("ROOM_NOT_FOUND", "방을 찾을 수 없습니다.");
-        }
-        return iv;
-    }
-
-    /** 방을 열 때 Agent 가 한 번 읽는 정보. 질문은 메인 면접위원의 목록(없으면 기본 질문 묶음)에서 숨기지 않은 것. */
-    @Transactional(readOnly = true)
-    public ObjectNode context(String roomId) {
-        ExpInterviewSession room = access.requireRoom(roomId);
-        ExpRoomAccess.Interview iv = interviewOf(room);
-        String main = room.getMainInterviewerId();
-        ObjectNode o = Json.object();
-        o.put("roomId", room.getId());
-        o.put("interviewId", iv.key());
-        o.put("status", room.getSessionStatus());
-        o.put("track", Track.EXPERIENCED.name());
-        String type = iv.agent == null ? iv.schedule.getInterviewKindCode() : iv.agent.getInterviewType();
-        o.put("interviewType", ExpQuestions.interviewType(type) == null ? type : ExpQuestions.interviewType(type).name());
-        o.put("mode", "OFFLINE");
-        o.put("jobTitle", iv.agent == null ? "" : iv.agent.getName());
-        o.put("jdText", "");
-        o.put("candidateBrief", brief(iv.schedule.getApplicantNumber()));
-        ArrayNode qs = o.putArray("questions");
-        for (ObjectNode q : roomQuestions.list(iv, room, main)) {
-            if (!q.path("hidden").asBoolean()) {
-                ObjectNode c = qs.addObject();
-                c.set("id", q.get("id"));
-                c.set("source", q.get("source"));
-                c.set("category", q.get("category"));
-                c.set("text", q.get("text"));
-            }
-        }
-        ExpQuestionSet set = roomQuestions.setOf(iv, main);
-        Persona persona = null;
-        if (set != null && set.getPersonaId() != null) {
-            try {
-                persona = personaService.requireAvailable(set.getPersonaId());
-            } catch (ApiException e) {
-                persona = null;
-            }
-        }
-        if (persona != null) {
-            o.set("persona", Json.toTree(PersonaParts.agent(persona)));
-        }
-        AgentConfigDtos.FollowUpDto f = iv.agent == null ? null : followUpSettingService.get(iv.agent.getId());
-        if (f == null) {
-            o.putNull("followUp");
-        } else {
-            ObjectNode fu = o.putObject("followUp");
-            fu.put("prompt", f.getPrompt());
-            fu.put("count", f.getCount());
-            fu.put("ban", f.getBan());
-        }
-        return o;
-    }
-
-    /** 블라인드 처리된 지원자 요약: 지금 쓰는 사전 리포트의 headline + keyPoints. */
-    private String brief(String applicantId) {
-        for (ExpPreInterviewReport p : preReportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
-            if (p.isCurrent() && p.getContent() != null) {
-                JsonNode c = p.getContent();
-                StringBuilder sb = new StringBuilder(c.path("headline").asText(""));
-                for (JsonNode k : c.path("keyPoints")) {
-                    sb.append(sb.length() == 0 ? "" : "\n").append("- ").append(k.asText(""));
-                }
-                return sb.toString();
-            }
-        }
-        return "";
-    }
 
     /**
-     * 확정 전사 저장(묶음). (방, 순번)이 같으면 덮어쓴다. 이미 다시 받아 적은 방이면 늦게 온 실시간 전사는 버린다(0).
-     * 말이 빈 줄은 저장하지 않고 건너뛴다(설계의 `raw_text` 는 비지 않는다). 돌려주는 값: 저장한 줄 수.
+     * 확정된 말 한 줄 저장. (방, 순번)이 같으면 덮어쓴다. 이미 다시 받아 적은 방이면 늦게 온 실시간 전사는 버린다.
+     * 말이 빈 줄은 저장하지 않는다(설계의 `raw_text` 는 비지 않는다). 돌려주는 값: 저장했는가.
      */
     @Transactional
-    public int saveLive(String roomId, List<UtteranceInput> items) {
-        ExpInterviewSession room = access.requireRoom(roomId);
-        // 같은 묶음이 겹쳐 들어와도(Agent 가 시간 초과 뒤 다시 보낼 때) 같은 순번이 두 줄이 되지 않게 한 줄로 세운다(2026-12-17. 유니크가 없다)
-        access.lock(room.getInterviewId());
-        room = access.requireRoom(roomId);
-        if (room.getSpeechRecognitionModelName() != null || items.isEmpty()) {
-            return 0;
+    public boolean saveLive(String interviewId, UtteranceInput in) {
+        ExpInterviewSession room = access.roomOf(access.requireInterview(interviewId));
+        // 같은 말이 겹쳐 들어와도(Agent 가 시간 초과 뒤 다시 보낼 때) 같은 순번이 두 줄이 되지 않게 한 줄로 세운다(2026-12-17. 유니크가 없다)
+        access.lock(interviewId);
+        // 다시 받아 적은 방인가는 잠금 뒤에 DB 에서 바로 읽는다(앞에 읽은 값은 잠금 전의 것이다)
+        if (sessionRepository.countRefined(room.getId()) > 0) {
+            return false;
         }
-        List<Integer> seqs = new ArrayList<Integer>();
-        for (UtteranceInput in : items) {
-            seqs.add(in.getSeq());
-        }
-        Map<Integer, ExpInterviewUtterance> existing = new HashMap<Integer, ExpInterviewUtterance>();
-        for (List<Integer> chunk : com.interview.common.Chunks.of(seqs)) {
-            for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndSequenceNumberIn(room.getId(),
-                    ExpInterviewUtterance.LIVE, chunk)) {
-                existing.put(u.getSequenceNumber(), u);
-            }
+        if (textOf(in) == null) {
+            log.warn("말이 빈 전사 줄은 저장하지 않습니다 interviewId={} seq={}", interviewId, in.getSeq());
+            return false;
         }
         LocalDateTime now = Times.now();
-        int saved = 0;
-        for (UtteranceInput in : items) {
-            if (textOf(in) == null) {
-                log.warn("말이 빈 전사 줄은 저장하지 않습니다 roomId={} seq={}", roomId, in.getSeq());
-                continue;
-            }
-            ExpInterviewUtterance u = existing.get(in.getSeq());
-            if (u == null) {
-                u = new ExpInterviewUtterance();
-                u.setInterviewSessionId(room.getId());
-                u.setTranscriptSource(ExpInterviewUtterance.LIVE);
-                u.setSequenceNumber(in.getSeq());
-                u.stamp(SYSTEM, now);
-                existing.put(in.getSeq(), u);
-            } else {
-                u.touch(SYSTEM, now);
-                u.setDeleted(Boolean.FALSE);
-            }
-            apply(u, in);
-            keepKnownQuestion(u);
-            utteranceRepository.save(u);
-            autoMark(room, in.getMatchedQuestionId(), in.getSeq());
-            saved++;
-        }
-        return saved;
-    }
-
-    /**
-     * 사후 STT 보정 전사로 전체를 바꾼다(POST). 받으면 그 말로 리포트를 다시 만든다. 말이 빈 줄은 저장하지 않는다. 돌려주는 값: 저장한 줄 수.
-     * 말이 있는 줄이 하나도 없으면 400 으로 거절하고 있던 것을 그대로 둔다(2026-12-24).
-     */
-    @Transactional
-    public int replaceRefined(String roomId, String sttModel, List<UtteranceInput> items) {
-        ExpInterviewSession room = access.requireRoom(roomId);
-        if (items.stream().allMatch(in -> textOf(in) == null)) {
-            throw ApiException.validation("보정 전사에 말이 있는 줄이 없습니다.");
-        }
-        // 통째로 바꾸기가 겹치면 둘 다 지우고 둘 다 넣어 두 벌이 된다. 한 줄로 세운다(2026-12-17. 유니크가 없다)
-        access.lock(room.getInterviewId());
-        // 꼬리 질문 추천의 UTTR_ID 는 LIVE 줄만 가리킨다(saveFollowUps). 외래 키가 없으니 추천을 POST 에도 붙이려면 여기를 함께 고친다
-        utteranceRepository.deleteBySessionAndSource(room.getId(), ExpInterviewUtterance.POST);
-        room = access.requireRoom(roomId);
-        LocalDateTime now = Times.now();
-        room.setSpeechRecognitionModelName(sttModel == null || sttModel.trim().isEmpty() ? "unknown" : cut(sttModel, 100));
-        room.touch(SYSTEM, now);
-        sessionRepository.save(room);
-        int saved = 0;
-        java.util.Set<Integer> seen = new java.util.HashSet<Integer>();
-        for (UtteranceInput in : items) {
-            if (textOf(in) == null) {
-                log.warn("말이 빈 보정 전사 줄은 저장하지 않습니다 roomId={} seq={}", roomId, in.getSeq());
-                continue;
-            }
-            if (!seen.add(in.getSeq())) {
-                log.warn("순번이 겹친 보정 전사 줄은 처음 것만 저장합니다 roomId={} seq={}", roomId, in.getSeq());
-                continue;
-            }
-            ExpInterviewUtterance u = new ExpInterviewUtterance();
+        List<ExpInterviewUtterance> existing = utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndSequenceNumberIn(room.getId(),
+                ExpInterviewUtterance.LIVE, Collections.singletonList(in.getSeq()));
+        ExpInterviewUtterance u = existing.isEmpty() ? new ExpInterviewUtterance() : existing.get(0);
+        String before = u.getQuestionId();
+        if (existing.isEmpty()) {
             u.setInterviewSessionId(room.getId());
-            u.setTranscriptSource(ExpInterviewUtterance.POST);
+            u.setTranscriptSource(ExpInterviewUtterance.LIVE);
             u.setSequenceNumber(in.getSeq());
             u.stamp(SYSTEM, now);
-            apply(u, in);
-            keepKnownQuestion(u);
-            utteranceRepository.save(u);
-            saved++;
+        } else {
+            u.touch(SYSTEM, now);
+            u.setDeleted(Boolean.FALSE);
         }
-        if (ExpInterviewSession.ENDED.equals(room.getSessionStatus())) {
-            reportWork.refined(room.getInterviewId());
+        apply(u, in);
+        if (u.getQuestionId() != null && !roomQuestions.isQuestion(u.getQuestionId())) {
+            log.info("모르는 질문 ID 라 물었음으로 표시하지 않습니다 interviewId={} questionId={}", interviewId, u.getQuestionId());
+            u.setQuestionId(null); // 준비된 질문(EQI)만 가리킨다(설계의 참조)
         }
-        return saved;
+        utteranceRepository.save(u);
+        // 받아 적은 말이 질문과 맞으면 메인 면접위원의 물었음으로 표시한다. 화자만 고쳐 다시 온 것이면 사람이 지운 표시를 되살리지 않는다
+        String main = room.getMainInterviewerId();
+        if (u.getQuestionId() != null && !u.getQuestionId().equals(before) && main != null) {
+            roomService.mark(u.getQuestionId(), null, main, true, in.getSeq(), room);
+        }
+        return true;
     }
 
-    /** 꼬리 질문 추천 저장. 준비된 질문을 추천한 것(PREPARED)은 메인 면접위원 목록의 예상 꼬리 질문을 가리킨다. */
+    /** 답변에서 만든 꼬리 질문 추천 저장(ANSWER). 미리 만든 예상 꼬리 질문의 추천은 물었음을 표시할 때 서버가 넣는다({@link ExpRoomService#mark}). */
     @Transactional
-    public int saveFollowUps(String roomId, Integer basedOnSeq, List<FollowUpInput> items, String model) {
-        ExpInterviewSession room = access.requireRoom(roomId);
-        ExpRoomAccess.Interview iv = interviewOf(room);
-        access.lock(iv.key()); // 같은 추천을 겹쳐 받아도 한 줄
-        List<ExpQuestion> mainList = roomQuestions.questionsOf(roomQuestions.setOf(iv, room.getMainInterviewerId()));
-        Set<String> knownQuestions = new HashSet<String>();
-        for (ExpQuestion q : mainList) {
-            knownQuestions.add(q.getId());
-        }
-        // 그 말과, 그 말까지에서 마지막으로 물은 질문
+    public int saveFollowUps(String interviewId, Integer basedOnSeq, List<FollowUpInput> items) {
+        ExpInterviewSession room = access.roomOf(access.requireInterview(interviewId));
+        access.lock(interviewId); // 같은 추천을 겹쳐 받아도 한 줄
         String utteranceId = null;
-        String parent = null;
-        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(room.getId(),
-                ExpInterviewUtterance.LIVE)) {
-            if (basedOnSeq == null || u.getSequenceNumber().intValue() > basedOnSeq.intValue()) {
-                break;
-            }
-            if (u.getSequenceNumber().intValue() == basedOnSeq.intValue()) {
+        if (basedOnSeq != null) {
+            for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndSequenceNumberIn(room.getId(),
+                    ExpInterviewUtterance.LIVE, Collections.singletonList(basedOnSeq))) {
                 utteranceId = u.getId();
-            }
-            if (u.getQuestionId() != null && knownQuestions.contains(u.getQuestionId())) {
-                parent = u.getQuestionId();
             }
         }
         LocalDateTime now = Times.now();
         int saved = 0;
         for (FollowUpInput in : items) {
-            String clientKey = in.getClientId() == null ? null : cut(in.getClientId(), 50);
-            if (clientKey != null && recommendationRepository.existsByInterviewSessionIdAndAgentRecommendationKey(room.getId(), clientKey)) {
+            String key = cut(in.getId(), 50);
+            if (key != null && recommendationRepository.existsByInterviewSessionIdAndAgentRecommendationKey(room.getId(), key)) {
                 continue; // Agent 가 같은 추천을 다시 보냈다(이미 저장했다)
             }
             ExpFollowUpRecommendation r = new ExpFollowUpRecommendation();
             r.setInterviewSessionId(room.getId());
             r.setUtteranceId(utteranceId);
-            r.setQuestionId(parent);
-            String prepared = null;
-            if ("PREPARED".equals(in.getOrigin())) {
-                for (ExpQuestion q : mainList) {
-                    if (q.getParentQuestionId() != null && q.getQuestionText().equals(in.getText())) {
-                        prepared = q.getId();
-                    }
-                }
-            }
-            r.setOriginKind(prepared == null ? ExpFollowUpRecommendation.ANSWER : ExpFollowUpRecommendation.PREPARED);
-            r.setPreparedQuestionId(prepared);
+            r.setQuestionId(roomQuestions.isQuestion(in.getQuestionId()) ? in.getQuestionId() : null);
+            r.setOriginKind(ExpFollowUpRecommendation.ANSWER);
             r.setRecommendationText(cut(in.getText(), 1000));
-            r.setRationale(in.getRationale() == null ? null : cut(in.getRationale(), 500));
-            r.setAgentRecommendationKey(clientKey);
-            r.setAiModelName(model == null || model.trim().isEmpty() ? null : cut(model.trim(), 100));
+            r.setRationale(cut(in.getRationale(), 500));
+            r.setAgentRecommendationKey(key);
             r.setPromptVersion(PROMPT_FOLLOW_UP);
             r.stamp(SYSTEM, now);
             recommendationRepository.saveAndFlush(r); // 같은 묶음 안의 같은 키도 위의 확인에 걸리게
             saved++;
         }
         return saved;
-    }
-
-    /** 방에서 일어난 일. QUESTION_ASKED 는 메인 면접위원의 물었음으로 남긴다. 그 밖은 로그만 남긴다. */
-    @Transactional
-    public void event(String roomId, String type, String message, JsonNode data) {
-        ExpInterviewSession room = access.requireRoom(roomId);
-        if ("QUESTION_ASKED".equals(type) && data != null && data.hasNonNull("questionId")) {
-            autoMark(room, data.get("questionId").asText(), data.hasNonNull("seq") ? Integer.valueOf(data.get("seq").asInt()) : null);
-            return;
-        }
-        log.info("면접 방의 일 roomId={} type={} message={}", roomId, type, message == null ? "" : cut(message, 200));
-    }
-
-    /**
-     * 받아 적은 말이 질문과 맞으면 메인 면접위원의 물었음으로 표시한다(메인이 없으면 하지 않는다).
-     * 표시는 준비된 질문(EQI)이나 이 방의 꼬리 질문 추천(EFR)만 가리킨다(설계의 참조). 모르는 ID 는 버린다.
-     */
-    private void autoMark(ExpInterviewSession room, String questionId, Integer seq) {
-        String main = room.getMainInterviewerId();
-        if (questionId == null || questionId.isEmpty() || main == null) {
-            return;
-        }
-        ExpFollowUpRecommendation rec = recommendationRepository.findById(questionId).orElse(null);
-        boolean recommendation = rec != null && room.getId().equals(rec.getInterviewSessionId());
-        if (!recommendation && !roomQuestions.isQuestion(questionId)) {
-            log.info("모르는 질문 ID 라 물었음으로 표시하지 않습니다 roomId={} questionId={}", room.getId(), cut(questionId, 30));
-            return;
-        }
-        access.lock(room.getInterviewId()); // 사람이 누른 표시와 겹쳐도 한 줄
-        roomService.mark(recommendation ? null : questionId, recommendation ? questionId : null, main, true, seq, room);
-    }
-
-    /** 받아 적은 말의 question_id 칸은 준비된 질문(EQI)만 가리킨다(설계의 참조). 채택한 추천(EFR) · 모르는 ID 면 비운다(물었음 표시는 따로 남는다). */
-    private void keepKnownQuestion(ExpInterviewUtterance u) {
-        if (u.getQuestionId() != null && !roomQuestions.isQuestion(u.getQuestionId())) {
-            u.setQuestionId(null);
-        }
     }
 
     /** 설계의 CHECK 가 받는 화자 값(SPEAKER 값). */
@@ -382,6 +156,9 @@ public class ExpRoomCallbacks {
         if (method == null || method.isEmpty() || "NONE".equals(method)) {
             return null;
         }
+        if ("FIXED_ROLE".equals(method)) {
+            return "CHANNEL"; // 마이크의 역할을 고정해 둔 것. 사람이 한 줄씩 고친 MANUAL 과 가른다(리포트가 MANUAL 만 고친 말로 싣는다)
+        }
         if (!SPEAKER_METHODS.contains(method)) {
             log.warn("모르는 화자 판정 방법이라 비워서 저장합니다: {}", cut(method, 30));
             return null;
@@ -390,6 +167,11 @@ public class ExpRoomCallbacks {
     }
 
     private static void apply(ExpInterviewUtterance u, UtteranceInput in) {
+        if (longer(in.getRawText(), 1000) || longer(in.getRefinedText(), 1000)) {
+            // Agent 는 긴 말을 글자 수로 나누지 않는다(2026-12-30). 넘으면 뒤가 사라지므로 알 수 있게 남긴다(내용은 적지 않는다)
+            log.warn("받아 적은 말이 1,000자를 넘어 뒤를 잘랐습니다 seq={} 원문={}자 다듬은 글={}자", in.getSeq(),
+                    in.getRawText() == null ? 0 : in.getRawText().length(), in.getRefinedText() == null ? 0 : in.getRefinedText().length());
+        }
         u.setSpeaker(speakerOf(in.getSpeaker()));
         u.setSpeakerMethod(speakerMethodOf(in.getSpeakerMethod()));
         u.setRawText(textOf(in));
@@ -397,6 +179,10 @@ public class ExpRoomCallbacks {
         u.setStartOffsetMilliseconds(in.getStartMs());
         u.setEndOffsetMilliseconds(in.getEndMs());
         u.setQuestionId(in.getMatchedQuestionId() == null || in.getMatchedQuestionId().isEmpty() ? null : cut(in.getMatchedQuestionId(), 20));
+    }
+
+    private static boolean longer(String s, int max) {
+        return s != null && s.length() > max;
     }
 
     private static String cut(String s, int max) {

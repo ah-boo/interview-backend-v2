@@ -21,6 +21,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * - 석박사통합(구분이 "석박사통합"이거나 석박사통합이 Y)은 박사로 본다.
  * - 근무경력은 줄이 하나라도 있으면 있음이다(재직 중 포함). 연구경력은 근무경력이 아니다.
  * - "구분" · "졸업여부"에 실제로 오는 글자는 뷰를 받은 뒤에 맞춘다(임시).
+ *
+ * 에이전트는 둘로 관리한다(2026-12-29 고객 요청. {@link #agentType}): 위의 유형은 화면에 보이는 정보이고,
+ * 사전 리포트 · 질문 · 면접 일정 맞추기는 그 유형이 속한 에이전트 유형으로 한다.
  */
 public final class ExpTypes {
 
@@ -56,5 +59,44 @@ public final class ExpTypes {
             return phd ? CAREER_PHD : master ? CAREER_MASTER : CAREER;
         }
         return phd ? PHD : null;
+    }
+
+    /**
+     * 지원자의 유형 → 그 지원자가 쓰는 에이전트 유형(2026-12-29 고객 요청).
+     * 기업경력 · 기업경력+박사 · 기업경력+석사 → CAREER(기업체), 신입박사 · 유형 없음(null · 빈 글) → PHD(신입박사(석사)). 그 밖의 값은 그대로 준다.
+     */
+    public static String agentType(String typeCode) {
+        if (typeCode == null || typeCode.isEmpty()) {
+            return PHD;
+        }
+        return CAREER_PHD.equals(typeCode) || CAREER_MASTER.equals(typeCode) ? CAREER : typeCode;
+    }
+
+    /** 새 Agent 의 경력 유형 코드 → 우리 코드(API 명세 18.5). 그 밖의 값은 그대로 준다. */
+    public static String fromAgent(String detailType) {
+        if ("CORP_CAREER".equals(detailType)) {
+            return CAREER;
+        }
+        if ("CORP_CAREER_PHD".equals(detailType)) {
+            return CAREER_PHD;
+        }
+        if ("CORP_CAREER_MASTER".equals(detailType)) {
+            return CAREER_MASTER;
+        }
+        return "NEW_PHD".equals(detailType) ? PHD : detailType;
+    }
+
+    /** 우리 유형 코드 → 새 Agent 의 경력 유형 코드({@link #fromAgent} 의 거꾸로). 그 밖의 값은 그대로 준다. */
+    public static String toAgent(String typeCode) {
+        if (CAREER.equals(typeCode)) {
+            return "CORP_CAREER";
+        }
+        if (CAREER_PHD.equals(typeCode)) {
+            return "CORP_CAREER_PHD";
+        }
+        if (CAREER_MASTER.equals(typeCode)) {
+            return "CORP_CAREER_MASTER";
+        }
+        return PHD.equals(typeCode) ? "NEW_PHD" : typeCode;
     }
 }

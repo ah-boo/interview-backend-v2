@@ -1,13 +1,13 @@
 ---
 name: dsinterview-skills
-description: DSInterview(면접 지원 서비스) 프로젝트에서 하려는 일에 맞는 작업 절차(skill)를 골라 준다. "어떤 스킬 써야 해", "쓸 만한 스킬 알려 줘", "스킬 목록", "이 작업에 맞는 절차" 같은 요청에 쓴다. 세 레포(frontend, backend, agent)의 skill 을 일의 종류별로 안내한다.
+description: DSInterview(면접 지원 서비스) 프로젝트에서 하려는 일에 맞는 작업 절차(skill)를 골라 준다. "어떤 스킬 써야 해", "쓸 만한 스킬 알려 줘", "스킬 목록", "이 작업에 맞는 절차" 같은 요청에 쓴다. frontend · backend 의 skill 을 일의 종류별로 안내한다.
 ---
 
 # dsinterview-skills
 
 이 프로젝트의 작업 절차(skill)는 레포마다 `.opencode/skills/<이름>/SKILL.md` 에 있다. 하려는 일에 맞는 것을 고른다.
 
-이 파일은 세 레포에 같은 내용으로 들어 있다. 원본은 공통 문서의 `13-claude-skills.md` 다(표가 다르면 그 문서가 맞다). 외부 PC 의 Claude Code 에서 쓰던 같은 이름의 스킬을 사내(OpenCode)용으로 옮긴 것이다(2026-11-29).
+이 파일은 frontend · backend 에 같은 내용으로 들어 있다. 원본은 공통 문서의 `13-claude-skills.md` 다(표가 다르면 그 문서가 맞다). 외부 PC 의 Claude Code 에서 쓰던 같은 이름의 스킬을 사내(OpenCode)용으로 옮긴 것이다(2026-11-29).
 
 ## 1. 순서
 
@@ -39,14 +39,16 @@ description: DSInterview(면접 지원 서비스) 프로젝트에서 하려는 �
 
 ### AI · 음성 (interview-agent)
 
-| 하려는 일 | skill |
-| --- | --- |
-| 새 AI 작업(프롬프트 + 그래프) 더하기 | `add-graph` |
-| LLM · STT 구현을 더하거나 사내 모델로 바꾸기 | `add-provider` |
-| 청크 기준, 지연, 큐 한계, 음성 보관 바꾸기 | `tune-audio-pipeline` |
-| 금지 항목(블라인드) 기준 바꾸기 | `update-blind-rules` |
+agent 는 다른 팀이 만든 원본을 한 줄도 고치지 않고 쓴다(2026-12-30). skill 도 없다.
 
-### 세 레포 공통
+| 하려는 일 | 어떻게 |
+| --- | --- |
+| 사내 LLM · Whisper 붙이기, 말 끊는 기준 · 지연 맞추기 | agent `.env` 의 값만 바꾼다(agent `README.md`) |
+| 프롬프트 고치기 | backend 의 프롬프트 표 `ITV_PROMPT_MST`(backend `db/prompt/README.md`) |
+| 금지 항목(블라인드) 기준 바꾸기 | backend `src/main/resources/blind_rules.yml` |
+| 그 밖에 agent 의 코드를 바꿔야 하는 일 | agent 를 맡은 팀에 말한다 |
+
+### frontend · backend 공통
 
 | 하려는 일 | skill |
 | --- | --- |
@@ -56,4 +58,4 @@ description: DSInterview(면접 지원 서비스) 프로젝트에서 하려는 �
 
 ## 3. 목록이 바뀌면
 
-skill 을 더하거나 이름을 바꾸면 공통 문서의 `13-claude-skills.md` 를 먼저 고치고, 세 레포의 이 파일도 같이 고친다.
+skill 을 더하거나 이름을 바꾸면 공통 문서의 `13-claude-skills.md` 를 먼저 고치고, 두 레포의 이 파일도 같이 고친다.

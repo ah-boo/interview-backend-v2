@@ -430,7 +430,7 @@ public class FakeExperiencedSource implements ExperiencedSource {
             for (String[] d : DEMO) {
                 members.add(interviewer(d[1], d[2], d[3], d[4]));
             }
-            rows.add(interview(14, "JOB", Times.today(), hm(demoStart), hm(demoStart + 60), "A동 304호", members));
+            rows.add(interview(14, "TECH", Times.today(), hm(demoStart), hm(demoStart + 60), "A동 304호", members));
         }
         int idx = -1;
         for (int i = 0; i < n; i++) {
@@ -462,21 +462,21 @@ public class FakeExperiencedSource implements ExperiencedSource {
                     job.add(interviewer("K" + (2001 + m), JOB_INTERVIEWERS[m], dept(i)[1], "K" + (2001 + m)));
                 }
             }
-            rows.add(interview(i, "JOB", date, SLOTS[si], plusHour(SLOTS[si]), "A동 30" + ((di % 3) + 1) + "호", job));
+            rows.add(interview(i, "TECH", date, SLOTS[si], plusHour(SLOTS[si]), "A동 30" + ((di % 3) + 1) + "호", job));
             String slot2 = SLOTS[(si + 2) % SLOTS.length];
             ArrayNode exec = Json.array();
             for (int k = 0; k < 3; k++) {
                 int m = (di + k * 2) % EXEC_INTERVIEWERS.length;
                 exec.add(interviewer("K" + (1001 + m), EXEC_INTERVIEWERS[m][0], EXEC_INTERVIEWERS[m][1], "K" + (1001 + m)));
             }
-            rows.add(interview(i, "PERSONALITY", date, slot2, plusHour(slot2), "B동 50" + ((di % 2) + 1) + "호", exec));
+            rows.add(interview(i, "HR", date, slot2, plusHour(slot2), "B동 50" + ((di % 2) + 1) + "호", exec));
         }
         return rows;
     }
 
     private static ObjectNode interview(int i, String type, LocalDate date, String start, String end, String room, ArrayNode interviewers) {
         ObjectNode r = Json.object();
-        r.put("interview_id", String.format("IV-%04d-%s", Integer.valueOf(i + 1), "JOB".equals(type) ? "J" : "P"));
+        r.put("interview_id", String.format("IV-%04d-%s", Integer.valueOf(i + 1), "TECH".equals(type) ? "J" : "P"));
         r.put("applicant_id", applicantId(i));
         r.put("interview_type", type);
         r.put("interview_date", date.toString());

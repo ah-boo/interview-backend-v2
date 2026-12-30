@@ -79,7 +79,7 @@ public class ExpFollowUpRecommendation extends AuditedRow {
     @Column(name = "AI_MODEL_NM", length = 100)
     private String aiModelName;
 
-    /** 추천을 만든 지시문 판(서버 글자 {@link ExpRoomCallbacks#PROMPT_FOLLOW_UP}. 2026-12-15) */
+    /** 추천을 만든 지시문 판(서버 글자 {@link ExpRoomCallbacks#PROMPT_FOLLOW_UP}. 2026-12-15). 미리 만든 추천(PREPARED)은 비운다 */
     @Column(name = "PROMPT_VER", length = 30)
     private String promptVersion;
 }

@@ -87,8 +87,12 @@ public class NewGradQuestion extends AuditedRow {
     private String expectedAnswerTypes;
 
     /** 평가 가이드(줄바꿈으로 이음, 0 ~ 4줄. 2026-12-15). */
-    @Column(name = "EVAL_GUIDE", length = 400)
+    @Column(name = "EVAL_GUIDE", length = 1000)
     private String evaluationGuide;
+
+    /** 선정 근거: AI 가 이 질문을 고른 까닭(2026-12-24. 새 Agent 의 rationale). 준비된 질문만. */
+    @Column(name = "RATNL", length = 1000)
+    private String rationale;
 
     @Convert(converter = YnConverter.class)
     @Column(name = "FLBK_YN", nullable = false, length = 1)

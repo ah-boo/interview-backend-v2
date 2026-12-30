@@ -17,7 +17,7 @@
 
 - 포트 8080, 프로파일 `local`.
 - API 문서 화면(Swagger UI): `http://localhost:8080/swagger-ui.html`. 코드에서 뽑은 API 목록이고 그 자리에서 불러 볼 수 있다. 위쪽에서 묶음을 고른다: 화면이 부르는 API(`/api/v1`), Agent 가 부르는 API(`/internal/v1`). 불러 보려면 auth 묶음의 `dev-login` 으로 받은 `accessToken` 을 Authorize 에 넣는다. local 에서만 켜져 있다. dev · prod 에서 잠깐 보려면 `API_DOCS_ENABLED=true` 로 띄우고, 본 뒤에는 끈다(로그인 없이 API 목록이 보인다). API 명세의 원본은 여전히 `docs/contract/api-contract.md` 다: 응답을 JSON 그대로 돌려주는 곳은 이 화면에 칸의 이름이 나오지 않는다.
-- DB: `./data/interview.mv.db` (H2 파일, Oracle 호환 모드). 스키마는 자동 생성(`ddl-auto=update`). 표 · 시퀀스 이름 앞에 `DEV_` 가 붙는다(2026-12-07. 개발 서버와 같다). 그 전에 만든 `data/` 에는 접두사 없는 옛 표가 남고 새 표는 견본부터 다시 채워진다. 옛 표를 없애려면 `data/` 를 지운다. **2026-12-17 에 표 · 칸 이름이 모두 바뀌었다(명명 규칙 `DEV_ITV_…`).** 그 전에 만든 `data/` 로 띄우면 옛 표(`DEV_NEW_GRAD_…`) 옆에 빈 새 표가 생기고 견본이 다시 들어가 앞의 로컬 데이터가 보이지 않는다. `data/` 를 지우고(또는 옮겨 두고) 띄운다. **2026-12-19 에 직원 칸 이름이 바뀌었다(`EMP_NO` → `USR_ID`, `…_EMP_NO` → `…_ID`).** `ddl-auto=update` 는 칸을 더하기만 하고 이름을 바꾸거나 지우지 않아, 그 전에 만든 `data/` 로 띄우면 옛 칸(NOT NULL)이 남아 저장이 실패한다. 이때도 `data/` 를 옮겨 두고 새로 만든다. 칸 길이만 바뀐 것(2026-12-19 `ITV_PERM_ASGN.DEPT_CD` 30 → 120자)도 저절로 늘지 않으므로 새로 만들거나 H2 에서 `ALTER TABLE DEV_ITV_PERM_ASGN ALTER COLUMN DEPT_CD VARCHAR2(120 CHAR)` 를 돌린다.
+- DB: `./data/interview.mv.db` (H2 파일, Oracle 호환 모드). 스키마는 자동 생성(`ddl-auto=update`). 표 · 시퀀스 이름 앞에 `DEV_` 가 붙는다(2026-12-07. 개발 서버와 같다). 그 전에 만든 `data/` 에는 접두사 없는 옛 표가 남고 새 표는 견본부터 다시 채워진다. 옛 표를 없애려면 `data/` 를 지운다. **2026-12-17 에 표 · 칸 이름이 모두 바뀌었다(명명 규칙 `DEV_ITV_…`).** 그 전에 만든 `data/` 로 띄우면 옛 표(`DEV_NEW_GRAD_…`) 옆에 빈 새 표가 생기고 견본이 다시 들어가 앞의 로컬 데이터가 보이지 않는다. `data/` 를 지우고(또는 옮겨 두고) 띄운다. **2026-12-19 에 직원 칸 이름이 바뀌었다(`EMP_NO` → `USR_ID`, `…_EMP_NO` → `…_ID`).** `ddl-auto=update` 는 칸을 더하기만 하고 이름을 바꾸거나 지우지 않아, 그 전에 만든 `data/` 로 띄우면 옛 칸(NOT NULL)이 남아 저장이 실패한다. 이때도 `data/` 를 옮겨 두고 새로 만든다. 칸 길이만 바뀐 것(2026-12-19 `ITV_PERM_ASGN.DEPT_CD` 30 → 120자)도 저절로 늘지 않으므로 새로 만들거나 H2 에서 `ALTER TABLE DEV_ITV_PERM_ASGN ALTER COLUMN DEPT_CD VARCHAR2(120 CHAR)` 를 돌린다. **2026-12-25 에 평가 가이드 칸(`EVAL_GUIDE`)을 400 → 1,000자로 늘렸다.** `ddl-auto=update` 는 칸의 길이를 늘리지 않아, 그 전에 만든 `data/` 로 띄우면 400자가 넘는 평가 가이드를 저장할 때 오류가 나고 그 질문 만들기는 끝내 실패한다. `data/` 를 지우고(또는 옮겨 두고) 띄운다.
 - 빈 DB 면 시드 데이터가 들어간다. 다시 넣으려면 서버를 끄고 `data/` 폴더를 지운다.
 - 시드는 질문 유형 견본(`LocalSeedRunner`)이다(질문 은행은 2026-12-15 에 없앴다). 사람은 H2 의 `DEV_USERS` · `DEV_DEPARTMENT` 표(사내 표를 흉내 낸 것)에서 읽고, 표가 비었으면 견본(`resources/people/sample-people.tsv` · `sample-departments.tsv`)을 넣는다(`user.service.HrSampleSeed`. 2026-12-18). 견본 파일을 고쳤으면 두 표를 비우고 다시 띄운다. 신입 · 경력의 지원자 · 일정 · 질문은 각 기능의 견본(`NewGradSeed`, `ExperiencedSeed`. `app.new-grad.seed.*`, `app.experienced.seed.*`)이 넣는다.
 - Agent 없이 AI 호출(사전 리포트 · 질문 · 면접 뒤 리포트)까지 보려면: `AGENT_MODE=fake ./gradlew bootRun` (PowerShell: `$env:AGENT_MODE='fake'; .\gradlew.bat bootRun`)
@@ -51,9 +51,9 @@ Windows 의 Git Bash 에서 `curl -d '{"한글":...}'` 처럼 한글을 명령�
 | --- | --- | --- |
 | 프론트(Vite) | `http://localhost:5173` | 백엔드의 `CORS_ALLOWED_ORIGINS` |
 | 백엔드 | `http://localhost:8080` | - |
-| Agent | `http://localhost:8000` | `INTERNAL_API_KEY`, `ROOM_TICKET_SECRET` 이 백엔드와 같아야 한다 |
+| Agent | `http://localhost:8000` | Agent 의 `SERVICE_API_KEY` · `BACKEND_API_KEY` 가 백엔드의 `INTERNAL_API_KEY` 와 같아야 한다(Agent 의 기본값은 비어 있다) |
 
-비밀키(`INTERNAL_API_KEY`, `ROOM_TICKET_SECRET`)와 주소는 기본값끼리 이미 맞춰져 있다. 하나는 바꿔야 한다: Agent 의 `BACKEND_MODE` 는 기본값이 `fake`(가짜 백엔드)라, `BACKEND_MODE=http` 로 띄워야 Agent 가 이 백엔드에서 방 정보를 읽고 전사·꼬리질문을 저장한다(agent 레포 `docs/setup.md` 3장).
+Agent 의 `USE_MOCK_BACKEND` 는 기본값이 `true`(가짜 백엔드)라, `USE_MOCK_BACKEND=false` · `BACKEND_BASE_URL` 과 위의 두 키를 넣어 띄워야 이 백엔드에서 자료를 읽고 말 · 꼬리질문을 저장한다(agent 레포 `README.md`). 가짜 백엔드로 뜨면 Agent 가 제 견본 지원자만 알아, 이 백엔드의 지원자로 만들면 실패한다. `ROOM_TICKET_SECRET` 은 백엔드만 쓴다(2026-12-30).
 
 ## 4. 테스트와 빌드
 
@@ -72,10 +72,13 @@ export JWT_SECRET=...  INTERNAL_API_KEY=...  ROOM_TICKET_SECRET=...
 export DB_URL=jdbc:oracle:thin:@//db-host:1521/SERVICE  DB_USERNAME=...  DB_PASSWORD=...
 export REDIS_SENTINEL_MASTER=mymaster  REDIS_SENTINEL_NODES=h1:26379,h2:26379,h3:26379
 export AGENT_BASE_URL=http://agent-host:8000  AGENT_WS_BASE_URL=wss://agent-host  CORS_ALLOWED_ORIGINS=https://front-host
+export EXPERIENCED_SOURCE=view  EXP_VIEW_DB_URL=...  EXP_VIEW_DB_USERNAME=...  EXP_VIEW_DB_PASSWORD=...
+export EXP_FILE_API_URL=...  EXP_FILE_API_KEY=...  INITIAL_ADMINS=녹스아이디
 java -jar build/libs/interview-backend-0.1.0.jar
 ```
 
-- 스키마는 먼저 `db/oracle/schema.sql` 로 만든다([database.md](database.md)). 앱은 `ddl-auto=validate` 로 맞는지 확인만 하고, 다르면 뜨지 않는다.
+- `prod` 는 `app.experienced.source` 나 `app.experienced.extractor` 가 `fake`(둘 다 기본값)면 뜨지 않는다(`dev` 는 경고만). 첨부파일 글자 추출기의 실제 구현은 이 레포에 없다: 사내에서 붙이고 `application.yml` 의 `app.experienced.extractor` 를 그 값으로 바꾼다.
+- 스키마는 먼저 `db/oracle/schema.sql` → `db/oracle/design-constraints.sql` 순서로 만든다(개발 DB 는 `DEV_` 를 붙인 판. [database.md](database.md) 3장). 앱은 `ddl-auto=validate` 로 맞는지 확인만 하고, 다르면 뜨지 않는다.
 - `dev` 와 `prod`(= `local` 이 아닌 프로파일)에서는 `INTERNAL_API_KEY`, `ROOM_TICKET_SECRET` 이 개발용 기본값이면 시작을 거부한다. `INTERNAL_API_KEY` 는 16바이트 이상이어야 한다. 환경변수를 반드시 준다.
 - dev-login 은 `local` 에서만 있다. `ad` 프로파일의 SSO 는 아직 자리만 있어서, **지금은 dev/prod 에서 로그인할 방법이 없다**([auth.md](auth.md)).
 - 여러 대를 띄우면 서버마다 `APP_INSTANCE_ID` 를 다르게 준다(기본은 호스트 이름). 주기 작업의 잠금 표에 잠근 서버로 남는 이름이기도 하다.
@@ -101,12 +104,14 @@ java -jar build/libs/interview-backend-0.1.0.jar
 | 설정 | 기본 | 뜻 |
 | --- | --- | --- |
 | `app.briefing.night.enabled` · `start` · `end` | `true` · `21:00` · `06:00` | 저녁 자동 생성: 이 시간대에 아직 만든 적이 없는 신입의 질문 · 사전 리포트를 면접일이 가까운 것부터 만든다 |
-| `app.briefing.night.parallel` | `1` | 동시에 만드는 수(1 또는 2). Agent 가 쓰는 LLM 키의 수에 맞춘다 |
+| `app.briefing.night.parallel` | `1` | 동시에 만드는 수(1 또는 2). Agent 는 LLM 키를 하나만 쓰고 한 줄로 세우지 않으므로 1 로 둔다(2026-12-30) |
+| `app.jobs.generation-parallel` | `1` | 사전 리포트 · 질문을 동시에 만드는 수(서버마다. 신입 · 경력을 합쳐서. 2026-12-25). 나머지는 줄에서 기다린다. 이 줄은 길이를 막지 않고(`queue-capacity` 와 상관없다) 0 이하를 적어도 1 로 돈다(2026-12-27). 늘리면 사내 LLM 이 동시에 불린다. 위의 `app.briefing.night.parallel` 을 2 로 올릴 때는 이것도 같이 올린다 |
+| `app.agent.new-grad.briefing-seconds` · `app.agent.experienced.briefing-seconds` | `300` · `300` | 사전 리포트 · 질문을 만들 때 Agent 를 기다리는 시간(초). 사내 LLM 은 동시에 부르면 10분쯤 잠겨(2026-12-24) 백엔드는 한 번에 하나씩 보낸다. Agent 에는 `BATCH_LLM_CONCURRENCY=1` 을 넣는다(면접 전 · 뒤의 호출끼리 한 줄로 선다). **백엔드 서버가 여러 대이거나 면접 뒤 리포트와 겹치면 Agent 에서 자리를 기다리므로 600 쯤으로 올린다.** 면접 방의 호출은 줄을 서지 않고 바로 나간다(2026-12-30. 막는 장치가 없다). 모자라면 시간 초과로 실패하고 다시 시도해 줄이 더 길어진다 |
 | `app.briefing.night.failure-pause-minutes` | `10` | 실패한 뒤 쉬는 시간. 보는 간격은 아래 `app.new-grad.regen-plan.poll-millis` 를 같이 쓴다(2026-12-22. `app.briefing.night.poll-millis` 는 없앴다) |
 | `app.new-grad.regen-plan.enabled` · `poll-millis` | `true` · `15000` | 신입의 "모두 다시 만들기"와 "사전 리포트 · 질문 n명 만들기"를 차례로 접수하는 일. `poll-millis` 는 신입 접수 셋이 같이 쓰는 간격이다(2026-12-22): 한 번에 예약 → n명 만들기 → 저녁 자동 생성 순서로 본다(사람이 누른 것이 먼저). 주기는 2026-12-16 에 5초에서 15초로 바꿨다(사용자 결정) |
 | `app.experienced.auto-sync` · `auto-sync-cron` | `true` · `0 30 19 * * *` | 경력 지원자 정보를 매일 저녁 7시 30분(업무 시간대)에 스스로 가져온다(2026-12-17). 관리자가 "지원자 정보 가져오기"를 누른 것과 같고 누른 사람은 시스템으로 남는다. 이미 가져오는 중이면 건너뛴다. 그 시각에 서버가 꺼져 있었으면 뜬 직후에 채워서 한 번 돈다(가장 최근의 19:30 뒤로 시작한 불러오기가 없거나 실패뿐일 때. 단추로 가져온 것도 채운 것으로 친다). `false` 면 단추로만 가져온다 |
 | `app.experienced.generate-on-sync` | `true` | 경력의 사전 리포트 · 기본 질문을 스스로 만든다(첨부파일이 모두 끝나면 사전 리포트, 면접 종류마다의 질문(면접 일정이 없어도. 2026-12-17), 다시 추출이 끝나거나 지원자 정보가 수정되면 둘 다 다시). `false` 면 화면의 "다시 만들기"로만 만든다 |
-| `app.experienced.hr-after-job` | `true` | 경력 HR면접(`PERSONALITY`)의 면접 종류별 리포트 · 질문을 그 지원자의 기술면접(`JOB`)이 끝난 뒤에, 기술면접의 AI 리포트를 Agent 요청에 실어 만든다(2026-12-21. API 명세 11.3). `false` 면 지금까지와 같이 한꺼번에 만들고 앞 면접의 결과도 싣지 않는다 |
+| `app.experienced.hr-after-job` | `true` | 경력 HR면접(`HR`)의 면접 종류별 리포트 · 질문을 그 지원자의 기술면접(`TECH`)이 끝난 뒤에, 기술면접의 AI 리포트를 Agent 가 읽어 가는 지원자 자료에 실어 만든다(2026-12-21. API 명세 11.3 · 18.5). `false` 면 지금까지와 같이 한꺼번에 만들고 앞 면접의 결과도 싣지 않는다 |
 | `app.experienced.generation.max-attempts` · `retry-seconds` · `stale-minutes` · `selected-stale-minutes` · `poll-millis` | `3` · `300` · `30` · `12` · `30000` | 경력 사전 리포트 · 질문 만들기의 다시 시도(시도 횟수, 다시 시도까지 기다리는 시간, 멈춘 줄로 보는 시간, 고른 질문만 다시 만들기를 실패로 두는 시간, 확인 주기). 신입의 `app.new-grad.generation.*` 과 같은 뜻이다 |
 | `app.experienced.report.max-attempts` · `retry-seconds` · `stale-minutes` · `poll-millis` | `3` · `300` · `30` · `30000` | 경력 면접 뒤 AI 리포트의 다시 시도(`experienced.report.service.ExpReportWork`). 뜻은 위와 같다 |
 | `app.mail.mode` · `max-attempts` · `retry-delay-seconds` · `poll-millis` | `off` · `3` · `300` · `30000` | 경력 AI 리포트 메일([mail.md](mail.md)) |

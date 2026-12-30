@@ -32,27 +32,27 @@ class ExpInterviewKeyTest extends ApiTestSupport {
     void theKeyIsFoundByInterviewTypeAndApplicantOnlyForItsInterviewers() throws Exception {
         String admin = login("E1001");
         api(HttpMethod.POST, admin, ADMIN_BASE + "/applicant-sync", null).expect(200);
-        JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "JOB");
+        JsonNode row = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "TECH");
         String interviewId = row.get("interviewId").asText();
         String mine = login(row.get("interviewers").get(0).get("employeeNo").asText());
-        String key = BASE + "/interview-key?interviewType=JOB&applicantId=" + NEXT;
+        String key = BASE + "/interview-key?interviewType=TECH&applicantId=" + NEXT;
 
         // 그 면접의 면접위원: 면접 키가 온다. 그 키로 면접 하나가 열린다
         assertThat(apiGet(mine, key).expect(200).json.get("interviewId").asText()).isEqualTo(interviewId);
         assertThat(apiGet(mine, BASE + "/interviews/" + interviewId).expect(200).json.get("applicant").get("applicantId").asText()).isEqualTo(NEXT);
         // 같은 지원자의 다른 종류 면접은 다른 키다
-        JsonNode other = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "PERSONALITY");
+        JsonNode other = find(apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items"), "interviewType", "HR");
         assertThat(other.get("interviewId").asText()).isNotEqualTo(interviewId);
 
         // 면접위원이 아닌 사람(관리자 포함)은 찾지 못한다
         assertThat(apiGet(admin, key).expect(404).json.get("code").asText()).isEqualTo("MY_INTERVIEW_NOT_FOUND");
         // 가져오지 않은 면접: 없는 지원자, 없는 면접 종류
-        assertThat(apiGet(mine, BASE + "/interview-key?interviewType=JOB&applicantId=EX-0000-0000").expect(404).json.get("code").asText())
+        assertThat(apiGet(mine, BASE + "/interview-key?interviewType=TECH&applicantId=EX-0000-0000").expect(404).json.get("code").asText())
                 .isEqualTo("EXP_INTERVIEW_NOT_READY");
         assertThat(apiGet(mine, BASE + "/interview-key?interviewType=NONE&applicantId=" + NEXT).expect(404).json.get("code").asText())
                 .isEqualTo("EXP_INTERVIEW_NOT_READY");
         // 값이 빠지면 400
-        assertThat(apiGet(mine, BASE + "/interview-key?interviewType=JOB").expect(400).json.get("code").asText()).isEqualTo("VALIDATION_FAILED");
+        assertThat(apiGet(mine, BASE + "/interview-key?interviewType=TECH").expect(400).json.get("code").asText()).isEqualTo("VALIDATION_FAILED");
         assertThat(apiGet(mine, BASE + "/interview-key?applicantId=" + NEXT).expect(400).json.get("code").asText()).isEqualTo("VALIDATION_FAILED");
         // 로그인하지 않으면 401
         apiGet(null, key).expect(401);
@@ -64,25 +64,25 @@ class ExpInterviewKeyTest extends ApiTestSupport {
         String admin = login("E1001");
         api(HttpMethod.POST, admin, ADMIN_BASE + "/applicant-sync", null).expect(200);
         JsonNode items = apiGet(admin, ADMIN_BASE + "/schedule?q=" + NEXT).expect(200).json.get("items");
-        JsonNode job = find(items, "interviewType", "JOB");
+        JsonNode job = find(items, "interviewType", "TECH");
         final String interviewId = job.get("interviewId").asText();
-        final String otherId = find(items, "interviewType", "PERSONALITY").get("interviewId").asText();
+        final String otherId = find(items, "interviewType", "HR").get("interviewId").asText();
         String mine = login(job.get("interviewers").get(0).get("employeeNo").asText());
         // 앞뒤 빈칸은 떼고 찾는다
         final String agentId = scheduleRepository.findById(otherId).get().getAgentId();
-        String key = BASE + "/interview-key?interviewType= JOB &applicantId= " + NEXT + " ";
+        String key = BASE + "/interview-key?interviewType= TECH &applicantId= " + NEXT + " ";
         try {
             // 다른 종류의 일정을 같은 종류의 겹친 줄로 바꾼다: 짝이 맞은 면접이 그대로 열린다
-            change(otherId, "JOB", ExpInterviewSchedule.DUPLICATE, false, agentId);
+            change(otherId, "TECH", ExpInterviewSchedule.DUPLICATE, false, agentId);
             assertThat(apiGet(mine, key).expect(200).json.get("interviewId").asText()).isEqualTo(interviewId);
             // 짝이 맞은 것이 둘이면 하나로 정할 수 없다
-            change(otherId, "JOB", ExpInterviewSchedule.MATCHED, false, agentId);
+            change(otherId, "TECH", ExpInterviewSchedule.MATCHED, false, agentId);
             assertThat(apiGet(mine, key).expect(409).json.get("code").asText()).isEqualTo("EXP_INTERVIEW_AMBIGUOUS");
             // 지운 일정은 세지 않는다
-            change(otherId, "JOB", ExpInterviewSchedule.MATCHED, true, agentId);
+            change(otherId, "TECH", ExpInterviewSchedule.MATCHED, true, agentId);
             assertThat(apiGet(mine, key).expect(200).json.get("interviewId").asText()).isEqualTo(interviewId);
         } finally {
-            change(otherId, "PERSONALITY", ExpInterviewSchedule.MATCHED, false, agentId);
+            change(otherId, "HR", ExpInterviewSchedule.MATCHED, false, agentId);
         }
     }
 

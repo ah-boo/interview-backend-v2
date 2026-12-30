@@ -3,7 +3,9 @@ package com.interview.experienced.report.service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -20,23 +22,22 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.AgentClient;
+import com.interview.agent.AgentException;
 import com.interview.agent.dto.AgentDtos;
-import com.interview.agent.dto.ReportBasis;
-import com.interview.agent.dto.ReportDetail;
+import com.interview.agent.dto.AgentLookupDtos;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.AuditedRow;
+import com.interview.agentconfig.service.ReportSettingService;
 import com.interview.common.JobConfig;
 import com.interview.common.Times;
 import com.interview.common.json.Json;
 import com.interview.experienced.generation.dto.ExpCheckPoint;
 import com.interview.experienced.generation.entity.ExpKindReport;
-import com.interview.experienced.generation.entity.ExpPreInterviewReport;
 import com.interview.experienced.generation.repository.ExpKindReportRepository;
-import com.interview.experienced.generation.repository.ExpPreInterviewReportRepository;
 import com.interview.experienced.generation.service.ExpAutoGeneration;
-import com.interview.experienced.generation.service.ExpQuestions;
 import com.interview.experienced.report.entity.ExpInterviewReport;
 import com.interview.experienced.report.repository.ExpInterviewReportRepository;
 import com.interview.experienced.room.entity.ExpInterviewSession;
@@ -50,10 +51,12 @@ import com.interview.experienced.room.service.ExpRoomAccess;
  * <ul>
  * <li>방을 끝내면 리포트 줄을 PENDING 으로 넣는다. 실시간 기능을 쓰지 않는 면접은 SKIPPED(까닭 NO_AGENT · AGENT_OFF · LIVE_OFF).</li>
  * <li>가져가기는 조건을 단 고치기다(새 DB 구상 2절 11번): PENDING · 기다림이 지난 RETRY → RUNNING. 바뀐 줄이 1이면 이 서버가 한다.</li>
- * <li>처음 시도에서 Agent 에 방 마무리(finalize)를 부르고, 받아 적은 말로 리포트를 만든다(LIVE). 다시 받아 적은 말이 오면 다시 PENDING 으로 두어 그 말로 다시 만든다(REFINED).</li>
+ * <li>Agent 에 면접 키만 보내 리포트를 시킨다(API 명세 18.6). Agent 가 전체 음성을 다시 받아 적고, 이 서버의 조회를 읽어 만든다. 끝날 때까지 기다린다.
+ * 받은 대화는 다시 받아 적은 말(POST)로, 리포트는 우리 모양으로 옮겨({@link #contentOf}) 한 트랜잭션에 저장한다.</li>
  * <li>실패하면 max-attempts 번까지 retry-seconds 뒤에 다시 하고, 다 실패하면 FAILED. RUNNING 인 채 stale-minutes 가 지난 줄은 멈춘 것으로 보고 실패로 친다.
+ * 면접 음성이 없거나 말이 없으면 다시 해도 같으므로 바로 FAILED.
  * 이 서버가 지금 만들고 있는 시도는 시간이 지나도 멈춘 것으로 보지 않는다(2026-12-22. Agent 를 기다리는 시간 report-seconds 가 stale-minutes 보다 길다).</li>
- * <li>다시 받아 적은 말로 만든 리포트가 저장되면 면접위원마다 메일 줄을 넣는다({@link ExpMailWork}. 메일 설정이 켜져 있을 때).</li>
+ * <li>리포트가 저장되면 면접위원마다 메일 줄을 넣는다({@link ExpMailWork}. 메일 설정이 켜져 있을 때).</li>
  * <li>리포트 작업이 끝나면(성공 · 끝내 실패 · 만들지 않음) 기술면접을 기다리던 HR면접의 면접 종류별 리포트 · 질문을 만들기 시작한다
  * ({@link ExpAutoGeneration#previousInterviewSettled}. 2026-12-21. API 명세 11.3). 다시 시도를 기다리는 동안에는 시작하지 않는다.</li>
  * </ul>
@@ -64,15 +67,18 @@ public class ExpReportWork {
 
     private static final Logger log = LoggerFactory.getLogger(ExpReportWork.class);
     private static final String SYSTEM = AuditedRow.SYSTEM;
-    /** AI 리포트의 지시문 판. Agent 의 리포트 지시문을 바꾸면 올린다(2026-12-15. v2: 확인할 점이 확인됐는지도 쓴다, 2026-12-16. v3: 면접 종류를 이름이 아니라 코드로 가린다, 2026-12-17) */
-    static final String PROMPT_REPORT = "interview-report-v3";
+    /** AI 리포트의 지시문 판. Agent 의 리포트 지시문을 바꾸면 올린다(2026-12-15). v5(2026-12-30): 원본 Agent 의 리포트(총평 없이 항목별 서술과 확인 결과) */
+    static final String PROMPT_REPORT = "interview-report-v5";
+
+    /** 받아 적은 말 한 줄의 최대 글자 수(ITV_EXP_INTV_UTTR.RAW_TXT). */
+    private static final int TEXT_MAX = 1000;
 
     private final ExpInterviewReportRepository reportRepository;
     private final ExpInterviewSessionRepository sessionRepository;
     private final ExpInterviewUtteranceRepository utteranceRepository;
-    private final ExpPreInterviewReportRepository preReportRepository;
     private final ExpKindReportRepository kindReportRepository;
     private final ExpRoomAccess access;
+    private final ReportSettingService reportSettings;
     private final ExpMailWork mailWork;
     private final ExpAutoGeneration autoGeneration;
     private final AgentClient agentClient;
@@ -85,8 +91,9 @@ public class ExpReportWork {
     public final Set<String> working = ConcurrentHashMap.newKeySet();
 
     public ExpReportWork(ExpInterviewReportRepository reportRepository, ExpInterviewSessionRepository sessionRepository,
-            ExpInterviewUtteranceRepository utteranceRepository, ExpPreInterviewReportRepository preReportRepository,
+            ExpInterviewUtteranceRepository utteranceRepository,
             ExpKindReportRepository kindReportRepository, ExpRoomAccess access,
+            ReportSettingService reportSettings,
             ExpMailWork mailWork, @Lazy ExpAutoGeneration autoGeneration, AgentClient agentClient,
             @Qualifier(JobConfig.EXECUTOR) Executor executor,
             PlatformTransactionManager transactionManager,
@@ -96,9 +103,9 @@ public class ExpReportWork {
         this.reportRepository = reportRepository;
         this.sessionRepository = sessionRepository;
         this.utteranceRepository = utteranceRepository;
-        this.preReportRepository = preReportRepository;
         this.kindReportRepository = kindReportRepository;
         this.access = access;
+        this.reportSettings = reportSettings;
         this.mailWork = mailWork;
         this.autoGeneration = autoGeneration;
         this.agentClient = agentClient;
@@ -169,21 +176,6 @@ public class ExpReportWork {
         }
     }
 
-    /** 다시 받아 적은 말이 왔다(그 요청의 트랜잭션 안): 리포트를 그 말로 다시 만든다. 리포트 줄이 없거나 만들지 않는 면접이면 그대로 둔다. */
-    public void refined(String interviewKey) {
-        ExpInterviewReport row = reportRepository.findById(interviewKey).orElse(null);
-        if (row == null || row.isDeleted() || ExpInterviewReport.SKIPPED.equals(row.getReportStatus())) {
-            return;
-        }
-        row.setReportStatus(ExpInterviewReport.PENDING);
-        row.setAttemptCount(Integer.valueOf(0));
-        row.setNextAttemptAt(null);
-        row.setFailureReason(null);
-        row.touch(SYSTEM, Times.now());
-        reportRepository.save(row);
-        startAfterCommit(interviewKey);
-    }
-
     private void startAfterCommit(final String interviewKey) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -235,7 +227,7 @@ public class ExpReportWork {
             Boolean ended = tx.execute(status -> {
                 ExpInterviewReport row = reportRepository.findById(r.getInterviewId()).orElse(null);
                 if (row != null && ExpInterviewReport.RUNNING.equals(row.getReportStatus())) {
-                    return Boolean.valueOf(fail(row, "리포트를 만들던 서버가 멈췄습니다.", now));
+                    return Boolean.valueOf(fail(row, "리포트를 만들던 서버가 멈췄습니다.", true, now));
                 }
                 return Boolean.FALSE;
             });
@@ -262,37 +254,27 @@ public class ExpReportWork {
             if (row == null || iv == null || room == null) {
                 throw new IllegalStateException("면접 또는 면접 방을 찾을 수 없습니다.");
             }
-            boolean refined = room.getSpeechRecognitionModelName() != null;
-            if (!refined) {
-                // 남은 음성을 처리하고 다시 받아 적기를 예약한다. 실패해도 지금까지 받아 적은 말로 리포트를 만든다.
-                // 다시 받아 적은 말이 오기 전에는 시도할 때마다 부른다: 앞 시도가 부르기 전에 실패했어도 빠지지 않게(Agent 는 이미 마무리한 방이면 아무것도 하지 않는다)
-                try {
-                    agentClient.finalizeRoom(room.getId(), true);
-                } catch (RuntimeException e) {
-                    log.warn("Agent 방 마무리에 실패했습니다 roomId={} : {}", room.getId(), e.toString());
-                }
-            }
-            final AgentDtos.ReportRequest request = request(iv, room, refined);
-            final AgentDtos.ReportResponse response = agentClient.createReport(request);
-            final boolean mail = refined;
+            final String roomId = room.getId();
+            final AgentDtos.EvaluationReport made = agentClient.createReport(interviewKey);
+            final ObjectNode content = contentOf(iv, made);
             Boolean saved = tx.execute(status -> {
-                ExpInterviewReport r = reportRepository.findById(interviewKey).orElse(null);
-                if (!mine(r, claimedAt)) {
-                    return Boolean.FALSE; // 그 사이 다시 받아 적은 말이 와서 다른 시도가 가져갔다: 그 시도의 결과를 남긴다
+                access.lock(interviewKey); // 늦게 온 실시간 전사 저장과 겹치지 않게
+                if (!mine(reportRepository.findById(interviewKey).orElse(null), claimedAt)) {
+                    return Boolean.FALSE; // 그 사이 다른 시도가 가져갔다: 그 시도의 결과를 남긴다
                 }
                 LocalDateTime now = Times.now();
+                saveDialogue(roomId, made.getDialogue(), now);
+                ExpInterviewReport r = reportRepository.findById(interviewKey).orElse(null);
                 r.setReportStatus(ExpInterviewReport.SUCCEEDED);
-                r.setContent(response.getContent() == null ? Json.object() : response.getContent());
-                r.setAiModelName(cut(response.getModel(), 100));
+                r.setContent(content);
+                r.setAiModelName(null); // Agent 는 모델 이름을 알려 주지 않는다
                 r.setPromptVersion(PROMPT_REPORT);
                 r.setGeneratedAt(now);
                 r.setFailureReason(null);
                 r.setNextAttemptAt(null);
                 r.touch(SYSTEM, now);
                 reportRepository.save(r);
-                if (mail) {
-                    mailWork.request(interviewKey);
-                }
+                mailWork.request(interviewKey);
                 return Boolean.TRUE;
             });
             if (Boolean.TRUE.equals(saved)) {
@@ -301,9 +283,11 @@ public class ExpReportWork {
         } catch (RuntimeException e) {
             log.warn("AI 리포트를 만들지 못했습니다 interviewId={} : {}", interviewKey, e.toString());
             final String reason = e.getMessage() == null || e.getMessage().isEmpty() ? "리포트를 만들지 못했습니다." : e.getMessage();
+            final String code = e instanceof AgentException ? ((AgentException) e).getCode() : null;
+            final boolean retryable = !AgentException.AUDIO_NOT_FOUND.equals(code) && !AgentException.EMPTY_TRANSCRIPT.equals(code);
             Boolean ended = tx.execute(status -> {
                 ExpInterviewReport r = reportRepository.findById(interviewKey).orElse(null);
-                return Boolean.valueOf(mine(r, claimedAt) && fail(r, reason, Times.now()));
+                return Boolean.valueOf(mine(r, claimedAt) && fail(r, reason, retryable, Times.now()));
             });
             if (Boolean.TRUE.equals(ended)) {
                 settled(interviewKey);
@@ -313,23 +297,22 @@ public class ExpReportWork {
         }
     }
 
-    /** 한 시도의 이름: 면접 키와 가져간 때. 다시 받아 적은 말이 와서 새 시도가 가져가면 앞 시도와 이름이 다르다. */
+    /** 한 시도의 이름: 면접 키와 가져간 때. */
     public static String token(String interviewKey, LocalDateTime claimedAt) {
         return interviewKey + "@" + claimedAt;
     }
 
     /**
-     * 이 시도가 아직 그 줄의 주인인가: RUNNING 이고 마지막으로 가져간 때가 이 시도가 가져간 때다. 앞 시도가 Agent 를 기다리는 동안 다시 받아 적은 말이 와서
-     * 새 시도가 가져갔으면, 늦게 끝난 앞 시도(받아 적은 말 LIVE)가 새 시도의 결과(REFINED)를 덮지 않게 한다.
+     * 이 시도가 아직 그 줄의 주인인가: RUNNING 이고 마지막으로 가져간 때가 이 시도가 가져간 때다. 늦게 끝난 앞 시도가 새 시도의 결과를 덮지 않게 한다.
      */
     private static boolean mine(ExpInterviewReport r, LocalDateTime claimedAt) {
         return r != null && ExpInterviewReport.RUNNING.equals(r.getReportStatus()) && claimedAt.equals(r.getLastAttemptedAt());
     }
 
     /** 오류를 적는다. 끝났으면(FAILED. 더 시도하지 않는다) true, 다시 시도를 기다리면 false. */
-    private boolean fail(ExpInterviewReport r, String reason, LocalDateTime now) {
+    private boolean fail(ExpInterviewReport r, String reason, boolean retryable, LocalDateTime now) {
         int attempts = r.getAttemptCount() == null ? 0 : r.getAttemptCount().intValue();
-        boolean retry = attempts < maxAttempts;
+        boolean retry = retryable && attempts < maxAttempts;
         if (retry) {
             r.setReportStatus(ExpInterviewReport.RETRY);
             r.setNextAttemptAt(now.plusSeconds(retrySeconds));
@@ -343,54 +326,100 @@ public class ExpReportWork {
         return !retry;
     }
 
-    /** Agent 에 보내는 리포트 요청(API 명세 4.3). 지원자의 이름 · 블라인드 항목은 넣지 않는다. */
-    AgentDtos.ReportRequest request(ExpRoomAccess.Interview iv, ExpInterviewSession room, boolean refined) {
-        AgentDtos.ReportRequest request = new AgentDtos.ReportRequest();
-        request.setTrack(Track.EXPERIENCED);
-        request.setDetail(ReportDetail.of(Track.EXPERIENCED));
-        request.setBasis(refined ? ReportBasis.REFINED : ReportBasis.LIVE);
-        request.setInterviewType(ExpQuestions.interviewType(iv.agent == null ? iv.schedule.getInterviewKindCode() : iv.agent.getInterviewType()));
-        request.setJobTitle(iv.agent == null ? "" : iv.agent.getName());
-        request.setJdText("");
-        List<AgentDtos.TranscriptLine> lines = new ArrayList<AgentDtos.TranscriptLine>();
-        String source = refined ? ExpInterviewUtterance.POST : ExpInterviewUtterance.LIVE;
-        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(room.getId(), source)) {
-            String text = u.getRefinedText() != null && !u.getRefinedText().isEmpty() ? u.getRefinedText() : u.getRawText();
-            lines.add(new AgentDtos.TranscriptLine(u.getSequenceNumber().intValue(), u.getSpeaker(), text == null ? "" : text));
-        }
-        request.setTranscript(lines);
-        request.setBriefingSummary(summaryOf(iv.schedule.getApplicantNumber()));
-        request.setCheckPoints(checkPointsOf(iv));
-        return request;
-    }
-
-    /** 그 지원자의 지금 쓰는 사전 리포트의 내용(없으면 빈 것). */
-    private JsonNode summaryOf(String applicantId) {
-        for (ExpPreInterviewReport p : preReportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(applicantId))) {
-            if (p.isCurrent() && p.getContent() != null) {
-                return p.getContent();
+    /**
+     * Agent 의 리포트를 우리가 저장하는 모양으로 옮긴다: 항목별 서술 → competencies, 확인 결과 → checkResults(질문 유형 이름은 사전 리포트의 확인할 점에서).
+     * 총평(headline · overallComment)은 Agent 가 쓰지 않는다. 강점 · 우려(HR면접의 "앞선 기술면접 결과"가 읽는다)는 항목마다의 잘한 점 · 미흡한 점이다.
+     */
+    ObjectNode contentOf(ExpRoomAccess.Interview iv, AgentDtos.EvaluationReport made) {
+        Map<String, String> criteria = new HashMap<String, String>();
+        Map<String, String> typeNames = new HashMap<String, String>();
+        if (iv.agent != null) {
+            AgentLookupDtos.ReportGuideline guideline = reportSettings.lookup(Track.EXPERIENCED, iv.agent.getApplicantType(), iv.agent.getInterviewType());
+            for (AgentLookupDtos.ReportItem item : guideline == null ? Collections.<AgentLookupDtos.ReportItem>emptyList() : guideline.getItems()) {
+                criteria.put(item.getName(), item.getCriteria());
             }
-        }
-        return Json.object();
-    }
-
-    /** 면접 전에 만든 그 면접 종류의 확인할 점(지금 쓰는 면접 종류별 리포트의 것. 없으면 빈 목록). */
-    private List<AgentDtos.CheckPointPart> checkPointsOf(ExpRoomAccess.Interview iv) {
-        List<AgentDtos.CheckPointPart> out = new ArrayList<AgentDtos.CheckPointPart>();
-        if (iv.agent == null) {
-            return out;
-        }
-        for (ExpKindReport k : kindReportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(iv.schedule.getApplicantNumber()))) {
-            if (!k.isCurrent() || !iv.agent.getId().equals(k.getAgentId())) {
-                continue;
-            }
-            for (ExpCheckPoint c : ExpCheckPoint.of(k)) {
-                if (c.getTitle() != null) {
-                    out.add(new AgentDtos.CheckPointPart(c.getQuestionTypeName(), c.getTitle(), c.getContent()));
+            for (ExpKindReport k : kindReportRepository.findByApplicantNumberInAndDeletedFalse(Collections.singletonList(iv.schedule.getApplicantNumber()))) {
+                for (ExpCheckPoint c : k.isCurrent() && iv.agent.getId().equals(k.getAgentId()) ? ExpCheckPoint.of(k) : Collections.<ExpCheckPoint>emptyList()) {
+                    typeNames.put(c.getTitle(), c.getQuestionTypeName());
                 }
             }
         }
+        ObjectNode out = Json.object();
+        ArrayNode competencies = out.putArray("competencies");
+        ArrayNode strengths = out.putArray("strengths");
+        ArrayNode concerns = out.putArray("concerns");
+        for (AgentDtos.ReportSection s : made.getSections()) {
+            ObjectNode o = competencies.addObject();
+            o.put("name", text(s.getItemName()));
+            o.put("description", text(criteria.get(s.getItemName())));
+            o.put("assessment", text(s.getStrengths()));
+            o.put("weakness", text(s.getWeaknesses()));
+            o.put("undetermined", text(s.getUndetermined()));
+            ArrayNode evidence = o.putArray("evidence");
+            for (String quote : s.getQuotes() == null ? Collections.<String>emptyList() : s.getQuotes()) {
+                evidence.add(quote);
+            }
+            if (!text(s.getStrengths()).isEmpty()) {
+                strengths.add(text(s.getItemName()) + ": " + s.getStrengths());
+            }
+            if (!text(s.getWeaknesses()).isEmpty()) {
+                concerns.add(text(s.getItemName()) + ": " + s.getWeaknesses());
+            }
+        }
+        ArrayNode checks = out.putArray("checkResults");
+        for (AgentDtos.VerificationResult v : made.getVerificationResults() == null
+                ? Collections.<AgentDtos.VerificationResult>emptyList() : made.getVerificationResults()) {
+            ObjectNode o = checks.addObject();
+            o.put("title", text(v.getIssue()));
+            o.put("questionTypeName", text(typeNames.get(v.getIssue())));
+            o.put("status", text(v.getStatus()));
+            o.put("finding", "");
+            o.put("quote", text(v.getQuote()));
+        }
         return out;
+    }
+
+    /** 다시 받아 적은 대화로 그 방의 POST 줄을 통째로 바꾼다. 한 차례의 말이 칸(1,000자)보다 길면 자르지 않고 같은 화자의 여러 줄로 나눈다. */
+    private void saveDialogue(String roomId, List<AgentDtos.DialogueTurn> dialogue, LocalDateTime now) {
+        List<ExpInterviewUtterance> rows = new ArrayList<ExpInterviewUtterance>();
+        for (AgentDtos.DialogueTurn turn : dialogue == null ? Collections.<AgentDtos.DialogueTurn>emptyList() : dialogue) {
+            String rest = text(turn.getText()).trim();
+            while (!rest.isEmpty()) {
+                int end = splitAt(rest);
+                ExpInterviewUtterance u = new ExpInterviewUtterance();
+                u.setInterviewSessionId(roomId);
+                u.setTranscriptSource(ExpInterviewUtterance.POST);
+                u.setSequenceNumber(Integer.valueOf(rows.size() + 1));
+                u.setSpeaker("INTERVIEWER".equals(turn.getSpeaker()) || "CANDIDATE".equals(turn.getSpeaker()) ? turn.getSpeaker() : "UNKNOWN");
+                u.setSpeakerMethod("LLM");
+                u.setRawText(rest.substring(0, end).trim());
+                u.stamp(SYSTEM, now);
+                rows.add(u);
+                rest = rest.substring(end).trim();
+            }
+        }
+        if (rows.isEmpty()) {
+            return; // 받은 대화가 없으면 면접 중에 받아 적은 말을 그대로 쓴다
+        }
+        utteranceRepository.deleteBySessionAndSource(roomId, ExpInterviewUtterance.POST);
+        utteranceRepository.saveAll(rows);
+        ExpInterviewSession room = access.requireRoom(roomId);
+        room.setSpeechRecognitionModelName("unknown"); // 비어 있지 않으면 "다시 받아 적은 방"이다. Agent 는 음성 인식 모델 이름을 알려 주지 않는다
+        room.touch(SYSTEM, now);
+        sessionRepository.save(room);
+    }
+
+    /** 한 줄에 넣을 끝: 1,000자 안이면 전부, 아니면 그 안의 마지막 띄어쓰기(없으면 1,000자). */
+    private static int splitAt(String s) {
+        if (s.length() <= TEXT_MAX) {
+            return s.length();
+        }
+        int space = s.lastIndexOf(' ', TEXT_MAX);
+        return space > 0 ? space : TEXT_MAX;
+    }
+
+    private static String text(String value) {
+        return value == null ? "" : value;
     }
 
     private static String cut(String s, int max) {

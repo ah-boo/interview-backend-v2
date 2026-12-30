@@ -100,8 +100,8 @@ public class NewGradQuestionSet extends AuditedRow {
     @Column(name = "BASE_QST_SET_ID", length = 20)
     private String baseQuestionSetId;
 
-    /** 목표 질문 수(1 ~ 10). 만들기 시작할 때 에이전트의 최대 질문 수를 옮겨 적는다. */
-    @Column(name = "TRGT_QST_CNT", nullable = false, columnDefinition = "number(2)")
+    /** 목표 질문 수(1 ~ 999). 만들기 시작할 때의 "사용 중인 질문 유형 수 × 에이전트의 질문 수"(2026-12-28. 앞에는 질문 수 그대로 1 ~ 10). */
+    @Column(name = "TRGT_QST_CNT", nullable = false, columnDefinition = "number(3)")
     private Integer targetQuestionCount;
 
     /** 상태 · 결과 RUNNING · RETRY · OK · SHORT · FALLBACK · FAILED. */
@@ -124,7 +124,7 @@ public class NewGradQuestionSet extends AuditedRow {
     @Column(name = "AI_MODEL_NM", length = 100)
     private String aiModelName;
 
-    /** 만들 때 쓴 지시문 판(서버가 정한 글자, 기본 묶음 questions-v1, 페르소나 묶음 restyle-v1. 2026-12-15). 시작하기 전에 실패했으면 NULL. */
+    /** 만들 때 쓴 지시문 판(서버가 정한 글자. 2026-12-24 부터 기본 · 페르소나 묶음 모두 new-agent-questions-v1). 시작하기 전에 실패했으면 NULL. */
     @Column(name = "PROMPT_VER", length = 30)
     private String promptVersion;
 

@@ -12,7 +12,7 @@ import lombok.Setter;
 public class ExpImportCountRow {
     /** 보이는 지원자(지우지 않은 것 가운데 숨기지 않는 것). */
     private Long applicantCount;
-    /** 유형이 없는 지원자(유형이 없으면 숨기지 않는다). */
+    /** 보이는 지원자 가운데 유형이 없는 지원자(유형이 없어도 30일 뒤 숨긴다. 2026-12-29). */
     private Long untypedCount;
     /** 마지막 면접일 + 숨기는 날수가 지나 숨긴 지원자. */
     private Long hiddenCount;

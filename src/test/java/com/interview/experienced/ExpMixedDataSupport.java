@@ -91,7 +91,8 @@ abstract class ExpMixedDataSupport extends ApiTestSupport {
         jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET DEL_YN = 'Y' WHERE APLCNT_NO LIKE '%~7'");
         jdbc.update("UPDATE ITV_EXP_INTV_SCHD_INTVR SET DEL_YN = 'Y' WHERE INTV_ID LIKE '___90000004%'"
                 + " AND USR_ID = (SELECT MIN(USR_ID) FROM ITV_EXP_INTV_SCHD_INTVR)");
-        jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET APLCNT_TYPE = NULL WHERE APLCNT_NO LIKE '%~8'");
+        // 사본 2 는 숨는 지원자다: 유형이 없어도 숨기는 것을 조회 SQL 과 자바가 같게 하는지 본다(2026-12-29)
+        jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET APLCNT_TYPE = NULL WHERE APLCNT_NO LIKE '%~8' OR APLCNT_NO LIKE '%~2'");
         jdbc.update("UPDATE ITV_EXP_INTV_SCHD SET END_DT = NULL WHERE APLCNT_NO LIKE '%~9'");
         jdbc.update("UPDATE ITV_EXP_INTV_RPT SET RPT_STAT = 'FAILED', FAIL_RSN = '  모델이 응답하지 않았습니다  ', NEXT_ATMPT_DT = NULL,"
                 + " ATMPT_CNT = 3 WHERE INTV_ID LIKE '___90000001%' OR INTV_ID LIKE '___90000004%'");
@@ -107,6 +108,9 @@ abstract class ExpMixedDataSupport extends ApiTestSupport {
         assertThat(count("ITV_EXP_INTV_SESS WHERE SESS_STAT = 'ENDED'")).isGreaterThan(12);
         assertThat(count("ITV_EXP_INTV_SCHD WHERE STRT_DT < DATEADD(DAY, -31, CURRENT_TIMESTAMP)")).isGreaterThan(0);
         assertThat(count("ITV_EXP_INTV_SCHD WHERE DEL_YN = 'Y'")).isGreaterThan(0);
+        assertThat(count("ITV_EXP_APLCNT_MST A WHERE A.DEL_YN = 'N' AND A.APLCNT_TYPE IS NULL AND (SELECT MAX(S.STRT_DT)"
+                + " FROM ITV_EXP_INTV_SCHD S WHERE S.APLCNT_NO = A.APLCNT_NO AND S.DEL_YN = 'N' AND S.MATCH_STAT = 'MATCHED')"
+                + " < DATEADD(DAY, -31, CURRENT_TIMESTAMP)")).as("유형이 없으면서 숨는 지원자").isGreaterThan(0);
     }
 
     protected long count(String fromWhere) {

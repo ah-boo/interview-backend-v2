@@ -39,8 +39,8 @@ public class ExperiencedProperties {
     private boolean generateOnSync = true;
 
     /**
-     * HR면접(PERSONALITY)의 면접 종류별 리포트 · 질문을 그 지원자의 기술면접(JOB)이 끝난 뒤에, 기술면접의 AI 리포트를 Agent 요청에 실어 만든다
-     * (2026-12-21 사용자 결정. API 명세 11.3 · 4.1 previousInterviews). false 면 지금까지와 같이 한꺼번에 만들고 앞 면접의 결과도 싣지 않는다.
+     * HR면접(HR)의 면접 종류별 리포트 · 질문을 그 지원자의 기술면접(TECH)이 끝난 뒤에, 기술면접의 AI 리포트를 Agent 요청에 실어 만든다
+     * (2026-12-21 사용자 결정. API 명세 11.3 · 18.5 「앞선 기술면접 결과」). false 면 지금까지와 같이 한꺼번에 만들고 앞 면접의 결과도 싣지 않는다.
      */
     private boolean hrAfterJob = true;
 
@@ -83,7 +83,7 @@ public class ExperiencedProperties {
     /** 면접 방에서 질문 하나에 실시간 꼬리 질문을 자동으로 추천하는 횟수(화면에 내려 주는 값. 문서에 정해진 값이 없어 설정으로 둔다). */
     private int followUpMax = 2;
 
-    /** 유형이 있는 지원자를 마지막 면접일 + 이 날 수가 지나면 경력 화면 어디에서도 뺀다(API 명세 11.2. 줄은 지우지 않는다). */
+    /** 지원자를 마지막 면접일 + 이 날 수가 지나면 경력 화면 어디에서도 뺀다(API 명세 11.2. 줄은 지우지 않는다). */
     private int hideDays = 30;
 
     private Fake fake = new Fake();

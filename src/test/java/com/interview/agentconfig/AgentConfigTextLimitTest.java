@@ -46,9 +46,6 @@ class AgentConfigTextLimitTest extends ApiTestSupport {
                 "AI에게 주는 지침은 4,000자까지 적을 수 있습니다.");
         assertTooLong(api(HttpMethod.PUT, admin, url, "{\"prompt\":\"지침\",\"count\":3,\"ban\":\"" + text(1001) + "\"}"),
                 "금지 질문은 1,000자까지 적을 수 있습니다.");
-        // 테스트해 보기도 같은 상한이다.
-        assertTooLong(api(HttpMethod.POST, admin, url + "/test", "{\"answer\":\"답변\",\"setting\":{\"prompt\":\"" + text(4001) + "\"}}"),
-                "AI에게 주는 지침은 4,000자까지 적을 수 있습니다.");
         // 막힌 요청은 저장되지 않았다.
         assertThat(apiGet(admin, url).expect(200).json.get("updatedAt").isNull()).isTrue();
 
@@ -143,9 +140,9 @@ class AgentConfigTextLimitTest extends ApiTestSupport {
                 + "\",\"ban\":\"" + ban + "\"}";
     }
 
-    /** 경력 · 기업경력+박사 유형에 면접 종류를 새로 만든다. */
+    /** 경력 · 신입박사(석사) 유형에 면접 종류를 새로 만든다. */
     private String newKind(String name, String code) throws Exception {
-        String id = api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"CAREER_PHD\",\"name\":\"" + name
+        String id = api(HttpMethod.POST, admin, AGENTS, "{\"track\":\"EXPERIENCED\",\"applicantType\":\"PHD\",\"name\":\"" + name
                 + "\",\"code\":\"" + code + "\",\"liveEnabled\":true}").expect(200).json.get("id").asText();
         createdKinds.add(id);
         return id;

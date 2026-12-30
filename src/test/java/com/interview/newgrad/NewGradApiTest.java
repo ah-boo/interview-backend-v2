@@ -22,6 +22,7 @@ import com.interview.common.json.Json;
 import com.interview.newgrad.applicant.service.NewGradApplicantService;
 import com.interview.newgrad.common.service.NewGradKinds;
 import com.interview.newgrad.common.service.NewGradStore;
+import com.interview.newgrad.generation.entity.NewGradQuestionSet;
 import com.interview.newgrad.generation.service.NewGradCandidates;
 import com.interview.newgrad.schedule.service.NewGradScheduleService;
 import com.interview.newgrad.season.service.NewGradSeasons;
@@ -42,6 +43,8 @@ class NewGradApiTest extends ApiTestSupport {
     private NewGradScheduleService scheduleService;
     @Autowired
     private NewGradSeasons rowSeasons;
+    @Autowired
+    private com.interview.newgrad.generation.repository.NewGradQuestionSetRepository questionSetRepository;
     private Map<String, List<ObjectNode>> rowsBefore;
 
     @BeforeEach
@@ -160,13 +163,13 @@ class NewGradApiTest extends ApiTestSupport {
         assertNoBlind(Json.write(profile));
         JsonNode sent = objectMapper.readTree(Json.write(profile));
         assertThat(sent.get("학력사항").get(0).get("전공명").asText()).isEqualTo("전자공학");
-        assertThat(sent.get("학력사항").get(0).get("지원학력여부").asText()).isEqualTo("Y");
+        assertThat(sent.get("학력사항").get(0).get("지원학력여부").asText()).isEqualTo("예");
         assertThat(sent.get("기본사항").get("주요활동사항").asText()).isEqualTo("캡스톤 팀장");
         assertThat(Json.write(profile)).doesNotContain("BL-0001").doesNotContain("병역").doesNotContain("블라인드");
         // 학력 파일 없이 기본사항에만 있는 학교명도 글에서 가린다(2026-12-23)
         ObjectNode basicOnly = stored.of(NewGradKinds.APPLICANT, "BL-0001").get(0).deepCopy();
         basicOnly.put("applicant_no", "BL-9999").put("school_name", "가상과학기술원").put("main_activities", "가상과학기술원 동아리");
-        assertThat(Json.write(NewGradCandidates.profile(stored, basicOnly))).contains("[학교] 동아리").doesNotContain("가상과학기술원");
+        assertThat(Json.write(NewGradCandidates.profile(stored, basicOnly))).contains("학교 동아리").doesNotContain("가상과학기술원");
         // 입학 · 졸업년월이 없는 학력이라 계산할 수 없다: 틀린 값 대신 싣지 않는다
         assertThat(sent.has("시스템 계산")).isFalse();
 
@@ -311,7 +314,9 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(set.get("generatedAt").asText()).isNotEmpty();
         assertThat(set.get("agent").get("track").asText()).isEqualTo("NEW_GRAD");
         assertThat(set.get("check").asBoolean()).isFalse();
-        assertThat(detail.get("brief").get("points").size()).as("AI 가 만든 요약의 주요 내용").isGreaterThan(0);
+        // 2026-12-24: 사전 리포트는 새 Agent 가 만든다. 공통 요약은 없고 면접 종류마다 핵심 이력이 있다
+        assertThat(detail.get("brief").get("points").size()).isZero();
+        assertThat(set.get("kindSummary").get("keyCareers").size()).as("AI 가 만든 핵심 이력").isGreaterThan(0);
         assertThat(detail.get("briefInfo").get("regeneratedBy").asText()).isEqualTo("김서연");
 
         // 한꺼번에: 남은 것은 일정이 없는 QG-0003 뿐이다(오늘 면접인 QG-0002 는 위에서 만들었다)
@@ -408,19 +413,55 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(keepWarn.get("questions").get(0).get("followRegenerated").get(0).asBoolean()).isTrue();
         assertThat(keepWarn.get("briefChanged").asBoolean()).as("고르지 않은 질문은 앞의 리포트로 만든 것").isTrue();
 
-        // 질문 엑셀: 정상으로 만들어진 것만. 창을 열 때는 수만 받는다
+        // 질문 엑셀: 정상 · 개수 부족 · 대체 질문인 것(2026-12-29 고객 요청. 앞에는 정상만). 창을 열 때는 수만 받는다
         JsonNode count = apiGet(admin, BASE + "/questions/export?countOnly=Y").expect(200).json;
         assertThat(count.get("applicants").asInt()).isEqualTo(3);
         assertThat(count.get("questions").asInt()).isEqualTo(30);
         assertThat(count.has("rows")).isFalse();
         JsonNode export = apiGet(admin, BASE + "/questions/export?date=" + future + "&interviewTypes=JOB&followUps=N").expect(200).json;
         assertThat(export.get("rows").size()).isEqualTo(5);
-        assertThat(export.get("columns").size()).as("예상 꼬리 질문 열이 없다").isEqualTo(14);
+        assertThat(export.get("columns").size()).as("예상 꼬리 질문 열이 없다").isEqualTo(15);
+        assertThat(export.get("columns").get(9).asText()).isEqualTo("질문 상태");
+        assertThat(export.get("widths").size()).isEqualTo(15);
+        assertThat(export.get("rows").get(0).get(9).asText()).isEqualTo("정상");
+        assertThat(export.get("rows").get(0).get(10).asInt()).as("질문 순서").isEqualTo(1);
         assertThat(export.get("rows").get(0).get(4).asText()).isEqualTo("QG-0001");
         assertThat(export.get("rows").get(0).get(2).asText()).isEqualTo("QA1");
         assertThat(apiGet(admin, BASE + "/questions/export?date=2000-01-01").expect(404).json.get("code").asText())
                 .isEqualTo("SCHEDULE_DAY_NOT_FOUND");
         assertThat(apiGet(admin, BASE + "/questions/export?interviewTypes=NOPE").expect(400).json.get("code").asText()).isEqualTo("VALIDATION");
+
+        // 개수 부족 · 대체 질문도 만들어진 질문이 내려가고 상태가 적힌다
+        List<NewGradQuestionSet> current = new java.util.ArrayList<NewGradQuestionSet>();
+        for (NewGradQuestionSet made : questionSetRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(rowSeasons.findDefault().getId(),
+                java.util.Collections.singletonList("QG-0001"))) {
+            if (made.isCurrent()) {
+                current.add(made);
+            }
+        }
+        String day = BASE + "/questions/export?date=" + future + "&interviewTypes=JOB&followUps=N";
+        try {
+            assertThat(statusOnExport(admin, day, current, NewGradQuestionSet.SHORT)).isEqualTo("개수 부족");
+            assertThat(statusOnExport(admin, day, current, NewGradQuestionSet.FALLBACK)).isEqualTo("대체 질문");
+        } finally {
+            mark(current, NewGradQuestionSet.OK);
+        }
+    }
+
+    private String statusOnExport(String admin, String url, List<NewGradQuestionSet> sets, String result) throws Exception {
+        mark(sets, result);
+        JsonNode export = apiGet(admin, url).expect(200).json;
+        JsonNode rows = export.get("rows");
+        assertThat(rows.size()).as("질문 수는 그대로").isEqualTo(5);
+        assertThat(export.get("excluded").get("check").asInt()).as("내려간 것은 빠진 수에 세지 않는다").isZero();
+        return rows.get(0).get(9).asText();
+    }
+
+    private void mark(List<NewGradQuestionSet> sets, String result) {
+        for (NewGradQuestionSet set : sets) {
+            set.setGenerationResult(result);
+        }
+        questionSetRepository.saveAll(sets);
     }
 
     @Test

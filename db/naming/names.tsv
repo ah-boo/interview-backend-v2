@@ -281,7 +281,7 @@ column	question_text	QST_TXT	질문 내용
 column	question_type_id	QST_TYPE_ID	질문 유형 ID
 column	question_type_name	QST_TYPE_NM	질문 유형 이름
 column	question_type_priority	QST_TYPE_PRIO	질문 유형 우선순위
-column	rationale	RATNL	추천 근거
+column	rationale	RATNL	추천 · 선정 근거
 column	raw_text	RAW_TXT	원본 글
 column	received_applicant_count	RCV_APLCNT_CNT	받은 지원자 수
 column	received_schedule_count	RCV_SCHD_CNT	받은 일정 수

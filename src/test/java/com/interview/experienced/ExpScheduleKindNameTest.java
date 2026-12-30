@@ -16,17 +16,17 @@ class ExpScheduleKindNameTest {
 
     @Test
     void usesExperiencedNamesWhenNoAgentMatches() {
-        assertThat(ExpSchedule.kindName(null, "JOB")).isEqualTo("기술면접");
-        assertThat(ExpSchedule.kindName(null, "PERSONALITY")).isEqualTo("HR면접");
+        assertThat(ExpSchedule.kindName(null, "TECH")).isEqualTo("기술면접");
+        assertThat(ExpSchedule.kindName(null, "HR")).isEqualTo("HR면접");
         assertThat(ExpSchedule.kindName(null, "EXECUTIVE")).isEqualTo("EXECUTIVE");
-        AgentConfigDtos.AgentDto agent = new AgentConfigDtos.AgentDto("AGT2026121700000001", Track.EXPERIENCED, "CAREER", "JOB", "실무 면접",
+        AgentConfigDtos.AgentDto agent = new AgentConfigDtos.AgentDto("AGT2026121700000001", Track.EXPERIENCED, "CAREER", "TECH", "실무 면접",
                 2, true, true, Collections.emptyList(), 5, 2, 2, 4, null, false);
-        assertThat(ExpSchedule.kindName(agent, "JOB")).isEqualTo("실무 면접");
+        assertThat(ExpSchedule.kindName(agent, "TECH")).isEqualTo("실무 면접");
     }
 
     @Test
     void newGradKeepsItsNames() {
-        assertThat(InterviewType.firstName(Track.NEW_GRAD, "JOB")).isEqualTo("기술면접");
-        assertThat(InterviewType.firstName(Track.NEW_GRAD, "PERSONALITY")).isEqualTo("임원면접");
+        assertThat(InterviewType.firstName(Track.NEW_GRAD, "TECH")).isEqualTo("기술면접");
+        assertThat(InterviewType.firstName(Track.NEW_GRAD, "HR")).isEqualTo("임원면접");
     }
 }

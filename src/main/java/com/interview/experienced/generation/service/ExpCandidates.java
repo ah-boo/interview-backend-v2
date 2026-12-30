@@ -31,6 +31,11 @@ public final class ExpCandidates {
 
     /** 가져온 줄로 만든 프로필(Agent 로 가는 값. 대상 조건과 같은 이름. API 명세 4.1). 이름 · 지원자 ID · 학교명 · 병역은 목록에 없어 가지 않고, 글(첨부파일 등) 속의 이름 · 학교명은 가린다. */
     public static Map<String, Object> profile(ExpStore.Snapshot data, ObjectNode a) {
+        return profile(data, a, Collections.<String, Object>emptyMap());
+    }
+
+    /** extra: 프로필에 더 싣는 항목(이름 → 값. 예: 앞선 기술면접 결과). 다른 글과 함께 이름 · 학교명 · 연락처를 가린다. */
+    static Map<String, Object> profile(ExpStore.Snapshot data, ObjectNode a, Map<String, Object> extra) {
         final String id = s(a, "applicant_id");
         List<ObjectNode> works = data.of(ExpKinds.WORK, id);
         ApplicantMonths months = new ApplicantMonths(Times.today());
@@ -51,6 +56,7 @@ public final class ExpCandidates {
         calc.put(ApplicantSources.CALC_SINCE_GRADUATION, months.sinceGraduation());
         Map<String, Object> profile = ApplicantSources.profile(Track.EXPERIENCED,
                 kind -> ExpKinds.APPLICANT.equals(kind) ? Collections.singletonList(a) : data.of(kind, id), calc);
+        profile.putAll(extra);
         return ProfileMask.mask(profile, s(a, "name"),
                 data.of(ExpKinds.EDUCATION, id).stream().map(e -> s(e, "school_name")).collect(Collectors.toSet()));
     }

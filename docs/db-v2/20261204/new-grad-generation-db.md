@@ -253,7 +253,7 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 | `REGEN_SCOPE` | VARCHAR2(20 CHAR) | N |  | 만든 범위. `ALL`(전체. 처음 · 저녁 자동 생성도) · `SELECTED`(고른 질문만, `../20261201/` 3.26의 6번) |
 | `BASE_QST_SET_ID` | VARCHAR2(20 CHAR) | Y |  | 고른 질문만 다시 만들 때 바탕 묶음 → `ITV_NEW_QST_MST.QST_SET_ID`. `ALL` 이면 NULL |
 | `DFLT_QST_SET_ID` | VARCHAR2(20 CHAR) | Y |  | 페르소나 묶음이 말투를 바꾼 기본 묶음 → `ITV_NEW_QST_MST.QST_SET_ID`(2026-12-15). 페르소나 묶음만 채운다 |
-| `TRGT_QST_CNT` | NUMBER(2) | N |  | 목표 질문 수(1~10). 만들기 시작할 때 질문 준비의 최대 질문 수를 옮겨 적는다 |
+| `TRGT_QST_CNT` | NUMBER(3) | N |  | 목표 질문 수(1~999). 만들기 시작할 때의 사용 중인 질문 유형 수 × 질문 준비의 질문 수(2026-12-28 부터 질문 유형마다 그 수만큼 만든다. 앞에는 NUMBER(2) · 1~10 이었다) |
 | `GEN_RSLT` | VARCHAR2(20 CHAR) | N |  | 상태 · 결과. `RUNNING`(만드는 중) · `RETRY`(다시 시도 기다림) · `OK`(정상) · `SHORT`(개수 부족) · `FALLBACK`(대체 질문이 들어감) · `FAILED`(실패). 코드 그룹 `QUESTION_RESULT`(codes.md 2.7) |
 | `ATMPT_CNT` | NUMBER(3) | N | `1` | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다(2.1). 최대는 서버 설정(임시 3번) |
 | `LAST_ATMPT_DT` | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때. 처음에는 등록일과 같다. 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
@@ -279,7 +279,7 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
   - `CHECK ((creator_kind = 'DEFAULT' AND interviewer_employee_number IS NULL) OR (creator_kind = 'INTERVIEWER' AND interviewer_employee_number IS NOT NULL))`
   - `CHECK (REGEN_SCOPE IN ('ALL', 'SELECTED'))`
   - `CHECK ((REGEN_SCOPE = 'ALL' AND BASE_QST_SET_ID IS NULL) OR (REGEN_SCOPE = 'SELECTED' AND BASE_QST_SET_ID IS NOT NULL))`
-  - `CHECK (TRGT_QST_CNT BETWEEN 1 AND 10)`
+  - `CHECK (TRGT_QST_CNT BETWEEN 1 AND 999)`
   - `CHECK (GEN_RSLT IN ('RUNNING', 'RETRY', 'OK', 'SHORT', 'FALLBACK', 'FAILED'))`
   - `CHECK ((GEN_RSLT = 'RETRY' AND NEXT_ATMPT_DT IS NOT NULL) OR (GEN_RSLT <> 'RETRY' AND NEXT_ATMPT_DT IS NULL))`
   - `CHECK (CUR_YN = 'N' OR GEN_RSLT IN ('OK', 'SHORT', 'FALLBACK'))`
@@ -324,7 +324,7 @@ SELECT MAX(REG_DT), MAX(REG_ID) KEEP (DENSE_RANK LAST ORDER BY REG_DT)
 | `DFLT_QST_ID` | VARCHAR2(20 CHAR) | Y |  | 페르소나 묶음의 줄이면 짝인 기본 묶음의 줄 → `ITV_NEW_QST_DTL.QST_ID`(2026-12-15). 순서 · 유형 · 확인할 점은 그 줄과 같고 글만 다르다. 그 밖에는 NULL |
 | `FIRST_QST_SCORE` | NUMBER(3) | Y |  | 첫 질문 지수 0 ~ 100. 면접의 첫 질문으로 얼마나 알맞은가(AI가 매김). 확인할 점에서 만든 준비된 질문만, 그 밖에는 NULL (2026-12-15. v9 목업의 질문 상세, 사용자 "2-B 시작") |
 | `EXPT_ANS_TYPE` | VARCHAR2(400 CHAR) | Y |  | 예상 답변 유형. AI가 쓴 줄들을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만 (2026-12-15. 사용자 "줄바꿈 글 칸") |
-| `EVAL_GUIDE` | VARCHAR2(400 CHAR) | Y |  | 평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만 (2026-12-15) |
+| `EVAL_GUIDE` | VARCHAR2(1000 CHAR) | Y |  | 평가 가이드. 답을 볼 기준을 줄바꿈으로 잇는다(0 ~ 4줄). 확인할 점에서 만든 준비된 질문만 (2026-12-15) |
 | `DEL_YN` | VARCHAR2(1 CHAR) | N | `'N'` | 삭제 유무. `N` = 쓰는 줄, `Y` = 지운 줄. 넣을 때 `N`(기본값) |
 | `REG_ID` | VARCHAR2(75 CHAR) | N |  | 등록아이디. 만들기를 누른 사람의 녹스아이디. 저녁 자동 생성은 `SYSTEM` |
 | `REG_DT` | TIMESTAMP | N |  | 등록일. 만들기 시작한 때 |

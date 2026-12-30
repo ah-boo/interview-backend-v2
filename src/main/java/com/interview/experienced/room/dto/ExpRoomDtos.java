@@ -8,18 +8,22 @@ import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import lombok.Getter;
 import lombok.Setter;
 
-/** 면접 방에 Agent 가 보내는 요청(API 명세 5장). */
+/** 면접 방에 Agent 가 보내는 요청(API 명세 18.6). 모르는 칸(type · source)은 읽지 않는다. */
 public final class ExpRoomDtos {
 
     private ExpRoomDtos() {
     }
 
-    /** Agent 가 보내는 전사 한 줄(5장의 utterances / refined-transcript 의 items[]). */
+    @Getter
+    @Setter
+    public static class TicketRequest {
+        private String ticket;
+    }
+
+    /** 확정된 말 한 줄(화면에 보내는 transcript.final 과 같은 모양). */
     @Getter
     @Setter
     public static class UtteranceInput {
@@ -27,61 +31,35 @@ public final class ExpRoomDtos {
         @Min(1)
         private Integer seq;
         private String speaker;
+        /** LLM · FIXED_ROLE(마이크 역할 고정) · MANUAL(면접위원이 고침). */
         private String speakerMethod;
         private String rawText;
         private String refinedText;
         private Long startMs;
         private Long endMs;
-        /** 맞춘 질문의 ID(`EQI…` 또는 `EFR…`). */
+        /** 맞춘 준비된 질문의 ID(`EQI…`). */
         private String matchedQuestionId;
     }
 
-    /** Agent 가 보내는 꼬리 질문 후보 한 건. */
+    /** 추천한 꼬리 질문 한 건. */
     @Getter
     @Setter
     public static class FollowUpInput {
-        private String clientId;
+        /** Agent 가 붙인 추천 번호. 화면의 실시간 이벤트와 같은 값이다. */
+        private String id;
         @NotBlank
         private String text;
         private String rationale;
-        /** ANSWER · PREPARED(선택. 없으면 ANSWER). */
-        private String origin;
-    }
-
-    @Getter
-    @Setter
-    public static class UtterancesRequest {
-        @NotNull
-        @Valid
-        private List<UtteranceInput> items;
+        /** 추천할 때 진행 중이던 준비된 질문(없으면 null). */
+        private String questionId;
     }
 
     @Getter
     @Setter
     public static class FollowUpsRequest {
         private Integer basedOnSeq;
-        /** 추천을 만든 AI 모델 이름(선택. 2026-12-15) */
-        private String model;
         @NotEmpty
         @Valid
         private List<FollowUpInput> items;
-    }
-
-    @Getter
-    @Setter
-    public static class RefinedTranscriptRequest {
-        private String sttModel;
-        @NotEmpty(message = "보정 전사가 비어 있습니다.")
-        @Valid
-        private List<UtteranceInput> items;
-    }
-
-    @Getter
-    @Setter
-    public static class EventRequest {
-        @NotBlank
-        private String type;
-        private String message;
-        private JsonNode data;
     }
 }

@@ -60,6 +60,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
     private ExpInterviewSessionRepository sessionRepository;
     @Autowired
     private PlatformTransactionManager transactionManager;
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Test
     void schedulesAreRefreshedByIdAndMatchedToAgents() throws Exception {
@@ -77,7 +79,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(r.get("interviewers").size()).isEqualTo(3);
             // 면접위원의 이름 · 부서는 사용자 표에서 찾는다
             assertThat(r.get("interviewers").get(0).get("name").asText()).isNotEqualTo("-");
-            if (NEXT.equals(r.get("applicant_id").asText()) && "JOB".equals(r.get("interview_type").asText())) {
+            if (NEXT.equals(r.get("applicant_id").asText()) && "TECH".equals(r.get("interview_type").asText())) {
                 nextJob = r;
             }
         }
@@ -92,14 +94,14 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         try {
             // 1. 새 줄 넷: 겹친 일정 · 그 유형에 없는 면접 종류 · 기본사항에 없는 지원자 · 어제의 일정
             final List<ObjectNode> first = new ArrayList<ObjectNode>(base);
-            first.add(row("T3-DUP", NEXT, "JOB", far, "10:00", "11:00", "T동 1호"));
+            first.add(row("T3-DUP", NEXT, "TECH", far, "10:00", "11:00", "T동 1호"));
             first.add(row("T3-KIND", NEXT, "NOPE", far, "13:00", "14:00", "T동 1호"));
-            first.add(row("T3-NONE", "EX-NONE-0001", "JOB", far, "10:00", "11:00", "T동 1호"));
+            first.add(row("T3-NONE", "EX-NONE-0001", "TECH", far, "10:00", "11:00", "T동 1호"));
             // 끝 시각이 시작보다 빠르면 끝 시각을 넣지 않는다. 같은 사람은 한 번만 넣는다(대소문자만 다른 ID 도 같은 사람이다. 2026-12-19)
-            first.add(row("T3-PAST", NO_SCHEDULE, "JOB", yesterday, "10:00", "09:00", "T동 2호", "E1004", "e1004", "e1005"));
+            first.add(row("T3-PAST", NO_SCHEDULE, "TECH", yesterday, "10:00", "09:00", "T동 2호", "E1004", "e1004", "e1005"));
             // 필수 칸이 빈 줄 · 면접ID가 겹친 줄은 받지 않는다
-            first.add(row("T3-BAD", NEXT, "JOB", "", "10:00", "11:00", ""));
-            first.add(row("T3-DUP", NEXT, "JOB", far, "15:00", "16:00", ""));
+            first.add(row("T3-BAD", NEXT, "TECH", "", "10:00", "11:00", ""));
+            first.add(row("T3-DUP", NEXT, "TECH", far, "15:00", "16:00", ""));
             ExpInterviewSchedules.Result r1 = refresh(first, new HashSet<String>());
             assertThat(r1.received).isEqualTo(50);
             assertThat(r1.skipped).isEqualTo(2);
@@ -140,7 +142,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             }
             assertThat(startedId).isNotNull();
             // 면접일이 지난 일정: 날짜가 그대로면 다른 칸이 달라져 와도 바꾸지 않는다(날짜가 바뀌어 오는 경우는 아래 anUnconductedPastInterviewFollowsItsNewDateUnderTheSameId)
-            second.add(row("T3-PAST", NO_SCHEDULE, "JOB", yesterday, "10:00", "11:00", "T동 7호", "E1004"));
+            second.add(row("T3-PAST", NO_SCHEDULE, "TECH", yesterday, "10:00", "11:00", "T동 7호", "E1004"));
             // 방을 시작한 면접은 면접 키(EIV…)로 넘긴다
             String startedKey = scheduleRepository.findByScheduleNumber(startedId).get().getInterviewId();
             ExpInterviewSchedules.Result r2 = refresh(second, new HashSet<String>(Arrays.asList(startedKey)));
@@ -186,8 +188,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         String yesterday = Times.today().minusDays(1).toString();
         String far = Times.today().plusDays(300).toString();
         String farther = Times.today().plusDays(301).toString();
-        ObjectNode oldRow = row("T3-RE-OLD", NO_SCHEDULE, "JOB", yesterday, "10:00", "11:00", "T동 1호", "E1004");
-        ObjectNode newRow = row("T3-RE-NEW", NO_SCHEDULE, "JOB", far, "10:00", "11:00", "T동 2호", "E1004");
+        ObjectNode oldRow = row("T3-RE-OLD", NO_SCHEDULE, "TECH", yesterday, "10:00", "11:00", "T동 1호", "E1004");
+        ObjectNode newRow = row("T3-RE-NEW", NO_SCHEDULE, "TECH", far, "10:00", "11:00", "T동 2호", "E1004");
         try {
             // 1. 어제의 일정: 면접 방을 시작하지 않고 지났다
             refresh(with(base, oldRow), new HashSet<String>());
@@ -206,14 +208,14 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(r3.alerts).isZero();
             // 4. 새 면접을 진행했다(면접 방을 시작했다): 같은 면접 종류로 또 온 일정은 저장하지 않는다
             String key = scheduleRepository.findByScheduleNumber("T3-RE-NEW").get().getInterviewId();
-            ExpInterviewSchedules.Result r4 = refresh(with(base, newRow, row("T3-RE-AGAIN", NO_SCHEDULE, "JOB", farther, "10:00", "11:00", "T동 3호", "E1004")),
+            ExpInterviewSchedules.Result r4 = refresh(with(base, newRow, row("T3-RE-AGAIN", NO_SCHEDULE, "TECH", farther, "10:00", "11:00", "T동 3호", "E1004")),
                     new HashSet<String>(Arrays.asList(key)));
             assertThat(scheduleRepository.findByScheduleNumber("T3-RE-AGAIN").isPresent()).isFalse();
             assertThat(status("T3-RE-NEW")).isEqualTo("MATCHED");
             assertThat(r4.skipped).isEqualTo(1);
             assertThat(r4.alerts).isZero();
             // 다른 면접 종류의 일정은 그대로 받는다
-            refresh(with(base, newRow, row("T3-RE-HR", NO_SCHEDULE, "PERSONALITY", farther, "13:00", "14:00", "T동 3호", "E1004")),
+            refresh(with(base, newRow, row("T3-RE-HR", NO_SCHEDULE, "HR", farther, "13:00", "14:00", "T동 3호", "E1004")),
                     new HashSet<String>(Arrays.asList(key)));
             assertThat(status("T3-RE-HR")).isEqualTo("MATCHED");
         } finally {
@@ -233,8 +235,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         final List<ObjectNode> base = schedules.rows();
         String today = Times.today().toString();
         String tomorrow = Times.today().plusDays(1).toString();
-        ObjectNode oldRow = row("T3-TD-OLD", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004");
-        ObjectNode newRow = row("T3-TD-NEW", NO_SCHEDULE, "JOB", tomorrow, "10:00", "11:00", "T동 2호", "E1004");
+        ObjectNode oldRow = row("T3-TD-OLD", NO_SCHEDULE, "TECH", today, "10:00", "11:00", "T동 1호", "E1003", "E1004");
+        ObjectNode newRow = row("T3-TD-NEW", NO_SCHEDULE, "TECH", tomorrow, "10:00", "11:00", "T동 2호", "E1004");
         try {
             // 면접이 끝나기 전에 받았다: 둘 다 지나지 않은 겹침이라 빠른 일정이 맞춘 일정이다
             LocalDateTime before = Times.today().atTime(10, 30);
@@ -268,8 +270,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         final List<ObjectNode> base = schedules.rows();
         String today = Times.today().toString();
         String tomorrow = Times.today().plusDays(1).toString();
-        ObjectNode oldRow = row("T3-AT-OLD", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004");
-        ObjectNode newRow = row("T3-AT-NEW", NO_SCHEDULE, "JOB", tomorrow, "10:00", "11:00", "T동 2호", "E1004");
+        ObjectNode oldRow = row("T3-AT-OLD", NO_SCHEDULE, "TECH", today, "10:00", "11:00", "T동 1호", "E1003", "E1004");
+        ObjectNode newRow = row("T3-AT-NEW", NO_SCHEDULE, "TECH", tomorrow, "10:00", "11:00", "T동 2호", "E1004");
         try {
             refresh(with(base, oldRow), new HashSet<String>(), Times.today().atTime(9, 0));
             final String key = scheduleRepository.findByScheduleNumber("T3-AT-OLD").get().getInterviewId();
@@ -303,16 +305,16 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         String far = Times.today().plusDays(300).toString();
         String farther = Times.today().plusDays(301).toString();
         try {
-            refresh(with(base, row("T3-MV", NO_SCHEDULE, "JOB", yesterday, "10:00", "11:00", "T동 1호", "E1004")), new HashSet<String>());
+            refresh(with(base, row("T3-MV", NO_SCHEDULE, "TECH", yesterday, "10:00", "11:00", "T동 1호", "E1004")), new HashSet<String>());
             String key = scheduleRepository.findByScheduleNumber("T3-MV").get().getInterviewId();
             // 진행하지 않았다: 새 날짜로 고친다(면접 키는 그대로)
-            refresh(with(base, row("T3-MV", NO_SCHEDULE, "JOB", far, "14:00", "15:00", "T동 2호", "E1004")), new HashSet<String>());
+            refresh(with(base, row("T3-MV", NO_SCHEDULE, "TECH", far, "14:00", "15:00", "T동 2호", "E1004")), new HashSet<String>());
             ExpInterviewSchedule moved = scheduleRepository.findByScheduleNumber("T3-MV").get();
             assertThat(moved.getStartAt().toLocalDate().toString()).isEqualTo(far);
             assertThat(moved.getInterviewId()).isEqualTo(key);
             assertThat(moved.getMatchStatus()).isEqualTo("MATCHED");
             // 진행했다: 날짜가 바뀌어 와도 고치지 않는다
-            refresh(with(base, row("T3-MV", NO_SCHEDULE, "JOB", farther, "14:00", "15:00", "T동 2호", "E1004")),
+            refresh(with(base, row("T3-MV", NO_SCHEDULE, "TECH", farther, "14:00", "15:00", "T동 2호", "E1004")),
                     new HashSet<String>(Arrays.asList(key)));
             assertThat(scheduleRepository.findByScheduleNumber("T3-MV").get().getStartAt().toLocalDate().toString()).isEqualTo(far);
         } finally {
@@ -349,7 +351,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
 
             // 2. 맞춰진 40일 전 일정이 생기면 숨긴다
             List<ObjectNode> second = new ArrayList<ObjectNode>(first);
-            second.add(row("T3-OLDJOB", NO_SCHEDULE, "JOB", old, "13:00", "14:00", "T동 3호", "E1004"));
+            second.add(row("T3-OLDJOB", NO_SCHEDULE, "TECH", old, "13:00", "14:00", "T동 3호", "E1004"));
             refresh(second, new HashSet<String>());
             assertThat(status("T3-OLDJOB")).isEqualTo("MATCHED");
             assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("hiddenCount").asInt()).isEqualTo(1);
@@ -357,6 +359,82 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(apiGet(admin, BASE + "/applicants?q=" + NO_SCHEDULE).expect(200).json.get("total").asInt()).isZero();
             assertThat(apiGet(admin, BASE + "/schedule?q=" + NO_SCHEDULE).expect(200).json.get("items").size()).isZero();
         } finally {
+            removeAddedRows(base);
+        }
+        assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("hiddenCount").asInt()).isZero();
+    }
+
+    /**
+     * 에이전트는 신입박사(석사) · 기업체 둘이다(2026-12-29): 유형이 없는 지원자의 일정은 신입박사(석사)(PHD) 에이전트로,
+     * 기업경력+박사 지원자의 일정은 기업체(CAREER) 에이전트로 맞춘다. 유형이 없는 지원자도 마지막 면접일 30일 뒤에는
+     * 지원자 목록 · 면접 일정 어디에서도 빠진다(자바의 숨기기와 조회 SQL 이 같은 규칙인지 본다).
+     * 지원자 줄이 없는 일정은 유형으로 에이전트를 찾지 않는다(빈 유형과 가른다).
+     */
+    @Test
+    void untypedApplicantsUseThePhdAgentAndAreHiddenLikeOthers() throws Exception {
+        String admin = login(WHO);
+        api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
+        final List<ObjectNode> base = schedules.rows();
+        String phdTech = null;
+        String careerTech = null;
+        for (JsonNode a : apiGet(admin, "/api/v1/agents").expect(200).json.get("items")) {
+            if ("EXPERIENCED".equals(a.get("track").asText()) && "TECH".equals(a.get("interviewType").asText())) {
+                if ("PHD".equals(a.get("applicantType").asText())) {
+                    phdTech = a.get("id").asText();
+                } else if ("CAREER".equals(a.get("applicantType").asText())) {
+                    careerTech = a.get("id").asText();
+                }
+            }
+        }
+        assertThat(phdTech).isNotNull();
+        assertThat(careerTech).isNotNull();
+        // 기업경력+박사 지원자의 기술면접 일정에는 기업체 에이전트가 저장돼 있다
+        String careerPhd = apiGet(admin, BASE + "/applicants?applicantType=CAREER_PHD").expect(200).json.get("items").get(0)
+                .get("applicantId").asText();
+        boolean seen = false;
+        for (ObjectNode r : base) {
+            if (careerPhd.equals(r.get("applicant_id").asText()) && "TECH".equals(r.get("interview_type").asText())) {
+                assertThat(r.get("agent_id").asText()).isEqualTo(careerTech);
+                seen = true;
+            }
+        }
+        assertThat(seen).as("견본의 기업경력+박사 지원자는 기술면접 일정이 있다").isTrue();
+
+        int untypedBefore = apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("untypedCount").asInt();
+        String type = jdbc.queryForObject("SELECT APLCNT_TYPE FROM ITV_EXP_APLCNT_MST WHERE APLCNT_NO = ?", String.class, NO_SCHEDULE);
+        String far = Times.today().plusDays(300).toString();
+        String old = Times.today().minusDays(40).toString();
+        try {
+            jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET APLCNT_TYPE = NULL WHERE APLCNT_NO = ?", NO_SCHEDULE);
+            assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("untypedCount").asInt()).isEqualTo(untypedBefore + 1);
+            // 1. 유형이 없는 지원자의 일정과 지원자 줄이 없는 일정
+            List<ObjectNode> first = new ArrayList<ObjectNode>(base);
+            first.add(row("T3-UNTYPED", NO_SCHEDULE, "TECH", far, "10:00", "11:00", "T동 4호", "E1004"));
+            first.add(row("T3-NOBODY", "EX-NONE-0002", "TECH", far, "13:00", "14:00", "T동 4호", "E1004"));
+            refresh(first, new HashSet<String>());
+            assertThat(status("T3-UNTYPED")).isEqualTo("MATCHED");
+            assertThat(scheduleRepository.findByScheduleNumber("T3-UNTYPED").get().getAgentId()).isEqualTo(phdTech);
+            JsonNode shown = apiGet(admin, BASE + "/schedule?q=" + NO_SCHEDULE).expect(200).json.get("items");
+            assertThat(shown.size()).isEqualTo(1);
+            assertThat(shown.get(0).get("kindMissing").asBoolean()).isFalse();
+            assertThat(status("T3-NOBODY")).isEqualTo("NO_APPLICANT");
+            JsonNode nobody = apiGet(admin, BASE + "/schedule?q=EX-NONE-0002").expect(200).json.get("items");
+            assertThat(nobody.size()).isEqualTo(1);
+            assertThat(nobody.get(0).get("kindMissing").asBoolean()).as("지원자 줄이 없으면 에이전트를 찾지 않는다").isTrue();
+
+            // 2. 맞춰진 일정이 40일 전 것뿐이면 유형이 없어도 숨긴다
+            List<ObjectNode> second = new ArrayList<ObjectNode>(base);
+            second.add(row("T3-UNTYPEDOLD", NO_SCHEDULE, "TECH", old, "10:00", "11:00", "T동 4호", "E1004"));
+            refresh(second, new HashSet<String>());
+            assertThat(status("T3-UNTYPEDOLD")).isEqualTo("MATCHED");
+            JsonNode sync = apiGet(admin, BASE + "/applicant-sync").expect(200).json;
+            assertThat(sync.get("hiddenCount").asInt()).isEqualTo(1);
+            assertThat(sync.get("untypedCount").asInt()).as("숨긴 지원자는 세지 않는다").isEqualTo(untypedBefore);
+            apiGet(admin, BASE + "/applicants/" + NO_SCHEDULE).expect(404);
+            assertThat(apiGet(admin, BASE + "/applicants?q=" + NO_SCHEDULE).expect(200).json.get("total").asInt()).isZero();
+            assertThat(apiGet(admin, BASE + "/schedule?q=" + NO_SCHEDULE).expect(200).json.get("items").size()).isZero();
+        } finally {
+            jdbc.update("UPDATE ITV_EXP_APLCNT_MST SET APLCNT_TYPE = ? WHERE APLCNT_NO = ?", type, NO_SCHEDULE);
             removeAddedRows(base);
         }
         assertThat(apiGet(admin, BASE + "/applicant-sync").expect(200).json.get("hiddenCount").asInt()).isZero();
@@ -373,7 +451,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         JsonNode job = null;
         JsonNode other = null;
         for (JsonNode item : apiGet(admin, BASE + "/schedule?q=" + NEXT).expect(200).json.get("items")) {
-            if ("JOB".equals(item.get("interviewType").asText())) {
+            if ("TECH".equals(item.get("interviewType").asText())) {
                 job = item;
             } else {
                 other = item;
@@ -393,7 +471,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
                     shown = item;
                 }
             }
-            assertThat(shown.get("interviewType").asText()).as("받은 면접 종류 코드는 그대로").isEqualTo("JOB");
+            assertThat(shown.get("interviewType").asText()).as("받은 면접 종류 코드는 그대로").isEqualTo("TECH");
             assertThat(shown.get("interviewTypeName").asText()).as("저장한 면접 종류의 이름").isEqualTo(other.get("interviewTypeName").asText());
         } finally {
             setAgent(jobKey, saved);
@@ -417,8 +495,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         String today = Times.today().toString();
         String later = Times.today().plusDays(300).toString();
         try {
-            refresh(with(base, row("T3-ATND", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004"),
-                    row("T3-LATER", NO_SCHEDULE, "PERSONALITY", later, "10:00", "11:00", "T동 1호", "E1003")), new HashSet<String>());
+            refresh(with(base, row("T3-ATND", NO_SCHEDULE, "TECH", today, "10:00", "11:00", "T동 1호", "E1003", "E1004"),
+                    row("T3-LATER", NO_SCHEDULE, "HR", later, "10:00", "11:00", "T동 1호", "E1003")), new HashSet<String>());
             final String key = scheduleRepository.findByScheduleNumber("T3-ATND").get().getInterviewId();
             String laterKey = scheduleRepository.findByScheduleNumber("T3-LATER").get().getInterviewId();
             String first = login("E1003");
@@ -431,8 +509,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(attended(laterKey, "E1003")).as("면접일이 아님").isNull();
 
             // 같은 날 장소와 면접위원이 바뀐 일정을 다시 받는다
-            refresh(with(base, row("T3-ATND", NO_SCHEDULE, "JOB", today, "15:00", "16:00", "T동 2호", "E1003", "E1002"),
-                    row("T3-LATER", NO_SCHEDULE, "PERSONALITY", later, "10:00", "11:00", "T동 1호", "E1003")), new HashSet<String>());
+            refresh(with(base, row("T3-ATND", NO_SCHEDULE, "TECH", today, "15:00", "16:00", "T동 2호", "E1003", "E1002"),
+                    row("T3-LATER", NO_SCHEDULE, "HR", later, "10:00", "11:00", "T동 1호", "E1003")), new HashSet<String>());
             assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(key)).extracting("userId")
                     .containsExactly("E1002", "E1003");
             assertThat(attended(key, "E1003")).isTrue();
@@ -444,7 +522,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(attended(key, "E1002")).as("끝난 방").isNull();
 
             // 면접 날짜가 바뀐다
-            refresh(with(base, row("T3-ATND", NO_SCHEDULE, "JOB", later, "15:00", "16:00", "T동 2호", "E1003")), new HashSet<String>());
+            refresh(with(base, row("T3-ATND", NO_SCHEDULE, "TECH", later, "15:00", "16:00", "T동 2호", "E1003")), new HashSet<String>());
             assertThat(attended(key, "E1003")).as("날짜가 바뀜").isNull();
 
             final ExpInterviewScheduleInterviewer no = interviewerRepository.findById(new ExpInterviewScheduleInterviewerKey(key, "E1003")).get();
@@ -468,7 +546,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         String today = Times.today().toString();
         String later = Times.today().plusDays(300).toString();
         try {
-            refresh(with(base, row("T3-PRES", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004")), new HashSet<String>());
+            refresh(with(base, row("T3-PRES", NO_SCHEDULE, "TECH", today, "10:00", "11:00", "T동 1호", "E1003", "E1004")), new HashSet<String>());
             final String key = scheduleRepository.findByScheduleNumber("T3-PRES").get().getInterviewId();
             String first = login("E1003");
             String second = login("E1004");
@@ -532,12 +610,12 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(api(HttpMethod.POST, first, url, null).expect(200).json.get("interviewers").get(0).get("online").asBoolean()).isTrue();
 
             // 같은 날 장소가 바뀐 일정을 다시 받아도 남는 사람의 값은 그대로다
-            refresh(with(base, row("T3-PRES", NO_SCHEDULE, "JOB", today, "15:00", "16:00", "T동 2호", "E1003", "E1004")), new HashSet<String>());
+            refresh(with(base, row("T3-PRES", NO_SCHEDULE, "TECH", today, "15:00", "16:00", "T동 2호", "E1003", "E1004")), new HashSet<String>());
             assertThat(attended(key, "E1003")).isTrue();
             assertThat(member(key, "E1003").getLastAttendedAt()).isNotNull();
 
             // 면접 날짜가 바뀌면 참석과 함께 비우고, 면접일이 아니면 알려도 기록하지 않는다
-            refresh(with(base, row("T3-PRES", NO_SCHEDULE, "JOB", later, "15:00", "16:00", "T동 2호", "E1003", "E1004")), new HashSet<String>());
+            refresh(with(base, row("T3-PRES", NO_SCHEDULE, "TECH", later, "15:00", "16:00", "T동 2호", "E1003", "E1004")), new HashSet<String>());
             assertThat(attended(key, "E1003")).as("날짜가 바뀜").isNull();
             assertThat(member(key, "E1003").getLastAttendedAt()).as("날짜가 바뀜").isNull();
             assertThat(member(key, "E1004").getLastAttendedAt()).as("날짜가 바뀜").isNull();
@@ -564,8 +642,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         final String later = Times.today().plusDays(300).toString();
         final ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
-            refresh(with(base, row("T3-KEEP", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004"),
-                    row("T3-MOVE", NO_SCHEDULE, "PERSONALITY", today, "13:00", "14:00", "T동 1호", "E1003")), new HashSet<String>());
+            refresh(with(base, row("T3-KEEP", NO_SCHEDULE, "TECH", today, "10:00", "11:00", "T동 1호", "E1003", "E1004"),
+                    row("T3-MOVE", NO_SCHEDULE, "HR", today, "13:00", "14:00", "T동 1호", "E1003")), new HashSet<String>());
             final String keep = scheduleRepository.findByScheduleNumber("T3-KEEP").get().getInterviewId();
             final String move = scheduleRepository.findByScheduleNumber("T3-MOVE").get().getInterviewId();
             final String first = login("E1003");
@@ -573,8 +651,8 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
 
             // 그대로인 일정: 불러오기가 끝나기 전에 방이 열린다
             new TransactionTemplate(transactionManager).execute(status -> {
-                schedules.refresh(with(base, row("T3-KEEP", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004"),
-                        row("T3-MOVE", NO_SCHEDULE, "PERSONALITY", today, "13:00", "14:00", "T동 1호", "E1003")), new HashSet<String>(), WHO, Times.now());
+                schedules.refresh(with(base, row("T3-KEEP", NO_SCHEDULE, "TECH", today, "10:00", "11:00", "T동 1호", "E1003", "E1004"),
+                        row("T3-MOVE", NO_SCHEDULE, "HR", today, "13:00", "14:00", "T동 1호", "E1003")), new HashSet<String>(), WHO, Times.now());
                 interviewerRepository.flush();
                 try {
                     pool.submit(() -> api(HttpMethod.POST, first, "/api/v1/interviews/" + keep + "/room", null).expect(200)).get(10, TimeUnit.SECONDS);
@@ -587,7 +665,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(member(keep, "E1004").getCreatedAt()).as("그대로인 면접위원의 줄은 다시 넣지 않는다").isEqualTo(registered);
 
             // 뷰의 사번(employee_no)만 바뀐 사람: 우리는 녹스아이디로 가리키므로(2026-12-18) 같은 사람이고, 같은 사이에 들어와도 참석을 덮지 않는다
-            final ObjectNode knox = row("T3-KEEP", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004");
+            final ObjectNode knox = row("T3-KEEP", NO_SCHEDULE, "TECH", today, "10:00", "11:00", "T동 1호", "E1003", "E1004");
             ((ObjectNode) knox.get("interviewers").get(1)).put("employee_no", "S-NEW");
             final String second = login("E1004");
             new TransactionTemplate(transactionManager).execute(status -> {
@@ -597,7 +675,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
                 } catch (Exception e) {
                     throw new IllegalStateException(e);
                 }
-                schedules.refresh(with(base, knox, row("T3-MOVE", NO_SCHEDULE, "PERSONALITY", today, "13:00", "14:00", "T동 1호", "E1003")),
+                schedules.refresh(with(base, knox, row("T3-MOVE", NO_SCHEDULE, "HR", today, "13:00", "14:00", "T동 1호", "E1003")),
                         new HashSet<String>(), WHO, Times.now());
                 return null;
             });
@@ -607,7 +685,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             // 날짜를 내년으로 옮기는 중에 들어온 사람: 기다렸다가 바뀐 날짜를 본다
             final List<Future<Result>> waiting = new ArrayList<Future<Result>>();
             new TransactionTemplate(transactionManager).execute(status -> {
-                schedules.refresh(with(base, knox, row("T3-MOVE", NO_SCHEDULE, "PERSONALITY", later, "13:00", "14:00", "T동 1호", "E1003")),
+                schedules.refresh(with(base, knox, row("T3-MOVE", NO_SCHEDULE, "HR", later, "13:00", "14:00", "T동 1호", "E1003")),
                         new HashSet<String>(), WHO, Times.now());
                 interviewerRepository.flush();
                 waiting.add(pool.submit(() -> api(HttpMethod.POST, first, "/api/v1/interviews/" + move + "/room", null)));
@@ -636,13 +714,13 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         final List<ObjectNode> base = schedules.rows();
         String today = Times.today().toString();
         try {
-            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1003", "E1004")), new HashSet<String>());
+            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "TECH", today, "10:00", "11:00", "T동 1호", "E1003", "E1004")), new HashSet<String>());
             String key = scheduleRepository.findByScheduleNumber("T3-WHO").get().getInterviewId();
             String third = login("E1003");
             api(HttpMethod.POST, third, "/api/v1/interviews/" + key + "/room", null).expect(200);
 
             // 사번이 겹친 줄은 한 번만, 빠진 사람은 지우고 새 사람은 넣는다
-            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1002", "E1002", "E1004")), new HashSet<String>());
+            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "TECH", today, "10:00", "11:00", "T동 1호", "E1002", "E1002", "E1004")), new HashSet<String>());
             assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(key)).extracting("userId")
                     .containsExactly("E1002", "E1004");
             api(HttpMethod.POST, third, "/api/v1/interviews/" + key + "/room", null).expect(403);
@@ -650,12 +728,12 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             assertThat(attended(key, "E1002")).isTrue();
 
             // 빠졌던 사람이 다시 들어오면 새 줄이라 참석이 비어 있다
-            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1002", "E1003")), new HashSet<String>());
+            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "TECH", today, "10:00", "11:00", "T동 1호", "E1002", "E1003")), new HashSet<String>());
             assertThat(attended(key, "E1002")).isTrue();
             assertThat(attended(key, "E1003")).isNull();
 
             // 날짜가 바뀌어 비우면 수정 칸은 불러온 사람
-            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", Times.today().plusDays(300).toString(), "10:00", "11:00", "T동 1호", "E1002")),
+            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "TECH", Times.today().plusDays(300).toString(), "10:00", "11:00", "T동 1호", "E1002")),
                     new HashSet<String>());
             assertThat(attended(key, "E1002")).isNull();
             assertThat(member(key, "E1002").getUpdatedBy()).isEqualTo(WHO);
@@ -663,7 +741,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
             // 오지 않은 일정: 면접위원 줄이 모두 없어진다. 다시 오면 명단이 돌아온다
             refresh(base, new HashSet<String>());
             assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(key)).isEmpty();
-            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "JOB", today, "10:00", "11:00", "T동 1호", "E1004")), new HashSet<String>());
+            refresh(with(base, row("T3-WHO", NO_SCHEDULE, "TECH", today, "10:00", "11:00", "T동 1호", "E1004")), new HashSet<String>());
             assertThat(interviewerRepository.findByInterviewIdAndDeletedFalseOrderByUserIdAsc(key)).extracting("userId")
                     .containsExactly("E1004");
         } finally {
@@ -679,7 +757,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         api(HttpMethod.POST, admin, BASE + "/applicant-sync", null).expect(200);
         final List<ObjectNode> base = schedules.rows();
         String day = Times.today().plusDays(200).toString();
-        final ObjectNode blank = row("T3-NOKNOX", NO_SCHEDULE, "JOB", day, "10:00", "11:00", "T동 1호", "E1003", "E1004");
+        final ObjectNode blank = row("T3-NOKNOX", NO_SCHEDULE, "TECH", day, "10:00", "11:00", "T동 1호", "E1003", "E1004");
         ((ObjectNode) blank.get("interviewers").get(1)).put("knox_id", "");
         assertThatThrownBy(() -> refresh(with(base, blank), new HashSet<String>())).isInstanceOf(ApiException.class)
                 .hasMessageContaining("Knox ID 가 빈 면접위원").extracting(e -> ((ApiException) e).getCode()).isEqualTo("EXP_VALUE_MISSING");
@@ -687,14 +765,14 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
         while (longId.length() < 76) {
             longId.append('k');
         }
-        final ObjectNode tooLong = row("T3-LONGKNOX", NO_SCHEDULE, "JOB", day, "10:00", "11:00", "T동 1호", "E1003");
+        final ObjectNode tooLong = row("T3-LONGKNOX", NO_SCHEDULE, "TECH", day, "10:00", "11:00", "T동 1호", "E1003");
         ((ObjectNode) tooLong.get("interviewers").get(0)).put("knox_id", longId.toString());
         assertThatThrownBy(() -> refresh(with(base, tooLong), new HashSet<String>())).isInstanceOf(ApiException.class)
                 .extracting(e -> ((ApiException) e).getCode()).isEqualTo("EXP_VALUE_TOO_LONG");
         // 사내 USERS(재직 · 휴직)에 없는 Knox ID 도 넣지 않고 멈춘다(2026-12-19 사용자 규칙). 없는 사람 · 퇴직자 모두, 어느 지원자의 면접인지 알린다
-        final ObjectNode nobody = row("T3-NOBODY", NO_SCHEDULE, "JOB", day, "10:00", "11:00", "T동 1호", "E1003", "T3-WHO-IS", "T9104");
+        final ObjectNode nobody = row("T3-NOBODY", NO_SCHEDULE, "TECH", day, "10:00", "11:00", "T동 1호", "E1003", "T3-WHO-IS", "T9104");
         assertThatThrownBy(() -> refresh(with(base, nobody), new HashSet<String>())).isInstanceOf(ApiException.class)
-                .hasMessageContaining("2건").hasMessageContaining("지원자 " + NO_SCHEDULE + "(JOB) T3-WHO-IS").hasMessageContaining("T9104")
+                .hasMessageContaining("2건").hasMessageContaining("지원자 " + NO_SCHEDULE + "(TECH) T3-WHO-IS").hasMessageContaining("T9104")
                 .extracting(e -> ((ApiException) e).getCode()).isEqualTo("EXP_INTERVIEWER_NOT_FOUND");
         // 멈춘 불러오기는 아무것도 바꾸지 않는다
         for (ExpInterviewSchedule e : scheduleRepository.findAll()) {
@@ -780,7 +858,7 @@ class ExpInterviewSchedulesTest extends ApiTestSupport {
     void emptyAnswerDoesNotRemoveSchedules() throws Exception {
         api(HttpMethod.POST, login(WHO), BASE + "/applicant-sync", null).expect(200);
         int before = schedules.rows().size();
-        ObjectNode bad = row("T3-BAD", NEXT, "JOB", "", "10:00", "11:00", "");
+        ObjectNode bad = row("T3-BAD", NEXT, "TECH", "", "10:00", "11:00", "");
         for (List<ObjectNode> none : Arrays.asList(new ArrayList<ObjectNode>(), new ArrayList<ObjectNode>(Arrays.asList(bad)))) {
             assertThatThrownBy(() -> refresh(none, new HashSet<String>())).isInstanceOf(ApiException.class).hasMessageContaining("0건");
             assertThat(schedules.rows()).hasSize(before);

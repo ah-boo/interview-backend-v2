@@ -18,7 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.agent.dto.AgentLookupDtos;
 import com.interview.agentconfig.dto.AgentConfigDtos;
+import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.Agent;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.agentconfig.entity.ReportItem;
@@ -54,6 +56,35 @@ public class ReportSettingService {
     public AgentConfigDtos.ReportDto get(String agentId) {
         Agent agent = agents.get(agentId);
         return dto(setting(agent.getId()), itemsOf(agent.getId()));
+    }
+
+    /** Agent 가 읽어 가는 리포트 작성 설정(API 명세 18.6). 맞는 에이전트가 없으면 null. 고친 사람과 때는 싣지 않는다. */
+    @Transactional(readOnly = true)
+    public AgentLookupDtos.ReportGuideline lookup(Track track, String typeCode, String kindCode) {
+        Agent agent = agents.find(track, typeCode, kindCode);
+        if (agent == null) {
+            return null;
+        }
+        AgentConfigDtos.ReportDefaultDto setting = content(setting(agent.getId()), itemsOf(agent.getId()));
+        List<AgentLookupDtos.ReportItem> items = new ArrayList<AgentLookupDtos.ReportItem>();
+        for (AgentConfigDtos.ReportItemDto item : setting.getItems()) {
+            items.add(new AgentLookupDtos.ReportItem(item.getName(), nullToEmpty(item.getDescription())));
+        }
+        List<String> include = new ArrayList<String>();
+        AgentConfigDtos.Include on = setting.getInclude();
+        if (on.isGood()) {
+            include.add("잘한 점");
+        }
+        if (on.isBad()) {
+            include.add("미흡한 점");
+        }
+        if (on.isQuote()) {
+            include.add("답변 인용");
+        }
+        if (on.isUnknown()) {
+            include.add("판단 불가");
+        }
+        return new AgentLookupDtos.ReportGuideline(items, include, nullToEmpty(setting.getPrompt()));
     }
 
     @Transactional(readOnly = true)
@@ -240,14 +271,17 @@ public class ReportSettingService {
 
     /** 사람이 저장한 적 없는 줄(수정아이디 SYSTEM)은 updatedAt · updatedBy 가 null 이다. */
     private AgentConfigDtos.ReportDto dto(ReportSetting setting, List<ReportItem> rows) {
+        AgentConfigDtos.ReportDefaultDto c = content(setting, rows);
+        return new AgentConfigDtos.ReportDto(c.getItems(), c.getInclude(), c.getPrompt(),
+                setting.isUntouched() ? null : Times.toOffset(setting.getUpdatedAt()), agents.names().of(setting.getUpdatedBy()));
+    }
+
+    private AgentConfigDtos.ReportDefaultDto content(ReportSetting setting, List<ReportItem> rows) {
         List<AgentConfigDtos.ReportItemDto> items = new ArrayList<AgentConfigDtos.ReportItemDto>();
         for (ReportItem item : rows) {
             items.add(new AgentConfigDtos.ReportItemDto(item.getId(), item.getName(), nullToEmpty(item.getDescription())));
         }
-        return new AgentConfigDtos.ReportDto(items,
-                new AgentConfigDtos.Include(setting.isIncludeGood(), setting.isIncludeBad(), setting.isIncludeQuote(),
-                        setting.isIncludeUnknown()),
-                nullToEmpty(setting.getPrompt()), setting.isUntouched() ? null : Times.toOffset(setting.getUpdatedAt()),
-                agents.names().of(setting.getUpdatedBy()));
+        return new AgentConfigDtos.ReportDefaultDto(items, new AgentConfigDtos.Include(setting.isIncludeGood(), setting.isIncludeBad(),
+                setting.isIncludeQuote(), setting.isIncludeUnknown()), nullToEmpty(setting.getPrompt()));
     }
 }

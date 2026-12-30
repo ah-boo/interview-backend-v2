@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.interview.agent.dto.AgentDtos;
+import com.interview.agent.dto.AgentLookupDtos;
 import com.interview.agentconfig.dto.AgentConfigDtos;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.Agent;
@@ -32,6 +32,7 @@ import com.interview.agentconfig.repository.QuestionGenerationSettingRepository;
 import com.interview.agentconfig.repository.QuestionTypeRepository;
 import com.interview.auth.dto.CurrentUser;
 import com.interview.common.ApiException;
+import com.interview.common.TextLines;
 import com.interview.common.Times;
 
 import lombok.RequiredArgsConstructor;
@@ -57,6 +58,9 @@ public class QuestionPrepService {
     /** 긴 글(CLOB)의 상한. DB 는 막지 않으므로 여기서 막는다(끝없이 긴 글이 저장돼 요청마다 Agent 로 가지 않게). */
     static final int GUIDE_MAX = 4000;
 
+    /** Agent 가 받는 질문 수의 위 끝. 넘으면 Agent 가 설정 전체를 거절한다(전에 20까지 저장한 경력 에이전트가 있을 수 있다). */
+    public static final int MAX_QUESTIONS = 10;
+
     private final Agents agents;
     private final AgentRepository agentRepository;
     private final QuestionGenerationSettingRepository settingRepository;
@@ -68,11 +72,6 @@ public class QuestionPrepService {
         return view(agents.get(agentId));
     }
 
-    /**
-     * 면접 한 건에 맞는 에이전트의 질문 유형(사용 중인 것만, 우선순위 순)과 공통 금지 질문. 사전 리포트 요청(4.1)을 만들 때 부른다.
-     * 구분 · 유형 코드 · 면접 종류 코드로 에이전트를 찾는다(꼬리 질문 설정을 찾는 것과 같다).
-     * 맞는 에이전트가 없거나, 사용 중인 질문 유형도 공통 금지 질문도 없으면 null(요청에 싣지 않는다).
-     */
     /**
      * 그 에이전트의 질문 유형 ID → 순위(priority_rank). 만든 질문에 "우선순위 n"으로 남길 값이다(2026-12-14 순위 묶음:
      * 같은 순위의 유형은 같은 수. 목록 위치가 아니다).
@@ -86,31 +85,36 @@ public class QuestionPrepService {
         return ranks;
     }
 
+    /**
+     * Agent 가 읽어 가는 질문 유형(API 명세 18.3): 사용 중인 것만. 구분 · 유형 코드 · 면접 종류 코드로 에이전트를 찾는다.
+     * 맞는 에이전트가 없거나 꺼져 있으면 빈 목록(Agent 는 그 면접 종류를 만들지 않는다).
+     */
     @Transactional(readOnly = true)
-    public AgentDtos.QuestionSettingPart findFor(Track track, String typeCode, String kindCode) {
+    public List<AgentLookupDtos.QuestionTypeRule> lookupRules(Track track, String typeCode, String kindCode) {
+        List<AgentLookupDtos.QuestionTypeRule> rules = new ArrayList<AgentLookupDtos.QuestionTypeRule>();
         Agent agent = agents.find(track, typeCode, kindCode);
-        if (agent == null) {
-            return null;
+        if (agent == null || !agent.isEnabled()) {
+            return rules;
         }
-        List<AgentDtos.QuestionTypePart> types = new ArrayList<AgentDtos.QuestionTypePart>();
         for (QuestionType type : typesOf(agent.getId())) {
             if (type.isEnabled()) {
-                AgentDtos.QuestionTypePart part = new AgentDtos.QuestionTypePart(type.getName(), nullToEmpty(type.getDescription()),
-                        nullToEmpty(type.getCriteria()), type.getTarget(), nullToEmpty(type.getRule()), type.getUnsure(),
-                        nullToEmpty(type.getExamples()), nullToEmpty(type.getFallback()), nullToEmpty(type.getBan()));
-                // 2026-12-14: 확인하려는 것 · 순위 묶음 · 모자랄 때만(API 명세 4.1)
-                part.setPurpose(nullToEmpty(type.getPurpose()));
-                part.setRank(Integer.valueOf(type.getRank()));
-                part.setGroup(nullToEmpty(type.getGroupName()));
-                part.setOnlyFill(Boolean.valueOf(type.isFillOnly()));
-                types.add(part);
+                rules.add(new AgentLookupDtos.QuestionTypeRule(type.getId(), type.getName(), nullToEmpty(type.getDescription()),
+                        nullToEmpty(type.getCriteria()), type.getRank(), TextLines.split(type.getExamples()), TextLines.split(type.getBan()),
+                        nullToEmpty(type.getPurpose()), "RULE".equals(type.getTarget()) ? nullToEmpty(type.getRule()) : ""));
             }
         }
-        String ban = nullToEmpty(setting(agent.getId()).getBan());
-        if (types.isEmpty() && ban.isEmpty()) {
+        return rules;
+    }
+
+    /** Agent 가 읽어 가는 생성 설정(API 명세 18.3). 맞는 에이전트가 없거나 꺼져 있으면 null. */
+    @Transactional(readOnly = true)
+    public AgentLookupDtos.GenerationSetting lookupSetting(Track track, String typeCode, String kindCode) {
+        Agent agent = agents.find(track, typeCode, kindCode);
+        if (agent == null || !agent.isEnabled()) {
             return null;
         }
-        return new AgentDtos.QuestionSettingPart(ban, types);
+        QuestionGenerationSetting setting = setting(agent.getId());
+        return new AgentLookupDtos.GenerationSetting(Math.min(MAX_QUESTIONS, setting.getMaxQuestions()), setting.getMaxFollowUps(), TextLines.split(setting.getBan()));
     }
 
     @Transactional

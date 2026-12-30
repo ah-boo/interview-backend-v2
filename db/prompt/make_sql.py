@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""prompts.json 으로 프롬프트 표 ITV_PROMPT_MST 의 Oracle INSERT 문을 만든다(표준 라이브러리만).
+"""prompts.json(Agent 의 기본 프롬프트)으로 프롬프트 표 ITV_PROMPT_MST 의 Oracle INSERT 문을 만든다(표준 라이브러리만).
 
     python db/prompt/make_sql.py            → prompt.sql (접두사 없음. 운영용 · 저장소에 넣는다)
     python db/prompt/make_sql.py DEV_       → prompt-DEV_.sql (개발 DB 용. 저장소에 넣지 않는다)

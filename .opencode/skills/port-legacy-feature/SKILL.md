@@ -35,12 +35,12 @@ description: 기존 사내 코드(Python 백엔드, Vue 화면)에 있던 기능
 위에서부터 차례로 묻는다.
 
 1. **DB 에 쓰는가?** → backend. Agent 는 DB 에 닿지 않는다. Agent 가 만든 결과를 저장해야 하면 Agent → backend 내부 API(API 명세 5장)로 보낸다.
-2. **모델(LLM, STT, 임베딩)을 부르거나 프롬프트를 다루는가?** → agent. 여기에 프롬프트 문자열이나 모델 주소를 두지 않는다.
+2. **모델(LLM, STT, 임베딩)을 부르거나 프롬프트를 다루는가?** → agent. Java 코드에 프롬프트 문자열이나 모델 주소를 두지 않는다(프롬프트 글은 표 `ITV_PROMPT_MST` 에 데이터로 두고 Agent 가 읽어 간다: `db/prompt/README.md`).
 3. **"누가 할 수 있는가"를 정하는가?** → backend. 화면에서 버튼을 숨기는 것만으로 끝내지 않는다.
 4. **상태가 바뀌는가(면접 상태, 방 상태, 제출 여부)?** → backend 가 바꾼다. Agent 나 프론트가 상태값을 직접 정해 보내지 않는다.
-5. **글을 분석·판정하는가(키워드 추출, 유사도, 금지 표현 검출, 요약)?** → agent. 규칙 기반(정규식)이라도 "글의 뜻"을 다루면 agent 다.
+5. **글을 분석·판정하는가(키워드 추출, 유사도, 요약)?** → agent(우리가 고치지 않으므로 그 팀에 말한다. 2026-12-30). 정규식으로 금지 표현을 가리는 것은 backend 다(7번).
 6. **정해진 규칙의 계산인가(합계, 평균, 건수, 정렬)?** → backend.
-7. **블라인드 처리인가?** → 두 곳이다. **구조화된 항목**(성별·생년월일 같은 컬럼)을 버리는 것은 backend(신입 `newgrad-columns.yml` 의 `blind`, 경력 `app.experienced.blind-columns`), **글 속의 표현**을 거르는 것은 agent.
+7. **블라인드 처리인가?** → backend 다. **구조화된 항목**(성별·생년월일 같은 컬럼)은 신입 `newgrad-columns.yml` 의 `blind`, 경력 `app.experienced.blind-columns` 로 버리고, **글 속의 표현**은 Agent 가 읽어 갈 때 `BlindFilter`(`blind_rules.yml`)가 가린다(2026-12-30).
 8. **오래 걸리는가(수 초 이상)?** → backend 가 그 기능의 표에 상태를 두고 스레드풀(`common.JobConfig`)에서 부르며 상태를 보여 준다. 요청 스레드에서 기다리지 않는다.
 9. **표시만 다른가(날짜 형식, 문구, 색)?** → frontend. 백엔드는 원래 값(코드, ISO 시각)을 준다.
 
@@ -60,7 +60,8 @@ description: 기존 사내 코드(Python 백엔드, Vue 화면)에 있던 기능
 5. **업무 규칙.** 기존 코드의 규칙을 문장으로 먼저 적고(주석이나 PR 설명), 그 문장대로 서비스에 구현한다.
    Python 의 동적 처리(딕셔너리 그대로 넘기기, None 허용)는 DTO 와 명시적 검증으로 바꾼다.
 6. **AI 호출 지점.** 기존 코드가 모델을 부르던 자리는 `AgentClient` 호출로 바꾼다.
-   - API 명세 4장에 맞는 호출이 있으면 그것을 쓴다.
+   - API 명세 4장 · 18장에 맞는 호출이 있으면 그것을 쓴다.
+   - 면접 전 작업(사전 리포트 · 질문)은 18장 방식이다: 요청에는 지원자 pk 와 유형만 싣고(`NewGradAgentDtos`), Agent 가 더 봐야 하는 자료는 요청에 넣지 않고 조회(`internal/AgentLookupController`, `AgentLookupDtos`)에 더한다.
    - 없으면 agent 레포에 새 내부 API 가 필요하다 → `change-api-contract` → `AgentClient` 에 메서드 추가 → `HttpAgentClient`, `FakeAgentClient`, `AgentDtos` 를 함께 고친다.
    - Agent 구현이 아직 없어도 `FakeAgentClient` 로 이 레포의 작업은 끝낼 수 있다.
 7. **Java 8 로 쓴다.** Python 코드를 줄 단위로 번역하지 않는다. 컴프리헨션은 for 문으로, f-string 은 문자열 연결로, dataclass 는 Lombok DTO 로.

@@ -31,6 +31,7 @@ import com.interview.common.json.Json;
 import com.interview.experienced.applicant.entity.ExpApplicant;
 import com.interview.experienced.applicant.repository.ExpApplicantRepository;
 import com.interview.experienced.common.service.ExpRows;
+import com.interview.experienced.common.service.ExpTypes;
 import com.interview.experienced.common.service.ExpViews;
 import com.interview.experienced.schedule.entity.ExpInterviewSchedule;
 import com.interview.experienced.schedule.entity.ExpInterviewScheduleInterviewer;
@@ -434,11 +435,10 @@ public class ExpInterviewSchedules {
             }
             String status;
             String agentId = null;
-            String type = types.get(e.getApplicantNumber());
+            // 유형이 없는 지원자도 신입박사(석사) 에이전트로 맞춘다(2026-12-29. 앞에는 NO_TYPE 으로 남겼다)
+            String type = ExpTypes.agentType(types.get(e.getApplicantNumber()));
             if (!present.contains(e.getApplicantNumber())) {
                 status = ExpInterviewSchedule.NO_APPLICANT;
-            } else if (type == null || type.isEmpty()) {
-                status = ExpInterviewSchedule.NO_TYPE;
             } else {
                 AgentConfigDtos.AgentDto agent = null;
                 for (AgentConfigDtos.AgentDto a : agents) {

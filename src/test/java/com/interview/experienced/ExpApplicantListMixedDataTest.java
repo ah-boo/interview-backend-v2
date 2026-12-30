@@ -65,6 +65,15 @@ class ExpApplicantListMixedDataTest extends ExpMixedDataSupport {
 
         JsonNode whole = applicantService.list(null, null, null, null, null, Integer.valueOf(0), Integer.valueOf(100000));
         assertThat(whole.get("total").asInt()).isGreaterThan(50);
+        // 유형이 없는 지원자도 신입박사(석사) 에이전트의 면접 종류를 갖는다(2026-12-29. 앞에는 면접 종류가 없어 질문을 만들지 않았다)
+        int untyped = 0;
+        for (JsonNode item : whole.get("items")) {
+            if (item.get("applicantType").asText().isEmpty()) {
+                untyped++;
+                assertThat(item.get("questions")).as(item.get("applicantId").asText()).isNotEmpty();
+            }
+        }
+        assertThat(untyped).isPositive();
         // 여러 상태가 실제로 들어 있다
         JsonNode qs = whole.get("questionSummary");
         assertThat(qs.get("total").asInt()).isEqualTo(whole.get("total").asInt());

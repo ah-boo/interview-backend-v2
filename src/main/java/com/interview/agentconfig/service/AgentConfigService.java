@@ -408,7 +408,7 @@ public class AgentConfigService {
     }
 
     /**
-     * 표가 비어 있으면(지움 표시한 줄도 없으면) ApplicantType 의 유형마다 면접 종류 둘(처음 값이면 열넷. 이름은 InterviewType.firstName)과 그 설정을 넣는다. 넣었으면 true.
+     * 표가 비어 있으면(지움 표시한 줄도 없으면) ApplicantType 가운데 에이전트를 두는 유형마다 면접 종류 둘(처음 값이면 열. 이름은 InterviewType.firstName)과 그 설정을 넣는다. 넣었으면 true.
      * 서버가 넣은 줄의 등록아이디는 SYSTEM 이다. 질문 유형은 넣지 않는다(빈 채로 시작한다).
      */
     @Transactional
@@ -426,7 +426,7 @@ public class AgentConfigService {
         }
         return true;
     }
-    /** 유형 코드의 이름(ApplicantType 의 이름). 모르는 코드면 코드 그대로, 비어 있으면 null. Agent 요청의 applicantTypeName 에 쓴다. */
+    /** 에이전트 유형 코드의 이름(ApplicantType 의 에이전트 이름). 모르는 코드면 코드 그대로, 비어 있으면 null. Agent 요청의 applicantTypeName 에 쓴다. */
     @Transactional(readOnly = true)
     public String applicantTypeName(String typeCode) {
         if (typeCode == null || typeCode.trim().isEmpty()) {

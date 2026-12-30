@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import com.interview.newgrad.generation.service.NewGradQuestions;
 
-/** 예상 답변 유형 · 평가 가이드를 줄바꿈 글 한 칸으로 잇는 규칙(2026-12-15. ITV_NEW_QST_DTL 의 VARCHAR2(400 CHAR)). */
+/** 여러 줄을 줄바꿈 글 한 칸으로 잇는 규칙(2026-12-15). 칸 길이를 넘는 줄은 통째로 뺀다. */
 class NewGradQuestionLinesTest {
 
     @Test

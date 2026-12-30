@@ -47,7 +47,7 @@
 값의 모양:
 
 - 날짜(`…_date`)는 DATE 형이어도 되고 `YYYY-MM-DD` 글자여도 된다. 다른 모양의 글자면 조회 XML 에서 바꿔 준다.
-- 시각(`start_time` · `end_time`)은 `HH:mm`, 면접 종류(`interview_type`)는 코드 `JOB` · `PERSONALITY`.
+- 시각(`start_time` · `end_time`)은 `HH:mm`, 면접 종류(`interview_type`)는 코드 `TECH`(기술면접) · `HR`(HR면접)(2026-12-24 바꿈. 앞에는 `JOB` · `PERSONALITY`).
 - 예 · 아니오(`is_…`)는 `Y` · `N`. 다른 값이면 조회 XML 에서 `CASE` 로 바꿔 준다.
 - 학력 구분(`edu_level`)의 글자("학사" · "석사" · "박사" …)는 유형 판정이 읽는다. 실제 글자가 다르면 `experienced/common/service/ExpTypes` 를 고친다(`docs/open-questions.md` 55번).
 - 실제 뷰에 없는 칸은 조회 XML 에서 그 줄을 지운다(빈 값으로 저장된다). 있어야 하는 칸: `applicant_id`, 각 뷰의 `seq`, 첨부파일의 `file_key` · `file_name`, 면접 일정의 `interview_id` · `interview_date` · `start_time`.

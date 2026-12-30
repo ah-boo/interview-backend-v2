@@ -3,18 +3,18 @@
 <mapper namespace="com.interview.experienced.applicant.mapper.ExperiencedApplicantQueryMapper">
 
   <!-- 숨기지 않는 지원자 a(지우지 않은 줄).
-       숨기는 지원자 = 유형이 있고, 그 지원자의 맞춰진(MATCHED) · 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다(설계 experienced-db.md 2절 4번)
+       숨기는 지원자 = 그 지원자의 맞춰진(MATCHED) · 지우지 않은 일정 가운데 가장 늦은 시작이 hideBefore 보다 앞이다(설계 experienced-db.md 2절 4번.
+       유형이 없는 지원자도 같다. 2026-12-29: 유형이 없어도 일정이 신입박사(석사) 에이전트로 맞춰진다)
        (ExpStore.Snapshot.hidden, ExperiencedScheduleQueryMapper.xml 과 같은 규칙. 규칙을 바꾸면 함께 고친다).
        맞춰진 일정이 없으면 가장 늦은 시작이 NULL 이라 NOT (… AND NULL) 로 쓰면 줄이 빠진다. 그래서 NULL 을 hideBefore 로 바꿔 견준다.
-       유형이 빈 것은 LENGTH 로 본다(Oracle 은 빈 글이 NULL 이다. 빈칸뿐인 유형도 없는 것으로 본다) -->
+ -->
   <sql id="visibleApplicant">
         a.DEL_YN = 'N'
-    AND (COALESCE(LENGTH(TRIM(a.APLCNT_TYPE)), 0) = 0
-         OR COALESCE((SELECT MAX(s2.STRT_DT)
-                        FROM ${tablePrefix}ITV_EXP_INTV_SCHD s2
-                       WHERE s2.APLCNT_NO = a.APLCNT_NO
-                         AND s2.DEL_YN = 'N'
-                         AND s2.MATCH_STAT = 'MATCHED'), #{hideBefore}) &gt;= #{hideBefore})
+    AND COALESCE((SELECT MAX(s2.STRT_DT)
+                    FROM ${tablePrefix}ITV_EXP_INTV_SCHD s2
+                   WHERE s2.APLCNT_NO = a.APLCNT_NO
+                     AND s2.DEL_YN = 'N'
+                     AND s2.MATCH_STAT = 'MATCHED'), #{hideBefore}) &gt;= #{hideBefore}
   </sql>
 
   <select id="findApplicants" resultType="com.interview.experienced.applicant.dto.ExpApplicantStateRow">
@@ -69,12 +69,11 @@
       FROM ${tablePrefix}ITV_EXP_PRE_RPT r
      WHERE r.DEL_YN = 'N'
   </select>
-  <!-- 숨기는 지원자의 번호(visibleApplicant 의 반대: 유형이 있고 맞춰진 일정의 가장 늦은 시작이 hideBefore 앞이다) -->
+  <!-- 숨기는 지원자의 번호(visibleApplicant 의 반대: 맞춰진 일정의 가장 늦은 시작이 hideBefore 앞이다) -->
   <sql id="hiddenApplicantNumbers">
     SELECT h.APLCNT_NO AS applicant_number
       FROM ${tablePrefix}ITV_EXP_APLCNT_MST h
      WHERE h.DEL_YN = 'N'
-       AND COALESCE(LENGTH(TRIM(h.APLCNT_TYPE)), 0) &gt; 0
        AND (SELECT MAX(s3.STRT_DT)
               FROM ${tablePrefix}ITV_EXP_INTV_SCHD s3
              WHERE s3.APLCNT_NO = h.APLCNT_NO
@@ -86,7 +85,8 @@
   <select id="countImportView" resultType="com.interview.experienced.sync.dto.ExpImportCountRow">
     SELECT (SELECT COUNT(*) FROM ${tablePrefix}ITV_EXP_APLCNT_MST a WHERE <include refid="visibleApplicant"/>) AS applicant_count,
            (SELECT COUNT(*) FROM ${tablePrefix}ITV_EXP_APLCNT_MST a
-             WHERE a.DEL_YN = 'N' AND COALESCE(LENGTH(TRIM(a.APLCNT_TYPE)), 0) = 0)                    AS untyped_count,
+             WHERE <include refid="visibleApplicant"/>
+               AND COALESCE(LENGTH(TRIM(a.APLCNT_TYPE)), 0) = 0)                                         AS untyped_count,
            (SELECT COUNT(*) FROM (<include refid="hiddenApplicantNumbers"/>) hn)                              AS hidden_count,
            (SELECT COUNT(*) FROM ${tablePrefix}ITV_EXP_APLCNT_MST a
              WHERE <include refid="visibleApplicant"/>

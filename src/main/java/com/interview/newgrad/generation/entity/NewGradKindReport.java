@@ -90,20 +90,26 @@ public class NewGradKindReport extends AuditedRow {
 
     /**
      * 경험기반 행동 · 역량 요약(질문 유형마다 한 칸, 질문을 고를 차례대로): [{ questionTypeId, questionTypeName, summary, sources[] }].
-     * 다 만들기 전 · 실패는 NULL(2026-12-15).
+     * 다 만들기 전 · 실패는 NULL(2026-12-15). 2026-12-24: 새 Agent 가 만든 줄은 늘 NULL 이다(요약 칸이 없다).
      */
     @Lob
     @Convert(converter = JsonNodeConverter.class)
     @Column(name = "SUMM_ITM")
     private JsonNode summaryItems;
 
-    /** 면접 중 핵심 검증사항(만든 것만, 요약과 같은 차례): [{ questionTypeId, questionTypeName, title, content }]. 다 만들기 전 · 실패는 NULL(2026-12-15). */
+    /**
+     * 검증해야 할 내용(우선순위가 높은 것부터): [{ questionTypeId, questionTypeName, issue, reason, priority, evidence[{ source, quote }] }](2026-12-24).
+     * 그전에 만든 줄은 [{ questionTypeId, questionTypeName, title, content }] 다. 다 만들기 전 · 실패는 NULL.
+     */
     @Lob
     @Convert(converter = JsonNodeConverter.class)
     @Column(name = "CHK_PNT")
     private JsonNode checkPoints;
 
-    /** 그 면접 종류에서 볼 학력 · 경력 요약 { headline, text }(API 명세 10.2 의 kindSummary.career). AI 가 쓰지 않았거나 다 만들기 전 · 실패는 NULL(2026-12-15). */
+    /**
+     * 핵심 이력: [{ title, summary, evidence[{ source, quote }] }](2026-12-24. API 명세 10.2 의 kindSummary.keyCareers).
+     * 그전에 만든 줄은 학력 · 경력 요약 { headline, text } 다. 다 만들기 전 · 실패는 NULL.
+     */
     @Lob
     @Convert(converter = JsonNodeConverter.class)
     @Column(name = "CARR_SUMM")

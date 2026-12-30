@@ -26,7 +26,7 @@
 에이전트(구분 × 지원자 유형 × 면접 종류) → 질문 생성 설정 · 질문 유형 · 꼬리 질문 추천 설정 · 리포트 작성 설정 · 리포트 항목.
 새 구상(`docs/db-v2/20261204/agent-db.md`)을 따르는 표 여섯이다(2026-12-05): 이름은 `ITV_` 로 시작하는 대문자다(2026-12-17). ID 는 글자(`AGT` · `QTP` · `RPI` + 만든 날짜 8자리 + 공용 시퀀스 번호 8자리),
 지우면 줄을 지우지 않고 `DEL_YN` 를 `Y` 로 바꾸며, 등록 · 수정 네 칸은 비우지 않는다(서버가 넣은 줄은 `SYSTEM`). 설정 세 표는 에이전트마다 줄이 하나씩 반드시 있어 기본 키가 `AGENT_ID` 다.
-지원자 유형은 표가 아니라 enum `ApplicantType`(2026-12-15)의 이름( 공채 · 인턴 · 장학생 · 신입박사 · 기업경력 · 기업경력+박사 · 기업경력+석사)다. 표에 `CHECK` 를 두지 않고 서버가 고정 목록으로 확인한다.
+지원자 유형은 표가 아니라 enum `ApplicantType`(2026-12-15)의 이름( 공채 · 인턴 · 장학생 · 신입박사 · 기업경력 · 기업경력+박사 · 기업경력+석사)다. 표에 `CHECK` 를 두지 않고 서버가 고정 목록으로 확인한다. 경력의 넷은 지원자에게 붙는 유형이고, 에이전트 표(`ITV_AGENT_MST`)에는 둘만 들어간다(2026-12-29 고객 요청): `PHD`(신입박사(석사). 신입박사 · 유형 없음이 쓴다) · `CAREER`(기업체. 기업경력 · +박사 · +석사가 쓴다). 지원자 유형 → 에이전트 유형은 `ExpTypes.agentType` 이 바꾼다.
 리포트 항목은 이름이 겹치지 않게(지우지 않은 줄에서 에이전트 + 이름. 서버가 검사한다) 지움 표시 → 임시 이름(그 줄의 ID) → 최종 이름 순서로 저장하고, 저장 처음에 `ITV_RPT_SET` 의 그 줄을 잠근다.
 
 ```mermaid
@@ -137,7 +137,7 @@ erDiagram
     }
 ```
 
-프롬프트(`ITV_PROMPT_MST`. 2026-12-23)는 위 그림에 선이 없다. 에이전트를 포함해 다른 표를 가리키지 않는다. 칸: `PROMPT_ID`(`PMT…`), 작업 ID `TASK_ID`, 지원자 유형 `APLCNT_TYPE`, 상세 구분 `DTL_TYPE`, 면접 종류 `INTV_TYPE`, 시스템 프롬프트 `SYSTEM_PROMPT` · 사용자 프롬프트 `USR_PROMPT`(CLOB), 공통 다섯 칸. 읽고 쓰는 곳은 아직 없다.
+프롬프트(`ITV_PROMPT_MST`. 2026-12-23)는 위 그림에 선이 없다. 에이전트를 포함해 다른 표를 가리키지 않는다. 칸: `PROMPT_ID`(`PMT…`), 작업 ID `TASK_ID`, 지원자 유형 `APLCNT_TYPE`, 상세 구분 `DTL_TYPE`, 면접 종류 `INTV_TYPE`, 시스템 프롬프트 `SYSTEM_PROMPT` · 사용자 프롬프트 `USR_PROMPT`(CLOB), 공통 다섯 칸. Agent 가 작업 이름으로 읽어 간다(API 명세 18.3. 2026-12-24). 쓰는 화면은 없다.
 
 ## 3. 관리자 신입
 
@@ -374,7 +374,8 @@ erDiagram
 
 사전 리포트(공통)는 지원자마다, 면접 종류별 리포트(요약 + 확인할 점)와 질문 묶음은 지원자 × 에이전트(면접 종류)마다 있고 다시 만들면 줄이 는다. 화면에는 "지금 쓰는 줄"(`CUR_YN` = Y)이 보인다(2026-12-14 ~ 15 갱신).
 
-- 만드는 순서: 공통 사전 리포트 → 면접 종류별 리포트(`ITV_NEW_TYPE_RPT`. 질문 유형마다 요약 `SUMM_ITM` 와 확인할 점 `CHK_PNT` 를 JSON 칸 둘에. 2026-12-15) → 확인할 점에서 질문(기본 묶음. 질문은 질문 유형으로 확인할 점을 찾는다) → 사용 중인 페르소나마다 말투만 바꾼 페르소나 묶음.
+- 2026-12-24(새 Agent 로 옮김): 사전 리포트는 새 Agent 를 지원자마다 한 번 불러 만든다. 공통 사전 리포트 줄은 그 호출의 상태를 들고(`CONT` 는 비운다. 2026-12-30), 받은 면접 종류별 리포트를 `ITV_NEW_TYPE_RPT` 에 나눠 넣는다: 핵심 이력은 `CARR_SUMM`, 검증해야 할 내용은 `CHK_PNT`(`SUMM_ITM` 은 비운다). 칸은 그대로이고 넣는 모양만 바뀌었다.
+- 만드는 순서: 공통 사전 리포트 줄 → 면접 종류별 리포트(`ITV_NEW_TYPE_RPT`. 2026-12-24 부터 핵심 이력 `CARR_SUMM` 와 확인할 점 `CHK_PNT`. `SUMM_ITM` 은 비운다) → 질문(기본 묶음. 2026-12-24 부터 확인할 점에서 만들지 않는다. 새 Agent 가 질문마다 선정 근거 `RATNL` 을 쓴다) → 사용 중인 페르소나마다 말투만 바꾼 페르소나 묶음.
 - 기본 묶음 · 페르소나 묶음은 `DFLT_QST_SET_ID` 로 가른다(NULL = 기본 묶음). 페르소나 묶음의 줄은 `DFLT_QST_ID` 로 짝인 기본 줄을 가리킨다. 면접위원이 다시 만든 묶음과 만든 쪽 칸(`creator_kind`)은 2026-12-15 에 없앴다.
 - 고른 질문만 다시 만들면 그대로 둔 질문은 새 묶음에 옮겨 적고 `COPY_FROM_QST_ID` 로 바탕 줄을 가리킨다(2026-12-15 `generated_question_set_id` · `referenced_information` 을 지웠다).
 
@@ -468,6 +469,7 @@ erDiagram
         string EVAL_GUIDE
         string EXPT_ANS_TYPE
         number FIRST_QST_SCORE
+        string RATNL
     }
 ```
 
@@ -666,6 +668,7 @@ erDiagram
         string EVAL_GUIDE
         string EXPT_ANS_TYPE
         number FIRST_QST_SCORE
+        string RATNL
     }
     ITV_EXP_INTV_SESS {
         string INTV_SESS_ID PK
@@ -771,7 +774,7 @@ erDiagram
 | `ITV_EXP_PRE_RPT_ATCH` | 10 | `ITV_EXP_PRE_RPT`, `ITV_EXP_APLCNT_ATCH` |
 | `ITV_EXP_TYPE_RPT` | 22 | `ITV_AGENT_MST`, `ITV_EXP_PRE_RPT` |
 | `ITV_EXP_QST_MST` | 25 | `ITV_AGENT_MST`, `ITV_PERSONA_MST`, `ITV_EXP_PRE_RPT`, `ITV_EXP_TYPE_RPT`, `ITV_EXP_QST_MST` |
-| `ITV_EXP_QST_DTL` | 19 | `ITV_EXP_QST_MST`, `ITV_EXP_QST_DTL`, `ITV_QST_TYPE` |
+| `ITV_EXP_QST_DTL` | 20 | `ITV_EXP_QST_MST`, `ITV_EXP_QST_DTL`, `ITV_QST_TYPE` |
 | `ITV_EXP_INTV_SESS` | 14 | `ITV_EXP_INTV_SCHD` |
 | `ITV_EXP_INTV_UTTR` | 16 | `ITV_EXP_INTV_SESS`, `ITV_EXP_QST_DTL` |
 | `ITV_EXP_FLW_RCMD` | 16 | `ITV_EXP_INTV_SESS`, `ITV_EXP_INTV_UTTR`, `ITV_EXP_QST_DTL` |
@@ -807,7 +810,7 @@ erDiagram
 | `ITV_NEW_PRE_RPT` | 20 | `ITV_NEW_RECRT_MST`, `ITV_NEW_APLCNT_MST` |
 | `ITV_NEW_TYPE_RPT` | 24 | `ITV_NEW_RECRT_MST`, `ITV_AGENT_MST`, `ITV_NEW_PRE_RPT` |
 | `ITV_NEW_QST_MST` | 27 | `ITV_NEW_RECRT_MST`, `ITV_AGENT_MST`, `ITV_NEW_APLCNT_MST`, `ITV_PERSONA_MST`, `ITV_NEW_PRE_RPT`, `ITV_NEW_TYPE_RPT`, `ITV_NEW_QST_MST` |
-| `ITV_NEW_QST_DTL` | 19 | `ITV_NEW_QST_MST`, `ITV_NEW_QST_DTL`, `ITV_QST_TYPE` |
+| `ITV_NEW_QST_DTL` | 20 | `ITV_NEW_QST_MST`, `ITV_NEW_QST_DTL`, `ITV_QST_TYPE` |
 | `ITV_PERM_MST` | 10 | - |
 | `ITV_PERM_ASGN` | 12 | `ITV_PERM_MST` |
 | `ITV_NEW_QST_ASK` | 7 | `ITV_NEW_QST_DTL` |

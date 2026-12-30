@@ -51,6 +51,20 @@ class ExpTypesTest {
         assertThat(ExpTypes.decide(null, works(1))).isEqualTo("CAREER");
     }
 
+    /** 에이전트는 둘이다(2026-12-29 고객 요청): 신입박사 · 유형 없음 → 신입박사(석사), 기업 경력이 든 셋 → 기업체. */
+    @Test
+    void fourTypesAndNoTypeUseTheTwoAgentTypes() {
+        assertThat(ExpTypes.agentType("PHD")).isEqualTo("PHD");
+        assertThat(ExpTypes.agentType(null)).isEqualTo("PHD");
+        assertThat(ExpTypes.agentType("")).isEqualTo("PHD");
+        assertThat(ExpTypes.agentType("CAREER")).isEqualTo("CAREER");
+        assertThat(ExpTypes.agentType("CAREER_PHD")).isEqualTo("CAREER");
+        assertThat(ExpTypes.agentType("CAREER_MASTER")).isEqualTo("CAREER");
+        // Agent 로 보내는 유형 코드도 둘뿐이다
+        assertThat(ExpTypes.toAgent(ExpTypes.agentType("CAREER_MASTER"))).isEqualTo("CORP_CAREER");
+        assertThat(ExpTypes.toAgent(ExpTypes.agentType(null))).isEqualTo("NEW_PHD");
+    }
+
     @Test
     void onlyGraduatedDegreesCountAndIntegratedCourseIsPhd() {
         // 박사 수료 + 석사 졸업이면 석사다

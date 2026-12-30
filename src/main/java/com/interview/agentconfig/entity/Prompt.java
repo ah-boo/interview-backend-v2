@@ -18,7 +18,8 @@ import lombok.Setter;
 
 /**
  * 프롬프트. AI 작업에 보내는 시스템 · 사용자 프롬프트 한 벌이 한 줄(2026-12-23 사용자 결정). 표 `ITV_PROMPT_MST`. ID 는 PMT + 날짜 + 번호.
- * 표만 먼저 만들었다. 읽고 쓰는 곳은 아직 없고, 지금 프롬프트는 Agent 의 코드(`app/prompts`)에 있다.
+ * Agent 가 작업 이름으로 읽어 간다(`GET /internal/v1/prompts/{task}`. 2026-12-24). 맞는 줄이 없으면 Agent 는 함께 배포된 파일의 프롬프트를 쓴다.
+ * 쓰는 화면은 없다(줄은 `db/prompt` 의 SQL 로 넣는다).
  */
 @Entity
 @Table(name = "ITV_PROMPT_MST")

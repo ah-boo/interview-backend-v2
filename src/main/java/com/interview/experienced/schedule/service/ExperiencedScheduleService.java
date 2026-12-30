@@ -349,7 +349,8 @@ public class ExperiencedScheduleService {
 
     /**
      * 리포트의 내용(Agent 가 만든 모양 그대로 저장돼 있다)을 화면의 모양으로 옮긴다: headline, overall(전체 의견), items(항목마다 이름과 평가), basis(참고한 것의 수).
-     * 리포트에는 항목마다의 "아쉬운 점 · 확인하지 못한 것"이 따로 없어 weak · unknown 은 null 이다.
+     * items 는 리포트 항목마다 하나다(2026-12-25. 관리자가 정한 리포트 작성대로 Agent 가 쓴다): description 은 그 항목의 기준, good 은 잘 드러난 부분,
+     * weak 는 미흡했던 부분, unknown 은 판단할 수 없는 까닭, quote 는 근거가 된 지원자의 말 첫 줄. 글이 없는 칸(리포트 작성에서 끈 칸 · 그 전에 만든 리포트)은 null 이다.
      * basis.questions 는 그 면접의 면접위원마다의 질문 목록(준비된 질문 + 채택한 꼬리 질문)에 나온 서로 다른 질문 수, asked 는 그 가운데
      * 면접위원이 자기 목록에서 물었음으로 표시한 질문 수다(ExpRoomQuestions.basis).
      */
@@ -361,16 +362,16 @@ public class ExperiencedScheduleService {
         for (JsonNode comp : c.path("competencies")) {
             ObjectNode item = items.addObject();
             item.put("name", comp.path("name").asText(""));
-            item.put("description", "");
-            item.put("good", comp.path("assessment").asText(""));
-            item.putNull("weak");
+            item.put("description", comp.path("description").asText(""));
+            item.put("good", textOrNull(comp.path("assessment")));
+            item.put("weak", textOrNull(comp.path("weakness")));
             JsonNode evidence = comp.path("evidence");
             if (evidence.isArray() && evidence.size() > 0) {
                 item.put("quote", evidence.get(0).asText(""));
             } else {
                 item.putNull("quote");
             }
-            item.putNull("unknown");
+            item.put("unknown", textOrNull(comp.path("undetermined")));
         }
         // 면접 전에 만든 확인할 점이 면접에서 확인됐는가(2026-12-16. Agent 의 checkResults). 이 기능 전에 만든 리포트에는 없어 빈 배열이다
         ArrayNode checks = o.putArray("checks");
@@ -396,5 +397,10 @@ public class ExperiencedScheduleService {
         basis.put("questions", total);
         basis.put("asked", asked);
         return o;
+    }
+
+    private static String textOrNull(JsonNode n) {
+        String s = n.asText("");
+        return s.isEmpty() ? null : s;
     }
 }

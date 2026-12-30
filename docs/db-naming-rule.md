@@ -586,7 +586,7 @@
 | `question_type_id` | `QST_TYPE_ID` | 질문 유형 ID | 3 |
 | `question_type_name` | `QST_TYPE_NM` | 질문 유형 이름 | 3 |
 | `question_type_priority` | `QST_TYPE_PRIO` | 질문 유형 우선순위 | 2 |
-| `rationale` | `RATNL` | 추천 근거 | 1 |
+| `rationale` | `RATNL` | 추천 · 선정 근거 | 2 |
 | `raw_text` | `RAW_TXT` | 원본 글 | 1 |
 | `received_applicant_count` | `RCV_APLCNT_CNT` | 받은 지원자 수 | 1 |
 | `received_schedule_count` | `RCV_SCHD_CNT` | 받은 일정 수 | 1 |

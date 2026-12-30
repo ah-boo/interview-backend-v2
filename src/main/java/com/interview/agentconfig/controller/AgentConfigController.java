@@ -143,11 +143,6 @@ public class AgentConfigController {
         return followUpService.save(id, body, user);
     }
 
-    @PostMapping("/{id}/follow-up/test")
-    public ListResponse<String> testFollowUp(@PathVariable String id, @RequestBody(required = false) JsonNode body) {
-        return ListResponse.of(followUpService.test(id, body));
-    }
-
     // ---- 리포트 작성 ----
 
     @GetMapping("/{id}/report")

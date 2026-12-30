@@ -6,7 +6,7 @@ AI(요약, 질문, STT, 보고서)는 별도 서비스인 Agent 가 하고, 백�
 ```
 브라우저(Vue) ──REST /api/v1 (JWT)──▶ 백엔드(이 레포) ── JPA ──▶ Oracle (local 은 H2)
      │                                   │  ▲
-     │                     X-Internal-Key│  │ 콜백 /internal/v1
+     │                          X-API-Key│  │ 저장 · 조회 /internal/v1
      └──WebSocket (입장권)──────────────▶ Agent(Python) ──▶ 사내 LLM / Whisper
 ```
 
@@ -47,6 +47,7 @@ curl -H "Authorization: Bearer <토큰>" http://localhost:8080/api/v1/experience
 | `./gradlew generateOracleSchema` | 엔티티로부터 `db/oracle/schema.sql` 을 다시 만든다 |
 | `./gradlew generateDesignConstraints` | 설계 SQL 에만 있는 기본값 · CHECK · 인덱스를 `db/oracle/design-constraints.sql` 로, 부모 없는 줄을 찾는 점검 SQL 을 `db/oracle/check-references.sql` 로 다시 만든다 |
 | `./gradlew generatePrefixedSchema` | 개발 DB 용: `db/oracle` 의 스크립트에 표 접두사 `DEV_` 를 붙여 `build/db/oracle-prefixed/` 에 만든다(다른 접두사는 `-PtablePrefix=QA_`) |
+| `./gradlew makeLocalRecruitDb` | 로컬에서 채용 시스템 뷰를 흉내 낸 두 번째 DB 를 만든다(`docs/experienced-view.md`) |
 | `python db/newgrad-jd/make_sql.py` | 신입 JD 의 INSERT 문 `db/newgrad-jd/newgrad-jd.sql` 을 md 에서 다시 만든다(개발 DB 용은 뒤에 `DEV_`) |
 | `python db/prompt/make_sql.py` | 프롬프트의 INSERT 문 `db/prompt/prompt.sql` 을 json 에서 다시 만든다(개발 DB 용은 뒤에 `DEV_`) |
 
@@ -68,13 +69,14 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 | `SPRING_PROFILES_ACTIVE` | 전부 | (bootRun 은 `local`) | 프로파일 |
 | `SERVER_PORT` | 전부 | `8080` | 포트 |
 | `JWT_SECRET` | 전부 | local 만 개발용 값 | access 토큰 서명 키(HS256, 32바이트 이상) |
-| `INTERNAL_API_KEY` | 전부 | `dev-internal-key` | 백엔드 ↔ Agent 의 `X-Internal-Key` (양방향 같은 값) |
-| `ROOM_TICKET_SECRET` | 전부 | `dev-room-ticket-secret-change-me-32bytes!!` | 방 입장권 서명 키. Agent 와 같은 값 |
+| `INTERNAL_API_KEY` | 전부 | `dev-internal-key` | 백엔드 ↔ Agent 의 `X-API-Key`. Agent 의 `SERVICE_API_KEY` · `BACKEND_API_KEY` 에 같은 값을 넣는다 |
+| `ROOM_TICKET_SECRET` | 전부 | `dev-room-ticket-secret-change-me-32bytes!!` | 방 입장권 서명 키. 백엔드만 쓴다(Agent 는 입장권이 맞는지 백엔드에 묻는다. 2026-12-30) |
 | `CORS_ALLOWED_ORIGINS` | 전부 | `http://localhost:5173` | 쉼표로 여러 개. prod 는 필수 |
-| `AGENT_MODE` | 전부 | `http` | `http` 또는 `fake` |
+| `AGENT_MODE` | local · dev | `http` | `http` 또는 `fake`(prod 는 늘 `http`) |
 | `AGENT_BASE_URL` | 전부 | `http://localhost:8000` | 백엔드 → Agent REST 주소. prod 는 필수 |
 | `AGENT_WS_BASE_URL` | 전부 | `ws://localhost:8000` | 프론트가 붙을 Agent WebSocket 주소(입장권 응답에 실린다). prod 는 필수 |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | dev, prod | 없음 | Oracle 접속 |
+| `HR_MODE` | 전부 | `db` | 사내 사람 · 부서를 읽는 곳(`db` = `USERS` · `DEPARTMENT` 표, `fake` = 지어낸 견본). [docs/inhouse-hr-tables.md](docs/inhouse-hr-tables.md) |
 | `DB_POOL_SIZE` | dev, prod | 20 / 30 | 커넥션 풀 크기 |
 | `DB_TABLE_PREFIX` | dev, local | `DEV_`(prod · 테스트는 빈 값) | 표 · 시퀀스 이름 앞에 붙이는 환경 접두사(`app.db.table-prefix`). 개발과 운영이 같은 DB 계정을 써서 개발 · 로컬의 것만 가른다. dev 인데 비었거나 prod 인데 값이 있으면 서버가 뜨지 않는다 |
 | `REDIS_SENTINEL_MASTER`, `REDIS_SENTINEL_NODES` | dev, prod | 없음 | 예: `mymaster`, `h1:26379,h2:26379,h3:26379` |
@@ -115,7 +117,7 @@ src/main/java/com/interview/
     applicant/ attachment/ sync/ schedule/ generation/ room/ report/ my/ common/
   mail/           메일을 보내는 곳(MailSender)
   agent/          Agent 클라이언트(HTTP / Fake)
-  internal/       X-Internal-Key 필터
+  internal/       서버 사이 키 필터, Agent 가 읽는 조회
   systemstatus/   시스템 상태(서비스 연결, AI 리포트 대기, 일별 면접 방 수), AI 모델 보기. 읽기 전용
   scheduler/      주기 작업의 목록(언제 도는지와 잠금. 하는 일은 기능 쪽에 있다)
   apidocs/        API 문서 화면(Swagger UI) 설정
@@ -132,7 +134,7 @@ src/test/java/com/interview/
   tools/OracleSchemaGenerator  Oracle DDL 생성기
 db/oracle/schema.sql    Oracle DDL (자동 생성)
 db/newgrad-jd/           신입 JD 데이터(공채 JD 자료에서 뽑은 md → INSERT 문. make_sql.py)
-db/prompt/               프롬프트 데이터(새 Agent 의 기본 프롬프트 16건 json → INSERT 문. make_sql.py)
+db/prompt/               프롬프트 데이터(새 Agent 의 기본 프롬프트 16건 + 우리 것 3건 json → INSERT 문. make_sql.py)
 docs/                   설계·설정 문서, API 명세 복사본
 .opencode/skills/       OpenCode 작업 절차
 ```

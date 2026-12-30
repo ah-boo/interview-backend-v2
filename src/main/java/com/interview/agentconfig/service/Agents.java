@@ -52,7 +52,7 @@ public class Agents {
     }
 
     /**
-     * 한 유형의 면접 종류, 순서대로: 직무(JOB) → 인성(PERSONALITY) → 그 밖은 에이전트 ID 순(= 더한 순서. 2026-12-14).
+     * 한 유형의 면접 종류, 순서대로: 직무(신입 JOB · 경력 TECH) → 인성(신입 PERSONALITY · 경력 HR) → 그 밖은 에이전트 ID 순(= 더한 순서. 2026-12-14).
      * 2026-12-18: 직무를 인성보다 앞에 둔다({@link InterviewType#rank}).
      */
     List<Agent> siblings(String typeCode) {
@@ -102,11 +102,13 @@ public class Agents {
     /** 유형 목록({@link ApplicantType}). 저장된 값은 글자라 모르는 값이 올 수 있어 글자로 묻는다. */
     static final class Types {
 
-        /** 유형 코드, enum 의 순서대로. */
+        /** 에이전트를 두는 유형의 코드, enum 의 순서대로(경력은 PHD · CAREER 둘. 2026-12-29). */
         List<String> codes() {
             List<String> list = new ArrayList<String>();
             for (ApplicantType t : ApplicantType.values()) {
-                list.add(t.getCode());
+                if (t.isAgentType()) {
+                    list.add(t.getCode());
+                }
             }
             return list;
         }
@@ -117,9 +119,10 @@ public class Agents {
             return t == null ? null : t.getTrack();
         }
 
-        /** 아는 유형이고 그 구분의 것인가. */
+        /** 에이전트를 두는 유형이고 그 구분의 것인가. */
         boolean is(Track track, String typeCode) {
-            return track != null && track == trackOf(typeCode);
+            ApplicantType t = ApplicantType.of(typeCode);
+            return track != null && t != null && t.isAgentType() && track == t.getTrack();
         }
 
         /** 유형의 순서(0부터). 모르는 유형은 맨 뒤. */
@@ -128,10 +131,10 @@ public class Agents {
             return t == null ? ApplicantType.values().length : t.ordinal();
         }
 
-        /** 유형의 화면 이름. 모르는 유형은 코드 그대로. */
+        /** 에이전트 유형의 화면 이름(경력은 신입박사(석사) · 기업체). 모르는 유형은 코드 그대로. */
         String name(String typeCode) {
             ApplicantType t = ApplicantType.of(typeCode);
-            return t == null ? typeCode : t.getLabel();
+            return t == null ? typeCode : t.getAgentLabel();
         }
     }
 

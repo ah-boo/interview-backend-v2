@@ -1,20 +1,17 @@
 package com.interview.agent;
 
+import java.net.SocketTimeoutException;
 import java.util.Collections;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.http.converter.HttpMessageConverter;
@@ -27,7 +24,6 @@ import org.springframework.web.client.RestTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interview.agent.dto.AgentDtos;
-import com.interview.agent.dto.FollowUpTestDtos;
 import com.interview.auth.service.AppSecurityProperties;
 import com.interview.internal.InternalKeyFilter;
 
@@ -48,9 +44,11 @@ public class HttpAgentClient implements AgentClient {
     private volatile long healthCheckedAt;
     private volatile AgentDtos.Health lastHealth = new AgentDtos.Health("DOWN", null, null);
 
-    /** 꼬리 질문 테스트의 제한 시간(초). 화면에서 기다리는 호출이라 짧게 둔다. 설정의 주인은 agentconfig/service/AgentConfigProperties 다. */
-    @Value("${app.agent-config.follow-up-test-timeout-seconds:30}")
-    private int followUpTestTimeoutSeconds = 30;
+    /** 리포트 작업이 끝났는지 묻는 간격(밀리초). 작업 조회 하나의 제한 시간은 10초다. */
+    long reportPollMillis = 5000L;
+    private static final int REPORT_POLL_TIMEOUT_SECONDS = 10;
+    /** 작업 조회가 잠깐 안 되는 것은 이만큼까지 넘긴다(그 사이에도 Agent 는 만들고 있다). */
+    private static final int REPORT_POLL_FAILURES = 5;
 
     public HttpAgentClient(AgentProperties props, AppSecurityProperties securityProps, ObjectMapper objectMapper) {
         this.props = props;
@@ -80,15 +78,10 @@ public class HttpAgentClient implements AgentClient {
             try {
                 JsonNode body = template(props.getHealthTimeoutSeconds()).getForObject(props.getBaseUrl() + "/health",
                         JsonNode.class);
-                boolean up = body != null && "UP".equalsIgnoreCase(body.path("status").asText());
-                result = new AgentDtos.Health(up ? "UP" : "DOWN", textOrNull(body, "llmStatus"),
-                        textOrNull(body, "sttStatus"));
-                if (up && body.path("models").isArray()) {
-                    for (JsonNode m : body.path("models")) {
-                        result.getModels().add(new AgentDtos.HealthModel(m.path("role").asText(""),
-                                m.path("impl").asText(""), m.path("model").asText("")));
-                    }
-                }
+                // Agent 의 /health 는 status "ok" 와, LLM · 음성 인식의 주소를 넣었는가를 준다(실제로 불러 보지는 않는다)
+                boolean up = body != null && ("ok".equalsIgnoreCase(body.path("status").asText())
+                        || "UP".equalsIgnoreCase(body.path("status").asText()));
+                result = new AgentDtos.Health(up ? "UP" : "DOWN", configured(body, "llmConfigured"), configured(body, "sttConfigured"));
             } catch (RestClientException e) {
                 result = new AgentDtos.Health("DOWN", null, null);
             }
@@ -98,137 +91,138 @@ public class HttpAgentClient implements AgentClient {
         }
     }
 
-    private static String textOrNull(JsonNode body, String field) {
-        return body == null || !body.hasNonNull(field) ? null : body.get(field).asText();
+    private static String configured(JsonNode body, String field) {
+        return body == null || !body.path(field).isBoolean() ? null : body.path(field).asBoolean() ? "OK" : "DOWN";
     }
 
     @Override
-    public AgentDtos.BriefingResponse createBriefing(AgentDtos.BriefingRequest request) {
-        AgentDtos.BriefingResponse response = post("/internal/v1/briefings", request, AgentDtos.BriefingResponse.class,
-                props.timeouts(request.getTrack()).getBriefingSeconds());
-        List<String> parts = request.getParts() == null ? Collections.<String>emptyList() : request.getParts();
-        if (parts.contains("SUMMARY") && !hasText(response.getSummary(), "headline", "keyPoints", "strengths", "checkPoints", "timeline")) {
+    public com.interview.agent.dto.NewGradAgentDtos.PreReportResponse newGradPreReport(
+            com.interview.agent.dto.NewGradAgentDtos.PreReportRequest request) {
+        return post("/new_grad/pre_report", request, com.interview.agent.dto.NewGradAgentDtos.PreReportResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.NEW_GRAD).getBriefingSeconds());
+    }
+
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse newGradPreQuestions(
+            com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request) {
+        return post("/new_grad/pre_questions", request, com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.NEW_GRAD).getBriefingSeconds());
+    }
+
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse newGradRegenerateQuestion(
+            com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        return post("/new_grad/regenerate_question", request, com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.NEW_GRAD).getBriefingSeconds());
+    }
+
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse newGradRegenerateFollowUp(
+            com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        return post("/new_grad/regenerate_follow_up", request, com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.NEW_GRAD).getBriefingSeconds());
+    }
+
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse newGradPersonaQuestions(
+            com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        return post("/new_grad/persona_questions", request, com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.NEW_GRAD).getBriefingSeconds());
+    }
+
+    @Override
+    public com.interview.agent.dto.NewGradAgentDtos.Report experiencedPreReport(
+            com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request) {
+        com.interview.agent.dto.NewGradAgentDtos.Report report = post("/experienced/pre_report", request,
+                com.interview.agent.dto.NewGradAgentDtos.Report.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.EXPERIENCED).getBriefingSeconds());
+        // 핵심 이력이 없는 답은 실패다(18.5: Agent 도 없으면 502 EMPTY_RESULT). 그대로 저장하면 있던 리포트를 빈 것이 밀어낸다
+        if (report == null || report.getKeyCareers() == null || report.getKeyCareers().isEmpty()) {
             throw new AgentException(AgentException.MODEL_FAILED, "AI가 보낸 사전 리포트에 내용이 없습니다.", null);
         }
-        if (parts.contains("KIND_SUMMARY") && !hasKnownTypes(request, response.getKindSummary())) {
-            throw new AgentException(AgentException.MODEL_FAILED, "AI가 보낸 면접 종류별 요약에 맞는 질문 유형이 없습니다.", null);
-        }
-        return response;
-    }
-
-    /**
-     * 받은 내용에 아는 칸의 글이 하나라도 있는가. 모르는 칸은 읽을 때 버리므로, 칸 이름이 다르게 오면 오류 없이 빈 내용이 된다.
-     * 그대로 저장하면 있던 결과를 빈 것이 밀어내므로 실패로 본다(2026-12-24).
-     */
-    private static boolean hasText(JsonNode content, String... fields) {
-        for (String field : fields) {
-            if (content != null && anyText(content.path(field))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean anyText(JsonNode node) {
-        if (node.isTextual()) {
-            return !node.asText().trim().isEmpty();
-        }
-        for (JsonNode child : node) {
-            if (anyText(child)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** 요약의 칸 가운데 보낸 질문 유형과 이름이 맞는 것이 있는가. 칸이 하나도 없는 것(적을 사실이 없음)은 정상이다. */
-    private static boolean hasKnownTypes(AgentDtos.BriefingRequest request, JsonNode kindSummary) {
-        JsonNode items = kindSummary == null ? null : kindSummary.get("items");
-        if (items == null || !items.isArray()) {
-            return false;
-        }
-        Set<String> names = new HashSet<String>();
-        if (request.getQuestionSetting() != null) {
-            for (AgentDtos.QuestionTypePart type : request.getQuestionSetting().getTypes()) {
-                names.add(type.getName() == null ? "" : type.getName().trim());
-            }
-        }
-        for (JsonNode item : items) {
-            if (names.contains(item.path("questionTypeName").asText("").trim()) && anyText(item.path("summary"))) {
-                return true;
-            }
-        }
-        return items.size() == 0;
+        return report;
     }
 
     @Override
-    public com.interview.agent.dto.FollowUpRedoDtos.Response regenerateFollowUps(com.interview.agent.dto.FollowUpRedoDtos.Request request) {
-        // 사전 리포트의 예상 꼬리질문과 같은 모델을 한 번 부른다. 제한 시간은 질문 만들기와 같게 둔다
-        return post("/internal/v1/briefings/follow-ups", request, com.interview.agent.dto.FollowUpRedoDtos.Response.class,
-                props.timeouts(request.getTrack()).getBriefingSeconds());
+    public com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse experiencedPreQuestions(
+            com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest request) {
+        return post("/experienced/pre_questions", request, com.interview.agent.dto.NewGradAgentDtos.PreQuestionsResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.EXPERIENCED).getBriefingSeconds());
     }
 
     @Override
-    public com.interview.agent.dto.RestyleDtos.Response restyle(com.interview.agent.dto.RestyleDtos.Request request) {
-        // 짧은 일이지만 질문 수만큼 글을 쓰므로 제한 시간은 질문 만들기와 같게 둔다
-        return post("/internal/v1/briefings/restyle", request, com.interview.agent.dto.RestyleDtos.Response.class,
-                props.timeouts(request.getTrack()).getBriefingSeconds());
+    public com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse experiencedRegenerateQuestion(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        return post("/experienced/regenerate_question", request, com.interview.agent.dto.NewGradAgentDtos.RegenerateQuestionResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.EXPERIENCED).getBriefingSeconds());
     }
 
     @Override
-    public AgentDtos.EvaluationResponse evaluate(AgentDtos.EvaluationRequest request) {
-        return post("/internal/v1/evaluations", request, AgentDtos.EvaluationResponse.class,
-                props.timeouts(request.getTrack()).getEvaluationSeconds());
+    public com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse experiencedRegenerateFollowUp(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        return post("/experienced/regenerate_follow_up", request, com.interview.agent.dto.NewGradAgentDtos.RegenerateFollowUpResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.EXPERIENCED).getBriefingSeconds());
     }
 
     @Override
-    public AgentDtos.ReportResponse createReport(AgentDtos.ReportRequest request) {
-        AgentDtos.ReportResponse response = post("/internal/v1/reports", request, AgentDtos.ReportResponse.class,
-                props.timeouts(request.getTrack()).getReportSeconds());
-        if (!hasText(response.getContent(), "headline", "overallComment", "competencies")) {
+    public com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse experiencedPersonaQuestions(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request) {
+        return post("/experienced/persona_questions", request, com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.EXPERIENCED).getBriefingSeconds());
+    }
+
+    /** 작업으로 접수하고(202) 끝날 때까지 물어본다. Agent 가 다시 켜지면 작업이 사라져 404 다: 실패로 치고 부르는 쪽이 다시 시도한다. */
+    @Override
+    public AgentDtos.EvaluationReport createReport(String interviewId) {
+        String path = "/experienced/evaluation_report";
+        AgentDtos.ReportJob job = post(path, Collections.singletonMap("interview_id", interviewId), AgentDtos.ReportJob.class,
+                props.timeouts(com.interview.agentconfig.dto.Track.EXPERIENCED).getBriefingSeconds());
+        String jobPath = path + "/jobs/" + job.getJobId();
+        int limit = props.timeouts(com.interview.agentconfig.dto.Track.EXPERIENCED).getReportSeconds();
+        long deadline = System.nanoTime() + limit * 1000000000L;
+        int failures = 0;
+        while (!"SUCCEEDED".equals(job.getStatus()) && !"FAILED".equals(job.getStatus())) {
+            if (System.nanoTime() > deadline) {
+                throw new AgentException(AgentException.AGENT_UNAVAILABLE, "AI 리포트를 " + limit + "초 동안 기다렸지만 끝나지 않았습니다.", null);
+            }
+            try {
+                Thread.sleep(reportPollMillis);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AgentException(AgentException.AGENT_UNAVAILABLE, "AI 리포트를 기다리다 멈췄습니다.", e);
+            }
+            try {
+                job = call(HttpMethod.GET, jobPath, null, AgentDtos.ReportJob.class, REPORT_POLL_TIMEOUT_SECONDS);
+                failures = 0;
+            } catch (AgentException e) {
+                if (e.getCause() instanceof HttpStatusCodeException
+                        && ((HttpStatusCodeException) e.getCause()).getStatusCode() == HttpStatus.NOT_FOUND) {
+                    throw new AgentException(AgentException.AGENT_UNAVAILABLE, "만들던 AI 리포트 작업이 Agent 에 없습니다(Agent 가 다시 켜졌습니다).", e);
+                }
+                if (!AgentException.AGENT_UNAVAILABLE.equals(e.getCode()) || ++failures >= REPORT_POLL_FAILURES) {
+                    throw e;
+                }
+            }
+        }
+        if ("FAILED".equals(job.getStatus())) {
+            throw new AgentException(job.getErrorCode() == null ? AgentException.MODEL_FAILED : job.getErrorCode(),
+                    job.getErrorMessage() == null || job.getErrorMessage().isEmpty() ? "AI가 면접 리포트를 만들지 못했습니다." : job.getErrorMessage(), null);
+        }
+        // 항목이 하나도 없는 답은 실패다. 그대로 저장하면 빈 리포트가 메일로 나간다
+        if (job.getResult() == null || job.getResult().getSections() == null || job.getResult().getSections().isEmpty()) {
             throw new AgentException(AgentException.MODEL_FAILED, "AI가 보낸 면접 리포트에 내용이 없습니다.", null);
         }
-        return response;
-    }
-
-    @Override
-    public AgentDtos.FinalizeResponse finalizeRoom(String roomId, boolean postStt) {
-        Map<String, Object> body = new LinkedHashMap<String, Object>();
-        body.put("postStt", postStt);
-        return post("/internal/v1/rooms/" + roomId + "/finalize", body, AgentDtos.FinalizeResponse.class,
-                props.getFinalizeTimeoutSeconds());
-    }
-
-    @Override
-    public AgentDtos.StatsResponse stats() {
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(InternalKeyFilter.HEADER, internalKey);
-        try {
-            AgentDtos.StatsResponse result = template(props.getStatsTimeoutSeconds())
-                    .exchange(props.getBaseUrl() + "/internal/v1/stats", HttpMethod.GET, new HttpEntity<Object>(headers),
-                            AgentDtos.StatsResponse.class)
-                    .getBody();
-            if (result == null) {
-                throw new AgentException(AgentException.AGENT_UNAVAILABLE, "Agent 통계 응답이 비어 있습니다.", null);
-            }
-            return result;
-        } catch (RestClientException e) {
-            throw new AgentException(AgentException.AGENT_UNAVAILABLE, "Agent 통계를 읽을 수 없습니다.", e);
-        }
-    }
-
-    @Override
-    public FollowUpTestDtos.Response followUpTest(FollowUpTestDtos.Request request) {
-        return post("/internal/v1/follow-ups/test", request, FollowUpTestDtos.Response.class, followUpTestTimeoutSeconds);
+        return job.getResult();
     }
 
     private <T> T post(String path, Object body, Class<T> responseType, int readTimeoutSeconds) {
+        return call(HttpMethod.POST, path, body, responseType, readTimeoutSeconds);
+    }
+
+    private <T> T call(HttpMethod method, String path, Object body, Class<T> responseType, int readTimeoutSeconds) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set(InternalKeyFilter.HEADER, internalKey);
+        headers.set(InternalKeyFilter.API_KEY_HEADER, internalKey);
         try {
             T result = template(readTimeoutSeconds)
-                    .exchange(props.getBaseUrl() + path, HttpMethod.POST, new HttpEntity<Object>(body, headers), responseType)
+                    .exchange(props.getBaseUrl() + path, method, new HttpEntity<Object>(body, headers), responseType)
                     .getBody();
             if (result == null) {
                 throw new AgentException(AgentException.MODEL_FAILED, "Agent 응답이 비어 있습니다: " + path, null);
@@ -253,6 +247,10 @@ public class HttpAgentClient implements AgentClient {
         } catch (RestClientException e) {
             // 연결 실패, 시간 초과, 응답 해석 실패
             log.debug("Agent 호출 실패 {}", path, e);
+            if (e.getCause() instanceof SocketTimeoutException && String.valueOf(e.getCause().getMessage()).startsWith("Read")) {
+                throw new AgentException(AgentException.AGENT_UNAVAILABLE,
+                        "AI 응답을 " + readTimeoutSeconds + "초 동안 기다렸지만 오지 않았습니다: " + path, e);
+            }
             throw new AgentException(AgentException.AGENT_UNAVAILABLE, "Agent 를 호출할 수 없습니다: " + path, e);
         }
     }

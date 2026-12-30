@@ -3,7 +3,6 @@ package com.interview;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
-import java.util.List;
 
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -40,6 +39,8 @@ class BlindFieldTest extends ApiTestSupport {
 
     @Autowired
     private FakeAgentClient fakeAgent;
+    @Autowired
+    private com.interview.newgrad.generation.service.NewGradAgentLookup agentLookup;
 
     @Test
     void blindedValuesNeverLeaveTheUploadStep() throws Exception {
@@ -65,32 +66,26 @@ class BlindFieldTest extends ApiTestSupport {
             assertNoBlindValue(detail);
             assertThat(detail).contains(APPLICANT_NO);
 
-            // Agent 로 나가는 사전 리포트 · 질문 만들기 요청: 블라인드 값도, 이름 · 접수번호도 없다.
+            // Agent 로 나가는 사전 리포트 · 질문 만들기(2026-12-24. 새 Agent 는 지원자 pk 만 받고 자료를 조회로 읽어 간다. API 명세 18장):
+            // 요청에도, 읽어 가는 지원자 정보에도 블라인드 값과 이름이 없다. 접수번호는 pk 에만 있다(Agent 는 pk 를 AI 에 보내지 않는다)
             fakeAgent.clearRecorded();
             api(HttpMethod.POST, admin, base + "/applicants/" + APPLICANT_NO + "/questions/regenerate", "{}").expect(200);
             await("질문 만들기", () -> "OK".equals(apiGet(admin, base + "/applicants/" + APPLICANT_NO).json.path("questionState").asText()));
-            String sentToAgent = findRequestContaining(MARKER);
-            assertNoBlindValue(sentToAgent);
-            assertThat(sentToAgent).doesNotContain(NAME).doesNotContain(APPLICANT_NO);
-            // 지원자의 유형은 코드와 이름으로 함께 간다(API 명세 4.1. 이름은 ApplicantType 의 이름)
-            assertThat(sentToAgent).contains("\"applicantType\":\"OPEN\"").contains("\"applicantTypeName\":\"공채\"");
+            assertThat(fakeAgent.getRecorded()).isNotEmpty();
+            for (Object request : fakeAgent.getRecorded()) {
+                assertNoBlindValue(Json.write(request));
+                assertThat(Json.write(request)).doesNotContain(NAME);
+            }
+            String readByAgent = Json.write(agentLookup.applicant(seasonId + ":" + APPLICANT_NO).getProfile());
+            assertThat(readByAgent).contains(MARKER);
+            assertNoBlindValue(readByAgent);
+            assertThat(readByAgent).doesNotContain(NAME).doesNotContain(APPLICANT_NO);
 
             // 만든 뒤의 응답(사전 리포트 · 질문)에도 없다
             assertNoBlindValue(apiGet(admin, base + "/applicants/" + APPLICANT_NO).expect(200).text);
         } finally {
             api(HttpMethod.DELETE, admin, "/api/v1/new-grad/seasons/" + seasonId, null).expect(200);
         }
-    }
-
-    private String findRequestContaining(String marker) {
-        List<Object> recorded = fakeAgent.getRecorded();
-        for (Object request : recorded) {
-            String json = Json.write(request);
-            if (json.contains(marker)) {
-                return json;
-            }
-        }
-        throw new AssertionError("Fake Agent 가 받은 요청 가운데 해당 지원자의 것이 없습니다. 받은 요청 수: " + recorded.size());
     }
 
     private static void assertNoBlindValue(String text) {

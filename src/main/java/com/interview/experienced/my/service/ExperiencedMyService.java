@@ -295,10 +295,9 @@ public class ExperiencedMyService {
         out.put("defaultRenewed", false);
         long minutes = row.start == null || row.end == null ? 0 : Duration.between(row.start, row.end).toMinutes();
         out.put("durationMinutes", minutes);
-        // 면접 방의 꼬리 질문 추천: pick = 한 번에 추천하는 수(에이전트의 꼬리 질문 추천 설정), max = 질문 하나에 자동으로 추천하는 횟수(app.experienced.follow-up-max)
+        // 면접 방의 꼬리 질문 추천: pick = 한 번에 추천하는 수(에이전트의 꼬리 질문 추천 설정)
         ObjectNode followUp = out.putObject("followUp");
         followUp.put("pick", row.agent == null ? 0 : row.agent.getFollowUpCount());
-        followUp.put("max", props.getFollowUpMax());
         // 면접이 시작됐다(진행 중 · 완료). 면접위원의 다시 만들기를 없애(2026-12-15) 화면은 쓰지 않는다
         out.put("regenLocked", !"SCHEDULED".equals(row.status));
         // 날짜 규칙으로 지금 면접을 시작할 수 있는가(화면의 "면접 시작" 단추. 방을 시작할 때의 확인과 같은 규칙)

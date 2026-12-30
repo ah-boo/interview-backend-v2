@@ -12,7 +12,7 @@ import com.interview.experienced.generation.dto.ExpSetCountRow;
 import com.interview.experienced.sync.dto.ExpImportCountRow;
 
 /**
- * 관리자 > 경력 > 지원자 · 질문 목록의 조회 매퍼(SQL 은 resources/mapper/experienced/ExperiencedApplicantQueryMapper.xml).
+ * 관리자 > 경력 > 지원자 목록의 조회 매퍼(SQL 은 resources/mapper/experienced/ExperiencedApplicantQueryMapper.xml).
  * 목록의 건수(질문 요약 · 첨부파일 요약 · 확인 필요 수)는 거르기 전 전체 지원자의 것이라 모든 지원자를 훑어야 한다.
  * 그래서 상태를 가르는 데 필요한 좁은 칸만 읽는다. 모든 조회가 숨기는 지원자의 것을 뺀다: hideBefore = (오늘 - app.experienced.hide-days) 0시.
  */
@@ -30,6 +30,9 @@ public interface ExperiencedApplicantQueryMapper {
 
     /** 사전 리포트 줄(지우지 않은 것)의 상태 칸만. 지원자 탭의 "사전 리포트 생성 상태" 요약이 쓴다. */
     List<ExpReportStateRow> findReportStates();
+
+    /** 면접 종류별 리포트 줄(지우지 않은 것)의 상태 칸만. 줄의 ID 는 preInterviewReportId 에, 에이전트는 agentId 에 온다(2026-12-30). */
+    List<ExpReportStateRow> findKindReportStates();
 
     /**
      * 불러오기 카드의 수(2026-12-07): 보이는 지원자 · 유형 없는 지원자 · 숨긴 지원자 · 면접일이 지난 지원자, 표마다 보이는 지원자의 줄 수.

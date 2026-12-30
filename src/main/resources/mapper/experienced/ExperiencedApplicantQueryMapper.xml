@@ -69,6 +69,19 @@
       FROM ${tablePrefix}ITV_EXP_PRE_RPT r
      WHERE r.DEL_YN = 'N'
   </select>
+
+  <!-- 면접 종류별 리포트 줄을 상태 칸만 읽는다(내용 CLOB 은 읽지 않는다). 지원자 탭 요약의 면접 종류마다의 수(2026-12-30. 신입과 같은 모양) -->
+  <select id="findKindReportStates" resultType="com.interview.experienced.generation.dto.ExpReportStateRow">
+    SELECT r.APLCNT_NO AS applicant_number,
+           r.AGENT_ID AS agent_id,
+           r.TYPE_RPT_ID AS pre_interview_report_id,
+           r.GEN_STAT AS generation_status,
+           r.CUR_YN AS is_current,
+           r.REG_DT AS created_at
+      FROM ${tablePrefix}ITV_EXP_TYPE_RPT r
+     WHERE r.DEL_YN = 'N'
+  </select>
+
   <!-- 숨기는 지원자의 번호(visibleApplicant 의 반대: 맞춰진 일정의 가장 늦은 시작이 hideBefore 앞이다) -->
   <sql id="hiddenApplicantNumbers">
     SELECT h.APLCNT_NO AS applicant_number

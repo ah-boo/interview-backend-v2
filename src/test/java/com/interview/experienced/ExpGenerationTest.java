@@ -836,6 +836,70 @@ class ExpGenerationTest extends ApiTestSupport {
         awaitAllSettled();
         assertThat(currentSetOf(jobAgent).getId()).isNotEqualTo(newJobSet.getId());
         assertThat(currentKindOf(jobAgent).getId()).as("고르지 않으면 리포트를 다시 만들지 않는다").isEqualTo(newJobKind.getId());
+
+        // 지원자 한 명: 그냥 다시 만들면 리포트는 그대로, withReport 를 주면 그 면접 종류의 리포트부터 새로 만든다(정상이어도. 2026-12-30)
+        String regenerate = BASE + "/applicants/" + applicant + "/questions/regenerate";
+        api(HttpMethod.POST, admin, regenerate, "{\"interviewType\":\"TECH\"}").expect(200);
+        awaitSettled();
+        assertThat(currentKindOf(jobAgent).getId()).as("withReport 가 없으면 리포트는 그대로다").isEqualTo(newJobKind.getId());
+        api(HttpMethod.POST, admin, regenerate, "{\"interviewType\":\"TECH\",\"withReport\":true}").expect(200);
+        awaitSettled();
+        assertThat(currentKindOf(jobAgent).getId()).as("리포트를 새로 만들었다").isNotEqualTo(newJobKind.getId());
+        assertThat(currentSetOf(jobAgent).getKindReportId()).as("질문은 새 리포트로 만들었다").isEqualTo(currentKindOf(jobAgent).getId());
+        assertThat(currentKindOf(otherAgent).getId()).as("HR면접의 리포트는 그대로다").isEqualTo(otherKind);
+
+        // 사전 리포트가 없는 지원자 모두 만들기(2026-12-30): 기술면접의 리포트를 지우면 그 지원자가 잡히고, 리포트와 질문을 새로 만든다
+        String missing = BASE + "/pre-interview-reports/regenerate-missing";
+        assertThat(api(HttpMethod.POST, admin, missing, null).expect(400).json.get("code").asText()).isEqualTo("VALIDATION");
+        int before = briefTargets(admin);
+        ExpKindReport gone = currentKindOf(jobAgent);
+        gone.setDeleted(true);
+        kindRepository.save(gone);
+        for (ExpKindReport r : kindRepository.findAll()) {
+            if (r.getApplicantNumber().equals(applicant) && r.getAgentId().equals(jobAgent) && !r.isDeleted()) {
+                r.setDeleted(true);
+                kindRepository.save(r);
+            }
+        }
+        int targets = briefTargets(admin);
+        assertThat(targets).isEqualTo(before + 1);
+        String setBefore = currentSetOf(jobAgent).getId();
+        assertThat(api(HttpMethod.POST, admin, missing, "{\"interviewType\":\"TECH\"}").expect(200).json.get("applicants").asInt())
+                .as("목록의 수와 같다").isEqualTo(targets);
+        awaitSettled();
+        awaitAllSettled();
+        assertThat(currentSetOf(jobAgent).getId()).as("질문도 새로 만들었다").isNotEqualTo(setBefore);
+        assertThat(currentSetOf(jobAgent).getKindReportId()).isEqualTo(currentKindOf(jobAgent).getId());
+        assertThat(currentKindOf(otherAgent).getId()).as("HR면접의 리포트는 그대로다").isEqualTo(otherKind);
+        assertThat(briefTargets(admin)).isZero();
+        assertThat(api(HttpMethod.POST, admin, missing, "{\"interviewType\":\"TECH\"}").expect(409).json.get("code").asText()).isEqualTo("BRIEF_NOTHING");
+
+        // 화면의 "전체 다시 만들기": 공통 부분부터 없는 지원자를 면접 종류마다 이어서 부른다. 앞의 것이 공통 부분을 만드는 중이어도 뒤의 면접 종류가 빠지지 않는다
+        ExpPreInterviewReport common = currentReport();
+        common.setDeleted(true);
+        reportRepository.save(common);
+        for (String agent : new String[] { jobAgent, otherAgent }) {
+            ExpKindReport k = currentKindOf(agent);
+            k.setDeleted(true);
+            kindRepository.save(k);
+        }
+        String otherBefore = currentSetOf(otherAgent).getId();
+        api(HttpMethod.POST, admin, missing, "{\"interviewType\":\"TECH\"}").expect(200);
+        // 공통 부분이 먼저 끝나면 서버가 HR면접도 스스로 접수한다(지운 리포트로 만든 질문을 바뀐 것으로 본다). 그때는 만들 지원자가 없다고 답한다. 어느 쪽이든 아래처럼 새로 만들어진다
+        Result hr = api(HttpMethod.POST, admin, missing, "{\"interviewType\":\"HR\"}");
+        if (hr.status != 200) {
+            assertThat(hr.expect(409).json.get("code").asText()).isEqualTo("BRIEF_NOTHING");
+        }
+        awaitSettled();
+        awaitAllSettled();
+        assertThat(currentSetOf(otherAgent).getId()).as("HR면접도 새로 만들었다").isNotEqualTo(otherBefore);
+        assertThat(currentSetOf(otherAgent).getKindReportId()).isEqualTo(currentKindOf(otherAgent).getId());
+        assertThat(currentKindOf(jobAgent).getPreInterviewReportId()).as("공통 부분은 하나만 만들어 같이 쓴다").isEqualTo(currentReport().getId());
+        assertThat(currentKindOf(otherAgent).getPreInterviewReportId()).isEqualTo(currentReport().getId());
+    }
+
+    private int briefTargets(String admin) throws Exception {
+        return find(apiGet(admin, BASE + "/applicants?size=1").expect(200).json.get("interviewKinds"), "TECH").get("briefTargets").asInt();
     }
 
     /** 모든 지원자의 면접 종류별 리포트 · 기본 질문 만들기가 끝날 때까지(한꺼번에 다시 만들기는 다른 지원자의 것도 접수한다). */

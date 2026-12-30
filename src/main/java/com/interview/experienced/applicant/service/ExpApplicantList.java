@@ -34,7 +34,7 @@ import com.interview.experienced.sync.entity.ExpImport;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 관리자 > 경력 > 지원자 · 질문 목록을 두 번에 나눠 읽어 만든다(GET /experienced/applicants. API 명세 11.2. 2026-12-06).
+ * 관리자 > 경력 > 지원자 목록을 두 번에 나눠 읽어 만든다(GET /experienced/applicants. API 명세 11.2. 2026-12-06).
  * 전에는 채용 전체(지원자 정보 일곱 가지 · 첨부파일의 뽑은 글 · 사전 리포트의 내용까지)를 통째로 읽어 메모리에서 세고 걸렀다
  * (그 구현은 2026-12-06 에 지웠다).
  *
@@ -58,29 +58,27 @@ public class ExpApplicantList {
     /**
      * 지원자 목록. q(이름 · 지원자 ID), applicantType(경력유형 코드. NONE 은 유형이 없는 지원자), questionState=CHECK(질문에 확인이 필요한 지원자만),
      * needsCheck=Y(질문이나 첨부파일에 확인이 필요한 지원자만)로 거른다. 요약 셋은 거르기 전 전체의 것이다.
-     * 2026-12-15(신입과 같은 구성. API 명세 11.2): interviewType(질문 탭의 면접 종류)을 주면 CHECK 거르기가 그 면접 종류의 것이다.
      * interviewKinds 는 면접 종류마다의 요약이고, 화면에 보일 쪽의 줄에 지원자 상태 briefState · schedules · scheduleState 를 더한다.
      */
     @Transactional(readOnly = true)
-    public ObjectNode list(String q, String applicantType, String questionState, String needsCheck, String interviewType, Integer page, Integer size) {
-        return list(q, applicantType, null, null, questionState, needsCheck, interviewType, page, size);
+    public ObjectNode list(String q, String applicantType, String questionState, String needsCheck, Integer page, Integer size) {
+        return list(q, applicantType, null, null, questionState, needsCheck, page, size);
     }
 
     /**
      * 2026-12-16(신입 목록과 같은 고르기): applyDeptName(지원부서 이름. 같은 값만), briefState(READY · RUNNING · FAILED · NONE,
-     * NOT_READY 는 READY 가 아닌 모두), questionState=OK(정상인 지원자만. 면접 종류를 주면 그 면접 종류의 것)를 더했다.
+     * NOT_READY 는 READY 가 아닌 모두), questionState=OK(정상인 지원자만)를 더했다.
      * 응답의 applyDepts 는 거르기 전 전체의 지원부서 이름이다(고를 값).
      */
     @Transactional(readOnly = true)
     public ObjectNode list(String q, String applicantType, String applyDeptName, String briefState, String questionState, String needsCheck,
-            String interviewType, Integer page, Integer size) {
+            Integer page, Integer size) {
         String k = q == null ? "" : q.trim().toLowerCase();
         String dept = applyDeptName == null ? "" : applyDeptName.trim();
         String briefWant = briefState == null ? "" : briefState.trim();
         java.util.TreeSet<String> depts = new java.util.TreeSet<String>();
         String type = applicantType == null ? "" : applicantType.trim();
-        String kind = interviewType == null ? "" : interviewType.trim();
-        // 면접 종류 탭 · 요약 카드: 면접 종류마다의 요약. 처음 나온 차례(= 에이전트 순서)
+        // 면접 종류마다의 요약(지원자 탭 맨 위). 처음 나온 차례(= 에이전트 순서)
         Map<String, KindSummary> kindSummaries = new LinkedHashMap<String, KindSummary>();
 
         // 1. 전체 지원자의 상태(좁은 칸만)
@@ -125,6 +123,7 @@ public class ExpApplicantList {
         int lockedIssues = 0;
 
         ExpBriefSummary briefs = new ExpBriefSummary(queryMapper.findReportStates());
+        ExpBriefSummary kindBriefs = new ExpBriefSummary(queryMapper.findKindReportStates());
         List<String> picked = new ArrayList<String>();
         final Map<String, String> receivedOf = new HashMap<String, String>();
         for (ObjectNode r : all) {
@@ -135,8 +134,6 @@ public class ExpApplicantList {
             }
             List<ExpQuestions.QSet> sets = ctx.setsOf(r);
             boolean anyLocked = false;
-            boolean kindCheck = false;
-            boolean kindOk = false;
             for (ExpQuestions.QSet set : sets) {
                 byStatus.put(set.status, Integer.valueOf(byStatus.get(set.status).intValue() + 1));
                 anyLocked = anyLocked || set.locked;
@@ -147,11 +144,17 @@ public class ExpApplicantList {
                     kindSummaries.put(t, ks);
                 }
                 ks.add(set, set.matched && set.interviewDate != null);
+                if (!set.kindOff && !"SKIPPED".equals(set.status)) {
+                    String kindBrief = kindBriefState(briefs, kindBriefs, id, set);
+                    // 기술면접이 끝나기를 기다리는 HR면접은 미생성으로 세지 않는다
+                    ks.addBrief("NONE".equals(kindBrief) && set.waitingFor != null ? "WAITING" : kindBrief);
+                }
                 if (ExperiencedApplicantService.regenTarget(set, t)) {
                     ks.regenTargets++;
                 }
-                kindCheck = kindCheck || (t.equals(kind) && !set.inFlight() && set.needsCheck());
-                kindOk = kindOk || (t.equals(kind) && "OK".equals(set.status));
+                if (briefTarget(briefs, kindBriefs, id, set)) {
+                    ks.briefTargets++;
+                }
             }
             if (anyLocked) {
                 locked++;
@@ -204,10 +207,10 @@ public class ExpApplicantList {
             if ("Y".equals(needsCheck) && !anyCheck) {
                 continue;
             }
-            if ("CHECK".equals(questionState) && !(kind.isEmpty() ? "CHECK".equals(state) : kindCheck)) {
+            if ("CHECK".equals(questionState) && !"CHECK".equals(state)) {
                 continue;
             }
-            if ("OK".equals(questionState) && !(kind.isEmpty() ? "OK".equals(state) : kindOk)) {
+            if ("OK".equals(questionState) && !"OK".equals(state)) {
                 continue;
             }
             if (!dept.isEmpty() && !dept.equals(s(r, "apply_dept_name"))) {
@@ -250,7 +253,9 @@ public class ExpApplicantList {
                 ArrayNode qs = item.putArray("questions");
                 List<ExpQuestions.QSet> sets = pageCtx.setsOf(r);
                 for (ExpQuestions.QSet set : sets) {
-                    qs.add(set.brief());
+                    ObjectNode one = set.brief();
+                    one.put("briefState", kindBriefState(briefs, kindBriefs, id, set));
+                    qs.add(one);
                 }
                 item.put("questionState", ExpQuestions.stateOf(sets));
                 putStates(item, pageCtx.reportsOf(id), sets);
@@ -330,6 +335,10 @@ public class ExpApplicantList {
         int scheduled;
         /** 그 면접 종류를 골라 "모두 다시 만들기"를 누르면 접수될 지원자 수(확인이 필요하고 만들 수 있고 만드는 중이 아니다. 2026-12-18). */
         int regenTargets;
+        /** 그 면접 종류를 골라 "사전 리포트가 없는 지원자 모두 만들기"를 누르면 접수될 지원자 수(briefTarget. 2026-12-30. 신입과 같다). */
+        int briefTargets;
+        /** 사전 리포트의 상태마다의 수(줄의 questions[].briefState 와 같은 규칙. 쓰지 않는 면접 종류는 세지 않는다. 2026-12-30). */
+        final Map<String, Integer> briefs = new LinkedHashMap<String, Integer>();
         final Map<String, Integer> byStatus = statusCounts();
 
         KindSummary(String name) {
@@ -357,6 +366,10 @@ public class ExpApplicantList {
             }
         }
 
+        void addBrief(String state) {
+            briefs.put(state, Integer.valueOf(briefs.containsKey(state) ? briefs.get(state).intValue() + 1 : 1));
+        }
+
         void write(ObjectNode o) {
             o.put("name", name);
             o.put("total", total);
@@ -371,7 +384,31 @@ public class ExpApplicantList {
             o.put("locked", locked);
             o.put("scheduled", scheduled);
             o.put("regenTargets", regenTargets);
+            o.put("briefTargets", briefTargets);
+            ObjectNode bs = o.putObject("briefs");
+            for (String st : new String[] { "READY", "RUNNING", "FAILED", "NONE", "WAITING" }) {
+                bs.put(st.toLowerCase(), briefs.containsKey(st) ? briefs.get(st).intValue() : 0);
+            }
         }
+    }
+
+    /**
+     * "사전 리포트가 없는 지원자 모두 만들기"가 접수할 것인가(2026-12-30. 목록의 수와 접수가 같은 규칙을 쓴다): 공통 부분이나 그 면접 종류의 리포트가 미생성 · 실패고,
+     * 만들 수 있고 잠기지 않았고 만드는 중이 아니다. 기술면접이 끝나기를 기다리는 HR면접은 넣지 않는다.
+     * 공통 부분을 만드는 중이어도 넣는다: 기술면접을 접수하고 이어서 HR면접을 접수하면 공통 부분은 이미 만드는 중이다.
+     */
+    static boolean briefTarget(ExpBriefSummary common, ExpBriefSummary kinds, String id, ExpQuestions.QSet set) {
+        return (missing(common.stateOf(id)) || missing(kinds.stateOf(id, set.agent.getId()))) && set.generatable() && !set.locked && !set.inFlight() && set.waitingFor == null;
+    }
+
+    private static boolean missing(String state) {
+        return "NONE".equals(state) || "FAILED".equals(state);
+    }
+
+    /** 면접 종류마다의 사전 리포트 상태(2026-12-30): 공통 부분이 있어야 그 면접 종류의 리포트를 만든다. */
+    private static String kindBriefState(ExpBriefSummary common, ExpBriefSummary kinds, String id, ExpQuestions.QSet set) {
+        String state = common.stateOf(id);
+        return "READY".equals(state) ? kinds.stateOf(id, set.agent.getId()) : state;
     }
 
     /**

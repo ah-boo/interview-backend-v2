@@ -813,6 +813,11 @@ class NewGradGenerationTest extends ApiTestSupport {
                     return Boolean.TRUE;
                 }
             });
+            for (JsonNode item : apiGet(admin, BASE + "/applicants?q=BF-").expect(200).json.get("items")) {
+                for (JsonNode one : item.get("questions")) {
+                    assertThat(one.get("briefState").asText()).as("면접 종류마다의 사전 리포트(목록의 신호등)").isEqualTo("READY");
+                }
+            }
             assertThat(apiGet(admin, BASE + "/applicants?q=BF-&briefState=NOT_READY").expect(200).json.get("total").asInt()).isZero();
             // 다 접수하면 "차례로 만드는 중"이 꺼진다
             await("모두 접수함", new Callable<Boolean>() {

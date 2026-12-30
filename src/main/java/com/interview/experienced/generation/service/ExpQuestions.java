@@ -674,7 +674,7 @@ public class ExpQuestions {
     public     boolean locked;
         /** 잠긴 까닭이 면접일뿐인가(면접을 시작하지 않았고 지원자의 마지막 면접일도 지나지 않았다). */
         boolean lockedByDateOnly;
-        boolean kindOff;
+        public     boolean kindOff;
     public     String interviewDate;
     public     String generatedAt;
     public     int round;

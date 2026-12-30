@@ -20,6 +20,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.auth.dto.CurrentUser;
 import com.interview.common.ApiException;
 import com.interview.common.json.Json;
+import com.interview.experienced.applicant.mapper.ExperiencedApplicantQueryMapper;
 import com.interview.experienced.attachment.entity.ExpAttachment;
 import com.interview.experienced.attachment.service.ExpAttachments;
 import com.interview.experienced.common.service.ExpKinds;
@@ -30,13 +31,14 @@ import com.interview.experienced.generation.entity.ExpKindReport;
 import com.interview.experienced.generation.entity.ExpPreInterviewReport;
 import com.interview.experienced.generation.entity.ExpQuestionSet;
 import com.interview.experienced.generation.service.ExpBrief;
+import com.interview.experienced.generation.service.ExpBriefSummary;
 import com.interview.experienced.generation.service.ExpGeneration;
 import com.interview.experienced.generation.service.ExpQuestions;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- * 관리자 > 경력 > 지원자 · 질문: 가져온 지원자마다 만들어진 질문과 사전 리포트, 첨부파일의 글자 추출 결과를 보고, 필요한 것만 다시 만들거나 다시 추출한다.
+ * 관리자 > 경력 > 지원자: 가져온 지원자마다 만들어진 질문과 사전 리포트, 첨부파일의 글자 추출 결과를 보고, 필요한 것만 다시 만들거나 다시 추출한다.
  * 질문 생성 결과는 {@link ExpQuestions} 가 새 표(사전 리포트 · 질문 묶음 · 질문)에서 읽고, 첨부파일은 {@link ExpAttachments} 가 맡는다.
  * 만들기 · 다시 시도는 {@link ExpGeneration} 이 한다(요청 스레드에서 Agent 를 부르지 않는다).
  */
@@ -49,6 +51,7 @@ public class ExperiencedApplicantService {
     private final ExperiencedProperties props;
     private final ExpAttachments attachments;
     private final ExpApplicantList applicantList;
+    private final ExperiencedApplicantQueryMapper queryMapper;
     private final com.interview.persona.service.PersonaService personaService;
 
     /**
@@ -56,16 +59,15 @@ public class ExperiencedApplicantService {
      * needsCheck=Y(질문이나 첨부파일에 확인이 필요한 지원자만)로 거른다.
      * 응답: { items[지원자 한 줄 + attachments(요약) + questions[] + questionState], page, size, total,
      *         questionSummary, attachmentSummary, checkCount, interviewKinds } (요약은 거르기 전 전체의 것)
-     * interviewType(2026-12-15. 질문 탭의 면접 종류): 주면 questionState=CHECK 거르기가 그 면접 종류의 것이다.
      */
     @Transactional(readOnly = true)
-    public ObjectNode list(String q, String applicantType, String questionState, String needsCheck, String interviewType, Integer page, Integer size) {
-        return applicantList.list(q, applicantType, questionState, needsCheck, interviewType, page, size);
+    public ObjectNode list(String q, String applicantType, String questionState, String needsCheck, Integer page, Integer size) {
+        return applicantList.list(q, applicantType, questionState, needsCheck, page, size);
     }
 
     public ObjectNode list(String q, String applicantType, String applyDeptName, String briefState, String questionState, String needsCheck,
-            String interviewType, Integer page, Integer size) {
-        return applicantList.list(q, applicantType, applyDeptName, briefState, questionState, needsCheck, interviewType, page, size);
+            Integer page, Integer size) {
+        return applicantList.list(q, applicantType, applyDeptName, briefState, questionState, needsCheck, page, size);
     }
 
     private static ObjectNode requireApplicant(ExpStore.Snapshot data, String applicantId) {
@@ -264,6 +266,7 @@ public class ExperiencedApplicantService {
 
     /**
      * 그 지원자의 질문을 다시 만든다(지금 쓰는 사전 리포트가 없으면 사전 리포트도). interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두.
+     * withReport 가 참이면 그 면접 종류의 리포트부터 새로 만들고 그 리포트로 질문을 만든다(2026-12-30).
      * 잠겼거나(409 QUESTION_LOCKED), 만들 수 없는 면접 종류거나(409 QUESTION_NO_AGENT),
      * 이미 만드는 중 · 다시 시도를 기다리는 중이면(409 QUESTION_RUNNING) 받지 않는다.
      */
@@ -274,15 +277,16 @@ public class ExperiencedApplicantService {
         // 이 지원자의 것만 읽는다(채용 전체를 읽지 않는다)
         ExpQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantId));
         String interviewType = body == null ? "" : body.path("interviewType").asText("").trim();
+        boolean withReport = body != null && body.path("withReport").asBoolean(false);
         List<ExpQuestions.QSet> sets = ctx.setsOf(row);
         if (!interviewType.isEmpty()) {
             ExpQuestions.QSet target = regenTarget(sets, interviewType);
-            questions.submit(target, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL);
+            questions.submit(target, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL, withReport);
         } else {
             int submitted = 0;
             for (ExpQuestions.QSet set : sets) {
                 if (set.needsCheck() && set.generatable() && !set.inFlight()) {
-                    questions.submit(set, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL);
+                    questions.submit(set, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL, withReport);
                     submitted++;
                 }
             }
@@ -368,18 +372,7 @@ public class ExperiencedApplicantService {
     public ObjectNode regenerateCheck(JsonNode body, CurrentUser user) {
         ExpStore.Snapshot data = store.snapshot();
         ExpQuestions.Ctx ctx = questions.context(data);
-        String kind = body == null || body.path("interviewType").isNull() ? "" : body.path("interviewType").asText("").trim();
-        if (kind.isEmpty()) {
-            kind = null;
-        } else {
-            boolean known = false;
-            for (com.interview.agentconfig.dto.AgentConfigDtos.AgentDto a : ctx.experienced()) {
-                known = known || kind.equals(a.getInterviewType());
-            }
-            if (!known) {
-                throw ApiException.badRequest("VALIDATION", "면접 종류를 확인해 주세요.");
-            }
-        }
+        String kind = kindOf(body, ctx);
         int applicants = 0;
         int count = 0;
         for (ObjectNode row : data.rows(ExpKinds.APPLICANT)) {
@@ -404,6 +397,53 @@ public class ExperiencedApplicantService {
         ObjectNode out = Json.object();
         out.put("applicants", applicants);
         out.put("sets", count);
+        out.put("interviewType", kind);
+        return out;
+    }
+
+    /** body 의 interviewType. 없으면 null, 경력의 면접 종류 코드가 아니면 400 VALIDATION. */
+    private static String kindOf(JsonNode body, ExpQuestions.Ctx ctx) {
+        String kind = body == null || body.path("interviewType").isNull() ? "" : body.path("interviewType").asText("").trim();
+        if (kind.isEmpty()) {
+            return null;
+        }
+        for (com.interview.agentconfig.dto.AgentConfigDtos.AgentDto a : ctx.experienced()) {
+            if (kind.equals(a.getInterviewType())) {
+                return kind;
+            }
+        }
+        throw ApiException.badRequest("VALIDATION", "면접 종류를 확인해 주세요.");
+    }
+
+    /**
+     * 그 면접 종류의 사전 리포트가 없는(미생성 · 실패) 지원자 모두의 리포트를 만들고 그것으로 질문을 만든다(2026-12-30. 신입 10.3 과 같은 기능).
+     * 다른 면접 종류는 건드리지 않는다. 만들 지원자가 없으면 409 BRIEF_NOTHING. 응답 { applicants, sets, interviewType }
+     */
+    @Transactional
+    public ObjectNode regenerateMissingBriefs(JsonNode body, CurrentUser user) {
+        ExpStore.Snapshot data = store.snapshot();
+        ExpQuestions.Ctx ctx = questions.context(data);
+        String kind = kindOf(body, ctx);
+        if (kind == null) {
+            throw ApiException.badRequest("VALIDATION", "면접 종류를 확인해 주세요.");
+        }
+        ExpBriefSummary briefs = new ExpBriefSummary(queryMapper.findReportStates());
+        ExpBriefSummary kindBriefs = new ExpBriefSummary(queryMapper.findKindReportStates());
+        int applicants = 0;
+        for (ObjectNode row : data.rows(ExpKinds.APPLICANT)) {
+            for (ExpQuestions.QSet set : ctx.setsOf(row)) {
+                if (kind.equals(set.agent.getInterviewType()) && ExpApplicantList.briefTarget(briefs, kindBriefs, s(row, "applicant_id"), set)) {
+                    questions.submit(set, user.getEmployeeNo(), ExpQuestionSet.CAUSE_MANUAL, true);
+                    applicants++;
+                }
+            }
+        }
+        if (applicants == 0) {
+            throw ApiException.conflict("BRIEF_NOTHING", "사전 리포트를 만들 지원자가 없습니다.");
+        }
+        ObjectNode out = Json.object();
+        out.put("applicants", applicants);
+        out.put("sets", applicants);
         out.put("interviewType", kind);
         return out;
     }

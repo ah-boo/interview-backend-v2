@@ -187,11 +187,11 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(briefSummary.get("ready").asInt() + briefSummary.get("running").asInt() + briefSummary.get("failed").asInt()
                 + briefSummary.get("none").asInt()).isEqualTo(briefSummary.get("total").asInt());
         assertThat(firstKind.get("scheduled").asInt()).isBetween(1, firstKind.get("total").asInt());
-        JsonNode kindCheck = apiGet(admin, BASE + "/applicants?questionState=CHECK&interviewType=" + firstKind.get("interviewType").asText() + "&size=50").expect(200).json;
-        assertThat(kindCheck.get("total").asInt()).isEqualTo(firstKind.get("check").asInt());
+        assertThat(apiGet(admin, BASE + "/applicants?questionState=CHECK&size=1").expect(200).json.get("total").asInt())
+                .isEqualTo(list.get("questionSummary").get("check").asInt());
         // 고르기(2026-12-16. 신입과 같다): 정상만, 사전 리포트 생성 · 미생성, 지원부서
-        JsonNode kindOk = apiGet(admin, BASE + "/applicants?questionState=OK&interviewType=" + firstKind.get("interviewType").asText() + "&size=1").expect(200).json;
-        assertThat(kindOk.get("total").asInt()).as("화면의 비율 줄 \"정상\"과 같은 수").isEqualTo(firstKind.get("byStatus").get("OK").asInt());
+        assertThat(apiGet(admin, BASE + "/applicants?questionState=OK&size=1").expect(200).json.get("total").asInt())
+                .isEqualTo(list.get("questionSummary").get("ok").asInt());
         assertThat(apiGet(admin, BASE + "/applicants?briefState=READY&size=1").expect(200).json.get("total").asInt()).isEqualTo(briefSummary.get("ready").asInt());
         assertThat(apiGet(admin, BASE + "/applicants?briefState=NOT_READY&size=1").expect(200).json.get("total").asInt())
                 .isEqualTo(briefSummary.get("total").asInt() - briefSummary.get("ready").asInt());

@@ -93,12 +93,12 @@ class SecurityAndUploadErrorTest extends ApiTestSupport {
 
     @Test
     void internalApiNeedsInternalKey() throws Exception {
-        assertThat(apiGet(null, "/internal/v1/rooms/1/context").expect(401).json.get("code").asText()).isEqualTo("UNAUTHORIZED");
+        assertThat(apiGet(null, "/internal/v1/interviews/1/live-context").expect(401).json.get("code").asText()).isEqualTo("UNAUTHORIZED");
         // 사용자 토큰으로는 내부 API 에 못 들어간다.
-        apiGet(login("E1001"), "/internal/v1/rooms/1/context").expect(401);
-        assertThat(internal(HttpMethod.GET, "/internal/v1/rooms/99999999/context", null).expect(404).json.get("code").asText())
-                .isEqualTo("ROOM_NOT_FOUND");
-        internal(HttpMethod.PUT, "/internal/v1/rooms/99999999/refined-transcript", "{\"items\":[]}").expect(400);
+        apiGet(login("E1001"), "/internal/v1/interviews/1/live-context").expect(401);
+        assertThat(internal(HttpMethod.GET, "/internal/v1/interviews/99999999/live-context", null).expect(404).json.get("code").asText())
+                .isEqualTo("INTERVIEW_NOT_FOUND");
+        internal(HttpMethod.POST, "/internal/v1/interviews/99999999/follow-ups", "{\"items\":[]}").expect(400);
     }
 
     @Test

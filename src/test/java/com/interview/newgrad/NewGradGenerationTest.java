@@ -21,7 +21,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.FakeAgentClient;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.common.Times;
-import com.interview.common.json.Json;
 import com.interview.newgrad.applicant.service.NewGradApplicantService;
 import com.interview.newgrad.common.service.NewGradStore;
 import com.interview.newgrad.generation.dto.NewGradCheckPoint;
@@ -123,7 +122,6 @@ class NewGradGenerationTest extends ApiTestSupport {
         assertThat(job(blocked).get("questions").size()).isZero();
         assertThat(job(blocked).get("check").asBoolean()).isTrue();
         assertThat(blocked.get("questionState").asText()).isEqualTo("CHECK");
-        assertThat(careerSummaryCalls("GE-0001")).as("사전 리포트가 안 됐으면 학력 · 경력 요약은 부르지 않는다").isZero();
 
         // Agent 가 돌아온 뒤 다시 만들면 사전 리포트부터 새로 만들고 질문을 만든다
         fakeAgent.failBriefingsOf(null);
@@ -205,58 +203,6 @@ class NewGradGenerationTest extends ApiTestSupport {
         JsonNode picked = apiGet(admin, url).expect(200).json;
         assertThat(job(picked).get("status").asText()).isIn("OK", "SHORT");
         assertThat(job(picked).get("questions").get(0).get("regenerated").asBoolean()).as("통째 묶음에 덮이지 않았다").isTrue();
-    }
-
-    /**
-     * 학력 · 경력 요약(2026-12-27 사용자 결정 "지원자마다 한 번". API 명세 18.7): 사전 리포트를 만들 때 Agent 에 시켜 공통 줄의 내용 칸에 넣는다.
-     * 못 만들면 사전 리포트째 다시 시도하고, 마지막 시도에서도 못 만들면 요약 없이 끝낸다(사전 리포트 · 질문은 그대로 만든다).
-     */
-    @Test
-    void careerSummaryIsMadeOncePerApplicantAndAFailedOneIsDroppedWithoutRetry() throws Exception {
-        final String admin = login("E1001");
-        final String url = BASE + "/applicants/GE-0091";
-        uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category" },
-                new String[][] { { "GE-0091", "요약하나", "OPEN", "요약검증직군" } }), "table", "applicant").expect(200);
-        api(HttpMethod.POST, admin, url + "/questions/regenerate", "{}").expect(200);
-        sweepUntil(admin, url, "만듦", MADE);
-        JsonNode brief = apiGet(admin, url).expect(200).json.get("brief");
-        assertThat(brief.get("headline").asText()).contains("가짜 AI");
-        // 학력 줄을 올리지 않았으므로 AI 가 줄인 줄만 온다
-        assertThat(brief.get("careerSummary").size()).isEqualTo(2);
-        assertThat(brief.get("careerSummary").get(0).get("label").asText()).isEqualTo("경력");
-        assertThat(brief.get("careerSummary").get(1).get("label").asText()).isEqualTo("대내외활동");
-        assertThat(careerSummaryCalls("GE-0091")).as("지원자마다 한 번(면접 종류마다가 아니다)").isEqualTo(1);
-
-        fakeAgent.failCareerSummary(true);
-        try {
-            api(HttpMethod.POST, admin, url + "/pre-interview-report/regenerate", "{}").expect(200);
-            // 요약만 실패한다: 사전 리포트는 첫 시도에 끝나고(요약이 다시 시도 횟수를 쓰지 않는다) 요약만 없다
-            sweepUntil(admin, url, "요약 없이 끝남", new Check() {
-                @Override
-                public boolean ok(JsonNode d) {
-                    return d.get("brief").get("careerSummary").isNull() && "SUCCEEDED".equals(d.get("briefInfo").get("status").asText());
-                }
-            });
-            JsonNode plain = apiGet(admin, url).expect(200).json;
-            assertThat(plain.get("briefInfo").get("attempts").asInt()).isEqualTo(1);
-            assertThat(plain.get("brief").get("careerSummary").isNull()).isTrue();
-            assertThat(plain.get("brief").get("headline").asText()).doesNotContain("가짜 AI");
-            assertThat(job(plain).get("kindSummary").get("status").asText()).isNotEqualTo("FAILED");
-        } finally {
-            fakeAgent.failCareerSummary(false);
-        }
-    }
-
-    /** 그 지원자의 학력 · 경력 요약(18.7)을 Agent 에 시킨 횟수. */
-    private int careerSummaryCalls(String applicantNo) {
-        int count = 0;
-        for (Object request : fakeAgent.getRecorded()) {
-            if (request instanceof com.interview.agent.dto.NewGradAgentDtos.CareerSummaryRequest
-                    && ((com.interview.agent.dto.NewGradAgentDtos.CareerSummaryRequest) request).getApplicantId().endsWith(":" + applicantNo)) {
-                count++;
-            }
-        }
-        return count;
     }
 
     @Test
@@ -515,12 +461,12 @@ class NewGradGenerationTest extends ApiTestSupport {
         uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category" },
                 new String[][] { { "GE-0003", "확인점", "OPEN", "확인점직군" } }), "table", "applicant").expect(200);
         api(HttpMethod.POST, admin, url + "/questions/regenerate", "{}").expect(200);
-        // 질문 유형이 둘이라 확인할 점도 둘이다. 질문은 유형마다 설정한 수(5)만큼 만들어 모두 10개이고 정상(OK)으로 끝난다(2026-12-28)
+        // 질문 유형이 둘이라 확인할 점도 둘이다. 가짜 Agent 는 확인할 점 하나에 질문 하나를 만들어 전체 수(5)에 모자란다(개수 부족. 2026-12-30)
         sweepUntil(admin, url, "질문을 모두 만듦", new Check() {
             @Override
             public boolean ok(JsonNode d) {
                 for (JsonNode i : d.get("interviews")) {
-                    if (!"OK".equals(i.get("status").asText())) {
+                    if (!"SHORT".equals(i.get("status").asText())) {
                         return false;
                     }
                 }
@@ -529,8 +475,8 @@ class NewGradGenerationTest extends ApiTestSupport {
         });
         JsonNode d = apiGet(admin, url).expect(200).json;
         for (JsonNode i : d.get("interviews")) {
-            assertThat(i.get("questions").size()).as("질문 유형(= 확인할 점)마다 설정한 수만큼").isEqualTo(10);
-            assertThat(i.get("target").asInt()).as("목표 = 사용 중인 유형 수 × 설정의 질문 수").isEqualTo(10);
+            assertThat(i.get("questions").size()).as("질문 유형(= 확인할 점)마다 하나").isEqualTo(2);
+            assertThat(i.get("target").asInt()).as("목표 = 설정의 전체 질문 수").isEqualTo(5);
             // 2026-12-24 새 Agent 의 리포트(API 명세 10.2 · 18.2): 핵심 이력과, 순위가 높은 것부터 검증해야 할 내용.
             // 같은 순위면 받은 차례다(새 Agent 에는 "모자랄 때만"이 없다)
             JsonNode kind = i.get("kindSummary");
@@ -567,8 +513,8 @@ class NewGradGenerationTest extends ApiTestSupport {
             assertThat(q.get("answerTypes").size()).isEqualTo(0);
             assertThat(q.get("followUps").size()).as("예상 꼬리질문은 에이전트의 꼬리질문 수만큼").isEqualTo(i.get("maxFollowUps").asInt());
             // 같은 순위로 묶은 두 유형의 질문은 "우선순위"가 같다(목록 위치였다면 하나 차이)
-            assertThat(i.get("questions").get(5).get("typeName").asText()).as("여섯째부터 둘째 유형").isEqualTo("확인점 유형 나");
-            assertThat(i.get("questions").get(5).get("priority").asInt()).isEqualTo(q.get("priority").asInt());
+            assertThat(i.get("questions").get(1).get("typeName").asText()).as("둘째 질문은 둘째 유형").isEqualTo("확인점 유형 나");
+            assertThat(i.get("questions").get(1).get("priority").asInt()).isEqualTo(q.get("priority").asInt());
         }
         // 줄: 사전 리포트는 지원자마다 하나, 면접 종류별 리포트는 면접 종류마다 하나. 질문 묶음은 둘을 가리킨다
         String recruitmentId = seasonRepository.findByDeletedFalse().get(0).getId();

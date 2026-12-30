@@ -13,7 +13,6 @@ import org.springframework.http.HttpMethod;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.interview.agent.FakeAgentClient;
-import com.interview.agent.dto.FollowUpTestDtos;
 import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.Agent;
@@ -658,16 +657,9 @@ class AgentConfigApiTest extends ApiTestSupport {
         // 범위
         JsonNode range = api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":0,\"maxFollowUps\":2}").expect(400).json;
         assertThat(range.get("code").asText()).isEqualTo("VALIDATION");
-        // 경력은 20개까지 받는다(2026-12-29 고객 요청. 신입은 10개 그대로)
-        assertThat(range.get("message").asText()).isEqualTo("질문은 1~20개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요.");
-        assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":21,\"maxFollowUps\":2}"), 400, "VALIDATION");
-        JsonNode twenty = api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":20,\"maxFollowUps\":2}").expect(200).json;
-        assertThat(twenty.get("setting").get("maxQuestions").asInt()).isEqualTo(20);
-        assertThat(twenty.get("limits").get("maxQuestions").get("max").asInt()).isEqualTo(20);
-        String newGradUrl = AGENTS + "/" + newKind("NEW_GRAD", "OPEN", "설정검증 신입", null, null) + "/question-setting";
-        JsonNode newGradRange = api(HttpMethod.PUT, admin, newGradUrl, "{\"maxQuestions\":11,\"maxFollowUps\":2}").expect(400).json;
-        assertThat(newGradRange.get("message").asText()).isEqualTo("질문은 1~10개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요.");
-        api(HttpMethod.PUT, admin, newGradUrl, "{\"maxQuestions\":10,\"maxFollowUps\":2}").expect(200);
+        // 신입 · 경력 모두 10개까지다(Agent 가 받는 값의 위 끝. 2026-12-30)
+        assertThat(range.get("message").asText()).isEqualTo("질문은 1~10개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요.");
+        assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":11,\"maxFollowUps\":2}"), 400, "VALIDATION");
         assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":5,\"maxFollowUps\":5}"), 400, "VALIDATION");
         assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":5,\"maxFollowUps\":-1}"), 400, "VALIDATION");
         assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":2.5,\"maxFollowUps\":1}"), 400, "VALIDATION");
@@ -877,52 +869,6 @@ class AgentConfigApiTest extends ApiTestSupport {
     }
 
     @Test
-    void followUpTestAsksTheAgentWithUnsavedValues() throws Exception {
-        // 면접 AI 를 쓰지 않으면 테스트할 수 없다.
-        String off = newKind("NEW_GRAD", "INTERN", "테스트검증 면접", null, null);
-        JsonNode disabled = api(HttpMethod.POST, admin, AGENTS + "/" + off + "/follow-up/test", "{\"answer\":\"답변\",\"setting\":{\"count\":2}}")
-                .expect(409).json;
-        assertThat(disabled.get("code").asText()).isEqualTo("LIVE_DISABLED");
-
-        String on = newKind("EXPERIENCED", "CAREER", "테스트검증 면접", "T_TEST", true);
-        String url = AGENTS + "/" + on + "/follow-up/test";
-        JsonNode blank = api(HttpMethod.POST, admin, url, "{\"answer\":\"  \",\"setting\":{\"count\":2}}").expect(400).json;
-        assertThat(blank.get("code").asText()).isEqualTo("VALIDATION");
-        assertThat(blank.get("message").asText()).isEqualTo("샘플 답변을 적어 주세요.");
-
-        // 저장하지 않은 값으로 Agent 에 묻는다. 개수는 1~3 으로 맞춘다.
-        fakeAgent.clearRecorded();
-        String marker = "표식답변XQ 성능을 개선했습니다.";
-        JsonNode two = api(HttpMethod.POST, admin, url, "{\"answer\":\"" + marker + "\",\"setting\":{\"prompt\":\"표식지침ZK\",\"count\":2,"
-                + "\"ban\":\"표식금지WJ\"}}").expect(200).json;
-        assertThat(two.get("items")).hasSize(2);
-        assertThat(two.get("items").get(0).asText()).isEqualTo("그 일에서 본인이 직접 맡은 부분은 무엇이었나요?");
-        assertThat(two.get("items").get(1).asText()).isEqualTo("결과를 숫자로 말한다면 어느 정도였나요?");
-        FollowUpTestDtos.Request sent = null;
-        for (Object request : fakeAgent.getRecorded()) {
-            if (request instanceof FollowUpTestDtos.Request && marker.equals(((FollowUpTestDtos.Request) request).getAnswer())) {
-                sent = (FollowUpTestDtos.Request) request;
-            }
-        }
-        assertThat(sent).as("Fake Agent 가 받은 꼬리 질문 테스트 요청").isNotNull();
-        assertThat(sent.getPrompt()).isEqualTo("표식지침ZK");
-        assertThat(sent.getBan()).isEqualTo("표식금지WJ");
-        assertThat(sent.getCount()).isEqualTo(2);
-        assertThat(sent.getTrack()).isEqualTo(Track.EXPERIENCED);
-        assertThat(sent.getInterviewTypeName()).isEqualTo("테스트검증 면접");
-        // Agent 로 가는 JSON 의 필드는 정해진 여섯 개뿐이다(지원자 정보를 넣지 않는다).
-        JsonNode sentJson = objectMapper.valueToTree(sent);
-        List<String> fields = new ArrayList<String>();
-        sentJson.fieldNames().forEachRemaining(fields::add);
-        assertThat(fields).containsExactlyInAnyOrder("answer", "prompt", "count", "ban", "track", "interviewTypeName");
-
-        assertThat(api(HttpMethod.POST, admin, url, "{\"answer\":\"답변\",\"setting\":{\"count\":9}}").expect(200).json.get("items")).hasSize(3);
-        assertThat(api(HttpMethod.POST, admin, url, "{\"answer\":\"답변\"}").expect(200).json.get("items")).hasSize(1);
-        // 테스트는 저장하지 않는다.
-        assertThat(apiGet(admin, AGENTS + "/" + on + "/follow-up").expect(200).json.get("updatedAt").isNull()).isTrue();
-    }
-
-    @Test
     void onlyAdminsCanUseIt() throws Exception {
         String interviewer = login("E1002");
         String id = seededId("NEW_GRAD", "OPEN", "JOB");
@@ -947,7 +893,6 @@ class AgentConfigApiTest extends ApiTestSupport {
         assertCode(apiGet(interviewer, AGENTS + "/" + id + "/follow-up"), 403, "FORBIDDEN");
         assertCode(apiGet(interviewer, AGENTS + "/" + id + "/follow-up/default"), 403, "FORBIDDEN");
         assertCode(api(HttpMethod.PUT, interviewer, AGENTS + "/" + id + "/follow-up", "{\"prompt\":\"x\"}"), 403, "FORBIDDEN");
-        assertCode(api(HttpMethod.POST, interviewer, AGENTS + "/" + id + "/follow-up/test", "{\"answer\":\"x\"}"), 403, "FORBIDDEN");
         assertCode(apiGet(interviewer, AGENTS + "/" + id + "/report"), 403, "FORBIDDEN");
         assertCode(apiGet(interviewer, AGENTS + "/" + id + "/report/default"), 403, "FORBIDDEN");
         assertCode(api(HttpMethod.PUT, interviewer, AGENTS + "/" + id + "/report", "{\"prompt\":\"x\"}"), 403, "FORBIDDEN");

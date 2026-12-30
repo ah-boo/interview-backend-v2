@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.dto.AgentLookupDtos;
+import com.interview.agentconfig.service.BlindFilter;
 import com.interview.common.ApiException;
 import com.interview.newgrad.common.service.NewGradKinds;
 import com.interview.newgrad.common.service.NewGradStore;
@@ -31,12 +32,13 @@ public class NewGradAgentLookup {
     private final NewGradRecruitmentRepository seasonRepository;
     private final NewGradStore store;
     private final NewGradJobDescriptionRepository jdRepository;
+    private final BlindFilter blindFilter;
 
     @Transactional(readOnly = true)
     public AgentLookupDtos.Applicant applicant(String applicantId) {
         NewGradStore.Snapshot data = snapshot(applicantId);
         // 신입의 job_id 는 지원자 pk 와 같다: JD 를 지원자의 지원부문 · 지원직군으로 찾기 때문이다
-        return new AgentLookupDtos.Applicant(applicantId, applicantId, NewGradCandidates.profile(data, row(data, applicantId)),
+        return new AgentLookupDtos.Applicant(applicantId, applicantId, blindFilter.filter(NewGradCandidates.profile(data, row(data, applicantId))),
                 Collections.emptyList());
     }
 

@@ -18,7 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.interview.agent.dto.AgentLookupDtos;
 import com.interview.agentconfig.dto.AgentConfigDtos;
+import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.entity.Agent;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.agentconfig.entity.ReportItem;
@@ -56,11 +58,33 @@ public class ReportSettingService {
         return dto(setting(agent.getId()), itemsOf(agent.getId()));
     }
 
-    /** AI 에 보낼 리포트 작성 설정(API 명세 4.3): 항목 · 정리할 내용 · 지침만. 고친 사람과 때는 싣지 않고 이름도 찾지 않는다. */
+    /** Agent 가 읽어 가는 리포트 작성 설정(API 명세 18.6). 맞는 에이전트가 없으면 null. 고친 사람과 때는 싣지 않는다. */
     @Transactional(readOnly = true)
-    public AgentConfigDtos.ReportDefaultDto forAi(String agentId) {
-        Agent agent = agents.get(agentId);
-        return content(setting(agent.getId()), itemsOf(agent.getId()));
+    public AgentLookupDtos.ReportGuideline lookup(Track track, String typeCode, String kindCode) {
+        Agent agent = agents.find(track, typeCode, kindCode);
+        if (agent == null) {
+            return null;
+        }
+        AgentConfigDtos.ReportDefaultDto setting = content(setting(agent.getId()), itemsOf(agent.getId()));
+        List<AgentLookupDtos.ReportItem> items = new ArrayList<AgentLookupDtos.ReportItem>();
+        for (AgentConfigDtos.ReportItemDto item : setting.getItems()) {
+            items.add(new AgentLookupDtos.ReportItem(item.getName(), nullToEmpty(item.getDescription())));
+        }
+        List<String> include = new ArrayList<String>();
+        AgentConfigDtos.Include on = setting.getInclude();
+        if (on.isGood()) {
+            include.add("잘한 점");
+        }
+        if (on.isBad()) {
+            include.add("미흡한 점");
+        }
+        if (on.isQuote()) {
+            include.add("답변 인용");
+        }
+        if (on.isUnknown()) {
+            include.add("판단 불가");
+        }
+        return new AgentLookupDtos.ReportGuideline(items, include, nullToEmpty(setting.getPrompt()));
     }
 
     @Transactional(readOnly = true)

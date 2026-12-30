@@ -139,11 +139,11 @@ mybatis:
 | `auth` `user` | JWT·보안 설정·TokenStore·AuthProvider / 사용자 |
 | `persona` | 면접 페르소나(목록·관리, 기본 다섯 가지 넣기, 면접에 적용되는 페르소나 고르는 규칙) |
 | `briefing` | 신입 질문 · 사전 리포트의 저녁 자동 생성(`BriefingNightBatch`). 질문 은행(`questionbank`)은 2026-12-15 에 없앴다 |
-| `internal` | Agent 가 백엔드를 부를 때의 인증(`InternalKeyFilter`. 헤더는 X-Internal-Key 나 X-API-Key, 같은 키)과, Agent 가 사전 리포트 · 질문을 만드는 동안 읽는 조회(`AgentLookupController`. API 명세 18.3. 자료는 주인 기능의 service 가 만든다: `newgrad.generation.service.NewGradAgentLookup`, `experienced.generation.service.ExpAgentLookup`, `QuestionPrepService.lookupRules` · `lookupSetting`, `PersonaParts.lookup`. 응답 모양은 `agent.dto.AgentLookupDtos`). 콜백 컨트롤러는 `experienced.room.controller.ExpInternalRoomController` |
+| `internal` | Agent 가 백엔드를 부를 때의 인증(`InternalKeyFilter`. 헤더는 X-Internal-Key 나 X-API-Key, 같은 키)과, Agent 가 사전 리포트 · 질문을 만드는 동안 읽는 조회(`AgentLookupController`. API 명세 18.3. 자료는 주인 기능의 service 가 만든다: `newgrad.generation.service.NewGradAgentLookup`, `experienced.generation.service.ExpAgentLookup`, `QuestionPrepService.lookupRules` · `lookupSetting`, `PersonaParts.lookup`. 응답 모양은 `agent.dto.AgentLookupDtos`). 면접 방이 읽고 저장하는 것(18.6)은 `experienced.room.controller.ExpInternalRoomController`, 그 조회 자료는 `experienced.room.service.ExpRoomLookup` |
 | `agent` | Agent 클라이언트(`AgentClient`: HTTP, Fake) |
 | `seed` | local 시드(질문 유형 견본. 질문 은행은 2026-12-15 에 없앴다. 사용자 표는 2026-12-06 에 없앴다: 사람은 `user.service.PersonDirectory`, 처음 관리자는 `app.permission.initial-admins`) |
 | `mail` | 메일을 보내는 곳(`MailSender`, `MailMessage`, `MailProperties`). 발송 기록 · 다시 시도와 무엇을 누구에게 보낼지는 부르는 기능이 정한다(지금은 `experienced.report.service.ExpMailWork`: 경력 면접의 리포트, 표 `ITV_EXP_MAIL_SEND`) |
-| `systemstatus` | 시스템 상태(서비스 연결, AI 리포트 작업 대기, 일별 면접 방 수)와 AI 모델 보기(`/admin/models`, Agent `/health` 의 `models` 를 옮긴다). 읽기 전용. `experienced.common.service.ExperiencedStatusService` 의 집계와 `AgentClient.health()` 를 읽어 조립한다 |
+| `systemstatus` | 시스템 상태(서비스 연결, AI 리포트 작업 대기, 일별 면접 방 수)와 AI 모델 보기(`/admin/models`, Agent `/health` 의 `models` 를 옮긴다. 2026-12-30 부터 Agent 가 `models` 를 주지 않아 빈 목록이다). 읽기 전용. `experienced.common.service.ExperiencedStatusService` 의 집계와 `AgentClient.health()` 를 읽어 조립한다 |
 | `scheduler` | 주기 작업의 목록(`Schedules`. 2026-12-22): 서버가 스스로 도는 일 11개가 언제 도는지와 잠금, 그리고 한 자리를 같이 쓰는 일의 순서(신입 접수 셋)만 적는다. **하는 일은 넣지 않는다**(기능 쪽 메서드를 부르기만 한다) |
 | `agentconfig` | 에이전트 관리(면접 종류마다 질문 유형, 질문 생성 설정, 꼬리 질문 추천, 리포트 작성 설정). 관리자 전용 |
 | `apidocs` | API 문서 화면(Swagger UI)의 설정. `springdoc.api-docs.enabled` 가 켜져 있을 때만 뜬다(local 의 기본). API 명세의 원본은 여전히 `docs/contract/api-contract.md` 다. 컨트롤러에 Swagger 애너테이션을 달지 않는다(설명은 문서에 쓴다) |
@@ -237,7 +237,7 @@ mybatis:
 
 - **백엔드가 기록의 주인이다.** Agent 는 DB 에 닿지 않는다. Agent 가 저장할 것은 내부 API 로 백엔드에 보낸다.
 - **AI 로직은 여기에 두지 않는다.** 프롬프트, 모델 호출, 유사도 계산, 텍스트 분석은 Agent 몫이다. 여기에는 저장·권한·업무 규칙만 둔다.
-- Agent 없이 개발할 때는 `FakeAgentClient` 를 쓴다. API 명세 4장의 요청·응답 모양이 바뀌면 `AgentDtos`(18장은 `NewGradAgentDtos`), `FakeAgentClient`, `HttpAgentClientTest` 를 함께 고친다.
+- Agent 없이 개발할 때는 `FakeAgentClient` 를 쓴다. API 명세 18장의 요청·응답 모양이 바뀌면 `AgentDtos` · `NewGradAgentDtos`, `FakeAgentClient`, `HttpAgentClientTest` 를 함께 고친다.
 
 ## 10. 문서 위치
 

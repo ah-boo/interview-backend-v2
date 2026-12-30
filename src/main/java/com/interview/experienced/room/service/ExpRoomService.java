@@ -8,6 +8,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import javax.crypto.SecretKey;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +20,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.AgentProperties;
+import com.interview.agent.dto.AgentLookupDtos;
 import com.interview.agentconfig.entity.AuditedRow;
 import com.interview.auth.dto.CurrentUser;
 import com.interview.auth.service.AppSecurityProperties;
@@ -39,6 +44,8 @@ import com.interview.experienced.room.repository.ExpInterviewUtteranceRepository
 import com.interview.experienced.room.repository.ExpQuestionAskedMarkRepository;
 import com.interview.user.service.PersonDirectory;
 
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
@@ -49,6 +56,8 @@ import io.jsonwebtoken.security.Keys;
  */
 @Service
 public class ExpRoomService {
+
+    private static final Logger log = LoggerFactory.getLogger(ExpRoomService.class);
 
     private final ExpRoomAccess access;
     private final ExpRoomQuestions roomQuestions;
@@ -192,7 +201,7 @@ public class ExpRoomService {
                 .claim("audio", audio)
                 // 발급 시각(iat)은 넣지 않는다: 이 서버의 시계가 Agent 보다 조금만 빨라도 "아직 쓸 수 없는 입장권"으로 거절된다
                 .setExpiration(new Date(now.getTime() + ttl * 1000L))
-                .signWith(Keys.hmacShaKeyFor(securityProps.getRoomTicketSecret().getBytes(StandardCharsets.UTF_8)), SignatureAlgorithm.HS256)
+                .signWith(ticketKey(), SignatureAlgorithm.HS256)
                 .compact();
         String base = agentProps.getWsBaseUrl();
         if (base.endsWith("/")) {
@@ -200,9 +209,28 @@ public class ExpRoomService {
         }
         ObjectNode o = Json.object();
         o.put("ticket", jwt);
-        o.put("agentWsUrl", base + "/ws/v1/rooms/" + room.getId());
+        o.put("agentWsUrl", base + "/experienced/live/" + iv.key());
         o.put("expiresIn", ttl);
         return o;
+    }
+
+    /** Agent 가 묻는 입장권 확인(API 명세 18.6). 서명 · 기한 · 그 면접의 방인지 · 끝난 방인지를 본다. */
+    @Transactional(readOnly = true)
+    public AgentLookupDtos.TicketInfo verifyTicket(String interviewKey, String ticket) {
+        ExpInterviewSession room = sessionRepository.findFirstByInterviewIdAndDeletedFalse(interviewKey).orElse(null);
+        try {
+            Claims claims = Jwts.parserBuilder().setSigningKey(ticketKey()).build().parseClaimsJws(ticket).getBody();
+            if (room != null && !ExpInterviewSession.ENDED.equals(room.getSessionStatus()) && room.getId().equals(claims.get("roomId", String.class))) {
+                return new AgentLookupDtos.TicketInfo(true, Boolean.TRUE.equals(claims.get("audio", Boolean.class)), claims.getSubject());
+            }
+        } catch (JwtException | IllegalArgumentException e) {
+            log.info("면접 방 입장권을 받지 않았습니다 interviewId={} : {}", interviewKey, e.getClass().getSimpleName());
+        }
+        return new AgentLookupDtos.TicketInfo(false, false, null);
+    }
+
+    private SecretKey ticketKey() {
+        return Keys.hmacShaKeyFor(securityProps.getRoomTicketSecret().getBytes(StandardCharsets.UTF_8));
     }
 
     @Transactional(readOnly = true)
@@ -337,6 +365,9 @@ public class ExpRoomService {
             markRepository.deleteAll(existing);
             return;
         }
+        if (questionId != null && room != null && ExpInterviewSession.LIVE.equals(room.getSessionStatus())) {
+            suggestPrepared(questionId, atSeq, room);
+        }
         if (!existing.isEmpty()) {
             return;
         }
@@ -355,6 +386,43 @@ public class ExpRoomService {
         m.setAskedAtSequenceNumber(seq);
         m.stamp(employeeNo, Times.now());
         markRepository.save(m);
+    }
+
+    /**
+     * 준비된 질문을 물었으면 미리 만든 예상 꼬리 질문을 추천으로 넣는다(PREPARED. 방마다 한 번). Agent 는 답변에서 새로 만든 것만 추천한다(2026-12-30).
+     * 추천 번호는 화면이 붙이는 것과 같은 `p-질문 ID` 다: 화면은 물었음을 받는 즉시 보여 주고, 채택할 때 이 번호로 찾는다.
+     */
+    private void suggestPrepared(String questionId, Integer seq, ExpInterviewSession room) {
+        ExpQuestion asked = questionRepository.findById(questionId).orElse(null);
+        if (asked == null || asked.getParentQuestionId() != null) {
+            return;
+        }
+        String utteranceId = null;
+        for (ExpInterviewUtterance u : seq == null ? new ArrayList<ExpInterviewUtterance>()
+                : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndSequenceNumberIn(room.getId(), ExpInterviewUtterance.LIVE,
+                        java.util.Collections.singletonList(seq))) {
+            utteranceId = u.getId();
+        }
+        List<ExpQuestion> all = questionRepository.findByQuestionSetIdInAndDeletedFalse(java.util.Collections.singletonList(asked.getQuestionSetId()));
+        all.sort(java.util.Comparator.comparing(ExpQuestion::getSequenceNumber));
+        for (ExpQuestion q : all) {
+            String key = "p-" + q.getId();
+            if (!questionId.equals(q.getParentQuestionId())
+                    || recommendationRepository.existsByInterviewSessionIdAndAgentRecommendationKey(room.getId(), key)) {
+                continue;
+            }
+            ExpFollowUpRecommendation r = new ExpFollowUpRecommendation();
+            r.setInterviewSessionId(room.getId());
+            r.setUtteranceId(utteranceId);
+            r.setQuestionId(questionId);
+            r.setOriginKind(ExpFollowUpRecommendation.PREPARED);
+            r.setPreparedQuestionId(q.getId());
+            r.setRecommendationText(q.getQuestionText());
+            r.setRationale("");
+            r.setAgentRecommendationKey(key);
+            r.stamp(AuditedRow.SYSTEM, Times.now());
+            recommendationRepository.save(r);
+        }
     }
 
     private static final class Target {

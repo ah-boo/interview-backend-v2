@@ -13,7 +13,7 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.interview.agent.dto.AgentDtos;
+import com.interview.agent.dto.AgentLookupDtos;
 import com.interview.common.json.Json;
 import com.interview.experienced.generation.entity.ExpQuestion;
 import com.interview.experienced.generation.entity.ExpQuestionSet;
@@ -278,30 +278,30 @@ public class ExpRoomQuestions {
      */
     public int[] basis(ExpRoomAccess.Interview iv, ExpInterviewSession room) {
         Set<String> all = new HashSet<String>();
-        Map<String, AgentDtos.AskedQuestionPart> asked = new LinkedHashMap<String, AgentDtos.AskedQuestionPart>();
-        collect(iv, room, all, asked, new java.util.IdentityHashMap<AgentDtos.AskedQuestionPart, Integer>());
+        Map<String, AgentLookupDtos.AskedQuestion> asked = new LinkedHashMap<String, AgentLookupDtos.AskedQuestion>();
+        collect(iv, room, all, asked, new java.util.IdentityHashMap<AgentLookupDtos.AskedQuestion, Integer>());
         return new int[] { all.size(), asked.size() };
     }
 
     /**
-     * 그 면접의 면접위원들이 물었음으로 표시한 질문(API 명세 4.3 의 askedQuestions. 2026-12-25): {@link #basis} 가 세는 "물은 질문"과 같은 것이고
+     * 그 면접의 면접위원들이 물었음으로 표시한 질문(API 명세 18.6 의 asked_questions. 2026-12-25): {@link #basis} 가 세는 "물은 질문"과 같은 것이고
      * 같은 질문은 한 번만 싣는다. 준비된 질문은 PREPARED, 예상 꼬리 질문과 채택한 추천은 FOLLOW_UP 이다. 글은 페르소나로 바꾸기 전의 것이다.
      * 물은 차례대로 싣는다(물었음으로 표시한 때의 발화 번호. 번호가 없는 것은 뒤에).
      */
-    public List<AgentDtos.AskedQuestionPart> asked(ExpRoomAccess.Interview iv, ExpInterviewSession room) {
-        Map<String, AgentDtos.AskedQuestionPart> asked = new LinkedHashMap<String, AgentDtos.AskedQuestionPart>();
-        final Map<AgentDtos.AskedQuestionPart, Integer> when = new java.util.IdentityHashMap<AgentDtos.AskedQuestionPart, Integer>();
+    public List<AgentLookupDtos.AskedQuestion> asked(ExpRoomAccess.Interview iv, ExpInterviewSession room) {
+        Map<String, AgentLookupDtos.AskedQuestion> asked = new LinkedHashMap<String, AgentLookupDtos.AskedQuestion>();
+        final Map<AgentLookupDtos.AskedQuestion, Integer> when = new java.util.IdentityHashMap<AgentLookupDtos.AskedQuestion, Integer>();
         collect(iv, room, new HashSet<String>(), asked, when);
-        List<AgentDtos.AskedQuestionPart> out = new ArrayList<AgentDtos.AskedQuestionPart>();
+        List<AgentLookupDtos.AskedQuestion> out = new ArrayList<AgentLookupDtos.AskedQuestion>();
         Set<String> texts = new HashSet<String>();
-        for (AgentDtos.AskedQuestionPart part : asked.values()) {
+        for (AgentLookupDtos.AskedQuestion part : asked.values()) {
             if (part.getText() != null && texts.add(part.getText().trim())) { // 글이 같은 것(같은 추천을 두 면접위원이 채택한 때 등)은 한 번만
                 out.add(part);
             }
         }
-        java.util.Collections.sort(out, new java.util.Comparator<AgentDtos.AskedQuestionPart>() { // 차례가 같으면 모은 차례 그대로(안정 정렬)
+        java.util.Collections.sort(out, new java.util.Comparator<AgentLookupDtos.AskedQuestion>() { // 차례가 같으면 모은 차례 그대로(안정 정렬)
             @Override
-            public int compare(AgentDtos.AskedQuestionPart a, AgentDtos.AskedQuestionPart b) {
+            public int compare(AgentLookupDtos.AskedQuestion a, AgentLookupDtos.AskedQuestion b) {
                 return when.get(a).compareTo(when.get(b));
             }
         });
@@ -309,8 +309,8 @@ public class ExpRoomQuestions {
     }
 
     /** 면접위원마다의 질문 목록과 물었음 표시를 모은다: all 은 서로 다른 질문, asked 는 그 가운데 물은 질문(처음 나온 차례대로), when 은 물은 때. */
-    private void collect(ExpRoomAccess.Interview iv, ExpInterviewSession room, Set<String> all, Map<String, AgentDtos.AskedQuestionPart> asked,
-            Map<AgentDtos.AskedQuestionPart, Integer> when) {
+    private void collect(ExpRoomAccess.Interview iv, ExpInterviewSession room, Set<String> all, Map<String, AgentLookupDtos.AskedQuestion> asked,
+            Map<AgentLookupDtos.AskedQuestion, Integer> when) {
         List<ExpFollowUpRecommendation> recs = recommendations(room);
         Set<String> seen = new HashSet<String>();
         for (ExpInterviewScheduleInterviewer m : iv.interviewers) {
@@ -344,7 +344,7 @@ public class ExpRoomQuestions {
                 all.add(k);
                 if (mine.containsKey(q.getId())) {
                     if (!asked.containsKey(k)) {
-                        asked.put(k, new AgentDtos.AskedQuestionPart(q.getParentQuestionId() == null ? "PREPARED" : "FOLLOW_UP", q.getQuestionText()));
+                        asked.put(k, new AgentLookupDtos.AskedQuestion(q.getParentQuestionId() == null ? "PREPARED" : "FOLLOW_UP", q.getId(), q.getQuestionText()));
                     }
                     when.merge(asked.get(k), askedAt(mine.get(q.getId())), Math::min); // 두 사람이 표시했으면 먼저 표시한 때
                 }
@@ -354,9 +354,23 @@ public class ExpRoomQuestions {
                 all.add(k);
                 if (mine.containsKey(r.getId())) {
                     if (!asked.containsKey(k)) {
-                        asked.put(k, new AgentDtos.AskedQuestionPart("FOLLOW_UP", r.getRecommendationText()));
+                        asked.put(k, new AgentLookupDtos.AskedQuestion("FOLLOW_UP", r.getId(), r.getRecommendationText()));
                     }
                     when.merge(asked.get(k), askedAt(mine.get(r.getId())), Math::min);
+                }
+            }
+        }
+    }
+
+    /** 그 면접의 물었음 표시에 적은 말의 순번을 by 만큼 앞으로 민다(받아 적은 말의 순번과 함께. {@link ExpRoomLookup#liveContext}). */
+    void shiftMarks(ExpRoomAccess.Interview iv, ExpInterviewSession room, int by) {
+        List<ExpQuestion> qs = questionsOf(setOf(iv, null));
+        List<ExpFollowUpRecommendation> recs = recommendations(room);
+        for (ExpInterviewScheduleInterviewer m : iv.interviewers) {
+            for (ExpQuestionAskedMark mark : marks(m.getUserId(), qs, recs).values()) {
+                if (mark.getAskedAtSequenceNumber() != null) {
+                    mark.setAskedAtSequenceNumber(Integer.valueOf(mark.getAskedAtSequenceNumber().intValue() - by));
+                    markRepository.save(mark);
                 }
             }
         }

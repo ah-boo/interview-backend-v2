@@ -9,7 +9,6 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.common.json.Json;
 
 import lombok.AllArgsConstructor;
@@ -96,22 +95,6 @@ public final class NewGradAgentDtos {
         private List<Question> questions = new ArrayList<Question>();
         /** 페르소나마다 판을 만들었는가(OK · FAILED). */
         private List<PersonaStatus> personaStatuses = new ArrayList<PersonaStatus>();
-        /** 설정한 질문 수를 채우지 못한 질문 유형(신입만. 2026-12-28. API 명세 18.2). 다 채웠으면 빈 목록. */
-        private List<Shortage> shortages = new ArrayList<Shortage>();
-    }
-
-    @Data
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public static class Shortage {
-        private String questionTypeCode;
-        private String questionTypeName;
-        /** 그 유형으로 만든 수. */
-        private Integer made;
-        /** 그 유형의 목표 수(설정의 질문 수). */
-        private Integer target;
-        /** AI 가 적은, 채우지 못한 이유 한 문장. */
-        private String reason;
     }
 
     @Data
@@ -250,36 +233,13 @@ public final class NewGradAgentDtos {
         private String quote;
     }
 
-    /** 학력 · 경력 요약의 요청(API 명세 18.7. 2026-12-27). 지원자 pk 하나다. */
-    @Getter
-    @AllArgsConstructor
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public static class CareerSummaryRequest {
-        private final String applicantId;
-    }
+    /**
+     * 공통 사전 리포트의 내용 칸(CONT)에 남아 있는 학력 · 경력 요약 { headline, career[{ label, text }] } 읽기.
+     * 새로 만들지는 않는다(2026-12-30: 쓰는 Agent 에 이 기능이 없다). 전에 만든 것만 보인다.
+     */
+    public static final class CareerSummary {
 
-    /** 학력 · 경력 요약의 응답: 한 줄 요약과, 경력 항목마다 한 줄로 줄인 글. */
-    @Data
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public static class CareerSummary {
-        private String headline;
-        private List<CareerLine> items = new ArrayList<CareerLine>();
-
-        /** 공통 사전 리포트의 내용 칸(CONT)에 넣는 모양 { headline, career[{ label, text }] }. 받은 값을 자르지 않는다. */
-        public ObjectNode toContent() {
-            ObjectNode out = Json.object();
-            out.put("headline", headline == null ? "" : headline);
-            ArrayNode career = out.putArray("career");
-            for (CareerLine line : items == null ? new ArrayList<CareerLine>() : items) {
-                if (line == null || line.getText() == null || line.getText().trim().isEmpty()) {
-                    continue; // 빈 줄은 화면에 낼 것이 없다(Agent 가 빼고 보내지만 한 번 더 막는다)
-                }
-                ObjectNode o = career.addObject();
-                o.put("label", line.getLabel());
-                o.put("text", line.getText());
-            }
-            return out;
+        private CareerSummary() {
         }
 
         /**
@@ -302,14 +262,5 @@ public final class NewGradAgentDtos {
             }
             return out;
         }
-    }
-
-    @Data
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public static class CareerLine {
-        /** 신입: 경력 · 대내외활동. 경력: 근무경력 · 연구경력. */
-        private String label;
-        private String text;
     }
 }

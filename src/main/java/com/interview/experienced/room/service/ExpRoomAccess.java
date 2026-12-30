@@ -89,12 +89,24 @@ public class ExpRoomAccess {
         return out;
     }
 
-    /** 내가 면접위원인 면접. 없는 면접은 404 INTERVIEW_NOT_FOUND, 면접위원이 아니면 403. */
-    public Interview require(String interviewKey, CurrentUser user) {
+    /** 면접(권한은 보지 않는다. Agent 가 부르는 것). 없으면 404 INTERVIEW_NOT_FOUND. */
+    Interview requireInterview(String interviewKey) {
         Interview iv = find(interviewKey);
         if (iv == null) {
             throw ApiException.notFound("INTERVIEW_NOT_FOUND", "면접을 찾을 수 없습니다.");
         }
+        return iv;
+    }
+
+    /** 그 면접의 방. 없으면 404 ROOM_NOT_FOUND. */
+    ExpInterviewSession roomOf(Interview iv) {
+        return sessionRepository.findFirstByInterviewIdAndDeletedFalse(iv.key())
+                .orElseThrow(() -> ApiException.notFound("ROOM_NOT_FOUND", "방을 찾을 수 없습니다."));
+    }
+
+    /** 내가 면접위원인 면접. 없는 면접은 404 INTERVIEW_NOT_FOUND, 면접위원이 아니면 403. */
+    public Interview require(String interviewKey, CurrentUser user) {
+        Interview iv = requireInterview(interviewKey);
         if (!iv.has(user.getEmployeeNo())) {
             throw ApiException.forbidden("이 면접의 면접위원이 아닙니다.");
         }

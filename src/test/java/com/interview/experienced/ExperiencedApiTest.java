@@ -400,7 +400,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         assertThat(job.get("kindSummary").get("verificationItems").isArray()).as("검증해야 할 내용(이 견본에는 질문 유형이 없어 비어 있다)").isTrue();
         // 질문은 새 표의 줄이다(질문 번호는 글자). 상태 · 시도 횟수가 함께 나온다
         assertThat(job.get("questions").get(0).get("id").asText()).matches("EQI[0-9]{16}");
-        assertThat(job.get("attempts").asInt()).isEqualTo(1);
+        assertThat(job.get("attempts").asInt()).as(job.toString()).isEqualTo(1);
         assertThat(job.get("maxAttempts").asInt()).isEqualTo(3);
         assertThat(job.get("showingPrevious").asBoolean()).isFalse();
         assertThat(job.get("missingAttachments").size()).isZero();
@@ -583,7 +583,7 @@ class ExperiencedApiTest extends ApiTestSupport {
         String status = report.get("report").get("status").asText();
         if ("SUCCEEDED".equals(status)) {
             assertThat(report.get("state").asText()).isEqualTo("DONE");
-            assertThat(report.get("report").get("content").get("headline").asText()).isNotEmpty();
+            assertThat(report.get("report").get("content").get("items").size()).isGreaterThan(0);
             assertThat(report.get("report").get("content").get("basis").get("interviewers").asInt()).isEqualTo(3);
             assertThat(report.get("report").get("doneAt").isNull()).isFalse();
         } else {

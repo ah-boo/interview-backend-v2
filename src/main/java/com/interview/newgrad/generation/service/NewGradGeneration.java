@@ -230,19 +230,9 @@ public class NewGradGeneration {
         return newKind(recruitmentId, applicantNo, agentId, cause, who, now);
     }
 
-    /**
-     * 목표 질문 수(2026-12-28 사용자 결정): 신입은 질문 유형마다 설정의 질문 수만큼 만든다 → 사용 중인 질문 유형 수 × 설정의 질문 수.
-     * 사용 중인 유형이 없으면 설정의 질문 수(Agent 도 그때는 전체에서 그 수만큼 만든다. API 명세 18.2).
-     */
+    /** 목표 질문 수: 면접 종류 하나의 전체 질문 수(설정의 질문 수). 경력과 같다(2026-12-30. Agent 가 유형마다가 아니라 전체에서 그 수를 만든다). */
     public static int targetOf(AgentConfigDtos.AgentDto agent) {
-        int types = 0;
-        for (AgentConfigDtos.QuestionTypeBrief type : agent.getQuestionTypes() == null
-                ? Collections.<AgentConfigDtos.QuestionTypeBrief>emptyList() : agent.getQuestionTypes()) {
-            if (type.isEnabled()) {
-                types++;
-            }
-        }
-        return Math.min(999, Math.max(1, Math.min(10, agent.getMaxQuestions())) * Math.max(1, types));
+        return Math.max(1, Math.min(QuestionPrepService.MAX_QUESTIONS, agent.getMaxQuestions()));
     }
 
     private static NewGradQuestionSet newSet(String recruitmentId, String applicantNo, AgentConfigDtos.AgentDto agent, String who, String cause,
@@ -340,8 +330,7 @@ public class NewGradGeneration {
 
     /**
      * 사전 리포트 한 줄을 만든다(다른 스레드에서). 2026-12-24: 새 Agent 를 지원자마다 한 번 부르고(API 명세 18.2), 받은 면접 종류별 리포트를
-     * 기다리던 면접 종류별 줄({@link NewGradKindReport})에 나눠 넣는다. 이 줄에는 상태(만드는 중 · 다시 시도 · 실패)와
-     * 학력 · 경력 요약(2026-12-27. 18.7. 못 만들었으면 비운다)이 남는다.
+     * 기다리던 면접 종류별 줄({@link NewGradKindReport})에 나눠 넣는다. 이 줄에는 상태(만드는 중 · 다시 시도 · 실패)만 남는다.
      * 끝나면(성공 · 실패) 기다리던 질문 묶음을 돌린다.
      */
     void executeReport(final String reportId) {
@@ -362,17 +351,13 @@ public class NewGradGeneration {
                 return;
             }
             String error = null;
-            NewGradAgentDtos.CareerSummary made = null;
             NewGradAgentDtos.PreReportResponse response = null;
             try {
                 response = callPreReport(target[0], target[1], target[2]);
-                // 학력 · 경력 요약은 사전 리포트가 된 뒤에 부른다(18.7): 이 줄의 다시 시도는 pre_report 의 것이라, 요약이 그 횟수를 쓰지 않게 한다
-                made = callCareerSummary(reportId, target[0], target[1]);
             } catch (RuntimeException e) {
                 error = message(e);
             }
             final String failed = error;
-            final NewGradAgentDtos.CareerSummary summary = made;
             final NewGradAgentDtos.PreReportResponse result = response;
             Boolean finished = tx.execute(status -> {
                 NewGradPreInterviewReport report = reportRepository.findById(reportId).orElse(null);
@@ -403,7 +388,7 @@ public class NewGradGeneration {
                         reportRepository.save(other);
                     }
                 }
-                report.setContent(summary == null ? null : summary.toContent());
+                report.setContent(null);
                 report.setAiModelName(null);
                 report.setPromptVersion(PROMPT_COMMON);
                 report.setGenerationStatus(NewGradPreInterviewReport.SUCCEEDED);
@@ -470,22 +455,6 @@ public class NewGradGeneration {
             throw new IllegalStateException("AI가 사전 리포트를 만들지 못했습니다.");
         }
         return response;
-    }
-
-    /**
-     * 학력 · 경력 요약을 Agent 에 시킨다(지원자마다 한 번. 2026-12-27. API 명세 18.7). 못 만들면 다시 시도하지 않고 null 을 돌려 요약 없이 끝낸다
-     * (실패로 치지 않는다: 화면은 올린 줄을 보인다). 다시 시도하면 이미 된 pre_report 를 또 불러야 하고, 요약 탓에 사전 리포트가 실패로 끝날 수 있다.
-     */
-    private NewGradAgentDtos.CareerSummary callCareerSummary(String reportId, String recruitmentId, String applicantNo) {
-        try {
-            if (applicantNo.matches(PK_BREAKERS)) {
-                throw new IllegalStateException(PK_BROKEN);
-            }
-            return agentClient.careerSummary(com.interview.agentconfig.dto.Track.NEW_GRAD, recruitmentId + ":" + applicantNo);
-        } catch (RuntimeException e) {
-            log.warn("신입 학력 · 경력 요약을 만들지 못해 요약 없이 끝냅니다: {} ({})", reportId, message(e));
-            return null;
-        }
     }
 
     // ---- 면접 종류별 리포트(핵심 이력 + 검증해야 할 내용) ----
@@ -1170,36 +1139,7 @@ public class NewGradGeneration {
                 ready.remove(s.getPersonaId());
             }
         }
-        finish(set, prepared, ready, count, target, 0, shortReason(count, target, response.getShortages()), now);
-    }
-
-    /**
-     * 개수가 모자란 까닭(2026-12-28): 전체 수 뒤에 모자란 유형마다 "[유형 이름 만든 수/목표 수] AI 가 적은 이유"를 잇는다.
-     * 칸(1000자)을 넘으면 글을 중간에서 자르지 않고, 넘는 유형부터는 이유 대신 "(이유 생략)"을 붙인다. 그것도 넘으면 남은 유형 수만 적는다.
-     */
-    public static String shortReason(int count, int target, List<NewGradAgentDtos.Shortage> shortages) {
-        StringBuilder out = new StringBuilder("AI가 질문 " + target + "개 가운데 " + count + "개만 만들었습니다.");
-        List<NewGradAgentDtos.Shortage> list = shortages == null ? Collections.<NewGradAgentDtos.Shortage>emptyList() : shortages;
-        for (int i = 0; i < list.size(); i++) {
-            NewGradAgentDtos.Shortage s = list.get(i);
-            if (s == null) {
-                continue;
-            }
-            String name = s.getQuestionTypeName() == null || s.getQuestionTypeName().trim().isEmpty() ? "유형" : s.getQuestionTypeName().trim();
-            String tag = " [" + name + " " + (s.getMade() == null ? 0 : s.getMade().intValue()) + "/"
-                    + (s.getTarget() == null ? 0 : s.getTarget().intValue()) + "]";
-            String reason = s.getReason() == null ? "" : s.getReason().trim();
-            String rest = " 외 " + (list.size() - i) + "개 유형.";
-            // 뒤에 올 "외 n개 유형" 자리는 늘 남겨 둔다
-            if (out.length() + tag.length() + 1 + reason.length() + rest.length() <= 1000) {
-                out.append(tag).append(reason.isEmpty() ? "" : " " + reason);
-            } else if (out.length() + tag.length() + " (이유 생략)".length() + rest.length() <= 1000) {
-                out.append(tag).append(" (이유 생략)");
-            } else {
-                return out.append(rest).toString();
-            }
-        }
-        return out.toString();
+        finish(set, prepared, ready, count, target, 0, now);
     }
 
     /**
@@ -1340,7 +1280,7 @@ public class NewGradGeneration {
             failSet(set, redone.error != null ? redone.error : "AI가 고른 질문을 다시 만들지 못했습니다.", false, now);
             return;
         }
-        finish(set, prepared, ready, count, count, fallbacks, null, now);
+        finish(set, prepared, ready, count, count, fallbacks, now);
     }
 
     private NewGradQuestion copyOf(NewGradQuestion old, String setId, String parentId, int sequence, String who, LocalDateTime now) {
@@ -1367,7 +1307,7 @@ public class NewGradGeneration {
      * ready 는 새 Agent 가 질문과 함께 만든 질문 스타일별 판(페르소나 ID → 줄 ID → 글). FALLBACK 은 옮겨 적은 앞 방식의 대체 질문이 있을 때만 나온다.
      */
     private void finish(NewGradQuestionSet set, Prepared prepared, Map<String, Map<String, String>> ready, int count, int target, int fallbacks,
-            String shortReason, LocalDateTime now) {
+            LocalDateTime now) {
         for (NewGradQuestionSet other : setRepository.findByRecruitmentIdAndApplicantNumberInAndDeletedFalse(set.getRecruitmentId(),
                 Collections.singletonList(set.getApplicantNumber()))) {
             if (other.isCurrent() && !other.getId().equals(set.getId()) && other.getAgentId().equals(set.getAgentId())
@@ -1382,7 +1322,7 @@ public class NewGradGeneration {
             set.setFailureReason("AI가 만들지 못한 질문 " + fallbacks + "개에 대체 질문을 넣었습니다.");
         } else if (count < target) {
             set.setGenerationResult(NewGradQuestionSet.SHORT);
-            set.setFailureReason(shortReason != null ? shortReason : "AI가 질문 " + target + "개 가운데 " + count + "개만 만들었습니다.");
+            set.setFailureReason("AI가 질문 " + target + "개 가운데 " + count + "개만 만들었습니다.");
         } else {
             set.setGenerationResult(NewGradQuestionSet.OK);
             set.setFailureReason(null);

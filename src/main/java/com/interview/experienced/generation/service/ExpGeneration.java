@@ -256,7 +256,7 @@ public class ExpGeneration {
         ExpQuestionSet set = new ExpQuestionSet();
         set.setApplicantNumber(applicantId);
         set.setAgentId(agent.getId());
-        set.setTargetQuestionCount(Integer.valueOf(Math.max(1, Math.min(20, agent.getMaxQuestions()))));
+        set.setTargetQuestionCount(Integer.valueOf(Math.max(1, Math.min(QuestionPrepService.MAX_QUESTIONS, agent.getMaxQuestions()))));
         set.setCreationCause(cause);
         set.setLastAttemptedAt(now);
         set.stamp(who, now);
@@ -381,58 +381,24 @@ public class ExpGeneration {
     // ---- 사전 리포트 ----
 
     /**
-     * 사전 리포트의 공통 줄을 만든다(다른 스레드에서): 그때의 첨부파일을 적고, 학력 · 경력 요약을 Agent 에 시켜(지원자마다 한 번. 2026-12-27. API 명세 18.7)
-     * 내용 칸에 넣는다. 면접 종류마다의 내용은 면접 종류별 줄이 각자 만든다({@link #executeKind}).
-     * 요약을 못 만들면 다시 시도를 기다리고, 마지막 시도에서도 못 만들면 요약 없이 끝낸다(실패로 치지 않는다: 화면은 가져온 줄을 보인다).
+     * 사전 리포트의 공통 줄을 만든다(다른 스레드에서): 그때의 첨부파일을 적는다. 내용은 없다. 면접 종류마다의 내용은 면접 종류별 줄이 각자 만든다({@link #executeKind}).
      * 끝나면(성공 · 실패) 기다리던 면접 종류별 리포트와 질문 묶음을 돌린다.
      */
     void executeReport(final String reportId) {
         working.add(reportId);
         try {
-            final boolean[] ended = { false };
-            final String applicantId = tx.execute(status -> {
+            Boolean finished = tx.execute(status -> {
                 // 잠그고 읽는다: 불러오기가 이 줄을 지우는 중이면 끝날 때까지 기다린 뒤, 지워졌으면 그만둔다(2026-12-17)
                 ExpPreInterviewReport report = reportRepository.findLocked(reportId).orElse(null);
                 if (report == null || report.isDeleted() || !ExpPreInterviewReport.RUNNING.equals(report.getGenerationStatus())) {
-                    return null;
+                    return Boolean.FALSE;
                 }
                 LocalDateTime now = Times.now();
                 report.setLastAttemptedAt(now);
                 recordFiles(report, now);
                 // 그 지원자의 줄만 읽는다(2026-12-07. 지원자마다 부르므로 전체를 읽으면 지원자 수의 제곱으로 늘어난다)
                 if (store.one(report.getApplicantNumber()).applicant(report.getApplicantNumber()) == null) {
-                    ended[0] = failReport(report, "지원자 정보가 없습니다.", false, now);
-                    return null;
-                }
-                reportRepository.save(report);
-                return report.getApplicantNumber();
-            });
-            String error = null;
-            NewGradAgentDtos.CareerSummary made = null;
-            // Agent 가 지원자 번호를 조회 주소에 그대로 넣는다. 넣을 수 없는 번호는 다시 해도 같으므로 다시 시도하지 않는다
-            final boolean retryable = applicantId == null || !applicantId.matches(PK_BREAKERS);
-            try {
-                // 오래 걸리므로 트랜잭션 밖에서 부른다
-                if (!retryable) {
-                    throw new IllegalStateException(PK_BROKEN);
-                }
-                made = applicantId == null ? null : agentClient.careerSummary(com.interview.agentconfig.dto.Track.EXPERIENCED, applicantId);
-            } catch (RuntimeException e) {
-                error = message(e);
-            }
-            final String failed = error;
-            final NewGradAgentDtos.CareerSummary summary = made;
-            Boolean finished = applicantId == null ? Boolean.valueOf(ended[0]) : tx.execute(status -> {
-                ExpPreInterviewReport report = reportRepository.findLocked(reportId).orElse(null);
-                if (report == null || report.isDeleted() || !ExpPreInterviewReport.RUNNING.equals(report.getGenerationStatus())) {
-                    return Boolean.FALSE;
-                }
-                LocalDateTime now = Times.now();
-                if (failed != null && retryable && report.getAttemptCount().intValue() < props.getGeneration().getMaxAttempts()) {
-                    return Boolean.valueOf(failReport(report, failed, true, now));
-                }
-                if (failed != null) {
-                    log.warn("경력 학력 · 경력 요약을 만들지 못해 요약 없이 끝냅니다: {} ({})", reportId, failed);
+                    return Boolean.valueOf(failReport(report, "지원자 정보가 없습니다.", false, now));
                 }
                 for (ExpPreInterviewReport other : reportRepository
                         .findByApplicantNumberInAndDeletedFalse(Collections.singletonList(report.getApplicantNumber()))) {
@@ -442,7 +408,7 @@ public class ExpGeneration {
                         reportRepository.save(other);
                     }
                 }
-                report.setContent(summary == null ? null : summary.toContent());
+                report.setContent(null);
                 report.setAiModelName(null);
                 report.setPromptVersion(null);
                 report.setGenerationStatus(ExpPreInterviewReport.SUCCEEDED);

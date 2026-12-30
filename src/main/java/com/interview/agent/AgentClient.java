@@ -1,7 +1,6 @@
 package com.interview.agent;
 
 import com.interview.agent.dto.AgentDtos;
-import com.interview.agent.dto.FollowUpTestDtos;
 
 /**
  * Agent(별도 Python 서비스) 호출의 교체 지점. API 명세 4장.
@@ -75,24 +74,8 @@ public interface AgentClient {
     com.interview.agent.dto.NewGradAgentDtos.PersonaQuestionsResponse experiencedPersonaQuestions(com.interview.agent.dto.NewGradAgentDtos.ExistingRequest request);
 
     /**
-     * 사전 리포트의 학력 · 경력 요약을 만든다(Agent 의 POST /new_grad/career_summary · /experienced/career_summary. API 명세 18.7. 2026-12-27).
-     * 지원자마다 한 번. applicantId 는 Agent 가 조회에 쓰는 지원자 pk 다(신입은 `채용 시즌 ID:접수번호`). 한 줄 요약도 줄도 없으면 오류다.
+     * 경력 면접 뒤 리포트를 만든다(POST /experienced/evaluation_report. API 명세 18.6). Agent 가 작업으로 접수하고, 끝날 때까지 이 호출이 기다린다.
+     * 면접 키만 보내고 Agent 가 만드는 동안 이 서버의 조회(18.6)를 읽어 간다. 면접의 전체 음성을 다시 받아 적은 대화가 함께 온다.
      */
-    com.interview.agent.dto.NewGradAgentDtos.CareerSummary careerSummary(com.interview.agentconfig.dto.Track track, String applicantId);
-
-    AgentDtos.EvaluationResponse evaluate(AgentDtos.EvaluationRequest request);
-
-    AgentDtos.ReportResponse createReport(AgentDtos.ReportRequest request);
-
-    /** 방 마무리(남은 음성 처리, 사후 STT 예약). */
-    AgentDtos.FinalizeResponse finalizeRoom(String roomId, boolean postStt);
-
-    /** Agent 의 운영 통계(방별 큐·마이크 연결, provider 상태). API 명세 4장의 GET /internal/v1/stats. 짧은 제한 시간으로 부른다. */
-    AgentDtos.StatsResponse stats();
-
-    /**
-     * 꼬리 질문 테스트: 샘플 답변과 저장하기 전의 지침으로 꼬리 질문을 만들어 본다(에이전트 관리의 꼬리 질문 추천 탭).
-     * Agent 의 POST /internal/v1/follow-ups/test. 지원자 정보는 보내지 않는다.
-     */
-    FollowUpTestDtos.Response followUpTest(FollowUpTestDtos.Request request);
+    AgentDtos.EvaluationReport createReport(String interviewId);
 }

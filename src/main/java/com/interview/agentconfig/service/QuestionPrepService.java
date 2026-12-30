@@ -58,6 +58,9 @@ public class QuestionPrepService {
     /** 긴 글(CLOB)의 상한. DB 는 막지 않으므로 여기서 막는다(끝없이 긴 글이 저장돼 요청마다 Agent 로 가지 않게). */
     static final int GUIDE_MAX = 4000;
 
+    /** Agent 가 받는 질문 수의 위 끝. 넘으면 Agent 가 설정 전체를 거절한다(전에 20까지 저장한 경력 에이전트가 있을 수 있다). */
+    public static final int MAX_QUESTIONS = 10;
+
     private final Agents agents;
     private final AgentRepository agentRepository;
     private final QuestionGenerationSettingRepository settingRepository;
@@ -111,7 +114,7 @@ public class QuestionPrepService {
             return null;
         }
         QuestionGenerationSetting setting = setting(agent.getId());
-        return new AgentLookupDtos.GenerationSetting(setting.getMaxQuestions(), setting.getMaxFollowUps(), TextLines.split(setting.getBan()));
+        return new AgentLookupDtos.GenerationSetting(Math.min(MAX_QUESTIONS, setting.getMaxQuestions()), setting.getMaxFollowUps(), TextLines.split(setting.getBan()));
     }
 
     @Transactional
@@ -128,7 +131,7 @@ public class QuestionPrepService {
     @Transactional
     public AgentConfigDtos.PrepDto saveSetting(String agentId, JsonNode body, CurrentUser user) {
         Agent agent = agents.get(agentId);
-        AgentConfigProperties.Range questions = props.maxQuestions(agent.getTrack());
+        AgentConfigProperties.Range questions = props.getMaxQuestions();
         AgentConfigProperties.Range followUps = props.getMaxFollowUps();
         Long maxQuestions = whole(Inputs.get(body, "maxQuestions"));
         Long maxFollowUps = whole(Inputs.get(body, "maxFollowUps"));
@@ -333,7 +336,7 @@ public class QuestionPrepService {
         QuestionGenerationSetting target = new QuestionGenerationSetting();
         target.setAgentId(to.getId());
         if (from == null) {
-            target.setMaxQuestions(props.maxQuestions(to.getTrack()).getDefaultValue());
+            target.setMaxQuestions(props.getMaxQuestions().getDefaultValue());
             target.setMaxFollowUps(props.getMaxFollowUps().getDefaultValue());
             target.stamp(AuditedRow.SYSTEM, now);
             settingRepository.save(target);
@@ -378,7 +381,7 @@ public class QuestionPrepService {
         AgentConfigDtos.PrepSetting settingDto = new AgentConfigDtos.PrepSetting(setting.getMaxQuestions(), setting.getMaxFollowUps(),
                 savedAt, savedBy);
         AgentConfigDtos.Limits limits = new AgentConfigDtos.Limits(
-                new AgentConfigDtos.Limit(props.maxQuestions(agent.getTrack()).getMin(), props.maxQuestions(agent.getTrack()).getMax()),
+                new AgentConfigDtos.Limit(props.getMaxQuestions().getMin(), props.getMaxQuestions().getMax()),
                 new AgentConfigDtos.Limit(props.getMaxFollowUps().getMin(), props.getMaxFollowUps().getMax()));
         return new AgentConfigDtos.PrepDto(nullToEmpty(setting.getBan()), savedAt, savedBy, items, settingDto, limits);
     }

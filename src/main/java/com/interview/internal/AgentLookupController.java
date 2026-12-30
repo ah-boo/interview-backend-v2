@@ -13,7 +13,9 @@ import com.interview.agent.dto.AgentLookupDtos;
 import com.interview.agentconfig.dto.InterviewType;
 import com.interview.agentconfig.dto.Track;
 import com.interview.agentconfig.service.PromptService;
+import com.interview.agentconfig.service.FollowUpSettingService;
 import com.interview.agentconfig.service.QuestionPrepService;
+import com.interview.agentconfig.service.ReportSettingService;
 import com.interview.common.ApiException;
 import com.interview.experienced.common.service.ExpTypes;
 import com.interview.experienced.generation.service.ExpAgentLookup;
@@ -25,7 +27,7 @@ import com.interview.persona.service.PersonaService;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Agent 가 사전 리포트 · 질문을 만드는 동안 읽는 조회(API 명세 18.3). 인증은 {@link InternalKeyFilter}.
+ * Agent 가 읽어 가는 조회(API 명세 18.3. 경력 면접 중 · 면접 뒤는 18.6). 인증은 {@link InternalKeyFilter}.
  * 자료는 주인 기능의 service 가 만들고 여기서는 받아서 넘기기만 한다. 신입과 경력을 받는다(경력은 18.5. 2026-12-24).
  * 경력은 Agent 쪽 유형 · 면접 종류 값을 우리 코드로 바꿔서 찾는다(CORP_CAREER → CAREER, JOB → TECH 등).
  */
@@ -37,6 +39,8 @@ public class AgentLookupController {
     private final NewGradAgentLookup newGrad;
     private final ExpAgentLookup experienced;
     private final QuestionPrepService questionPrep;
+    private final FollowUpSettingService followUps;
+    private final ReportSettingService reports;
     private final PersonaService personas;
     private final PromptService prompts;
 
@@ -69,11 +73,7 @@ public class AgentLookupController {
     public AgentLookupDtos.GenerationSetting generationSetting(@RequestParam String applicantType, @RequestParam String detailType,
             @RequestParam String interviewType) {
         Track track = track(applicantType);
-        AgentLookupDtos.GenerationSetting setting = questionPrep.lookupSetting(track, ourType(track, detailType), ourKind(track, interviewType));
-        if (setting == null) {
-            throw ApiException.notFound("AGENT_NOT_FOUND", "그 유형 · 면접 종류의 에이전트가 없거나 사용하지 않습니다.");
-        }
-        return setting;
+        return found(questionPrep.lookupSetting(track, ourType(track, detailType), ourKind(track, interviewType)));
     }
 
     /** 사용 중인 페르소나, 화면의 순서대로. Agent 는 이 순서로 페르소나별 판을 만든다. */
@@ -86,6 +86,46 @@ public class AgentLookupController {
             }
         }
         return out;
+    }
+
+    /** 페르소나 하나(면접 방의 꼬리 질문 말투). */
+    @GetMapping("/personas/{personaId}")
+    public AgentLookupDtos.Persona persona(@PathVariable String personaId) {
+        return PersonaParts.lookup(personas.get(personaId));
+    }
+
+    // ---- 경력 면접 중 · 면접 뒤(18.6). 면접 하나를 가리키는 것은 {@link com.interview.experienced.room.controller.ExpInternalRoomController} ----
+
+    @GetMapping("/follow-up-guidelines")
+    public AgentLookupDtos.FollowUpGuideline followUpGuideline(@RequestParam String applicantType, @RequestParam String detailType,
+            @RequestParam String interviewType) {
+        Track track = track(applicantType);
+        return found(followUps.lookup(track, ourType(track, detailType), ourKind(track, interviewType)));
+    }
+
+    @GetMapping("/report-guidelines")
+    public AgentLookupDtos.ReportGuideline reportGuideline(@RequestParam String applicantType, @RequestParam String detailType,
+            @RequestParam String interviewType) {
+        Track track = track(applicantType);
+        return found(reports.lookup(track, ourType(track, detailType), ourKind(track, interviewType)));
+    }
+
+    /** 저장해 둔 사전 리포트. 경력만 준다(신입은 면접 방 · 면접 뒤 리포트가 없다). */
+    @GetMapping("/applicants/{applicantId}/pre-report")
+    public AgentLookupDtos.PreReport preReport(@PathVariable String applicantId, @RequestParam String applicantType,
+            @RequestParam String interviewType) {
+        Track track = track(applicantType);
+        if (track != Track.EXPERIENCED) {
+            throw ApiException.validation("저장한 사전 리포트는 경력(EXPERIENCED)만 줍니다.");
+        }
+        return experienced.preReport(applicantId, ourKind(track, interviewType));
+    }
+
+    private static <T> T found(T setting) {
+        if (setting == null) {
+            throw ApiException.notFound("AGENT_NOT_FOUND", "그 유형 · 면접 종류의 에이전트가 없거나 사용하지 않습니다.");
+        }
+        return setting;
     }
 
     private static Track track(String applicantType) {

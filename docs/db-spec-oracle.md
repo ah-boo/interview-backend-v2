@@ -743,7 +743,7 @@ erDiagram
 | No | 칸 | 논리명 | 타입 | NULL | 키 | 설명 |
 |---|---|---|---|---|---|---|
 | 1 | `AGENT_ID` | 에이전트 ID | VARCHAR2(20 CHAR) | N | PK, 참조 | 기본 키. 어느 에이전트의 질문 준비인가(1 : 1) → ITV_AGENT_MST.AGENT_ID |
-| 2 | `MAX_QST_CNT` | 최대 질문 수 | NUMBER(2) | N |  | 신입 1~10 · 경력 1~20(2026-12-29. 구분마다의 범위는 서버가 본다). 처음 5. 신입은 사용 중인 질문 유형마다 만드는 수(2026-12-28), 경력은 면접 종류 하나의 전체 수 |
+| 2 | `MAX_QST_CNT` | 최대 질문 수 | NUMBER(2) | N |  | 면접 종류 하나의 전체 수. 1~10(2026-12-30. 범위는 서버가 보고 CHECK 는 20까지다). 처음 5 |
 | 3 | `EXPT_FLW_CNT` | 예상 꼬리 질문 수 | NUMBER(1) | N |  | 0~4. 처음 2 |
 | 4 | `BAN_QST` | 금지 질문 | VARCHAR2(1000 CHAR) | Y |  | 공통 금지 질문. 이 에이전트의 모든 질문 유형에 쓴다 |
 | 5 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM |
@@ -1346,7 +1346,7 @@ erDiagram
 | 8 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
 | 9 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때. 처음에는 등록일과 같다. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25). 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
 | 10 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다 |
-| 11 | `CONT` | 내용 | CLOB | Y |  | 2026-12-27 부터 만든 줄은 학력 · 경력 요약(JSON 하나: headline · career[label · text]. 지원자마다 AI 를 한 번 불러 만든다. 못 만들었으면 NULL). 2026-12-24 ~ 26 에 만든 줄은 늘 NULL(면접 종류마다의 내용은 ITV_NEW_TYPE_RPT 에 있다). 그전에 만든 줄은 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded). 다 만들기 전 · 실패는 NULL |
+| 11 | `CONT` | 내용 | CLOB | Y |  | 2026-12-24 부터 만든 줄은 늘 NULL(12-27 ~ 29 에 만든 줄은 학력 · 경력 요약. 면접 종류마다의 내용은 ITV_NEW_TYPE_RPT 에 있다). 그전에 만든 줄은 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded). 다 만들기 전 · 실패는 NULL |
 | 12 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류. 다 만들면 NULL |
 | 13 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 모델. 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
 | 14 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버가 정한 글자. 지금 new-agent-report-v1, 그전 common-report-v2). 다 만든 줄만 채운다(만드는 중 · 실패는 NULL) |
@@ -1463,7 +1463,7 @@ erDiagram
 | 12 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름) |
 | 13 | `REGEN_SCOPE` | 만든 범위 | VARCHAR2(20 CHAR) | N |  | ALL(전체. 처음 · 저녁 자동 생성 · 페르소나 묶음도) · SELECTED(고른 질문만 다시 만듦. 바탕 묶음이 꼭 있다) |
 | 14 | `REGEN_NEED_YN` | 다시 만들기 필요 여부 | VARCHAR2(1 CHAR) | N |  | 다시 만들 것인가 |
-| 15 | `TRGT_QST_CNT` | 목표 질문 수 | NUMBER(3) | N |  | 1~999. 만들기 시작할 때의 사용 중인 질문 유형 수 × 질문 준비의 질문 수를 적는다(2026-12-28 부터 질문 유형마다 그 수만큼 만든다. 사용 중인 유형이 없으면 질문 수 그대로) |
+| 15 | `TRGT_QST_CNT` | 목표 질문 수 | NUMBER(3) | N |  | 1~999. 만들기 시작할 때의 질문 준비의 질문 수를 적는다(2026-12-30. 12-28 ~ 29 에는 질문 유형 수 × 질문 수) |
 | 16 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
 | 17 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때. 처음에는 등록일과 같다. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25). 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다 |
 | 18 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다 |
@@ -1930,10 +1930,10 @@ erDiagram
 | 6 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
 | 7 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25) |
 | 8 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
-| 9 | `CONT` | 내용 | CLOB | Y |  | 2026-12-27 부터 만든 줄은 학력 · 경력 요약(JSON 하나: headline · career[label · text]. 지원자마다 AI 를 한 번 불러 만든다. 못 만들었으면 NULL). 2026-12-24 ~ 26 에 만든 줄은 늘 NULL(면접 종류마다의 내용은 ITV_EXP_TYPE_RPT 에 있다). 그전에 만든 줄은 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded) |
+| 9 | `CONT` | 내용 | CLOB | Y |  | 2026-12-24 부터 만든 줄은 늘 NULL(12-27 ~ 29 에 만든 줄은 학력 · 경력 요약. 면접 종류마다의 내용은 ITV_EXP_TYPE_RPT 에 있다). 그전에 만든 줄은 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded) |
 | 10 | `FAIL_RSN` | 실패 까닭 | VARCHAR2(1000 CHAR) | Y |  | 다시 시도 기다림 · 실패면 마지막 오류. 다 만들면 NULL |
-| 11 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 2026-12-24 부터 만든 줄은 늘 NULL(학력 · 경력 요약의 모델은 적지 않는다). 그전에 만든 줄은 만들 때 쓴 모델 |
-| 12 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 2026-12-24 부터 만든 줄은 늘 NULL(학력 · 경력 요약에는 판을 두지 않았다). 그전에 만든 줄은 만들 때 쓴 지시문 판(common-report-v2) |
+| 11 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 2026-12-24 부터 만든 줄은 늘 NULL. 그전에 만든 줄은 만들 때 쓴 모델 |
+| 12 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 2026-12-24 부터 만든 줄은 늘 NULL. 그전에 만든 줄은 만들 때 쓴 지시문 판(common-report-v2) |
 | 13 | `GEN_DT` | 생성 완료 일시 | TIMESTAMP | Y |  | 다 만든 때 |
 | 14 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 만들기를 시작한 사람의 녹스아이디(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM |
 | 15 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
@@ -2049,7 +2049,7 @@ erDiagram
 | 10 | `GEN_RSLT` | 생성 결과 | VARCHAR2(20 CHAR) | N |  | 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED |
 | 11 | `CRT_CAUSE` | 만든 까닭 | VARCHAR2(30 CHAR) | N |  | FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) · PREVIOUS_INTERVIEW(기술면접의 AI 리포트가 끝나 HR면접 것을 다시 만듦, 자동. 2026-12-21) |
 | 12 | `REGEN_SCOPE` | 만든 범위 | VARCHAR2(20 CHAR) | N |  | ALL(전체) · SELECTED(고른 질문만) |
-| 13 | `TRGT_QST_CNT` | 목표 질문 수 | NUMBER(2) | N |  | 1~20(2026-12-29 앞에는 10까지). 질문 준비의 최대 질문 수를 옮겨 적는다 |
+| 13 | `TRGT_QST_CNT` | 목표 질문 수 | NUMBER(2) | N |  | 1~10(2026-12-30. CHECK 는 20까지다). 질문 준비의 최대 질문 수를 옮겨 적는다 |
 | 14 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번) |
 | 15 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | N |  | 마지막으로 시도를 시작한 때. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25) |
 | 16 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
@@ -2214,7 +2214,7 @@ erDiagram
 | 2 | `RPT_STAT` | 리포트 상태 | VARCHAR2(20 CHAR) | N |  | PENDING(대기) · RUNNING(하는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(됨) · FAILED(실패) · SKIPPED(하지 않음) |
 | 3 | `CONT` | 내용 | CLOB | Y |  | 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용, 확인할 점마다 확인됐는지). 만들기 전이면 NULL |
 | 4 | `AI_MODEL_NM` | AI 모델 이름 | VARCHAR2(100 CHAR) | Y |  | 만들 때 쓴 AI 모델 이름 |
-| 5 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 interview-report-v4. 12/14 설계 공통 규칙 B4, 2026-12-15. v4 는 2026-12-25: 리포트 작성 설정대로 쓴다) |
+| 5 | `PROMPT_VER` | 지시문 판 | VARCHAR2(30 CHAR) | Y |  | 만들 때 쓴 지시문 판(서버 글자 interview-report-v5. 12/14 설계 공통 규칙 B4, 2026-12-15. v5 는 2026-12-30: Agent 원본이 만든다) |
 | 6 | `ATMPT_CNT` | 시도 횟수 | NUMBER(3) | N |  | 처음 0. 시도를 시작할 때마다 1씩 는다. 다시 받아 적은 말이 와 다시 만들면 0. 최대는 서버 설정(지금 3번) |
 | 7 | `LAST_ATMPT_DT` | 마지막 시도 일시 | TIMESTAMP | Y |  | 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다 |
 | 8 | `NEXT_ATMPT_DT` | 다음 시도 일시 | TIMESTAMP | Y |  | 다음에 다시 시도할 때. RETRY 일 때만 |
@@ -2339,7 +2339,7 @@ erDiagram
 | 2 | `INTV_SESS_ID` | 면접 방 ID | VARCHAR2(20 CHAR) | N | 참조 | 어느 방의 말인가 → ITV_EXP_INTV_SESS.INTV_SESS_ID |
 | 3 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | Y | 참조 | 어느 질문에 대한 말인가 → ITV_EXP_QST_DTL.QST_ID. 모르면 NULL |
 | 4 | `TRNSCR_SRC` | 받아 적기 출처 | VARCHAR2(10 CHAR) | N |  | LIVE(면접 중 실시간) · POST(면접 뒤 전체 음성을 다시 받아 적음). POST 는 받을 때마다 앞의 줄을 실제로 지우고 새로 넣는다 |
-| 5 | `SEQ` | 순번 | NUMBER(10,0) | N |  | 방 · 출처 안의 순번(1부터) |
+| 5 | `SEQ` | 순번 | NUMBER(10,0) | N |  | 방 · 출처 안의 순번(1부터). 면접 방이 새로 열리면 앞서 받아 적은 LIVE 줄은 0 이하로 옮긴다(2026-12-30. Agent 가 다시 1부터 센다) |
 | 6 | `SPKR` | 말한 사람 | VARCHAR2(20 CHAR) | N |  | INTERVIEWER(면접위원) · CANDIDATE(지원자) · UNKNOWN(미확인) |
 | 7 | `SPKR_MTHD` | 말한 사람 판정 방법 | VARCHAR2(20 CHAR) | Y |  | 말한 사람을 어떻게 알아냈나 MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL |
 | 8 | `RAW_TXT` | 받아 적은 글 | VARCHAR2(1000 CHAR) | Y |  | 받아 적은 그대로(비어 있으면 다듬은 글). 둘 다 빈 말은 넣지 않는다. 1000자를 넘는 부분은 서버가 자른다 |
@@ -2409,7 +2409,7 @@ erDiagram
 | 2 | `USR_ID` | 면접위원 녹스아이디 | VARCHAR2(75 CHAR) | N |  | 누구의 표시인가(손으로 누른 사람. 받아 적은 말로 저절로 붙으면 메인 면접위원) |
 | 3 | `QST_ID` | 질문 ID | VARCHAR2(20 CHAR) | Y | 참조 | 물은 준비된 질문 · 예상 꼬리 질문 → ITV_EXP_QST_DTL.QST_ID |
 | 4 | `RCMD_ID` | 추천 ID | VARCHAR2(20 CHAR) | Y | 참조 | 물은 꼬리 질문(답변에서 만든 것) → ITV_EXP_FLW_RCMD.RCMD_ID |
-| 5 | `ASK_SEQ` | 표시 때 말 순번 | NUMBER(10,0) | Y |  | 표시한 때의 받아 적은 말 순번 |
+| 5 | `ASK_SEQ` | 표시 때 말 순번 | NUMBER(10,0) | Y |  | 표시한 때의 받아 적은 말 순번. 면접 방이 새로 열리면 말과 함께 0 이하로 옮긴다(2026-12-30) |
 | 6 | `REG_ID` | 등록아이디 | VARCHAR2(75 CHAR) | N |  | 표시한 면접위원의 녹스아이디 |
 | 7 | `REG_DT` | 등록일 | TIMESTAMP | N |  | 넣은 때 |
 | 8 | `UPD_ID` | 수정아이디 | VARCHAR2(75 CHAR) | N |  | 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다 |

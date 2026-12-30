@@ -72,15 +72,15 @@ class ExpRoomWritesTest extends ApiTestSupport {
         }
         assertThat(sessionRepository.findAll().stream().filter(s -> key.equals(s.getInterviewId()) && !s.isDeleted()).count()).isEqualTo(1);
 
-        // Agent 가 같은 추천(clientId)을 다시 보내면 새로 저장하지 않는다(같은 묶음 안에서도)
-        String once = "{\"basedOnSeq\":0,\"model\":\"fake-fast\",\"items\":[{\"clientId\":\"w-1\",\"text\":\"맡은 역할은 무엇이었나요?\",\"origin\":\"ANSWER\"},"
-                + "{\"clientId\":\"w-1\",\"text\":\"맡은 역할은 무엇이었나요?\",\"origin\":\"ANSWER\"}]}";
-        assertThat(internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups", once).expect(200).json.get("saved").asInt()).isEqualTo(1);
-        assertThat(internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups", once).expect(200).json.get("saved").asInt()).isZero();
+        // Agent 가 같은 추천(id)을 다시 보내면 새로 저장하지 않는다(같은 묶음 안에서도)
+        final String agentUrl = "/internal/v1/interviews/" + key;
+        String once = "{\"basedOnSeq\":1,\"items\":[{\"id\":\"w-1\",\"text\":\"맡은 역할은 무엇이었나요?\",\"origin\":\"LIVE\",\"questionId\":null},"
+                + "{\"id\":\"w-1\",\"text\":\"맡은 역할은 무엇이었나요?\",\"origin\":\"LIVE\",\"questionId\":null}]}";
+        assertThat(internal(HttpMethod.POST, agentUrl + "/follow-ups", once).expect(200).json.get("saved").asInt()).isEqualTo(1);
+        assertThat(internal(HttpMethod.POST, agentUrl + "/follow-ups", once).expect(200).json.get("saved").asInt()).isZero();
         assertThat(recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId)).hasSize(1);
         final String recId = recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId).get(0).getId();
-        // 추천에 모델 이름(Agent 가 보낸 model)과 지시문 판을 남긴다(12/14 설계 공통 규칙 B4. 2026-12-15)
-        assertThat(recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId).get(0).getAiModelName()).isEqualTo("fake-fast");
+        // 추천에 지시문 판을 남긴다(12/14 설계 공통 규칙 B4. 2026-12-15). 모델 이름은 Agent 가 보내지 않는다
         assertThat(recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId).get(0).getPromptVersion()).isEqualTo(ExpRoomCallbacks.PROMPT_FOLLOW_UP);
 
         // 같은 채택이 겹쳐 들어와도 500 이 나지 않는다
@@ -112,127 +112,118 @@ class ExpRoomWritesTest extends ApiTestSupport {
         }
         assertThat(markRepository.findByUserIdAndQuestionIdIn(firstNo, java.util.Collections.singletonList(qid))).hasSize(1);
 
-        // 방 정보(2026-12-24): 숨겨 둔 예상 꼬리 질문은 그 준비된 질문의 followUps 로, 확인할 점과 저장된 실시간 전사의 끝도 함께 싣는다
-        api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/ticket", "{\"audio\":true}").expect(200); // 첫째가 메인 면접위원
-        JsonNode context = internal(HttpMethod.GET, "/internal/v1/rooms/" + roomId + "/context", null).expect(200).json;
-        assertThat(context.get("lastSeq").asInt()).isZero();
-        assertThat(context.get("lastEndMs").asLong()).isZero();
-        assertThat(context.get("checkPoints").isArray()).isTrue();
+        // 방 정보(18.6): 숨겨 둔 예상 꼬리 질문도 그 준비된 질문의 follow_ups 로 함께 싣는다
+        setStatus(roomId, com.interview.experienced.room.entity.ExpInterviewSession.LIVE); // 앞으로의 면접이라 시작 단추로는 열 수 없다
+        final String ticket = api(HttpMethod.POST, first, "/api/v1/rooms/" + roomId + "/ticket", "{\"audio\":true}").expect(200).json.get("ticket").asText();
+        JsonNode context = internal(HttpMethod.GET, agentUrl + "/live-context", null).expect(200).json;
         JsonNode parent = null;
         for (JsonNode q : context.get("questions")) {
-            assertThat(q.get("followUps").isArray()).isTrue();
-            parent = parent == null && q.get("followUps").size() > 0 ? q : parent;
+            parent = parent == null && q.get("follow_ups").size() > 0 && !qid.equals(q.get("question_id").asText()) ? q : parent;
         }
         assertThat(parent).as("예상 꼬리 질문이 딸린 준비된 질문").isNotNull();
-        final String expectedId = parent.get("followUps").get(0).get("id").asText();
-        assertThat(context.get("questions").toString()).doesNotContain("\"id\":\"" + expectedId + "\",\"source\"");
+        final String parentId = parent.get("question_id").asText();
+        final String expectedId = parent.get("follow_ups").get(0).get("follow_up_id").asText();
+        assertThat(parent.get("evaluation_guide").isTextual()).isTrue(); // Agent 는 null 인 글 칸을 받지 않는다
 
-        // 미리 만든 추천: 글이 달라도 Agent 가 보낸 질문 ID 로 찾는다. 모르는 ID 이고 글도 다르면 ANSWER 로 남긴다
-        String preparedItems = "{\"basedOnSeq\":0,\"items\":[{\"clientId\":\"p-" + expectedId + "\",\"text\":\"다른 말투로 적은 글\",\"rationale\":\"\","
-                + "\"origin\":\"PREPARED\",\"preparedQuestionId\":\"" + expectedId + "\"},{\"clientId\":\"p-none\",\"text\":\"목록에 없는 질문\","
-                + "\"origin\":\"PREPARED\",\"preparedQuestionId\":\"EQI2099010199999999\"}]}";
-        assertThat(internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/follow-ups", preparedItems).expect(200).json.get("saved").asInt()).isEqualTo(2);
-        String preparedRec = null;
-        for (JsonNode f : apiGet(first, "/api/v1/rooms/" + roomId + "/follow-ups").expect(200).json.get("items")) {
-            if (("p-" + expectedId).equals(f.get("clientId").asText())) {
-                preparedRec = f.get("id").asText();
-                assertThat(f.get("origin").asText()).isEqualTo("PREPARED");
-                assertThat(f.get("preparedQuestionId").asText()).isEqualTo(expectedId);
-            } else {
-                assertThat(f.get("origin").asText()).isEqualTo("ANSWER");
-                assertThat(f.get("preparedQuestionId").isNull()).isTrue();
-            }
+        // 입장권 확인(18.6): 그 면접의 방에서 받은 것만 통한다
+        JsonNode valid = internal(HttpMethod.POST, agentUrl + "/ticket/verify", "{\"ticket\":\"" + ticket + "\"}").expect(200).json;
+        assertThat(valid.get("valid").asBoolean()).isTrue();
+        assertThat(valid.get("can_send_audio").asBoolean()).isTrue();
+        assertThat(valid.get("interviewer_id").asText()).isEqualTo(firstNo);
+        String listening = api(HttpMethod.POST, second, "/api/v1/rooms/" + roomId + "/ticket", "{\"audio\":false}").expect(200).json.get("ticket").asText();
+        assertThat(internal(HttpMethod.POST, agentUrl + "/ticket/verify", "{\"ticket\":\"" + listening + "\"}").expect(200).json.get("can_send_audio")
+                .asBoolean()).isFalse();
+        for (String url : new String[] { agentUrl, "/internal/v1/interviews/EIV2099010199999999" }) {
+            String wrong = agentUrl.equals(url) ? ticket.substring(0, ticket.length() - 4) + "AAAA" : ticket;
+            assertThat(internal(HttpMethod.POST, url + "/ticket/verify", "{\"ticket\":\"" + wrong + "\"}").expect(200).json.get("valid").asBoolean()).isFalse();
         }
-        assertThat(preparedRec).isNotNull();
-        for (com.interview.experienced.room.entity.ExpFollowUpRecommendation r : recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId)) {
-            if (r.getId().equals(preparedRec)) {
-                assertThat(r.getQuestionId()).as("그 예상 꼬리 질문의 부모 질문").isEqualTo(parent.get("id").asText());
-                assertThat(r.getPromptVersion()).isNull();
-            }
-        }
-        // 메인 면접위원이 채택하면 보이는 질문이 되어 followUps 에서 빠지고 questions 로 온다
-        assertThat(api(HttpMethod.POST, first, "/api/v1/follow-ups/" + preparedRec + "/use", null).expect(200).json.get("id").asText()).isEqualTo(expectedId);
-        JsonNode after = internal(HttpMethod.GET, "/internal/v1/rooms/" + roomId + "/context", null).expect(200).json;
-        assertThat(after.get("questions").toString()).contains("\"id\":\"" + expectedId + "\",\"source\"");
-        for (JsonNode q : after.get("questions")) {
-            assertThat(q.path("followUps").toString()).doesNotContain(expectedId);
-        }
+        assertThat(internal(HttpMethod.POST, agentUrl + "/ticket/verify", "{}").expect(200).json.get("valid").asBoolean()).isFalse();
 
         // 받아 적은 말의 question_id: 준비된 질문은 남기고, 채택한 추천(EFR) · 모르는 ID 는 비운다
-        String utterances = "{\"items\":[" + utterance(1, qid) + "," + utterance(2, recId) + "," + utterance(3, "EQI2099010199999999") + "]}";
-        internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/utterances", utterances).expect(200);
+        internal(HttpMethod.POST, agentUrl + "/utterances", utterance(1, parentId)).expect(200);
+        internal(HttpMethod.POST, agentUrl + "/utterances", utterance(2, recId)).expect(200);
+        internal(HttpMethod.POST, agentUrl + "/utterances", utterance(3, "EQI2099010199999999")).expect(200);
         List<String> stored = new ArrayList<String>();
-        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId,
-                ExpInterviewUtterance.LIVE)) {
+        for (ExpInterviewUtterance u : live(roomId)) {
             stored.add(u.getQuestionId());
         }
-        assertThat(stored).containsExactly(qid, null, null);
+        assertThat(stored).containsExactly(parentId, null, null);
 
-        // 표가 받지 않는 값이 와도 묶음 전체를 잃지 않는다(설계의 CHECK · raw_text 는 비지 않는다):
+        // 준비된 질문을 물었으면(1번 발화) 서버가 그 예상 꼬리 질문을 추천으로 넣는다(PREPARED). 다시 표시해도 한 번뿐이다
+        api(HttpMethod.PATCH, second, "/api/v1/questions/" + parentId, body).expect(200);
+        int prepared = 0;
+        String preparedRec = null;
+        for (com.interview.experienced.room.entity.ExpFollowUpRecommendation r : recommendationRepository.findByInterviewSessionIdOrderByIdAsc(roomId)) {
+            if ("PREPARED".equals(r.getOriginKind())) {
+                prepared++;
+                assertThat(r.getQuestionId()).as("그 예상 꼬리 질문의 부모 질문").isEqualTo(parentId);
+                assertThat(r.getAgentRecommendationKey()).isEqualTo("p-" + r.getPreparedQuestionId());
+                assertThat(r.getUtteranceId()).as("물은 말").isNotNull();
+                assertThat(r.getPromptVersion()).isNull();
+                preparedRec = expectedId.equals(r.getPreparedQuestionId()) ? r.getId() : preparedRec;
+            }
+        }
+        assertThat(prepared).isEqualTo(parent.get("follow_ups").size());
+        assertThat(preparedRec).isNotNull();
+        assertThat(api(HttpMethod.POST, first, "/api/v1/follow-ups/" + preparedRec + "/use", null).expect(200).json.get("id").asText()).isEqualTo(expectedId);
+
+        // 표가 받지 않는 값이 와도 말을 잃지 않는다(설계의 CHECK · raw_text 는 비지 않는다):
         // 모르는 화자는 UNKNOWN, 모르는 판정 방법 · NONE 은 비우고, 말이 빈 줄은 저장하지 않으며, 원문이 비고 보정 글만 있으면 그 글을 원문으로 둔다
-        String odd = "{\"items\":[" + line(4, "HOST", "MAGIC", "모르는 값의 말", "모르는 값의 말.") + "," + line(5, "CANDIDATE", "LLM", "", "") + ","
-                + line(6, "CANDIDATE", "NONE", "   ", "보정 글만") + "," + line(7, "", "LLM", "화자 없는 말", "") + "]}";
-        assertThat(internal(HttpMethod.POST, "/internal/v1/rooms/" + roomId + "/utterances", odd).expect(200).json.get("saved").asInt()).isEqualTo(3);
+        String[] odd = { line(4, "HOST", "MAGIC", "모르는 값의 말", "모르는 값의 말."), line(5, "CANDIDATE", "LLM", "", ""),
+                line(6, "CANDIDATE", "NONE", "   ", "보정 글만"), line(7, "", "LLM", "화자 없는 말", ""), line(8, "CANDIDATE", "FIXED_ROLE", "고정한 역할", "") };
+        int saved = 0;
+        for (String one : odd) {
+            saved += internal(HttpMethod.POST, agentUrl + "/utterances", one).expect(200).json.get("saved").asInt();
+        }
+        assertThat(saved).isEqualTo(4);
         List<String> lines = new ArrayList<String>();
-        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId,
-                ExpInterviewUtterance.LIVE)) {
+        for (ExpInterviewUtterance u : live(roomId)) {
             if (u.getSequenceNumber().intValue() >= 4) {
                 lines.add(u.getSequenceNumber() + "|" + u.getSpeaker() + "|" + u.getSpeakerMethod() + "|" + u.getRawText());
             }
         }
-        assertThat(lines).containsExactly("4|UNKNOWN|null|모르는 값의 말", "6|CANDIDATE|null|보정 글만", "7|UNKNOWN|LLM|화자 없는 말");
-        JsonNode resumed = internal(HttpMethod.GET, "/internal/v1/rooms/" + roomId + "/context", null).expect(200).json;
-        assertThat(resumed.get("lastSeq").asInt()).isEqualTo(7);
-        assertThat(resumed.get("lastEndMs").asLong()).isEqualTo(7500L);
+        assertThat(lines).containsExactly("4|UNKNOWN|null|모르는 값의 말", "6|CANDIDATE|null|보정 글만", "7|UNKNOWN|LLM|화자 없는 말", "8|CANDIDATE|CHANNEL|고정한 역할");
 
-        // 보정 전사도 같다: 말이 빈 줄만 빠진다
-        String refined = "{\"sttModel\":\"fake-stt\",\"items\":[" + line(1, "INTERVIEWER", "CHANNEL", "보정한 말", "보정한 말.") + ","
-                + line(2, "NARRATOR", "GUESS", "", "") + "]}";
-        assertThat(internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript", refined).expect(200).json.get("saved").asInt())
-                .isEqualTo(1);
-        List<ExpInterviewUtterance> post = utteranceRepository
-                .findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId, ExpInterviewUtterance.POST);
-        assertThat(post).hasSize(1);
-        assertThat(post.get(0).getSpeakerMethod()).isEqualTo("CHANNEL");
-
-        // 말이 하나도 없는 보정 전사(칸 이름이 다르게 온 것도 같다)는 거절하고 있던 것을 그대로 둔다(2026-12-24)
-        for (String bad : new String[] { line(1, "CANDIDATE", "LLM", "", " "), "{\"seq\":1,\"text\":\"다른 칸 이름\"}" }) {
-            internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript", "{\"items\":[" + bad + "]}").expect(400);
-        }
-        assertThat(utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId,
-                ExpInterviewUtterance.POST)).hasSize(1);
-
-        // 유니크가 없어도(2026-12-17) 겹쳐 들어온 것이 두 줄이 되지 않는다: 통째로 바꾸기 넷을 한꺼번에, 한 묶음 안의 같은 순번
-        final String again = "{\"sttModel\":\"fake-stt\",\"items\":[" + line(1, "INTERVIEWER", "CHANNEL", "다시 보정", "다시 보정.") + ","
-                + line(2, "CANDIDATE", "CHANNEL", "둘째 말", "둘째 말.") + "," + line(2, "CANDIDATE", "CHANNEL", "겹친 순번", "겹친 순번.") + "]}";
+        // 겹쳐 들어온 같은 순번은 한 줄(유니크가 없다. 2026-12-17)
         for (Result r : together(4, new Call() {
             @Override
             public Result call(int i) throws Exception {
-                return internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript", again);
+                return internal(HttpMethod.POST, agentUrl + "/utterances", line(9, "CANDIDATE", "LLM", "겹친 말", "겹친 말."));
             }
         })) {
-            assertThat(r.expect(200).json.get("saved").asInt()).isEqualTo(2);
+            r.expect(200);
         }
+        assertThat(live(roomId)).hasSize(8);
+
+        // 모두 나갔다 다시 들어오면 Agent 는 새 방을 열고 순번을 1부터 다시 센다(18.6): 앞의 말은 0 이하로 밀려 그대로 남는다
+        int askedAt = markRepository.findByUserIdAndQuestionIdIn(firstNo, java.util.Collections.singletonList(parentId)).get(0).getAskedAtSequenceNumber();
+        internal(HttpMethod.GET, agentUrl + "/live-context", null).expect(200);
+        internal(HttpMethod.POST, agentUrl + "/utterances", line(1, "CANDIDATE", "MANUAL", "다시 들어온 뒤의 말", "")).expect(200);
         List<Integer> seqs = new ArrayList<Integer>();
-        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId,
-                ExpInterviewUtterance.POST)) {
+        for (ExpInterviewUtterance u : live(roomId)) {
             seqs.add(u.getSequenceNumber());
         }
-        assertThat(seqs).containsExactly(1, 2);
+        assertThat(seqs).containsExactly(-8, -7, -6, -5, -3, -2, -1, 0, 1);
+        assertThat(markRepository.findByUserIdAndQuestionIdIn(firstNo, java.util.Collections.singletonList(parentId)).get(0).getAskedAtSequenceNumber())
+                .as("물은 때도 함께 밀린다").isEqualTo(askedAt - 9);
 
-        // 면접 도중 Agent 가 다시 켜졌을 때(2026-12-24): afterSeq 까지는 받아 적은 말을 그대로 옮겨 적고 그 뒤에 붙인다. 다시 와도 결과가 같다
-        String tail = "{\"sttModel\":\"fake-stt\",\"afterSeq\":6,\"items\":[" + line(7, "CANDIDATE", "CHANNEL", "뒤의 말", "뒤의 말.") + ","
-                + line(8, "CANDIDATE", "CHANNEL", "끝 말", "끝 말.") + "]}";
-        for (int i = 0; i < 2; i++) {
-            assertThat(internal(HttpMethod.PUT, "/internal/v1/rooms/" + roomId + "/refined-transcript", tail).expect(200).json.get("saved").asInt())
-                    .isEqualTo(7);
-        }
-        List<String> kept = new ArrayList<String>();
-        for (ExpInterviewUtterance u : utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId,
-                ExpInterviewUtterance.POST)) {
-            kept.add(u.getSequenceNumber() + "|" + u.getRawText());
-        }
-        assertThat(kept).containsExactly("1|질문", "2|질문", "3|질문", "4|모르는 값의 말", "6|보정 글만", "7|뒤의 말", "8|끝 말");
+        // 리포트에 쓰는 기록(18.6): 물었음으로 표시한 질문과 손으로 고친 말만
+        JsonNode report = internal(HttpMethod.GET, agentUrl + "/report-context", null).expect(200).json;
+        assertThat(report.get("asked_questions").toString()).contains("\"question_id\":\"" + parentId + "\"").contains("PREPARED");
+        assertThat(report.get("speaker_fixes")).hasSize(1);
+        assertThat(report.get("speaker_fixes").get(0).get("text").asText()).isEqualTo("다시 들어온 뒤의 말");
+        setStatus(roomId, com.interview.experienced.room.entity.ExpInterviewSession.CREATED); // 다른 테스트가 같은 DB 를 쓴다
+    }
+
+    private void setStatus(String roomId, String status) {
+        com.interview.experienced.room.entity.ExpInterviewSession room = sessionRepository.findById(roomId).get();
+        room.setSessionStatus(status);
+        room.setStartedAt("CREATED".equals(status) ? null : com.interview.common.Times.now());
+        sessionRepository.save(room);
+    }
+
+    private List<ExpInterviewUtterance> live(String roomId) {
+        return utteranceRepository.findByInterviewSessionIdAndTranscriptSourceAndDeletedFalseOrderBySequenceNumberAsc(roomId, ExpInterviewUtterance.LIVE);
     }
 
     private static String line(int seq, String speaker, String method, String raw, String refined) {

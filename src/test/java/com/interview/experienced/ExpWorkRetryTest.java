@@ -125,8 +125,7 @@ class ExpWorkRetryTest extends ApiTestSupport {
     }
 
     @Test
-    void laterAttemptsStillFinalizeTheRoomUntilRefined() throws Exception {
-        // 첫 시도가 Agent finalize 를 부르기 전에 실패했다고 둔다(시도 1번, 다시 받아 적은 말 없음): 둘째 시도도 finalize 를 부른다(N9)
+    void failedReportsRetryUnlessTheAudioIsMissing() throws Exception {
         final String admin = login("E1001");
         api(HttpMethod.POST, admin, "/api/v1/experienced/applicant-sync", null).expect(200);
         String today = Times.today().toString();
@@ -140,30 +139,32 @@ class ExpWorkRetryTest extends ApiTestSupport {
         assertThat(row).isNotNull();
         realKey = row.get("interviewId").asText();
         String interviewer = login(row.get("interviewers").get(0).get("employeeNo").asText());
-        final String roomId = api(HttpMethod.POST, interviewer, "/api/v1/interviews/" + realKey + "/room", null).expect(200).json.get("id").asText();
+        api(HttpMethod.POST, interviewer, "/api/v1/interviews/" + realKey + "/room", null).expect(200);
         final FakeAgentClient fake = (FakeAgentClient) agentClient;
-        final int before = Collections.frequency(fake.getFinalizedRooms(), roomId);
-        report(realKey, ExpInterviewReport.RETRY, 1, Times.now().minusMinutes(10));
-        reportWork.runOne(realKey);
-        await("둘째 시도의 finalize", new Callable<Boolean>() {
-            @Override
-            public Boolean call() {
-                return Collections.frequency(fake.getFinalizedRooms(), roomId) > before;
-            }
-        });
-        awaitStatus(realKey, ExpInterviewReport.SUCCEEDED);
-
-        // 다시 받아 적은 말이 오지 않는다는 알림(2026-12-24): 받아 적은 말로 만든 리포트로 메일을 보내게 줄을 넣는다.
-        // 다시 시도한다는 알림에는 넣지 않는다. 메일 설정은 이 확인 동안만 켠다
-        String events = "/internal/v1/rooms/" + roomId + "/events";
+        // 메일 설정은 이 확인 동안만 켠다
         String mode = mailProperties.getMode();
         mailProperties.setMode("log");
         try {
-            internal(HttpMethod.POST, events, "{\"type\":\"POST_STT_FAILED\",\"message\":\"m\",\"data\":{\"willRetry\":true}}").expect(200);
+            // Agent 의 장애는 다시 시도하고, 음성이 없는 것은 다시 해도 같으므로 바로 실패로 둔다. 실패한 리포트로는 메일을 보내지 않는다
+            fake.failReports("AGENT_UNAVAILABLE");
+            report(realKey, ExpInterviewReport.PENDING, 0, null);
+            reportWork.runOne(realKey);
+            awaitStatus(realKey, ExpInterviewReport.RETRY);
+            fake.failReports("AUDIO_NOT_FOUND");
+            report(realKey, ExpInterviewReport.PENDING, 0, null);
+            reportWork.runOne(realKey);
+            awaitStatus(realKey, ExpInterviewReport.FAILED);
+            assertThat(reportRepository.findById(realKey).get().getAttemptCount()).isEqualTo(1);
             assertThat(mailRepository.existsByInterviewId(realKey)).isFalse();
-            internal(HttpMethod.POST, events, "{\"type\":\"POST_STT_FAILED\",\"message\":\"m\",\"data\":{\"willRetry\":false}}").expect(200);
-            assertThat(mailRepository.existsByInterviewId(realKey)).isTrue();
+
+            fake.failReports(null);
+            report(realKey, ExpInterviewReport.RETRY, 1, Times.now().minusMinutes(10));
+            reportWork.runOne(realKey);
+            awaitStatus(realKey, ExpInterviewReport.SUCCEEDED);
+            assertThat(fake.getReportedInterviews()).contains(realKey);
+            assertThat(mailRepository.existsByInterviewId(realKey)).as("리포트가 저장되면 메일 줄을 넣는다").isTrue();
         } finally {
+            fake.failReports(null);
             mailProperties.setMode(mode);
         }
     }
@@ -194,7 +195,6 @@ class ExpWorkRetryTest extends ApiTestSupport {
         work.runOnce();
         assertThat(mail("T9001").getAttemptCount()).isZero();
         assertThat(mail("T9001").getDeliveryStatus()).isEqualTo(ExpInterviewReport.PENDING);
-        assertThat(work.requestIfNone(MAIL)).as("메일 줄이 이미 있으면 다시 넣지 않는다").isZero();
         report(MAIL, ExpInterviewReport.SUCCEEDED, 1, Times.now());
         // 사내 사람 정보에 없는 사번이라 주소가 없어 실패: max-attempts 번까지 RETRY, 그다음 FAILED
         work.runOnce();

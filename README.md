@@ -6,7 +6,7 @@ AI(요약, 질문, STT, 보고서)는 별도 서비스인 Agent 가 하고, 백�
 ```
 브라우저(Vue) ──REST /api/v1 (JWT)──▶ 백엔드(이 레포) ── JPA ──▶ Oracle (local 은 H2)
      │                                   │  ▲
-     │                     X-Internal-Key│  │ 콜백 · 조회 /internal/v1
+     │                          X-API-Key│  │ 저장 · 조회 /internal/v1
      └──WebSocket (입장권)──────────────▶ Agent(Python) ──▶ 사내 LLM / Whisper
 ```
 
@@ -69,8 +69,8 @@ jar 로 실행할 때는 프로파일을 반드시 지정한다: `SPRING_PROFILE
 | `SPRING_PROFILES_ACTIVE` | 전부 | (bootRun 은 `local`) | 프로파일 |
 | `SERVER_PORT` | 전부 | `8080` | 포트 |
 | `JWT_SECRET` | 전부 | local 만 개발용 값 | access 토큰 서명 키(HS256, 32바이트 이상) |
-| `INTERNAL_API_KEY` | 전부 | `dev-internal-key` | 백엔드 ↔ Agent 의 `X-Internal-Key` (양방향 같은 값) |
-| `ROOM_TICKET_SECRET` | 전부 | `dev-room-ticket-secret-change-me-32bytes!!` | 방 입장권 서명 키. Agent 와 같은 값 |
+| `INTERNAL_API_KEY` | 전부 | `dev-internal-key` | 백엔드 ↔ Agent 의 `X-API-Key`. Agent 의 `SERVICE_API_KEY` · `BACKEND_API_KEY` 에 같은 값을 넣는다 |
+| `ROOM_TICKET_SECRET` | 전부 | `dev-room-ticket-secret-change-me-32bytes!!` | 방 입장권 서명 키. 백엔드만 쓴다(Agent 는 입장권이 맞는지 백엔드에 묻는다. 2026-12-30) |
 | `CORS_ALLOWED_ORIGINS` | 전부 | `http://localhost:5173` | 쉼표로 여러 개. prod 는 필수 |
 | `AGENT_MODE` | local · dev | `http` | `http` 또는 `fake`(prod 는 늘 `http`) |
 | `AGENT_BASE_URL` | 전부 | `http://localhost:8000` | 백엔드 → Agent REST 주소. prod 는 필수 |

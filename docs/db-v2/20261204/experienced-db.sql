@@ -542,10 +542,10 @@ COMMENT ON COLUMN ITV_EXP_PRE_RPT.CRT_CAUSE IS '만든 까닭. FIRST(처음) · 
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.ATMPT_CNT IS '시도 횟수. 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';
-COMMENT ON COLUMN ITV_EXP_PRE_RPT.CONT IS '내용. 2026-12-27 부터 만든 줄은 학력 · 경력 요약(JSON 하나: headline · career[label · text]. 지원자마다 AI 를 한 번 불러 만든다. 못 만들었으면 NULL). 2026-12-24 ~ 26 에 만든 줄은 늘 NULL(면접 종류마다의 내용은 ITV_EXP_TYPE_RPT 에 있다). 그전에 만든 줄은 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded)';
+COMMENT ON COLUMN ITV_EXP_PRE_RPT.CONT IS '내용. 2026-12-24 부터 만든 줄은 늘 NULL(12-27 ~ 29 에 만든 줄은 학력 · 경력 요약. 면접 종류마다의 내용은 ITV_EXP_TYPE_RPT 에 있다). 그전에 만든 줄은 사전 리포트 전체(JSON 하나: headline · keyPoints · strengths · checkPoints · timeline · excluded)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.FAIL_RSN IS '실패 까닭. 다시 시도 기다림 · 실패면 마지막 오류. 다 만들면 NULL';
-COMMENT ON COLUMN ITV_EXP_PRE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 2026-12-24 부터 만든 줄은 늘 NULL(학력 · 경력 요약의 모델은 적지 않는다). 그전에 만든 줄은 만들 때 쓴 모델';
-COMMENT ON COLUMN ITV_EXP_PRE_RPT.PROMPT_VER IS '지시문 판. 2026-12-24 부터 만든 줄은 늘 NULL(학력 · 경력 요약에는 판을 두지 않았다). 그전에 만든 줄은 만들 때 쓴 지시문 판(common-report-v2)';
+COMMENT ON COLUMN ITV_EXP_PRE_RPT.AI_MODEL_NM IS 'AI 모델 이름. 2026-12-24 부터 만든 줄은 늘 NULL. 그전에 만든 줄은 만들 때 쓴 모델';
+COMMENT ON COLUMN ITV_EXP_PRE_RPT.PROMPT_VER IS '지시문 판. 2026-12-24 부터 만든 줄은 늘 NULL. 그전에 만든 줄은 만들 때 쓴 지시문 판(common-report-v2)';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.GEN_DT IS '생성 완료 일시. 다 만든 때';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.REG_ID IS '등록아이디. 만들기를 시작한 사람의 녹스아이디(불러오기 · 다시 추출 · 다시 만들기를 누른 관리자). 작업이 시작했으면 SYSTEM';
 COMMENT ON COLUMN ITV_EXP_PRE_RPT.REG_DT IS '등록일. 넣은 때';
@@ -707,7 +707,7 @@ COMMENT ON COLUMN ITV_EXP_QST_MST.CUR_YN IS '현재 여부. 지금 쓰는 줄이
 COMMENT ON COLUMN ITV_EXP_QST_MST.GEN_RSLT IS '생성 결과. 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED';
 COMMENT ON COLUMN ITV_EXP_QST_MST.CRT_CAUSE IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) · PREVIOUS_INTERVIEW(기술면접의 AI 리포트가 끝나 HR면접 것을 다시 만듦, 자동. 2026-12-21)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.REGEN_SCOPE IS '만든 범위. ALL(전체) · SELECTED(고른 질문만)';
-COMMENT ON COLUMN ITV_EXP_QST_MST.TRGT_QST_CNT IS '목표 질문 수. 1~20(2026-12-29 앞에는 10까지). 질문 준비의 최대 질문 수를 옮겨 적는다';
+COMMENT ON COLUMN ITV_EXP_QST_MST.TRGT_QST_CNT IS '목표 질문 수. 1~10(2026-12-30. CHECK 는 20까지다). 질문 준비의 최대 질문 수를 옮겨 적는다';
 COMMENT ON COLUMN ITV_EXP_QST_MST.ATMPT_CNT IS '시도 횟수. 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';
@@ -873,7 +873,7 @@ COMMENT ON COLUMN ITV_EXP_INTV_UTTR.UTTR_ID IS '받아 적은 말 ID. EUT + 만�
 COMMENT ON COLUMN ITV_EXP_INTV_UTTR.INTV_SESS_ID IS '면접 방 ID. 어느 방의 말인가 → ITV_EXP_INTV_SESS.INTV_SESS_ID';
 COMMENT ON COLUMN ITV_EXP_INTV_UTTR.QST_ID IS '질문 ID. 어느 질문에 대한 말인가 → ITV_EXP_QST_DTL.QST_ID. 모르면 NULL';
 COMMENT ON COLUMN ITV_EXP_INTV_UTTR.TRNSCR_SRC IS '받아 적기 출처. LIVE(면접 중 실시간) · POST(면접 뒤 전체 음성을 다시 받아 적음). POST 는 받을 때마다 앞의 줄을 실제로 지우고 새로 넣는다';
-COMMENT ON COLUMN ITV_EXP_INTV_UTTR.SEQ IS '순번. 방 · 출처 안의 순번(1부터)';
+COMMENT ON COLUMN ITV_EXP_INTV_UTTR.SEQ IS '순번. 방 · 출처 안의 순번(1부터). 면접 방이 새로 열리면 앞서 받아 적은 LIVE 줄은 0 이하로 옮긴다(2026-12-30. Agent 가 다시 1부터 센다)';
 COMMENT ON COLUMN ITV_EXP_INTV_UTTR.SPKR IS '말한 사람. INTERVIEWER(면접위원) · CANDIDATE(지원자) · UNKNOWN(미확인)';
 COMMENT ON COLUMN ITV_EXP_INTV_UTTR.SPKR_MTHD IS '말한 사람 판정 방법. 말한 사람을 어떻게 알아냈나 MANUAL · QUESTION_MATCH · RULE · LLM · CHANNEL';
 COMMENT ON COLUMN ITV_EXP_INTV_UTTR.RAW_TXT IS '받아 적은 글. 받아 적은 그대로(비어 있으면 다듬은 글). 둘 다 빈 말은 넣지 않는다. 1000자를 넘는 부분은 서버가 자른다';
@@ -990,7 +990,7 @@ COMMENT ON COLUMN ITV_EXP_QST_ASK.ASK_MARK_ID IS '물었음 표시 ID. EAM + 만
 COMMENT ON COLUMN ITV_EXP_QST_ASK.USR_ID IS '면접위원 녹스아이디. 누구의 표시인가(손으로 누른 사람. 받아 적은 말로 저절로 붙으면 메인 면접위원)';
 COMMENT ON COLUMN ITV_EXP_QST_ASK.QST_ID IS '질문 ID. 물은 준비된 질문 · 예상 꼬리 질문 → ITV_EXP_QST_DTL.QST_ID';
 COMMENT ON COLUMN ITV_EXP_QST_ASK.RCMD_ID IS '추천 ID. 물은 꼬리 질문(답변에서 만든 것) → ITV_EXP_FLW_RCMD.RCMD_ID';
-COMMENT ON COLUMN ITV_EXP_QST_ASK.ASK_SEQ IS '표시 때 말 순번. 표시한 때의 받아 적은 말 순번';
+COMMENT ON COLUMN ITV_EXP_QST_ASK.ASK_SEQ IS '표시 때 말 순번. 표시한 때의 받아 적은 말 순번. 면접 방이 새로 열리면 말과 함께 0 이하로 옮긴다(2026-12-30)';
 COMMENT ON COLUMN ITV_EXP_QST_ASK.REG_ID IS '등록아이디. 표시한 면접위원의 녹스아이디';
 COMMENT ON COLUMN ITV_EXP_QST_ASK.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_EXP_QST_ASK.UPD_ID IS '수정아이디. 마지막으로 고친 사람의 녹스아이디(작업이면 SYSTEM). 처음 넣을 때는 등록아이디와 같다';
@@ -1038,7 +1038,7 @@ COMMENT ON COLUMN ITV_EXP_INTV_RPT.INTV_ID IS '면접 키. 기본 키. 어느 �
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.RPT_STAT IS '리포트 상태. PENDING(대기) · RUNNING(하는 중) · RETRY(다시 시도 기다림) · SUCCEEDED(됨) · FAILED(실패) · SKIPPED(하지 않음)';
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.CONT IS '내용. 리포트 전체(JSON 하나. 한 줄 제목 · 전체 의견 · 리포트 항목마다 잘 드러남 · 미흡 · 확인 안 됨 · 인용, 확인할 점마다 확인됐는지). 만들기 전이면 NULL';
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.AI_MODEL_NM IS 'AI 모델 이름. 만들 때 쓴 AI 모델 이름';
-COMMENT ON COLUMN ITV_EXP_INTV_RPT.PROMPT_VER IS '지시문 판. 만들 때 쓴 지시문 판(서버 글자 interview-report-v4. 12/14 설계 공통 규칙 B4, 2026-12-15. v4 는 2026-12-25: 리포트 작성 설정대로 쓴다)';
+COMMENT ON COLUMN ITV_EXP_INTV_RPT.PROMPT_VER IS '지시문 판. 만들 때 쓴 지시문 판(서버 글자 interview-report-v5. 12/14 설계 공통 규칙 B4, 2026-12-15. v5 는 2026-12-30: Agent 원본이 만든다)';
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.ATMPT_CNT IS '시도 횟수. 처음 0. 시도를 시작할 때마다 1씩 는다. 다시 받아 적은 말이 와 다시 만들면 0. 최대는 서버 설정(지금 3번)';
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때. 시작하기 전(PENDING)이면 NULL. 하는 중인 채로 오래 멈춘 작업을 찾는 데 쓴다';
 COMMENT ON COLUMN ITV_EXP_INTV_RPT.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';

@@ -4,17 +4,15 @@
 
 ## 언제 보내는가
 
-1. 면접 방을 끝낸다 → 면접 직후의 초안 리포트가 만들어진다(실시간 전사 기준, LIVE). **이때는 보내지 않는다.**
-2. Agent 가 면접 전체 음성을 다시 받아 적어 백엔드에 보낸다(`PUT /internal/v1/rooms/{roomId}/refined-transcript`).
-3. `experienced.report.service.ExpReportWork` 가 그 전사로 리포트를 다시 만든다(REFINED).
-4. 그 리포트가 저장되면 `experienced.report.service.ExpMailWork` 가 그 면접(일정)의 면접위원마다 `ITV_EXP_MAIL_SEND` 에 한 줄(PENDING)을 넣는다. 이미 줄이 있으면 다시 PENDING 으로 둔다.
+1. 면접 방을 끝낸다 → `experienced.report.service.ExpReportWork` 가 Agent 에 AI 리포트를 맡긴다(API 명세 18.6).
+2. Agent 가 녹음 전체를 다시 받아 적고 리포트를 만든다. 백엔드는 끝날 때까지 물어본다.
+3. 받은 대화와 리포트를 저장한다.
+4. 같은 때에 `experienced.report.service.ExpMailWork` 가 그 면접(일정)의 면접위원마다 `ITV_EXP_MAIL_SEND` 에 한 줄(PENDING)을 넣는다. 이미 줄이 있으면 그대로 둔다.
 5. `ExpMailWork` 가 `poll-millis` 마다 보낼 때가 된 줄을 조건을 단 고치기로 가져가(RUNNING) `mail.MailSender` 로 보낸다.
 
-- 다시 받아 적은 전사가 오지 않는다고 Agent 가 알리면(`POST_STT_FAILED` 의 `willRetry: false`. API 명세 17.4. 2026-12-24) 면접 중에 받아 적은 말로 만든 리포트로 보낸다(`ExpReportWork.noRefined`). 본문에는 그렇게 만들었다고 적는다. 메일 줄은 리포트가 `SUCCEEDED` 일 때만 가져간다.
-- 그 알림도 오지 않으면(Agent 가 죽었다 · 백엔드가 오래 멈췄다) 메일 줄이 생기지 않는다. 화면에는 면접위원마다 "대기"(PENDING)로 보인다.
-- 같은 보정 전사를 다시 받으면(Agent 가 답을 못 받아 다시 보냄) 리포트 · 메일을 다시 만들지 않는다(`ExpRoomCallbacks.replaceRefined`). 리포트가 실패로 끝나 있을 때만 다시 만든다.
+- 리포트가 끝내 실패하면(Agent 가 죽었다 · 녹음이 없다) 메일 줄이 생기지 않는다. 화면에는 면접위원마다 "대기"(PENDING)로 보인다.
 - 실패하면 `retry-delay-seconds` 뒤에 다시 보내고(RETRY), `max-attempts` 번 모두 실패하면 FAILED 로 남는다(관리자 화면의 "확인 필요").
-- 받는 사람은 가져온 일정의 면접위원(녹스아이디 `knox_id`. 2026-12-18 부터 사람 ID 도 녹스아이디)이다. 제목 · 본문은 보낼 때 리포트에서 만들고 표에 두지 않는다. 본문: 한 줄 총평, 전체 의견, 핵심 검증사항 확인 결과(있을 때. 2026-12-16), 항목별 정리.
+- 받는 사람은 가져온 일정의 면접위원(녹스아이디 `knox_id`. 2026-12-18 부터 사람 ID 도 녹스아이디)이다. 제목 · 본문은 보낼 때 리포트에서 만들고 표에 두지 않는다. 본문: 핵심 검증사항 확인 결과(있을 때. 2026-12-16), 항목별 정리. 한 줄 총평 · 전체 의견은 2026-12-30 앞에 만든 리포트에만 있다.
 - 메일 주소는 보낼 때마다 사내 사람 정보(USERS)에서 읽는다(`user.service.PersonDirectory`. 2026-12-06, 새 DB 구상 `experienced-db.md` 3.25). 읽은 주소로 보내고 발송 줄의 `RCPT_EMAIL` 에 남긴다. 줄을 넣을 때는 주소를 남기지 않는다. 주소가 없으면 "받는 사람의 메일 주소가 없습니다"를 까닭으로 실패한 것으로 보고 다시 시도한다(`max-attempts` 번까지).
 - 주소는 `USERS.EMAIL` 이다(`user.service.DbPersonDirectory`. 2026-12-18). 재직 · 휴직이 아닌 사람(퇴직 등)은 찾지 못하므로 주소가 없다. 로컬 · 테스트의 견본 사람(리소스 `people/sample-people.tsv`)은 지어낸 주소(`녹스아이디 소문자@example.com`)를 가진다.
 

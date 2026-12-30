@@ -19,15 +19,12 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.interview.agent.dto.AgentDtos;
 import com.interview.agent.dto.NewGradAgentDtos;
-import com.interview.agent.dto.ReportBasis;
-import com.interview.agent.dto.ReportDetail;
-import com.interview.agentconfig.dto.Track;
 import com.interview.auth.service.AppSecurityProperties;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 
-/** HttpAgentClient 가 API 명세 4장대로 부르는지(경로, X-Internal-Key, 본문 모양, 오류 변환)를 가짜 HTTP 서버로 확인한다. */
+/** HttpAgentClient 가 API 명세 18장대로 부르는지(경로, X-API-Key, 본문 모양, 오류 변환)를 가짜 HTTP 서버로 확인한다. */
 class HttpAgentClientTest {
 
     private HttpServer server;
@@ -38,9 +35,7 @@ class HttpAgentClientTest {
     @BeforeEach
     void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        respond("/health", 200, "{\"status\":\"UP\",\"llm\":\"fake\",\"stt\":\"fake\"}");
-        respond("/internal/v1/reports", 500, "{\"code\":\"MODEL_FAILED\",\"message\":\"모델이 응답하지 않습니다.\",\"details\":{}}");
-        respond("/internal/v1/rooms/ERM2026120600000001/finalize", 202, "{\"flushed\":true,\"postSttScheduled\":true,\"audioRetention\":\"MEMORY_ONLY\"}");
+        respond("/health", 200, "{\"status\":\"ok\",\"llmConfigured\":true,\"sttConfigured\":false}");
         server.start();
         client = newClient("http://127.0.0.1:" + server.getAddress().getPort());
     }
@@ -50,50 +45,14 @@ class HttpAgentClientTest {
         server.stop(0);
     }
 
+    /** 원본 Agent 의 /health: status 는 "ok", 모델은 설정됐는지(llmConfigured · sttConfigured)만 준다. */
     @Test
-    void readsStatsAndIgnoresUnknownFields() {
-        respond("/internal/v1/stats", 200, "{\"instanceId\":\"a1\",\"rooms\":1,\"postSttRunning\":0,\"outboxPending\":0,"
-                + "\"providers\":{\"stt.live\":{\"impl\":\"fake\",\"calls\":18,\"failures\":0,\"waiting\":2,\"health\":\"OK\",\"extra\":1}},"
-                + "\"roomStats\":[{\"roomId\":5,\"queueDepth\":3,\"maxQueueDepth\":4,\"utterances\":9,\"droppedChunks\":1,"
-                + "\"audioConnected\":true,\"newField\":\"x\"}]}");
-        // 모르는 필드에 엄격한 ObjectMapper 로도 읽혀야 한다(Agent 가 필드를 늘려도 깨지지 않게).
-        AgentProperties props = new AgentProperties();
-        props.setBaseUrl("http://127.0.0.1:" + server.getAddress().getPort());
-        HttpAgentClient strict = new HttpAgentClient(props, new AppSecurityProperties(), new ObjectMapper());
-
-        AgentDtos.StatsResponse stats = strict.stats();
-
-        assertThat(receivedKey.get("/internal/v1/stats")).isEqualTo("dev-internal-key");
-        assertThat(stats.getRooms()).isEqualTo(1);
-        assertThat(stats.getProviders().get("stt.live").getWaiting()).isEqualTo(2);
-        assertThat(stats.getProviders().get("stt.live").getHealth()).isEqualTo("OK");
-        assertThat(stats.getRoomStats()).hasSize(1);
-        assertThat(stats.getRoomStats().get(0).getRoomId()).isEqualTo(5L);
-        assertThat(stats.getRoomStats().get(0).getDroppedChunks()).isEqualTo(1);
-        assertThat(stats.getRoomStats().get(0).getAudioConnected()).isTrue();
-    }
-
-    @Test
-    void callsAgentAsTheContractSays() {
+    void healthReadsWhetherTheModelsAreConfigured() {
         assertThat(client.isUp()).isTrue();
-
-        // /health 에 llmStatus·sttStatus 가 없으면 null 이다.
-        assertThat(client.health().isUp()).isTrue();
-        assertThat(client.health().getLlmStatus()).isNull();
-
-        AgentDtos.FinalizeResponse finalized = client.finalizeRoom("ERM2026120600000001", true);
-        assertThat(finalized.isPostSttScheduled()).isTrue();
-        assertThat(receivedBody.get("/internal/v1/rooms/ERM2026120600000001/finalize")).contains("\"postStt\":true");
-        assertThat(receivedKey.get("/internal/v1/rooms/ERM2026120600000001/finalize")).isEqualTo("dev-internal-key");
-    }
-
-    @Test
-    void healthCarriesLlmAndSttStatusWhenAgentSendsThem() {
-        respond("/health", 200, "{\"status\":\"UP\",\"llm\":\"fake\",\"stt\":\"fake\",\"llmStatus\":\"DEGRADED\",\"sttStatus\":\"OK\"}");
         AgentDtos.Health health = client.health();
         assertThat(health.isUp()).isTrue();
-        assertThat(health.getLlmStatus()).isEqualTo("DEGRADED");
-        assertThat(health.getSttStatus()).isEqualTo("OK");
+        assertThat(health.getLlmStatus()).isEqualTo("OK");
+        assertThat(health.getSttStatus()).isEqualTo("DOWN");
     }
 
     /** 새 Agent 의 신입 사전 리포트(API 명세 18.2): snake_case 로 보내고 읽는다. 키는 X-API-Key 로도 간다. */
@@ -108,7 +67,7 @@ class HttpAgentClientTest {
 
         assertThat(receivedBody.get("/new_grad/pre_report"))
                 .isEqualTo("{\"applicant_id\":\"NGR2026120500000001:NG-0001\",\"detail_type\":\"OPEN_RECRUIT\"}");
-        assertThat(receivedKey.get("/new_grad/pre_report X-API-Key")).isNotEmpty().isEqualTo(receivedKey.get("/new_grad/pre_report"));
+        assertThat(receivedKey.get("/new_grad/pre_report X-API-Key")).isEqualTo(new AppSecurityProperties().getInternalKey());
         com.interview.agent.dto.NewGradAgentDtos.Report report = response.getReports().get(0);
         assertThat(report.getInterviewType()).isEqualTo("JOB");
         assertThat(report.isUsedJd()).isTrue();
@@ -141,30 +100,6 @@ class HttpAgentClientTest {
         assertThat(report.getKeyCareers().get(0).getEvidence().get(0).getSource()).isEqualTo("근무경력");
         assertThat(report.getVerificationItems().get(0).getQuestionTypeCode()).isNull();
         assertThat(report.getVerificationItems().get(0).getIssue()).isEqualTo("이직");
-    }
-
-    /** 학력 · 경력 요약(API 명세 18.7): 신입 · 경력이 경로만 다르고, 지원자 pk 하나를 보낸다. 한 줄 요약도 줄도 없으면 오류다. */
-    @Test
-    void careerSummaryGoesToThePathOfItsTrackAndAnEmptyOneIsAnError() {
-        respond("/experienced/career_summary", 200, "{\"applicant_id\":\"EX-2026-0001\",\"headline\":\"화학공학 석사\","
-                + "\"items\":[{\"label\":\"근무경력\",\"text\":\"한빛반도체(2016-07 ~ 재직 중): 공정 불량 분석\"}]}");
-        com.interview.agent.dto.NewGradAgentDtos.CareerSummary summary = client.careerSummary(com.interview.agentconfig.dto.Track.EXPERIENCED, "EX-2026-0001");
-        assertThat(receivedBody.get("/experienced/career_summary")).isEqualTo("{\"applicant_id\":\"EX-2026-0001\"}");
-        assertThat(summary.toContent().toString()).isEqualTo("{\"headline\":\"화학공학 석사\",\"career\":[{\"label\":\"근무경력\","
-                + "\"text\":\"한빛반도체(2016-07 ~ 재직 중): 공정 불량 분석\"}]}");
-
-        // 경력 줄이 없는 지원자: 한 줄 요약만 와도 받는다
-        respond("/new_grad/career_summary", 200, "{\"applicant_id\":\"S:NG-0001\",\"headline\":\"전자공학 학사\","
-                + "\"items\":[null,{\"label\":\"경력\",\"text\":\" \"}]}");
-        assertThat(client.careerSummary(com.interview.agentconfig.dto.Track.NEW_GRAD, "S:NG-0001").toContent().toString())
-                .as("빈 줄은 내용 칸에 넣지 않는다").isEqualTo("{\"headline\":\"전자공학 학사\",\"career\":[]}");
-        assertThat(client.careerSummary(com.interview.agentconfig.dto.Track.NEW_GRAD, "S:NG-0001").getHeadline()).isEqualTo("전자공학 학사");
-        assertThat(receivedBody.get("/new_grad/career_summary")).isEqualTo("{\"applicant_id\":\"S:NG-0001\"}");
-
-        for (String empty : new String[] { "{}", "{\"headline\":\" \",\"items\":[]}", "{\"headline\":null,\"items\":null}" }) {
-            respond("/new_grad/career_summary", 200, empty);
-            assertModelFailed(() -> client.careerSummary(com.interview.agentconfig.dto.Track.NEW_GRAD, "S:NG-0001"));
-        }
     }
 
     /** 새 Agent 의 경력 질문(API 명세 18.5): 신입 것과 같은 모양에 질문마다 첫 질문 지수가 더 온다. */
@@ -293,56 +228,42 @@ class HttpAgentClientTest {
         assertThat(follow.getPersonaVersions().get(0).getText()).isEqualTo("바꾼 새 꼬리");
     }
 
-    @Test
-    void agentErrorResponseBecomesAgentExceptionWithItsCode() {
-        AgentDtos.ReportRequest request = new AgentDtos.ReportRequest();
-        request.setTrack(Track.EXPERIENCED);
-        request.setDetail(ReportDetail.DETAILED);
-        request.setBasis(ReportBasis.REFINED);
-        Throwable thrown = catchThrowable(() -> client.createReport(request));
-        assertThat(thrown).isInstanceOf(AgentException.class);
-        assertThat(((AgentException) thrown).getCode()).isEqualTo("MODEL_FAILED");
-        assertThat(thrown.getMessage()).isEqualTo("모델이 응답하지 않습니다.");
-    }
+    private static final String REPORT = "/experienced/evaluation_report";
 
-    /** 리포트 요청의 리포트 작성 설정 · 물은 질문이 API 명세 4.3 의 이름으로 나간다. 설정을 고친 사람은 나가지 않는다(2026-12-25). */
+    /** 면접 뒤 리포트(API 명세 18.6): 면접 키만 보내 작업을 접수하고, 끝날 때까지 작업을 물어 결과를 읽는다. */
     @Test
-    void reportRequestCarriesTheReportSettingAndAskedQuestions() {
-        respond("/internal/v1/reports", 200, "{\"content\":{\"headline\":\"총평\"}}");
-        AgentDtos.ReportRequest request = new AgentDtos.ReportRequest();
-        request.setTrack(Track.EXPERIENCED);
-        request.setApplicantDetailType("CORP_CAREER");
-        request.setReportSetting(new com.interview.agentconfig.dto.AgentConfigDtos.ReportDefaultDto(
-                java.util.Collections.singletonList(new com.interview.agentconfig.dto.AgentConfigDtos.ReportItemDto("RPI1", "직무 전문성", "기준")),
-                new com.interview.agentconfig.dto.AgentConfigDtos.Include(true, false, true, false), "점수는 매기지 않는다."));
-        request.setAskedQuestions(java.util.Collections.singletonList(new AgentDtos.AskedQuestionPart("FOLLOW_UP", "왜 그렇게 정했나요?")));
-        client.createReport(request);
-        assertThat(receivedBody.get("/internal/v1/reports"))
-                .contains("\"applicantDetailType\":\"CORP_CAREER\"")
-                .contains("\"reportSetting\":{\"items\":[{\"id\":\"RPI1\",\"name\":\"직무 전문성\",\"description\":\"기준\"}],"
-                        + "\"include\":{\"good\":true,\"bad\":false,\"quote\":true,\"unknown\":false},\"prompt\":\"점수는 매기지 않는다.\"}")
-                .contains("\"askedQuestions\":[{\"kind\":\"FOLLOW_UP\",\"text\":\"왜 그렇게 정했나요?\"}]")
-                .doesNotContain("updatedBy").doesNotContain("updatedAt");
+    void reportIsAJobThatIsPolledUntilItEnds() {
+        respond(REPORT, 202, "{\"job_id\":\"J1\",\"status\":\"PENDING\"}");
+        respond(REPORT + "/jobs/J1", 200, "{\"job_id\":\"J1\",\"status\":\"SUCCEEDED\",\"result\":{\"interview_id\":\"EIV1\",\"sections\":[{\"item_name\":\"직무 전문성\","
+                + "\"strengths\":\"잘했다\",\"weaknesses\":\"\",\"quotes\":[\"제가 했습니다\"],\"undetermined\":\"\"}],"
+                + "\"verification_results\":[{\"issue\":\"이직\",\"status\":\"PARTIAL\",\"quote\":\"말\"}],"
+                + "\"dialogue\":[{\"speaker\":\"CANDIDATE\",\"text\":\"제가 했습니다\"}]}}");
+        AgentDtos.EvaluationReport report = client.createReport("EIV1");
+        assertThat(receivedBody.get(REPORT)).isEqualTo("{\"interview_id\":\"EIV1\"}");
+        assertThat(report.getSections().get(0).getItemName()).isEqualTo("직무 전문성");
+        assertThat(report.getSections().get(0).getQuotes()).containsExactly("제가 했습니다");
+        assertThat(report.getVerificationResults().get(0).getStatus()).isEqualTo("PARTIAL");
+        assertThat(report.getDialogue().get(0).getSpeaker()).isEqualTo("CANDIDATE");
+
+        // 실패한 작업은 Agent 의 코드와 글 그대로 온다
+        respond(REPORT + "/jobs/J1", 200, "{\"job_id\":\"J1\",\"status\":\"FAILED\",\"error_code\":\"AUDIO_NOT_FOUND\",\"error_message\":\"면접 음성이 없습니다.\"}");
+        Throwable failed = catchThrowable(() -> client.createReport("EIV1"));
+        assertThat(((AgentException) failed).getCode()).isEqualTo(AgentException.AUDIO_NOT_FOUND);
+        assertThat(failed).hasMessage("면접 음성이 없습니다.");
+
+        // 항목이 없는 결과는 실패다. 그대로 저장하면 빈 리포트가 메일로 나간다
+        respond(REPORT + "/jobs/J1", 200, "{\"job_id\":\"J1\",\"status\":\"SUCCEEDED\",\"result\":{\"sections\":[]}}");
+        assertModelFailed(() -> client.createReport("EIV1"));
+
+        // Agent 가 다시 켜져 작업이 사라졌으면 다시 시도할 수 있는 오류다
+        respond(REPORT + "/jobs/J1", 404, "{\"detail\":\"작업을 찾을 수 없습니다.\"}");
+        Throwable lost = catchThrowable(() -> client.createReport("EIV1"));
+        assertThat(((AgentException) lost).getCode()).isEqualTo("AGENT_UNAVAILABLE");
     }
 
     /** 칸 이름이 다르거나 내용이 빈 답은 실패다: 그대로 저장하면 있던 결과를 빈 것이 밀어낸다(2026-12-24). */
     @Test
     void emptyOrUnknownShapedAnswersAreFailures() {
-        AgentDtos.ReportRequest report = new AgentDtos.ReportRequest();
-        report.setTrack(Track.EXPERIENCED);
-        // 리포트 항목의 이름 · 기준 · "판단할 답변이 없었습니다"만 있는 답도 빈 것이다(요청의 글과 정해진 글. 2026-12-25)
-        String namesOnly = "{\"content\":{\"headline\":\"\",\"competencies\":[{\"itemId\":\"RPI1\",\"name\":\"직무 전문성\",\"description\":\"기준\","
-                + "\"assessment\":\"\",\"weakness\":\"\",\"undetermined\":\"면접에서 이 항목을 판단할 답변이 없었습니다.\",\"evidence\":[]}]}}";
-        for (String bad : new String[] { "{\"model\":\"m1\"}", "{\"content\":{}}", "{\"content\":{\"summary\":\"다른 칸 이름\"}}", namesOnly }) {
-            respond("/internal/v1/reports", 200, bad);
-            assertModelFailed(() -> client.createReport(report));
-        }
-        respond("/internal/v1/reports", 200, namesOnly.replace("\"weakness\":\"\"", "\"weakness\":\"범위가 불분명했다\""));
-        assertThat(client.createReport(report).getContent().get("competencies").size()).isEqualTo(1);
-        respond("/internal/v1/reports", 200, "{\"content\":{\"headline\":\"총평\"}}");
-        assertThat(client.createReport(report).getContent().get("headline").asText()).isEqualTo("총평");
-
-        // 경력 사전 리포트(18.5)도 같다: 핵심 이력이 없으면 실패다
         com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest pre =
                 new com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest("EX-2026-0001", "CORP_CAREER", "JOB");
         for (String bad : new String[] { "{}", "{\"key_careers\":[]}", "{\"key_careers\":null}", "{\"keyCareers\":[{\"title\":\"다른 칸 이름\"}]}" }) {
@@ -364,9 +285,7 @@ class HttpAgentClientTest {
         HttpAgentClient dead = newClient("http://127.0.0.1:" + port);
         assertThat(dead.isUp()).isFalse();
         assertThat(dead.health().getStatus()).isEqualTo("DOWN");
-        AgentDtos.EvaluationRequest request = new AgentDtos.EvaluationRequest();
-        request.setTrack(Track.NEW_GRAD);
-        Throwable thrown = catchThrowable(() -> dead.evaluate(request));
+        Throwable thrown = catchThrowable(() -> dead.createReport("EIV1"));
         assertThat(thrown).isInstanceOf(AgentException.class);
         assertThat(((AgentException) thrown).getCode()).isEqualTo("AGENT_UNAVAILABLE");
     }
@@ -383,7 +302,7 @@ class HttpAgentClientTest {
         });
         AgentProperties props = new AgentProperties();
         props.setBaseUrl("http://127.0.0.1:" + server.getAddress().getPort());
-        props.setNewGrad(new AgentProperties.Timeouts(1, 1, 1));
+        props.setNewGrad(new AgentProperties.Timeouts(1, 1));
         HttpAgentClient slow = new HttpAgentClient(props, new AppSecurityProperties(), new ObjectMapper());
         Throwable thrown = catchThrowable(() -> slow.newGradPreQuestions(new NewGradAgentDtos.PreQuestionsRequest("S:1", "INTERN", "JOB")));
         assertThat(((AgentException) thrown).getCode()).isEqualTo("AGENT_UNAVAILABLE");
@@ -395,7 +314,9 @@ class HttpAgentClientTest {
         props.setBaseUrl(baseUrl);
         props.setConnectTimeoutSeconds(2);
         ObjectMapper mapper = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        return new HttpAgentClient(props, new AppSecurityProperties(), mapper);
+        HttpAgentClient made = new HttpAgentClient(props, new AppSecurityProperties(), mapper);
+        made.reportPollMillis = 1L;
+        return made;
     }
 
     private void respond(final String path, final int status, final String body) {
@@ -408,8 +329,6 @@ class HttpAgentClientTest {
             @Override
             public void handle(HttpExchange exchange) throws IOException {
                 receivedBody.put(path, read(exchange.getRequestBody()));
-                String key = exchange.getRequestHeaders().getFirst("X-Internal-Key");
-                receivedKey.put(path, key == null ? "" : key);
                 String apiKey = exchange.getRequestHeaders().getFirst("X-API-Key");
                 receivedKey.put(path + " X-API-Key", apiKey == null ? "" : apiKey);
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);

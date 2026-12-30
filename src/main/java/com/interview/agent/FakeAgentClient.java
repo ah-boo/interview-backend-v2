@@ -7,27 +7,22 @@ import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.interview.agent.dto.AgentDtos;
-import com.interview.agent.dto.FollowUpTestDtos;
-import com.interview.agent.dto.ReportDetail;
-import com.interview.common.json.Json;
 
 /**
  * Agent 없이 도는 가짜 구현(app.agent.mode=fake). 테스트와 백엔드 단독 실행에 쓴다.
- * 입력으로부터 정해진 규칙으로 결과를 만든다(모델 호출 없음, model = "fake-llm").
+ * 입력으로부터 정해진 규칙으로 결과를 만든다(모델 호출 없음).
  * 받은 요청을 기록해 두므로 테스트에서 "Agent 로 무엇이 나갔는지" 확인할 수 있다.
  */
 @Component
 @ConditionalOnProperty(name = "app.agent.mode", havingValue = "fake")
 public class FakeAgentClient implements AgentClient {
 
-    public static final String MODEL = "fake-llm";
     private static final int MAX_RECORDED = 200;
 
     private final List<Object> recorded = Collections.synchronizedList(new ArrayList<Object>());
-    private final List<String> finalizedRooms = Collections.synchronizedList(new ArrayList<String>());
+    /** 리포트를 만들어 달라고 받은 면접 키. */
+    private final List<String> reportedInterviews = Collections.synchronizedList(new ArrayList<String>());
     /** 경력 질문 요청은 따로 적는다: 모양이 경력 사전 리포트 요청과 같아 recorded 에 섞으면 테스트가 가릴 수 없다. */
     private final List<com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest> experiencedQuestionRequests = Collections
             .synchronizedList(new ArrayList<com.interview.agent.dto.NewGradAgentDtos.PreQuestionsRequest>());
@@ -46,16 +41,16 @@ public class FakeAgentClient implements AgentClient {
         }
     }
 
-    public List<String> getFinalizedRooms() {
-        synchronized (finalizedRooms) {
-            return new ArrayList<String>(finalizedRooms);
+    public List<String> getReportedInterviews() {
+        synchronized (reportedInterviews) {
+            return new ArrayList<String>(reportedInterviews);
         }
     }
 
     public void clearRecorded() {
         recorded.clear();
         experiencedQuestionRequests.clear();
-        finalizedRooms.clear();
+        reportedInterviews.clear();
     }
 
     private void record(Object request) {
@@ -102,37 +97,6 @@ public class FakeAgentClient implements AgentClient {
         this.failingJobTitle = jobTitle;
     }
 
-    private volatile boolean failingCareerSummary;
-
-    /** 테스트용: 학력 · 경력 요약(18.7)만 실패하게 한다. 다 쓰면 false 로 되돌린다. */
-    public void failCareerSummary(boolean fail) {
-        failingCareerSummary = fail;
-    }
-
-    /** 가짜 학력 · 경력 요약: 실제 Agent 처럼 지원자 조회를 읽고, 유형마다의 이름표로 한 줄씩 만든다. */
-    @Override
-    public com.interview.agent.dto.NewGradAgentDtos.CareerSummary careerSummary(com.interview.agentconfig.dto.Track track, String applicantId) {
-        record(new com.interview.agent.dto.NewGradAgentDtos.CareerSummaryRequest(applicantId));
-        if (failingCareerSummary) {
-            throw new AgentException(AgentException.AGENT_UNAVAILABLE, "Agent 가 응답하지 않습니다. (가짜 장애)", null);
-        }
-        boolean newGrad = track == com.interview.agentconfig.dto.Track.NEW_GRAD;
-        if (newGrad) {
-            newGradLookup.applicant(applicantId);
-        } else {
-            experiencedLookup.applicant(applicantId);
-        }
-        com.interview.agent.dto.NewGradAgentDtos.CareerSummary summary = new com.interview.agent.dto.NewGradAgentDtos.CareerSummary();
-        summary.setHeadline("학력 · 경력 한 줄 요약(가짜 AI)");
-        for (String label : newGrad ? new String[] { "경력", "대내외활동" } : new String[] { "근무경력", "연구경력" }) {
-            com.interview.agent.dto.NewGradAgentDtos.CareerLine line = new com.interview.agent.dto.NewGradAgentDtos.CareerLine();
-            line.setLabel(label);
-            line.setText("가짜 AI 가 줄인 " + label + " 한 줄");
-            summary.getItems().add(line);
-        }
-        return summary;
-    }
-
     /** 테스트가 그 직무명에 걸어 둔 장애 · 붙잡기를 따른다. */
     private void failOrHold(String jobTitle) {
         String failing = failingJobTitle;
@@ -162,6 +126,12 @@ public class FakeAgentClient implements AgentClient {
     @org.springframework.beans.factory.annotation.Autowired
     @org.springframework.context.annotation.Lazy
     private com.interview.persona.service.PersonaService personas;
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private com.interview.agentconfig.service.ReportSettingService reportSettings;
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private com.interview.experienced.room.service.ExpRoomLookup roomLookup;
 
     private volatile String failingPersonaId;
 
@@ -227,13 +197,9 @@ public class FakeAgentClient implements AgentClient {
                 response.getPersonaStatuses().add(status);
             }
         }
-        // 신입은 질문 유형마다 설정의 질문 수만큼(2026-12-28. API 명세 18.2), 경력은 유형마다 하나씩 설정의 질문 수까지
-        boolean perType = track == com.interview.agentconfig.dto.Track.NEW_GRAD && !rules.isEmpty();
-        int each = perType ? setting.getMaxQuestions() : 1;
-        int total = perType ? rules.size() * each : setting.getMaxQuestions();
-        for (int i = 0; i < total && (rules.isEmpty() || i / each < rules.size()); i++) {
-            com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule rule = rules.isEmpty() ? null : rules.get(i / each);
-            String name = rule == null ? job + " 직무 " + (i + 1) + "번" : rule.getName() + (i % each == 0 ? "" : " " + (i % each + 1) + "번째");
+        for (int i = 0; i < setting.getMaxQuestions() && (rules.isEmpty() || i < rules.size()); i++) {
+            com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule rule = rules.isEmpty() ? null : rules.get(i);
+            String name = rule == null ? job + " 직무 " + (i + 1) + "번" : rule.getName();
             com.interview.agent.dto.NewGradAgentDtos.Question q = new com.interview.agent.dto.NewGradAgentDtos.Question();
             q.setOrder(Integer.valueOf(i + 1));
             q.setQuestionTypeCode(rule == null ? null : rule.getCode());
@@ -510,157 +476,54 @@ public class FakeAgentClient implements AgentClient {
         return report;
     }
 
+    private volatile String reportFailure;
+
+    /** 테스트용: 면접 뒤 리포트를 이 오류 코드로 실패하게 한다(AUDIO_NOT_FOUND 등). null 이면 되돌린다. */
+    public void failReports(String code) {
+        this.reportFailure = code;
+    }
+
+    /**
+     * 경력 면접 뒤 리포트(API 명세 18.6): 진짜 Agent 처럼 면접 기록 · 리포트 지침 · 사전 리포트 조회를 읽는다.
+     * 진짜와 다른 점: 음성이 없어 다시 받아 적지 못하므로 정해 둔 대화 두 줄을 돌려준다.
+     */
     @Override
-    public AgentDtos.EvaluationResponse evaluate(AgentDtos.EvaluationRequest request) {
-        record(request);
-        List<Integer> candidateSeqs = new ArrayList<Integer>();
-        for (AgentDtos.TranscriptLine line : request.getTranscript()) {
-            if ("CANDIDATE".equals(line.getSpeaker()) && candidateSeqs.size() < 2) {
-                candidateSeqs.add(line.getSeq());
+    public AgentDtos.EvaluationReport createReport(String interviewId) {
+        reportedInterviews.add(interviewId);
+        String failure = reportFailure;
+        if (failure != null) {
+            throw new AgentException(failure, "면접 리포트를 만들지 못했습니다. (가짜 장애)", null);
+        }
+        com.interview.agent.dto.AgentLookupDtos.ReportContext context = roomLookup.reportContext(interviewId);
+        com.interview.agentconfig.dto.Track track = com.interview.agentconfig.dto.Track.EXPERIENCED;
+        String kind = com.interview.agentconfig.dto.InterviewType.valueOf(context.getInterviewType()).code(track);
+        com.interview.agent.dto.AgentLookupDtos.ReportGuideline guideline = reportSettings.lookup(track,
+                com.interview.experienced.common.service.ExpTypes.agentType(
+                        com.interview.experienced.common.service.ExpTypes.fromAgent(context.getDetailType())), kind);
+        String said = "네, 그 일은 제가 맡아서 했습니다.";
+        AgentDtos.EvaluationReport report = new AgentDtos.EvaluationReport();
+        report.getDialogue().add(new AgentDtos.DialogueTurn("INTERVIEWER", "맡은 일을 말씀해 주세요."));
+        report.getDialogue().add(new AgentDtos.DialogueTurn("CANDIDATE", said));
+        for (com.interview.agent.dto.AgentLookupDtos.ReportItem item : guideline.getItems()) {
+            AgentDtos.ReportSection section = new AgentDtos.ReportSection();
+            section.setItemName(item.getName());
+            section.setStrengths(guideline.getInclude().contains("잘한 점") ? item.getName() + ": 경험을 사례로 설명했습니다." : "");
+            section.setWeaknesses(guideline.getInclude().contains("미흡한 점") ? "본인이 맡은 범위는 더 확인이 필요합니다." : "");
+            section.setUndetermined("");
+            if (guideline.getInclude().contains("답변 인용")) {
+                section.getQuotes().add(said);
             }
+            report.getSections().add(section);
         }
-        AgentDtos.EvaluationResponse response = new AgentDtos.EvaluationResponse();
-        int index = 0;
-        for (AgentDtos.CriterionItem c : request.getCriteria()) {
-            int score = Math.max(1, Math.min(c.getMaxScore(), c.getMaxScore() - 1 - (index++ % 2)));
-            response.getScores().add(new AgentDtos.ScoreItem(c.getCode(), score,
-                    c.getName() + " 항목은 답변 " + candidateSeqs + " 을 근거로 판단했습니다. (참고용 가짜 평가)",
-                    new ArrayList<Integer>(candidateSeqs)));
+        String[] statuses = { "CONFIRMED", "PARTIAL", "NOT_CONFIRMED" };
+        for (com.interview.agent.dto.NewGradAgentDtos.VerificationItem item : experiencedLookup.preReport(context.getApplicantId(), kind)
+                .getVerificationItems()) {
+            AgentDtos.VerificationResult result = new AgentDtos.VerificationResult();
+            result.setIssue(item.getIssue());
+            result.setStatus(statuses[report.getVerificationResults().size() % 3]);
+            result.setQuote("NOT_CONFIRMED".equals(result.getStatus()) ? "" : said);
+            report.getVerificationResults().add(result);
         }
-        response.setOverallComment("전사 " + request.getTranscript().size() + "개 발화를 바탕으로 한 참고 평가입니다. (가짜 모델)");
-        response.setModel(MODEL);
-        return response;
-    }
-
-    @Override
-    public AgentDtos.ReportResponse createReport(AgentDtos.ReportRequest request) {
-        record(request);
-        boolean detailed = request.getDetail() == ReportDetail.DETAILED;
-        ObjectNode content = Json.object();
-        content.put("headline", request.getJobTitle() + " 총평 (" + request.getBasis() + ")");
-        content.put("overallComment", "전사 " + request.getTranscript().size() + "개 발화 기준입니다. 질문 의도에 맞게 답했고, "
-                + "경험을 구체적인 수치로 설명했습니다. 일부 답변은 본인 기여 범위가 불분명했습니다. (가짜 모델)");
-        content.putArray("strengths").add("경험을 구체적으로 설명함").add("질문 의도를 정확히 파악함");
-        content.putArray("concerns").add("본인 기여 범위가 불분명한 답변이 있음");
-        // 주요 문답 · 이력 검증 · 위험은 2026-12-25 부터 만들지 않는다(빈 배열. API 명세 4.3)
-        content.putArray("qaHighlights");
-        ArrayNode competencies = content.putArray("competencies");
-        content.putArray("careerChecks");
-        ArrayNode nextRoundChecks = content.putArray("nextRoundChecks");
-        content.putArray("risks");
-        if (detailed) {
-            // 리포트 항목마다 하나씩 같은 차례로, 리포트 작성에서 켠 칸만 채운다(Agent 와 같은 규칙)
-            com.interview.agentconfig.dto.AgentConfigDtos.ReportDefaultDto setting = request.getReportSetting();
-            if (setting != null) {
-                String said = null;
-                for (AgentDtos.TranscriptLine line : request.getTranscript()) {
-                    if (said == null && "CANDIDATE".equals(line.getSpeaker())) {
-                        said = line.getText();
-                    }
-                }
-                for (com.interview.agentconfig.dto.AgentConfigDtos.ReportItemDto item : setting.getItems()) {
-                    ObjectNode comp = competencies.addObject();
-                    comp.put("itemId", item.getId());
-                    comp.put("name", item.getName());
-                    comp.put("description", item.getDescription());
-                    comp.put("assessment", setting.getInclude().isGood() ? item.getName() + ": 경험을 사례로 설명했습니다." : "");
-                    comp.put("weakness", setting.getInclude().isBad() ? "본인이 맡은 범위는 더 확인이 필요합니다." : "");
-                    comp.put("undetermined", setting.getInclude().isUnknown() && said == null ? "면접에서 이 항목을 판단할 답변이 없었습니다." : "");
-                    ArrayNode evidence = comp.putArray("evidence");
-                    if (setting.getInclude().isQuote() && said != null) {
-                        evidence.add(said);
-                    }
-                }
-            }
-            nextRoundChecks.add("협업 방식과 갈등 해결 사례");
-            for (AgentDtos.PreviousRound prev : request.getPreviousRounds()) {
-                nextRoundChecks.add("이전 차수(" + prev.getType() + ")에서 남은 확인 사항 재검토");
-            }
-        }
-        content.set("checkResults", detailed ? checkResults(request) : Json.array());
-        AgentDtos.ReportResponse response = new AgentDtos.ReportResponse();
-        response.setContent(content);
-        response.setModel(MODEL);
-        return response;
-    }
-
-    /** 확인할 점마다 하나: 지원자의 말이 있으면 확인됨 · 일부 확인 · 확인 안 됨을 차례로, 없으면 모두 확인 안 됨. */
-    private static ArrayNode checkResults(AgentDtos.ReportRequest request) {
-        AgentDtos.TranscriptLine answer = null;
-        for (AgentDtos.TranscriptLine line : request.getTranscript()) {
-            if ("CANDIDATE".equals(line.getSpeaker())) {
-                answer = line;
-            }
-        }
-        ArrayNode out = Json.array();
-        for (AgentDtos.CheckPointPart point : request.getCheckPoints()) {
-            int turn = answer == null ? 2 : out.size() % 3;
-            ObjectNode o = out.addObject();
-            o.put("questionTypeName", point.getQuestionTypeName());
-            o.put("title", point.getTitle());
-            o.put("status", turn == 0 ? "CONFIRMED" : turn == 1 ? "PARTIAL" : "NOT_CONFIRMED");
-            o.put("finding", turn == 0 ? "맡은 범위를 사례로 설명했습니다. (가짜 모델)"
-                    : turn == 1 ? "일부만 답했고 근거는 설명하지 않았습니다. (가짜 모델)" : "면접에서 이 점을 확인할 답변이 없었습니다.");
-            o.put("quote", turn == 2 ? "" : cut(answer.getText(), 80));
-            ArrayNode seqs = o.putArray("seqs");
-            if (turn != 2) {
-                seqs.add(answer.getSeq());
-            }
-        }
-        return out;
-    }
-
-    @Override
-    public AgentDtos.FinalizeResponse finalizeRoom(String roomId, boolean postStt) {
-        finalizedRooms.add(roomId);
-        return new AgentDtos.FinalizeResponse(true, postStt, "MEMORY_ONLY");
-    }
-
-    private volatile AgentDtos.StatsResponse fakeStats;
-    private volatile boolean statsDown;
-
-    /** 테스트용: stats() 가 돌려줄 값을 정한다. null 이면 기본값(방 없음). */
-    public void setFakeStats(AgentDtos.StatsResponse stats) {
-        this.fakeStats = stats;
-    }
-
-    /** 테스트용: true 면 stats() 가 Agent 가 죽은 것처럼 실패한다. */
-    public void setStatsDown(boolean statsDown) {
-        this.statsDown = statsDown;
-    }
-
-    @Override
-    public AgentDtos.StatsResponse stats() {
-        if (statsDown) {
-            throw new AgentException(AgentException.AGENT_UNAVAILABLE, "Agent 통계를 읽을 수 없습니다. (가짜 장애)", null);
-        }
-        AgentDtos.StatsResponse stats = fakeStats;
-        if (stats != null) {
-            return stats;
-        }
-        AgentDtos.StatsResponse empty = new AgentDtos.StatsResponse();
-        empty.setInstanceId("fake-agent");
-        return empty;
-    }
-
-    /** 꼬리 질문 테스트가 돌려주는 글(정해 둔 글이다. 실제 Agent 는 답변을 읽고 만든다). 프런트엔드 모의 데이터의 followUpSamples 와 같다. */
-    private static final String[] FOLLOW_UP_SAMPLES = { "그 일에서 본인이 직접 맡은 부분은 무엇이었나요?", "결과를 숫자로 말한다면 어느 정도였나요?",
-            "그 방법을 고른 이유와, 함께 검토한 다른 방법은 무엇이었나요?" };
-
-    @Override
-    public FollowUpTestDtos.Response followUpTest(FollowUpTestDtos.Request request) {
-        record(request);
-        FollowUpTestDtos.Response response = new FollowUpTestDtos.Response();
-        for (int i = 0; i < FOLLOW_UP_SAMPLES.length && i < request.getCount(); i++) {
-            response.getItems().add(FOLLOW_UP_SAMPLES[i]);
-        }
-        return response;
-    }
-
-    private static String cut(String s, int max) {
-        if (s == null) {
-            return "";
-        }
-        return s.length() <= max ? s : s.substring(0, max) + "…";
+        return report;
     }
 }

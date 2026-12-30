@@ -370,6 +370,11 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         assertThat(stillWaiting.get("waitingFor").asText()).isEqualTo("TECH");
 
         // (2) AI 리포트 작업이 끝나면 HR면접의 면접 종류별 리포트 · 질문을 만든다. Agent 요청에 기술면접의 결과가 실린다
+        ExpKindReport job = currentKind(id, "TECH"); // 이 테스트에는 질문 유형이 없어 확인할 점이 비어 있다: 하나를 넣는다
+        ArrayNode points = Json.array();
+        points.addObject().put("issue", "맡은 범위").put("reason", "본인이 직접 한 일을 확인한다");
+        job.setCheckPoints(points);
+        kindRepository.save(job);
         finishReport(jobKey);
         awaitQuestions(admin, id, "HR");
         JsonNode made = set(detail(admin, id), "HR");
@@ -377,7 +382,6 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         assertThat(made.get("status").asText()).isIn("OK", "SHORT", "FALLBACK");
         assertThat(made.get("previousInterview").get("interviewType").asText()).isEqualTo("TECH");
         assertThat(made.get("previousInterview").get("interviewTypeName").asText()).isEqualTo(agent("TECH").getName());
-        assertThat(made.get("previousInterview").get("headline").asText()).isNotEmpty();
         assertThat(made.get("previousInterview").get("endedAt").asText()).isNotEmpty();
         assertThat(made.get("previousInterview").get("strengths").size()).isGreaterThan(0);
         assertThat(made.get("previousInterview").has("overallComment")).isFalse();
@@ -386,7 +390,7 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         // 면접 종류별 리포트는 새 Agent 가 만든다(2026-12-24): 요청에는 싣지 않고, Agent 가 읽어 가는 지원자 조회의 프로필에 싣는다
         assertThat(kindCalls(id, "PERSONALITY")).hasSize(1);
         Object previous = agentLookup.applicant(id).getProfile().get("앞선 기술면접 결과");
-        assertThat(Json.write(previous)).contains(agent("TECH").getName()).contains("한 줄 평").contains("강점").contains("확인 결과")
+        assertThat(Json.write(previous)).contains(agent("TECH").getName()).contains("강점").contains("확인 결과")
                 .doesNotContain("견본지원자");
         // 확인 결과의 상태는 코드가 아니라 이름으로 싣는다: 코드를 주면 AI 가 선정 근거에 "PARTIAL" 을 그대로 적는다
         assertThat(Json.write(previous)).doesNotContain("CONFIRMED").doesNotContain("PARTIAL");
@@ -398,7 +402,7 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         assertThat(questionCalls(id, "JOB")).hasSize(1);
         JsonNode mineAfter = apiGet(login("E1002"), "/api/v1/me/experienced/interviews/" + hrKey).expect(200).json;
         assertThat(mineAfter.get("waitingFor").isNull()).isTrue();
-        assertThat(mineAfter.get("previousInterview").get("headline").asText()).isNotEmpty();
+        assertThat(mineAfter.get("previousInterview").get("strengths").size()).isGreaterThan(0);
         assertThat(mineAfter.get("questions").size()).isGreaterThan(0);
 
         // 리포트 작업이 다시 끝나면(다시 받아 적은 말) 이미 있는 HR면접 것을 면접 종류별 리포트부터 다시 만든다(까닭 PREVIOUS_INTERVIEW)

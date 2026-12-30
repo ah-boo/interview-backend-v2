@@ -45,7 +45,7 @@ class HttpAgentClientTest {
         server.stop(0);
     }
 
-    /** 원본 Agent 의 /health: status 는 "ok", 모델은 설정됐는지(llmConfigured · sttConfigured)만 준다. */
+    /** 합친 Agent 의 /health: status 는 "ok", 모델은 설정됐는지(llmConfigured · sttConfigured)만 준다. */
     @Test
     void healthReadsWhetherTheModelsAreConfigured() {
         assertThat(client.isUp()).isTrue();

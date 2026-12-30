@@ -142,7 +142,7 @@ class NewGradNightBatchTest extends ApiTestSupport {
         BriefingNightBatch two = new BriefingNightBatch(sources, true, "21:00", "06:00", 10, 2);
         assertThat(two.runOnce(night)).isEqualTo(2);
 
-        // 지원자 · 질문 화면의 "지난번 · 다음" 줄: 켜 두었고 시간대 밖이면 다음 시작이 오늘 21:00, 시간대 안이면 없다
+        // 지원자 화면의 "지난번 · 다음" 줄: 켜 두었고 시간대 밖이면 다음 시작이 오늘 21:00, 시간대 안이면 없다
         assertThat(two.status(noon).get("nextStart").asText()).contains(Times.today() + "T21:00");
         assertThat(two.status(night).get("nextStart").isNull()).isTrue();
         awaitIdle();

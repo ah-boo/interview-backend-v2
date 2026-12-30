@@ -162,7 +162,7 @@ public class BriefingNightBatch {
         window.put("succeeded", own[0]);
         window.put("failed", own[1]);
         window.put("running", own[2]);
-        // 지원자 · 질문 화면의 "지난번 · 다음" 줄이 읽는다(2026-11-30): 그 시간대에 접수된 것 가운데 마지막으로 만들어진 때와, 다음 시간대가 시작하는 때
+        // 지원자 화면의 "지난번 · 다음" 줄이 읽는다(2026-11-30): 그 시간대에 접수된 것 가운데 마지막으로 만들어진 때와, 다음 시간대가 시작하는 때
         if (lastAt == null) {
             window.putNull("lastSucceededAt");
         } else {

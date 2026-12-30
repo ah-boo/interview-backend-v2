@@ -67,7 +67,7 @@ public class ExpReportWork {
 
     private static final Logger log = LoggerFactory.getLogger(ExpReportWork.class);
     private static final String SYSTEM = AuditedRow.SYSTEM;
-    /** AI 리포트의 지시문 판. Agent 의 리포트 지시문을 바꾸면 올린다(2026-12-15). v5(2026-12-30): 원본 Agent 의 리포트(총평 없이 항목별 서술과 확인 결과) */
+    /** AI 리포트의 지시문 판. Agent 의 리포트 지시문을 바꾸면 올린다(2026-12-15). v5(2026-12-30): 합친 Agent 의 리포트(총평 없이 항목별 서술과 확인 결과) */
     static final String PROMPT_REPORT = "interview-report-v5";
 
     /** 받아 적은 말 한 줄의 최대 글자 수(ITV_EXP_INTV_UTTR.RAW_TXT). */

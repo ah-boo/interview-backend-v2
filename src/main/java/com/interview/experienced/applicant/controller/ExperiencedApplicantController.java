@@ -30,9 +30,8 @@ public class ExperiencedApplicantController {
     public ObjectNode applicants(@RequestParam(required = false) String q, @RequestParam(required = false) String applicantType,
             @RequestParam(required = false) String applyDeptName, @RequestParam(required = false) String briefState,
             @RequestParam(required = false) String questionState, @RequestParam(required = false) String needsCheck,
-            @RequestParam(required = false) String interviewType, @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size) {
-        return applicantService.list(q, applicantType, applyDeptName, briefState, questionState, needsCheck, interviewType, page, size);
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return applicantService.list(q, applicantType, applyDeptName, briefState, questionState, needsCheck, page, size);
     }
 
     @GetMapping("/applicants/{applicantId}")
@@ -54,6 +53,12 @@ public class ExperiencedApplicantController {
             return applicantService.regeneratePicked(applicantId, body, user);
         }
         return applicantService.regenerate(applicantId, body, user);
+    }
+
+    /** body { interviewType }(2026-12-30): 그 면접 종류의 사전 리포트가 없는(미생성 · 실패) 지원자 모두 만들기(리포트, 이어서 질문). */
+    @PostMapping("/pre-interview-reports/regenerate-missing")
+    public ObjectNode regenerateMissingBriefs(@RequestBody(required = false) JsonNode body, @AuthenticationPrincipal CurrentUser user) {
+        return applicantService.regenerateMissingBriefs(body, user);
     }
 
     /** body { interviewType? }(2026-12-18): 주면 그 면접 종류만 다시 만든다(그 면접 종류의 리포트부터). 없으면 확인이 필요한 것 모두. */

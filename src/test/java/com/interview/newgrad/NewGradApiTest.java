@@ -221,7 +221,7 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(summary.get("locked").asInt()).isEqualTo(0);
         assertThat(summary.get("byStatus").get("NONE").asInt()).isEqualTo(6);
         assertThat(apiGet(admin, BASE + "/applicants?q=QG-&questionState=CHECK").expect(200).json.get("total").asInt()).isEqualTo(3);
-        // 정상만(2026-12-16. 질문 탭의 "질문 상태" 고르기): 확인 필요와 겹치지 않는다
+        // 정상만(2026-12-16. "질문 상태" 고르기): 확인 필요와 겹치지 않는다
         assertThat(apiGet(admin, BASE + "/applicants?q=QG-&questionState=OK").expect(200).json.get("total").asInt()).isEqualTo(0);
 
         // 오늘 면접인 지원자의 질문을 바로 만든다. 질문이 생긴 뒤에도 당일에는 잠기지 않는다(2026-12-16. 급하게 다시 만들 수 있다)
@@ -230,8 +230,8 @@ class NewGradApiTest extends ApiTestSupport {
         JsonNode todayJob = find(apiGet(admin, BASE + "/applicants/QG-0002").json.get("interviews"), "interviewType", "JOB");
         assertThat(todayJob.get("status").asText()).isEqualTo("OK");
         assertThat(todayJob.get("locked").asBoolean()).isFalse();
-        // 질문 탭의 면접 종류 탭(2026-12-14): interviewKinds 는 면접 종류마다의 요약, interviewType 은 "확인 필요만"을 그 면접 종류로 거른다
-        JsonNode kindList = apiGet(admin, BASE + "/applicants?q=QG-&interviewType=JOB").expect(200).json;
+        // interviewKinds(2026-12-14)는 면접 종류마다의 요약
+        JsonNode kindList = apiGet(admin, BASE + "/applicants?q=QG-").expect(200).json;
         assertThat(kindList.get("questionSummary").get("generated").asInt()).as("요약은 시즌 전체: 지원자 × 면접 종류").isGreaterThanOrEqualTo(2);
         assertThat(kindList.get("items").get(0).get("questions").size()).as("줄은 늘 모든 면접 종류").isEqualTo(2);
         JsonNode kinds = kindList.get("interviewKinds");
@@ -251,6 +251,11 @@ class NewGradApiTest extends ApiTestSupport {
                 + briefSummary.get("none").asInt()).isEqualTo(briefSummary.get("total").asInt());
         assertThat(briefSummary.get("ready").asInt()).as("질문을 만든 지원자는 사전 리포트가 있다").isGreaterThanOrEqualTo(1);
         assertThat(jobKind.get("scheduled").asInt()).isBetween(0, jobKind.get("total").asInt());
+        // 면접 종류마다의 사전 리포트(2026-12-30): 상태마다의 수를 더하면 그 면접 종류의 지원자 수
+        JsonNode jobBriefs = jobKind.get("briefs");
+        assertThat(jobBriefs.get("ready").asInt()).as("QG-0002 의 직무 리포트").isBetween(1, briefSummary.get("ready").asInt());
+        assertThat(jobBriefs.get("ready").asInt() + jobBriefs.get("running").asInt() + jobBriefs.get("failed").asInt() + jobBriefs.get("none").asInt())
+                .isEqualTo(jobKind.get("total").asInt());
         // 지원자 탭의 고르기(2026-12-16): 지원 직군 · 전공계열 · 사전 리포트 생성 상태. 고를 값은 거르기 전 시즌 전체의 것
         JsonNode whole = apiGet(admin, BASE + "/applicants?size=1").expect(200).json;
         assertThat(whole.get("jobCategories").size()).isGreaterThan(0);
@@ -273,6 +278,13 @@ class NewGradApiTest extends ApiTestSupport {
             assertThat(part.get("total").asInt()).as(st).isEqualTo(whole.get("briefSummary").get(st.toLowerCase()).asInt());
             for (JsonNode item : part.get("items")) {
                 assertThat(item.get("briefState").asText()).isEqualTo(st);
+                for (JsonNode kindRow : item.get("questions")) {
+                    if ("READY".equals(st)) {
+                        assertThat(kindRow.get("briefState").asText()).isIn("NONE", "RUNNING", "READY", "FAILED");
+                    } else {
+                        assertThat(kindRow.get("briefState").asText()).as("공통 부분이 없으면 면접 종류마다도 같은 값").isEqualTo(st);
+                    }
+                }
             }
             byBrief += part.get("total").asInt();
         }
@@ -281,9 +293,6 @@ class NewGradApiTest extends ApiTestSupport {
         assertThat(apiGet(admin, BASE + "/applicants?size=1&briefState=NOT_READY").expect(200).json.get("total").asInt())
                 .isEqualTo(whole.get("total").asInt() - whole.get("briefSummary").get("ready").asInt());
         assertThat(jobKind.get("check").asInt()).isGreaterThanOrEqualTo(2);
-        assertThat(apiGet(admin, BASE + "/applicants?q=QG-&interviewType=JOB&questionState=CHECK").expect(200).json.get("total").asInt())
-                .as("QG-0001 · QG-0003(QG-0002 는 직무가 정상)").isEqualTo(2);
-        assertThat(apiGet(admin, BASE + "/applicants?q=QG-&interviewType=NOPE&questionState=CHECK").expect(200).json.get("total").asInt()).isZero();
         // 잠긴 지원자(면접일이 지났다. 일정을 어제로 다시 올린다), 없는 면접 종류, 없는 지원자
         String yesterday = Times.today().minusDays(1).toString();
         uploadSchedule(admin, "APPLICANT", "일정.xlsx", scheduleApplicants(

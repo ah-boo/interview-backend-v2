@@ -304,7 +304,7 @@ class ExperiencedRoomFlowTest extends ApiTestSupport {
         assertThat(ExpMailWork.body("지원자", new ExpInterviewSchedule(), com.interview.common.json.Json.object().set("checkResults",
                 com.interview.common.json.Json.array().add(com.interview.common.json.Json.object().put("title", "이직 사유").put("status", "PARTIAL")
                         .put("finding", "일부만 답함"))), true)).contains("- 일부 확인 · 이직 사유: 일부만 답함").contains("면접 뒤 다시 받아 적은 대화 내용으로 AI가");
-        // 확인한 내용이 없으면(원본 Agent) 근거가 된 말을 싣는다
+        // 확인한 내용이 없으면(합친 Agent) 근거가 된 말을 싣는다
         assertThat(ExpMailWork.body("지원자", new ExpInterviewSchedule(), com.interview.common.json.Json.object().set("checkResults",
                 com.interview.common.json.Json.array().add(com.interview.common.json.Json.object().put("title", "이직 사유").put("status", "CONFIRMED")
                         .put("finding", "").put("quote", "제가 정했습니다"))), true)).contains("- 확인됨 · 이직 사유: \"제가 정했습니다\"\n");

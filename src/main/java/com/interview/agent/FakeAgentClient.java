@@ -197,7 +197,11 @@ public class FakeAgentClient implements AgentClient {
                 response.getPersonaStatuses().add(status);
             }
         }
-        for (int i = 0; i < setting.getMaxQuestions() && (rules.isEmpty() || i < rules.size()); i++) {
+        if (track == com.interview.agentconfig.dto.Track.NEW_GRAD) {
+            rules = perGroup(rules, setting.getMaxQuestions());
+        }
+        int total = rules.isEmpty() || track == com.interview.agentconfig.dto.Track.EXPERIENCED ? setting.getMaxQuestions() : rules.size();
+        for (int i = 0; i < total && (rules.isEmpty() || i < rules.size()); i++) {
             com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule rule = rules.isEmpty() ? null : rules.get(i);
             String name = rule == null ? job + " 직무 " + (i + 1) + "번" : rule.getName();
             com.interview.agent.dto.NewGradAgentDtos.Question q = new com.interview.agent.dto.NewGradAgentDtos.Question();
@@ -229,6 +233,23 @@ public class FakeAgentClient implements AgentClient {
             response.getQuestions().add(q);
         }
         return response;
+    }
+
+    /** 신입: 순위 묶음마다 count 개가 되게 그 묶음의 질문 유형을 돌려 가며 늘어놓는다. rules 는 순위 순이다. */
+    private static List<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule> perGroup(
+            List<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule> rules, int count) {
+        List<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule> out = new ArrayList<com.interview.agent.dto.AgentLookupDtos.QuestionTypeRule>();
+        int end;
+        for (int start = 0; start < rules.size(); start = end) {
+            end = start;
+            while (end < rules.size() && rules.get(end).getPriority() == rules.get(start).getPriority()) {
+                end++;
+            }
+            for (int n = 0; n < count; n++) {
+                out.add(rules.get(start + n % (end - start)));
+            }
+        }
+        return out;
     }
 
     private final java.util.concurrent.atomic.AtomicInteger redone = new java.util.concurrent.atomic.AtomicInteger();

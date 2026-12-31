@@ -15,7 +15,7 @@ import com.interview.newgrad.applicant.service.NewGradApplicantService;
 import com.interview.support.ListParity;
 
 /**
- * 관리자 > 신입 > 지원자 · 질문 목록("전체는 좁은 칸과 질문 묶음만, 보일 쪽만 자세히" 읽는다. NewGradApplicantList)을 섞은 데이터에서 돌려 본다.
+ * 관리자 > 신입 > 지원자 목록("전체는 좁은 칸과 질문 묶음만, 보일 쪽만 자세히" 읽는다. NewGradApplicantList)을 섞은 데이터에서 돌려 본다.
  * 준비는 {@link NewGradMixedDataSupport}(시즌 둘 · 지난 조 · 날짜 없는 조 · 지운 지원자 · 기본사항 없는 지원자)에 질문 묶음과 학력을 더하고,
  * 묶음의 여러 상태(실패 · 다시 시도 · 만드는 중 · 개수 부족 · 대체 질문 · 묶음 없음 · 다시 만들다 실패 · 다시 만들 것 표시)를 섞는다.
  * 옮길 때(2026-12-06)는 시즌을 통째로 읽어 만든 옛 응답과 한 글자도 다르지 않음을 여기서 견주었다. 옛 구현은 지웠다.

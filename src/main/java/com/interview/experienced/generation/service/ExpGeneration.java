@@ -256,7 +256,7 @@ public class ExpGeneration {
         ExpQuestionSet set = new ExpQuestionSet();
         set.setApplicantNumber(applicantId);
         set.setAgentId(agent.getId());
-        set.setTargetQuestionCount(Integer.valueOf(Math.max(1, Math.min(QuestionPrepService.MAX_QUESTIONS, agent.getMaxQuestions()))));
+        set.setTargetQuestionCount(Integer.valueOf(Math.max(1, agent.getMaxQuestions())));
         set.setCreationCause(cause);
         set.setLastAttemptedAt(now);
         set.stamp(who, now);
@@ -1329,9 +1329,9 @@ public class ExpGeneration {
         if (fallbacks > 0) {
             set.setGenerationResult(ExpQuestionSet.FALLBACK);
             set.setFailureReason("AI가 만들지 못한 질문 " + fallbacks + "개에 대체 질문을 넣었습니다.");
-        } else if (count < target) {
+        } else if (QuestionPrepService.isShort(count, target)) {
             set.setGenerationResult(ExpQuestionSet.SHORT);
-            set.setFailureReason("AI가 질문 " + target + "개 가운데 " + count + "개만 만들었습니다.");
+            set.setFailureReason("AI가 질문을 " + count + "개만 만들었습니다.");
         } else {
             set.setGenerationResult(ExpQuestionSet.OK);
             set.setFailureReason(null);

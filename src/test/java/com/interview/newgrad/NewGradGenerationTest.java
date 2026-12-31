@@ -461,12 +461,12 @@ class NewGradGenerationTest extends ApiTestSupport {
         uploadTo(admin, BASE + "/applicant-files", "기본사항.xlsx", sheet(new String[] { "applicant_no", "name", "applicant_type", "job_category" },
                 new String[][] { { "GE-0003", "확인점", "OPEN", "확인점직군" } }), "table", "applicant").expect(200);
         api(HttpMethod.POST, admin, url + "/questions/regenerate", "{}").expect(200);
-        // 질문 유형이 둘이라 확인할 점도 둘이다. 가짜 Agent 는 확인할 점 하나에 질문 하나를 만들어 전체 수(5)에 모자란다(개수 부족. 2026-12-30)
+        // 질문 유형 둘이 같은 순위라 묶음은 하나다: 목표는 묶음 하나 × 설정의 질문 수(5)이고 가짜 Agent 가 두 유형을 돌려 가며 채운다(2026-12-31)
         sweepUntil(admin, url, "질문을 모두 만듦", new Check() {
             @Override
             public boolean ok(JsonNode d) {
                 for (JsonNode i : d.get("interviews")) {
-                    if (!"SHORT".equals(i.get("status").asText())) {
+                    if (!"OK".equals(i.get("status").asText())) {
                         return false;
                     }
                 }
@@ -475,8 +475,8 @@ class NewGradGenerationTest extends ApiTestSupport {
         });
         JsonNode d = apiGet(admin, url).expect(200).json;
         for (JsonNode i : d.get("interviews")) {
-            assertThat(i.get("questions").size()).as("질문 유형(= 확인할 점)마다 하나").isEqualTo(2);
-            assertThat(i.get("target").asInt()).as("목표 = 설정의 전체 질문 수").isEqualTo(5);
+            assertThat(i.get("questions").size()).as("순위 묶음 하나의 질문 수").isEqualTo(5);
+            assertThat(i.get("target").asInt()).as("목표 = 순위 묶음 수 × 설정의 질문 수").isEqualTo(5);
             // 2026-12-24 새 Agent 의 리포트(API 명세 10.2 · 18.2): 핵심 이력과, 순위가 높은 것부터 검증해야 할 내용.
             // 같은 순위면 받은 차례다(새 Agent 에는 "모자랄 때만"이 없다)
             JsonNode kind = i.get("kindSummary");
@@ -813,6 +813,11 @@ class NewGradGenerationTest extends ApiTestSupport {
                     return Boolean.TRUE;
                 }
             });
+            for (JsonNode item : apiGet(admin, BASE + "/applicants?q=BF-").expect(200).json.get("items")) {
+                for (JsonNode one : item.get("questions")) {
+                    assertThat(one.get("briefState").asText()).as("면접 종류마다의 사전 리포트(목록의 신호등)").isEqualTo("READY");
+                }
+            }
             assertThat(apiGet(admin, BASE + "/applicants?q=BF-&briefState=NOT_READY").expect(200).json.get("total").asInt()).isZero();
             // 다 접수하면 "차례로 만드는 중"이 꺼진다
             await("모두 접수함", new Callable<Boolean>() {

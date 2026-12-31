@@ -55,7 +55,7 @@ import com.interview.newgrad.season.service.NewGradSeasons;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 관리자 > 신입 > 지원자 · 질문: 지원자 정보 파일 8종을 올리고, 지원자마다 만들어진 질문과 사전 리포트를 보고, 필요한 지원자만 다시 만든다.
+ * 관리자 > 신입 > 지원자: 지원자 정보 파일 8종을 올리고, 지원자마다 만들어진 질문과 사전 리포트를 보고, 필요한 지원자만 다시 만든다.
  * - 지원자 정보는 채용 시즌마다 새 DB 구상의 표 9개에 줄 단위로 둔다(2026-12-05. {@link NewGradStore}).
  * - 같은 정보를 다시 올리면 그 정보의 줄을 모두 지우고 새로 넣는다(2026-12-14). 다만 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(kept).
  * - 지원자의 유형은 기본사항의 채용차수로 지원자마다 정한다(2026-12-21. 짝은 newgrad-columns.yml 의 round-types, 짝이 없거나 비면 공채.
@@ -404,7 +404,7 @@ public class NewGradApplicantService {
         o.put("jobGroup", s(r, "job_group"));
         o.put("jobCategory", s(r, "job_category"));
         o.put("majorField", s(r, "major_field"));
-        o.put("finalEducation", s(r, "final_education"));
+        o.put("applyEducation", s(r, "apply_education"));
         ObjectNode counts = o.putObject("counts");
         counts.put("education", data.of(NewGradKinds.EDUCATION, no).size());
         counts.put("course", data.of(NewGradKinds.COURSE, no).size());
@@ -419,27 +419,20 @@ public class NewGradApplicantService {
     /**
      * 지원자 목록. q(이름 · 접수번호), applicantType(유형 코드), applyDivision(지원부문. 같은 값만), questionState=CHECK(확인이 필요한 지원자만)로 거른다.
      * 응답: { items[지원자 한 줄 + questions[] + questionState], page, size, total, questionSummary(거르기 전 전체의 요약),
-     * applyDivisions[그 시즌 지원자 전체의 지원부문. 가나다순] }
+     * applyDivisions[그 시즌 지원자 전체의 지원부문. 가나다순], interviewKinds[면접 종류마다의 요약] }
      */
     @Transactional(readOnly = true)
     public ObjectNode list(String seasonId, String q, String applicantType, String applyDivision, String questionState, Integer page,
             Integer size) {
-        return list(seasonId, q, applicantType, applyDivision, questionState, null, page, size);
-    }
-
-    /** interviewType(2026-12-14): 질문 탭의 면접 종류. 주면 CHECK 거르기가 그 면접 종류의 것이다. 응답에 interviewKinds(면접 종류마다의 요약). */
-    @Transactional(readOnly = true)
-    public ObjectNode list(String seasonId, String q, String applicantType, String applyDivision, String questionState, String interviewType,
-            Integer page, Integer size) {
-        return applicantList.list(seasons.resolve(seasonId), q, applicantType, applyDivision, questionState, interviewType, page, size);
+        return applicantList.list(seasons.resolve(seasonId), q, applicantType, applyDivision, questionState, page, size);
     }
 
     /** 지원자 탭의 고르기(2026-12-16): jobCategory(지원 직군) · majorField(전공계열) · briefState(사전 리포트 생성 상태)를 더한 목록. */
     @Transactional(readOnly = true)
     public ObjectNode list(String seasonId, String q, String applicantType, String applyDivision, String jobCategory, String majorField, String briefState,
-            String questionState, String interviewType, Integer page, Integer size) {
+            String questionState, Integer page, Integer size) {
         return applicantList.list(seasons.resolve(seasonId), q, applicantType, applyDivision, jobCategory, majorField, briefState, questionState,
-                interviewType, page, size);
+                page, size);
     }
 
     private static ObjectNode requireApplicant(NewGradStore.Snapshot data, String applicantNo) {
@@ -632,6 +625,7 @@ public class NewGradApplicantService {
 
     /**
      * 그 지원자의 질문을 다시 만든다(사전 리포트가 없거나 "다시 만들 것"이면 사전 리포트도). interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두.
+     * withReport 가 참이면 그 면접 종류의 리포트부터 새로 만들고 그 리포트로 질문을 만든다(2026-12-30).
      * 마감한 시즌이거나(409 SEASON_CLOSED), 잠겼거나(409 QUESTION_LOCKED), 만들 수 없는 면접 종류거나(409 QUESTION_NO_AGENT),
      * 이미 만드는 중 · 다시 시도를 기다리는 중이면(409 QUESTION_RUNNING) 받지 않는다.
      */
@@ -644,16 +638,17 @@ public class NewGradApplicantService {
         NewGradQuestions.Ctx ctx = questions.context(data, Collections.singletonList(applicantNo));
         String who = NewGradNames.who(user);
         String interviewType = body == null ? "" : body.path("interviewType").asText("").trim();
+        boolean withReport = body != null && body.path("withReport").asBoolean(false);
         List<NewGradQuestions.QSet> sets = ctx.setsOf(row);
         if (!interviewType.isEmpty()) {
             NewGradQuestions.QSet target = regenTarget(sets, interviewType);
-            questions.submit(ctx, target, who, NewGradQuestionSet.CAUSE_MANUAL);
+            questions.submit(ctx, target, who, NewGradQuestionSet.CAUSE_MANUAL, withReport);
         } else {
             int submitted = 0;
             for (NewGradQuestions.QSet set : sets) {
                 // 고른 질문만 다시 만드는 중(partialRunning)인 것은 빼다: 상태가 지금 쓰는 묶음의 것이라 확인 필요로 보인다(2026-12-10. 경력과 같게)
                 if (set.needsCheck() && set.generatable() && !set.inFlight()) {
-                    questions.submit(ctx, set, who, NewGradQuestionSet.CAUSE_MANUAL);
+                    questions.submit(ctx, set, who, NewGradQuestionSet.CAUSE_MANUAL, withReport);
                     submitted++;
                 }
             }

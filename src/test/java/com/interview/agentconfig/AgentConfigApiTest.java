@@ -657,9 +657,16 @@ class AgentConfigApiTest extends ApiTestSupport {
         // 범위
         JsonNode range = api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":0,\"maxFollowUps\":2}").expect(400).json;
         assertThat(range.get("code").asText()).isEqualTo("VALIDATION");
-        // 신입 · 경력 모두 10개까지다(Agent 가 받는 값의 위 끝. 2026-12-30)
-        assertThat(range.get("message").asText()).isEqualTo("질문은 1~10개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요.");
-        assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":11,\"maxFollowUps\":2}"), 400, "VALIDATION");
+        // 경력은 20개까지, 신입(순위 묶음마다)은 10개까지다(2026-12-31)
+        assertThat(range.get("message").asText()).isEqualTo("질문은 1~20개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요.");
+        assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":21,\"maxFollowUps\":2}"), 400, "VALIDATION");
+        JsonNode twenty = api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":20,\"maxFollowUps\":2}").expect(200).json;
+        assertThat(twenty.get("setting").get("maxQuestions").asInt()).isEqualTo(20);
+        assertThat(twenty.get("limits").get("maxQuestions").get("max").asInt()).isEqualTo(20);
+        String newGradUrl = AGENTS + "/" + newKind("NEW_GRAD", "OPEN", "설정검증 신입", null, null) + "/question-setting";
+        assertCode(api(HttpMethod.PUT, admin, newGradUrl, "{\"maxQuestions\":11,\"maxFollowUps\":2}"), 400, "VALIDATION");
+        assertThat(api(HttpMethod.PUT, admin, newGradUrl, "{\"maxQuestions\":10,\"maxFollowUps\":2}").expect(200).json
+                .get("limits").get("maxQuestions").get("max").asInt()).isEqualTo(10);
         assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":5,\"maxFollowUps\":5}"), 400, "VALIDATION");
         assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":5,\"maxFollowUps\":-1}"), 400, "VALIDATION");
         assertCode(api(HttpMethod.PUT, admin, url, "{\"maxQuestions\":2.5,\"maxFollowUps\":1}"), 400, "VALIDATION");

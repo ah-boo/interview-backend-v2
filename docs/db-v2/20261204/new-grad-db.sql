@@ -43,15 +43,15 @@ CREATE TABLE ITV_NEW_REGEN_SCHD (
   REGEN_SCHD_DT TIMESTAMP NOT NULL,
   REGEN_REQ_DT  TIMESTAMP NOT NULL,
   REGEN_REQ_ID  VARCHAR2(75 CHAR) NOT NULL,
-  REG_ID        VARCHAR2(30 CHAR) NOT NULL,
+  REG_ID        VARCHAR2(75 CHAR) NOT NULL,
   REG_DT        TIMESTAMP NOT NULL,
-  UPD_ID        VARCHAR2(30 CHAR) NOT NULL,
+  UPD_ID        VARCHAR2(75 CHAR) NOT NULL,
   UPD_DT        TIMESTAMP NOT NULL,
   DEL_YN        VARCHAR2(1 CHAR) DEFAULT 'N' NOT NULL,
   CONSTRAINT PK_ITV_NEW_REGEN_SCHD PRIMARY KEY (RECRT_ID, INTV_TYPE_CD),
   CONSTRAINT CK_ITV_NEW_REGEN_SCHD_01 CHECK (DEL_YN IN ('Y', 'N'))
 );
-COMMENT ON TABLE ITV_NEW_REGEN_SCHD IS '신입 다시 만들기 예약. 채용 시즌 · 면접 종류마다 예약 하나가 한 줄(2026-12-18). 관리자가 "확인 필요 모두 다시 만들기"를 누를 때 생기고, 다 접수했거나 취소 · 시즌 마감 · 시즌 지우기 때 줄을 지운다. 직무 예약과 인성 예약은 서로 건드리지 않는다';
+COMMENT ON TABLE ITV_NEW_REGEN_SCHD IS '신입 다시 만들기 예약. 채용 시즌 · 면접 종류마다 예약 하나가 한 줄(2026-12-18). 관리자가 지원자 탭의 질문 "n명 다시 만들기" · "전체 다시 만들기"를 누를 때 생기고, 다 접수했거나 취소 · 시즌 마감 · 시즌 지우기 때 줄을 지운다. 직무 예약과 인성 예약은 서로 건드리지 않는다';
 COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.RECRT_ID IS '채용 시즌 ID. → ITV_NEW_RECRT_MST.RECRT_ID';
 COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.INTV_TYPE_CD IS '면접 종류 코드. 그 예약이 다시 만드는 면접 종류(예 JOB · PERSONALITY). 신입 에이전트에 있는 면접 종류다(유형은 지원자마다 다르다. 2026-12-21). 예약은 그 면접 종류의 리포트를 먼저 다시 만들고 그것으로 질문을 만든다';
 COMMENT ON COLUMN ITV_NEW_REGEN_SCHD.REGEN_SCHD_DT IS '다시 만들기 예약 시작일시. "확인 필요 모두 다시 만들기"를 시작할 때. 시작 시각을 주지 않으면 누른 때, 주면 그 시각(지났으면 내일). 같은 면접 종류로 다시 누르면 바뀐다';
@@ -239,10 +239,10 @@ COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.RSPCT_RSN IS '존경이유';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.TEST_TYPE IS '검사유형';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.JOB_POST_NO IS '지원공고번호. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.FINAL_EDU IS '최종학력';
-COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.APLY_EDU IS '지원학력';
+COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.APLY_EDU IS '지원학력. 지원자 목록과 상세의 지원 학력에 보인다';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.ADMS_YYYYMM IS '입학년월. ''YYYYMM''. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.GRDT_YYYYMM IS '졸업년월. ''YYYYMM''. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
-COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.GRDT_STAT IS '졸업여부. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
+COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.GRDT_STAT IS '졸업여부. 지원학력의 졸업여부. 지원자 상세의 지원 학력에 지원학력과 함께 보인다(AI 에는 주지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.SCHL_NM IS '학교명. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.MAJOR_NM IS '전공명. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';
 COMMENT ON COLUMN ITV_NEW_APLCNT_INFO.COLG_NM IS '단과대학. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다)';

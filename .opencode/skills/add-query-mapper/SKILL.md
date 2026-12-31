@@ -24,7 +24,7 @@ description: 여러 표를 묶는 목록 · 검색 · 페이지 · 집계 조회
    implementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter:2.3.2'
    ```
 2. `application.yml` 에 `AGENTS.md` 2.1절의 `mybatis:` 블록을 넣는다(`jdbc-type-for-null: 'NULL'` 을 빼먹지 않는다).
-3. 공용 파일이므로 이 두 줄만 담은 작은 PR 로 먼저 합친다. 패키지를 더했으면 `docs/licenses.md` 와 공통 문서의 패키지 목록(`22-packages-…csv`)도 고친다.
+3. 공용 파일이므로 이 두 줄만 담은 작은 PR 로 먼저 합친다. 패키지를 더했으면 `docs/licenses.md` 와 공통 문서의 패키지 목록(`15-packages-2026-11-30.csv`)도 고친다.
 
 ## 2. 만드는 순서
 

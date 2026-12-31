@@ -61,7 +61,7 @@ CREATE TABLE ITV_QST_GEN_SET (
 );
 COMMENT ON TABLE ITV_QST_GEN_SET IS '질문 준비 설정. 에이전트마다 한 줄. 최대 질문 수 · 예상 꼬리 질문 수 · 공통 금지 질문';
 COMMENT ON COLUMN ITV_QST_GEN_SET.AGENT_ID IS '에이전트 ID. 기본 키. 어느 에이전트의 질문 준비인가(1 : 1) → ITV_AGENT_MST.AGENT_ID';
-COMMENT ON COLUMN ITV_QST_GEN_SET.MAX_QST_CNT IS '최대 질문 수. 면접 종류 하나의 전체 수. 1~10(2026-12-30. 범위는 서버가 보고 CHECK 는 20까지다). 처음 5';
+COMMENT ON COLUMN ITV_QST_GEN_SET.MAX_QST_CNT IS '최대 질문 수. 신입은 순위 묶음마다 1~10, 경력은 면접 종류 하나의 전체 1~20(2026-12-31. 구분마다의 범위는 서버가 본다). 처음 5';
 COMMENT ON COLUMN ITV_QST_GEN_SET.EXPT_FLW_CNT IS '예상 꼬리 질문 수. 0~4. 처음 2';
 COMMENT ON COLUMN ITV_QST_GEN_SET.BAN_QST IS '금지 질문. 공통 금지 질문. 이 에이전트의 모든 질문 유형에 쓴다';
 COMMENT ON COLUMN ITV_QST_GEN_SET.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM';
@@ -181,13 +181,13 @@ CREATE TABLE ITV_RPT_SET (
   CONSTRAINT CK_ITV_RPT_SET_05 CHECK (QUOTE_INCL_YN IN ('Y', 'N')),
   CONSTRAINT CK_ITV_RPT_SET_06 CHECK (GOOD_INCL_YN = 'Y' OR WEAK_INCL_YN = 'Y' OR UNKN_INCL_YN = 'Y' OR QUOTE_INCL_YN = 'Y')
 );
-COMMENT ON TABLE ITV_RPT_SET IS '리포트 작성 설정. 에이전트마다 한 줄. 지금은 관리자 화면에서 저장 · 조회만 한다(나중에 쓸 예정)';
+COMMENT ON TABLE ITV_RPT_SET IS '리포트 작성 설정. 에이전트마다 한 줄. 경력의 면접 뒤 AI 리포트가 쓴다(Agent 가 읽어 간다)';
 COMMENT ON COLUMN ITV_RPT_SET.AGENT_ID IS '에이전트 ID. 기본 키. 어느 에이전트의 설정인가(1 : 1) → ITV_AGENT_MST.AGENT_ID';
 COMMENT ON COLUMN ITV_RPT_SET.GOOD_INCL_YN IS '잘 드러남 넣기. 리포트 항목마다 "잘 드러남"을 쓰는가(API include.good)';
 COMMENT ON COLUMN ITV_RPT_SET.WEAK_INCL_YN IS '미흡 넣기. 리포트 항목마다 "미흡"을 쓰는가(API include.bad)';
 COMMENT ON COLUMN ITV_RPT_SET.UNKN_INCL_YN IS '확인 안 됨 넣기. 리포트 항목마다 "확인 안 됨"을 쓰는가(API include.unknown)';
 COMMENT ON COLUMN ITV_RPT_SET.QUOTE_INCL_YN IS '인용 넣기. 리포트 항목마다 근거가 된 답변을 인용하는가(API include.quote)';
-COMMENT ON COLUMN ITV_RPT_SET.WRT_GUIDE IS '리포트 작성 지침. 지금은 관리자 화면에서 저장 · 조회만 한다(AI 리포트 요청에 싣지 않는다. 나중에 쓸 예정)';
+COMMENT ON COLUMN ITV_RPT_SET.WRT_GUIDE IS '리포트 작성 지침. 경력의 면접 뒤 AI 리포트가 쓴다(Agent 가 읽어 간다)';
 COMMENT ON COLUMN ITV_RPT_SET.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM';
 COMMENT ON COLUMN ITV_RPT_SET.REG_DT IS '등록일. 넣은 때';
 COMMENT ON COLUMN ITV_RPT_SET.UPD_ID IS '수정아이디. 마지막으로 고친 관리자의 녹스아이디. 처음 넣을 때는 등록아이디와 같다';
@@ -212,11 +212,11 @@ CREATE TABLE ITV_RPT_ITM (
   CONSTRAINT CK_ITV_RPT_ITM_02 CHECK (REGEXP_LIKE(RPT_ITM_ID, '^RPI[0-9]{16}$')),
   CONSTRAINT CK_ITV_RPT_ITM_03 CHECK (SORT_SEQ >= 1)
 );
-COMMENT ON TABLE ITV_RPT_ITM IS '리포트 항목. 리포트 작성 설정의 항목 하나가 한 줄. 지금은 저장 · 조회만 한다(나중에 쓸 예정)';
+COMMENT ON TABLE ITV_RPT_ITM IS '리포트 항목. 리포트 작성 설정의 항목 하나가 한 줄. 경력의 면접 뒤 AI 리포트가 쓴다(Agent 가 읽어 간다)';
 COMMENT ON COLUMN ITV_RPT_ITM.RPT_ITM_ID IS '리포트 항목 ID. RPI + 만든 날짜 8자리(YYYYMMDD) + 시퀀스 번호 8자리. 예 RPI2026120400000001. 공용 시퀀스 ITV_CMN_SEQ';
 COMMENT ON COLUMN ITV_RPT_ITM.AGENT_ID IS '에이전트 ID. 어느 리포트 작성의 항목인가 → ITV_RPT_SET.AGENT_ID';
 COMMENT ON COLUMN ITV_RPT_ITM.SORT_SEQ IS '보이는 순서. 리포트에 나오는 순서(1부터)';
-COMMENT ON COLUMN ITV_RPT_ITM.ITM_NM IS '리포트 항목 이름. 지우지 않은 것끼리, 같은 에이전트 안에서 겹치지 않는다. 지금은 관리자 화면에서 저장 · 조회만 한다(AI 리포트 요청에 싣지 않는다. 나중에 쓸 예정)';
+COMMENT ON COLUMN ITV_RPT_ITM.ITM_NM IS '리포트 항목 이름. 지우지 않은 것끼리, 같은 에이전트 안에서 겹치지 않는다. 경력의 면접 뒤 AI 리포트가 쓴다(Agent 가 읽어 간다)';
 COMMENT ON COLUMN ITV_RPT_ITM.DSCR IS '기준. 무엇을 보는 항목인가(화면 "기준")';
 COMMENT ON COLUMN ITV_RPT_ITM.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM';
 COMMENT ON COLUMN ITV_RPT_ITM.REG_DT IS '등록일. 넣은 때';

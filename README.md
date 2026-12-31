@@ -125,6 +125,8 @@ src/main/java/com/interview/
 src/main/resources/
   application*.yml      프로파일별 설정
   newgrad-columns.yml   신입 파일의 열 이름(블라인드 열 포함)
+  blind_rules.yml       AI 로 가는 자료에서 가릴 말(BlindFilter)
+  people/               local 견본 사람 · 부서(사내에서는 USERS · DEPARTMENT 를 읽는다)
   mapper/               여러 표를 묶는 조회의 MyBatis XML(표 이름 앞에 ${tablePrefix})
   recruit-view/         채용 시스템의 뷰를 읽는 조회 XML(경력. docs/experienced-view.md)
 src/test/java/com/interview/
@@ -134,7 +136,7 @@ src/test/java/com/interview/
   tools/OracleSchemaGenerator  Oracle DDL 생성기
 db/oracle/schema.sql    Oracle DDL (자동 생성)
 db/newgrad-jd/           신입 JD 데이터(공채 JD 자료에서 뽑은 md → INSERT 문. make_sql.py)
-db/prompt/               프롬프트 데이터(새 Agent 의 기본 프롬프트 16건 + 우리 것 3건 json → INSERT 문. make_sql.py)
+db/prompt/               프롬프트 데이터(Agent 의 기본 프롬프트 17건 json → INSERT 문. make_sql.py)
 docs/                   설계·설정 문서, API 명세 복사본
 .opencode/skills/       OpenCode 작업 절차
 ```

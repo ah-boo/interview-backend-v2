@@ -79,7 +79,6 @@ class ExperiencedMyApiTest extends ApiTestSupport {
         assertThat(one.get("startableToday").asBoolean())
                 .isEqualTo(com.interview.common.Times.today().toString().equals(one.get("date").asText()));
         assertThat(one.get("durationMinutes").asInt()).isGreaterThan(0);
-        assertThat(one.get("followUp").get("max").asInt()).isEqualTo(2);
         assertThat(one.get("followUp").has("pick")).isTrue();
         assertThat(one.has("myMemo")).isFalse();
         assertThat(one.get("transcript").isNull()).isTrue();

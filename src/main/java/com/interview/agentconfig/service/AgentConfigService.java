@@ -39,7 +39,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 에이전트(= 면접 종류) 목록, 추가, 고치기, 지우기.
- * 구분 → 유형 → 면접 종류 여러 개. 유형은 정해진 일곱 가지이고 면접 종류는 관리자가 더하고 지우고 이름을 고친다.
+ * 구분 → 유형 → 면접 종류 여러 개. 유형은 정해진 다섯 가지(신입 셋 · 경력 둘)이고 면접 종류는 관리자가 더하고 지우고 이름을 고친다.
  * 표는 새 DB 구상(`docs/db-v2/20261204/agent-db.md`)을 따른다: 글자 ID, 지우면 지움 표시, 에이전트를 만들 때 설정 세 줄을 함께 만든다.
  */
 @Service
@@ -295,7 +295,7 @@ public class AgentConfigService {
         List<QuestionType> questionTypes = settings.questionTypes.get(agent.getId());
         if (questionTypes != null) {
             for (QuestionType q : questionTypes) {
-                briefs.add(new AgentConfigDtos.QuestionTypeBrief(q.getId(), q.getName(), q.isEnabled()));
+                briefs.add(new AgentConfigDtos.QuestionTypeBrief(q.getId(), q.getName(), q.isEnabled(), q.getRank()));
             }
         }
         QuestionGenerationSetting question = settings.question.get(agent.getId());
@@ -304,7 +304,7 @@ public class AgentConfigService {
         Integer kindCount = settings.kindCount.get(agent.getApplicantType());
         return new AgentConfigDtos.AgentDto(agent.getId(), agent.getTrack(), agent.getApplicantType(), agent.getCode(), agent.getName(),
                 orderOf(settings, agent), agent.isLiveEnabled(), agent.isEnabled(), briefs,
-                question == null ? props.getMaxQuestions().getDefaultValue() : question.getMaxQuestions(),
+                question == null ? props.maxQuestions(agent.getTrack()).getDefaultValue() : question.getMaxQuestions(),
                 question == null ? props.getMaxFollowUps().getDefaultValue() : question.getMaxFollowUps(),
                 followUpCount == null ? props.getFollowUpCount().getDefaultValue() : followUpCount.intValue(),
                 reportItemCount == null ? 0 : reportItemCount.intValue(),

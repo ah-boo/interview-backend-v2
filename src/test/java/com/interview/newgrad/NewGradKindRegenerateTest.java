@@ -223,6 +223,17 @@ class NewGradKindRegenerateTest extends ApiTestSupport {
             JsonNode interviews = apiGet(admin, BASE + "/applicants/" + no).expect(200).json.get("interviews");
             assertThat(find(interviews, "interviewType", "PERSONALITY").get("status").asText()).as("인성도 만들었다").isEqualTo("OK");
         }
+
+        // 지원자 한 명: 그냥 다시 만들면 리포트는 그대로, withReport 를 주면 그 면접 종류의 리포트부터 새로 만든다(정상이어도. 2026-12-30)
+        String regenerate = BASE + "/applicants/KR-0001/questions/regenerate";
+        api(HttpMethod.POST, admin, regenerate, "{\"interviewType\":\"JOB\"}").expect(200);
+        awaitIdle();
+        assertThat(kindReports(seasonId, "KR-0001", jobAgent)).as("withReport 가 없으면 리포트는 그대로다").hasSize(3);
+        api(HttpMethod.POST, admin, regenerate, "{\"interviewType\":\"JOB\",\"withReport\":true}").expect(200);
+        awaitIdle();
+        assertThat(kindReports(seasonId, "KR-0001", jobAgent)).as("리포트를 새로 만들었다").hasSize(4);
+        assertThat(currentSet(sets(seasonId, "KR-0001", jobAgent)).getKindReportId()).isEqualTo(current(kindReports(seasonId, "KR-0001", jobAgent)).getId());
+        assertThat(kindReports(seasonId, "KR-0001", personalityAgent)).as("인성의 리포트는 그대로다").hasSize(1);
     }
 
     /** 예약은 면접 종류마다 하나다(2026-12-18): 직무 예약과 인성 예약이 함께 있고, 한쪽을 바꾸거나 취소해도 다른 쪽은 그대로이며, 각자 자기 종류만 접수한다. */

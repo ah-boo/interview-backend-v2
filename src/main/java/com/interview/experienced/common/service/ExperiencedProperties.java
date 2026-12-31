@@ -17,7 +17,7 @@ import lombok.Setter;
 @Setter
 public class ExperiencedProperties {
 
-    /** 지원자 정보와 면접 일정을 가져오는 곳: fake(지어낸 견본). 고객 채용 시스템 연동은 아직 없다. */
+    /** 지원자 정보와 면접 일정을 가져오는 곳: fake(지어낸 견본), view(채용 시스템의 뷰). prod 에서는 fake 를 받지 않는다. */
     private String source = "fake";
 
     /** 첨부파일에서 글자를 뽑는 곳: fake(견본의 글을 그대로 준다). 실제 추출기는 아직 없다. */
@@ -29,7 +29,7 @@ public class ExperiencedProperties {
     /** attachmentStore 가 local 일 때 원본을 두는 폴더. 서버가 두 대면 같은 폴더(공유 저장소)를 보아야 한다. */
     private String attachmentDir = "./data/experienced-attachments";
 
-    /** 가져올 때 저장하지 않고 버리는 블라인드 칸(종류와 상관없이 칸 이름으로 본다). 병역은 2026-12-15 에 뺐다(저장만 한다). */
+    /** 가져올 때 저장하지 않고 버리는 블라인드 칸(종류와 상관없이 칸 이름으로 본다). 병역은 2026-12-15 에 뺐다(저장하고 공백 기간을 셀 때만 쓴다). */
     private List<String> blindColumns = new ArrayList<String>(Arrays.asList("gender", "nationality"));
 
     /**
@@ -79,9 +79,6 @@ public class ExperiencedProperties {
      * 추출 한 건이 걸리는 시간보다 넉넉히 길어야 한다(다른 서버가 추출하고 있는 것을 실패로 돌리지 않게).
      */
     private int extractStuckMinutes = 30;
-
-    /** 면접 방에서 질문 하나에 실시간 꼬리 질문을 자동으로 추천하는 횟수(화면에 내려 주는 값. 문서에 정해진 값이 없어 설정으로 둔다). */
-    private int followUpMax = 2;
 
     /** 지원자를 마지막 면접일 + 이 날 수가 지나면 경력 화면 어디에서도 뺀다(API 명세 11.2. 줄은 지우지 않는다). */
     private int hideDays = 30;

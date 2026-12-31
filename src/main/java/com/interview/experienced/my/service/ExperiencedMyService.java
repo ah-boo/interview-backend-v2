@@ -40,7 +40,7 @@ import lombok.RequiredArgsConstructor;
  * - 로그인한 사람의 사번이 가져온 일정의 면접위원에 있어야 한다. 아니면 404 MY_INTERVIEW_NOT_FOUND(관리자도 같다).
  * - 면접은 면접 키(EIV…)로 가리킨다. 면접 방 · 내 메모 · 질문 API 가 같은 키를 쓴다.
  * - 사전 리포트는 그 지원자의 지금 쓰는 사전 리포트다.
- * - 질문은 관리자 화면(경력 > 지원자 · 질문)의 기본 질문 묶음이다. personaId 를 주면 그 페르소나의 질문(페르소나 묶음. API 명세 12.2 "페르소나 칩").
+ * - 질문은 관리자 화면(경력 > 지원자)의 기본 질문 묶음이다. personaId 를 주면 그 페르소나의 질문(페르소나 묶음. API 명세 12.2 "페르소나 칩").
  *   면접 방의 질문 목록(GET /interviews/{id}/questions)도 기본 질문 묶음을 읽는다(물었음은 면접위원마다 따로다).
  * - 면접위원의 질문 다시 만들기 · 처음 질문으로는 2026-12-15 에 없앴다(신입과 같다). 앞에 만든 면접위원 묶음은 DB 에 남지만 보이지 않는다.
  * - 끝난 면접에는 AI 리포트(새 표 `ITV_EXP_INTV_RPT`) · 내게 보내는 메일의 상태 · 내 평가(리포트 항목마다 적는 글. 나만 본다)가 붙는다.
@@ -295,10 +295,9 @@ public class ExperiencedMyService {
         out.put("defaultRenewed", false);
         long minutes = row.start == null || row.end == null ? 0 : Duration.between(row.start, row.end).toMinutes();
         out.put("durationMinutes", minutes);
-        // 면접 방의 꼬리 질문 추천: pick = 한 번에 추천하는 수(에이전트의 꼬리 질문 추천 설정), max = 질문 하나에 자동으로 추천하는 횟수(app.experienced.follow-up-max)
+        // 면접 방의 꼬리 질문 추천: pick = 한 번에 추천하는 수(에이전트의 꼬리 질문 추천 설정)
         ObjectNode followUp = out.putObject("followUp");
         followUp.put("pick", row.agent == null ? 0 : row.agent.getFollowUpCount());
-        followUp.put("max", props.getFollowUpMax());
         // 면접이 시작됐다(진행 중 · 완료). 면접위원의 다시 만들기를 없애(2026-12-15) 화면은 쓰지 않는다
         out.put("regenLocked", !"SCHEDULED".equals(row.status));
         // 날짜 규칙으로 지금 면접을 시작할 수 있는가(화면의 "면접 시작" 단추. 방을 시작할 때의 확인과 같은 규칙)

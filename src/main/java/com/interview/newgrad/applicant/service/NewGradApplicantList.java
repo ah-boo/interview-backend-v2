@@ -29,7 +29,7 @@ import com.interview.newgrad.season.entity.NewGradRecruitment;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 관리자 > 신입 > 지원자 · 질문 목록을 두 번에 나눠 읽어 만든다(GET /new-grad/…/applicants. 2026-12-06).
+ * 관리자 > 신입 > 지원자 목록을 두 번에 나눠 읽어 만든다(GET /new-grad/…/applicants. 2026-12-06).
  * 전에는 그 시즌의 지원자 정보 8종(기본사항 80여 칸 · 자기소개서 글 포함)과 사전 리포트의 내용을 통째로 읽어 메모리에서 세고 걸렀다
  * (그 구현은 2026-12-06 에 지웠다).
  *
@@ -54,12 +54,12 @@ public class NewGradApplicantList {
     /**
      * 지원자 목록. q(이름 · 접수번호), applicantType(유형 코드), applyDivision(지원부문. 같은 값만), questionState=CHECK(확인이 필요한 지원자만) · OK(정상인 지원자만. 2026-12-16)로 거른다.
      * 요약과 지원부문 목록은 거르기 전 시즌 전체의 것이다.
-     * interviewType(2026-12-14. 질문 탭의 면접 종류 탭)을 주면 CHECK 거르기가 그 면접 종류의 것이다. interviewKinds 는 면접 종류마다의 요약이다(탭 · 요약 카드).
+     * interviewKinds 는 면접 종류마다의 요약이다.
      */
     @Transactional(readOnly = true)
-    public ObjectNode list(NewGradRecruitment season, String q, String applicantType, String applyDivision, String questionState, String interviewType,
+    public ObjectNode list(NewGradRecruitment season, String q, String applicantType, String applyDivision, String questionState,
             Integer page, Integer size) {
-        return list(season, q, applicantType, applyDivision, null, null, null, questionState, interviewType, page, size);
+        return list(season, q, applicantType, applyDivision, null, null, null, questionState, page, size);
     }
 
     /**
@@ -68,14 +68,13 @@ public class NewGradApplicantList {
      */
     @Transactional(readOnly = true)
     public ObjectNode list(NewGradRecruitment season, String q, String applicantType, String applyDivision, String jobCategory, String majorField,
-            String briefState, String questionState, String interviewType, Integer page, Integer size) {
+            String briefState, String questionState, Integer page, Integer size) {
         // 1. 시즌 전체의 상태(지원자는 좁은 칸만, 질문 묶음만)
         NewGradStore.Snapshot states = store.scheduleSnapshot(season);
         NewGradQuestions.Ctx ctx = questions.stateContext(states);
         String k = q == null ? "" : q.trim().toLowerCase();
         String type = applicantType == null ? "" : applicantType.trim();
         String division = applyDivision == null ? "" : applyDivision.trim();
-        String kind = interviewType == null ? "" : interviewType.trim();
         String job = jobCategory == null ? "" : jobCategory.trim();
         String major = majorField == null ? "" : majorField.trim();
         String brief = briefState == null ? "" : briefState.trim();
@@ -95,7 +94,7 @@ public class NewGradApplicantList {
         int locked = 0;
         int generated = 0;
         Map<String, Integer> byStatus = statusCounts();
-        // 면접 종류 탭 · 요약 카드: 면접 종류마다의 요약. 처음 나온 차례(= 에이전트 순서)
+        // 면접 종류마다의 요약(지원자 탭 맨 위). 처음 나온 차례(= 에이전트 순서)
         Map<String, KindSummary> kindSummaries = new LinkedHashMap<String, KindSummary>();
         List<String> picked = new ArrayList<String>();
         Map<String, List<NewGradQuestions.QSet>> setsOf = new HashMap<String, List<NewGradQuestions.QSet>>();
@@ -105,8 +104,6 @@ public class NewGradApplicantList {
             allNos.add(s(r, "applicant_no"));
             List<NewGradQuestions.QSet> sets = ctx.setsOf(r);
             boolean anyLocked = false;
-            boolean kindCheck = false;
-            boolean kindOk = false;
             for (NewGradQuestions.QSet set : sets) {
                 byStatus.put(set.status, Integer.valueOf(byStatus.get(set.status).intValue() + 1));
                 anyLocked = anyLocked || set.locked;
@@ -120,14 +117,15 @@ public class NewGradApplicantList {
                     kindSummaries.put(t, ks);
                 }
                 ks.add(set, states.scheduledDate(s(r, "applicant_no"), t) != null);
+                if (!set.kindOff && !"SKIPPED".equals(set.status)) {
+                    ks.addBrief(kindBriefState(briefs, kindBriefs, s(r, "applicant_no"), set));
+                }
                 if (NewGradApplicantService.regenTarget(set, t)) {
                     ks.regenTargets++;
                 }
                 if (NewGradBriefFill.kindTarget(briefs.stateOf(s(r, "applicant_no")), kindBriefs.stateOf(s(r, "applicant_no"), set.agent.getId()), set)) {
                     ks.briefTargets++;
                 }
-                kindCheck = kindCheck || (t.equals(kind) && !set.inFlight() && set.needsCheck());
-                kindOk = kindOk || (t.equals(kind) && "OK".equals(set.status));
             }
             if (anyLocked) {
                 locked++;
@@ -169,11 +167,11 @@ public class NewGradApplicantList {
             if (!k.isEmpty() && !s(r, "name").toLowerCase().contains(k) && !s(r, "applicant_no").toLowerCase().contains(k)) {
                 continue;
             }
-            if ("CHECK".equals(questionState) && !(kind.isEmpty() ? "CHECK".equals(state) : kindCheck)) {
+            if ("CHECK".equals(questionState) && !"CHECK".equals(state)) {
                 continue;
             }
-            // OK(2026-12-16. 질문 탭의 "질문 상태" 고르기): 정상인 지원자만. 면접 종류를 주면 그 면접 종류의 질문이 정상인 지원자만
-            if ("OK".equals(questionState) && !(kind.isEmpty() ? "OK".equals(state) : kindOk)) {
+            // OK(2026-12-16): 모든 면접 종류의 질문이 정상인 지원자만
+            if ("OK".equals(questionState) && !"OK".equals(state)) {
                 continue;
             }
             picked.add(s(r, "applicant_no"));
@@ -196,7 +194,9 @@ public class NewGradApplicantList {
                 ArrayNode qs = item.putArray("questions");
                 List<NewGradQuestions.QSet> sets = setsOf.get(no);
                 for (NewGradQuestions.QSet set : sets) {
-                    qs.add(set.brief());
+                    ObjectNode one = set.brief();
+                    one.put("briefState", kindBriefState(briefs, kindBriefs, no, set));
+                    qs.add(one);
                 }
                 item.put("questionState", NewGradQuestions.stateOf(sets));
                 putStates(item, pageCtx.reportsOf(no), sets, data, no);
@@ -249,6 +249,12 @@ public class NewGradApplicantList {
         return out;
     }
 
+    /** 면접 종류마다의 사전 리포트 상태(2026-12-30): 공통 부분이 있어야 그 면접 종류의 리포트를 만든다. */
+    private static String kindBriefState(NewGradBriefSummary common, NewGradBriefSummary kinds, String no, NewGradQuestions.QSet set) {
+        String state = common.stateOf(no);
+        return "READY".equals(state) ? kinds.stateOf(no, set.agent.getId()) : state;
+    }
+
     /** 상태마다 0 으로 시작하는 수(byStatus 의 차례). */
     private static Map<String, Integer> statusCounts() {
         Map<String, Integer> byStatus = new LinkedHashMap<String, Integer>();
@@ -273,6 +279,8 @@ public class NewGradApplicantList {
         int regenTargets;
         /** 그 면접 종류를 골라 "사전 리포트가 없는 지원자 모두 만들기"를 누르면 잡힐 지원자 수(2026-12-18). */
         int briefTargets;
+        /** 사전 리포트의 상태마다의 수(줄의 questions[].briefState 와 같은 규칙. 쓰지 않는 면접 종류는 세지 않는다. 2026-12-30). */
+        final Map<String, Integer> briefs = new LinkedHashMap<String, Integer>();
         final Map<String, Integer> byStatus = statusCounts();
 
         KindSummary(String name) {
@@ -300,6 +308,10 @@ public class NewGradApplicantList {
             }
         }
 
+        void addBrief(String state) {
+            briefs.put(state, Integer.valueOf(briefs.containsKey(state) ? briefs.get(state).intValue() + 1 : 1));
+        }
+
         void write(ObjectNode o) {
             o.put("name", name);
             o.put("total", total);
@@ -315,6 +327,10 @@ public class NewGradApplicantList {
             o.put("scheduled", scheduled);
             o.put("regenTargets", regenTargets);
             o.put("briefTargets", briefTargets);
+            ObjectNode bs = o.putObject("briefs");
+            for (String st : new String[] { "READY", "RUNNING", "FAILED", "NONE" }) {
+                bs.put(st.toLowerCase(), briefs.containsKey(st) ? briefs.get(st).intValue() : 0);
+            }
         }
     }
 

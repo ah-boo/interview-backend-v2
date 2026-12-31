@@ -25,10 +25,12 @@ public final class ExpBriefSummary {
 
     public ExpBriefSummary(List<ExpReportStateRow> rows) {
         for (ExpReportStateRow r : rows) {
-            One of = byApplicant.get(r.getApplicantNumber());
+            // 면접 종류별 리포트의 줄(agentId 가 있다)은 지원자 × 에이전트로 모은다
+            String key = r.getAgentId() == null ? r.getApplicantNumber() : kindKey(r.getApplicantNumber(), r.getAgentId());
+            One of = byApplicant.get(key);
             if (of == null) {
                 of = new One();
-                byApplicant.put(r.getApplicantNumber(), of);
+                byApplicant.put(key, of);
             }
             if ("Y".equals(r.getIsCurrent())) {
                 of.current = true;
@@ -55,6 +57,15 @@ public final class ExpBriefSummary {
             return "READY";
         }
         return "FAILED".equals(of.latestStatus) ? "FAILED" : "NONE";
+    }
+
+    private static String kindKey(String applicantNumber, String agentId) {
+        return applicantNumber + "\n" + agentId;
+    }
+
+    /** 그 지원자 × 면접 종류(에이전트)의 리포트 상태(면접 종류별 리포트의 줄로 만들었을 때). 규칙은 stateOf 와 같다. */
+    public String stateOf(String applicantNumber, String agentId) {
+        return stateOf(kindKey(applicantNumber, agentId));
     }
 
     /** 그 지원자들의 수를 세어 { total, ready, running, failed, none } 을 적는다. */

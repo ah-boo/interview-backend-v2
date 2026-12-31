@@ -343,6 +343,14 @@ class ExpHrAfterJobTest extends ApiTestSupport {
         assertThat(agentLookup.applicant(id).getProfile()).as("끝난 기술면접이 없으면 싣지 않는다").doesNotContainKey("앞선 기술면접 결과");
         // 목록의 줄에도 싣는다. 확인 필요로 세지 않는다
         JsonNode item = apiGet(admin, BASE + "/applicants?q=" + id).expect(200).json.get("items").get(0);
+        for (JsonNode one : item.get("questions")) {
+            assertThat(one.get("briefState").asText()).as("면접 종류마다의 사전 리포트: HR면접은 아직 없다")
+                    .isEqualTo("HR".equals(one.get("interviewType").asText()) ? "NONE" : "READY");
+        }
+        for (JsonNode kind : apiGet(admin, BASE + "/applicants?size=1").expect(200).json.get("interviewKinds")) {
+            boolean isHr = "HR".equals(kind.get("interviewType").asText());
+            assertThat(kind.get("briefs").get(isHr ? "waiting" : "ready").asInt()).as("요약: 기다리는 HR면접은 미생성이 아니라 waiting").isGreaterThanOrEqualTo(1);
+        }
         JsonNode listed = null;
         for (JsonNode q : item.get("questions")) {
             if ("HR".equals(q.get("interviewType").asText())) {

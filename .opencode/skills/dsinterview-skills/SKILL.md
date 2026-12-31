@@ -39,14 +39,14 @@ description: DSInterview(면접 지원 서비스) 프로젝트에서 하려는 �
 
 ### AI · 음성 (interview-agent)
 
-agent 는 다른 팀이 만든 원본을 한 줄도 고치지 않고 쓴다(2026-12-30). skill 도 없다.
+agent 는 우리 팀이 따로 만들어 합친 것을 한 줄도 고치지 않고 쓴다(2026-12-30). skill 도 없다.
 
 | 하려는 일 | 어떻게 |
 | --- | --- |
 | 사내 LLM · Whisper 붙이기, 말 끊는 기준 · 지연 맞추기 | agent `.env` 의 값만 바꾼다(agent `README.md`) |
 | 프롬프트 고치기 | backend 의 프롬프트 표 `ITV_PROMPT_MST`(backend `db/prompt/README.md`) |
 | 금지 항목(블라인드) 기준 바꾸기 | backend `src/main/resources/blind_rules.yml` |
-| 그 밖에 agent 의 코드를 바꿔야 하는 일 | agent 를 맡은 팀에 말한다 |
+| 그 밖에 agent 의 코드를 바꿔야 하는 일 | agent 를 맡은 사람에게 말한다 |
 
 ### frontend · backend 공통
 

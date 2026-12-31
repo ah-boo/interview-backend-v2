@@ -56,7 +56,7 @@ files:
     - { key: desired_region_2, names: [희망지역2], column: DSRD_RGN_2 }
     - { key: desired_region_3, names: [희망지역3], column: DSRD_RGN_3 }
     - { key: job_posting_number, names: [지원공고번호], column: JOB_POST_NO }
-    # 지원학력의 학교 정보(저장만 한다. 화면 · 질문 만들기는 학력사항을 쓴다)
+    # 지원학력의 학교 정보(졸업여부만 지원자 상세의 "지원 학력"에 쓰고 나머지는 저장만 한다. 질문 만들기는 학력사항을 쓴다)
     - { key: admission_year_month, names: [입학년월], kind: ym, column: ADMS_YYYYMM }
     - { key: graduation_year_month, names: [졸업년월], kind: ym, column: GRDT_YYYYMM }
     - { key: graduation_status, names: [졸업여부], column: GRDT_STAT }

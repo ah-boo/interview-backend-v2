@@ -2,6 +2,8 @@ package com.interview.agentconfig.service;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import com.interview.agentconfig.dto.Track;
+
 
 import lombok.Getter;
 import lombok.Setter;
@@ -18,14 +20,22 @@ public class AgentConfigProperties {
     /** 면접 종류 이름의 최대 글자 수. */
     private int nameMaxLength = 20;
 
-    /** 면접 종류 하나의 전체 질문 수(신입 · 경력 같다. 2026-12-30): 범위와 처음 값. 위 끝은 Agent 가 받는 값({@link QuestionPrepService#MAX_QUESTIONS})이다. */
-    private Range maxQuestions = new Range(1, QuestionPrepService.MAX_QUESTIONS, 5);
+    /** 신입의 질문 수(질문 유형의 순위 묶음마다. 2026-12-31): 범위와 처음 값. */
+    private Range maxQuestions = new Range(1, 10, 5);
+
+    /** 경력의 질문 수(지원자 한 명의 면접 종류 하나 전체. 2026-12-31): 범위와 처음 값. 위 끝은 Agent 가 받는 값이다. */
+    private Range experiencedMaxQuestions = new Range(1, 20, 5);
 
     /** 질문마다 붙이는 예상 꼬리 질문의 최대 수: 범위와 처음 값. */
     private Range maxFollowUps = new Range(0, 4, 2);
 
     /** 면접 중 한 번에 추천하는 꼬리 질문 수: 범위와 기본값. */
     private Range followUpCount = new Range(1, 3, 2);
+
+    /** 그 구분의 질문 수 범위. */
+    public Range maxQuestions(Track track) {
+        return track == Track.EXPERIENCED ? experiencedMaxQuestions : maxQuestions;
+    }
 
     @Getter
     @Setter

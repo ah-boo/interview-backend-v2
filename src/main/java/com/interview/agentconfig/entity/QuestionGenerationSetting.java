@@ -27,7 +27,7 @@ public class QuestionGenerationSetting extends AuditedRow {
     @Column(name = "AGENT_ID", length = 20)
     private String agentId;
 
-    /** 질문의 최대 수(신입 1~10 · 경력 1~20. 2026-12-29). 신입은 사용 중인 질문 유형마다 만드는 수(2026-12-28), 경력은 면접 종류 하나의 전체 수. */
+    /** 질문의 최대 수(신입 1~10 · 경력 1~20). 신입은 질문 유형의 순위 묶음마다 만드는 수(2026-12-31), 경력은 면접 종류 하나의 전체 수. */
     @Column(name = "MAX_QST_CNT", nullable = false, columnDefinition = "number(2)")
     private int maxQuestions;
 

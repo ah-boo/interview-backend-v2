@@ -100,7 +100,7 @@ public class NewGradQuestionSet extends AuditedRow {
     @Column(name = "BASE_QST_SET_ID", length = 20)
     private String baseQuestionSetId;
 
-    /** 목표 질문 수(1 ~ 999). 만들기 시작할 때의 "사용 중인 질문 유형 수 × 에이전트의 질문 수"(2026-12-28. 앞에는 질문 수 그대로 1 ~ 10). */
+    /** 목표 질문 수(1 ~ 999). 만들기 시작할 때의 "사용 중인 질문 유형의 순위 묶음 수 × 에이전트의 질문 수"(2026-12-31). */
     @Column(name = "TRGT_QST_CNT", nullable = false, columnDefinition = "number(3)")
     private Integer targetQuestionCount;
 

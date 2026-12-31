@@ -707,7 +707,7 @@ COMMENT ON COLUMN ITV_EXP_QST_MST.CUR_YN IS '현재 여부. 지금 쓰는 줄이
 COMMENT ON COLUMN ITV_EXP_QST_MST.GEN_RSLT IS '생성 결과. 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED';
 COMMENT ON COLUMN ITV_EXP_QST_MST.CRT_CAUSE IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) · PREVIOUS_INTERVIEW(기술면접의 AI 리포트가 끝나 HR면접 것을 다시 만듦, 자동. 2026-12-21)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.REGEN_SCOPE IS '만든 범위. ALL(전체) · SELECTED(고른 질문만)';
-COMMENT ON COLUMN ITV_EXP_QST_MST.TRGT_QST_CNT IS '목표 질문 수. 1~10(2026-12-30. CHECK 는 20까지다). 질문 준비의 최대 질문 수를 옮겨 적는다';
+COMMENT ON COLUMN ITV_EXP_QST_MST.TRGT_QST_CNT IS '목표 질문 수. 1~20. 질문 준비의 최대 질문 수를 옮겨 적는다';
 COMMENT ON COLUMN ITV_EXP_QST_MST.ATMPT_CNT IS '시도 횟수. 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';

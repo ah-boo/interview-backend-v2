@@ -110,10 +110,15 @@ app:
   # 에이전트 관리 화면에서 고를 수 있는 범위와 처음 값
   agent-config:
     name-max-length: 20
-    # 면접 종류 하나의 전체 질문 수. 10 을 넘기면 Agent 가 거절한다
+    # 신입의 질문 수(질문 유형의 순위 묶음마다)
     max-questions:
       min: 1
       max: 10
+      default-value: 5
+    # 경력의 질문 수(면접 종류 하나의 전체). 20 을 넘기면 Agent 와 DB 제약이 거절한다
+    experienced-max-questions:
+      min: 1
+      max: 20
       default-value: 5
     # 질문마다 붙이는 예상 꼬리 질문 수
     max-follow-ups:

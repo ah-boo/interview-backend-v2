@@ -61,7 +61,7 @@ CREATE TABLE ITV_QST_GEN_SET (
 );
 COMMENT ON TABLE ITV_QST_GEN_SET IS '질문 준비 설정. 에이전트마다 한 줄. 최대 질문 수 · 예상 꼬리 질문 수 · 공통 금지 질문';
 COMMENT ON COLUMN ITV_QST_GEN_SET.AGENT_ID IS '에이전트 ID. 기본 키. 어느 에이전트의 질문 준비인가(1 : 1) → ITV_AGENT_MST.AGENT_ID';
-COMMENT ON COLUMN ITV_QST_GEN_SET.MAX_QST_CNT IS '최대 질문 수. 면접 종류 하나의 전체 수. 1~10(2026-12-30. 범위는 서버가 보고 CHECK 는 20까지다). 처음 5';
+COMMENT ON COLUMN ITV_QST_GEN_SET.MAX_QST_CNT IS '최대 질문 수. 신입은 순위 묶음마다 1~10, 경력은 면접 종류 하나의 전체 1~20(2026-12-31. 구분마다의 범위는 서버가 본다). 처음 5';
 COMMENT ON COLUMN ITV_QST_GEN_SET.EXPT_FLW_CNT IS '예상 꼬리 질문 수. 0~4. 처음 2';
 COMMENT ON COLUMN ITV_QST_GEN_SET.BAN_QST IS '금지 질문. 공통 금지 질문. 이 에이전트의 모든 질문 유형에 쓴다';
 COMMENT ON COLUMN ITV_QST_GEN_SET.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM';

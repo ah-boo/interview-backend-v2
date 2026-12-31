@@ -163,18 +163,18 @@ public final class NewGradBrief {
 
     /**
      * 입사년월 ~ 퇴직년월(재직 중이면 이번 달까지)의 달 수를 "n년 m개월"로. 겹친 달은 한 번만 센다.
-     * 퇴사했는데 퇴직년월이 없는 줄은 언제까지인지 몰라 세지 않는다. 셀 수 있는 줄이 없으면 "n건".
+     * 재직 중이 아닌데 퇴직년월이 없는 줄은 언제까지인지 몰라 세지 않는다. 셀 수 있는 줄이 없으면 "n건".
      */
     private static String period(List<ObjectNode> careers, java.time.LocalDate today) {
+        int now = today.getYear() * 12 + today.getMonthValue() - 1;
         Set<Integer> months = new HashSet<Integer>();
         for (ObjectNode c : careers) {
             Integer from = yearMonth(s(c, "join_year_month"));
-            Integer to = "Y".equalsIgnoreCase(s(c, "is_employed")) ? null : yearMonth(s(c, "leave_year_month"));
-            if (from == null || (to == null && "N".equalsIgnoreCase(s(c, "is_employed")))) {
+            Integer to = "Y".equalsIgnoreCase(s(c, "is_employed")) ? Integer.valueOf(now) : yearMonth(s(c, "leave_year_month"));
+            if (from == null || to == null) {
                 continue;
             }
-            int end = to != null ? to.intValue() : today.getYear() * 12 + today.getMonthValue() - 1;
-            for (int month = from.intValue(); month <= end; month++) {
+            for (int month = from.intValue(); month <= Math.min(to.intValue(), now); month++) {
                 months.add(month);
             }
         }

@@ -47,6 +47,11 @@ class NewGradBriefTest {
         // 겹친 달은 한 번만
         assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "N", "join_year_month", "2024-01", "leave_year_month", "2024-06"),
                 row("is_intern", "N", "join_year_month", "2024-04", "leave_year_month", "2024-09")), today)).isEqualTo("9개월");
+        // 재직여부도 퇴직년월도 비었으면 세지 않는다
+        assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "Y", "join_year_month", "2019-07")), today)).isEqualTo("1건 (인턴 1건)");
+        // 퇴직년월이 미래면 이번 달까지만, 아직 시작하지 않았으면 세지 않는다
+        assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "N", "join_year_month", "2026-11", "leave_year_month", "9999-12"),
+                row("is_intern", "N", "join_year_month", "2027-01", "leave_year_month", "2027-02")), today)).isEqualTo("2개월");
         // 퇴사했는데 퇴직년월이 없으면 세지 않는다
         assertThat(NewGradBrief.totalCareer(Arrays.asList(row("is_intern", "N", "join_year_month", "2020-01", "is_employed", "N"),
                 row("is_intern", "N", "join_year_month", "2024-01", "leave_year_month", "2024-03")), today)).isEqualTo("3개월");

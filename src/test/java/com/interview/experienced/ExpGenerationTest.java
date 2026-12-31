@@ -533,6 +533,7 @@ class ExpGenerationTest extends ApiTestSupport {
         JsonNode d = apiGet(admin, url).expect(200).json;
         for (JsonNode i : d.get("interviews")) {
             assertThat(i.get("status").asText()).isEqualTo("SHORT");
+            assertThat(i.get("reason").asText()).as("최대 개수는 보이지 않는다").isEqualTo("AI가 질문을 2개만 만들었습니다.");
             assertThat(i.get("questions").size()).as("질문 유형마다 질문 하나").isEqualTo(2);
             assertThat(i.get("briefChanged").asBoolean()).isFalse();
             JsonNode item = i.get("kindSummary").get("items").get(0);

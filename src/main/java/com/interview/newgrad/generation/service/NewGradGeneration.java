@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -230,9 +231,15 @@ public class NewGradGeneration {
         return newKind(recruitmentId, applicantNo, agentId, cause, who, now);
     }
 
-    /** 목표 질문 수: 면접 종류 하나의 전체 질문 수(설정의 질문 수). 경력과 같다(2026-12-30. Agent 가 유형마다가 아니라 전체에서 그 수를 만든다). */
+    /** 목표 질문 수: 사용 중인 질문 유형의 순위 묶음 수 × 설정의 질문 수(2026-12-31). 질문 유형이 없으면 설정의 질문 수다. */
     public static int targetOf(AgentConfigDtos.AgentDto agent) {
-        return Math.max(1, Math.min(QuestionPrepService.MAX_QUESTIONS, agent.getMaxQuestions()));
+        Set<Integer> groups = new HashSet<Integer>();
+        for (AgentConfigDtos.QuestionTypeBrief type : agent.getQuestionTypes()) {
+            if (type.isEnabled()) {
+                groups.add(Integer.valueOf(type.getRank()));
+            }
+        }
+        return Math.max(1, agent.getMaxQuestions()) * Math.max(1, groups.size());
     }
 
     private static NewGradQuestionSet newSet(String recruitmentId, String applicantNo, AgentConfigDtos.AgentDto agent, String who, String cause,
@@ -1320,9 +1327,9 @@ public class NewGradGeneration {
         if (fallbacks > 0) {
             set.setGenerationResult(NewGradQuestionSet.FALLBACK);
             set.setFailureReason("AI가 만들지 못한 질문 " + fallbacks + "개에 대체 질문을 넣었습니다.");
-        } else if (count < target) {
+        } else if (QuestionPrepService.isShort(count, target)) {
             set.setGenerationResult(NewGradQuestionSet.SHORT);
-            set.setFailureReason("AI가 질문 " + target + "개 가운데 " + count + "개만 만들었습니다.");
+            set.setFailureReason("AI가 질문을 " + count + "개만 만들었습니다.");
         } else {
             set.setGenerationResult(NewGradQuestionSet.OK);
             set.setFailureReason(null);

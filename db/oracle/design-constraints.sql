@@ -439,7 +439,7 @@ COMMENT ON COLUMN ITV_AGENT_MST.UPD_DT IS '수정일. 마지막으로 고친 때
 COMMENT ON COLUMN ITV_AGENT_MST.DEL_YN IS '삭제 유무. N = 쓰는 줄, Y = 지운 줄. 넣을 때 N(기본값). 지운 사람 · 때는 수정아이디 · 수정일에 남는다';
 COMMENT ON TABLE ITV_QST_GEN_SET IS '질문 준비 설정. 에이전트마다 한 줄. 최대 질문 수 · 예상 꼬리 질문 수 · 공통 금지 질문';
 COMMENT ON COLUMN ITV_QST_GEN_SET.AGENT_ID IS '에이전트 ID. 기본 키. 어느 에이전트의 질문 준비인가(1 : 1) → ITV_AGENT_MST.AGENT_ID';
-COMMENT ON COLUMN ITV_QST_GEN_SET.MAX_QST_CNT IS '최대 질문 수. 면접 종류 하나의 전체 수. 1~10(2026-12-30. 범위는 서버가 보고 CHECK 는 20까지다). 처음 5';
+COMMENT ON COLUMN ITV_QST_GEN_SET.MAX_QST_CNT IS '최대 질문 수. 신입은 순위 묶음마다 1~10, 경력은 면접 종류 하나의 전체 1~20(2026-12-31. 구분마다의 범위는 서버가 본다). 처음 5';
 COMMENT ON COLUMN ITV_QST_GEN_SET.EXPT_FLW_CNT IS '예상 꼬리 질문 수. 0~4. 처음 2';
 COMMENT ON COLUMN ITV_QST_GEN_SET.BAN_QST IS '금지 질문. 공통 금지 질문. 이 에이전트의 모든 질문 유형에 쓴다';
 COMMENT ON COLUMN ITV_QST_GEN_SET.REG_ID IS '등록아이디. 넣은 관리자의 녹스아이디. 설치할 때 넣은 처음 값은 SYSTEM';
@@ -866,7 +866,7 @@ COMMENT ON COLUMN ITV_NEW_QST_MST.GEN_RSLT IS '생성 결과. 상태 · 결과. 
 COMMENT ON COLUMN ITV_NEW_QST_MST.CRT_CAUSE IS '만든 까닭. FIRST(처음) · APPLICANT_INFO_CHANGED(지원자 정보가 바뀜) · MANUAL(사람이 다시 만들기를 누름)';
 COMMENT ON COLUMN ITV_NEW_QST_MST.REGEN_SCOPE IS '만든 범위. ALL(전체. 처음 · 저녁 자동 생성 · 페르소나 묶음도) · SELECTED(고른 질문만 다시 만듦. 바탕 묶음이 꼭 있다)';
 COMMENT ON COLUMN ITV_NEW_QST_MST.REGEN_NEED_YN IS '다시 만들기 필요 여부. 다시 만들 것인가';
-COMMENT ON COLUMN ITV_NEW_QST_MST.TRGT_QST_CNT IS '목표 질문 수. 1~999. 만들기 시작할 때의 질문 준비의 질문 수를 적는다(2026-12-30. 12-28 ~ 29 에는 질문 유형 수 × 질문 수)';
+COMMENT ON COLUMN ITV_NEW_QST_MST.TRGT_QST_CNT IS '목표 질문 수. 1~999. 만들기 시작할 때의 사용 중인 질문 유형의 순위 묶음 수 × 질문 준비의 질문 수(2026-12-31)';
 COMMENT ON COLUMN ITV_NEW_QST_MST.ATMPT_CNT IS '시도 횟수. 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번)';
 COMMENT ON COLUMN ITV_NEW_QST_MST.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때. 처음에는 등록일과 같다. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25). 만드는 중이 오래 끝나지 않는 줄을 찾는 데 쓴다';
 COMMENT ON COLUMN ITV_NEW_QST_MST.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. 다시 시도 기다림(RETRY)일 때만 채운다';
@@ -1164,7 +1164,7 @@ COMMENT ON COLUMN ITV_EXP_QST_MST.CUR_YN IS '현재 여부. 지금 쓰는 줄이
 COMMENT ON COLUMN ITV_EXP_QST_MST.GEN_RSLT IS '생성 결과. 상태 · 결과 RUNNING · RETRY · OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED';
 COMMENT ON COLUMN ITV_EXP_QST_MST.CRT_CAUSE IS '만든 까닭. FIRST(처음) · ATTACHMENT_CHANGED(다시 추출해 첨부파일이 바뀜, 자동) · MANUAL(사람이 다시 만들기를 누름) · PREVIOUS_INTERVIEW(기술면접의 AI 리포트가 끝나 HR면접 것을 다시 만듦, 자동. 2026-12-21)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.REGEN_SCOPE IS '만든 범위. ALL(전체) · SELECTED(고른 질문만)';
-COMMENT ON COLUMN ITV_EXP_QST_MST.TRGT_QST_CNT IS '목표 질문 수. 1~10(2026-12-30. CHECK 는 20까지다). 질문 준비의 최대 질문 수를 옮겨 적는다';
+COMMENT ON COLUMN ITV_EXP_QST_MST.TRGT_QST_CNT IS '목표 질문 수. 1~20. 질문 준비의 최대 질문 수를 옮겨 적는다';
 COMMENT ON COLUMN ITV_EXP_QST_MST.ATMPT_CNT IS '시도 횟수. 이 한 번 만들기에 시도한 횟수. 시작할 때 1, 다시 시도할 때마다 1씩 는다. 최대는 서버 설정(임시 3번)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.LAST_ATMPT_DT IS '마지막 시도 일시. 마지막으로 시도를 시작한 때. 서버의 줄에서 차례를 기다리는 동안에는 맡은 서버가 주기적으로 새로 적는다(2026-12-25)';
 COMMENT ON COLUMN ITV_EXP_QST_MST.NEXT_ATMPT_DT IS '다음 시도 일시. 다음에 다시 시도할 때. RETRY 일 때만';

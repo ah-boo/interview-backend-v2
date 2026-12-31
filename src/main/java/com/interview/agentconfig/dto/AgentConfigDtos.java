@@ -57,6 +57,9 @@ public final class AgentConfigDtos {
         private final String id;
         private final String name;
         private final boolean enabled;
+        /** 순위(같은 수면 같은 묶음). 신입의 목표 질문 수를 셀 때만 쓰고 화면에는 주지 않는다. */
+        @JsonIgnore
+        private final int rank;
     }
 
     /** 면접 종류가 쓰인 곳: 질문을 만든 지원자 수, 면접 일정 수. */

@@ -295,7 +295,7 @@ public class AgentConfigService {
         List<QuestionType> questionTypes = settings.questionTypes.get(agent.getId());
         if (questionTypes != null) {
             for (QuestionType q : questionTypes) {
-                briefs.add(new AgentConfigDtos.QuestionTypeBrief(q.getId(), q.getName(), q.isEnabled()));
+                briefs.add(new AgentConfigDtos.QuestionTypeBrief(q.getId(), q.getName(), q.isEnabled(), q.getRank()));
             }
         }
         QuestionGenerationSetting question = settings.question.get(agent.getId());
@@ -304,7 +304,7 @@ public class AgentConfigService {
         Integer kindCount = settings.kindCount.get(agent.getApplicantType());
         return new AgentConfigDtos.AgentDto(agent.getId(), agent.getTrack(), agent.getApplicantType(), agent.getCode(), agent.getName(),
                 orderOf(settings, agent), agent.isLiveEnabled(), agent.isEnabled(), briefs,
-                question == null ? props.getMaxQuestions().getDefaultValue() : question.getMaxQuestions(),
+                question == null ? props.maxQuestions(agent.getTrack()).getDefaultValue() : question.getMaxQuestions(),
                 question == null ? props.getMaxFollowUps().getDefaultValue() : question.getMaxFollowUps(),
                 followUpCount == null ? props.getFollowUpCount().getDefaultValue() : followUpCount.intValue(),
                 reportItemCount == null ? 0 : reportItemCount.intValue(),

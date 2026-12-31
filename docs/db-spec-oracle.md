@@ -1110,10 +1110,10 @@ erDiagram
 | 17 | `TEST_TYPE` | 검사유형 | VARCHAR2(50 CHAR) | Y |  |  |
 | 18 | `JOB_POST_NO` | 지원공고번호 | VARCHAR2(50 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 19 | `FINAL_EDU` | 최종학력 | VARCHAR2(50 CHAR) | Y |  |  |
-| 20 | `APLY_EDU` | 지원학력 | VARCHAR2(50 CHAR) | Y |  |  |
+| 20 | `APLY_EDU` | 지원학력 | VARCHAR2(50 CHAR) | Y |  | 지원자 목록과 상세의 지원 학력에 보인다 |
 | 21 | `ADMS_YYYYMM` | 입학년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM'. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 22 | `GRDT_YYYYMM` | 졸업년월 | VARCHAR2(6 CHAR) | Y |  | 'YYYYMM'. 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
-| 23 | `GRDT_STAT` | 졸업여부 | VARCHAR2(20 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
+| 23 | `GRDT_STAT` | 졸업여부 | VARCHAR2(20 CHAR) | Y |  | 지원학력의 졸업여부. 지원자 상세의 지원 학력에 지원학력과 함께 보인다(AI 에는 주지 않는다) |
 | 24 | `SCHL_NM` | 학교명 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 25 | `MAJOR_NM` | 전공명 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |
 | 26 | `COLG_NM` | 단과대학 | VARCHAR2(100 CHAR) | Y |  | 엑셀 파일의 내용을 우선 저장해 두는 칸이다(지금은 화면 · AI 에 쓰지 않는다) |

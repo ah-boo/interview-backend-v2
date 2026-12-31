@@ -258,7 +258,7 @@ public class NewGradMyService {
         ObjectNode out = Json.object();
         ObjectNode applicant = applicantRef(row);
         applicant.put("applicantType", NewGradCandidates.typeCode(info));
-        applicant.put("finalEducation", s(info, "final_education"));
+        applicant.put("applyEducation", s(info, "apply_education"));
         out.set("applicant", applicant);
         out.set("brief", NewGradBrief.of(data, applicantNo, ctx.reportContent(applicantNo), ctx.blindedOf(applicantNo)));
         ArrayNode interviews = out.putArray("interviews");

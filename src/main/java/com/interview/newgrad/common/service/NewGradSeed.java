@@ -122,6 +122,7 @@ public class NewGradSeed implements ApplicationRunner {
             a.put("test_type", "직무적성검사");
             a.put("final_education", master ? "석사" : "학사");
             a.put("apply_education", master ? "석사" : "학사");
+            a.put("graduation_status", "졸업예정");
             a.put("main_activities", new String[] { "캡스톤 디자인 팀장", "학부 연구생", "교내 프로그래밍 동아리 운영" }[i % 3]);
             a.put("recruitment_round", ROUNDS[i % ROUNDS.length]);
             // 병역(2026-12-15 부터 저장한다. 화면 · AI 로 가는 줄에는 없다)

@@ -738,7 +738,7 @@ Agent 의 결과(18.6)를 백엔드가 이 모양으로 옮겨 저장한다. 화
 
 ```json
 { "closed": false, "lastInterviewDate": "2026-11-30", "applicantNo": "NG-2026-0001", "name": "한도윤", "applicantType": "OPEN",
-  "applyDivision": "가상사업부", "jobGroup": "연구개발직", "jobCategory": "회로설계", "majorField": "전기전자", "finalEducation": "학사",
+  "applyDivision": "가상사업부", "jobGroup": "연구개발직", "jobCategory": "회로설계", "majorField": "전기전자", "applyEducation": "학사",
   "counts": { "education": 1, "course": 4, "certificate": 1, "award": 1, "activity": 1, "career": 0, "essay": 1 },
   "questions": [ { "interviewType": "PERSONALITY", "interviewTypeName": "임원면접", "kindOff": false, "status": "OK", "count": 5, "target": 5,
                    "reason": "", "locked": false, "interviewDate": "2026-11-30", "generatedAt": "2026-11-28T09:11:06+09:00", "round": 0,
@@ -776,7 +776,7 @@ Agent 의 결과(18.6)를 백엔드가 이 모양으로 옮겨 저장한다. 화
 { "applicant": { "…": "목록의 한 줄에서 questions · questionState · briefState · scheduleState · schedules 를 뺀 것" },
   "brief": { "headline": "전자공학 학사 · 회로설계 지원 · 학점 3.9 / 4.5", "points": ["…"], "checks": ["…"],
              "history": [ { "label": "학력", "text": "학사 · 한빛대학교 전자공학 · 2019-03 ~ 2027-02(졸업예정) · 학점 3.9 / 4.5" } ],
-             "excluded": ["생년월일", "국적", "학교지역"], "finalEducation": "학사 졸업예정", "totalCareer": "인턴 8개월" },
+             "excluded": ["생년월일", "국적", "학교지역"], "applyEducation": "학사 졸업예정", "totalCareer": "1년 8개월 (인턴 6개월)" },
   "briefInfo": { "regeneratedAt": null, "regeneratedBy": "", "changedAttachments": [], "stale": false,
                  "status": "SUCCEEDED", "generatedAt": "2026-11-28T09:10:41+09:00", "attempts": 1, "maxAttempts": 3, "nextRetryAt": null,
                  "showingPrevious": false, "needsRegeneration": false, "regenerationCause": null, "reason": "" },
@@ -798,10 +798,10 @@ Agent 의 결과(18.6)를 백엔드가 이 모양으로 옮겨 저장한다. 화
 ```
 
 - `brief.history` 는 올린 줄에서 그대로 만든다(학력, 경력, 대내외활동, 수상, 어학 · 자격). `points` · `checks` 는 AI 가 만든 요약(4.1 의 `keyPoints` · `checkPoints`)이고, 아직 만들지 않았거나 2026-12-24 부터 만든 리포트면 빈 배열이다. `headline` 은 AI 요약의 것이고, 없으면 올린 줄로 만든다. 기본사항이 없으면 `brief` 가 null 이다.
-- 사전 리포트의 "학력 · 경력 요약"은 화면이 `history` 로 그린다(2026-12-30. AI 가 줄여 쓰던 `brief.careerSummary` 는 새로 만들지 않는다: 지금 Agent 에 그 작업이 없다. 칸은 응답에 남아 있어 전에 만든 리포트면 값이, 아니면 `null` 이 오고 화면은 쓰지 않는다): 맨 위에 이름표로 센 건수 한 줄(`활동 1건, 수상 1건`. 신입은 경력 · 활동 · 수상, 경력 지원자는 근무경력 · 연구경력. 0건은 적지 않는다), 그 아래 경력 · 대내외활동 줄(경력 지원자는 근무경력 · 연구경력 줄)을 가져온 꼴 그대로 두고 기간 표기만 `2024.03~2025.12` 꼴로 바꾼다. 학력 줄 · `headline` · 줄 앞의 `label` 은 보이지 않는다(최종학력은 `finalEducation` 으로 머리줄에 있다).
-- `brief.finalEducation` · `totalCareer`(2026-12-15 더함. 사전 리포트 칸 맨 위에 보인다): 올린 줄에서 서버가 만든 글.
-  - `finalEducation`: 학력 줄 가운데 가장 높은 학력(박사 > 석사 > 학사 > 전문학사 > 그 밖)의 "학력 졸업여부"(예 `학사 졸업예정`). 학력 줄이 없으면 기본사항의 최종학력, 그것도 없으면 `""`.
-  - `totalCareer`: 경력 줄의 입사년월 ~ 퇴직년월(재직 중이거나 퇴직년월이 없으면 이번 달까지)을 더한 기간 `n년 m개월` · `m개월`. 경력 줄이 모두 인턴이면 앞에 `인턴 `을 붙인다. 날짜가 없어 기간을 셀 수 없으면 `n건`, 경력 줄이 없으면 `없음`.
+- 사전 리포트의 "학력 · 경력 요약"은 화면이 `history` 로 그린다(2026-12-30. AI 가 줄여 쓰던 `brief.careerSummary` 는 새로 만들지 않는다: 지금 Agent 에 그 작업이 없다. 칸은 응답에 남아 있어 전에 만든 리포트면 값이, 아니면 `null` 이 오고 화면은 쓰지 않는다): 맨 위에 이름표로 센 건수 한 줄(`활동 1건, 수상 1건`. 신입은 경력 · 활동 · 수상, 경력 지원자는 근무경력 · 연구경력. 0건은 적지 않는다), 그 아래 경력 · 대내외활동 줄(경력 지원자는 근무경력 · 연구경력 줄)을 가져온 꼴 그대로 두고 기간 표기만 `2024.03~2025.12` 꼴로 바꾼다. 학력 줄 · `headline` · 줄 앞의 `label` 은 보이지 않는다(학력은 머리줄에 있다: 신입은 지원 학력 `applyEducation`, 경력 지원자는 최종학력 `finalEducation`).
+- `brief.applyEducation` · `totalCareer`(2026-12-15 더함. 사전 리포트 칸 맨 위에 보인다): 올린 줄에서 읽을 때마다 서버가 만드는 글.
+  - `applyEducation`(2026-12-31. 앞의 `finalEducation` 을 바꿈): 기본사항의 "지원학력 졸업여부"(예 `학사 졸업예정`). 지원학력이 비어 있으면 `""`(다른 학력으로 채우지 않는다). 지원자 한 줄의 `applyEducation` 은 졸업여부 없이 지원학력만이다. 경력(11.2)은 `finalEducation` 그대로다.
+  - `totalCareer`(2026-12-31 바꿈): 인턴을 포함한 경력 줄의 입사년월 ~ 퇴직년월(재직 중이면 이번 달까지)의 달 수 `n년 m개월` · `n년` · `m개월`. 여러 줄이 겹친 달은 한 번만 센다. 퇴직년월이 이번 달보다 뒤면 이번 달까지만 센다. 퇴직년월이 없는데 재직여부가 `Y` 가 아닌 줄(빈 값 포함)과 입사년월이 없는 줄은 세지 않는다. 인턴 줄이 있으면 뒤에 인턴만 센 기간을 붙인다(`1년 8개월 (인턴 6개월)`). 셀 수 있는 줄이 하나도 없으면 기간 대신 `n건`, 경력 줄이 없으면 `경력없음`.
 - `briefInfo.regeneratedAt` · `regeneratedBy`: 화면에서 다시 만든 적이 있으면 그 때와 사람(질문을 다시 만든 것과 사전 리포트만 다시 만든 것 가운데 늦은 쪽. 2026-12-09). `changedAttachments` · `stale` 은 경력에서 쓰는 값이라 신입은 항상 `[]` · `false`.
 - `briefInfo` 의 사전 리포트 상태(2026-12-05): 사전 리포트는 지원자마다 하나이고 질문보다 먼저 만든다. `status`: `NONE`(만들기 전) · `RUNNING` · `RETRY` · `SUCCEEDED` · `FAILED`(가장 최근에 만들려던 것). `generatedAt` 은 지금 쓰는 리포트를 만든 때(없으면 null), `attempts` · `maxAttempts` · `nextRetryAt` · `showingPrevious` · `needsRegeneration` · `regenerationCause` 는 질문의 것과 같은 뜻이다. `reason` 은 실패 · 다시 시도의 까닭. 지금 쓰는 사전 리포트가 하나도 없으면 질문도 만들지 않고 실패로 둔다(2026-12-16).
 - `interviews[]` 의 `questions[]` 는 지금 쓰는 질문이다(다시 만드는 중 · 실패여도 앞의 것이 보인다). 질문의 `id` 는 글자다(`NGI` + 날짜 8자리 + 번호 8자리. 2026-12-05. 앞에는 숫자였다). `typeName` 은 만든 때의 질문 유형 이름, `priority` 는 그 유형의 우선순위(유형을 찾지 못하면 순서), `basis` 는 참고한 지원자 정보(아직 늘 `[]`).
@@ -1269,7 +1269,7 @@ Agent 의 결과(18.6)를 백엔드가 이 모양으로 옮겨 저장한다. 화
 - 조: `{ seasonId, seasonName, interviewType, interviewTypeName, groupCode, date, locked, interviewers[{ employeeNo, name, department }], applicants[{ order, applicantNo, name, applyDivision, jobCategory, majorField }] }`.
   `locked` 는 면접일이 지난 조(면접일 다음 날부터)다. 목록의 줄에는 `locked` 가 없다. 면접일을 아직 모르는 조는 `date` 가 `null` 이고 목록의 맨 뒤에 온다.
 - 지원자: `{ applicant, brief, interviews[] }`.
-  - `applicant`: 조의 지원자 한 줄 + `{ applicantType, finalEducation }`. 지원자 정보(기본사항)가 올라오지 않았으면 유형은 `OPEN`, `brief` 는 `null` 이다.
+  - `applicant`: 조의 지원자 한 줄 + `{ applicantType, applyEducation }`. 지원자 정보(기본사항)가 올라오지 않았으면 유형은 `OPEN`, `brief` 는 `null` 이다.
   - `brief`: 관리자 신입(10장)의 사전 리포트와 같다.
   - `interviews[]`: **그 조의 면접 종류 하나**(인성 조에서는 임원면접, 직무 조에서는 기술면접. 그 유형에 그 면접 종류가 없으면 빈 배열) `{ interviewType, interviewTypeName, agent, kindSummary, questions[], regen, note, defaultPersona, personas[], personaId, personaStale }`.
     - `kindSummary`: 그 면접 종류의 면접 종류별 요약(10.2 와 같은 모양. 2026-12-14 더함).
@@ -1334,7 +1334,7 @@ Agent 의 결과(18.6)를 백엔드가 이 모양으로 옮겨 저장한다. 화
   - 없앴다(2026-12-16): `myMemo`(내 메모. 8장).
   - `startableToday`(2026-12-06 더함): 날짜 규칙으로 지금 면접을 시작할 수 있는가. 면접일에만 시작하는 규칙(17.5 의 `INTERVIEW_NOT_TODAY`, 백엔드 설정 `app.room.start-only-on-interview-day`)이 켜져 있으면 면접일이 오늘일 때만 `true`, 꺼져 있으면 늘 `true` 다. 화면은 이 값으로 "면접 시작" 단추를 켜고 끈다(날짜를 따로 계산하지 않는다). 방의 상태(이미 진행 중 · 끝남)는 보지 않는다.
   - `brief`: 그 지원자의 지금 쓰는 사전 리포트(11.2 와 같은 것).
-  - `kindSummary`(2026-12-15 더함. 신입 12.1 과 같다): 그 면접의 면접 종류의 면접 종류별 요약(10.2 · 11.2 의 `interviews[].kindSummary` 와 같은 모양). 면접 종류(에이전트)를 찾지 못하면 `null`. 화면은 관리자의 지원자 상세와 같은 사전 리포트(최종학력 · 총경력, 학력 · 경력 요약, 면접 중 핵심 검증사항, 면접 종류별 요약. 2026-12-28 순서 바꿈)를 그린다.
+  - `kindSummary`(2026-12-15 더함. 신입 12.1 과 같다): 그 면접의 면접 종류의 면접 종류별 요약(10.2 · 11.2 의 `interviews[].kindSummary` 와 같은 모양). 면접 종류(에이전트)를 찾지 못하면 `null`. 화면은 관리자의 지원자 상세와 같은 사전 리포트(최종학력(신입은 지원 학력) · 총경력, 학력 · 경력 요약, 면접 중 핵심 검증사항, 면접 종류별 요약. 2026-12-28 순서 바꿈)를 그린다.
   - `regen`: 늘 `null` 이다(2026-12-15. 앞에는 내가 다시 만든 기록이었다).
   - `defaultRenewed`: 늘 `false` 다(2026-12-15. 앞에는 내가 다시 만든 뒤에 기본 질문이 새로 만들어졌는가였다).
   - `myPersona`: `defaultPersona` 와 같다(2026-12-15. 앞에는 마지막으로 다시 만들 때 고른 페르소나였다).

@@ -74,11 +74,11 @@ class NewGradMyApiTest extends ApiTestSupport {
                         { "5", "정보없음", "MG-0005", "부문값", "회로설계", "전기전자", "MC1", "3", future, "오전" } }),
                 "kind", "APPLICANT").expect(200);
         uploadTo(admin, ADMIN_BASE + "/applicant-files", "기본사항.xlsx", sheet(
-                new String[] { "applicant_no", "name", "applicant_type", "apply_division", "job_category", "major_field", "final_education" },
-                new String[][] { { "MG-0001", "내조하나", "OPEN", "가상사업부", "회로설계", "전기전자", "학사" },
-                        { "MG-0002", "내조둘", "OPEN", "가상사업부", "회로설계", "전기전자", "석사" },
-                        { "MG-0003", "지난조", "OPEN", "가상사업부", "회로설계", "전기전자", "학사" },
-                        { "MG-0004", "남의조", "OPEN", "가상사업부", "회로설계", "전기전자", "학사" } }),
+                new String[] { "applicant_no", "name", "applicant_type", "apply_division", "job_category", "major_field", "apply_education", "graduation_status" },
+                new String[][] { { "MG-0001", "내조하나", "OPEN", "가상사업부", "회로설계", "전기전자", "학사", "졸업예정" },
+                        { "MG-0002", "내조둘", "OPEN", "가상사업부", "회로설계", "전기전자", "석사", "졸업예정" },
+                        { "MG-0003", "지난조", "OPEN", "가상사업부", "회로설계", "전기전자", "학사", "졸업예정" },
+                        { "MG-0004", "남의조", "OPEN", "가상사업부", "회로설계", "전기전자", "학사", "졸업예정" } }),
                 "table", "applicant").expect(200);
 
         String first = login("E1002");
@@ -116,7 +116,9 @@ class NewGradMyApiTest extends ApiTestSupport {
         JsonNode before = apiGet(first, url).expect(200).json;
         assertThat(before.get("applicant").get("order").asInt()).isEqualTo(1);
         assertThat(before.get("applicant").get("applicantType").asText()).isEqualTo("OPEN");
-        assertThat(before.get("applicant").get("finalEducation").asText()).isEqualTo("학사");
+        assertThat(before.get("applicant").get("applyEducation").asText()).isEqualTo("학사");
+        assertThat(before.get("brief").get("applyEducation").asText()).isEqualTo("학사 졸업예정");
+        assertThat(before.get("brief").get("totalCareer").asText()).isEqualTo("경력없음");
         assertThat(before.get("brief").get("excluded").isArray()).isTrue();
         assertThat(before.get("interviews").size()).as("그 조의 면접 종류 하나").isEqualTo(1);
         JsonNode setBefore = find(before.get("interviews"), "interviewType", "PERSONALITY");
